@@ -298,6 +298,8 @@ input { -webkit-user-select: text; user-select: text; }
   #base { right: auto; width: min(344px, 100vw - var(--side) - 3 * var(--edge)); }
   #search { right: auto; width: min(288px, 100vw - var(--side) - 3 * var(--edge) - 56px); }
   #panel { position: fixed; right: var(--edge); top: var(--top); width: var(--side); max-height: calc(100dvh - 2 * var(--top)); }
+  #time [data-icon] { width: 38px; }
+  #clock { padding-right: 0; font-size: 13px; }
 }
 /* Next to four buttons, the date needs the room. */
 @media (max-width: 480px) {

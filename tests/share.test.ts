@@ -4,20 +4,20 @@ import { RANGE, fromUnix } from '../src/time.ts'
 
 const view: View = {
   mode: 'free', at: 'saturn', card: 'titan', km: 812345.678, offset: [-1234567.89, 0.4, 98765.4321], yaw: -2.123456, pitch: 0.654321,
-  t: fromUnix(Date.UTC(2026, 11, 24, 18, 30, 15, 250) / 1000), speed: -86400, light: null,
+  t: fromUnix(Date.UTC(2026, 11, 24, 18, 30, 15, 250) / 1000), speed: -86400, paused: false, light: null,
 }
 
 test('a link brings back the view, finer than a pixel', () => {
   const views: View[] = [
     view,
     { ...view, mode: 'top', at: 'sun', card: null, km: 1.16e10, offset: [0, 0, 0], t: null, speed: 1 },
-    { ...view, mode: 'iso', speed: 0, km: 0.00123, offset: [0.001, 0, -0.002] },
+    { ...view, mode: 'iso', paused: true, km: 0.00123, offset: [0.001, 0, -0.002] },
     { ...view, at: 'mars', card: null, speed: 60, light: { kind: 'ride', body: 'mars', after: 512.345, back: false } },
     { ...view, card: null, light: { kind: 'flash', body: 'sun', after: 0, back: true } },
   ]
   for (const v of views) {
     const back = readView(`#${writeView(v)}`)!
-    expect(back).toMatchObject({ mode: v.mode, at: v.at, card: v.card, speed: v.speed, light: v.light })
+    expect(back).toMatchObject({ mode: v.mode, at: v.at, card: v.card, speed: v.speed, paused: v.paused, light: v.light })
     if (v.t === null) expect(back.t).toBeNull()
     else expect(Math.abs(back.t! - v.t) * 86400).toBeLessThan(0.002)
     expect(Math.abs(back.km / v.km - 1)).toBeLessThan(1e-4)
@@ -31,7 +31,7 @@ test('what is not a view is refused', () => {
   const good = 'at=earth&view=top&km=5000&turn=0,90'
   expect(readView(good)).not.toBeNull()
   for (const bad of ['', '#', '#top', 'at=earth', good.replace('earth', 'planet9'), good.replace('earth', '__proto__'), good.replace('top', 'constructor'),
-    good.replace('5000', '-1'), good.replace('5000', '0'), good.replace('5000', 'NaN'), good.replace('5000', 'Infinity'), good.replace('5000', '1e300'), good.replace('5000', ''),
+    good.replace('5000', '-1'), good.replace('5000', '0'), good.replace('5000', 'NaN'), good.replace('5000', 'Infinity'), good.replace('5000', '1e300'), good.replace('5000', '1e-300'), good.replace('5000', ''),
     good.replace('0,90', '0'), good.replace('0,90', '0,'), good.replace('0,90', '0,90,1'), `${good}&time=1949-12-31T00:00:00Z`, `${good}&time=2100-01-02T00:00:00Z`]) {
     expect(readView(bad), bad).toBeNull()
   }
@@ -40,13 +40,15 @@ test('what is not a view is refused', () => {
 test('a damaged part falls away and leaves the rest', () => {
   const good = 'at=earth&view=top&km=5000&turn=0,90'
   const plain = readView(good)
-  for (const extra of ['card=<script>', 'from=1,2', 'from=1,2,1e99', 'speed=1e99', 'time=yesterday', 'ride=mars&after=10', 'ride=sun&after=10&time=2020-01-01T00:00:00Z'.split('&time')[0], 'flash=sun&after=-5']) {
+  for (const extra of ['card=<script>', 'from=1,2', 'from=1,2,1e99', 'speed=1e99', 'speed=0', 'time=yesterday', 'ride=mars&after=10', 'flash=sun&after=-5']) {
     expect(readView(`${good}&${extra}`), extra).toEqual(plain)
   }
   const dated = `${good}&time=2020-01-01T00:00:00Z`
   expect(readView(`${dated}&ride=sun&after=10`)!.light).toBeNull()
   expect(readView(`${dated}&flash=sun&after=-5`)!.light).toBeNull()
   expect(readView(`${dated}&flash=sun&after=5`)!.light).toMatchObject({ kind: 'flash', after: 5 })
+  // Light that left before our data begins.
+  for (const kind of ['flash=earth', 'ride=mars']) expect(readView(`${good}&time=1950-01-02T00:00:00Z&${kind}&after=1e9`)!.light, kind).toBeNull()
 })
 
 test('the first and the last moment can be shared', () => {

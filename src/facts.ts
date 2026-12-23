@@ -176,6 +176,8 @@ export function noteOf(id: BodyId): Note[] {
     if (b.albedo! > 2 / 3) notes.push({ text: 'It throws more light straight back than a matte white ball could, so it is drawn as bright as the screen allows.', source: [b.from.albedo!] })
   }
   notes.push(...more)
+  // The color of the Sun's name is a choice, and the menu says so.
+  if (b.color) notes.push({ text: 'Its line and name have its measured color, made stronger to tell them apart.', source: [b.from.color!] })
   if (b.lengths) notes.push({ text: 'Its real shape is not round. Which way it points at a given time is not known here, so it is shown as a ball of the same volume.', source: [b.from.size!] })
   else if (b.model && b.radii[1] < b.radii[0] * 0.95) notes.push({ text: 'Its real shape is irregular. It is shown as a smooth body with the same length, width and height.', source: [b.from.size!] })
   return notes

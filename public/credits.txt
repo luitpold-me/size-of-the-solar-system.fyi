@@ -94,6 +94,11 @@ Stars
   CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
 
 
+Picture for link previews (preview.jpg)
+
+  Drawn by this site with the map and rings of Saturn, the stars and the typeface named here, under the same terms.
+
+
 Software and typeface
 
   three.js, MIT license: see licenses.txt

@@ -369,7 +369,7 @@ async function start() {
   function startFlash(from: BodyId) {
     if (ride) return
     const next = flashFrom(from, t, system)
-    if (!next.arrivals.length) return refuse('The data ends before this light would arrive anywhere.')
+    if (!next?.arrivals.length) return refuse('The data ends before this light would arrive anywhere.')
     sound.play('flash')
     flash = next
     met = 0
@@ -398,9 +398,11 @@ async function start() {
     const before = met
     met = metBy(flash)
     for (const { id } of flash.arrivals.slice(before, met)) labels.light(id)
-    if (met > before) sound.play('reach', [0, 3, 5, 7, 10][met % 5])
-    if (met < flash.arrivals.length) return
-    say(`After ${formatDuration(flash.arrivals[met - 1].seconds)}, this light has met every object here.`)
+    if (met < flash.arrivals.length) {
+      if (met > before) sound.play('reach', [0, 3, 5, 7, 10][met % 5])
+      return
+    }
+    say(`After ${formatDuration(flash.arrivals[met - 1].seconds)}, this light has met every object ${flash.partial ? 'whose data goes that far' : 'here'}.`)
     sound.play('arrive')
     endFlash()
   }
@@ -413,7 +415,7 @@ async function start() {
       mode: camera.mode, at: target === 'photon' ? ride!.to : target, card: selected(), light,
       km: camera.mode === 'free' ? camera.height : camera.height / tallness(),
       offset: camera.offset, yaw: camera.yaw, pitch: camera.pitch,
-      t: isNow() && !flash ? null : t, speed: paused ? 0 : ride?.speed ?? rate(),
+      t: isNow() && !flash ? null : t, speed: ride?.speed ?? Math.sign(gear) * SPEEDS[Math.abs(gear) - 1][0], paused,
     }
   }
 
@@ -421,28 +423,30 @@ async function start() {
     endRide()
     flash = null
     letGo()
+    // Before the clock changes: what we follow now may have no place at the new date.
+    follow('sun')
     t = v.t ?? now()
     if (!system.exists(v.at, t)) {
       overview()
       return say(`There is no data for ${called(v.at)} on the date in this link.`)
     }
-    paused = v.speed === 0
+    paused = v.paused
     const known = SPEEDS.findIndex(([s]) => s === Math.abs(v.speed)) + 1
     gear = known * Math.sign(v.speed) || 1
     if (v.light?.kind === 'ride') {
       camera.setMode('top')
       startRide(v.light.body, t - v.light.after / DAY)
-      if (!ride) return
+      if (!ride) return overview()
       if (RIDE_SPEEDS.includes(v.speed)) ride.speed = v.speed
       ride.back = v.light.back
-      paused = v.speed === 0
+      paused = v.paused
       camera.look(v.yaw, v.pitch)
       return renderPanel()
     }
     if (v.light) {
       const made = flashFrom(v.light.body, t - v.light.after / DAY, system)
-      met = metBy(made)
-      if (met < made.arrivals.length) flash = made
+      met = made ? metBy(made) : 0
+      if (made && met < made.arrivals.length) flash = made
     }
     target = v.at
     open(v.card && system.exists(v.card, t) ? { kind: 'body', id: v.card } : resting(), false)
@@ -458,7 +462,7 @@ async function start() {
       if (coarse.matches && navigator.share) await navigator.share({ title: document.title, url: location.href })
       else {
         await navigator.clipboard.writeText(location.href)
-        say('Link copied. It opens exactly this view.')
+        say('Link copied. It opens this view.')
         sound.play('done')
       }
     } catch (error) {
@@ -635,8 +639,8 @@ async function start() {
     const row = (label: string, value: HTMLElement, cite?: HTMLElement) => node('div', '', node('dt', '', label, ...(cite ? [cite] : [])), value)
     return [
       node('h1', 'light', `Flash from ${called(f.from)}`), node('p', 'kind', 'Time since the light left'), node('p', 'elapsed', elapsed),
-      node('dl', '', row('Radius', distance, refs.cite(['light'])), row('Just met', last), row('Next', next, refs.cite(['horizons']))),
-      node('p', 'note', 'Light spreads as a sphere, and nobody could see it from the side. The circle marks where it is in the plane of Earth’s orbit, or in one parallel to it. Objects above or below that plane are met a little later.'),
+      node('dl', '', row('Radius', distance, refs.cite(['light'])), row('Last met', last), row('Next', next, refs.cite(['horizons']))),
+      node('p', 'note', 'Light spreads as a sphere, and nobody could see it from the side. The circle marks where it is in the plane of Earth’s orbit, or in one parallel to it. Objects above or below that plane are met after the circle has passed them, far out by minutes or even hours. What stands in the way of the light is ignored.'),
     ]
   }
 

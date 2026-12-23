@@ -6,7 +6,7 @@ import { chromium } from '@playwright/test'
 import sharp from 'sharp'
 
 // Saturn on Cassini's last day, when the Sun stood high above this side of the rings.
-const PREVIEW = '#at=saturn&view=free&km=360000&from=96623,67734,-40000&turn=125.0,24&time=2017-09-15T11:55:00.000Z&speed=0'
+const PREVIEW = '#at=saturn&view=free&km=360000&from=96623,67734,-40000&turn=125.0,24&time=2017-09-15T11:55:00.000Z&paused'
 
 const browser = await chromium.launch({ args: ['--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] })
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, reducedMotion: 'reduce', deviceScaleFactor: 2 })

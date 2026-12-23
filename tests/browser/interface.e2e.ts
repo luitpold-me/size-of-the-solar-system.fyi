@@ -134,6 +134,23 @@ test('names never overlap, and no line runs through another name', async ({ page
   expect(bad).toEqual([])
 })
 
+test('on a phone on its side, the date keeps clear of the buttons', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  await start(page)
+  await page.keyboard.press('.')
+  await expect(page.locator('#now')).toBeVisible()
+  for (const width of [844, 740, 640]) {
+    await page.setViewportSize({ width, height: 360 })
+    await frames(page, 4)
+    const gap = await page.evaluate(() => {
+      const text = document.createRange()
+      text.selectNodeContents(document.querySelector('#clock time')!)
+      return document.querySelector('#now svg')!.getBoundingClientRect().left - text.getBoundingClientRect().right
+    })
+    expect(gap, `${width} px`).toBeGreaterThan(0)
+  }
+})
+
 test('the controls never leave the screen or lie on each other', async ({ page }) => {
   await start(page, 'iso')
   await page.keyboard.press('.')

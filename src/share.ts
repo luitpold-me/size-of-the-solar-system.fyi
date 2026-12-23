@@ -18,13 +18,15 @@ export interface View {
   pitch: number
   /** Null follows the present. */
   t: number | null
-  /** Seconds per second. 0 is paused. */
+  /** Seconds per second, also while paused. */
   speed: number
+  paused: boolean
   /** Light on its way: along one line to a body, or in all directions from one. `after` is in seconds. */
   light: { kind: 'ride' | 'flash'; body: BodyId; after: number; back: boolean } | null
 }
 
 const DEG = 180 / Math.PI
+const CLOSEST_KM = 1e-4 // no view is closer than a few decimeters
 const IDS = new Set<string>(BODIES.map((b) => b.id))
 const MODES: Record<Mode, true> = { top: true, iso: true, free: true }
 
@@ -39,6 +41,7 @@ export function writeView(v: View) {
   parts.push(`turn=${round(v.yaw * DEG, 1e-3)},${round(v.pitch * DEG, 1e-3)}`)
   if (v.t !== null) parts.push(`time=${new Date(Math.round(toUnix(v.t) * 1000)).toISOString()}`)
   if (v.speed !== 1) parts.push(`speed=${v.speed}`)
+  if (v.paused) parts.push('paused')
   if (v.light) {
     parts.push(`${v.light.kind}=${v.light.body}`, `after=${round(v.light.after, 1e-3)}`)
     if (!v.light.back) parts.push('ahead')
@@ -61,7 +64,7 @@ export function readView(hash: string): View | null {
   const mode = q.get('view') ?? ''
   const km = numbers('km', 1, MAX_HEIGHT * 4)?.[0] ?? 0
   const turn = numbers('turn', 2, 1e4)
-  if (!at || !Object.hasOwn(MODES, mode) || !(km > 0) || !turn) return null
+  if (!at || !Object.hasOwn(MODES, mode) || !(km >= CLOSEST_KM) || !turn) return null
 
   const unix = Date.parse(q.get('time') ?? '') / 1000
   const t = Number.isNaN(unix) ? null : fromUnix(unix)
@@ -70,10 +73,11 @@ export function readView(hash: string): View | null {
   const [after] = numbers('after', 1, 1e9) ?? [-1]
   const kind = body('ride') ? 'ride' : 'flash'
   const lit = body(kind)
-  // A ride starts at the Sun and needs a goal. Neither works without its moment.
-  const light = lit && t !== null && after >= 0 && !(kind === 'ride' && info(lit).kind === 'Star') ? { kind, body: lit, after, back: !q.has('ahead') } as const : null
+  const left = t !== null && after >= 0 && t - after / 86400 >= RANGE.start
+  // A ride starts at the Sun and needs a goal. Neither works without the moment it left, within our dates.
+  const light = lit && left && !(kind === 'ride' && info(lit).kind === 'Star') ? { kind, body: lit, after, back: !q.has('ahead') } as const : null
   return {
-    at, mode: mode as Mode, km, t, light, card: body('card'), speed: numbers('speed', 1, 4e7)?.[0] ?? 1,
+    at, mode: mode as Mode, km, t, light, card: body('card'), speed: numbers('speed', 1, 4e7)?.[0] || 1, paused: q.has('paused'),
     offset: (numbers('from', 3, MAX_HEIGHT * 4) ?? [0, 0, 0]) as Vec3, yaw: turn[0] / DEG, pitch: turn[1] / DEG,
   }
 }

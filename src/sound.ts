@@ -20,6 +20,8 @@ export type SoundName = keyof typeof SOUNDS
 const VOLUME = 0.4
 /** Two answers to one action would blur into each other, in seconds. */
 const APART = 0.06
+/** An answer that comes later than this belongs to nothing anymore, in seconds. */
+const LATE = 0.5
 const IDLE_MS = 5000
 
 /** The way to the speaker: a soft echo, and a limit for when many tones meet. */
@@ -68,10 +70,11 @@ export class Sound {
     if (now - this.last < APART) return
     this.last = now
     try {
-      this.ctx ??= new AudioContext()
-      this.out ??= room(this.ctx)
-      if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {})
-      strike(this.ctx, this.out, name, up)
+      const ctx = (this.ctx ??= new AudioContext())
+      const out = (this.out ??= room(ctx))
+      if (ctx.state === 'running') strike(ctx, out, name, up)
+      // Safari may hold this back until the next tap. By then a pile of old tones would sound at once.
+      else ctx.resume().then(() => { if (performance.now() / 1000 - now < LATE) strike(ctx, out, name, up) }, () => {})
     } catch { /* No sound on this device, and nothing depends on it. */ }
     // A waiting audio device drains a phone.
     clearTimeout(this.rest)

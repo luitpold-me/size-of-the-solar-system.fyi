@@ -86,12 +86,45 @@ test('a link into a ride rides on, and a damaged one says so', async ({ page }) 
   await expect(page.locator('#status')).toContainText('damaged')
 })
 
+test('links to what cannot be shown leave a working page', async ({ page }) => {
+  const go = (hash: string) => page.evaluate((h) => { location.hash = h }, hash)
+  const map = 'view=top&km=4e7&turn=0,90'
+  // The first link starts the page, the others arrive while it runs.
+  await page.goto(`/#at=voyager1&${map}&time=2020-01-01T00:00:00Z&flash=earth&after=3600`)
+  await page.waitForFunction(() => window.app)
+  await expect(title(page)).toHaveText('Flash from Earth')
+  // From a probe to a date before its launch, and to another probe that is not there either.
+  await go(`#at=newhorizons&${map}&time=1960-06-01T00:00:00Z`)
+  await expect(page.locator('#status')).toContainText('There is no data for New Horizons')
+  await expect(page.locator('#clock time')).toContainText('Jun 1, 1960')
+  await expect(page.locator('#panel')).toBeHidden()
+  // A ride that never was, called up during one that is.
+  await go(`#at=mars&${map}&time=2026-12-23T12:00:00Z&ride=mars&after=10`)
+  await expect(title(page)).toHaveText('Sunlight to Mars')
+  await go(`#at=newhorizons&${map}&time=2020-01-01T00:00:00Z&ride=newhorizons&after=1e9`)
+  await expect(page.locator('#status')).toContainText('There is no data for New Horizons')
+  await expect(page.locator('#panel')).toBeHidden()
+  // Light from a probe before its launch: the rest of the view is fine.
+  await go(`#at=earth&${map}&time=1977-10-01T00:00:00Z&flash=voyager1&after=1e7`)
+  await expect(page.locator('#clock time')).toContainText('Oct 1, 1977')
+  await frames(page)
+  expect(await page.evaluate(() => Number.isFinite(window.app.camera.height))).toBe(true)
+})
+
+test('a paused view keeps its speed for later', async ({ page }) => {
+  await page.goto('/#at=earth&view=top&km=1e9&turn=0,90&time=2026-12-23T12:00:00Z&speed=86400&paused')
+  await page.waitForFunction(() => window.app)
+  await expect(page.locator('#clock span')).toHaveText('Paused')
+  await page.keyboard.press('Space')
+  await expect(page.locator('#clock span')).toHaveText('1 day per second')
+})
+
 test('a flash of light meets the Moon, goes on and ends', async ({ page }) => {
   await start(page)
   await flashFrom(page, 'earth')
   await later(page, 1.5)
   await expect(page.locator('#panel dl')).toContainText('Moon, 1 of ')
-  await expect(page.locator('#panel dl')).toContainText(/Venus|Mars|Mercury|Sun|Apophis/)
+  await expect(page.locator('#panel dl')).toContainText(/Next.* in \d/)
   // Another card can open meanwhile. Closing it leads back to the light.
   await page.evaluate(() => window.app.select('moon'))
   await expect(title(page)).toHaveText('Moon')

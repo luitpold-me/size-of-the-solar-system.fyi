@@ -21,16 +21,21 @@ export interface Flash {
   startKm: number
   /** Everything it will meet, in order. */
   arrivals: Arrival[]
+  /** Whether it leaves out something that is there now, because the data ends before the light arrives. */
+  partial: boolean
 }
 
-export function flashFrom(from: BodyId, t0: number, system: SolarSystem): Flash {
+/** Null if the body has no place at that moment. */
+export function flashFrom(from: BodyId, t0: number, system: SolarSystem): Flash | null {
+  if (!system.exists(from, t0)) return null
   const center = system.position(from, t0)
   const startKm = radiusOf(from)
-  const arrivals = BODIES.filter((b) => b.id !== from).flatMap(({ id }) => {
+  const others = BODIES.filter(({ id }) => id !== from && system.exists(id, t0))
+  const arrivals = others.flatMap(({ id }) => {
     const seconds = system.lightTo(id, t0, center, startKm + radiusOf(id))?.seconds
     return seconds === undefined ? [] : [{ id, seconds }]
   }).sort((a, b) => a.seconds - b.seconds)
-  return { from, t0, center, startKm, arrivals }
+  return { from, t0, center, startKm, arrivals, partial: arrivals.length < others.length }
 }
 
 export const radiusAt = (f: Flash, t: number) => f.startKm + (t - f.t0) * DAY * C_KM_S

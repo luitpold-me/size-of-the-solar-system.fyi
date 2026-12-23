@@ -1,16 +1,17 @@
 import { expect, test } from 'vitest'
-import { BODIES } from '../src/bodies.ts'
+import { BODIES, type BodyId } from '../src/bodies.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
-import { circle, flashFrom, radiusAt } from '../src/flash.ts'
+import { circle, flashFrom as lit, radiusAt } from '../src/flash.ts'
 import { C_KM_S, length, radiusOf, sub } from '../src/system.ts'
 import { RANGE, fromUnix } from '../src/time.ts'
 import { system } from './data.ts'
 
+const flashFrom = (from: BodyId, t: number) => lit(from, t, system)!
 const t0 = fromUnix(Date.UTC(2026, 11, 23, 12) / 1000)
 
 test('light meets every body exactly when it has come that far', () => {
   for (const from of ['sun', 'earth', 'neptune', 'phobos', 'voyager1'] as const) {
-    const f = flashFrom(from, t0, system)
+    const f = flashFrom(from, t0)
     expect(f.arrivals.length).toBe(BODIES.length - 1)
     f.arrivals.forEach(({ id, seconds }, i) => {
       expect(seconds).toBeGreaterThan(0)
@@ -23,11 +24,11 @@ test('light meets every body exactly when it has come that far', () => {
 })
 
 test('a flash from the Sun takes as long as the ride, one from Earth meets the Moon first', () => {
-  const sun = flashFrom('sun', t0, system)
+  const sun = flashFrom('sun', t0)
   for (const id of ['earth', 'jupiter', 'voyager2'] as const) {
     expect(sun.arrivals.find((a) => a.id === id)!.seconds).toBeCloseTo(system.aimLight(id, t0, radiusOf(id))!.seconds, 4)
   }
-  const [first] = flashFrom('earth', t0, system).arrivals
+  const [first] = flashFrom('earth', t0).arrivals
   expect(first.id).toBe('moon')
   // Center to center it is 1.17 to 1.36 light seconds over the year.
   expect(first.seconds + (radiusOf('earth') + radiusOf('moon')) / C_KM_S).toBeGreaterThan(1.16)
@@ -35,11 +36,17 @@ test('a flash from the Sun takes as long as the ride, one from Earth meets the M
 })
 
 test('nothing is said about bodies after their data ends', () => {
-  expect(flashFrom('sun', RANGE.end, system).arrivals).toEqual([])
+  expect(flashFrom('sun', RANGE.end).arrivals).toEqual([])
   const last = system.curve('newhorizons').meta.end
-  const ids = flashFrom('sun', last - 60 / 86400, system).arrivals.map((a) => a.id)
+  const late = flashFrom('sun', last - 60 / 86400)
+  const ids = late.arrivals.map((a) => a.id)
   expect(ids).not.toContain('newhorizons')
   expect(ids).toContain('neptune')
+  expect(late.partial).toBe(true)
+  expect(flashFrom('sun', t0).partial).toBe(false)
+  // Before their launch, probes are no part of it, and none can shine.
+  expect(flashFrom('sun', RANGE.start).partial).toBe(false)
+  expect(flashFrom('voyager1', RANGE.start)).toBeNull()
 })
 
 test('the circle has the right radius and stays round where the camera looks', () => {
