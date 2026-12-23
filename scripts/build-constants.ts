@@ -4,6 +4,7 @@ import manifest from '../src/data/ephemeris.json' with { type: 'json' }
 import { BODIES, isProbe, type BodyId } from '../src/bodies.ts'
 import type { EphemerisManifest } from '../src/ephemeris.ts'
 import type { SourceId } from '../src/facts.ts'
+import type { Physical } from '../src/system.ts'
 import { sheet } from './horizons.ts'
 
 const NAIF = 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels'
@@ -51,42 +52,69 @@ const SBDB: Partial<Record<BodyId, number>> = {
   ida: 243, eros: 433, itokawa: 25143, ryugu: 162173, bennu: 101955, didymos: 65803, apophis: 99942,
 }
 
-interface Physical {
-  /** Number in the JPL Small-Body Database. */
-  sbdb?: number
-  /** Semi-axes in km. A body whose orientation nobody can tell is a sphere of the same volume. */
-  radii: number[]
-  /** Measured full lengths in km, where they differ from what is drawn. */
-  lengths?: number[]
-  gm?: number
-  massLabel?: string
-  spinDays?: number
-  spinLabel?: string
-  /** One orbit in days. */
-  orbitDays?: number
-  albedo?: number
-  /** IAU rotation model, see src/rotation.ts. */
-  model?: Record<string, number[]>
-  from: Partial<Record<'size' | 'mass' | 'spin' | 'orbit' | 'albedo', SourceId>>
-}
-
 const G = 6.6743e-20 // km^3 kg^-1 s^-2, CODATA 2022
 
+/** Three semi-axes from three full lengths, for bodies whose orientation is known. */
+const half = (...lengths: number[]) => lengths.map((x) => x / 2)
+const ball = (radius: number) => [radius, radius, radius]
+
 /**
- * Newer measurements than the JPL tables have, read from the Wikipedia article of each body,
- * which names the papers: Eris (Sicardy 2011, Holler 2021, Brown & Butler 2023, Szakats 2023),
- * Haumea (Ortiz 2017, Proudfoot 2024 and 2026), Hygiea and Juno (Vernazza 2021),
- * Didymos (Cheng 2023, Naidu 2020), Itokawa (Mueller 2011, one of four values from 0.23 to 0.53).
+ * Newer measurements than the JPL tables have, read from the Wikipedia article of each body, which
+ * names the papers: Mallama 2017 (Mercury, Venus, Mars), Mankovich 2019 (Saturn's rotation),
+ * Brozovic 2024 (Pluto, Charon), Park 2019 and Ciarniello 2020 (Ceres), Ortiz 2017, Proudfoot 2024
+ * and 2026 (Haumea), Hromakina 2019 and Bamberger 2025 (Makemake), Sicardy 2011, Holler 2021 and
+ * Szakats 2023 (Eris), Ernst 2023, Simonelli 1998 and Thomas 1996 (Phobos, Deimos), Oberst &
+ * Schuster 2004 and Lopes 2023 (Io), Dhingra (Europa), Nadezhdina 2024 and Buratti 1991 (Ganymede,
+ * Callisto), Verbiscer 2007 and 2018 (moons of Saturn), Tajeddine 2014 (Mimas), Park 2024
+ * (Enceladus), Tortora 2016 (Rhea), Corlies 2017 (Titan), Zubarev 2025 (Hyperion), Rambaux 2020 and
+ * Miller 2011 (Phoebe), Jacobson & Park 2025, Showalter 2006, Karkoschka 2001, Assafin 2023 and
+ * DeColibus 2026 (moons of Uranus), Karkoschka 2003 (Proteus), Li 2013 (Vesta), Vernazza 2021 and
+ * Fuentes-Munoz 2025 (Juno, Hygiea), Shepard 2021 (Psyche), Belton 1996 (Ida), Fujiwara 2006 and
+ * Mueller 2011 (Itokawa, one of four values from 0.23 to 0.53), Watanabe 2019 (Ryugu), Cheng 2023
+ * and Naidu 2020 (Didymos).
  */
 const ARTICLE: Partial<Record<BodyId, Partial<Physical>>> = {
-  pluto: { albedo: 0.52 },
-  charon: { albedo: 0.38 },
-  itokawa: { albedo: 0.283 },
-  eris: { radii: [1163, 1163, 1163], gm: 1.638e22 * G, spinDays: 15.786, albedo: 0.96 },
-  haumea: { radii: [772, 772, 772], lengths: [2122, 1688, 1036], gm: 3.952e21 * G, massLabel: 'Mass with its moons', spinDays: 3.915341 / 24, albedo: 0.51 },
-  hygiea: { radii: [216.5, 216.5, 216.5], spinDays: 13.82559 / 24, albedo: 0.063 },
-  juno: { radii: [127, 127, 127], spinDays: 7.209531 / 24, albedo: 0.202 },
-  didymos: { radii: [0.3825, 0.3825, 0.3825], lengths: [0.851, 0.849, 0.62], gm: 5.4e11 * G, massLabel: 'Mass with its moon', spinDays: 2.26 / 24, albedo: 0.15 },
+  mercury: { albedo: 0.142 },
+  venus: { albedo: 0.689 },
+  mars: { albedo: 0.17 },
+  saturn: { spinDays: (10 + 33 / 60 + 38 / 3600) / 24 },
+  pluto: { kg: 1.3025e22, albedo: 0.52 },
+  ceres: { radii: half(966.42, 962, 891.86), albedo: 0.097 },
+  haumea: { radii: ball(772), lengths: [2122, 1688, 1036], kg: 3.952e21, massLabel: 'Mass with its moons', spinDays: 3.915341 / 24, albedos: [0.51, 0.66], albedosBy: 'study' },
+  makemake: { kg: 2.69e21, albedo: 0.82 },
+  eris: { radii: ball(1163), kg: 1.638e22, spinDays: 15.786, albedo: 0.96 },
+  phobos: { radii: half(25.9, 22.6, 18.32), albedo: 0.071 },
+  deimos: { radii: half(16.08, 11.78, 10.22), albedo: 0.068 },
+  io: { radii: half(3662.2, 3640.8, 3633.2), albedo: 0.62 },
+  europa: { albedos: [0.62, 0.72], albedosBy: 'side' },
+  ganymede: { radii: half(5271.48, 5264.76, 5258.56), albedos: [0.43, 0.46], albedosBy: 'side' },
+  callisto: { albedos: [0.2, 0.23], albedosBy: 'side' },
+  mimas: { radii: half(413.2, 391.46, 380.94), albedo: 0.962 },
+  enceladus: { radii: half(512.42, 502.78, 497.26), albedo: 1.375 },
+  tethys: { albedo: 1.229 },
+  dione: { albedo: 0.998 },
+  rhea: { radii: half(1531.36, 1527.2, 1525.72), albedo: 0.949 },
+  titan: { radii: half(5150.248, 5149.492, 5148.828) },
+  hyperion: { radii: ball(133.6), lengths: [361.8, 258, 204], albedo: 0.44 },
+  iapetus: { albedos: [0.04, 0.45], albedosBy: 'side' },
+  phoebe: { radii: half(219.4, 219.4, 202.4), albedo: 0.0856 },
+  miranda: { kg: 6.16e19, albedo: 0.462 },
+  ariel: { kg: 1.25e21, albedo: 0.533 },
+  umbriel: { radii: ball(582.4), kg: 1.28e21, albedo: 0.26 },
+  titania: { kg: 3.338e21, albedo: 0.346 },
+  oberon: { kg: 3.209e21, albedo: 0.295 },
+  triton: { albedo: 0.76 },
+  proteus: { kg: null, albedo: 0.096 },
+  nereid: { spinDays: 11.594 / 24, albedos: [0.25, 0.27], albedosBy: 'study' },
+  charon: { kg: 1.5897e21, albedo: 0.38 },
+  vesta: { radii: half(569.24, 554.48, 452.46), albedo: 0.38 },
+  juno: { radii: ball(127), lengths: [288, 250, 225], kg: 2.719e19, spinDays: 7.209531 / 24, albedo: 0.202 },
+  hygiea: { radii: ball(216.5), lengths: [450, 430, 424], kg: 8.237e19, spinDays: 13.82559 / 24, albedo: 0.063 },
+  psyche: { kg: 2.395e19, spinDays: 4.195948 / 24, albedo: 0.16 },
+  ida: { radii: half(59.8, 25.4, 18.6) },
+  itokawa: { kg: 3.51e10, albedo: 0.283 },
+  ryugu: { radii: ball(0.448), lengths: [1.004, 1.004, 0.876], kg: 4.5e11 },
+  didymos: { radii: ball(0.3825), lengths: [0.851, 0.849, 0.62], kg: 5.4e11, massLabel: 'Mass with its moon', spinDays: 2.26 / 24, albedo: 0.15 },
 }
 
 /** JPL's planet page: radius, albedo, rotation and orbit by name. */
@@ -115,7 +143,7 @@ async function physical(id: BodyId, parent?: BodyId): Promise<Physical> {
   const naif = NAIF_ID[id]
   const out: Physical = { radii: [], from: {} }
   const put = (part: keyof Physical['from'], source: SourceId, values: Partial<Physical>) => {
-    if (Object.values(values).some((v) => v === undefined || (typeof v === 'number' && !(Math.abs(v) > 0)))) return
+    if (Object.values(values).some((v) => v === undefined || [v].flat().some((x) => typeof x === 'number' && !(Math.abs(x) > 0)))) return
     Object.assign(out, values)
     out.from[part] = source
   }
@@ -178,14 +206,16 @@ async function physical(id: BodyId, parent?: BodyId): Promise<Physical> {
       put('size', 'wikipedia', { radii: a.radii })
     }
     if (a.lengths) out.lengths = a.lengths
-    if (a.gm) put('mass', 'wikipedia', { gm: a.gm })
+    if (a.kg !== undefined) put('mass', 'wikipedia', { kg: a.kg })
+    if (a.kg && !parent) out.gm = a.kg * G
     if (a.massLabel) out.massLabel = a.massLabel
     put('spin', 'wikipedia', { spinDays: a.spinDays })
     put('albedo', 'wikipedia', { albedo: a.albedo })
+    if (a.albedos) put('albedo', 'wikipedia', { albedo: Number(((a.albedos[0] + a.albedos[1]) / 2).toFixed(3)), albedos: a.albedos, albedosBy: a.albedosBy })
   }
-  // Pravec et al. 2014 (see the database): it turns about two axes at once.
   if (s) out.sbdb = SBDB[id]
-  if (id === 'apophis') out.spinLabel = 'Tumbles about once in'
+  // It turns about two axes at once. This is the period of its light, see the note in the database.
+  if (id === 'apophis') out.spinLabel = 'Its brightness repeats every'
   return out
 }
 
@@ -235,6 +265,6 @@ for (const p of ['jupiter', 'saturn', 'uranus', 'neptune', 'titan']) colors[p] =
 await writeFile('src/data/constants.json', JSON.stringify({ bodies, leapSeconds, colors }, null, 1) + '\n')
 for (const [id, b] of Object.entries(bodies)) {
   console.log(id.padEnd(10), b.radii.map((x) => Number(x.toPrecision(6))).join(' × ').padEnd(28), (b.lengths ? `real ${b.lengths.join(' × ')}` : '').padEnd(26),
-    `gm ${b.gm?.toPrecision(5)}`.padEnd(15), `spin ${b.spinDays?.toPrecision(6)}`.padEnd(15), `orbit ${b.orbitDays?.toPrecision(7)}`.padEnd(18), `albedo ${b.albedo}`.padEnd(14), b.model ? 'model' : '-----', Object.values(b.from).join(' '))
+    `kg ${(b.kg ?? (b.gm ?? 0) / G).toPrecision(5)}`.padEnd(15), `spin ${b.spinDays?.toPrecision(6)}`.padEnd(15), `orbit ${b.orbitDays?.toPrecision(7)}`.padEnd(18), `albedo ${b.albedo}`.padEnd(14), b.model ? 'model' : '-----', Object.values(b.from).join(' '))
 }
 console.log(colors)

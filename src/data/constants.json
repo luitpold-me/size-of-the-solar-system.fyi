@@ -48,12 +48,12 @@
     "size": "pck",
     "mass": "gm",
     "orbit": "planets",
-    "albedo": "planets",
+    "albedo": "wikipedia",
     "spin": "pck"
    },
    "gm": 22031.868551400003,
    "orbitDays": 87.969257175,
-   "albedo": 0.106,
+   "albedo": 0.142,
    "spinDays": 58.64614590235795,
    "model": {
     "poleRa": [
@@ -119,12 +119,12 @@
     "size": "pck",
     "mass": "gm",
     "orbit": "planets",
-    "albedo": "planets",
+    "albedo": "wikipedia",
     "spin": "pck"
    },
    "gm": 324858.592,
    "orbitDays": 224.700799215,
-   "albedo": 0.65,
+   "albedo": 0.689,
    "spinDays": -243.01848398589195,
    "model": {
     "poleRa": [
@@ -230,12 +230,12 @@
     "size": "pck",
     "mass": "gm",
     "orbit": "planets",
-    "albedo": "planets",
+    "albedo": "wikipedia",
     "spin": "pck"
    },
    "gm": 42828.37362069909,
    "orbitDays": 686.9795859000001,
-   "albedo": 0.15,
+   "albedo": 0.17,
    "spinDays": 1.0259567559602898,
    "model": {
     "poleRa": [
@@ -537,12 +537,12 @@
     "mass": "gm",
     "orbit": "planets",
     "albedo": "planets",
-    "spin": "pck"
+    "spin": "wikipedia"
    },
    "gm": 37931206.23436167,
    "orbitDays": 10755.6986445,
    "albedo": 0.47,
-   "spinDays": 0.4440092592388495,
+   "spinDays": 0.4400231481481482,
    "model": {
     "poleRa": [
      40.589,
@@ -770,21 +770,21 @@
   },
   "ceres": {
    "radii": [
-    487.3,
-    487.3,
-    446
+    483.21,
+    481,
+    445.93
    ],
    "from": {
-    "size": "pck",
+    "size": "wikipedia",
     "mass": "gm",
     "spin": "pck",
     "orbit": "sbdb",
-    "albedo": "sbdb"
+    "albedo": "wikipedia"
    },
    "gm": 62.62888864440993,
    "spinDays": 0.3780904165422119,
    "orbitDays": 1679.853119758983,
-   "albedo": 0.09,
+   "albedo": 0.097,
    "model": {
     "poleRa": [
      291.418,
@@ -819,12 +819,12 @@
    ],
    "from": {
     "size": "pck",
-    "mass": "gm",
+    "mass": "wikipedia",
     "orbit": "planets",
     "albedo": "wikipedia",
     "spin": "pck"
    },
-   "gm": 869.6138177608748,
+   "gm": 869.327575,
    "orbitDays": 90553.0174125,
    "albedo": 0.52,
    "spinDays": 6.387222999112575,
@@ -851,7 +851,8 @@
     "nutDegree": [
      1
     ]
-   }
+   },
+   "kg": 1.3025e+22
   },
   "haumea": {
    "radii": [
@@ -860,22 +861,28 @@
     772
    ],
    "from": {
-    "size": "wikipedia",
     "spin": "wikipedia",
     "orbit": "sbdb",
+    "size": "wikipedia",
     "mass": "wikipedia",
     "albedo": "wikipedia"
    },
    "spinDays": 0.16313920833333334,
    "orbitDays": 103208.1173403618,
    "gm": 263.768336,
-   "albedo": 0.51,
+   "albedo": 0.585,
    "lengths": [
     2122,
     1688,
     1036
    ],
+   "kg": 3.952e+21,
    "massLabel": "Mass with its moons",
+   "albedos": [
+    0.51,
+    0.66
+   ],
+   "albedosBy": "study",
    "sbdb": 136108
   },
   "makemake": {
@@ -885,16 +892,17 @@
     708.0376043836768
    ],
    "from": {
-    "size": "planets",
     "spin": "sbdb",
     "orbit": "sbdb",
-    "mass": "planets",
-    "albedo": "planets"
+    "size": "planets",
+    "mass": "wikipedia",
+    "albedo": "wikipedia"
    },
    "spinDays": 0.9511083333333333,
    "orbitDays": 112364.8068762869,
-   "gm": 206.9033,
-   "albedo": 0.81,
+   "gm": 179.53867,
+   "albedo": 0.82,
+   "kg": 2.69e+21,
    "sbdb": 136472
   },
   "eris": {
@@ -904,9 +912,9 @@
     1163
    ],
    "from": {
-    "size": "wikipedia",
     "spin": "wikipedia",
     "orbit": "sbdb",
+    "size": "wikipedia",
     "mass": "wikipedia",
     "albedo": "wikipedia"
    },
@@ -914,6 +922,7 @@
    "orbitDays": 204516.6629430732,
    "gm": 1093.25034,
    "albedo": 0.96,
+   "kg": 1.638e+22,
    "sbdb": 136199
   },
   "moon": {
@@ -1029,16 +1038,16 @@
   },
   "phobos": {
    "radii": [
-    13,
-    11.4,
-    9.1
+    12.95,
+    11.3,
+    9.16
    ],
    "from": {
     "mass": "gm",
     "spin": "pck",
-    "size": "pck",
+    "size": "wikipedia",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 0.0007087546066894452,
    "spinDays": 0.318910104370432,
@@ -1162,20 +1171,20 @@
     ]
    },
    "orbitDays": 0.3189100657329701,
-   "albedo": 0.06
+   "albedo": 0.071
   },
   "deimos": {
    "radii": [
-    7.8,
-    6,
-    5.1
+    8.04,
+    5.89,
+    5.11
    ],
    "from": {
     "mass": "gm",
     "spin": "pck",
-    "size": "pck",
+    "size": "wikipedia",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 0.00009615569648120313,
    "spinDays": 1.2624407885466924,
@@ -1316,20 +1325,20 @@
     ]
    },
    "orbitDays": 1.262440800298161,
-   "albedo": 0.06
+   "albedo": 0.068
   },
   "io": {
    "radii": [
-    1829.4,
-    1819.4,
-    1815.7
+    1831.1,
+    1820.4,
+    1816.6
    ],
    "from": {
     "mass": "gm",
     "spin": "pck",
-    "size": "pck",
+    "size": "wikipedia",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 5959.915466180539,
    "spinDays": 1.769137799754121,
@@ -1404,7 +1413,7 @@
     ]
    },
    "orbitDays": 1.7691377615920993,
-   "albedo": 0.63
+   "albedo": 0.62
   },
   "europa": {
    "radii": [
@@ -1417,7 +1426,7 @@
     "spin": "pck",
     "size": "pck",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 3202.712099607295,
    "spinDays": 3.551181079177,
@@ -1501,20 +1510,25 @@
     ]
    },
    "orbitDays": 3.5511810262446506,
-   "albedo": 0.67
+   "albedo": 0.67,
+   "albedos": [
+    0.62,
+    0.72
+   ],
+   "albedosBy": "side"
   },
   "ganymede": {
    "radii": [
-    2631.2,
-    2631.2,
-    2631.2
+    2635.74,
+    2632.38,
+    2629.28
    ],
    "from": {
     "mass": "gm",
     "spin": "pck",
-    "size": "pck",
+    "size": "wikipedia",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 9887.832752719638,
    "spinDays": 7.154553119547032,
@@ -1595,7 +1609,12 @@
     ]
    },
    "orbitDays": 7.154553237208594,
-   "albedo": 0.43
+   "albedo": 0.445,
+   "albedos": [
+    0.43,
+    0.46
+   ],
+   "albedosBy": "side"
   },
   "callisto": {
    "radii": [
@@ -1608,7 +1627,7 @@
     "spin": "pck",
     "size": "pck",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 7179.283402579837,
    "spinDays": 16.689017974837274,
@@ -1695,20 +1714,25 @@
     ]
    },
    "orbitDays": 16.689017398792032,
-   "albedo": 0.17
+   "albedo": 0.215,
+   "albedos": [
+    0.2,
+    0.23
+   ],
+   "albedosBy": "side"
   },
   "mimas": {
    "radii": [
-    207.8,
-    196.7,
-    190.6
+    206.6,
+    195.73,
+    190.47
    ],
    "from": {
     "mass": "gm",
     "spin": "pck",
-    "size": "pck",
+    "size": "wikipedia",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 2.503488768152587,
    "spinDays": 0.942421810174755,
@@ -1781,20 +1805,20 @@
     ]
    },
    "orbitDays": 0.9424206649135213,
-   "albedo": 0.6
+   "albedo": 0.962
   },
   "enceladus": {
    "radii": [
-    256.6,
-    251.4,
-    248.3
+    256.21,
+    251.39,
+    248.63
    ],
    "from": {
     "mass": "gm",
     "spin": "pck",
-    "size": "pck",
+    "size": "wikipedia",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 7.210366688598896,
    "spinDays": 1.3702180837122833,
@@ -1840,7 +1864,7 @@
     ]
    },
    "orbitDays": 1.3702181148181833,
-   "albedo": 1.04
+   "albedo": 1.375
   },
   "tethys": {
    "radii": [
@@ -1853,7 +1877,7 @@
     "spin": "pck",
     "size": "pck",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 41.21352885489587,
    "spinDays": 1.887802560771137,
@@ -1926,7 +1950,7 @@
     ]
    },
    "orbitDays": 1.8878027890035436,
-   "albedo": 0.8
+   "albedo": 1.229
   },
   "dione": {
    "radii": [
@@ -1939,7 +1963,7 @@
     "spin": "pck",
     "size": "pck",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 73.11607172482067,
    "spinDays": 2.7369155525527336,
@@ -1985,20 +2009,20 @@
     ]
    },
    "orbitDays": 2.7369155704789705,
-   "albedo": 0.6
+   "albedo": 0.998
   },
   "rhea": {
    "radii": [
-    765,
-    763.1,
-    762.4
+    765.68,
+    763.6,
+    762.86
    ],
    "from": {
     "mass": "gm",
     "spin": "pck",
-    "size": "pck",
+    "size": "wikipedia",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 153.9417519146563,
    "spinDays": 4.517502623458083,
@@ -2071,18 +2095,18 @@
     ]
    },
    "orbitDays": 4.517502742443788,
-   "albedo": 0.6
+   "albedo": 0.949
   },
   "titan": {
    "radii": [
-    2575.15,
-    2574.78,
-    2574.47
+    2575.124,
+    2574.746,
+    2574.414
    ],
    "from": {
     "mass": "gm",
     "spin": "pck",
-    "size": "pck",
+    "size": "wikipedia",
     "orbit": "horizons",
     "albedo": "horizons"
    },
@@ -2161,24 +2185,24 @@
   },
   "hyperion": {
    "radii": [
-    134.99321246166784,
-    134.99321246166784,
-    134.99321246166784
+    133.6,
+    133.6,
+    133.6
    ],
    "from": {
     "mass": "gm",
-    "size": "pck",
+    "size": "wikipedia",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 0.3704913747932265,
-   "lengths": [
-    360.2,
-    266,
-    205.4
-   ],
    "orbitDays": 21.27659317352989,
-   "albedo": 0.25
+   "albedo": 0.44,
+   "lengths": [
+    361.8,
+    258,
+    204
+   ]
   },
   "iapetus": {
    "radii": [
@@ -2191,7 +2215,7 @@
     "spin": "pck",
     "size": "pck",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 120.5151060137642,
    "spinDays": 79.3308495725786,
@@ -2237,20 +2261,25 @@
     ]
    },
    "orbitDays": 79.33096971502924,
-   "albedo": 0.6
+   "albedo": 0.245,
+   "albedos": [
+    0.04,
+    0.45
+   ],
+   "albedosBy": "side"
   },
   "phoebe": {
    "radii": [
-    109.4,
-    108.5,
-    101.8
+    109.7,
+    109.7,
+    101.2
    ],
    "from": {
     "mass": "gm",
     "spin": "pck",
-    "size": "pck",
+    "size": "wikipedia",
     "orbit": "satellites",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 0.5547860052791678,
    "spinDays": 0.38641576833945335,
@@ -2296,7 +2325,7 @@
     ]
    },
    "orbitDays": 550.30391,
-   "albedo": 0.081
+   "albedo": 0.0856
   },
   "miranda": {
    "radii": [
@@ -2305,11 +2334,11 @@
     232.9
    ],
    "from": {
-    "mass": "gm",
+    "mass": "wikipedia",
     "spin": "pck",
     "size": "pck",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 4.3195168992321,
    "spinDays": -1.4134792329110395,
@@ -2432,7 +2461,8 @@
     ]
    },
    "orbitDays": 1.4134793993111008,
-   "albedo": 0.27
+   "albedo": 0.462,
+   "kg": 61600000000000000000
   },
   "ariel": {
    "radii": [
@@ -2441,11 +2471,11 @@
     577.7
    ],
    "from": {
-    "mass": "gm",
+    "mass": "wikipedia",
     "spin": "pck",
     "size": "pck",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 83.46344431770477,
    "spinDays": -2.52037887166924,
@@ -2553,20 +2583,21 @@
     ]
    },
    "orbitDays": 2.520379212207767,
-   "albedo": 0.34
+   "albedo": 0.533,
+   "kg": 1.25e+21
   },
   "umbriel": {
    "radii": [
-    584.7,
-    584.7,
-    584.7
+    582.4,
+    582.4,
+    582.4
    ],
    "from": {
-    "mass": "gm",
+    "mass": "wikipedia",
     "spin": "pck",
-    "size": "pck",
+    "size": "wikipedia",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 85.09338094489388,
    "spinDays": -4.144176246161251,
@@ -2677,7 +2708,8 @@
     ]
    },
    "orbitDays": 4.144177109174045,
-   "albedo": 0.18
+   "albedo": 0.26,
+   "kg": 1.28e+21
   },
   "titania": {
    "radii": [
@@ -2686,11 +2718,11 @@
     788.9
    ],
    "from": {
-    "mass": "gm",
+    "mass": "wikipedia",
     "spin": "pck",
     "size": "pck",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 226.9437003741248,
    "spinDays": -8.70586545787208,
@@ -2804,7 +2836,8 @@
     ]
    },
    "orbitDays": 8.705868944263688,
-   "albedo": 0.27
+   "albedo": 0.346,
+   "kg": 3.338e+21
   },
   "oberon": {
    "radii": [
@@ -2813,11 +2846,11 @@
     761.4
    ],
    "from": {
-    "mass": "gm",
+    "mass": "wikipedia",
     "spin": "pck",
     "size": "pck",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 205.3234302535623,
    "spinDays": -13.46323198077666,
@@ -2934,7 +2967,8 @@
     ]
    },
    "orbitDays": 13.463237504924598,
-   "albedo": 0.24
+   "albedo": 0.295,
+   "kg": 3.209e+21
   },
   "triton": {
    "radii": [
@@ -2947,7 +2981,7 @@
     "spin": "pck",
     "size": "pck",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 1428.495462910464,
    "spinDays": -5.876854078286229,
@@ -3065,7 +3099,7 @@
     ]
    },
    "orbitDays": 5.876844531172702,
-   "albedo": 0.7
+   "albedo": 0.76
   },
   "proteus": {
    "radii": [
@@ -3074,11 +3108,11 @@
     201
    ],
    "from": {
-    "mass": "gm",
+    "mass": "wikipedia",
     "spin": "pck",
     "size": "pck",
     "orbit": "horizons",
-    "albedo": "horizons"
+    "albedo": "wikipedia"
    },
    "gm": 2.583422379120727,
    "spinDays": 1.1223154816922492,
@@ -3196,7 +3230,8 @@
     ]
    },
    "orbitDays": 1.1223147415727501,
-   "albedo": 0.06
+   "albedo": 0.096,
+   "kg": null
   },
   "nereid": {
    "radii": [
@@ -3207,10 +3242,17 @@
    "from": {
     "size": "pck",
     "orbit": "satellites",
-    "albedo": "horizons"
+    "albedo": "wikipedia",
+    "spin": "wikipedia"
    },
    "orbitDays": 360.133039,
-   "albedo": 0.2
+   "albedo": 0.26,
+   "spinDays": 0.4830833333333333,
+   "albedos": [
+    0.25,
+    0.27
+   ],
+   "albedosBy": "study"
   },
   "charon": {
    "radii": [
@@ -3219,7 +3261,7 @@
     606
    ],
    "from": {
-    "mass": "gm",
+    "mass": "wikipedia",
     "spin": "pck",
     "size": "pck",
     "orbit": "horizons",
@@ -3252,25 +3294,26 @@
     ]
    },
    "orbitDays": 6.387222110843069,
+   "kg": 1.5897e+21,
    "albedo": 0.38
   },
   "vesta": {
    "radii": [
-    289,
-    280,
-    229
+    284.62,
+    277.24,
+    226.23
    ],
    "from": {
-    "size": "pck",
+    "size": "wikipedia",
     "mass": "gm",
     "spin": "pck",
     "orbit": "sbdb",
-    "albedo": "sbdb"
+    "albedo": "wikipedia"
    },
    "gm": 17.288232879171513,
    "spinDays": 0.22258867699606225,
    "orbitDays": 1325.389042911101,
-   "albedo": 0.4228,
+   "albedo": 0.38,
    "model": {
     "poleRa": [
      309.031,
@@ -3351,12 +3394,18 @@
     "spin": "wikipedia",
     "orbit": "sbdb",
     "albedo": "wikipedia",
-    "mass": "gm"
+    "mass": "wikipedia"
    },
    "spinDays": 0.300397125,
    "orbitDays": 1594.434579527149,
    "albedo": 0.202,
-   "gm": 1.920570700202589,
+   "gm": 1.81474217,
+   "lengths": [
+    288,
+    250,
+    225
+   ],
+   "kg": 27190000000000000000,
    "sbdb": 3
   },
   "hygiea": {
@@ -3367,15 +3416,21 @@
    ],
    "from": {
     "size": "wikipedia",
-    "mass": "gm",
+    "mass": "wikipedia",
     "spin": "wikipedia",
     "orbit": "sbdb",
     "albedo": "wikipedia"
    },
-   "gm": 5.625147645385229,
+   "gm": 5.49762091,
    "spinDays": 0.57606625,
    "orbitDays": 2042.987283349627,
    "albedo": 0.063,
+   "lengths": [
+    450,
+    430,
+    424
+   ],
+   "kg": 82370000000000000000,
    "sbdb": 10
   },
   "psyche": {
@@ -3386,30 +3441,31 @@
    ],
    "from": {
     "size": "sbdb",
-    "mass": "gm",
-    "spin": "sbdb",
+    "mass": "wikipedia",
+    "spin": "wikipedia",
     "orbit": "sbdb",
-    "albedo": "sbdb"
+    "albedo": "wikipedia"
    },
    "lengths": [
     278,
     238,
     171
    ],
-   "gm": 1.5896582441709424,
-   "spinDays": 0.1748333333333333,
+   "gm": 1.59849485,
+   "spinDays": 0.17483116666666665,
    "orbitDays": 1827.87996016922,
-   "albedo": 0.1203,
+   "albedo": 0.16,
+   "kg": 23950000000000000000,
    "sbdb": 16
   },
   "ida": {
    "radii": [
-    26.8,
-    12,
-    7.6
+    29.9,
+    12.7,
+    9.3
    ],
    "from": {
-    "size": "pck",
+    "size": "wikipedia",
     "mass": "sbdb",
     "spin": "pck",
     "orbit": "sbdb",
@@ -3496,12 +3552,12 @@
    ],
    "from": {
     "size": "pck",
-    "mass": "sbdb",
+    "mass": "wikipedia",
     "spin": "pck",
     "orbit": "sbdb",
     "albedo": "wikipedia"
    },
-   "gm": 2.1e-9,
+   "gm": 2.3426793e-9,
    "spinDays": 0.5055164482414346,
    "orbitDays": 556.4884171058932,
    "model": {
@@ -3528,6 +3584,7 @@
      1
     ]
    },
+   "kg": 35100000000,
    "albedo": 0.283,
    "sbdb": 25143
   },
@@ -3538,16 +3595,22 @@
     0.448
    ],
    "from": {
-    "size": "sbdb",
-    "mass": "sbdb",
+    "size": "wikipedia",
+    "mass": "wikipedia",
     "spin": "sbdb",
     "orbit": "sbdb",
     "albedo": "sbdb"
    },
-   "gm": 3e-8,
+   "gm": 3.003435e-8,
    "spinDays": 0.31802583333333334,
    "orbitDays": 474.7027265420688,
    "albedo": 0.045,
+   "lengths": [
+    1.004,
+    1.004,
+    0.876
+   ],
+   "kg": 450000000000,
    "sbdb": 162173
   },
   "bennu": {
@@ -3594,6 +3657,7 @@
     0.849,
     0.62
    ],
+   "kg": 540000000000,
    "gm": 3.604122e-8,
    "massLabel": "Mass with its moon",
    "albedo": 0.15,
@@ -3615,7 +3679,7 @@
    "orbitDays": 323.5553366891694,
    "albedo": 0.35,
    "sbdb": 99942,
-   "spinLabel": "Tumbles about once in"
+   "spinLabel": "Its brightness repeats every"
   }
  },
  "leapSeconds": [

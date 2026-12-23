@@ -55,19 +55,23 @@ export const TRACKS = [
  * older orbit of the planet, up to 13,600 km from today's (Voyager 2 at Neptune). What was
  * measured precisely is the distance to the planet. So close to a planet we take the path
  * around that planet, and let the difference fade out over the months before and after.
+ *
+ * `until`: from this minute on, JPL's path around the Sun was solved with today's orbit of the
+ * planet, and both answers agree. The whole difference applies until then, and none of it after.
  */
-export const FLYBYS = [
+export const FLYBYS: { id: string; planet: string; date: string; until?: string }[] = [
   { id: 'pioneer10', planet: '5', date: '1973-12-04' }, { id: 'pioneer11', planet: '5', date: '1974-12-03' }, { id: 'pioneer11', planet: '6', date: '1979-09-01' },
-  { id: 'voyager1', planet: '5', date: '1979-03-05' }, { id: 'voyager1', planet: '6', date: '1980-11-12' },
-  { id: 'voyager2', planet: '5', date: '1979-07-09' }, { id: 'voyager2', planet: '6', date: '1981-08-26' }, { id: 'voyager2', planet: '7', date: '1986-01-24' }, { id: 'voyager2', planet: '8', date: '1989-08-25' },
+  { id: 'voyager1', planet: '5', date: '1979-03-05' }, { id: 'voyager1', planet: '6', date: '1980-11-12', until: '1981-01-01T00:00:30' },
+  { id: 'voyager2', planet: '5', date: '1979-07-09' }, { id: 'voyager2', planet: '6', date: '1981-08-26' }, { id: 'voyager2', planet: '7', date: '1986-01-24' }, { id: 'voyager2', planet: '8', date: '1989-08-25', until: '1989-08-29T08:00:30' },
 ]
-export const daysOf = (date: string) => Date.parse(`${date}T12:00Z`) / 86_400_000 - 10957.5
+export const daysOf = (date: string) => Date.parse(date.includes('T') ? `${date}Z` : `${date}T12:00Z`) / 86_400_000 - 10957.5
 const FULL = 3 // days around the flyby with the whole difference applied
 export const FADED = 120
 
 async function nearPlanets(s: Float64Array, id: string, target: string) {
-  for (const { planet, date } of FLYBYS.filter((f) => f.id === id)) {
+  for (const { planet, date, until } of FLYBYS.filter((f) => f.id === id)) {
     const middle = daysOf(date)
+    const end = until ? daysOf(until) - middle : Infinity
     const three = (what: string, center: string) => samples(what, center, jd(middle - 2), jd(middle + 2), '2880m')
     const [probe, orbit, near] = [await three(target, sun), await three(planet, sun), await three(target, `500@${planet}`)]
     // The difference on three days, as a parabola in time.
@@ -77,16 +81,18 @@ async function nearPlanets(s: Float64Array, id: string, target: string) {
     })
     for (let i = 0; i < s.length; i += STRIDE) {
       const x = s[i] - middle
-      const u = Math.max(0, Math.min(1, (FADED - Math.abs(x)) / (FADED - FULL)))
+      const u = x > end ? 0 : until && x > 0 ? 1 : Math.max(0, Math.min(1, (FADED - Math.abs(x)) / (FADED - FULL)))
       if (!u) continue
       const share = u * u * (3 - 2 * u)
       const change = u < 1 ? (-Math.sign(x) * 6 * u * (1 - u)) / (FADED - FULL) : 0
-      // Beyond the flyby itself the difference counts as constant.
+      // Beyond the flyby itself the difference counts as constant, or keeps growing evenly until it ends.
       const y = Math.max(-FULL, Math.min(FULL, x))
-      curve.forEach(([p, q, r], axis) => {
+      const later = until && x > FULL ? x - FULL : 0
+      curve.forEach(([p0, q, r], axis) => {
+        const p = p0 + later * q
         const d = p + q * y + r * y * y
         s[i + 1 + axis] -= d * share
-        s[i + 4 + axis] -= d * change + (y === x ? (q + 2 * r * y) * share : 0)
+        s[i + 4 + axis] -= d * change + (y === x ? q + 2 * r * y : later ? q : 0) * share
       })
     }
   }

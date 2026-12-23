@@ -1,24 +1,24 @@
 import constants from './data/constants.json'
 import { info, isProbe, type BodyId } from './bodies.ts'
-import { AU_KM, C_KM_S, physical, type SolarSystem } from './system.ts'
+import { AU_KM, C_KM_S, physical, radiusOf, type SolarSystem } from './system.ts'
 
 /** Every value on screen names its source. The type makes `source` mandatory. */
 export const SOURCES = {
-  horizons: { label: 'JPL Horizons', url: 'https://ssd.jpl.nasa.gov/horizons/' },
+  horizons: { label: 'JPL Horizons. Distances, speeds, light times and orbits are calculated from its positions', url: 'https://ssd.jpl.nasa.gov/horizons/' },
   pck: { label: 'NASA NAIF pck00011', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc' },
   gm: { label: 'JPL DE440 masses', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc' },
   gravity: { label: 'NIST CODATA', url: 'https://physics.nist.gov/cgi-bin/cuu/Value?bg' },
   planets: { label: 'JPL planetary parameters', url: 'https://ssd.jpl.nasa.gov/planets/phys_par.html' },
   satellites: { label: 'JPL satellite elements', url: 'https://ssd.jpl.nasa.gov/sats/elem/sep.html' },
   sbdb: { label: 'JPL Small-Body Database', url: 'https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html' },
-  wikipedia: { label: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Main_Page' },
+  wikipedia: { label: 'Wikipedia, the article of each object, which names the papers', url: 'https://en.wikipedia.org/wiki/List_of_Solar_System_objects_by_size' },
   pioneer10: { label: 'NASA, Pioneer 10', url: 'https://science.nasa.gov/mission/pioneer-10/' },
   pioneer11: { label: 'NASA, Pioneer 11', url: 'https://science.nasa.gov/mission/pioneer-11/' },
   newhorizons: { label: 'NASA, New Horizons', url: 'https://science.nasa.gov/mission/new-horizons/' },
   voyager: { label: 'NASA Voyager fact sheet', url: 'https://science.nasa.gov/mission/voyager/fact-sheet/' },
   light: { label: 'BIPM, definition of the meter', url: 'https://www.bipm.org/en/si-base-units/metre' },
   au: { label: 'Astronomical unit', url: 'https://en.wikipedia.org/wiki/Astronomical_unit' },
-  blueMarble: { label: 'NASA Blue Marble, December 2004', url: 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/' },
+  blueMarble: { label: 'NASA Earth Observatory, Blue Marble, December 2004', url: 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/' },
   moonKit: { label: 'NASA CGI Moon Kit (LRO)', url: 'https://svs.gsfc.nasa.gov/4720' },
   spectra: { label: 'Spectra of the giant planets, Karkoschka 1994, via NMSU', url: 'https://atmos.nmsu.edu/planetary_datasets/indexinfrared.html' },
   cie: { label: 'CIE 1931 observer', url: 'https://cie.co.at/datatable/cie-1931-colour-matching-functions-2-degree-observer' },
@@ -27,7 +27,7 @@ export const SOURCES = {
   chromosphere: { label: 'Chromosphere', url: 'https://en.wikipedia.org/wiki/Chromosphere' },
   air: { label: 'Air and haze, Bruneton 2017', url: 'https://ebruneton.github.io/precomputed_atmospheric_scattering/atmosphere/demo/demo.cc.html' },
   ozone: { label: 'Ozone, Hillaire 2020 (table 1)', url: 'https://diglib.eg.org/handle/10.1111/cgf14050' },
-  hyg: { label: 'HYG star catalog (CC BY-SA 4.0)', url: 'https://github.com/astronexus/HYG-Database' },
+  hyg: { label: 'HYG star catalog (CC BY-SA 4.0)', url: 'https://codeberg.org/astronexus/hyg' },
   leapSeconds: { label: 'NASA NAIF leap seconds', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls' },
 } as const
 
@@ -46,15 +46,21 @@ interface Note {
 
 /** What the picture shows, and what it leaves out. The brightened night side is added where it applies. */
 const NOTES: Partial<Record<BodyId, Note>> = {
-  sun: { text: 'Shown as through a strong filter. The edge is darker and warmer, as measured. The red rim is the chromosphere, up to 5,000 km high. Around it glows the corona at its measured average shape. Both are brightened: even at the edge, the corona is about 250,000 times fainter than the disk. Sunspots and streamers are not shown.', source: ['limbDarkening', 'chromosphere', 'corona'] },
+  sun: { text: 'Shown as through a strong filter. The edge is darker and warmer, as measured. The red rim is the chromosphere, up to 5,000 km high. Around it glows the corona, after the average of ten eclipses. Both are far too faint to see beside the disk, so they are brightened and their contrast is reduced: even at the edge, the corona is about 250,000 times fainter than the disk. Sunspots and streamers are not shown.', source: ['limbDarkening', 'chromosphere', 'corona'] },
   earth: { text: 'Cloud-free satellite composite for December. The blue haze is sunlight scattered in the air, calculated from measured values, at its true height. Exposed like a photo. Clouds, seasons and city lights are not shown.', source: ['blueMarble', 'air', 'ozone'] },
   moon: { text: 'Color map from Lunar Reconnaissance Orbiter images.', source: ['moonKit'] },
   saturn: { text: 'The rings are not shown yet. The color is the average of the whole disk, calculated from its measured spectrum.', source: ['spectra', 'cie'] },
   pluto: { text: 'Pluto and Charon both circle a point outside Pluto. The dashed line is the path of that point.', source: ['horizons'] },
-  apophis: { text: 'On April 13, 2029, it passes 38,000 km from the center of Earth, closer than some satellites.', source: ['wikipedia'] },
+  apophis: { text: 'On April 13, 2029, it passes about 31,600 km above the ground, closer than some satellites. Radar shows a long shape, about 450 by 170 m. It is shown as a ball.', source: ['wikipedia'] },
   hyperion: { text: 'It tumbles so chaotically that nobody can say which side it shows on a given day.', source: ['pck'] },
   pioneer10: { text: 'Its last signal arrived on January 23, 2003. Since then its path is calculated.', source: ['pioneer10'] },
   pioneer11: { text: 'The last contact was on September 30, 1995. Since then its path is calculated.', source: ['pioneer11'] },
+}
+
+/** The largest step in JPL's path of each probe, found by comparing every sample with the speed around it. */
+const JUMPS: Partial<Record<BodyId, string>> = {
+  voyager1: '64,000 km, on January 1, 1981', voyager2: '610 km, on August 29, 1989', newhorizons: '4,700 km, on October 1, 2021',
+  pioneer10: '127,000 km, on June 12, 1983', pioneer11: '459,000 km, on May 26, 1976',
 }
 
 export function noteOf(id: BodyId): Note[] {
@@ -62,7 +68,8 @@ export function noteOf(id: BodyId): Note[] {
   if (isProbe(id)) {
     notes.push({ text: 'Only its position is shown. At true scale the probe is far too small to see.', source: ['horizons'] })
     // New Horizons is the one probe for which both paths agree, see scripts/tracks.ts.
-    if (id !== 'newhorizons') notes.push({ text: 'JPL has two slightly different paths for its flybys, one around the Sun and one around the planet. Close to a planet the second is used, and the change is spread over 120 days.', source: ['horizons'] })
+    if (id !== 'newhorizons') notes.push({ text: 'JPL has two slightly different paths for its flybys, one around the Sun and one around the planet. Close to a planet the second is used, with a slow change between them over the months before and after.', source: ['horizons'] })
+    notes.push({ text: `JPL’s path was put together from several solutions and jumps where they meet, by up to ${JUMPS[id]}.`, source: ['horizons'] })
     return notes
   }
   const b = physical(id)!
@@ -70,7 +77,11 @@ export function noteOf(id: BodyId): Note[] {
     notes.push({ text: 'Its clouds are not shown yet. The color is the average of the whole disk, calculated from its measured spectrum.', source: ['spectra', 'cie'] })
   }
   if (!MAPPED.has(id) && !(id in constants.colors)) {
-    notes.push({ text: `Plain gray, because surface and color are not included yet. The brightness is measured: in full sunlight it looks ${sig(b.albedo! * 100, b.albedo! < 1 ? 2 : 3)}% as bright as a white disk of its size.`, source: [b.from.albedo!] })
+    const percent = (x: number) => sig(x * 100, x < 1 ? 2 : 3)
+    const share = b.albedos ? `${percent(b.albedos[0])} to ${percent(b.albedos[1])}%` : `${percent(b.albedo!)}%`
+    const why = b.albedosBy && { side: ', depending on the side. The gray is the middle.', study: ', depending on the study. The gray is the middle.' }[b.albedosBy]
+    notes.push({ text: `Plain gray, because surface and color are not included yet. The brightness is measured: fully lit, it looks ${share} as bright as a white disk of its size${why ?? '.'}`, source: [b.from.albedo!] })
+    if (b.albedo! > 2 / 3) notes.push({ text: 'It throws more light straight back than a matte white ball could, so it is drawn pure white.', source: [b.from.albedo!] })
   }
   if (b.lengths) notes.push({ text: 'Its real shape is not round. Which way it points at a given time is not known here, so it is shown as a ball of the same volume.', source: [b.from.size!] })
   else if (b.model && b.radii[1] < b.radii[0] * 0.95) notes.push({ text: 'Its real shape is irregular. It is shown as a smooth body with the same length, width and height.', source: [b.from.size!] })
@@ -107,10 +118,9 @@ export const lightTime = (km: number) => formatDuration(km / C_KM_S)
 
 const G = 6.6743e-20 // km^3 kg^-1 s^-2, CODATA 2022
 const superscript = (x: number) => String(x).replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(d)])
-function formatMass(gm: number) {
-  const kg = gm / G
+function formatMass(kg: number) {
   const e = Math.floor(Math.log10(kg))
-  return `${(kg / 10 ** e).toFixed(3)} × 10${superscript(e)} kg`
+  return `${sig(kg / 10 ** e)} × 10${superscript(e)} kg`
 }
 
 /** Where a source has a page about this very body, link there. */
@@ -123,7 +133,8 @@ export function sourceUrl(source: SourceId, id: BodyId | null) {
 const LAUNCHES: Partial<Record<BodyId, { date: string; source: SourceId }>> = {
   voyager1: { date: 'September 5, 1977', source: 'voyager' },
   voyager2: { date: 'August 20, 1977', source: 'voyager' },
-  pioneer10: { date: 'March 2, 1972', source: 'pioneer10' },
+  // 01:49 UTC, still March 2 in Florida.
+  pioneer10: { date: 'March 3, 1972', source: 'wikipedia' },
   pioneer11: { date: 'April 6, 1973', source: 'pioneer11' },
   newhorizons: { date: 'January 19, 2006', source: 'newhorizons' },
 }
@@ -140,7 +151,8 @@ export function facts(id: BodyId, t: number, system: SolarSystem): Fact[] {
     const d = system.distance(id, 'sun', t)
     add('From the Sun', `${formatKm(d)} (${formatAu(d)})`, 'horizons', 'au')
   }
-  if (id === 'earth') add('Sunlight takes', lightTime(system.distance(id, 'sun', t)), 'horizons', 'light')
+  // The same way as on the light ride: from surface to surface.
+  if (id === 'earth') add('Sunlight takes', formatDuration(system.aimLight(id, t, radiusOf(id)).seconds), 'horizons', 'light')
   else {
     const d = system.distance(id, 'earth', t)
     if (parent !== 'earth') add('From Earth', `${formatKm(d)}${d > 1e7 ? ` (${formatAu(d)})` : ''}`, 'horizons', 'au')
@@ -161,7 +173,9 @@ export function facts(id: BodyId, t: number, system: SolarSystem): Fact[] {
     const [unit, k] = x < 1 ? ['m', 1000] : ['km', 1]
     add('Length, width, height', `${[x, y, z].map((v) => sig(v * k, 4)).join(' × ')} ${unit}`, from.size!)
   } else add(x === z ? 'Diameter' : 'Diameter at the equator', size(x), from.size!)
-  if (b.gm) add(b.massLabel ?? 'Mass', formatMass(b.gm), from.mass!, 'gravity')
+  if (b.kg) add(b.massLabel ?? 'Mass', formatMass(b.kg), from.mass!)
+  else if (b.kg === null || !b.gm) add('Mass', 'Not measured yet', from.mass ?? 'wikipedia')
+  else add('Mass', formatMass(b.gm / G), from.mass!, 'gravity')
   if (b.spinDays) {
     const locked = parent && b.orbitDays && Math.abs(Math.abs(b.spinDays) / b.orbitDays - 1) < 1e-3
     const how = locked ? `, always facing ${info(parent).name}` : b.spinDays < 0 && !parent ? ', backward' : ''

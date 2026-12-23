@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { BODIES, info, isProbe, type BodyId } from '../src/bodies.ts'
 import { Track, Waves } from '../src/ephemeris.ts'
@@ -25,6 +26,14 @@ describe('curves match JPL Horizons', () => {
     expect(rows.filter((r) => !(r.worst < r.limit))).toEqual([])
   })
 
+  test('no moon strays further than the README says, at any of the samples of 150 years', () => {
+    const limits: Record<string, number> = { hyperion: 220, europa: 21 }
+    for (const { meta } of curves.values()) {
+      if (PROBES.has(meta.id)) continue // JPL's own jumps, see README
+      expect(meta.worstKm, meta.id).toBeLessThan(meta.kind === 'track' ? 1.2 : (limits[meta.id] ?? 17))
+    }
+  })
+
   test('planets stand opposite their moons', () => {
     const limits: Partial<Record<BodyId, number>> = { mars: 0.1, jupiter: 3, saturn: 5, uranus: 2, neptune: 1, pluto: 6 }
     const rows = Object.entries(limits).map(([id, limit]) => {
@@ -45,6 +54,14 @@ describe('curves match JPL Horizons', () => {
     const worst = worstOf(rows, (r) => sub(system.position(r.id as BodyId, r.t), system.curve(r.near!).position(r.t)))
     console.log('flybys', worst.toFixed(2))
     expect(worst).toBeLessThan(3)
+  })
+
+  test('probes leave a planet the way JPL says, while and after its two answers disagree', () => {
+    const rows = fixtures.positions.filter((r) => r.what === 'departure')
+    expect(new Set(rows.map((r) => r.id))).toEqual(new Set(['voyager1', 'voyager2']))
+    const worst = worstOf(rows, (r) => sub(system.position(r.id as BodyId, r.t), system.curve(r.near!).position(r.t)))
+    console.log('departures', worst.toFixed(2))
+    expect(worst).toBeLessThan(5)
   })
 
   test('the shortcut for waves changes nothing', () => {
@@ -94,8 +111,9 @@ describe('rotation matches JPL Horizons', () => {
         const dLon = Math.abs(((((lon - r.lon) % 360) + 540) % 360) - 180) * Math.cos((r.lat * Math.PI) / 180)
         return Math.max(dLon, b === a ? Math.abs(lat - r.lat) : 0)
       }))
-      // Horizons counts longitude eastward on some bodies and westward on others.
-      return { id, worst: Math.min(of(1), of(-1)) }
+      // Horizons counts longitude westward on planets and their moons if they turn forward, and eastward on all others.
+      const west = info(info(id).parent ?? id).kind === 'Planet' && physical(id)!.spinDays! > 0 && id !== 'earth' && id !== 'moon'
+      return { id, worst: of(west ? -1 : 1) }
     })
     console.log(rows.map((r) => `${r.id} ${r.worst.toFixed(3)}`).join(', '))
     // For Ceres and Vesta JPL has newer spin rates from the Dawn mission than NASA's pck00011, our source.
@@ -114,6 +132,22 @@ describe('rotation matches JPL Horizons', () => {
       }
     }
   })
+})
+
+test('bright stars are where the sky has them', () => {
+  // Right ascension and declination in degrees, J2000, from https://en.wikipedia.org/wiki/List_of_brightest_stars.
+  const sky: Record<string, [number, number, number]> = { Sirius: [101.287, -16.716, -1.46], Vega: [279.234, 38.784, 0.03], Betelgeuse: [88.793, 7.407, 0.5], Spica: [201.298, -11.161, 0.97] }
+  const stars = new Float32Array(new Uint8Array(readFileSync('public/data/stars.bin')).buffer)
+  const [deg, tilt] = [Math.PI / 180, (84381.448 / 3600) * (Math.PI / 180)]
+  for (const [name, [ra, dec, magnitude]] of Object.entries(sky)) {
+    const [x, y, z] = [Math.cos(dec * deg) * Math.cos(ra * deg), Math.cos(dec * deg) * Math.sin(ra * deg), Math.sin(dec * deg)]
+    const there = [x, y * Math.cos(tilt) + z * Math.sin(tilt), z * Math.cos(tilt) - y * Math.sin(tilt)]
+    let brightest = Infinity
+    for (let i = 0; i < stars.length; i += 5) {
+      if (there[0] * stars[i] + there[1] * stars[i + 1] + there[2] * stars[i + 2] > Math.cos(0.02 * deg)) brightest = Math.min(brightest, stars[i + 3])
+    }
+    expect(Math.abs(brightest - magnitude), name).toBeLessThan(0.15)
+  }
 })
 
 describe('time and light', () => {

@@ -11,6 +11,6 @@ export const system = new SolarSystem(curves)
 
 /** Independent answers from JPL Horizons, see scripts/build-fixtures.ts. */
 export const fixtures = JSON.parse(readFileSync('tests/fixtures/horizons.json', 'utf8')) as {
-  positions: { id: BodyId | 'emb'; what: 'curve' | 'position' | 'wobble' | 'flyby'; near?: BodyId; t: number; p: Vec3 }[]
+  positions: { id: BodyId | 'emb'; what: 'curve' | 'position' | 'wobble' | 'flyby' | 'departure'; near?: BodyId; t: number; p: Vec3 }[]
   facing: { id: BodyId; t: number; lon: number; lat: number }[]
 }

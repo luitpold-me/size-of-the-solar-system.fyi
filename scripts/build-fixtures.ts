@@ -20,8 +20,8 @@ const PLANET_OF: Record<string, string> = { 5: 'jupiter', 6: 'saturn', 7: 'uranu
 
 interface Case {
   id: string
-  /** What to compare with: the stored curve, the finished position around the Sun, a planet around its center of mass, or a probe around a planet. */
-  what: 'curve' | 'position' | 'wobble' | 'flyby'
+  /** What to compare with: the stored curve, the finished position around the Sun, a planet around its center of mass, or a probe around a planet on the day it passes and in the months after. */
+  what: 'curve' | 'position' | 'wobble' | 'flyby' | 'departure'
   /** The planet of a flyby. */
   near?: string
   target: string
@@ -43,6 +43,9 @@ cases.push(
   // The three days around every flyby, where paths bend the most.
   ...[...FLYBYS, { id: 'newhorizons', planet: '5', date: '2007-02-28' }, { id: 'newhorizons', planet: '9', date: '2015-07-14' }].map(({ id, planet, date }, i): Case =>
     ({ id, what: 'flyby', near: PLANET_OF[planet], target: TRACKS.find((t) => t.id === id)!.target, center: `500@${planet}`, jds: times(day(date) - 1, day(date) + 2, 12, 31 + i) })),
+  // The weeks after a flyby, up to where JPL's two answers begin to agree and beyond.
+  ...FLYBYS.filter((f) => f.until).map(({ id, planet, date }, i): Case =>
+    ({ id, what: 'departure', near: PLANET_OF[planet], target: TRACKS.find((t) => t.id === id)!.target, center: `500@${planet}`, jds: times(day(date) + 2, day(date) + 110, 24, 61 + i) })),
   { id: 'apophis', what: 'curve', target: '99942;', center: sun, jds: times(day('2029-04-13') - 1, day('2029-04-13') + 2, 12, 47) },
 )
 

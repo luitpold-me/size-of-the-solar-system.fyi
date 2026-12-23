@@ -19,17 +19,24 @@ export const unit = (a: Vec3): Vec3 => scale(a, 1 / length(a))
 export interface Physical {
   /** Number in the JPL Small-Body Database. */
   sbdb?: number
-  /** Semi-axes in km, as drawn. */
+  /** Semi-axes in km, as drawn. A body whose orientation nobody can tell is a ball of the same volume. */
   radii: number[]
   /** Measured full lengths in km, where the drawn shape is simpler. */
   lengths?: number[]
-  /** Mass times the gravitational constant, km^3/s^2. */
+  /** Mass times the gravitational constant, km^3/s^2. For moons JPL's value, so that a planet stands exactly opposite them. */
   gm?: number
+  /** Mass in kg as published, where that is newer. Null: only guessed so far. */
+  kg?: number | null
   massLabel?: string
   spinDays?: number
   spinLabel?: string
   orbitDays?: number
+  /** Brightness when fully lit, compared with a white disk of the same size. */
   albedo?: number
+  /** Lowest and highest published albedo, and whether sides or studies differ. `albedo` is the middle. */
+  albedos?: [number, number]
+  albedosBy?: 'side' | 'study'
+  /** IAU rotation model, see rotation.ts. */
   model?: {
     poleRa: number[]
     poleDec: number[]
