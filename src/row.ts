@@ -1,0 +1,73 @@
+import { BODIES, info, type BodyId } from './bodies.ts'
+import { ROW_BASIS } from './camera.ts'
+import type { Vec3 } from './ephemeris.ts'
+import { axesOf } from './rotation.ts'
+import { dot, orbitKm, radiusOf, scale, type SolarSystem } from './system.ts'
+
+/**
+ * The Sun and the planets side by side. Their sizes, tilts and turns are true, and seen from one direction.
+ * Their distances are not: at this scale, the real row would be thousands of screens long.
+ */
+export const ROW = BODIES.filter((b) => b.kind === 'Star' || b.kind === 'Planet')
+/** Side by side on a wide screen, below each other on a tall one, all in km. */
+const LAYOUT = {
+  /** `gap` lies between two of them, and the small ones get at least `least`, so that their names fit. `peek` is how much
+   * of the Sun can be seen: whole, it would be ten times as wide as Jupiter. */
+  across: { gap: 24000, least: 46000, peek: 40000 },
+  down: { gap: 11000, least: 33000, peek: 30000 },
+}
+/** Free on both sides, as a share of the whole. */
+const MARGIN = 0.03
+
+const { right, up } = ROW_BASIS
+
+export interface Row {
+  /** Below each other instead of side by side. */
+  down: boolean
+  /** Centers, km from the middle of the row. */
+  places: Map<BodyId, Vec3>
+  /** Size of the row, km. */
+  long: number
+  wide: number
+  /** Direction to the Sun for everything in the row, as right, up and ahead: from its side, but far enough in front to light most of what we see. */
+  light: Vec3
+}
+
+export function rowOf(down: boolean, system: SolarSystem, t: number): Row {
+  const [ahead, aside] = down ? [scale(up, -1), right] : [right, up]
+  const { gap, least, peek } = LAYOUT[down ? 'down' : 'across']
+  /** How far a planet reaches in a direction. Rings are seen at an angle. */
+  const reach = (id: BodyId, way: Vec3) => {
+    const { rings } = info(id)
+    const pole = axesOf(id, t, system)[2]
+    return Math.max(radiusOf(id), (rings?.outer ?? 0) * Math.sqrt(1 - dot(pole, way) ** 2))
+  }
+  const spots = new Map<BodyId, number>()
+  let end = 0
+  for (const { id } of ROW) {
+    if (id === 'sun') {
+      spots.set(id, peek - radiusOf(id))
+      end = peek
+      continue
+    }
+    const room = Math.max(least, 2 * reach(id, ahead) + gap)
+    spots.set(id, end + room / 2)
+    end += room
+  }
+  const long = end
+  return {
+    down,
+    places: new Map([...spots].map(([id, at]) => [id, scale(ahead, at - long / 2)])),
+    long,
+    wide: 2 * Math.max(...ROW.filter((b) => b.id !== 'sun').map((b) => reach(b.id, aside))) * (1 + 2 * MARGIN),
+    light: down ? [0, 0.6, -0.8] : [-0.6, 0, -0.8],
+  }
+}
+
+/** The view that shows a planet with its big moons, km: those at least half as large as the largest. Null without moons. */
+export function systemKm(id: BodyId) {
+  const moons = BODIES.filter((b) => b.parent === id && radiusOf(b.id))
+  const most = Math.max(...moons.map((b) => radiusOf(b.id)))
+  const big = moons.filter((b) => radiusOf(b.id) >= most / 2).map((b) => orbitKm(b.id))
+  return big.length ? 2.5 * Math.max(...big) : null
+}

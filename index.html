@@ -68,11 +68,19 @@
     <div id="pivot"></div>
 
     <button id="menu-button" class="module" data-icon="menu" aria-label="Menu" data-key="Esc"></button>
+    <button id="row-button" class="module" data-icon="row" data-mode="row" aria-label="Planets side by side" data-key="4"></button>
+
+    <div id="tour" hidden>
+      <p id="tour-line" aria-live="polite"></p>
+      <p id="tour-more"></p>
+      <button id="skip" class="frame">Skip</button>
+    </div>
 
     <!-- Desktop: how you look on the left, what you see in the middle, when on the right. -->
     <div id="base">
       <div id="messages">
         <p id="status" role="status" aria-live="polite"></p>
+        <p id="caption" hidden></p>
         <p id="hint"></p>
       </div>
       <section id="panel" class="frame" tabindex="-1" hidden></section>

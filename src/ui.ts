@@ -6,6 +6,7 @@ const ICONS = {
   top: '<circle cx="12" cy="12" r="8"/><circle class="fill" cx="12" cy="12" r="1.8"/><circle class="fill" cx="17.7" cy="6.3" r="1.8"/>',
   iso: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',
   free: '<path d="M20 4L3 11l7 3 3 7z"/>',
+  row: '<circle class="fill" cx="3" cy="12" r="1.4"/><circle cx="10" cy="12" r="4.2"/><circle cx="19.2" cy="12" r="2.6"/>',
   turn: '<path d="M19 12a7 7 0 1 1-2.2-5.1M19 3v5h-5"/>',
   slower: '<path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/>',
   faster: '<path d="M13 6l6 6-6 6M5 6l6 6-6 6"/>',

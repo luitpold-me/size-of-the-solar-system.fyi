@@ -399,7 +399,8 @@ export class Globe {
     const radius = this.radii[0] * pxPerKm
     this.mesh.visible = radius > 0.25
     this.mesh.geometry = radius > SMALL_PX ? GLOBE : SMALL_GLOBE
-    if (this.halo) this.halo.visible = this.haloKm * pxPerKm > 0.5
+    // Only globes that are drawn get a place. From where the Sun is a point, its corona is far too faint to see.
+    if (this.halo) this.halo.visible = this.mesh.visible && this.haloKm * pxPerKm > 0.5
     for (const mesh of this.rings) mesh.visible = this.mesh.visible && this.uniforms.uRings.value !== null
   }
 
@@ -874,6 +875,8 @@ export class SolarScene {
   readonly maps: MapLoader
   private renderer: THREE.WebGLRenderer
   private world = new THREE.Scene()
+  /** Everything but the globes. */
+  private guides = new THREE.Group()
   private sky = new THREE.Scene()
   private camera = new THREE.Camera()
   private star = {
@@ -901,6 +904,7 @@ export class SolarScene {
       if (g.halo) this.world.add(g.halo)
       if (g.rings.length) this.world.add(...g.rings)
     }
+    this.world.add(this.guides)
     // Built ahead, so that the first globe does not stutter.
     this.renderer.compile(this.world, this.camera)
   }
@@ -910,7 +914,7 @@ export class SolarScene {
   }
 
   add({ mesh }: { mesh: THREE.Object3D }) {
-    this.world.add(mesh)
+    this.guides.add(mesh)
   }
 
   setStars(file: ArrayBuffer) {
@@ -935,7 +939,8 @@ export class SolarScene {
     this.star.uWidth0.value = ratio
   }
 
-  render(f: Frame, starFade: number) {
+  render(f: Frame, starFade: number, guides = true) {
+    this.guides.visible = guides
     shared.uHalf.value.set((f.height / 2) * f.aspect, f.height / 2)
     shared.uK.value = f.k
     shared.uShift.value.set(...f.shift)

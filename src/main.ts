@@ -7,9 +7,9 @@ import ringsFile from './data/rings.bin?url'
 import starsFile from './data/stars.bin?url'
 import { Belts } from './belts.ts'
 import { BORDERS, borderOf, type BorderId } from './borders.ts'
-import { Camera, MAX_HEIGHT, TAN, toView, type Mode } from './camera.ts'
+import { basisOf, Camera, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toView, type Mode } from './camera.ts'
 import { loadCurves, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
-import { SOURCES, absence, borderFacts, borderNotes, facts, formatAu, formatDuration, formatKm, lightTime, monthOf, noteOf, orbitAbsence, orbitFacts, orbitNotes, type Fact } from './facts.ts'
+import { SOURCES, absence, borderFacts, borderNotes, facts, formatAu, formatDuration, formatKm, lightTime, monthOf, noteOf, orbitAbsence, orbitFacts, orbitNotes, sig, type Fact } from './facts.ts'
 import { GROUPS, groupOf, type GroupId } from './groups.ts'
 import { cross } from './elements.ts'
 import { flashFrom, radiusAt, type Flash } from './flash.ts'
@@ -20,6 +20,7 @@ import { ORBITS, orbitOf, ringOf, spanOf, type OrbitId } from './orbits.ts'
 import { Outlines } from './outlines.ts'
 import { circle, pathOf, type Line } from './paths.ts'
 import { axesOf } from './rotation.ts'
+import { rowOf, systemKm, type Row } from './row.ts'
 import { PathLine, SolarScene, type Frame } from './scene.ts'
 import { Search } from './search.ts'
 import { readView, writeView, type View } from './share.ts'
@@ -27,6 +28,7 @@ import { SmallMoons } from './small-moons.ts'
 import { Sound } from './sound.ts'
 import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, orbitKm, physical, radiusOf, scale, sub, unit } from './system.ts'
 import { RANGE, now, toUnix } from './time.ts'
+import { firstFlight } from './tour.ts'
 import { References, button, icon, link, node, type IconName } from './ui.ts'
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
@@ -171,6 +173,7 @@ async function start() {
   }
 
   function select(id: BodyId, focus = true) {
+    leaveRow(id)
     sound.play('go')
     if (!system.exists(id, t)) return open({ kind: 'absent', id }, focus)
     const before = ride && ride.to !== id ? ride.before : null
@@ -187,6 +190,7 @@ async function start() {
 
   /** Looks at everything around the Sun or a planet up to a distance. */
   function around(km: number, card: typeof panel = null, center: BodyId = 'sun') {
+    leaveRow(center === 'sun' ? null : center)
     const mode = ride?.before ?? camera.mode
     const riding = ride !== null
     sound.play('go', card ? 0 : -5)
@@ -217,10 +221,187 @@ async function start() {
       const { unit, view, planet } = borderOf(card.id)!
       return around(unit * view, card, planet)
     }
-    if (card.kind !== 'orbit') return select(card.id)
+    if (card.kind !== 'orbit') return enter(card.id)
     if (ringOf(orbitOf(card.id)!, t)) return around(viewKm('earth'), card, 'earth')
     sound.play('go')
     open(card)
+  }
+
+  // ---- the planets side by side -----------------------------------------------------------
+  /** Where they stand, as long as the view shows them. */
+  let row: Row | null = null
+  /** While the row forms, the others move in from further out and all turn from where they were seen before. `left` runs from 1 to 0. */
+  let opening: { at: Vec3; yaw: number; pitch: number; left: number } = { at: [0, 0, 0], yaw: 0, pitch: 0, left: 0 }
+  /** How somebody looked at space before, to go back to that. */
+  let usual: Mode = 'top'
+  const tall = () => area.height > area.width
+  const rowHeight = ({ down, long, wide }: Row) => {
+    const [width, height] = down ? [wide, long] : [long, wide]
+    return innerHeight * Math.max(width / area.width, height / area.height)
+  }
+
+  /** Says what is true about the row and what is not, for the height of the view in km. */
+  const caption = $('#caption')
+  function rowText(height: number, down: boolean) {
+    const screen = (height * (down ? innerHeight : innerWidth)) / innerHeight
+    const screens = (id: BodyId) => sig(system.distance(id, 'sun', t) / screen, 2)
+    return `Sizes and tilts are true. Distances and light are not: Earth would be ${screens('earth')} screens from the Sun, and Neptune ${screens('neptune')}.`
+  }
+
+  function lineUp() {
+    if (ride) overview()
+    if (!row) {
+      sound.play('go', 5)
+      letGo()
+      endFlash()
+      usual = camera.mode
+      const from = info(target as BodyId).parent ?? (target as BodyId)
+      const [x, y] = toView(add(targetPosition(), camera.offset), system.position(from, t), camera.basis())
+      const { yaw, pitch, height } = camera
+      const seen = Math.max((Math.abs(x) * innerHeight) / innerWidth, Math.abs(y)) < height / 2
+      // The caption and the controls take room from the row, so they have to be measured first.
+      camera.mode = 'row'
+      caption.textContent = rowText(4e5, tall())
+      caption.hidden = false
+      open(null, false)
+      row = rowOf(tall(), system, t)
+      // A planet on the screen stays in its place, and the others come to it. Without one, the whole row comes closer.
+      const at = seen ? row.places.get(from) : undefined
+      opening = { at: at ?? [0, 0, 0], yaw: shortest(yaw - POSES.row.yaw), pitch: pitch - POSES.row.pitch, left: calm() ? 0 : 1 }
+      target = 'sun'
+      if (at) camera.restore('row', 0, 0, height, add(at, add(scale(ROW_BASIS.right, x), scale(ROW_BASIS.up, y))))
+      else camera.restore('row', 0, 0, rowHeight(row) * 4, [0, 0, 0])
+    }
+    fitted = 0
+    fitRow()
+  }
+
+  /**
+   * Back to space. Whatever stands in the row keeps its place on the screen when it is picked. On the way to anything
+   * else, the huge Sun would sweep across the screen, so the view starts from where the Sun is only a point.
+   */
+  function leaveRow(to: BodyId | null) {
+    if (!row) return
+    const planet = to && (info(to).parent ?? to)
+    const at = planet && row.places.get(planet)
+    target = at ? planet : 'sun'
+    if (at) camera.offset = sub(camera.offset, at)
+    endRow()
+    camera.setMode(usual)
+    if (at) return
+    camera.jump(1e9)
+    if (!calm()) canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350)
+  }
+  function endRow() {
+    row = null
+    caption.hidden = true
+  }
+
+  /** From the row, a planet is the way to its moons. */
+  function enter(id: BodyId) {
+    const km = row && systemKm(id)
+    if (km) around(km, { kind: 'body', id }, id)
+    else select(id)
+  }
+
+  /** Height of the view that showed the whole row last, km. Null once somebody has moved it. */
+  let fitted: number | null = null
+  /** Shows the whole row again if the free part of the screen has changed. */
+  function fitRow() {
+    if (!row) return
+    // A phone that was turned needs the other layout in any case.
+    if (row.down !== tall()) fitted = 0
+    if (fitted === null) return
+    row = rowOf(tall(), system, t)
+    const height = rowHeight(row)
+    if (Math.abs(height / fitted - 1) < 0.003) return
+    fitted = height
+    camera.flyTo(height)
+  }
+
+  // ---- the first flight -------------------------------------------------------------------
+  /** Seconds since it began, while it lasts. */
+  let tour: number | null = null
+  const tourBox = $('#tour')
+  const [tourLine, tourMore] = [$('#tour-line'), $('#tour-more')]
+  /** Whether the way to Pluto leads away from the Sun, so that Earth mostly shows its night side. */
+  const inTheDark = () => {
+    const earth = system.position('earth', t)
+    return dot(unit(sub(system.position('pluto', t), earth)), unit(earth)) > 0.5
+  }
+  /** What it says from which second on. Pluto is reached after `there` seconds. */
+  const flightLines = (there: number): [number, string][] => [
+    [0, `${inTheDark() ? 'Earth’s night side' : 'Earth'}, at its true size. Let’s fly to Pluto.`],
+    [4.5, 'Now we are faster than light. Nothing real can do that.'],
+    [9, 'Names, lines, and dots are only markers. Space itself is almost empty.'],
+    [there - 1.6, `Pluto. Sunlight needs ${formatDuration(system.distance('sun', 'pluto', t) / C_KM_S)} to get here.`],
+    [there + 3, ''],
+  ]
+  /** The same without any motion, over the view of the whole system. */
+  const stillLines = (): [number, string][] => [
+    [0, 'The solar system, at its true size.'],
+    [5, 'The Sun, the planets, and hundreds of moons are here. They are only too small to see.'],
+    [11, `Sunlight reaches Earth in ${formatDuration(system.distance('sun', 'earth', t) / C_KM_S)}, and Pluto in ${formatDuration(system.distance('sun', 'pluto', t) / C_KM_S)}.`],
+    [17, ''],
+  ]
+
+  function startTour() {
+    // The date stays, but in faster time the planets would run away from the flight.
+    gear = 1
+    endFlash()
+    overview()
+    camera.restore('top', 0, 0, OVERVIEW_KM * tallness(), [0, 0, 0])
+    tour = 0
+    document.body.classList.add('touring')
+    // The names on the way are no controls, so Skip is the first one.
+    $('#labels').inert = true
+    tourBox.hidden = false
+  }
+
+  function stopTour() {
+    if (tour === null) return
+    tour = null
+    document.body.classList.remove('touring')
+    $('#labels').inert = false
+    tourBox.hidden = true
+    menu.set('intro', false)
+  }
+
+  /** From Pluto, the view rises to the whole system. Whoever cuts the flight short is there at once. */
+  function endTour(short = true) {
+    stopTour()
+    camera.setMode('top')
+    overview()
+    if (short) camera.restore('top', 0, 0, OVERVIEW_KM * tallness(), [0, 0, 0])
+    hint(WELCOME)
+  }
+
+  // It gives way to whatever somebody does. A press alone is not enough: the controls would come back under the finger, and one of them would get the tap.
+  for (const type of ['click', 'wheel']) addEventListener(type, () => tour !== null && endTour(), { capture: true, passive: true })
+
+  function speedLine(speed: number, km: number) {
+    const gone = `${formatKm(Number(km.toPrecision(3)))} from Earth`
+    if (!speed) return gone
+    return `${speed < C_KM_S ? `${sig(speed, 2)} km/s` : `${sig(speed / C_KM_S, 2)} times the speed of light`}, ${gone}`
+  }
+
+  function fly(dt: number) {
+    const elapsed = (tour! += dt)
+    const at = calm() ? null : firstFlight(system, t, elapsed, innerWidth / innerHeight)
+    const says = at ? flightLines(at.seconds) : stillLines()
+    if (elapsed >= says.at(-1)![0]) return endTour(false)
+    set(tourLine, says.findLast(([from]) => elapsed >= from)![1])
+    set(tourMore, at ? speedLine(at.speed, at.gone) : '')
+    if (!at) return
+    camera.look(Math.atan2(-at.ahead[1], -at.ahead[0]), -Math.asin(at.ahead[2]))
+    camera.setEye(sub(at.eye, targetPosition()))
+    follow(ruler(at.eye))
+    camera.setReach(nearestSurface(at.eye).km)
+    // It is behind the camera for most of the way, and has to be there when it comes into view.
+    scene.maps.need('pluto', innerHeight / 4)
+    // The first look at a path takes a while. All at once, they would hold up the arrival, so each gets a frame of the way.
+    const next = elapsed > 5 && MARKED.find(({ id }) => id !== 'sun' && !lines.has(id) && system.exists(id, t))
+    if (next) lineOf(next.id).path.at(t, system.anchor(next.id, t), [0, 0, 0], OVERVIEW_KM, false)
   }
 
   // ---- the free view ----------------------------------------------------------------------
@@ -386,7 +567,8 @@ async function start() {
     if (!aim) return refuse(`The data for ${called(to)} ends before this light would arrive.`)
     sound.play('ride')
     flash = null
-    ride = { to, t0, ...aim, speed: 1, back: true, before: ride?.before ?? camera.mode }
+    ride = { to, t0, ...aim, speed: 1, back: true, before: ride?.before ?? (row ? usual : camera.mode) }
+    endRow()
     paused = false
     letGo()
     target = 'photon'
@@ -436,6 +618,7 @@ async function start() {
     gear = 1
     paused = false
     letGo()
+    leaveRow(from)
     follow(from)
     open({ kind: 'flash' })
     const height = FLASH_KM * tallness()
@@ -480,6 +663,8 @@ async function start() {
   }
 
   function show(v: View) {
+    stopTour()
+    leaveRow(null)
     endRide()
     flash = null
     letGo()
@@ -507,6 +692,12 @@ async function start() {
       const made = flashFrom(v.light.body, t - v.light.after / DAY, system)
       met = made ? metBy(made) : 0
       if (made && met < made.arrivals.length) flash = made
+    }
+    if (v.mode === 'row') {
+      // Shown whole: how the row lies depends on the screen, so nothing else about the view would hold on another one.
+      camera.setMode('top')
+      lineUp()
+      return camera.restore('row', 0, 0, rowHeight(row!), [0, 0, 0])
     }
     target = v.at
     open(v.card ? cardOf(v.card) : resting(), false)
@@ -579,8 +770,8 @@ async function start() {
     const hadFocus = panelBox.contains(document.activeElement)
     panelBox.hidden = !panel
     if (!panel) return panelBox.replaceChildren()
-    // The list for the light opens above its button, everything else at the side.
-    panelBox.classList.toggle('side', panel.kind !== 'light')
+    // The list for the light opens above its button, everything else at the side. There it would push the caption of the row away.
+    panelBox.classList.toggle('side', panel.kind !== 'light' || row !== null)
     const content = panel.kind === 'body' ? bodyPanel(panel.id) : panel.kind === 'absent' ? absentPanel(panel.id) : panel.kind === 'group' ? groupPanel(panel.id) : panel.kind === 'orbit' ? orbitPanel(panel.id) : panel.kind === 'border' ? borderPanel(panel.id) : { sources: sourcesPanel, light: lightPanel, ride: ridePanel, flash: flashPanel }[panel.kind]()
     const title = content[0] as HTMLElement
     panelBox.ariaLabel = title.textContent
@@ -806,13 +997,20 @@ async function start() {
   }
 
   // ---- controls ---------------------------------------------------------------------------
-  const HINTS: Record<Mode, [string, string]> = {
+  const HINTS: Record<Exclude<Mode, 'row'>, [string, string]> = {
     top: ['Top view. Drag to move, scroll to zoom.', 'Top view. Drag to move, pinch to zoom.'],
     iso: ['Isometric view. Drag to move, scroll to zoom, Q and E to turn.', 'Isometric view. Drag to move, pinch to zoom.'],
     free: ['Free view. Drag to turn around what you hold, scroll to zoom, right button to slide, W A S D to fly.',
       'Free view. Drag to turn around what you hold, pinch to zoom, two fingers to slide.'],
   }
   function setMode(mode: Mode) {
+    // Pressed again, the button leads back. After zooming or moving, it first shows the whole row again.
+    if (mode === 'row') return row && fitted ? overview() : lineUp()
+    if (row) {
+      usual = mode
+      overview()
+      return hint(HINTS[mode][coarse.matches ? 1 : 0])
+    }
     if (ride) overview()
     letGo()
     const landing = camera.mode === 'free' && mode !== 'free' && camera.flying
@@ -822,6 +1020,7 @@ async function start() {
     if (landing) camera.flyTo(Math.max(minHeight(target) * 4, Math.min(MAX_HEIGHT, away * 0.83)))
     hint(HINTS[mode][coarse.matches ? 1 : 0])
   }
+  const WELCOME = 'Everything here is at true size, so all you see are markers. Pick a name to go there.'
   const coarse = matchMedia('(pointer: coarse)')
   const hintBox = $('#hint')
   let hintTimer = 0
@@ -850,6 +1049,7 @@ async function start() {
       if (panel?.kind === 'body') renderPanel()
     },
     sources: () => open({ kind: 'sources' }),
+    flight: startTour,
     opened() {
       present = isNow()
       held.clear()
@@ -915,6 +1115,11 @@ async function start() {
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || menu.open || e.target instanceof HTMLInputElement) return
     const key = keyOf(e)
+    if (tour !== null) {
+      if (key === 'tab' || key === 'shift') return
+      e.preventDefault()
+      return endTour()
+    }
     // Signs, letters and digits can be switched off: they get in the way of controlling a computer by voice.
     if (!settings.keys && key.length === 1 && key !== ' ') return
     const focused = document.activeElement
@@ -927,11 +1132,12 @@ async function start() {
     if (e.repeat) return
     held.add(key)
     const actions: Record<string, () => void> = {
-      '1': () => setMode('top'), '2': () => setMode('iso'), '3': () => setMode('free'),
+      '1': () => setMode('top'), '2': () => setMode('iso'), '3': () => setMode('free'), '4': () => setMode('row'),
       q: () => camera.mode === 'iso' && camera.turn(-1), e: () => camera.mode === 'iso' && camera.turn(1),
       ',': () => shift(-1), '.': () => shift(1), n: goNow, h: overview, l: toggleLight, c: share, f: () => startFlash(inFocus() ?? 'sun'),
       escape: () => {
         if (panel) closePanel()
+        else if (row) overview()
         else {
           // Otherwise the browser takes the same key press as a wish to close the menu again.
           e.preventDefault()
@@ -966,11 +1172,19 @@ async function start() {
   /** The part of the screen that no panel covers. */
   function freeArea() {
     const all = { top: 0, width: innerWidth, height: innerHeight }
+    const roomy = innerWidth > 860 // as in the stylesheet
+    if (camera.mode === 'row') {
+      // Between the controls, because every planet has to be seen.
+      const edge = (selector: string) => $(selector).getBoundingClientRect()
+      const top = roomy ? 0 : edge(innerHeight > innerWidth || panel ? '#scale' : '#search').bottom
+      const right = panel && getComputedStyle(panelBox).position === 'fixed' ? edge('#panel').left : innerWidth
+      return { top, width: right, height: Math.max(40, Math.min(edge('#time').top, edge('#caption').top) - top) }
+    }
     if (!panel) return all
     const box = panelBox.getBoundingClientRect()
     // The stylesheet decides where a panel goes: to the side, or between the view and the controls.
     if (getComputedStyle(panelBox).position === 'fixed') return { ...all, width: box.left }
-    return innerWidth > 860 ? all : { top: 104, width: innerWidth, height: Math.max(80, box.top - 104) }
+    return roomy ? all : { top: 104, width: innerWidth, height: Math.max(80, box.top - 104) }
   }
   /** How many km high the window is for each km on the shorter side of the free part. */
   const tallness = () => {
@@ -981,7 +1195,7 @@ async function start() {
   let screen: Box = { l: 0, r: 0, t: 0, b: 0 }
   let blocked: Box[] = []
   let area = freeArea()
-  const solid = ['#panel', '#menu-button', '#views', '#console', '#time', '#scale', '#search', '#hint'].map((s) => $(s))
+  const solid = ['#panel', '#menu-button', '#row-button', '#caption', '#views', '#console', '#time', '#scale', '#search', '#hint'].map((s) => $(s))
   function measure() {
     screen = { l: 0, r: innerWidth, t: 0, b: innerHeight }
     area = freeArea()
@@ -1010,12 +1224,13 @@ async function start() {
     return best
   }
 
-  const dotAt = (x: number, y: number, reach: number) => smallMoons.nearest(...pointAt(x, y), reach / (innerHeight / 2))
+  const dotAt = (x: number, y: number, reach: number) => row ? undefined : smallMoons.nearest(...pointAt(x, y), reach / (innerHeight / 2))
   const pointAt = (x: number, y: number) => [(x - center.x) / (innerHeight / 2), (center.y - y) / (innerHeight / 2)] as const
   const LOOK = 0.8 // radians for a drag over half the screen height, in place
   const TURN = Math.PI / 2 // and around something
 
   const dragView: InputHandlers['drag'] = (dx, dy, how) => {
+    fitted = null
     if (camera.mode !== 'free') return camera.pan(dx, dy, innerHeight)
     const [x, y] = [dx / (innerHeight / 2), dy / (innerHeight / 2)]
     const grip = alive(hand.turn)
@@ -1050,18 +1265,19 @@ async function start() {
     },
     zoom(factor, x, y) {
       if (ride) return
+      fitted = null
       const id = nearest(x, y, 36)
       const [px, py] = pointAt(x, y)
       if (camera.mode === 'free') {
         camera.dolly(factor)
         return
       }
-      if (id) follow(id)
-      camera.zoom(factor, { x: px, y: py, body: id !== undefined })
+      if (id && !row) follow(id)
+      camera.zoom(factor, { x: px, y: py, body: id !== undefined && !row })
     },
     tap(x, y) {
       const id = nearest(x, y, 14) ?? dotAt(x, y, 14)
-      if (id) select(id)
+      if (id) enter(id)
     },
     hover(x, y) {
       const id = x === null ? undefined : nearest(x, y, 12) ?? dotAt(x, y, 8)
@@ -1102,66 +1318,12 @@ async function start() {
   const scaleMain = $('#scale-main')
   const scaleMore = $('#scale-more')
 
-  let last = performance.now()
-  let lastClock = Date.now()
-  let sinceText = 1
-  function tick(ms: number) {
-    requestAnimationFrame(tick)
-    // The timer of the frames can stand still while a device sleeps, the clock does not.
-    const slept = (Date.now() - lastClock) / 1000
-    const passed = menu.open ? 0 : slept > 1 ? slept : Math.max(0, ms - last) / 1000
-    const dt = Math.min(0.1, passed)
-    // The first frame afterwards can still carry a time from before.
-    last = slept > 1 ? performance.now() : ms
-    lastClock = Date.now()
-    if (menu.open && !redraw) return
-    redraw = false
-
-    // Real time stays true through a pause in the background. Faster time would jump, so it waits.
-    const speed = ride ? (paused ? 0 : ride.speed) : rate()
-    const step = ((Math.abs(speed) === 1 ? passed : dt) * speed) / DAY
-    t += step
-    if (t < RANGE.start || t > RANGE.end) {
-      t = Math.max(RANGE.start, Math.min(RANGE.end, t))
-      if (!paused) say(t === RANGE.start ? 'The simulation starts in 1950.' : 'The simulation ends in 2100.')
-      paused = true
-    }
-    if (ride && (t - ride.t0) * DAY >= ride.seconds) {
-      t = ride.t0 + ride.seconds / DAY
-      arrive()
-    }
-    followFlash()
-    // Outside a probe's data: let go of it instead of inventing a place for it.
-    const gone = [target, selected()].find((id): id is BodyId => id !== null && id !== 'photon' && !system.exists(id, t))
-    if (gone) {
-      if (gone === target) {
-        // The view stays where it was last, and goes on with the planet there.
-        const { start, end } = system.span(gone)
-        const asked = t
-        t = t < start ? start : end
-        follow(system.around(gone, t) ?? 'sun')
-        t = asked
-      }
-      // An open card stays and says why.
-      if (selected() === gone) open({ kind: 'absent', id: gone }, false)
-      else say(absence(gone, t, system).text)
-    }
-
-    steer(dt)
-    if (camera.mode === 'free') glide(dt)
-    if (camera.mode === 'free' && !ride) freeFlight(dt)
-    camera.minHeight = minHeight(target)
-    camera.update(dt)
-    moveCenter(dt)
-    const basis = camera.basis()
-    const focus = add(targetPosition(), camera.offset)
+  /** Everything where it is. */
+  function drawSpace(f: Frame, dt: number) {
+    const { focus, basis } = f
     // The map views look from so far away that all lines of sight are parallel.
     const k = Math.max(camera.k, Math.min(1e-15, 1e-5 / camera.height))
     const eye = sub(focus, scale(basis.forward, 1 / k))
-    const f: Frame = { focus, basis, height: camera.height, k: camera.k, aspect: innerWidth / innerHeight,
-      shift: [(center.x / innerWidth) * 2 - 1, 1 - (center.y / innerHeight) * 2] }
-
-    // bodies and markers
     const pxPerKm = innerHeight / camera.height
     /** Width of an orbit on screen, by the distance of its center from the eye. */
     const orbitPx = (id: BodyId) =>
@@ -1177,7 +1339,9 @@ async function start() {
       return x + r > 0 && x - r < innerWidth && y + r > 0 && y - r < innerHeight
     }
     const chosen = (id: BodyId) => id === selected() || id === target || id === labels.hovered
-    cast = BODIES.filter((b) => (chosen(b.id) || !b.dot) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || orbitPx(b.id) > APART))
+    // The first flight is about the planets: the Sun, Pluto, and the Moon are the only others in it.
+    const plain = tour !== null
+    cast = BODIES.filter((b) => (!plain || b.rank >= 4) && (chosen(b.id) || !b.dot) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || orbitPx(b.id) > APART))
     /** Asteroids and most probes wait until the camera is among them: seen from far out, their names would hide the planets. */
     const early = ({ id, kind }: Body) => (kind === 'Asteroid' || isProbe(id)) && !system.around(id, t) && orbitPx(id) < 250
     const casted = new Set(cast.map((b) => b.id))
@@ -1219,7 +1383,7 @@ async function start() {
 
     /** Outlines of what nobody can see, each with its name on it. */
     function drawBorders() {
-      return outlines.draw(t, settings.borders, {
+      return outlines.draw(t, settings.borders && !plain, {
         eye, center, area, pxPerKm, inView, frame: f, fade: menu.open ? 1 : fade,
         strong: (id) => id === border() || id === labels.hovered,
         hasRoom: (id) => labels.hasRoom(id),
@@ -1233,7 +1397,7 @@ async function start() {
       const pxHere = pxPerKm / (k * length(away))
       const seenFrom = toView(earth, focus, basis)
       // None of them rises as much as 1,000 km above the ground.
-      const near = settings.orbits && Math.abs(rate()) < STROBE && 1000 * pxHere > 1 && inView(seenFrom, radiusOf('earth') + 1000)
+      const near = settings.orbits && !plain && Math.abs(rate()) < STROBE && 1000 * pxHere > 1 && inView(seenFrom, radiusOf('earth') + 1000)
       const named: Placement<LabelId>[] = []
       for (const loop of loops) {
         const { of, drawn } = loop
@@ -1295,12 +1459,110 @@ async function start() {
     // Behind the open menu no time passes, but its switches show at once.
     belts.draw(t, settings.belts, group(), camera.height, Math.max(1, Math.abs(1 + toView([0, 0, 0], focus, basis)[2] * camera.k)) / pxPerKm, menu.open ? 1 : fade, f)
 
-    smallMoons.draw(t, settings.belts, rate() / DAY, (planet, km) => (km * pxPerKm) / (k * length(sub(system.position(planet, t), eye))), menu.open ? 1 : fade, f)
+    smallMoons.draw(t, settings.belts && !plain, rate() / DAY, (planet, km) => (km * pxPerKm) / (k * length(sub(system.position(planet, t), eye))), menu.open ? 1 : fade, f)
 
     front.mesh.visible = flash !== null
     if (flash) front.set(circle(flash.center, radiusAt(flash, t), focus, camera.height), 1, 0, false, f)
 
     scene.render(f, (camera.mode === 'free' ? 1 : 0.4) * (1 - farOut(Math.max(camera.height, length(camera.perspective ? eye : focus)))))
+  }
+
+  /** The planets side by side, and nothing else. */
+  function drawRow({ down, places: spots, light }: Row, f: Frame, dt: number) {
+    const pxPerKm = innerHeight / f.height
+    opening.left = Math.max(0, opening.left - dt / 1.1)
+    const left = opening.left ** 3
+    const seen = basisOf({ yaw: POSES.row.yaw + opening.yaw * left, pitch: POSES.row.pitch + opening.pitch * left })
+    const toSun = add(add(scale(seen.right, light[0]), scale(seen.up, light[1])), scale(seen.forward, light[2]))
+    for (const [id, globe] of scene.globes) if (!spots.has(id)) globe.show(0)
+    places = [...spots].map(([id, spot]) => {
+      const at = left ? add(spot, scale(sub(spot, opening.at), 3 * left)) : spot
+      const v = toView(at, f.focus, f.basis)
+      const px = pxPerKm / Math.max(1e-6, 1 + v[2] * f.k)
+      const globe = scene.globes.get(id)!
+      const radius = radiusOf(id) * px
+      globe.show(px)
+      globe.place(v, axesOf(id, t, system), id === 'sun' ? [0, 0, 1] : toSun, seen)
+      // The corona and the thin red layer below it: around so large a Sun, their glow would cover all of the row.
+      if (id === 'sun') globe.halo!.visible = false
+      scene.maps.need(id, screenPx(radius))
+      return { id, x: center.x + v[0] * px, y: center.y - v[1] * px, radius, visible: true }
+    })
+    // Names wait for the row to stand, so that each finds its best place.
+    const stands = opening.left < 0.3 && camera.height < 1.2 * (fitted ?? Infinity)
+    labels.names = settings.names
+    labels.update(places.map((p) => {
+      if (p.id !== 'sun') return { ...p, visible: stands }
+      // Most of the Sun is off the screen, so its name goes next to its edge, away from Mercury.
+      const aside = Math.min(110, p.radius / 2)
+      const along = Math.sqrt(p.radius ** 2 - aside ** 2)
+      const [x, y] = down ? [p.x + aside, p.y + along - 28] : [p.x + along, p.y - aside]
+      return { id: p.id, x, y, radius: 0, visible: stands, bare: true }
+    }), null, screen, blocked, dt)
+    scene.render(f, 0.4, false)
+  }
+
+  let last = performance.now()
+  let lastClock = Date.now()
+  let sinceText = 1
+  function tick(ms: number) {
+    requestAnimationFrame(tick)
+    // The timer of the frames can stand still while a device sleeps, the clock does not.
+    const slept = (Date.now() - lastClock) / 1000
+    const passed = menu.open ? 0 : slept > 1 ? slept : Math.max(0, ms - last) / 1000
+    const dt = Math.min(0.1, passed)
+    // The first frame afterwards can still carry a time from before.
+    last = slept > 1 ? performance.now() : ms
+    lastClock = Date.now()
+    if (menu.open && !redraw) return
+    redraw = false
+
+    // Real time stays true through a pause in the background. Faster time would jump, so it waits.
+    const speed = ride ? (paused ? 0 : ride.speed) : rate()
+    const step = ((Math.abs(speed) === 1 ? passed : dt) * speed) / DAY
+    t += step
+    if (t < RANGE.start || t > RANGE.end) {
+      t = Math.max(RANGE.start, Math.min(RANGE.end, t))
+      if (!paused) say(t === RANGE.start ? 'The simulation starts in 1950.' : 'The simulation ends in 2100.')
+      paused = true
+    }
+    if (ride && (t - ride.t0) * DAY >= ride.seconds) {
+      t = ride.t0 + ride.seconds / DAY
+      arrive()
+    }
+    followFlash()
+    // Outside a probe's data: let go of it instead of inventing a place for it.
+    const gone = [target, selected()].find((id): id is BodyId => id !== null && id !== 'photon' && !system.exists(id, t))
+    if (gone) {
+      if (gone === target) {
+        // The view stays where it was last, and goes on with the planet there.
+        const { start, end } = system.span(gone)
+        const asked = t
+        t = t < start ? start : end
+        follow(system.around(gone, t) ?? 'sun')
+        t = asked
+      }
+      // An open card stays and says why.
+      if (selected() === gone) open({ kind: 'absent', id: gone }, false)
+      else say(absence(gone, t, system).text)
+    }
+
+    if (tour !== null) fly(dt)
+    else {
+      steer(dt)
+      if (camera.mode === 'free') glide(dt)
+      if (camera.mode === 'free' && !ride) freeFlight(dt)
+    }
+    camera.minHeight = row ? 4000 : minHeight(target)
+    // Far enough out to see the whole Sun beside its planets.
+    camera.maxHeight = row ? rowHeight(row) * 6 : MAX_HEIGHT
+    camera.update(dt)
+    moveCenter(dt)
+    const f: Frame = { focus: add(targetPosition(), camera.offset), basis: camera.basis(), height: camera.height, k: camera.k, aspect: innerWidth / innerHeight,
+      shift: [(center.x / innerWidth) * 2 - 1, 1 - (center.y / innerHeight) * 2] }
+
+    if (row) drawRow(row, f, dt)
+    else drawSpace(f, dt)
 
     // text, ten times a second
     sinceText += dt
@@ -1352,8 +1614,10 @@ async function start() {
         set(scaleMain, `${formatKm(nice)}, light needs ${lightTime(nice).replace(/(d \d+ h) \d+ min/, '$1')}`)
         set(scaleMore, `1 pixel is ${formatKm(kmPerPx)}`)
       }
+      if (row) set(caption, rowText(fitted ?? camera.height, row.down))
       refresh()
       measure()
+      fitRow()
     }
   }
 
@@ -1367,7 +1631,10 @@ async function start() {
   }
   addEventListener('hashchange', readAddress)
   // The first hint waits until somebody does something.
-  if (!readAddress()) hint('Everything here is at true size, so all you see are markers. Pick a name to go there.')
+  if (!readAddress()) {
+    if (settings!.intro) startTour()
+    else hint(WELCOME)
+  }
   clearTimeout(hintTimer)
   for (const type of ['pointerdown', 'keydown', 'wheel']) addEventListener(type, fadeHint, { once: true })
   requestAnimationFrame((ms) => {

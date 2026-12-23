@@ -26,7 +26,7 @@ test('the ISS is found, and shows its orbit without a place on it', async ({ pag
 test('a link opens the card of an orbit, also on a date without data', async ({ page }) => {
   const link = (time: string) => `/#at=earth&view=iso&km=2.4e4&turn=45,35&time=${time}&card=hubble`
   await page.goto(link('2005-06-01T00:00:00Z'))
-  await page.waitForFunction(() => window.app)
+  await page.waitForFunction(() => window.app?.places.length)
   await expect(title(page)).toHaveText('Hubble')
   await expect(page.locator('#panel dl')).toContainText('28.5°')
   await page.evaluate(() => window.app.setTime(-5000))
@@ -39,7 +39,7 @@ test('a link opens the card of an orbit, also on a date without data', async ({ 
 
 test('orbits around Earth go with the option for lines and in the far view', async ({ page }) => {
   await page.goto('/#at=earth&view=iso&km=2.4e4&turn=45,35&time=2020-06-01T00:00:00Z')
-  await page.waitForFunction(() => window.app)
+  await page.waitForFunction(() => window.app?.places.length)
   await expect(page.locator(label('ISS orbit'))).toBeVisible()
   await page.evaluate(() => window.app.camera.jump(1e6))
   await frames(page)

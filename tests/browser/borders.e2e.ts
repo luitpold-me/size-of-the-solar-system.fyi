@@ -16,7 +16,7 @@ test('the search leads to a border, and its name opens its card', async ({ page 
 
   await page.goto('about:blank')
   await page.goto('/#at=sun&view=top&km=9.6e10&turn=0,90&time=2026-12-24T00:00:00Z')
-  await page.waitForFunction(() => window.app)
+  await page.waitForFunction(() => window.app?.places.length)
   await page.locator(label('Heliosphere')).click()
   await expect(title(page)).toHaveText('Heliosphere')
   await expect(page.locator('#panel dl')).toContainText('August 25, 2012, at 122 au')
@@ -26,7 +26,7 @@ test('the search leads to a border, and its name opens its card', async ({ page 
 
 test('an outline is drawn where the model has it, and goes with its option', async ({ page }) => {
   await page.goto(EARTH)
-  await page.waitForFunction(() => window.app)
+  await page.waitForFunction(() => window.app?.places.length)
   await expect(page.locator(label('Earth’s magnetosphere'))).toBeVisible()
   await frames(page, 20)
   // Along a line from Earth toward the Sun: dark inside, a bright rim ten radii out, dark outside.
@@ -73,7 +73,7 @@ test('the scale fits its field at every zoom out to the Oort cloud', async ({ pa
 
 test('a link opens a border in the free view, and from inside it has no name', async ({ page }) => {
   await page.goto('/#at=jupiter&view=free&km=2.2e7&turn=-45,35&time=2026-12-24T00:00:00Z&card=jupiterfield')
-  await page.waitForFunction(() => window.app)
+  await page.waitForFunction(() => window.app?.places.length)
   await expect(title(page)).toHaveText('Jupiter’s magnetosphere')
   await expect(page.locator(label('Jupiter’s magnetosphere'))).toBeVisible()
   // Close to Jupiter, looking around: the walls are in view on all sides, but none of them is an outline.
@@ -89,7 +89,7 @@ test('the haze of the Oort cloud stays on the way in, with its name on the scree
   for (const km of ['3e13', '6e12', '2e12', '1.2e12']) {
     await page.goto('about:blank')
     await page.goto(`/#at=sun&view=top&km=${km}&turn=0,90&time=2026-12-24T00:00:00Z&card=oort`)
-    await page.waitForFunction(() => window.app)
+    await page.waitForFunction(() => window.app?.places.length)
     await expect(page.locator(label('Oort cloud')), km).toBeVisible()
     // 6,000 au from the Sun, where all estimates agree, or at the edge of the screen.
     const at = await page.evaluate(() => {
@@ -105,7 +105,7 @@ test.describe('with motion', () => {
 
   test('a name stays when pointed at, and moves along its outline without jumps', async ({ page }) => {
     await page.goto('/#at=sun&view=free&km=9.6e10&turn=-90,35&time=2026-12-24T00:00:00Z&card=heliosphere')
-    await page.waitForFunction(() => window.app)
+    await page.waitForFunction(() => window.app?.places.length)
     await page.evaluate(() => { window.app.camera.yaw += Math.PI / 4 })
     const name = page.locator(label('Heliosphere'))
     await expect(name).toBeVisible()

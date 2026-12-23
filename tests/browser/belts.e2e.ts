@@ -26,9 +26,9 @@ function centaurs(step: number, days: number) {
 
 test('dots are drawn where the calculation has them, decades away and between its steps', async ({ page }) => {
   // Without the other groups, the centaurs of an open card are the only dots.
-  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ belts: false, orbits: false, names: false })))
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, belts: false, orbits: false, names: false })))
   await page.goto('/#at=sun&view=top&km=2.4e9&turn=0,90&card=centaurs')
-  await page.waitForFunction(() => window.app)
+  await page.waitForFunction(() => window.app?.places.length)
   await expect(title(page)).toHaveText('Centaurs')
   await page.keyboard.press('Space')
   // As far from a step as possible. By then, a centaur at 8 au has moved by seven pixels.
@@ -48,7 +48,7 @@ test('dots are drawn where the calculation has them, decades away and between it
 
 test('a link opens the asteroid belt, and the menu hides the dots', async ({ page }) => {
   await page.goto('/#at=sun&view=top&km=1.15e9&turn=0,90&card=belt')
-  await page.waitForFunction(() => window.app)
+  await page.waitForFunction(() => window.app?.places.length)
   await expect(title(page)).toHaveText('Asteroid belt')
   await expect(page.locator('#panel dl')).toContainText('1,500,983')
   await expect(page.locator('#search input')).toHaveValue('Asteroid belt')
@@ -91,10 +91,10 @@ test('without the file of the small bodies, everything else works and says so', 
 test('close to a planet no dots pass for stars', async ({ page }) => {
   // The stars alone, with the dots switched off, are the measure.
   const lights = async (belts: boolean) => {
-    await page.evaluate((belts) => localStorage.setItem('settings', JSON.stringify({ belts, orbits: false, names: false })), belts)
+    await page.evaluate((belts) => localStorage.setItem('settings', JSON.stringify({ intro: false, belts, orbits: false, names: false })), belts)
     await page.goto('about:blank')
     await page.goto('/#at=earth&view=free&km=40000&turn=45,20&time=2026-06-09T00:00:00Z')
-    await page.waitForFunction(() => window.app)
+    await page.waitForFunction(() => window.app?.places.length)
     if (belts) await ready(page)
     await frames(page)
     const grid = Array.from({ length: 6000 }, (_, i): [number, number] => [80 + (i % 100) * 7, 80 + Math.floor(i / 100) * 7])

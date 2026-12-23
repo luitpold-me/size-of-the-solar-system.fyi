@@ -21,6 +21,8 @@ export function listen(canvas: HTMLCanvasElement, on: InputHandlers) {
   let moved = 0
   let multi = false
   let onName = false
+  /** Where a press without a drag ended. */
+  let tapped: { x: number; y: number } | null = null
 
   const middle = () => {
     const [a, b] = [...pointers.values()]
@@ -77,10 +79,15 @@ export function listen(canvas: HTMLCanvasElement, on: InputHandlers) {
 
   const end = (e: PointerEvent) => {
     if (!pointers.delete(e.pointerId)) return
-    if (e.type === 'pointerup' && !pointers.size && !multi && !onName && moved <= CLICK_PX && e.button === 0) on.tap(e.clientX, e.clientY)
+    tapped = e.type === 'pointerup' && !pointers.size && !multi && !onName && moved <= CLICK_PX && e.button === 0 ? { x: e.clientX, y: e.clientY } : null
   }
   addEventListener('pointerup', end)
   addEventListener('pointercancel', end)
+  // Only now, because the click comes after the release: a panel that opened before would be under the finger and get it.
+  canvas.addEventListener('click', () => {
+    if (tapped) on.tap(tapped.x, tapped.y)
+    tapped = null
+  })
   canvas.addEventListener('pointerleave', () => on.hover(null, 0))
   addEventListener('contextmenu', (e) => { if (e.target === canvas || (e.target as Element).closest('.label')) e.preventDefault() })
   // The middle button turns the view too, instead of starting to scroll.

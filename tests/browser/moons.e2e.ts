@@ -20,9 +20,9 @@ async function spots(page: Page, planet: BodyId) {
 }
 
 test('small moons are dots at their true places, and open their card', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ orbits: false, names: false })))
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, orbits: false, names: false })))
   await page.goto('/#at=saturn&view=top&km=5e7&turn=0,90&time=2026-06-09T00:00:00Z')
-  await page.waitForFunction(() => window.app)
+  await page.waitForFunction(() => window.app?.places.length)
   await page.keyboard.press('Space')
   await frames(page)
   const free = (await spots(page, 'saturn')).filter(({ x, y }) => x > 80 && x < 760 && y > 80 && y < 560)
@@ -50,7 +50,7 @@ test('a moon is only shown for the years JPL has data for', async ({ page }) => 
 test('a moon whose data ends leaves the view at its planet, also after a jump to now', async ({ page }) => {
   const link = (time: string) => `/#at=daphnis&view=top&km=1e6&turn=0,90&time=${time}&speed=86400&card=daphnis`
   await page.goto(link('2018-01-12T00:00:00Z'))
-  await page.waitForFunction(() => window.app)
+  await page.waitForFunction(() => window.app?.places.length)
   await expect(page.locator('#panel')).toContainText('JPL’s data for Daphnis ends in January 2018.')
   const stays = async () => {
     await expect(page.locator('#search input')).toHaveValue('Daphnis')
@@ -69,7 +69,7 @@ test('a moon whose data ends leaves the view at its planet, also after a jump to
 
 test('after a jump in time, all small moons are back within a second', async ({ page }) => {
   await page.goto('/#at=saturn&view=top&km=5e7&turn=0,90&time=2026-06-09T00:00:00Z&paused')
-  await page.waitForFunction(() => window.app)
+  await page.waitForFunction(() => window.app?.places.length)
   await frames(page, 60)
   await page.evaluate(() => window.app.setTime(-15000))
   await frames(page, 60)

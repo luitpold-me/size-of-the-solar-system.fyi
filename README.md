@@ -2,7 +2,7 @@
 
 The solar system at true scale, in the browser. A personal, non-commercial project.
 
-**Rules:** true scale always. Nothing made up: every value, image and motion has a linked source. What is unknown is shown as unknown. Accuracy comes before effects.
+**Rules:** true scale always, except for the distances in the view with the planets side by side, which says so. Nothing made up: every value, image and motion has a linked source. What is unknown is shown as unknown. Accuracy comes before effects.
 
 ## Run
 
@@ -11,14 +11,14 @@ Needs Node.js 24.
 ```sh
 npm install
 npm run dev -- --host   # also reachable from a phone in the same network
-npm run check           # unit tests (positions and rotations against JPL Horizons, asteroids, maps, rings, borders, lines, camera, air, search), types and build in dist/
+npm run check           # unit tests (positions and rotations against JPL Horizons, asteroids, maps, rings, borders, lines, camera, first flight, air, search), types and build in dist/
 npx playwright install  # once, for the next line
 npm run test:browser    # interactions in Chromium, Firefox and WebKit
 ```
 
 ## Status: prototype
 
-The Sun, eight planets, five dwarf planets, 460 moons, 12 asteroids, 22 spacecraft, and 27,092 smaller objects of the asteroid belt and beyond as dots, from 1950 to 2100. The moons are all that JPL has orbits for around the planets and Pluto. Nobody has measured the size of 383 of them: the outer 375 are dots, too, and eight only have a marker. The spacecraft are the five probes leaving the solar system, the James Webb telescope, Cassini, Galileo, Juno, Ulysses, Parker Solar Probe and others, each from its launch to the end of JPL's data, and the Tesla Roadster. Of the ISS and Hubble only the orbit is shown. What nobody can see has a faint outline: the magnetic fields of six planets, the heliosphere and the Oort cloud. Top, isometric and free camera, time control, light ride, flashes of light, search, links to any view, sounds, pause menu with options. Saturn has its main rings. Surface maps of 29 bodies (`src/data/maps.json`); the others are plain, in their measured brightness and color.
+The Sun, eight planets, five dwarf planets, 460 moons, 12 asteroids, 22 spacecraft, and 27,092 smaller objects of the asteroid belt and beyond as dots, from 1950 to 2100. The moons are all that JPL has orbits for around the planets and Pluto. Nobody has measured the size of 383 of them: the outer 375 are dots, too, and eight only have a marker. The spacecraft are the five probes leaving the solar system, the James Webb telescope, Cassini, Galileo, Juno, Ulysses, Parker Solar Probe and others, each from its launch to the end of JPL's data, and the Tesla Roadster. Of the ISS and Hubble only the orbit is shown. What nobody can see has a faint outline: the magnetic fields of six planets, the heliosphere and the Oort cloud. Top, isometric and free camera, the planets side by side, a first flight from Earth to Pluto, time control, light ride, flashes of light, search, links to any view, sounds, pause menu with options. Saturn has its main rings. Surface maps of 29 bodies (`src/data/maps.json`); the others are plain, in their measured brightness and color.
 
 ## How it works
 
@@ -33,6 +33,8 @@ The Sun, eight planets, five dwarf planets, 460 moons, 12 asteroids, 22 spacecra
 - **Rotation** (`src/rotation.ts`): IAU model from NASA's `pck00011` kernel, and the Dawn mission's newer files for Ceres and Vesta. The models of many small moons drift: Pan would look away from Saturn after a few decades, although it always faces it. Those moons take only the axis from the model and are turned by their position. Bodies without a model are drawn as plain balls.
 - **Sizes, masses, brightness** (`scripts/build-constants.ts`): NASA NAIF kernels, the JPL Small-Body Database and JPL's planet page. Where a newer measurement exists, it is taken from the paper named in the Wikipedia article (`ARTICLE`). Masses calculated from an assumed density are left out. Each value carries its source.
 - **Free view** (`src/camera.ts`, `src/input.ts`): a drag turns the view around what the hand holds: the body in focus, or else the point of Earth's orbital plane under the pointer. A small cross marks it. Speed follows the distance to the nearest surface, and near a body the camera travels with it.
+- **Planets side by side** (`src/row.ts`): the same globes at one common scale, with their true tilt and rotation at the time shown, all seen from the same direction and lit from the side of the Sun. The gaps are there for the names. The Sun is without its corona and the thin red layer below it, whose glow would cover the row. A line says so, and how many screens away from the Sun Earth and Neptune would be at this scale.
+- **First flight** (`src/tour.ts`): from Earth to Pluto on a straight line, looking back. It starts by itself on the first visit, but never on a link, and again from the menu, for the date shown. The planets, their distances and the speed shown are true. The speed itself, in 2026 about 2,100 times that of light, is chosen so that the trip takes about 20 seconds. Near Earth and Pluto it grows and falls with the distance, because at a steady speed Earth would shrink to a point in about two hundredths of a second. Only the Sun, the planets, Pluto and the Moon have names on the way. With reduced motion there are only the lines of text.
 - **Air** (`src/air.ts`): Earth's haze is sunlight scattered once, from measured densities, at its true height of 100 km.
 - **Sun** (`src/scene.ts`): measured darkening toward the edge, chromosphere up to 5,000 km, corona after Baumbach's eclipse average.
 - **Brightness** (`src/scene.ts`): measured albedo is the brightness of the fully lit disk. A matte ball shows 2/3 of what its surface reflects, so the surface gets 3/2 of the albedo. Icy moons throw back more than that. They are drawn as bright as the screen allows, or, with a map, dark enough to keep its detail, and their card says so.
@@ -47,7 +49,7 @@ The Sun, eight planets, five dwarf planets, 460 moons, 12 asteroids, 22 spacecra
 - **Flash of light** (`src/flash.ts`): light leaves a body in all directions and stays centered on where the body was then. When it meets the others follows from their JPL positions at that later moment. The circle is the sphere of light cut by a plane parallel to Earth's orbit.
 - **Links** (`src/share.ts`): a view is written into the part of the address after `#`, which browsers never send to a server. Everything read from there is checked first.
 - **Sounds** (`src/sound.ts`): plain tones made by the browser, only after the first click or key, and off in the menu. They belong to the controls; space is silent.
-- **Search** (`src/search.ts`) and **menu** (`src/menu.ts`): options are kept in the browser's local storage, nothing is sent anywhere.
+- **Search** (`src/search.ts`) and **menu** (`src/menu.ts`): options, and whether the first flight was seen, are kept in the browser's local storage, nothing is sent anywhere.
 - **Facts** (`src/facts.ts`): the type requires a source for every value, and a test checks the links.
 
 ## Known limits

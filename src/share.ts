@@ -32,7 +32,7 @@ const DEG = 180 / Math.PI
 const CLOSEST_KM = 1e-4 // no view is closer than a few decimeters
 const IDS = new Set<string>(BODIES.map((b) => b.id))
 const named = (id: string) => groupOf(id) ?? orbitOf(id) ?? borderOf(id)
-const MODES: Record<Mode, true> = { top: true, iso: true, free: true }
+const MODES: Record<Mode, true> = { top: true, iso: true, free: true, row: true }
 
 /** The part of a link after #. Browsers keep it to themselves: no server gets to see it. */
 export function writeView(v: View) {

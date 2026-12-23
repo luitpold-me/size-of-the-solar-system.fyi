@@ -11,7 +11,11 @@ export default defineConfig({
   workers: 4,
   forbidOnly: !!process.env.CI,
   reporter: [['list']],
-  use: { baseURL: `http://localhost:${port}`, viewport: { width: 1200, height: 800 }, contextOptions: { reducedMotion: 'reduce' } },
+  use: {
+    baseURL: `http://localhost:${port}`, viewport: { width: 1200, height: 800 }, contextOptions: { reducedMotion: 'reduce' },
+    // Nobody is here for the first time, except where a test says so.
+    storageState: { cookies: [], origins: [{ origin: `http://localhost:${port}`, localStorage: [{ name: 'settings', value: '{"intro":false}' }] }] },
+  },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1200, height: 800 }, launchOptions: { args: ['--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] } } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1200, height: 800 } } },

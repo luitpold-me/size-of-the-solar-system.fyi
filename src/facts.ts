@@ -370,7 +370,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
 }
 
 const n0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
-const sig = (x: number, digits = 4) => new Intl.NumberFormat('en-US', { maximumSignificantDigits: digits }).format(x)
+export const sig = (x: number, digits = 4) => new Intl.NumberFormat('en-US', { maximumSignificantDigits: digits }).format(x)
 
 export function formatKm(km: number) {
   if (km >= 1e12) return `${sig(km / 1e12)} trillion km`

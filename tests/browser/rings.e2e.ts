@@ -21,7 +21,7 @@ const encode = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.m
 /** Looks at Saturn from a height above the rings in degrees, turned away from the Sun by another angle. */
 async function look(page: Page, date: string, high: number, turned: number, heightKm: number) {
   // The brightened shadows and the lines would mix with what is measured here.
-  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ night: false, orbits: false })))
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, night: false, orbits: false })))
   await start(page, 'free')
   await page.addStyleTag({ content: 'body > *:not(canvas) { opacity: 0 !important }' })
   await page.evaluate((t) => window.app.setTime(t), (Date.parse(`${date}T00:00Z`) - Date.UTC(2000, 0, 1, 12)) / 864e5)

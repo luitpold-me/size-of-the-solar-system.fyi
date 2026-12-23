@@ -97,6 +97,7 @@ input { -webkit-user-select: text; user-select: text; }
 [data-icon][aria-pressed='true'] { color: var(--cyan); }
 [data-icon][aria-pressed='true']::after { content: ''; position: absolute; inset: auto 10px 2px; height: 2px; background: currentColor; }
 [data-icon].module { --cut: 10px; position: fixed; left: var(--edge); top: max(16px, env(safe-area-inset-top)); width: 48px; height: 48px; }
+#row-button.module { left: calc(var(--edge) + 56px); }
 
 #base {
   position: fixed; inset: auto var(--edge) max(16px, env(safe-area-inset-bottom)); display: grid; align-items: end; justify-items: center; gap: 10px 12px; pointer-events: none;
@@ -120,6 +121,17 @@ input { -webkit-user-select: text; user-select: text; }
 
 #hint { max-width: 760px; text-align: center; color: var(--dim); transition: opacity 0.6s; padding: 2px 10px; background: var(--shade); text-wrap: balance; }
 #hint:empty { display: none; }
+#caption { max-width: 640px; padding: 2px 10px; background: var(--shade); text-align: center; text-wrap: balance; }
+/* The first flight has the screen for itself. */
+.touring .module, .touring #messages, .touring #panel { visibility: hidden; }
+.touring #view { pointer-events: none; }
+#tour { position: fixed; inset: auto var(--edge) calc(var(--edge) + env(safe-area-inset-bottom)); z-index: 2; display: grid; justify-items: center; gap: 6px; text-align: center; pointer-events: none; }
+#tour[hidden] { display: none; }
+#tour p { padding: 2px 12px; background: var(--shade); text-wrap: balance; }
+#tour-line { max-width: 640px; font-size: 20px; }
+#tour-more { color: var(--dim); font-variant-numeric: tabular-nums; }
+#tour-more:empty { display: none; }
+#skip { margin-top: 14px; min-width: 120px; height: 48px; pointer-events: auto; }
 #status { max-width: 620px; text-align: center; font-size: 20px; opacity: 0; transition: opacity 0.6s; padding: 6px 14px; background: var(--shade); text-wrap: balance; }
 #status:empty { padding: 0; }
 #status.on { opacity: 1; }
@@ -254,6 +266,8 @@ input { -webkit-user-select: text; user-select: text; }
 
 @media (min-width: 861px) {
   #panel.side { position: fixed; right: var(--edge); top: max(16px, env(safe-area-inset-top)); }
+  /* Centered in what the panel leaves free. */
+  #base:has(#panel.side:not([hidden])) #caption { position: relative; right: calc((372px + var(--edge)) / 2); max-width: min(640px, 100vw - 372px - 4 * var(--edge)); }
 }
 /* Not enough room for three modules side by side: the middle one moves up. */
 @media (max-width: 1359px) {
@@ -272,9 +286,10 @@ input { -webkit-user-select: text; user-select: text; }
   #console > button { z-index: 1; }
   #clock { flex: 1; min-width: 0; padding-left: 14px; }
   [data-icon].module { left: var(--edge); top: var(--top); }
-  #search { position: fixed; left: calc(var(--edge) + 56px); right: var(--edge); top: var(--top); width: auto; max-width: 420px; height: 48px; margin: 0; border-color: var(--line); background: var(--glow), var(--panel); }
+  #search { position: fixed; left: calc(var(--edge) + 112px); right: var(--edge); top: var(--top); width: auto; max-width: 420px; height: 48px; margin: 0; border-color: var(--line); background: var(--glow), var(--panel); }
   #search input { font-size: 16px; }
   #found { top: calc(100% + 6px); bottom: auto; }
+  #caption { font-size: 14px; }
   #found li { min-height: 46px; }
   #scale { position: fixed; left: var(--edge); top: calc(var(--top) + 58px); width: auto; padding: 0; pointer-events: none; }
   #scale p { width: fit-content; background: var(--shade); box-shadow: 0 0 0 4px var(--shade); clip-path: inset(0 -4px); }
@@ -299,8 +314,14 @@ input { -webkit-user-select: text; user-select: text; }
 @media (max-width: 860px) and (max-height: 500px) and (orientation: landscape) {
   :root { --side: clamp(240px, 100vw - 376px, 320px); }
   #base { right: auto; width: min(344px, 100vw - var(--side) - 3 * var(--edge)); }
-  #search { right: auto; width: min(288px, 100vw - var(--side) - 3 * var(--edge) - 56px); }
+  #search { right: auto; width: min(288px, 100vw - var(--side) - 3 * var(--edge) - 112px); }
   #panel { position: fixed; right: var(--edge); top: var(--top); width: var(--side); max-height: calc(100dvh - 2 * var(--top)); }
+  #tour { bottom: max(8px, env(safe-area-inset-bottom)); padding-inline: 130px; gap: 0; }
+  #tour-line { font-size: 16px; }
+  #tour-more { font-size: 13px; }
+  #skip { position: absolute; right: 0; bottom: 0; }
+  /* An open panel takes its place, so then it moves above the controls. */
+  #base:has(#panel[hidden]) #caption { position: fixed; right: var(--edge); bottom: max(8px, env(safe-area-inset-bottom)); width: calc(100vw - min(344px, 100vw - var(--side) - 3 * var(--edge)) - 3 * var(--edge)); }
   #time [data-icon] { width: 38px; }
   #clock { padding-right: 0; font-size: 13px; }
 }

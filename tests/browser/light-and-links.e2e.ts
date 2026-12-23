@@ -38,7 +38,7 @@ test('a link opens the same free view at the same moment', async ({ page, contex
 
   const other = await context.newPage()
   await other.goto(url)
-  await other.waitForFunction(() => window.app)
+  await other.waitForFunction(() => window.app?.places.length)
   await frames(other)
   await expect(title(other)).toHaveText('Saturn')
   await expect(other.locator('#clock span')).toHaveText('Paused')
@@ -66,7 +66,7 @@ test('a link to the present stays in the present, on a screen of another shape',
   const other = await context.newPage()
   await other.setViewportSize({ width: 390, height: 800 })
   await other.goto(url)
-  await other.waitForFunction(() => window.app)
+  await other.waitForFunction(() => window.app?.places.length)
   await frames(other)
   await expect(title(other)).toHaveText('Jupiter')
   await expect(other.locator('#now')).toHaveClass(/off/)
@@ -76,7 +76,7 @@ test('a link to the present stays in the present, on a screen of another shape',
 
 test('a link into a ride rides on, and a damaged one says so', async ({ page }) => {
   await page.goto('/#at=mars&view=free&km=10&turn=10,5&time=2026-12-23T12:00:00.000Z&speed=10&ride=mars&after=100&ahead')
-  await page.waitForFunction(() => window.app)
+  await page.waitForFunction(() => window.app?.places.length)
   await expect(title(page)).toHaveText('Sunlight to Mars')
   await expect(page.locator('#panel .elapsed')).toContainText('1 min 4')
   await expect(page.locator('#clock span')).toHaveText('10× real time')
@@ -91,7 +91,7 @@ test('links to what cannot be shown leave a working page', async ({ page }) => {
   const map = 'view=top&km=4e7&turn=0,90'
   // The first link starts the page, the others arrive while it runs.
   await page.goto(`/#at=voyager1&${map}&time=2020-01-01T00:00:00Z&flash=earth&after=3600`)
-  await page.waitForFunction(() => window.app)
+  await page.waitForFunction(() => window.app?.places.length)
   await expect(title(page)).toHaveText('Flash from Earth')
   // From a probe to a date before its launch, and to another probe that is not there either.
   await go(`#at=newhorizons&${map}&time=1960-06-01T00:00:00Z`)
@@ -114,7 +114,7 @@ test('links to what cannot be shown leave a working page', async ({ page }) => {
 
 test('a paused view keeps its speed for later', async ({ page }) => {
   await page.goto('/#at=earth&view=top&km=1e9&turn=0,90&time=2026-12-23T12:00:00Z&speed=86400&paused')
-  await page.waitForFunction(() => window.app)
+  await page.waitForFunction(() => window.app?.places.length)
   await expect(page.locator('#clock span')).toHaveText('Paused')
   await page.keyboard.press('Space')
   await expect(page.locator('#clock span')).toHaveText('1 day per second')
@@ -177,7 +177,7 @@ test('sounds are short, quiet and can be switched off', async ({ page }) => {
   expect(await made()).toBe(1)
   await page.getByRole('switch', { name: 'Sounds' }).click()
   await page.reload()
-  await page.waitForFunction(() => window.app)
+  await page.waitForFunction(() => window.app?.places.length)
   await page.click('#menu-button')
   await page.getByRole('button', { name: 'Resume' }).click()
   await page.keyboard.press('Space')

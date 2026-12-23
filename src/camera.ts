@@ -1,7 +1,8 @@
 import type { Vec3 } from './ephemeris.ts'
 import { add, dot, length, scale, sub, unit } from './system.ts'
 
-export type Mode = 'top' | 'iso' | 'free'
+/** Three ways to look at space, and the planets in a row, where nothing is in its place. */
+export type Mode = 'top' | 'iso' | 'free' | 'row'
 
 /**
  * One camera for every scale and both projections.
@@ -26,10 +27,12 @@ export const TAN = Math.tan(FOV / 2)
 /** The free view stops just short of straight down, where left and right lose their meaning. */
 const STEEPEST = 1.55
 
-const POSES: Record<Mode, { yaw: number; pitch: number }> = {
+export const POSES: Record<Mode, { yaw: number; pitch: number }> = {
   top: { yaw: -Math.PI / 2, pitch: Math.PI / 2 },
   iso: { yaw: -Math.PI / 4, pitch: ISO_PITCH },
   free: { yaw: -Math.PI / 4, pitch: 0.45 },
+  // From here the rings of Saturn are open, and the axes of Earth and Mars lean to the side.
+  row: { yaw: 1.05, pitch: 0.09 },
 }
 
 export interface Basis {
@@ -47,8 +50,20 @@ interface Flight {
   at: (s: number) => { left: number; height: number }
 }
 
+/** Where right, up and ahead are for somebody who looks at the focus from a direction. */
+export function basisOf({ yaw, pitch }: { yaw: number; pitch: number }): Basis {
+  const [sp, cp] = [Math.sin(pitch), Math.cos(pitch)]
+  const [sy, cy] = [Math.sin(yaw), Math.cos(yaw)]
+  return {
+    forward: [-cp * cy, -cp * sy, -sp],
+    right: [-sy, cy, 0],
+    up: [-sp * cy, -sp * sy, cp],
+  }
+}
+export const ROW_BASIS = basisOf(POSES.row)
+
 const ease = (x: number) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2)
-const shortest = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+export const shortest = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
 /** Smooth zoom-and-pan path (van Wijk and Nuij, 2003). `left` is the share of the way still to go. */
 function flightPath(distance: number, h0: number, h1: number) {
@@ -81,6 +96,7 @@ export class Camera {
   /** Focus relative to the followed body, km. */
   offset: Vec3 = [0, 0, 0]
   minHeight = 1
+  maxHeight = MAX_HEIGHT
   /** 0 is orthographic, 1 the full field of view. Eases toward `perspTo`. */
   private persp = 0
   private pose: { yaw: number; pitch: number; t: number; to: (typeof POSES)[Mode] } | null = null
@@ -113,14 +129,8 @@ export class Camera {
     return sub(this.offset, scale(this.basis().forward, 1 / this.k))
   }
 
-  basis(): Basis {
-    const [sp, cp] = [Math.sin(this.pitch), Math.cos(this.pitch)]
-    const [sy, cy] = [Math.sin(this.yaw), Math.cos(this.yaw)]
-    return {
-      forward: [-cp * cy, -cp * sy, -sp],
-      right: [-sy, cy, 0],
-      up: [-sp * cy, -sp * sy, cp],
-    }
+  basis() {
+    return basisOf(this)
   }
 
   setMode(mode: Mode) {
@@ -324,12 +334,12 @@ export class Camera {
       this.zoomLeft -= step
       this.applyZoom(Math.exp(step))
     }
-    if (!this.flight && this.mode !== 'free') this.height = Math.max(this.minHeight, Math.min(MAX_HEIGHT, this.height))
+    if (!this.flight && this.mode !== 'free') this.height = Math.max(this.minHeight, Math.min(this.maxHeight, this.height))
   }
 
   private applyZoom(ratio: number) {
     const before = this.height
-    this.height = Math.max(this.minHeight, Math.min(MAX_HEIGHT, before * ratio))
+    this.height = Math.max(this.minHeight, Math.min(this.maxHeight, before * ratio))
     const real = this.height / before
     if (this.anchor?.body) {
       this.offset = scale(this.offset, real)

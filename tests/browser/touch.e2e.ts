@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, eyeFrom, frames, goTo, length, place, start, sub, test } from './app.ts'
+import { expect, eyeFrom, frames, goTo, length, place, start, sub, test, title } from './app.ts'
 
 // Only Chromium lets a test place real fingers.
 test.skip(({ browserName }) => browserName !== 'chromium')
@@ -37,6 +37,22 @@ test('a pinch on the controls never enlarges the page', async ({ page }) => {
   await page.locator('#menu-button').tap()
   await pinchOn('#menu header')
   await pinchOn('#menu .body')
+})
+
+test('a tap on a planet presses nothing in the panel that opens below the finger', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await start(page)
+  await page.evaluate(() => addEventListener('click', (e) => { document.title = (e.target as Element).id }, true))
+  for (const id of ['saturn', 'uranus', 'neptune'] as const) {
+    await page.locator('#row-button').tap()
+    await frames(page, 20)
+    const { x, y } = await place(page, id)
+    await fingers(page, [[x, y]], [[x, y]], 0)
+    await expect(title(page)).toHaveText(id, { ignoreCase: true })
+    await expect(page).toHaveTitle('view')
+    await page.keyboard.press('h')
+    await frames(page)
+  }
 })
 
 test('one finger turns the free view, a pinch comes closer, two fingers slide and turn', async ({ page }) => {

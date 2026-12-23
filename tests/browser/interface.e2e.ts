@@ -35,7 +35,7 @@ test('the menu stops time, keeps the options and gives time back', async ({ page
   await expect.poll(t).toBeGreaterThan(stopped)
   expect(await page.evaluate(() => window.app.camera.mode)).toBe('top')
   await page.reload()
-  await page.waitForFunction(() => window.app)
+  await page.waitForFunction(() => window.app?.places.length)
   await page.click('#menu-button')
   await expect(page.getByRole('switch', { name: 'Brighten night sides' })).toHaveAttribute('aria-checked', 'false')
 })
@@ -63,7 +63,7 @@ test('the light button opens the list, starts a ride and ends it', async ({ page
 test('the scale bar has a length just below a power of ten, too', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 })
   await page.goto('/#at=uranus&view=top&km=2.5e5&turn=0,90&time=2026-12-23T12:00:00Z')
-  await page.waitForFunction(() => window.app)
+  await page.waitForFunction(() => window.app?.places.length)
   await expect(page.locator('#scale-main')).toContainText('50,000 km')
 })
 
@@ -137,7 +137,7 @@ test('names can be switched off, and come back for what is pointed at', async ({
 })
 
 test('without names, objects can still be reached by keyboard', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ names: false })))
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, names: false })))
   await start(page)
   await page.keyboard.press('Tab')
   await frames(page)
@@ -335,7 +335,7 @@ test('a button to another date works during a light ride, and a link keeps the c
 
   await page.goto('about:blank')
   await page.goto('/#at=sun&view=top&km=1.16e10&turn=0,90&time=2026-12-23T00:00:00Z&card=cassini')
-  await page.waitForFunction(() => window.app)
+  await page.waitForFunction(() => window.app?.places.length)
   await expect(title(page)).toHaveText('Cassini')
   await expect(page.locator('#search input')).toHaveValue('Cassini')
   await page.keyboard.press('c')

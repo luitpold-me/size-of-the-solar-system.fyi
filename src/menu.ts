@@ -4,8 +4,8 @@ import { button, icon, node, type IconName } from './ui.ts'
 
 const touch = () => matchMedia('(pointer: coarse)').matches
 
-/** What people can switch. Kept in this browser only. */
-const DEFAULTS = { night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, belts: true, borders: true }
+/** What people can switch, and whether the first flight is still to come. Kept in this browser only. */
+const DEFAULTS = { intro: true, night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, belts: true, borders: true }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 
@@ -36,7 +36,7 @@ const SWITCHES: { key: keyof Settings; name: string; text: string }[] = [
 const KEY_SWITCH: (typeof SWITCHES)[number] = { key: 'keys', name: 'Keyboard shortcuts', text: 'Off, letters, digits, and signs do nothing.' }
 
 const KEYS: [string, string][] = [
-  ['1 2 3', 'Top view, isometric view, free view'], ['Drag', 'Move the map, or turn the free view around what you hold'], ['Scroll', 'Zoom toward the pointer'],
+  ['1 2 3', 'Top view, isometric view, free view'], ['4', 'Planets side by side'], ['Drag', 'Move the map, or turn the free view around what you hold'], ['Scroll', 'Zoom toward the pointer'],
   ['Right drag', 'Slide in the free view, also Shift and drag'], ['Ctrl drag', 'Look around in place in the free view'],
   ['W A S D', 'Fly in the free view, with Shift for more speed'], ['Q E', 'Fly down and up, or turn the isometric view'], ['Arrows', 'Move or turn'], ['+ −', 'Zoom'],
   ['H', 'Whole system'], ['/', 'Find an object'], ['L', 'Ride the light'], ['F', 'Flash of light from what is in focus'], ['C', 'Share this view'], ['Space', 'Pause'], [', .', 'Slower, faster'], ['N', 'Back to now'], ['Esc', 'Close, or open this menu'],
@@ -49,6 +49,7 @@ export interface MenuActions {
   /** The person switched something, or the saved settings were just loaded. */
   settings(s: Settings): void
   sources(): void
+  flight(): void
   opened(): void
   closed(): void
 }
@@ -103,15 +104,19 @@ export class Menu {
     this.dialog.close()
   }
 
+  set(key: keyof Settings, value: boolean) {
+    this.settings[key] = value
+    try {
+      localStorage.setItem(KEY, JSON.stringify(this.settings))
+    } catch { /* Works until the page closes. */ }
+    this.on.settings(this.settings)
+  }
+
   private options() {
     return [...SWITCHES, ...(touch() ? [] : [KEY_SWITCH])].map(({ key, name, text }) => {
       const el = button('', () => {
-        this.settings[key] = !this.settings[key]
+        this.set(key, !this.settings[key])
         el.ariaChecked = String(this.settings[key])
-        try {
-          localStorage.setItem(KEY, JSON.stringify(this.settings))
-        } catch { /* Works until the page closes. */ }
-        this.on.settings(this.settings)
       }, 'switch')
       el.role = 'switch'
       el.ariaChecked = String(this.settings[key])
@@ -124,7 +129,7 @@ export class Menu {
     const row = (key: Node | string, text: string) => node('div', '', node('dt', '', key), node('dd', '', text))
     if (!touch()) return [node('dl', '', ...KEYS.map(([key, text]) => row(key, text)))]
     // A finger cannot hover, so this is where the icons get their names.
-    const icons = [...document.querySelectorAll<HTMLButtonElement>('#base button[data-icon]')].map((b) => {
+    const icons = [...document.querySelectorAll<HTMLButtonElement>('#row-button, #base button[data-icon]')].map((b) => {
       const key = node('span')
       key.innerHTML = icon(b.dataset.icon as IconName)
       return row(key, b.ariaLabel ?? '')
@@ -138,11 +143,17 @@ export class Menu {
       this.on.sources()
     }, 'plain')
     sources.insertAdjacentHTML('afterbegin', icon('sources'))
+    const flight = button('Fly from Earth to Pluto again', () => {
+      this.close()
+      this.on.flight()
+    }, 'plain')
+    flight.insertAdjacentHTML('afterbegin', icon('free'))
     return [
-      node('p', '', 'The solar system at true scale, from 1950 to 2100. Nothing is enlarged and nothing is made up: every value, image, and motion has a linked source.'),
+      node('p', '', 'The solar system at true scale, from 1950 to 2100. Nothing is enlarged and nothing is made up: every value, image, and motion has a linked source. Only the planets side by side leave out their distances.'),
       node('p', '', 'Dots, names, and lines are only guides. A line shows where an object has just been, and its whole path once you point at it or pick it. It has the measured color of the object, made stronger to tell them apart, or gray if nobody has measured it. The colors of the Sun and the probes are our choice. If a moon circles too fast to follow, an even ring stays.'),
       node('p', '', 'Some things cannot be shown as they are, like the glow around the Sun or a night side. Pick an object to read what was changed.'),
       node('p', '', 'A personal, non-commercial project.'),
+      flight,
       sources,
     ]
   }

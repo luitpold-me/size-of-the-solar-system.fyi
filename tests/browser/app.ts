@@ -27,7 +27,7 @@ export const test = base.extend<{ quiet: string[] }>({
 
 export async function start(page: Page, mode?: 'free' | 'iso') {
   await page.goto('/')
-  await page.waitForFunction(() => window.app)
+  await page.waitForFunction(() => window.app?.places.length)
   if (mode) await page.keyboard.press(mode === 'free' ? '3' : '2')
   await frames(page)
 }

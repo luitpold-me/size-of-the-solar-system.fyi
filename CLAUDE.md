@@ -5,7 +5,8 @@ non-commercial. `README.md` explains how each part works and lists the known lim
 
 ## Rules that outrank everything else
 
-1. **True scale, always.** Nothing is enlarged, not even as an option.
+1. **True scale, always.** Nothing is enlarged, not even as an option. The only exception is the view with the planets
+   side by side: sizes are true there, distances and light are not, and it says so for as long as it is open.
 2. **Nothing is made up.** Every value, picture and motion has a source that the visitor can open. No source, no
    feature. What is unknown is shown as unknown; the code refuses dates without data and never extrapolates.
 3. **Accuracy comes before effects.** A visual aid (brighter night sides, plain gray instead of a missing map) is
@@ -43,7 +44,8 @@ npm run test:browser    # interactions in real browsers, needs `npx playwright i
 - Comments explain a why that the code cannot say, in plain English. No history; that belongs in the commit.
 - Visible text is American English, short, in sentence case, and calm. Units are metric.
 - Must work in current Chromium, Firefox and Safari, on phones from 360 px width, by keyboard, and with reduced motion.
-- No trackers, no requests to other servers, nothing stored except the options.
+- No trackers, no requests to other servers, nothing stored except the options and
+  whether the first flight was seen.
 
 ## Working here
 
