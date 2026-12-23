@@ -5,7 +5,7 @@ import { button, icon, node, type IconName } from './ui.ts'
 const touch = () => matchMedia('(pointer: coarse)').matches
 
 /** What people can switch. Kept in this browser only. */
-const DEFAULTS = { night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, belts: true }
+const DEFAULTS = { night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, belts: true, borders: true }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 
@@ -26,6 +26,7 @@ const SWITCHES: { key: keyof Settings; name: string; text: string }[] = [
   { key: 'orbits', name: 'Orbits and flight paths', text: 'Off, you see space the way it is: without lines.' },
   { key: 'names', name: 'Names', text: 'Off, only what you choose or point at has a name.' },
   { key: 'belts', name: 'Small bodies', text: `${(GROUPS.reduce((sum, g) => sum + g.shown, 0) + BODIES.length - MARKED.length).toLocaleString('en-US')} asteroids, icy bodies and small moons as dots. Hidden when you come close.` },
+  { key: 'borders', name: 'Invisible borders', text: 'Faint outlines of magnetic fields and the heliosphere, and a haze for the Oort cloud. Off, only the one you choose.' },
   { key: 'sound', name: 'Sounds', text: 'For the controls and for light that arrives. Space is silent.' },
   { key: 'reverseX', name: 'Reverse left and right', text: 'For dragging in the free view and on a ride.' },
   { key: 'reverseY', name: 'Reverse up and down', text: 'For dragging in the free view and on a ride.' },

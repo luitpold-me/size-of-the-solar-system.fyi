@@ -11,6 +11,7 @@ import { CACHE } from './horizons.ts'
 import { MOONS, grids } from './moons.ts'
 import { GRID, PLANETS, outerMoons, pathOf, pullsOf, type OuterMoon } from './outer-moons.ts'
 import { STRIDE, reader } from './samples.ts'
+import { solve } from './solve.ts'
 import { TRACKS, load } from './tracks.ts'
 
 /** Offsets in the result count from the start of its own binary part. */
@@ -251,20 +252,6 @@ async function made(id: string) {
   const meta = JSON.parse(await readFile(`${CACHE}fit/${id}.json`, 'utf8')) as CurveMeta
   const file = await readFile(`${CACHE}fit/${id}.bin`)
   return { meta, file: file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer }
-}
-
-/** Gauss's way to solve a few linear equations; the last column of `m` is the right side. */
-function solve(m: number[][]) {
-  for (let i = 0; i < m.length; i++) {
-    const p = m.reduce((best, row, j) => (j >= i && Math.abs(row[i]) > Math.abs(m[best][i]) ? j : best), i)
-    ;[m[i], m[p]] = [m[p], m[i]]
-    for (let j = 0; j < m.length; j++) {
-      if (j === i) continue
-      const f = m[j][i] / m[i][i]
-      for (let c = i; c <= m.length; c++) m[j][c] -= f * m[i][c]
-    }
-  }
-  return m.map((row, i) => row[m.length] / row[i])
 }
 
 /** Finds the state at sample `mid` whose motion fits all samples from `a` to `b` best. JPL's own state fits only there. */

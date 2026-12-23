@@ -6,9 +6,10 @@ import ephemerisFile from './data/ephemeris.bin?url'
 import ringsFile from './data/rings.bin?url'
 import starsFile from './data/stars.bin?url'
 import { Belts } from './belts.ts'
+import { BORDERS, borderOf, type BorderId } from './borders.ts'
 import { Camera, MAX_HEIGHT, TAN, toView, type Mode } from './camera.ts'
 import { loadCurves, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
-import { SOURCES, absence, facts, formatAu, formatDuration, formatKm, lightTime, monthOf, noteOf, orbitAbsence, orbitFacts, orbitNotes, type Fact } from './facts.ts'
+import { SOURCES, absence, borderFacts, borderNotes, facts, formatAu, formatDuration, formatKm, lightTime, monthOf, noteOf, orbitAbsence, orbitFacts, orbitNotes, type Fact } from './facts.ts'
 import { GROUPS, groupOf, type GroupId } from './groups.ts'
 import { cross } from './elements.ts'
 import { flashFrom, radiusAt, type Flash } from './flash.ts'
@@ -16,6 +17,7 @@ import { listen, type InputHandlers } from './input.ts'
 import { Labels, type Box, type LabelId, type Placement } from './labels.ts'
 import { Menu, type Settings } from './menu.ts'
 import { ORBITS, orbitOf, ringOf, spanOf, type OrbitId } from './orbits.ts'
+import { Outlines } from './outlines.ts'
 import { circle, pathOf, type Line } from './paths.ts'
 import { axesOf } from './rotation.ts'
 import { PathLine, SolarScene, type Frame } from './scene.ts'
@@ -57,6 +59,7 @@ async function start() {
 
   const belts = new Belts(scene, () => say('The asteroids and icy bodies could not be loaded.'))
   const smallMoons = new SmallMoons(scene, system)
+  const outlines = new Outlines(scene, system)
   const camera = new Camera(calm)
   const sound = new Sound()
   /** Orbits and flights, made when first seen. */
@@ -119,12 +122,14 @@ async function start() {
   let ride: Ride | null = null
   let flash: Flash | null = null
   /** One panel at a time. Everything about it derives from this value. */
-  let panel: { kind: 'body' | 'absent'; id: BodyId } | { kind: 'group'; id: GroupId } | { kind: 'orbit'; id: OrbitId } | { kind: 'sources' | 'light' | 'ride' | 'flash' } | null = null
+  type Card = { kind: 'body' | 'absent'; id: BodyId } | { kind: 'group'; id: GroupId } | { kind: 'orbit'; id: OrbitId } | { kind: 'border'; id: BorderId }
+  let panel: Card | { kind: 'sources' | 'light' | 'ride' | 'flash' } | null = null
   /** What stays open when everything else closes. */
   const resting = (): typeof panel => (ride ? { kind: 'ride' } : flash ? { kind: 'flash' } : null)
   const selected = () => (panel?.kind === 'body' ? panel.id : null)
   const group = () => (panel?.kind === 'group' ? panel.id : null)
   const orbit = () => (panel?.kind === 'orbit' ? panel.id : null)
+  const border = () => (panel?.kind === 'border' ? panel.id : null)
   const absent = () => (panel?.kind === 'absent' ? panel.id : null)
 
   interface Ride {
@@ -195,14 +200,25 @@ async function start() {
   }
   const overview = () => around(OVERVIEW_KM)
 
+  /** The card of whatever has a name. */
+  function cardOf(id: LabelId | GroupId): Card {
+    const [region, craft, edge] = [groupOf(id), orbitOf(id), borderOf(id)]
+    if (region) return { kind: 'group', id: region.id }
+    if (craft) return { kind: 'orbit', id: craft.id }
+    if (edge) return { kind: 'border', id: edge.id }
+    return { kind: system.exists(id as BodyId, t) ? 'body' : 'absent', id: id as BodyId }
+  }
+
   /** Goes to whatever has a name. */
   function choose(id: LabelId | GroupId) {
-    const region = groupOf(id)
-    const craft = orbitOf(id)
-    if (region) return around(region.viewKm, { kind: 'group', id: region.id })
-    if (!craft) return select(id as BodyId)
-    const card = { kind: 'orbit', id: craft.id } as const
-    if (ringOf(craft, t)) return around(viewKm('earth'), card, 'earth')
+    const card = cardOf(id)
+    if (card.kind === 'group') return around(groupOf(card.id)!.viewKm, card)
+    if (card.kind === 'border') {
+      const { unit, view, planet } = borderOf(card.id)!
+      return around(unit * view, card, planet)
+    }
+    if (card.kind !== 'orbit') return select(card.id)
+    if (ringOf(orbitOf(card.id)!, t)) return around(viewKm('earth'), card, 'earth')
     sound.play('go')
     open(card)
   }
@@ -456,7 +472,7 @@ async function start() {
     const light = ride ? { kind: 'ride' as const, body: ride.to, after: (t - ride.t0) * DAY, back: ride.back }
       : flash ? { kind: 'flash' as const, body: flash.from, after: (t - flash.t0) * DAY, back: true } : null
     return {
-      mode: camera.mode, at: target === 'photon' ? ride!.to : target, card: selected() ?? absent() ?? group() ?? orbit(), light,
+      mode: camera.mode, at: target === 'photon' ? ride!.to : target, card: selected() ?? absent() ?? group() ?? orbit() ?? border(), light,
       km: camera.mode === 'free' ? camera.height : camera.height / tallness(),
       offset: camera.offset, yaw: camera.yaw, pitch: camera.pitch,
       t: isNow() && !flash ? null : t, speed: ride?.speed ?? Math.sign(gear) * SPEEDS[Math.abs(gear) - 1][0], paused,
@@ -493,10 +509,7 @@ async function start() {
       if (made && met < made.arrivals.length) flash = made
     }
     target = v.at
-    const region = groupOf(v.card ?? '')?.id
-    const craft = orbitOf(v.card ?? '')?.id
-    const card = region || craft ? null : (v.card as BodyId | null)
-    open(region ? { kind: 'group', id: region } : craft ? { kind: 'orbit', id: craft } : card ? { kind: system.exists(card, t) ? 'body' : 'absent', id: card } : resting(), false)
+    open(v.card ? cardOf(v.card) : resting(), false)
     camera.restore(v.mode, v.yaw, v.pitch, v.mode === 'free' ? v.km : v.km * tallness(), v.offset)
     center.x = area.width / 2
     center.y = area.top + area.height / 2
@@ -524,7 +537,7 @@ async function start() {
   let refresh = () => {}
 
   /** On phones a panel can shrink to its title, and a ride starts that way: the view is the point of it. */
-  const folded = { body: false, group: false, orbit: false, ride: true, flash: true }
+  const folded = { body: false, group: false, orbit: false, border: false, ride: true, flash: true }
   const foldButton = button('', () => {
     const kind = panel?.kind as keyof typeof folded
     folded[kind] = !folded[kind]
@@ -568,12 +581,12 @@ async function start() {
     if (!panel) return panelBox.replaceChildren()
     // The list for the light opens above its button, everything else at the side.
     panelBox.classList.toggle('side', panel.kind !== 'light')
-    const content = panel.kind === 'body' ? bodyPanel(panel.id) : panel.kind === 'absent' ? absentPanel(panel.id) : panel.kind === 'group' ? groupPanel(panel.id) : panel.kind === 'orbit' ? orbitPanel(panel.id) : { sources: sourcesPanel, light: lightPanel, ride: ridePanel, flash: flashPanel }[panel.kind]()
+    const content = panel.kind === 'body' ? bodyPanel(panel.id) : panel.kind === 'absent' ? absentPanel(panel.id) : panel.kind === 'group' ? groupPanel(panel.id) : panel.kind === 'orbit' ? orbitPanel(panel.id) : panel.kind === 'border' ? borderPanel(panel.id) : { sources: sourcesPanel, light: lightPanel, ride: ridePanel, flash: flashPanel }[panel.kind]()
     const title = content[0] as HTMLElement
     panelBox.ariaLabel = title.textContent
     const close = button('', closePanel, 'close')
     close.innerHTML = icon('close')
-    close.ariaLabel = { ride: 'Leave the ride', flash: 'End the flash', body: 'Close', absent: 'Close', group: 'Close', orbit: 'Close', sources: 'Close', light: 'Close' }[panel.kind]
+    close.ariaLabel = { ride: 'Leave the ride', flash: 'End the flash', body: 'Close', absent: 'Close', group: 'Close', orbit: 'Close', border: 'Close', sources: 'Close', light: 'Close' }[panel.kind]
     panelBox.classList.remove('folded')
     if (panel.kind in folded) {
       showFold(panel.kind as keyof typeof folded)
@@ -673,6 +686,17 @@ async function start() {
     ]
   }
 
+  function borderPanel(id: BorderId) {
+    const b = borderOf(id)!
+    const refs = new References()
+    return [
+      node('h1', '', b.name), node('p', 'kind', b.where),
+      node('dl', '', ...rowsOf(borderFacts(b, system), refs).map((r) => r.el)),
+      node('p', 'note', ...borderNotes(b).flatMap((n) => [n.text, refs.cite(n.source), ' '])),
+      refs.list(link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
+    ]
+  }
+
   function groupPanel(id: GroupId) {
     const g = groupOf(id)!
     const refs = new References()
@@ -686,7 +710,7 @@ async function start() {
       node('dl', '',
         row('Shown here', count.format(g.shown), 'sbdbQuery'), row(`Known in ${asked}`, count.format(g.known), 'sbdbQuery'),
         row('From the Sun', `${near.endsWith(unit) ? near.slice(0, -unit.length) : near} to ${far}`, 'sbdbQuery'), row('One orbit', `${count.format(g.years[0])} to ${count.format(g.years[1])} years`, 'sbdbQuery'),
-        row('From dot to dot', `about ${formatKm(g.gapKm)}`, 'sbdbQuery')),
+        row('From dot to dot', `About ${formatKm(g.gapKm)}`, 'sbdbQuery')),
       node('p', 'note', `Each dot marks a real object, but not its size or brightness. At true size, you would see nothing here. ${g.choice}`,
         refs.cite(['sbdbQuery', ...(g.cites ?? [])]), ' Ranges hold for nine in ten of those shown.'),
       node('p', 'more', 'Their motion is calculated here from JPL’s orbits, with the pull of the Sun and all planets.', refs.cite(['wisdom']),
@@ -835,7 +859,7 @@ async function start() {
   })
   $('#menu-button').addEventListener('click', () => menu.show())
 
-  const search = new Search($('#search'), [...BODIES, ...GROUPS, ...ORBITS], {
+  const search = new Search($('#search'), [...BODIES, ...GROUPS, ...ORBITS, ...BORDERS], {
     choose,
     focus: () => { if (panel?.kind === 'light') open(resting()) },
   })
@@ -1064,6 +1088,9 @@ async function start() {
   /** From this speed on, seconds per second, the orbits around Earth would flicker: they turn once in about two months. Their cards say so. */
   const STROBE = 100 * DAY
 
+  /** Stars are shown where they stand in the sky of the Sun. Within a tenth of a light-year that is right to about a degree, but not beyond one, so there they are gone. */
+  const farOut = (km: number) => Math.max(0, Math.min(1, Math.log10(km / 1e12)))
+
   // ---- every frame ------------------------------------------------------------------------
   const clockTime = $('#clock time')
   const clockSpeed = $('#clock span')
@@ -1129,7 +1156,7 @@ async function start() {
     const basis = camera.basis()
     const focus = add(targetPosition(), camera.offset)
     // The map views look from so far away that all lines of sight are parallel.
-    const k = Math.max(camera.k, 1e-15)
+    const k = Math.max(camera.k, Math.min(1e-15, 1e-5 / camera.height))
     const eye = sub(focus, scale(basis.forward, 1 / k))
     const f: Frame = { focus, basis, height: camera.height, k: camera.k, aspect: innerWidth / innerHeight,
       shift: [(center.x / innerWidth) * 2 - 1, 1 - (center.y / innerHeight) * 2] }
@@ -1188,7 +1215,16 @@ async function start() {
     places = seen.map((p) => ({ ...p, visible: p.visible && !hidden(p.id) }))
     labels.names = settings.names
     const fade = calm() ? 1 : 1 - Math.exp(-dt * 10)
-    labels.update([...places, ...drawLoops()], selected() ?? orbit(), screen, blocked, dt)
+    labels.update([...places, ...drawLoops(), ...drawBorders()], selected() ?? orbit() ?? border(), screen, blocked, dt)
+
+    /** Outlines of what nobody can see, each with its name on it. */
+    function drawBorders() {
+      return outlines.draw(t, settings.borders, {
+        eye, center, area, pxPerKm, inView, frame: f, fade: menu.open ? 1 : fade,
+        strong: (id) => id === border() || id === labels.hovered,
+        hasRoom: (id) => labels.hasRoom(id),
+      })
+    }
 
     /** Orbits without a place on them. The name goes to the point that stands out furthest beside Earth, which is never behind it. */
     function drawLoops() {
@@ -1264,7 +1300,7 @@ async function start() {
     front.mesh.visible = flash !== null
     if (flash) front.set(circle(flash.center, radiusAt(flash, t), focus, camera.height), 1, 0, false, f)
 
-    scene.render(f, camera.mode === 'free' ? 1 : 0.4)
+    scene.render(f, (camera.mode === 'free' ? 1 : 0.4) * (1 - farOut(Math.max(camera.height, length(camera.perspective ? eye : focus)))))
 
     // text, ten times a second
     sinceText += dt
@@ -1290,7 +1326,7 @@ async function start() {
       $('#turn').hidden = camera.mode !== 'iso'
       $('#now').classList.toggle('off', isNow())
       const focused = absent() ?? inFocus()
-      search.show(groupOf(group() ?? '') ?? orbitOf(orbit() ?? '') ?? (focused ? info(focused) : null))
+      search.show(groupOf(group() ?? '') ?? orbitOf(orbit() ?? '') ?? borderOf(border() ?? '') ?? (focused ? info(focused) : null))
 
       barEl.hidden = camera.mode === 'free'
       if (ride) {
@@ -1312,7 +1348,8 @@ async function start() {
         // Just below a power of ten, the logarithm already rounds up to it.
         const nice = [5, 2, 1, 0.5].map((m) => m * power).find((x) => x <= room)!
         barEl.style.width = `${nice / kmPerPx}px`
-        set(scaleMain, `${formatKm(nice)}, light needs ${lightTime(nice)}`)
+        // Days, hours and minutes would not fit.
+        set(scaleMain, `${formatKm(nice)}, light needs ${lightTime(nice).replace(/(d \d+ h) \d+ min/, '$1')}`)
         set(scaleMore, `1 pixel is ${formatKm(kmPerPx)}`)
       }
       refresh()

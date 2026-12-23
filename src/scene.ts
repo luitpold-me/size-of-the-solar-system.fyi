@@ -19,7 +19,7 @@ export interface Frame {
   shift: [number, number]
 }
 
-/** Shared by all shaders. Depth is logarithmic on both sides of the focus, so 1 km and 600 au coexist. */
+/** Shared by all shaders. Depth is logarithmic on both sides of the focus, so 1 km and several light-years coexist. */
 const COMMON = /* glsl */ `
 precision highp float;
 precision highp int;
@@ -38,7 +38,7 @@ vec4 toClip(vec3 v) {
 const FRAGMENT = /* glsl */ `${COMMON}
 out vec4 outColor;
 float depthOf(float z) {
-  return 0.5 + 0.5 * sign(z) * log2(1.0 + abs(z) / uDepth) / log2(1.0 + 1.0e13 / uDepth);
+  return 0.5 + 0.5 * sign(z) * log2(1.0 + abs(z) / uDepth) / log2(1.0 + 1.0e15 / uDepth);
 }
 // Linear light to sRGB, with half a step of noise so that soft gradients show no rings.
 vec3 encode(vec3 c) {
@@ -664,6 +664,176 @@ export class Dots {
     this.uLight.value = light
     this.mesh.visible = light > 0
     this.attribute.needsUpdate = this.mesh.visible
+  }
+}
+
+/** Light of borders nobody can see: the same neutral tone as the dots. A little noise keeps faint ones from showing steps. */
+const HAZE = /* glsl */ `
+const vec3 HAZE = vec3(0.62, 0.66, 0.76);
+float grain(float light) {
+  float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  return light + (noise - 0.5) / 255.0 / 0.66 * step(1.0e-4, light);
+}
+`
+
+const SHELL_VERTEX = /* glsl */ `
+in vec3 position;
+in vec3 normal;
+in float sure;
+uniform vec3 uCenter;
+uniform mat3 uAxes;
+uniform float uUnit;
+out vec3 vView;
+out vec3 vNormal;
+out float vSure;
+out float vKm;
+void main() {
+  vec3 p = uAxes * (position * uUnit);
+  vNormal = uAxes * normal;
+  vView = uCenter + p;
+  vSure = sure;
+  vKm = length(p);
+  gl_Position = toClip(vView);
+}`
+
+// A thin skin shows where the line of sight runs along it, so from every side its outline appears.
+const SHELL_FRAGMENT = /* glsl */ `
+in vec3 vView;
+in vec3 vNormal;
+in float vSure;
+in float vKm;
+uniform float uLight;
+uniform vec2 uPixels;
+void main() {
+  float facing = abs(dot(normalize(vNormal), normalize(rayThrough(vView))));
+  // How many pixels it is from here to the edge, on a ball of this size.
+  float inside = 0.25 * facing * facing * vKm * uPixels.y / (uHalf.y * (1.0 + vView.z * uK));
+  float skin = 0.5 * pow(1.0 - facing, 4.0) + 0.5 * exp(-0.5 * inside);
+  outColor = vec4(HAZE, uLight * vSure * skin * min(1.0, inside));
+  outColor.a = grain(outColor.a);
+  gl_FragDepth = depthOf(vView.z);
+}`
+
+/** Rows from the front to the back and columns around the x axis of a border. */
+const SHELL = { rows: 60, columns: 96 }
+
+/** The outline of something nobody can see: a surface around a center, given by its distance in every direction. */
+export class Shell {
+  readonly mesh: THREE.Mesh
+  /** Corners of the surface and the directions it faces there, in its own axes and units, three numbers each, and how much of each to show. */
+  readonly corners: Float32Array
+  readonly normals: Float32Array
+  readonly sure: Float32Array
+  /** Distance of the farthest corner, km. */
+  readonly reachKm: number
+  private readonly own = { uCenter: { value: new THREE.Vector3() }, uAxes: { value: new THREE.Matrix3() }, uLight: { value: 0 } }
+
+  constructor(unitKm: number, reach: (u: Vec3) => number, sure: (u: Vec3) => number) {
+    const { rows, columns } = SHELL
+    const direction = (angle: number, column: number): Vec3 => {
+      const around = (column / columns) * 2 * Math.PI
+      return [Math.cos(angle), Math.sin(angle) * Math.cos(around), Math.sin(angle) * Math.sin(around)]
+    }
+    // An open one ends where nothing of it is left to see.
+    let end = Math.PI
+    while (end > Math.PI / 2 && [0, 1, 2, 3].every((q) => !sure(direction(end - 0.01, (q * columns) / 4)))) end -= 0.01
+    const closed = end === Math.PI
+    let farthest = 0
+    const across = columns + 1
+    const at = (row: number, column: number) => row * across + column
+    this.corners = new Float32Array((rows + 1) * across * 3)
+    this.sure = new Float32Array((rows + 1) * across)
+    for (let r = 0; r <= rows; r++) for (let c = 0; c <= columns; c++) {
+      const u = direction((r / rows) * end, c)
+      const long = reach(u)
+      farthest = Math.max(farthest, long)
+      this.corners.set([u[0] * long, u[1] * long, u[2] * long], at(r, c) * 3)
+      this.sure[at(r, c)] = sure(u)
+    }
+    /** Beyond a pole the rows go on at the other side. */
+    const corner = (row: number, column: number) => {
+      const beyond = row < 0 || (row > rows && closed)
+      const r = row < 0 ? -row : row > rows ? (closed ? 2 * rows - row : rows) : row
+      const from = at(r, (column + (beyond ? columns / 2 : 0) + columns) % columns) * 3
+      return this.corners.subarray(from, from + 3)
+    }
+    this.normals = new Float32Array(this.corners.length)
+    const index: number[] = []
+    for (let r = 0; r <= rows; r++) for (let c = 0; c <= columns; c++) {
+      const back = (column: number) => { const [a, b] = [corner(r + 1, column), corner(r - 1, column)]; return [a[0] - b[0], a[1] - b[1], a[2] - b[2]] }
+      const pole = r === 0 || (closed && r === rows)
+      const [a, b] = [corner(r, c + 1), corner(r, c - 1)]
+      const [p, q] = [back(c), pole ? back(c + columns / 4) : [a[0] - b[0], a[1] - b[1], a[2] - b[2]]]
+      const n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]]
+      // Outward is the side away from the center, at the poles too.
+      const here = corner(r, c)
+      const long = Math.hypot(...n) * Math.sign(n[0] * here[0] + n[1] * here[1] + n[2] * here[2])
+      this.normals.set(n.map((x) => x / long), at(r, c) * 3)
+      if (r < rows && c < columns) index.push(at(r, c), at(r + 1, c), at(r, c + 1), at(r, c + 1), at(r + 1, c), at(r + 1, c + 1))
+    }
+    this.reachKm = farthest * unitKm
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(this.corners, 3))
+    g.setAttribute('normal', new THREE.BufferAttribute(this.normals, 3))
+    g.setAttribute('sure', new THREE.BufferAttribute(this.sure, 1))
+    g.setIndex(index)
+    this.mesh = new THREE.Mesh(g, material(SHELL_VERTEX, HAZE + SHELL_FRAGMENT, { ...this.own, uUnit: { value: unitKm }, uPixels: pixels }, { transparent: true, depthWrite: false }))
+    this.mesh.frustumCulled = false
+  }
+
+  /** `center` is in view directions, km from the focus, and so are the columns of `axes`. */
+  place(center: Vec3, axes: Axes, light: number) {
+    this.own.uCenter.value.set(...center)
+    const [x, y, z] = axes
+    this.own.uAxes.value.set(x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2])
+    this.own.uLight.value = light
+  }
+}
+
+const VEIL_VERTEX = /* glsl */ `
+in vec3 position;
+uniform vec3 uCenter;
+out vec3 vView;
+void main() {
+  // The whole screen, as a plane through the focus.
+  vView = vec3((position.xy - uShift) * uHalf, 0.0);
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}`
+
+const VEIL_FRAGMENT = /* glsl */ `
+in vec3 vView;
+uniform vec3 uCenter;
+uniform vec4 uEdges;
+uniform float uLight;
+void main() {
+  // How close the line of sight comes to the center. What lies behind the eye does not count.
+  vec3 ray = rayThrough(vView);
+  vec3 p = vView - uCenter;
+  float along = -dot(p, ray) / dot(ray, ray);
+  if (uK > 0.0) along = max(along, -1.0 / uK);
+  float r = log(length(p + ray * along));
+  vec4 e = log(uEdges);
+  float share = clamp((r - e.x) / (e.y - e.x), 0.0, 1.0) * clamp((e.w - r) / (e.w - e.z), 0.0, 1.0);
+  outColor = vec4(HAZE, grain(uLight * share));
+}`
+
+/** A cloud around a center with uncertain edges: full between the middle two of four distances, gone at the outer ones. */
+export class Veil {
+  readonly mesh: THREE.Mesh
+  private readonly own = { uCenter: { value: new THREE.Vector3() }, uLight: { value: 0 } }
+
+  constructor(edges: readonly number[]) {
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
+    this.mesh = new THREE.Mesh(g, material(VEIL_VERTEX, HAZE + VEIL_FRAGMENT, { ...this.own, uEdges: { value: new THREE.Vector4(...edges) } }, { transparent: true, depthTest: false, depthWrite: false }))
+    this.mesh.frustumCulled = false
+    // Behind everything else.
+    this.mesh.renderOrder = -1
+  }
+
+  place(center: Vec3, light: number) {
+    this.own.uCenter.value.set(...center)
+    this.own.uLight.value = light
   }
 }
 

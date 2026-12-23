@@ -17,7 +17,8 @@ export type Mode = 'top' | 'iso' | 'free'
  */
 export const FOV = Math.PI / 4
 export const ISO_PITCH = Math.atan(1 / Math.SQRT2) // true isometric: 35.264 degrees
-export const MAX_HEIGHT = 9e10 // about 600 au
+/** Enough for the Oort cloud on a narrow screen. The next star is 4e13 km away. */
+export const MAX_HEIGHT = 9e13
 
 /** Half the view height at distance 1. */
 export const TAN = Math.tan(FOV / 2)

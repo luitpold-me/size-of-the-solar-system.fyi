@@ -1,10 +1,11 @@
 import { ACCENTS } from './accents.ts'
 import { MARKED, info, type BodyId } from './bodies.ts'
+import { BORDERS, borderOf, type BorderId } from './borders.ts'
 import { ORBITS, orbitOf, type OrbitId } from './orbits.ts'
 
 /** What can have a name on the screen. */
-export type LabelId = BodyId | OrbitId
-const about = (id: LabelId): { name: string; label?: string; rank: number; parent?: BodyId } => orbitOf(id) ?? info(id as BodyId)
+export type LabelId = BodyId | OrbitId | BorderId
+const about = (id: LabelId): { name: string; label?: string; rank: number; parent?: BodyId } => orbitOf(id) ?? borderOf(id) ?? info(id as BodyId)
 
 export interface Placement<Id = BodyId> {
   id: Id
@@ -82,7 +83,7 @@ export class Labels {
     this.root = root
     this.onSelect = onSelect
     root.append(this.sheet)
-    for (const { id } of [...MARKED, ...ORBITS]) this.make(id)
+    for (const { id } of [...MARKED, ...ORBITS, ...BORDERS]) this.make(id)
     const measure = () => { for (const i of this.items.values()) i.width = i.el.offsetWidth }
     measure()
     document.fonts.ready.then(measure)
@@ -120,6 +121,11 @@ export class Labels {
   /** Whether the body has a marker right now, or can be seen itself. */
   shows(id: BodyId) {
     return this.shown.has(id)
+  }
+
+  /** Whether there was room for its name in the last picture. */
+  hasRoom(id: LabelId) {
+    return !!this.items.get(id)?.knee
   }
 
   /** Light has met a body: its marker answers with a ring that fades. */

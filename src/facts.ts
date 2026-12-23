@@ -1,8 +1,9 @@
 import { BODIES, called, info, isProbe, moonsOf, type BodyId } from './bodies.ts'
+import { OORT, SOUNDED, fieldOf, type Border } from './borders.ts'
 import { MAPS } from './maps.ts'
 import { heightOf, ringOf, spanOf, type Orbit } from './orbits.ts'
 import { axesOf } from './rotation.ts'
-import { AU_KM, C_KM_S, dot, isPoint, physical, radiusOf, unit, type SolarSystem } from './system.ts'
+import { AU_KM, C_KM_S, dot, isPoint, length, physical, radiusOf, unit, type SolarSystem } from './system.ts'
 import { toUnix } from './time.ts'
 
 /** Every value on screen names its source. The type makes `source` mandatory. */
@@ -77,6 +78,24 @@ export const SOURCES = {
   ringThickness: { label: 'Rings of Saturn', url: 'https://en.wikipedia.org/wiki/Rings_of_Saturn' },
   hyg: { label: 'HYG star catalog (CC BY-SA 4.0)', url: 'https://codeberg.org/astronexus/hyg' },
   precession: { label: 'How Earth’s flat shape turns orbits, nodal precession', url: 'https://en.wikipedia.org/wiki/Nodal_precession' },
+  ibex: { label: 'Shape of the heliosphere, IBEX, Reisenfeld 2021 (supplemental table)', url: 'https://doi.org/10.3847/1538-4365/abf658' },
+  interstellar: { label: 'NASA, Voyager interstellar mission', url: 'https://science.nasa.gov/mission/voyager/interstellar-mission/' },
+  voyager2Edge: { label: 'Voyager 2 at the edge of the heliosphere, Richardson 2019', url: 'https://arxiv.org/abs/1912.02476' },
+  imap: { label: 'NASA, first results of IMAP, December 2026', url: 'https://science.nasa.gov/science-research/heliophysics/nasas-imap-reveals-new-structures-at-solar-systems-edge/' },
+  mercuryField: { label: 'Magnetic field around Mercury, Korth 2015', url: 'https://doi.org/10.1002/2015JA021022' },
+  earthField: { label: 'Edge of Earth’s magnetic field, Shue 1998', url: 'https://doi.org/10.1029/98JA01103' },
+  earthWind: { label: 'Average solar wind at Earth, Klingenstein 2025', url: 'https://doi.org/10.5194/angeo-43-835-2025' },
+  moonTail: { label: 'The Moon in Earth’s magnetic tail, Nykyri 2024', url: 'https://doi.org/10.1029/2024GL110129' },
+  magnetosphere: { label: 'Magnetospheres and Earth’s magnetic tail', url: 'https://en.wikipedia.org/wiki/Magnetosphere' },
+  jupiterField: { label: 'Edge of Jupiter’s magnetic field, Rutala 2025', url: 'https://arxiv.org/abs/2502.09186' },
+  jupiterLargest: { label: 'Magnetosphere of Jupiter', url: 'https://en.wikipedia.org/wiki/Magnetosphere_of_Jupiter' },
+  saturnField: { label: 'Edge of Saturn’s magnetic field, Pilkington 2015', url: 'https://doi.org/10.1002/2015JA021290' },
+  saturnDawn: { label: 'Shape of Saturn’s magnetic field, Pilkington 2015', url: 'https://doi.org/10.1002/2015GL065477' },
+  uranusVisit: { label: 'Voyager 2 at Uranus, Ness 1986', url: 'https://doi.org/10.1126/science.233.4759.85' },
+  uranusField: { label: 'Edge of Uranus’ magnetic field, Masters 2014', url: 'https://doi.org/10.1002/2014JA020077' },
+  neptuneField: { label: 'Voyager 2 at Neptune, Ness 1989', url: 'https://doi.org/10.1126/science.246.4936.1473' },
+  oort: { label: 'NASA, Oort cloud', url: 'https://science.nasa.gov/solar-system/oort-cloud/facts/' },
+  oortHistory: { label: 'Origin of the Oort cloud, Portegies Zwart 2021', url: 'https://arxiv.org/abs/2105.12816' },
   leapSeconds: { label: 'NASA NAIF leap seconds', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls' },
 } as const
 
@@ -237,6 +256,63 @@ export function orbitAbsence(orbit: Orbit, t: number): Note {
   return grounded(launched, called, t) ?? path(`JPL’s data for ${called} starts on ${dayOf(spanOf(orbit).start)}.`)
 }
 
+/** What is known about a border nobody can see. */
+export function borderFacts({ id, planet, unit, least }: Border, system: SolarSystem): Fact[] {
+  const field = planet && fieldOf(planet)
+  if (field) {
+    const { nose, range, by, source } = field
+    const [first] = source
+    return [
+      { label: 'From the center toward the Sun', value: `About ${formatKm(Number((nose * unit).toPrecision(2)))}`, source },
+      { label: `In radii of ${info(planet).name}`, value: `About ${sig(nose, 3)}`, source },
+      ...(range ? [{ label: range[0], value: range[1], source: [first] }] : []),
+      { label: 'Measured by', value: by, source: [first] },
+    ]
+  }
+  const span = (from: number, to: number) => `${n0.format(from)} to ${n0.format(to)} au`
+  if (id === 'oort') {
+    // As rough as the guesses they come from.
+    const light = OORT.map((au) => lightTime(au * AU_KM, 2))
+    // At its speed of 2027. NASA's page says 300 years, too few for the distances it gives itself.
+    const [start, end] = [9862, 9862 + 365.25].map((t) => length(system.position('voyager1', t)) / AU_KM)
+    const years = OORT.slice(0, 2).map((au) => Math.round((2027 + (au - start) / (end - start)) / 100) * 100)
+    return [
+      { label: 'Inner edge', value: span(OORT[0], OORT[1]), source: ['oort'] },
+      { label: 'Outer edge', value: span(OORT[2], OORT[3]), source: ['oort'] },
+      { label: 'Sunlight reaches the inner edge after', value: `${light[0].replace(' days', '')} to ${light[1]}`, source: ['oort', 'light'] },
+      { label: 'And the outer edge after', value: `${light[2]} to ${light[3]}`, source: ['oort', 'light'] },
+      { label: 'Voyager 1 reaches the inner edge', value: `Between the years ${years[0]} and ${years[1]}`, source: ['oort', 'horizons'] },
+    ]
+  }
+  return [
+    { label: 'Nearest measured edge, from the Sun', value: `About ${formatKm(Number((least * unit).toPrecision(2)))} (${n0.format(least)} au)`, source: ['ibex'] },
+    { label: 'Sunlight gets there after', value: `About ${Math.round((least * unit) / C_KM_S / 3600)} hours`, source: ['ibex', 'light'] },
+    { label: 'Voyager 1 left it', value: 'August 25, 2012, at 122 au', source: ['interstellar'] },
+    { label: 'Voyager 2 left it', value: 'November 5, 2018, at 119 au', source: ['voyager2Edge'] },
+    { label: 'The Voyagers crossed the inner line', value: 'In 2004 at 94 au, and in 2007 at 84 au', source: ['interstellar'] },
+  ]
+}
+
+const FAINT = 'Nobody can see it, so its outline is only a guide.'
+export function borderNotes({ id, planet }: Border): Note[] {
+  const field = planet && fieldOf(planet)
+  if (field) return [
+    { text: `${FAINT} It is the same on every date here, but the real one moves in and out as the solar wind pushes harder or weaker.`, source: ['magnetosphere'] },
+    { text: field.text, source: [field.source[0], ...(planet === 'earth' ? ['moonTail', 'magnetosphere'] as const : field.source.slice(1))] },
+  ]
+  if (id === 'oort') return [
+    { text: 'Some comets come from all directions and take thousands of years or more to return. To explain them, Jan Oort proposed a shell of icy bodies around the Sun in 1950. Nobody has ever seen one of them that far out.', source: ['oort', 'oortHistory'] },
+    { text: 'The distances above are estimates. The haze shows a cut through the shell, full where all of them agree and fading where they differ. Its brightness means nothing.', source: ['oort'] },
+    { text: 'The stars fade out on the way there, because from so far away they would stand elsewhere in the sky.', source: ['hyg'] },
+  ]
+  return [
+    { text: `${FAINT} At the outer line, the solar wind ends and the space between the stars begins. At the inner line, the wind suddenly slows down. What lies between them is called the heliosheath.`, source: ['interstellar'] },
+    { text: `The inner line comes from a simulation. How far the outer one lies beyond it was sounded by the IBEX satellite in ${SOUNDED.length} directions, from 2009 to 2019. Most are good to within 10 to 15 au. Where they are less certain, the outline is fainter. Behind the Sun on its way through space, only the least distance is known, so the outline stays open there.`, source: ['ibex'] },
+    { text: 'The same shape is shown on every date, but the real one breathes with the Sun, by 5 to 10 au. The Voyagers crossed both lines up to 10 au away from where they are drawn. They have been outside since then, even where the outline seems to surround them.', source: ['ibex', 'horizons'] },
+    { text: 'Whether the heliosphere has a long tail is still debated. The first maps by the IMAP satellite, from 2026, suggest that its edge is wavy.', source: ['ibex', 'imap'] },
+  ]
+}
+
 /** Which paper says how much the flat shape of a planet pulls. */
 const SHAPES: Partial<Record<BodyId, SourceId>> = { jupiter: 'jupiterShape', saturn: 'saturnShape', uranus: 'uranusShape', neptune: 'neptuneShape' }
 
@@ -297,6 +373,7 @@ const n0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 const sig = (x: number, digits = 4) => new Intl.NumberFormat('en-US', { maximumSignificantDigits: digits }).format(x)
 
 export function formatKm(km: number) {
+  if (km >= 1e12) return `${sig(km / 1e12)} trillion km`
   if (km >= 1e9) return `${sig(km / 1e9)} billion km`
   if (km >= 1e6) return `${sig(km / 1e6)} million km`
   if (km >= 100) return `${n0.format(km)} km`
@@ -311,13 +388,18 @@ export function formatDuration(seconds: number) {
   if (seconds < 60) return `${sig(seconds, 3)} s`
   const s = Math.round(seconds)
   const [d, h, m] = [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60]
+  if (seconds > 1000 * 86400) return `${sig(seconds / 86400 / 365.25)} years`
   if (d > 9) return `${sig(seconds / 86400, 5)} days`
   if (d) return `${d} d ${h} h ${m} min`
   if (h) return `${h} h ${m} min`
   return `${m} min ${s % 60} s`
 }
 
-export const lightTime = (km: number) => formatDuration(km / C_KM_S)
+/** Nobody needs months of light to the hour, so long times are rounded. */
+export function lightTime(km: number, digits = 3) {
+  const days = km / C_KM_S / 86400
+  return days > 365.25 ? `${sig(days / 365.25, digits)} years` : days > 9 ? `${sig(days, digits)} days` : formatDuration(days * 86400)
+}
 
 const G = 6.6743e-20 // km^3 kg^-1 s^-2, CODATA 2022
 const superscript = (x: number) => String(x).replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(d)])
@@ -333,8 +415,6 @@ export function sourceUrl(source: SourceId, id: BodyId | null) {
   if (id && source === 'sbdb') return `${SOURCES.sbdb.url}#/?sstr=${physical(id)?.sbdb}`
   return SOURCES[source].url
 }
-
-const formatOrbit = (days: number) => (days > 1000 ? `${sig(days / 365.25)} years` : formatDuration(days * 86400))
 
 export function facts(id: BodyId, t: number, system: SolarSystem): Fact[] {
   const out: Fact[] = []
@@ -381,7 +461,7 @@ export function facts(id: BodyId, t: number, system: SolarSystem): Fact[] {
     const how = locked ? `, always facing ${info(parent).name}` : b.spinDays < 0 && !parent ? ', backward' : ''
     add(b.spinLabel ?? 'One rotation', formatDuration(Math.abs(b.spinDays) * 86400) + how, from.spin!)
   }
-  if (b.orbitDays) add(parent ? `One orbit of ${info(parent).name}` : 'One orbit', formatOrbit(b.orbitDays), from.orbit!)
+  if (b.orbitDays) add(parent ? `One orbit of ${info(parent).name}` : 'One orbit', formatDuration(b.orbitDays * 86400), from.orbit!)
   // Some were lost and found again. Then each name comes with its own year.
   if (b.found) add('Discovered', b.found.by.includes('(') ? b.found.by : `${b.found.year}, ${b.found.by}`, 'discovery')
   const moons = moonsOf(id).length

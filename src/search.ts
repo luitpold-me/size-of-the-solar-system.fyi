@@ -1,10 +1,11 @@
 import { ACCENTS } from './accents.ts'
 import type { Body } from './bodies.ts'
+import type { Border } from './borders.ts'
 import type { Group } from './groups.ts'
 import type { Orbit } from './orbits.ts'
 import { icon, node } from './ui.ts'
 
-type Goal = Body | Group | Orbit
+type Goal = Body | Group | Orbit | Border
 
 /** An empty search shows only the best known. */
 const LIMIT = 7

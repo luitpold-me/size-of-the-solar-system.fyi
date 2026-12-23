@@ -90,6 +90,16 @@ Other colors and brightnesses
   Air of Earth        Bruneton 2017, Hillaire 2020
 
 
+Invisible borders
+
+  Heliosphere         Reisenfeld et al. 2021, A Three-dimensional Map of the Heliosphere from IBEX, ApJS 254, 40,
+                      https://doi.org/10.3847/1538-4365/abf658: 56 distances from its supplemental table, joined by a
+                      smooth surface
+  Magnetic fields     Formulas and sizes of Korth et al. 2015, Shue et al. 1998, Rutala et al. 2025, Pilkington et al.
+                      2015, Masters 2014, Ness et al. 1986 and 1989
+  Oort cloud          Range of distances from NASA
+
+
 Stars
 
   HYG catalog by astronexus, https://codeberg.org/astronexus/hyg. Adapted, and shared under the same license:

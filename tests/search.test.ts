@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { BODIES } from '../src/bodies.ts'
+import { BORDERS } from '../src/borders.ts'
 import { ORBITS } from '../src/orbits.ts'
 import { find } from '../src/search.ts'
 
@@ -36,4 +37,15 @@ test('kinds match too, but after names, and nothing is cut off', () => {
 test('the space station is found by its short and its long name', () => {
   for (const query of ['iss', 'international', 'space station', 'station']) expect(find(query, [...BODIES, ...ORBITS])[0].name, query).toBe('ISS')
   expect(find('hubble', [...BODIES, ...ORBITS])[0].name).toBe('Hubble')
+})
+
+test('borders are found by name, by planet and by what they are, but after the planet itself', () => {
+  const found = (query: string) => find(query, [...BODIES, ...BORDERS]).map((b) => b.name)
+  expect(found('oort')).toEqual(['Oort cloud'])
+  expect(found('helio')).toEqual(['Heliosphere'])
+  expect(found('magnetosphere').length).toBe(6)
+  expect(found('magnetic').length).toBe(6)
+  expect(found('border').length).toBe(BORDERS.length)
+  expect(found('jupiter').slice(0, 2)).toEqual(['Jupiter', 'Jupiter’s magnetosphere'])
+  expect(found('jupiters')[0]).toBe('Jupiter’s magnetosphere')
 })

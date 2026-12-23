@@ -1,3 +1,4 @@
+import { MAX_HEIGHT } from '../../src/camera.ts'
 import { drag, expect, eyeFrom, frames, goTo, length, place, start, sub, test, title } from './app.ts'
 
 const EARTH = 6378
@@ -140,9 +141,9 @@ test('flying away ends at a limit, and home brings the Sun back to the middle', 
   await page.waitForTimeout(4000)
   await page.keyboard.up('s')
   await page.keyboard.up('Shift')
-  const au = length(await eyeFrom(page, 'sun')) / 149597870.7
-  expect(au).toBeGreaterThan(100)
-  expect(au).toBeLessThan(5000)
+  const km = length(await eyeFrom(page, 'sun'))
+  expect(km).toBeGreaterThan(1e10)
+  expect(km / MAX_HEIGHT).toBeLessThan(1.0001)
   await page.keyboard.press('h')
   await expect.poll(async () => { const { x, y } = await place(page, 'sun'); return Math.hypot(x - 600, y - 400) }).toBeLessThan(3)
 })
