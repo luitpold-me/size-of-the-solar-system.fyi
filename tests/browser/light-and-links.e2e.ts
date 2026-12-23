@@ -1,0 +1,168 @@
+import type { Page } from '@playwright/test'
+import { eyeFrom, expect, frames, goTo, length, start, sub, test, title } from './app.ts'
+
+/** Browsers only hand out the clipboard with permissions that differ between them, so the page gets its own. */
+const listenToClipboard = (page: Page) => page.addInitScript(() => {
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { document.title = text } } })
+})
+async function copyLink(page: Page) {
+  await page.keyboard.press('c')
+  await expect(page).toHaveTitle(/^http/)
+  await expect(page.locator('#status')).toContainText('Link copied')
+  return page.title()
+}
+const pose = (page: Page) => page.evaluate(() => {
+  const { mode, yaw, pitch, height } = window.app.camera
+  return { mode, yaw, pitch, height }
+})
+const flashFrom = async (page: Page, id: 'earth' | 'sun') => {
+  await page.evaluate((id) => window.app.select(id), id)
+  await page.getByRole('button', { name: 'Send out a flash of light' }).click()
+  await expect(title(page)).toHaveText(id === 'sun' ? 'Flash from the Sun' : 'Flash from Earth')
+}
+const later = (page: Page, seconds: number) => page.evaluate((s) => window.app.setTime(window.app.t + s / 86400), seconds)
+
+test('a link opens the same free view at the same moment', async ({ page, context }) => {
+  await listenToClipboard(page)
+  await start(page, 'free')
+  await goTo(page, 'saturn')
+  await page.keyboard.press('Space')
+  await later(page, -400 * 86400)
+  await page.keyboard.down('ArrowRight')
+  await frames(page, 20)
+  await page.keyboard.up('ArrowRight')
+  await frames(page, 30)
+  const url = await copyLink(page)
+  expect(page.url()).toBe(url)
+  const [before, eye, t] = [await pose(page), await eyeFrom(page, 'saturn'), await page.evaluate(() => window.app.t)]
+
+  const other = await context.newPage()
+  await other.goto(url)
+  await other.waitForFunction(() => window.app)
+  await frames(other)
+  await expect(title(other)).toHaveText('Saturn')
+  await expect(other.locator('#clock span')).toHaveText('Paused')
+  expect(Math.abs(await other.evaluate(() => window.app.t) - t) * 86400).toBeLessThan(0.01)
+  const after = await pose(other)
+  expect(after.mode).toBe('free')
+  expect(Math.abs(after.yaw - before.yaw)).toBeLessThan(1e-4)
+  expect(Math.abs(after.pitch - before.pitch)).toBeLessThan(1e-4)
+  expect(length(sub(await eyeFrom(other, 'saturn'), eye)) / length(eye)).toBeLessThan(1e-3)
+})
+
+test('a link to the present stays in the present, on a screen of another shape', async ({ page, context }) => {
+  await listenToClipboard(page)
+  await start(page, 'iso')
+  await page.keyboard.press('e')
+  await page.evaluate(() => window.app.select('jupiter'))
+  await frames(page, 20)
+  const url = await copyLink(page)
+  expect(url).not.toContain('time=')
+  const width = (p: Page) => p.evaluate(() => {
+    const box = document.querySelector('#panel')!.getBoundingClientRect()
+    const [w, h] = innerWidth > 860 ? [box.left, innerHeight] : [innerWidth, box.top - 104]
+    return (window.app.camera.height / innerHeight) * Math.min(w, h)
+  })
+  const other = await context.newPage()
+  await other.setViewportSize({ width: 390, height: 800 })
+  await other.goto(url)
+  await other.waitForFunction(() => window.app)
+  await frames(other)
+  await expect(title(other)).toHaveText('Jupiter')
+  await expect(other.locator('#now')).toHaveClass(/off/)
+  expect((await width(other)) / (await width(page))).toBeCloseTo(1, 1)
+  expect(Math.cos((await pose(other)).yaw - (await pose(page)).yaw)).toBeCloseTo(1, 6)
+})
+
+test('a link into a ride rides on, and a damaged one says so', async ({ page }) => {
+  await page.goto('/#at=mars&view=free&km=10&turn=10,5&time=2026-12-23T12:00:00.000Z&speed=10&ride=mars&after=100&ahead')
+  await page.waitForFunction(() => window.app)
+  await expect(title(page)).toHaveText('Sunlight to Mars')
+  await expect(page.locator('#panel .elapsed')).toContainText('1 min 4')
+  await expect(page.locator('#clock span')).toHaveText('10× real time')
+  await expect(page.getByRole('button', { name: 'Look ahead' })).toHaveAttribute('aria-pressed', 'true')
+  // Another link in the same tab.
+  await page.evaluate(() => { location.hash = '#at=planet9&view=top' })
+  await expect(page.locator('#status')).toContainText('damaged')
+})
+
+test('a flash of light meets the Moon, goes on and ends', async ({ page }) => {
+  await start(page)
+  await flashFrom(page, 'earth')
+  await later(page, 1.5)
+  await expect(page.locator('#panel dl')).toContainText('Moon, 1 of ')
+  await expect(page.locator('#panel dl')).toContainText(/Venus|Mars|Mercury|Sun|Apophis/)
+  // Another card can open meanwhile. Closing it leads back to the light.
+  await page.evaluate(() => window.app.select('moon'))
+  await expect(title(page)).toHaveText('Moon')
+  await page.keyboard.press('Escape')
+  await expect(title(page)).toHaveText('Flash from Earth')
+  await page.keyboard.press('h')
+  await expect(title(page)).toHaveText('Flash from Earth')
+  await later(page, 3 * 86400)
+  await expect(page.locator('#panel')).toBeHidden()
+  await expect(page.locator('#status')).toContainText('this light has met every object here')
+})
+
+test('the light stays where it left, and time running back takes it away', async ({ page }) => {
+  await start(page)
+  await flashFrom(page, 'earth')
+  await page.keyboard.press('Space')
+  await later(page, 7200)
+  await page.evaluate(() => { window.app.camera.jump(6e9) })
+  await frames(page, 20)
+  // Two light hours, seen from above, on a screen of 800 px. The circle crosses the row of its center twice.
+  const { x, y } = await page.evaluate(() => window.app.places.find((p) => p.id === 'earth')!)
+  const radius = (7200 * 299792.458 * 800) / 6e9
+  const picture = (await page.screenshot({ clip: { x: x - radius - 12, y: y - 2, width: 24, height: 4 } })).toString('base64')
+  const light = await page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob())
+    const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+    context.drawImage(image, 0, 0)
+    const { data: pixels } = context.getImageData(0, 0, image.width, 1)
+    const row = [...Array(image.width).keys()].map((i) => pixels[i * 4])
+    return { at: row.indexOf(Math.max(...row)), most: Math.max(...row) }
+  }, picture)
+  expect(light.most).toBeGreaterThan(150)
+  expect(Math.abs(light.at - 12)).toBeLessThan(3)
+  await later(page, -9000)
+  await expect(page.locator('#panel')).toBeHidden()
+  await expect(page.locator('#status')).toContainText('has not left yet')
+})
+
+test('sounds are short, quiet and can be switched off', async ({ page }) => {
+  await page.addInitScript(() => {
+    const Real = window.AudioContext
+    Object.assign(window, { made: 0 })
+    window.AudioContext = class extends Real { constructor() { super(); (window as unknown as { made: number }).made++ } }
+  })
+  const made = () => page.evaluate(() => (window as unknown as { made: number }).made)
+  await start(page)
+  expect(await made()).toBe(0)
+  await page.click('#menu-button')
+  expect(await made()).toBe(1)
+  await page.getByRole('switch', { name: 'Sounds' }).click()
+  await page.reload()
+  await page.waitForFunction(() => window.app)
+  await page.click('#menu-button')
+  await page.getByRole('button', { name: 'Resume' }).click()
+  await page.keyboard.press('Space')
+  expect(await made()).toBe(0)
+
+  const heard = await page.evaluate(async () => {
+    const { room, strike } = await import('/src/sound.ts' as string) as typeof import('../../src/sound.ts')
+    const names = ['tap', 'go', 'step', 'pause', 'play', 'ride', 'flash', 'reach', 'arrive', 'done', 'no'] as const
+    return Promise.all(names.map(async (name) => {
+      const ctx = new OfflineAudioContext(1, 44100 * 3, 44100)
+      strike(ctx, room(ctx), name)
+      const wave = (await ctx.startRendering()).getChannelData(0)
+      const loudest = wave.reduce((most, x) => Math.max(most, Math.abs(x)), 0)
+      return { name, loudest, end: wave.findLastIndex((x) => Math.abs(x) > 0.003) / 44100 }
+    }))
+  })
+  for (const { name, loudest, end } of heard) {
+    expect(loudest, name).toBeGreaterThan(0.02)
+    expect(loudest, name).toBeLessThan(0.4)
+    expect(end, name).toBeLessThan(1.6)
+  }
+})

@@ -3,7 +3,7 @@ import { button, icon, node, type IconName } from './ui.ts'
 const touch = () => matchMedia('(pointer: coarse)').matches
 
 /** What people can switch. Kept in this browser only. */
-const DEFAULTS = { night: true, orbits: true, reverseX: false, reverseY: false, keys: true }
+const DEFAULTS = { night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 
@@ -22,6 +22,7 @@ function load(): Settings {
 const SWITCHES: { key: keyof Settings; name: string; text: string }[] = [
   { key: 'night', name: 'Brighten night sides', text: 'Shows the whole globe. Off, night sides are black.' },
   { key: 'orbits', name: 'Orbits and flight paths', text: 'Off, you see space the way it is: without lines.' },
+  { key: 'sound', name: 'Sounds', text: 'For the controls and for light that arrives. Space is silent.' },
   { key: 'reverseX', name: 'Reverse left and right', text: 'For dragging in the free view and on a ride.' },
   { key: 'reverseY', name: 'Reverse up and down', text: 'For dragging in the free view and on a ride.' },
 ]
@@ -33,7 +34,7 @@ const KEYS: [string, string][] = [
   ['1 2 3', 'Top view, isometric view, free view'], ['Drag', 'Move the map, or turn the free view around what you hold'], ['Scroll', 'Zoom toward the pointer'],
   ['Right drag', 'Slide in the free view, also Shift and drag'], ['Ctrl drag', 'Look around in place in the free view'],
   ['W A S D', 'Fly in the free view, with Shift for more speed'], ['Q E', 'Fly down and up, or turn the isometric view'], ['Arrows', 'Move or turn'], ['+ −', 'Zoom'],
-  ['H', 'Whole system'], ['/', 'Find an object'], ['L', 'Ride the light'], ['Space', 'Pause'], [', .', 'Slower, faster'], ['N', 'Back to now'], ['Esc', 'Close, or open this menu'],
+  ['H', 'Whole system'], ['/', 'Find an object'], ['L', 'Ride the light'], ['F', 'Flash of light from what is in focus'], ['C', 'Share this view'], ['Space', 'Pause'], [', .', 'Slower, faster'], ['N', 'Back to now'], ['Esc', 'Close, or open this menu'],
 ]
 const GESTURES: [string, string][] = [
   ['One finger', 'Move the map, or turn the free view around what you hold'], ['Pinch', 'Zoom'], ['Two fingers', 'Slide or turn in the free view'], ['Tap a name', 'Go there'],

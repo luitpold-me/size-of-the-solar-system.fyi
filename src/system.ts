@@ -2,6 +2,7 @@ import { info, isProbe, moonsOf, type BodyId } from './bodies.ts'
 import data from './data/constants.json' with { type: 'json' } // also read by the build scripts
 import type { Curve, Vec3 } from './ephemeris.ts'
 import type { SourceId } from './facts.ts'
+import { RANGE } from './time.ts'
 
 export type { BodyId }
 
@@ -154,16 +155,27 @@ export class SolarSystem {
    * the travel time in seconds, or null when JPL's data for the target ends before that.
    */
   aimLight(target: BodyId, t0: number, targetRadius = 0) {
-    const r0 = radiusOf('sun')
+    const startKm = radiusOf('sun')
+    const met = this.lightTo(target, t0, [0, 0, 0], startKm + targetRadius)
+    return met && { direction: unit(met.way), seconds: met.seconds, startKm }
+  }
+
+  /**
+   * When light that leaves `from` at `t0` meets a body, and the way to it. `ahead` km of the way are
+   * already behind it, or are not needed because the surface comes before the center. Null when the
+   * data of the body ends before.
+   */
+  lightTo(target: BodyId, t0: number, from: Vec3, ahead: number) {
     let seconds = 0
-    let p: Vec3 = [0, 0, 0]
+    let way: Vec3 = [0, 0, 0]
     for (let i = 0; i < 20; i++) {
-      if (!this.exists(target, t0 + seconds / 86400)) return null
-      p = this.position(target, t0 + seconds / 86400)
-      const next = (length(p) - r0 - targetRadius) / C_KM_S
+      const t = t0 + seconds / 86400
+      if (t > RANGE.end || !this.exists(target, t)) return null
+      way = sub(this.position(target, t), from)
+      const next = (length(way) - ahead) / C_KM_S
       if (Math.abs(next - seconds) < 1e-6) break
       seconds = next
     }
-    return { direction: scale(p, 1 / length(p)), seconds, startKm: r0 }
+    return { way, seconds }
   }
 }

@@ -12,6 +12,8 @@ const probe = (name: string) => ({ name, kind: 'Space probe', look: 'probe' as L
 
 interface Entry {
   name: string
+  /** The name inside a sentence, if it needs an article there. */
+  called?: string
   kind: string
   look: Look
   /** Higher wins when labels collide. */
@@ -24,7 +26,7 @@ interface Entry {
 }
 
 const TABLE = {
-  sun: { name: 'Sun', kind: 'Star', look: 'star' as Look, rank: 10 },
+  sun: { name: 'Sun', called: 'the Sun', kind: 'Star', look: 'star' as Look, rank: 10 },
   mercury: planet('Mercury', 5, { article: 'Mercury_(planet)' }),
   venus: planet('Venus', 6),
   earth: planet('Earth', 9),
@@ -38,7 +40,7 @@ const TABLE = {
   haumea: dwarf('Haumea'),
   makemake: dwarf('Makemake'),
   eris: dwarf('Eris', { article: 'Eris_(dwarf_planet)' }),
-  moon: moon('Moon', 'Earth', 4),
+  moon: moon('Moon', 'Earth', 4, { called: 'the Moon' }),
   phobos: moon('Phobos', 'Mars', 2, { article: 'Phobos_(moon)' }),
   deimos: moon('Deimos', 'Mars', 2, { article: 'Deimos_(moon)' }),
   io: moon('Io', 'Jupiter', 3, { article: 'Io_(moon)' }),
@@ -97,5 +99,6 @@ export const BODIES: Body[] = Object.entries<Entry>(TABLE).map(([id, b]) => ({
 }))
 const BY_ID = new Map(BODIES.map((b) => [b.id, b]))
 export const info = (id: BodyId) => BY_ID.get(id)!
+export const called = (id: BodyId) => info(id).called ?? info(id).name
 export const isProbe = (id: BodyId) => info(id).look === 'probe'
 export const moonsOf = (id: BodyId) => BODIES.filter((b) => b.parent === id).map((b) => b.id)

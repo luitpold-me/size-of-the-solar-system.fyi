@@ -284,6 +284,20 @@ export class Camera {
     this.height = height
   }
 
+  /** Take over a view that somebody shared, at once. */
+  restore(mode: Mode, yaw: number, pitch: number, height: number, offset: Vec3) {
+    const quarter = Math.PI / 2
+    const pose = POSES[mode]
+    this.jump(Math.min(MAX_HEIGHT, height))
+    this.mode = mode
+    this.persp = mode === 'free' ? 1 : 0
+    this.pose = null
+    this.offset = offset
+    // The isometric view only knows quarter turns, the top view none.
+    this.yaw = mode === 'free' ? yaw : mode === 'iso' ? pose.yaw + Math.round((yaw - pose.yaw) / quarter) * quarter : pose.yaw
+    this.pitch = mode === 'free' ? Math.max(-STEEPEST, Math.min(STEEPEST, pitch)) : pose.pitch
+  }
+
   update(dt: number) {
     if (this.pose) {
       const p = this.pose

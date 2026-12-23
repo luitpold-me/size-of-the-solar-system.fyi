@@ -14,6 +14,8 @@ const ICONS = {
   now: '<path d="M5 12a7 7 0 1 0 2.2-5.1M5 3v5h5M12 8.5V12l2.8 1.8"/>',
   overview: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle class="fill" cx="12" cy="12" r="1.8"/>',
   light: '<circle class="fill" cx="5" cy="12" r="3"/><path d="M11 12h10M17 8l4 4-4 4"/>',
+  flash: '<circle class="fill" cx="12" cy="12" r="2.4"/><path d="M8.1 15.9a5.5 5.5 0 0 1 0-7.8M15.9 8.1a5.5 5.5 0 0 1 0 7.8M5 19a9.9 9.9 0 0 1 0-14M19 5a9.9 9.9 0 0 1 0 14"/>',
+  share: '<circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.6" r="2.6"/><circle cx="17.5" cy="18.4" r="2.6"/><path d="M8.3 10.7l6.9-3.8M8.3 13.3l6.9 3.8"/>',
   sources: '<path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h10"/>',
   find: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',

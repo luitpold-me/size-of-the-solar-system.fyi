@@ -6,6 +6,17 @@
     <meta name="theme-color" content="#000000" />
     <meta name="description" content="The solar system at true scale. Nothing enlarged, nothing made up." />
     <title>Size of the Solar System</title>
+    <!-- For previews of links. They need whole addresses. Both pictures come from scripts/build-preview.ts. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://size-of-the-solar-system.fyi/" />
+    <meta property="og:title" content="Size of the Solar System" />
+    <meta property="og:description" content="The solar system at true scale. Nothing enlarged, nothing made up." />
+    <meta property="og:image" content="https://size-of-the-solar-system.fyi/preview.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Saturn with its rings and the orbits of its inner moons, at true scale" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="apple-touch-icon" href="%BASE_URL%icon.png" />
     <script>
       // What the app cannot report itself: that its script never arrived, or that this browser cannot read it.
       addEventListener('error', function () {
@@ -82,6 +93,7 @@
         </div>
         <div id="search" role="search"></div>
         <button data-icon="light" id="light" aria-label="Ride the light" data-key="L"></button>
+        <button data-icon="share" id="share" aria-label="Share this view" data-key="C"></button>
         <button data-icon="sources" id="sources" aria-label="Sources"></button>
       </div>
       <div id="time" class="module" role="group" aria-label="Time">

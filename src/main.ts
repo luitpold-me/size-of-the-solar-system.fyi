@@ -1,6 +1,6 @@
 import './style.css'
 import { ACCENTS } from './accents.ts'
-import { BODIES, info, isProbe, type Body, type BodyId } from './bodies.ts'
+import { BODIES, called, info, isProbe, type Body, type BodyId } from './bodies.ts'
 import manifest from './data/ephemeris.json'
 import ephemerisFile from './data/ephemeris.bin?url'
 import ringsFile from './data/rings.bin?url'
@@ -8,6 +8,7 @@ import starsFile from './data/stars.bin?url'
 import { Camera, MAX_HEIGHT, TAN, toView, type Mode } from './camera.ts'
 import { loadCurves, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
 import { SOURCES, facts, formatAu, formatDuration, formatKm, launchOf, lightTime, noteOf } from './facts.ts'
+import { circle, flashFrom, radiusAt, type Flash } from './flash.ts'
 import { listen, type InputHandlers } from './input.ts'
 import { Labels, type Box, type Placement } from './labels.ts'
 import { Menu, type Settings } from './menu.ts'
@@ -15,6 +16,8 @@ import { pathOf, type Line } from './paths.ts'
 import { bodyAxes } from './rotation.ts'
 import { PathLine, SolarScene, type Frame } from './scene.ts'
 import { Search } from './search.ts'
+import { readView, writeView, type View } from './share.ts'
+import { Sound } from './sound.ts'
 import { C_KM_S, SolarSystem, add, dot, length, orbitKm, physical, radiusOf, scale, sub, unit } from './system.ts'
 import { RANGE, now, toUnix } from './time.ts'
 import { References, button, icon, link, node, type IconName } from './ui.ts'
@@ -41,13 +44,14 @@ const load = async (url: string) => {
 }
 
 async function start() {
-  const scene = new SolarScene(canvas, (id) => say(`The picture of ${info(id).name} could not be loaded.`))
+  const scene = new SolarScene(canvas, (id) => say(`The picture of ${called(id)} could not be loaded.`))
   const [ephemeris, stars, rings] = await Promise.all([load(ephemerisFile), load(starsFile), load(ringsFile)])
   const system = new SolarSystem(loadCurves(manifest as unknown as EphemerisManifest, ephemeris))
   scene.setStars(stars)
   scene.globes.get('saturn')!.setRings(rings)
 
   const camera = new Camera(calm)
+  const sound = new Sound()
   /** Orbits and flights, made when first seen. */
   const lines = new Map<BodyId, { path: Line; drawn: PathLine }>()
   function lineOf(id: BodyId) {
@@ -76,11 +80,12 @@ async function start() {
     if (ride) {
       const i = RIDE_SPEEDS.indexOf(ride.speed) + by
       ride.speed = RIDE_SPEEDS[Math.max(0, Math.min(RIDE_SPEEDS.length - 1, i))]
-      return
+      return sound.play('step', RIDE_SPEEDS.indexOf(ride.speed) * 2)
     }
     gear += by
     if (gear === 0) gear = by
     gear = Math.max(-SPEEDS.length, Math.min(SPEEDS.length, gear))
+    sound.play('step', gear * 2)
   }
   const isNow = () => !paused && !ride && gear === 1 && Math.abs(t - now()) * DAY < 2
   function goNow() {
@@ -93,8 +98,11 @@ async function start() {
   // ---- what we follow ---------------------------------------------------------------------
   let target: BodyId | 'photon' = 'sun'
   let ride: Ride | null = null
+  let flash: Flash | null = null
   /** One panel at a time. Everything about it derives from this value. */
-  let panel: { kind: 'body'; id: BodyId } | { kind: 'sources' | 'light' | 'ride' } | null = null
+  let panel: { kind: 'body'; id: BodyId } | { kind: 'sources' | 'light' | 'ride' | 'flash' } | null = null
+  /** What stays open when everything else closes. */
+  const resting = (): typeof panel => (ride ? { kind: 'ride' } : flash ? { kind: 'flash' } : null)
   const selected = () => (panel?.kind === 'body' ? panel.id : null)
 
   interface Ride {
@@ -132,7 +140,8 @@ async function start() {
   }
 
   function select(id: BodyId, focus = true) {
-    if (!system.exists(id, t)) return say(`${info(id).name} has no data for this date.`)
+    if (!system.exists(id, t)) return refuse(`There is no data for ${called(id)} on this date.`)
+    sound.play('go')
     const before = ride && ride.to !== id ? ride.before : null
     endRide()
     letGo()
@@ -140,8 +149,7 @@ async function start() {
     open({ kind: 'body', id }, focus)
     follow(id)
     if (camera.mode === 'free' && id !== 'sun') camera.faceDay(scale(unit(system.position(id, t)), -1))
-    const area = freeArea()
-    const height = (viewKm(id) * innerHeight) / Math.min(area.width, area.height)
+    const height = viewKm(id) * tallness()
     camera.flyTo(height)
     scene.maps.need(id, screenPx(radiusOf(id) * (innerHeight / height)))
   }
@@ -149,9 +157,10 @@ async function start() {
   function overview() {
     const mode = ride?.before ?? camera.mode
     const riding = ride !== null
+    sound.play('go', -5)
     endRide()
     letGo()
-    open(null)
+    open(resting())
     follow('sun')
     if (riding || mode === 'free') camera.setMode(mode)
     camera.flyTo(OVERVIEW_KM / Math.min(1, innerWidth / innerHeight))
@@ -311,12 +320,13 @@ async function start() {
   // ---- riding the light -------------------------------------------------------------------
   const RIDE_SPEEDS = [1, 10, 60, 600]
 
-  function startRide(to: BodyId) {
-    if (!system.exists(to, t)) return say(`${info(to).name} has no data for this date.`)
-    const aim = system.aimLight(to, t, radiusOf(to))
-    if (!aim) return say(`JPL’s data for ${info(to).name} ends before this light would arrive.`)
-    if (t + aim.seconds / DAY >= RANGE.end) return say('This ride would end after 2100.')
-    ride = { to, t0: t, ...aim, speed: 1, back: true, before: ride?.before ?? camera.mode }
+  function startRide(to: BodyId, t0 = t) {
+    if (!system.exists(to, t0)) return refuse(`There is no data for ${called(to)} on this date.`)
+    const aim = system.aimLight(to, t0, radiusOf(to))
+    if (!aim) return refuse(`The data for ${called(to)} ends before this light would arrive.`)
+    sound.play('ride')
+    flash = null
+    ride = { to, t0, ...aim, speed: 1, back: true, before: ride?.before ?? camera.mode }
     paused = false
     letGo()
     target = 'photon'
@@ -342,8 +352,119 @@ async function start() {
 
   function arrive() {
     const { to, seconds } = ride!
-    say(`After ${formatDuration(seconds)}, this light reaches ${info(to).name}.`)
+    say(`After ${formatDuration(seconds)}, this light reaches ${called(to)}.`)
+    sound.play('arrive')
     select(to, false)
+  }
+
+  // ---- a flash of light in all directions ---------------------------------------------------
+  const FLASH_KM = 6e6 // light needs ten seconds from the middle of such a view to its edge
+  const front = new PathLine(ACCENTS.sun, false)
+  front.mesh.visible = false
+  scene.add(front)
+  /** How many objects the flash has met so far. */
+  let met = 0
+  const metBy = (f: Flash) => f.arrivals.filter((a) => a.seconds <= (t - f.t0) * DAY).length
+
+  function startFlash(from: BodyId) {
+    if (ride) return
+    const next = flashFrom(from, t, system)
+    if (!next.arrivals.length) return refuse('The data ends before this light would arrive anywhere.')
+    sound.play('flash')
+    flash = next
+    met = 0
+    gear = 1
+    paused = false
+    letGo()
+    follow(from)
+    open({ kind: 'flash' })
+    const height = FLASH_KM * tallness()
+    if (camera.height < height) camera.flyTo(height)
+    hint('Zoom out to follow the light. Too slow? Use the arrows next to pause.')
+  }
+
+  function endFlash() {
+    flash = null
+    if (panel?.kind === 'flash') open(null, false)
+  }
+
+  function followFlash() {
+    if (!flash) return
+    // Time ran back, or jumped to the present.
+    if (t < flash.t0) {
+      endFlash()
+      return say('At this moment, the light has not left yet.')
+    }
+    const before = met
+    met = metBy(flash)
+    for (const { id } of flash.arrivals.slice(before, met)) labels.light(id)
+    if (met > before) sound.play('reach', [0, 3, 5, 7, 10][met % 5])
+    if (met < flash.arrivals.length) return
+    say(`After ${formatDuration(flash.arrivals[met - 1].seconds)}, this light has met every object here.`)
+    sound.play('arrive')
+    endFlash()
+  }
+
+  // ---- links ------------------------------------------------------------------------------
+  function viewNow(): View {
+    const light = ride ? { kind: 'ride' as const, body: ride.to, after: (t - ride.t0) * DAY, back: ride.back }
+      : flash ? { kind: 'flash' as const, body: flash.from, after: (t - flash.t0) * DAY, back: true } : null
+    return {
+      mode: camera.mode, at: target === 'photon' ? ride!.to : target, card: selected(), light,
+      km: camera.mode === 'free' ? camera.height : camera.height / tallness(),
+      offset: camera.offset, yaw: camera.yaw, pitch: camera.pitch,
+      t: isNow() && !flash ? null : t, speed: paused ? 0 : ride?.speed ?? rate(),
+    }
+  }
+
+  function show(v: View) {
+    endRide()
+    flash = null
+    letGo()
+    t = v.t ?? now()
+    if (!system.exists(v.at, t)) {
+      overview()
+      return say(`There is no data for ${called(v.at)} on the date in this link.`)
+    }
+    paused = v.speed === 0
+    const known = SPEEDS.findIndex(([s]) => s === Math.abs(v.speed)) + 1
+    gear = known * Math.sign(v.speed) || 1
+    if (v.light?.kind === 'ride') {
+      camera.setMode('top')
+      startRide(v.light.body, t - v.light.after / DAY)
+      if (!ride) return
+      if (RIDE_SPEEDS.includes(v.speed)) ride.speed = v.speed
+      ride.back = v.light.back
+      paused = v.speed === 0
+      camera.look(v.yaw, v.pitch)
+      return renderPanel()
+    }
+    if (v.light) {
+      const made = flashFrom(v.light.body, t - v.light.after / DAY, system)
+      met = metBy(made)
+      if (met < made.arrivals.length) flash = made
+    }
+    target = v.at
+    open(v.card && system.exists(v.card, t) ? { kind: 'body', id: v.card } : resting(), false)
+    camera.restore(v.mode, v.yaw, v.pitch, v.mode === 'free' ? v.km : v.km * tallness(), v.offset)
+    center.x = area.width / 2
+    center.y = area.top + area.height / 2
+  }
+
+  async function share() {
+    const hash = `#${writeView(viewNow())}`
+    history.replaceState(null, '', hash)
+    try {
+      if (coarse.matches && navigator.share) await navigator.share({ title: document.title, url: location.href })
+      else {
+        await navigator.clipboard.writeText(location.href)
+        say('Link copied. It opens exactly this view.')
+        sound.play('done')
+      }
+    } catch (error) {
+      // Closing the list of apps is no failure.
+      if (!(error instanceof DOMException && error.name === 'AbortError')) say('The address of this page now leads to this view. Copy it from there.')
+    }
   }
 
   // ---- the panel --------------------------------------------------------------------------
@@ -352,7 +473,7 @@ async function start() {
   let refresh = () => {}
 
   /** On phones a panel can shrink to its title, and a ride starts that way: the view is the point of it. */
-  const folded = { body: false, ride: true }
+  const folded = { body: false, ride: true, flash: true }
   const foldButton = button('', () => {
     const kind = panel?.kind as keyof typeof folded
     folded[kind] = !folded[kind]
@@ -383,6 +504,12 @@ async function start() {
     measure()
   }
 
+  function closePanel() {
+    if (panel?.kind === 'ride') overview()
+    else if (panel?.kind === 'flash') endFlash()
+    else open(resting())
+  }
+
   function renderPanel() {
     refresh = () => {}
     const hadFocus = panelBox.contains(document.activeElement)
@@ -390,16 +517,15 @@ async function start() {
     if (!panel) return panelBox.replaceChildren()
     // The list for the light opens above its button, everything else at the side.
     panelBox.classList.toggle('side', panel.kind !== 'light')
-    const content = panel.kind === 'body' ? bodyPanel(panel.id) : { sources: sourcesPanel, light: lightPanel, ride: ridePanel }[panel.kind]()
+    const content = panel.kind === 'body' ? bodyPanel(panel.id) : { sources: sourcesPanel, light: lightPanel, ride: ridePanel, flash: flashPanel }[panel.kind]()
     const title = content[0] as HTMLElement
     panelBox.ariaLabel = title.textContent
-    const leaving = panel.kind === 'ride'
-    const close = button('', () => (leaving ? overview() : open(ride ? { kind: 'ride' } : null)), 'close')
+    const close = button('', closePanel, 'close')
     close.innerHTML = icon('close')
-    close.ariaLabel = leaving ? 'Leave the ride' : 'Close'
+    close.ariaLabel = { ride: 'Leave the ride', flash: 'End the flash', body: 'Close', sources: 'Close', light: 'Close' }[panel.kind]
     panelBox.classList.remove('folded')
-    if (panel.kind === 'body' || panel.kind === 'ride') {
-      showFold(panel.kind)
+    if (panel.kind in folded) {
+      showFold(panel.kind as keyof typeof folded)
       panelBox.replaceChildren(...content, foldButton, close)
     } else panelBox.replaceChildren(...content, close)
     if (hadFocus) panelBox.focus({ preventScroll: true })
@@ -431,11 +557,13 @@ async function start() {
     }
     const night = settings.night && b.look !== 'star' && b.look !== 'probe'
     const note = node('p', 'note', ...noteOf(id).flatMap((n) => [n.text, refs.cite(n.source), ' ']), night ? `The night side${b.rings ? ', all shadows and the unlit side of the rings are' : ' is'} brightened to show the whole ${b.rings ? 'planet' : 'globe'}.` : '')
+    const sendButton = button('Send out a flash of light', () => startFlash(id), 'plain')
+    sendButton.insertAdjacentHTML('afterbegin', icon('flash'))
     const name = node('h1', '', b.name)
     name.style.setProperty('--c', ACCENTS[id])
     return [
       name, node('p', 'kind', b.kind),
-      ...(go ? [go.el] : []),
+      ...(go ? [go.el] : []), sendButton,
       node('dl', '', ...rows.map((r) => r.el)), note, refs.list(link(b.wikipedia, `${b.name} on Wikipedia`)),
     ]
   }
@@ -483,10 +611,32 @@ async function start() {
       bar.value = s / r.seconds
     }
     return [
-      node('h1', 'light', `Sunlight to ${info(r.to).name}`), node('p', 'kind', 'Time since leaving the Sun'), node('p', 'elapsed', elapsed, ' ', whole), bar,
-      node('dl', '', node('div', '', node('dt', '', 'From the Sun'), distance), node('div', '', node('dt', '', `Reaches ${info(r.to).name} in`), left)),
+      node('h1', 'light', `Sunlight to ${called(r.to)}`), node('p', 'kind', 'Time since leaving the Sun'), node('p', 'elapsed', elapsed, ' ', whole), bar,
+      node('dl', '', node('div', '', node('dt', '', 'From the Sun'), distance), node('div', '', node('dt', '', `Reaches ${called(r.to)} in`), left)),
       node('div', 'choices', ...looks.map((l) => l.el)),
       node('p', 'note', 'A camera moving with the light, without the distortions relativity would add.'),
+    ]
+  }
+
+  function flashPanel() {
+    const f = flash!
+    const refs = new References()
+    const elapsed = node('span')
+    const [distance, last, next] = [node('dd'), node('dd'), node('dd')]
+    refresh = () => {
+      const s = (t - f.t0) * DAY
+      const km = radiusAt(f, t)
+      const [before, after] = [f.arrivals[met - 1], f.arrivals[met]]
+      set(elapsed, s < 1 ? '0 s' : formatDuration(Math.floor(s)))
+      set(distance, km < 1e7 ? formatKm(km) : `${formatKm(km)} (${formatAu(km)})`)
+      set(last, before ? `${info(before.id).name}, ${met} of ${f.arrivals.length}` : 'Nothing yet')
+      set(next, after ? `${info(after.id).name} in ${formatDuration(Math.max(0, Math.ceil(after.seconds - s)))}` : '')
+    }
+    const row = (label: string, value: HTMLElement, cite?: HTMLElement) => node('div', '', node('dt', '', label, ...(cite ? [cite] : [])), value)
+    return [
+      node('h1', 'light', `Flash from ${called(f.from)}`), node('p', 'kind', 'Time since the light left'), node('p', 'elapsed', elapsed),
+      node('dl', '', row('Radius', distance, refs.cite(['light'])), row('Just met', last), row('Next', next, refs.cite(['horizons']))),
+      node('p', 'note', 'Light spreads as a sphere, and nobody could see it from the side. The circle marks where it is in the plane of Earth’s orbit, or in one parallel to it. Objects above or below that plane are met a little later.'),
     ]
   }
 
@@ -497,6 +647,11 @@ async function start() {
     status.classList.add('on')
     clearTimeout(statusTimer)
     statusTimer = window.setTimeout(() => status.classList.remove('on'), 6000)
+  }
+
+  function refuse(text: string) {
+    say(text)
+    sound.play('no')
   }
 
   // ---- controls ---------------------------------------------------------------------------
@@ -539,6 +694,7 @@ async function start() {
     settings(s) {
       settings = s
       scene.brightNights = s.night
+      sound.on = s.sound
       redraw = true
       if (panel?.kind === 'body') renderPanel()
     },
@@ -554,7 +710,7 @@ async function start() {
 
   const search = new Search($('#search'), BODIES, {
     choose: select,
-    focus: () => { if (panel?.kind === 'light') open(null) },
+    focus: () => { if (panel?.kind === 'light') open(resting()) },
   })
   /** What the camera is with. The Sun counts only when chosen, because every overview centers on it. */
   const inFocus = () => selected() ?? (target === 'photon' ? ride!.to : target === 'sun' ? null : target)
@@ -565,10 +721,13 @@ async function start() {
   for (const b of modeButtons) b.addEventListener('click', () => setMode(b.dataset.mode as Mode))
   const toggleLight = () => {
     if (ride) return overview()
-    open(panel?.kind === 'light' ? null : { kind: 'light' })
+    open(panel?.kind === 'light' ? resting() : { kind: 'light' })
   }
-  const toggleSources = () => open(panel?.kind === 'sources' ? (ride ? { kind: 'ride' } : null) : { kind: 'sources' })
-  const togglePause = () => (paused = !paused)
+  const toggleSources = () => open(panel?.kind === 'sources' ? resting() : { kind: 'sources' })
+  const togglePause = () => {
+    paused = !paused
+    sound.play(paused ? 'pause' : 'play')
+  }
   $('#turn').addEventListener('click', () => camera.turn(1))
   $('#slower').addEventListener('click', () => shift(-1))
   $('#faster').addEventListener('click', () => shift(1))
@@ -577,6 +736,7 @@ async function start() {
   $('#home').addEventListener('click', overview)
   $('#light').addEventListener('click', toggleLight)
   $('#sources').addEventListener('click', toggleSources)
+  $('#share').addEventListener('click', share)
 
   // The name and key of an icon, on hover and on keyboard focus.
   const tip = node('div')
@@ -618,10 +778,9 @@ async function start() {
     const actions: Record<string, () => void> = {
       '1': () => setMode('top'), '2': () => setMode('iso'), '3': () => setMode('free'),
       q: () => camera.mode === 'iso' && camera.turn(-1), e: () => camera.mode === 'iso' && camera.turn(1),
-      ',': () => shift(-1), '.': () => shift(1), n: goNow, h: overview, l: toggleLight,
+      ',': () => shift(-1), '.': () => shift(1), n: goNow, h: overview, l: toggleLight, c: share, f: () => startFlash(inFocus() ?? 'sun'),
       escape: () => {
-        if (panel?.kind === 'ride') overview()
-        else if (panel) open(ride ? { kind: 'ride' } : null)
+        if (panel) closePanel()
         else {
           // Otherwise the browser takes the same key press as a wish to close the menu again.
           e.preventDefault()
@@ -635,12 +794,17 @@ async function start() {
     } else if (key === ' ' && !onButton) {
       e.preventDefault()
       togglePause()
-    } else actions[key]?.()
+    } else if (actions[key]) {
+      actions[key]()
+      // Heard only if the action has no sound of its own.
+      sound.play('tap')
+    }
   })
   addEventListener('keyup', (e) => held.delete(keyOf(e)))
   addEventListener('blur', () => held.clear())
   // Pressed with a mouse or finger, a button gives the focus back. Otherwise Space would press it again instead of pausing.
   addEventListener('click', (e) => {
+    if ((e.target as Element).closest('button, summary')) sound.play('tap')
     const focused = document.activeElement
     if (e.detail && !menu.open && focused instanceof HTMLElement && focused.matches('button, summary')) focused.blur()
   })
@@ -656,6 +820,11 @@ async function start() {
     // The stylesheet decides where a panel goes: to the side, or between the view and the controls.
     if (getComputedStyle(panelBox).position === 'fixed') return { ...all, width: box.left }
     return innerWidth > 860 ? all : { top: 104, width: innerWidth, height: Math.max(80, box.top - 104) }
+  }
+  /** How many km high the window is for each km on the shorter side of the free part. */
+  const tallness = () => {
+    const { width, height } = freeArea()
+    return innerHeight / Math.min(width, height)
   }
   /** What labels keep clear of: the screen edge, the panel and all controls. */
   let screen: Box = { l: 0, r: 0, t: 0, b: 0 }
@@ -800,6 +969,7 @@ async function start() {
       t = ride.t0 + ride.seconds / DAY
       arrive()
     }
+    followFlash()
     // Outside a probe's data: let go of it instead of inventing a place for it.
     const gone = [target, selected()].find((id): id is BodyId => id !== null && id !== 'photon' && !system.exists(id, t))
     if (gone) {
@@ -908,6 +1078,9 @@ async function start() {
       } else drawn.set(path.at(t, center, focus, camera.height), t, strength, false, f)
     })
 
+    front.mesh.visible = flash !== null
+    if (flash) front.set(circle(flash.center, radiusAt(flash, t), focus, camera.height), t, 1, false, f)
+
     scene.render(f, camera.mode === 'free' ? 1 : 0.4)
 
     // text, ten times a second
@@ -944,7 +1117,7 @@ async function start() {
         // In perspective one scale bar would be wrong for everything but one distance.
         if (camera.perspective) {
           const near = nearestSurface(eyeInSpace())
-          set(scaleMain, `${formatKm(near.km)} to ${info(near.id).name}`)
+          set(scaleMain, `${formatKm(near.km)} to ${called(near.id)}`)
           set(scaleMore, `Light needs ${lightTime(near.km)}`)
         }
       } else {
@@ -962,8 +1135,16 @@ async function start() {
   }
 
   camera.jump(OVERVIEW_KM / Math.min(1, innerWidth / innerHeight))
+  /** Whether the address asked for a view of its own. */
+  function readAddress() {
+    const view = readView(location.hash)
+    if (view) show(view)
+    else if (location.hash.length > 1) say('This link is damaged, so here is the whole system.')
+    return view !== null
+  }
+  addEventListener('hashchange', readAddress)
   // The first hint waits until somebody does something.
-  hint('Everything here is at true size. That is why you see nothing. Pick a name to go there.')
+  if (!readAddress()) hint('Everything here is at true size. That is why you see nothing. Pick a name to go there.')
   clearTimeout(hintTimer)
   for (const type of ['pointerdown', 'keydown', 'wheel']) addEventListener(type, fadeHint, { once: true })
   requestAnimationFrame((ms) => {

@@ -18,7 +18,7 @@ npm run test:browser    # interactions in Chromium, Firefox and WebKit
 
 ## Status: prototype
 
-The Sun, eight planets, five dwarf planets, 25 moons, 12 asteroids and the five probes leaving the solar system, from 1950 to 2100. Top, isometric and free camera, time control, light ride, search, pause menu with options. Saturn has its main rings. Surface maps of 29 bodies (`src/data/maps.json`); the others are plain, in their measured brightness and color.
+The Sun, eight planets, five dwarf planets, 25 moons, 12 asteroids and the five probes leaving the solar system, from 1950 to 2100. Top, isometric and free camera, time control, light ride, flashes of light, search, links to any view, sounds, pause menu with options. Saturn has its main rings. Surface maps of 29 bodies (`src/data/maps.json`); the others are plain, in their measured brightness and color.
 
 ## How it works
 
@@ -39,6 +39,9 @@ The Sun, eight planets, five dwarf planets, 25 moons, 12 asteroids and the five 
 - **Rings** (`scripts/build-rings.ts`, `src/rings.ts`): how much light passes comes from a star that Cassini watched through the rings, every 10 km; brightness and color come from calibrated Hubble pictures in five filters. From both follows how bright the particles are, and from that how the rings look from any side, lit or unlit (light scattered once, after Chandrasekhar). The planet and the rings shade each other, with the soft edge of a Sun that is not a point. Browser tests compare what is drawn with the same physics, calculated in another way.
 - **Orbits** (`src/paths.ts`, `src/scene.ts`): long dashes, with gaps at fixed moments of the orbit, so they stay in place at any zoom while the planet moves on. The path of a probe is a solid line. Lines get finer steps wherever the camera looks closely.
 - **Guides** (`src/accents.ts`): lines, dots and names take the measured color of their object, with the differences strengthened by the same rule for all and the same lightness. Lines fade into gray half an orbit behind it. What has no measured color stays gray. Only the colors of the Sun and the probes are chosen.
+- **Flash of light** (`src/flash.ts`): light leaves a body in all directions and stays centered on where the body was then. When it meets the others follows from their JPL positions at that later moment. The circle is the sphere of light cut by a plane parallel to Earth's orbit.
+- **Links** (`src/share.ts`): a view is written into the part of the address after `#`, which browsers never send to a server. Everything read from there is checked first.
+- **Sounds** (`src/sound.ts`): plain tones made by the browser, only after the first click or key, and off in the menu. They belong to the controls; space is silent.
 - **Search** (`src/search.ts`) and **menu** (`src/menu.ts`): options are kept in the browser's local storage, nothing is sent anywhere.
 - **Facts** (`src/facts.ts`): the type requires a source for every value, and a test checks the links.
 
@@ -69,11 +72,12 @@ The Sun, eight planets, five dwarf planets, 25 moons, 12 asteroids and the five 
 - Earth has no clouds, seasons or city lights yet. Light scattered more than once in the air is left out.
 - A pinch zooms the view and never enlarges the page, also on phones. Larger text needs the text size setting of the browser or the phone, and how well the layout follows has not been tested.
 - Stars are fixed directions for J2000; their own motion is not included yet.
+- The circle of a flash passes bodies above or below its plane a little too early on screen. The card counts with their true distance.
 - Positions are geometric: where things are, not where they appear after the light's travel time.
 
 ## Rebuild the data
 
-`npm run data:ephemeris` first, then `data:constants`, `data:fixtures`, `data:images`, `data:rings`, `data:stars`. All download from the original sources. The first ephemeris build asks JPL Horizons for about 75 MB, one request at a time as JPL wants it, and keeps the answers in `.cache`. The maps are another 2 GB. `node scripts/build-images.ts mars io` builds only these.
+`npm run data:preview` draws the picture for link previews and the icon, with the development server running. For the rest, `npm run data:ephemeris` first, then `data:constants`, `data:fixtures`, `data:images`, `data:rings`, `data:stars`. All download from the original sources. The first ephemeris build asks JPL Horizons for about 75 MB, one request at a time as JPL wants it, and keeps the answers in `.cache`. The maps are another 2 GB. `node scripts/build-images.ts mars io` builds only these.
 
 ## Credits
 

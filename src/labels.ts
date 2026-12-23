@@ -59,6 +59,8 @@ const through = (line: [Point, Point], o: Box) =>
 /** Points, lines and names. They lead to true-scale objects, they are never the objects themselves. */
 export class Labels {
   hovered: BodyId | null = null
+  /** Until when a body shows that light has just met it. */
+  private lit = new Map<BodyId, number>()
   private items = new Map<BodyId, Item>()
   private shown = new Set<BodyId>()
   private readonly calm: () => boolean
@@ -90,6 +92,11 @@ export class Labels {
   /** Whether the body has a marker right now, or can be seen itself. */
   shows(id: BodyId) {
     return this.shown.has(id)
+  }
+
+  /** Light has met a body: its marker answers with a ring that fades. */
+  light(id: BodyId) {
+    this.lit.set(id, performance.now() + 1600)
   }
 
   update(places: Placement[], selected: BodyId | null, screen: Box, blocked: Box[], dt: number) {
@@ -144,7 +151,9 @@ export class Labels {
 
       dot.style.display = p.radius <= SEEN ? '' : 'none'
       const outlined = isActive || (p.id === selected && p.radius <= SEEN)
-      ring.style.display = outlined ? '' : 'none'
+      const lit = (this.lit.get(p.id) ?? 0) > performance.now()
+      ring.classList.toggle('lit', lit)
+      ring.style.display = outlined || lit ? '' : 'none'
       for (const c of [dot, ring]) {
         c.setAttribute('cx', p.x.toFixed(1))
         c.setAttribute('cy', p.y.toFixed(1))

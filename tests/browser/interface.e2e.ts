@@ -134,6 +134,25 @@ test('names never overlap, and no line runs through another name', async ({ page
   expect(bad).toEqual([])
 })
 
+test('the controls never leave the screen or lie on each other', async ({ page }) => {
+  await start(page, 'iso')
+  await page.keyboard.press('.')
+  for (const width of [1440, 1360, 1359, 1280, 1000, 861, 860, 500, 480, 390, 379, 360]) {
+    await page.setViewportSize({ width, height: 760 })
+    await frames(page, 4)
+    const boxes = await page.locator('#base > .module').evaluateAll((all) => all.map((el) => {
+      const { left, right, top, bottom } = el.getBoundingClientRect()
+      const last = Math.max(...[...el.querySelectorAll('button')].map((b) => b.getBoundingClientRect().right))
+      return { left, right: Math.max(right, last), top, bottom }
+    }))
+    boxes.forEach((a, i) => {
+      expect(a.left, `${width} px`).toBeGreaterThanOrEqual(0)
+      expect(a.right, `${width} px`).toBeLessThanOrEqual(width)
+      for (const b of boxes.slice(i + 1)) expect(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, `${width} px`).toBe(false)
+    })
+  }
+})
+
 for (const width of [360, 390, 412]) {
   test(`everything fits on a phone ${width} px wide, and a ride leaves the view free`, async ({ page }) => {
     await page.setViewportSize({ width, height: 740 })
@@ -157,6 +176,13 @@ for (const width of [360, 390, 412]) {
       return found
     })
     expect(await problems()).toEqual([])
+    // Another button to turn the view, and one to come back to now.
+    await page.click('[data-mode=iso]')
+    await page.click('#faster')
+    await expect(page.locator('#turn')).toBeVisible()
+    await frames(page, 20)
+    expect(await problems()).toEqual([])
+    await page.click('#home')
     await page.click('#light')
     await page.locator('.pick').last().click()
     await frames(page, 30)

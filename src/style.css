@@ -75,6 +75,8 @@ input { -webkit-user-select: text; user-select: text; }
 .leaders .line.on { opacity: 0.95; }
 .leaders .dot { fill: var(--c); r: 1.4px; }
 .leaders .ring { fill: none; stroke: var(--c); stroke-width: 1; }
+.leaders .ring.lit { stroke: var(--light); stroke-width: 1.6; animation: lit 1.6s ease-out; }
+@keyframes lit { to { opacity: 0; } }
 /* The point that stays in place while the view turns. */
 #pivot { position: fixed; left: -9px; top: -9px; width: 18px; height: 18px; opacity: 0; transition: opacity 0.25s; pointer-events: none;
   background: linear-gradient(var(--ink) 0 0) 50% 0 / 1px 6px, linear-gradient(var(--ink) 0 0) 50% 100% / 1px 6px, linear-gradient(var(--ink) 0 0) 0 50% / 6px 1px, linear-gradient(var(--ink) 0 0) 100% 50% / 6px 1px; background-repeat: no-repeat; }
@@ -241,13 +243,17 @@ input { -webkit-user-select: text; user-select: text; }
 #menu dt svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 #menu dt svg .fill { fill: currentColor; stroke: none; }
 .plain { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 14px 0 10px; border: 1px solid var(--rule); }
+.go + .plain, .kind + .plain { width: 100%; margin-top: 8px; }
+.kind + .plain { margin-top: 12px; }
+.plain svg { flex: none; width: 20px; height: 20px; margin: 0; }
+#panel .plain svg { color: var(--light); }
 .plain:hover { border-color: var(--line); color: var(--cyan); }
 
 @media (min-width: 861px) {
   #panel.side { position: fixed; right: var(--edge); top: max(16px, env(safe-area-inset-top)); }
 }
 /* Not enough room for three modules side by side: the middle one moves up. */
-@media (max-width: 1239px) {
+@media (max-width: 1359px) {
   #base { grid: 'messages messages' 'panel panel' 'console console' 'views time' / 1fr 1fr; }
   #panel { max-height: calc(100dvh - 176px); }
 }
@@ -295,11 +301,12 @@ input { -webkit-user-select: text; user-select: text; }
 }
 /* Next to four buttons, the date needs the room. */
 @media (max-width: 480px) {
+  #base #views [data-icon], #base #console [data-icon] { width: 42px; }
   #time [data-icon] { width: 38px; }
   #clock { padding-right: 0; font-size: 14px; }
 }
 @media (max-width: 379px) {
-  #base #views [data-icon], #base #console [data-icon] { width: 40px; }
+  #base #views [data-icon], #base #console [data-icon] { width: 39px; }
   #clock { font-size: 13px; }
 }
 @media (pointer: coarse) {
