@@ -10,11 +10,12 @@ const LIMIT = 7
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const squeeze = (text: string) => plain(text).replace(/[^\p{L}\p{N}]/gu, '')
 
-/** Best matches first: start of the name, start of a word, inside the name, kind of object. */
+/** Best matches first: the whole name, start of the name, start of a word, inside the name, kind of object. */
 export function find<T extends Pick<Body, 'name' | 'kind' | 'rank'>>(query: string, bodies: readonly T[]): T[] {
   const q = squeeze(query)
   const first = q ? bodies.length : LIMIT
   const score = (b: T) => {
+    if (squeeze(b.name) === q) return -1
     if (squeeze(b.name).startsWith(q)) return 0
     if (plain(b.name).split(/\s+/).some((w) => w.startsWith(q))) return 1
     if (squeeze(b.name).includes(q)) return 2

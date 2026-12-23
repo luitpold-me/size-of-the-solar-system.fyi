@@ -66,6 +66,22 @@ export async function drag(page: Page, from: [number, number], to: [number, numb
   await frames(page)
 }
 
+/** For each point: the brightest value close to it, 0 to 255. */
+export async function brightness(page: Page, points: [number, number][]) {
+  const shot = (await page.screenshot()).toString('base64')
+  return page.evaluate(async ({ shot, points }) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob())
+    const g = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+    g.drawImage(image, 0, 0)
+    const { data, width } = g.getImageData(0, 0, image.width, image.height)
+    return points.map(([x, y]) => {
+      let most = 0
+      for (let i = -2; i < 2; i++) for (let j = -2; j < 2; j++) most = Math.max(most, data[((Math.round(y) + i) * width + Math.round(x) + j) * 4 + 2])
+      return most
+    })
+  }, { shot, points })
+}
+
 export const title = (page: Page) => page.locator('#panel h1')
 export const length = (v: Vec3) => Math.hypot(...v)
 export const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]

@@ -619,6 +619,54 @@ export class Cloud {
   }
 }
 
+const DOT_VERTEX = /* glsl */ `
+in vec3 place;
+uniform float uSize;
+out float vZ;
+void main() {
+  vZ = place.z;
+  gl_Position = toClip(place);
+  gl_PointSize = uSize;
+}`
+
+/** Dots like those of a cloud, but placed one by one in 64-bit on the CPU. */
+export class Dots {
+  readonly mesh: THREE.Points
+  /** For each its place in view directions, km from the focus. Changed from outside while `light` is not 0, together with `count`. */
+  readonly places: Float32Array
+  private readonly attribute: THREE.BufferAttribute
+  private readonly uLight = { value: 0 }
+
+  constructor(most: number) {
+    this.places = new Float32Array(most * 3)
+    this.attribute = new THREE.BufferAttribute(this.places, 3).setUsage(THREE.DynamicDrawUsage)
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('place', this.attribute)
+    this.mesh = new THREE.Points(g, material(DOT_VERTEX, CLOUD_FRAGMENT, { uLight: this.uLight, uSize: dotSize }, { transparent: true, depthWrite: false }))
+    this.mesh.frustumCulled = false
+    this.mesh.visible = false
+  }
+
+  /** How many of them are drawn, from the first. */
+  get count() {
+    return this.mesh.geometry.drawRange.count
+  }
+
+  set count(count: number) {
+    this.mesh.geometry.setDrawRange(0, count)
+  }
+
+  get light() {
+    return this.uLight.value
+  }
+
+  set light(light: number) {
+    this.uLight.value = light
+    this.mesh.visible = light > 0
+    this.attribute.needsUpdate = this.mesh.visible
+  }
+}
+
 // Stars are directions only. They get their own fixed field of view, because at infinite
 // distance an orthographic view would show a single point of the sky.
 const STAR_VERTEX = /* glsl */ `
@@ -673,7 +721,7 @@ export class SolarScene {
     this.maps = new MapLoader(this.renderer, (id, map) => this.globes.get(id)!.setMap(map, MAPS[id]!), mapFailed)
     for (const { id } of BODIES) {
       const b = physical(id)
-      if (!b) continue
+      if (!b?.radii) continue
       // A matte ball looks 2/3 as bright as its surface when fully lit, hence 3/2. Nothing on a screen is brighter than white.
       const { albedo = 0, color = [albedo, albedo, albedo] } = b
       const share = Math.min(1.5, 1 / Math.max(...color))

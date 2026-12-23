@@ -1,0 +1,69 @@
+import type { Page } from '@playwright/test'
+import moons from '../../src/data/moons.json' with { type: 'json' }
+import type { BodyId } from '../../src/bodies.ts'
+import { brightness, expect, frames, place, start, test, title } from './app.ts'
+
+/** Where the moons without a size have to be in a view straight from above, px. */
+async function spots(page: Page, planet: BodyId) {
+  const center = await place(page, planet)
+  const ids = moons.filter((m) => m.planet.toLowerCase() === planet).map((m) => m.id as BodyId)
+  const all = await page.evaluate(({ ids, planet }) => {
+    const { app } = window
+    const px = innerHeight / app.camera.height
+    const from = app.system.position(planet, app.t)
+    return ids.map((id) => {
+      const p = app.system.position(id, app.t)
+      return { id, x: (p[0] - from[0]) * px, y: (from[1] - p[1]) * px }
+    })
+  }, { ids, planet })
+  return all.map(({ id, x, y }) => ({ id, x: center.x + x, y: center.y + y }))
+}
+
+test('small moons are dots at their true places, and open their card', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ orbits: false, names: false })))
+  await page.goto('/#at=saturn&view=top&km=5e7&turn=0,90&time=2026-06-09T00:00:00Z')
+  await page.waitForFunction(() => window.app)
+  await page.keyboard.press('Space')
+  await frames(page)
+  const free = (await spots(page, 'saturn')).filter(({ x, y }) => x > 80 && x < 760 && y > 80 && y < 560)
+  expect(free.length).toBeGreaterThan(60)
+  const light = await brightness(page, free.map(({ x, y }) => [x, y]))
+  expect(light.filter((v) => v > 60).length / light.length).toBeGreaterThan(0.95)
+  // One that has no other nearby.
+  const lone = free.find((a) => (free.every((b) => a === b || Math.hypot(a.x - b.x, a.y - b.y) > 40)))!
+  await page.mouse.click(lone.x + 3, lone.y - 3)
+  await expect(title(page)).toHaveText(moons.find((m) => m.id === lone.id)!.name)
+  await expect(page.locator('#panel dl')).toContainText('Not measured yet')
+})
+
+test('a moon is only shown for the years JPL has data for', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => window.app.select('daphnis'))
+  await expect(page.locator('#status')).toContainText('JPL’s data for Daphnis ends in January 2018.')
+  await expect(title(page)).toHaveCount(0)
+})
+
+test('time that runs out of the data of a moon stops there, but a jump to now arrives', async ({ page }) => {
+  const link = (time: string) => `/#at=daphnis&view=top&km=1e6&turn=0,90&time=${time}&speed=86400&card=daphnis`
+  await page.goto(link('2018-01-12T00:00:00Z'))
+  await page.waitForFunction(() => window.app)
+  await expect(page.locator('#status')).toContainText('JPL’s data for Daphnis ends here.')
+  await expect(page.locator('#clock time')).toContainText('Jan 1')
+  await page.goto('about:blank')
+  await page.goto(link('2015-01-01T00:00:00Z'))
+  await expect(title(page)).toHaveText('Daphnis')
+  await page.keyboard.press('n')
+  await expect(page.locator('#status')).toContainText('JPL’s data for Daphnis ends in January 2018.')
+  await expect(page.locator('#clock time')).toContainText(String(new Date().getUTCFullYear()))
+})
+
+test('after a jump in time, all small moons are back within a second', async ({ page }) => {
+  await page.goto('/#at=saturn&view=top&km=5e7&turn=0,90&time=2026-06-09T00:00:00Z&paused')
+  await page.waitForFunction(() => window.app)
+  await frames(page, 60)
+  await page.evaluate(() => window.app.setTime(-15000))
+  await frames(page, 60)
+  const seen = (await spots(page, 'saturn')).filter(({ x, y }) => x > 80 && x < 760 && y > 80 && y < 560)
+  const light = await brightness(page, seen.map(({ x, y }) => [x, y]))
+  expect(light.filter((v) => v > 60).length / light.length).toBeGreaterThan(0.95)
+})

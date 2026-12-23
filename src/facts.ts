@@ -1,7 +1,7 @@
-import { info, isProbe, type BodyId } from './bodies.ts'
+import { BODIES, info, isProbe, moonsOf, type BodyId } from './bodies.ts'
 import { MAPS } from './maps.ts'
-import { bodyAxes } from './rotation.ts'
-import { AU_KM, C_KM_S, dot, physical, radiusOf, unit, type SolarSystem } from './system.ts'
+import { axesOf } from './rotation.ts'
+import { AU_KM, C_KM_S, dot, isPoint, physical, radiusOf, unit, type SolarSystem } from './system.ts'
 
 /** Every value on screen names its source. The type makes `source` mandatory. */
 export const SOURCES = {
@@ -12,10 +12,17 @@ export const SOURCES = {
   gravity: { label: 'NIST CODATA', url: 'https://physics.nist.gov/cgi-bin/cuu/Value?bg' },
   planets: { label: 'JPL planetary parameters', url: 'https://ssd.jpl.nasa.gov/planets/phys_par.html' },
   satellites: { label: 'JPL satellite elements', url: 'https://ssd.jpl.nasa.gov/sats/elem/sep.html' },
+  discovery: { label: 'JPL, discovery of all moons', url: 'https://ssd.jpl.nasa.gov/sats/discovery.html' },
   sbdb: { label: 'JPL Small-Body Database', url: 'https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html' },
   sbdbQuery: { label: 'JPL Small-Body Database, all known orbits', url: 'https://ssd.jpl.nasa.gov/tools/sbdb_query.html' },
   brightness: { label: 'NASA CNEOS, sizes that go with a brightness', url: 'https://cneos.jpl.nasa.gov/tools/ast_size_est.html' },
   ossos: { label: 'Bannister et al. 2018, where a large search for distant objects looked', url: 'https://arxiv.org/abs/1805.11740' },
+  laskar: { label: 'The way of calculating, Laskar and Robutel 2001', url: 'https://doi.org/10.1023/A:1012098603882' },
+  jupiterShape: { label: 'Gravity of Jupiter’s flat shape, Durante 2020', url: 'https://doi.org/10.1029/2019GL086572' },
+  saturnShape: { label: 'Gravity of Saturn’s flat shape, Iess 2019', url: 'https://doi.org/10.1126/science.aat2965' },
+  uranusShape: { label: 'Gravity of Uranus’ flat shape, Jacobson 2014', url: 'https://doi.org/10.1088/0004-6256/148/5/76' },
+  neptuneShape: { label: 'Gravity of Neptune’s flat shape, Jacobson 2009', url: 'https://doi.org/10.1088/0004-6256/137/5/4322' },
+  lostMoons: { label: 'Orbits of Saturn’s outer moons and how certain they are, Jacobson 2022', url: 'https://doi.org/10.3847/1538-3881/ac98c7' },
   wisdom: { label: 'The way of calculating, Wisdom and Holman 1991', url: 'https://doi.org/10.1086/115978' },
   wikipedia: { label: 'Wikipedia, the article of each object, which names the papers', url: 'https://en.wikipedia.org/wiki/List_of_Solar_System_objects_by_size' },
   pioneer10: { label: 'NASA, Pioneer 10', url: 'https://science.nasa.gov/mission/pioneer-10/' },
@@ -48,10 +55,10 @@ export const SOURCES = {
   mayorga: { label: 'Color of Jupiter’s large moons, Mayorga 2020', url: 'https://doi.org/10.3847/1538-3881/abb8df' },
   filacchione: { label: 'Color of Saturn’s moons, Filacchione 2022', url: 'https://arxiv.org/abs/2111.15541' },
   decam: { label: 'Color of Hyperion, Dark Energy Camera, 2022', url: 'https://arxiv.org/abs/2204.08391' },
-  grav2003: { label: 'Color of Phoebe, Grav 2003', url: 'https://arxiv.org/abs/astro-ph/0301016' },
+  grav2003: { label: 'Color of small moons of Jupiter and Saturn, Grav 2003', url: 'https://arxiv.org/abs/astro-ph/0301016' },
   decolibus: { label: 'Color of Uranus’ moons, DeColibus 2026', url: 'https://doi.org/10.3847/PSJ/ae4a1b' },
   hicks: { label: 'Color of Triton, Hicks 2022', url: 'https://doi.org/10.3847/PSJ/ac5689' },
-  grav2004: { label: 'Color of Nereid, Grav 2004', url: 'https://doi.org/10.1086/424997' },
+  grav2004: { label: 'Color of Nereid, Sycorax and Caliban, Grav 2004', url: 'https://doi.org/10.1086/424997' },
   mboss: { label: 'Color of distant dwarf planets and Charon, Hainaut 2012', url: 'https://doi.org/10.26093/cds/vizier.35460115' },
   gaia: { label: 'Color of asteroids, ESA Gaia DR3', url: 'https://doi.org/10.1051/0004-6361/202243791' },
   hergenrother: { label: 'Color of Bennu, Hergenrother 2013, as quoted here', url: 'https://arxiv.org/abs/1409.4704' },
@@ -151,6 +158,11 @@ const JUMPS: Partial<Record<BodyId, string>> = {
   pioneer10: '127,000 km, on June 12, 1983', pioneer11: '459,000 km, on May 26, 1976',
 }
 
+/** Which paper says how much the flat shape of a planet pulls. */
+const SHAPES: Partial<Record<BodyId, SourceId>> = { jupiter: 'jupiterShape', saturn: 'saturnShape', uranus: 'uranusShape', neptune: 'neptuneShape' }
+
+const WITH_DOTS = new Set(BODIES.filter((b) => b.dot).map((b) => b.parent))
+
 export function noteOf(id: BodyId): Note[] {
   const more = NOTES[id] ?? []
   const notes: Note[] = []
@@ -163,6 +175,15 @@ export function noteOf(id: BodyId): Note[] {
     return notes
   }
   const b = physical(id)!
+  const parent = info(id).parent
+  const motion: Note[] = b.falls ? [{
+    text: `Between positions from JPL that lie years apart, its motion is calculated here, with the pull of ${info(parent!).name} and its large moons, the Sun and the other giant planets.`,
+    source: ['horizons', 'laskar', SHAPES[parent!]!],
+  }] : []
+  if (!b.radii) return [
+    { text: 'Nobody has measured its size, only guessed it from its brightness. So just its position is shown.', source: ['wikipedia'] }, ...more, ...motion,
+    ...(b.falls ? [{ text: 'JPL does not say how certain this position is. Some moons like this were seen so briefly that they count as lost.', source: ['horizons', 'lostMoons'] } as Note] : []),
+  ]
   const map = MAPS[id]
   const percent = (x: number) => `${sig(x * 100, x < 1 ? 2 : 3)}%`
   const measured = [...new Set([b.from.albedo!, b.from.color ?? b.from.albedo!])]
@@ -174,16 +195,21 @@ export function noteOf(id: BodyId): Note[] {
     if (id !== 'earth') notes.push({ text: `Its average brightness ${b.color ? 'and color are the measured ones' : 'is the measured one. Its color is not known here, so it stays gray'}.`, source: measured })
     if (map.dimmed < 0.99) notes.push({ text: `It is drawn at ${percent(map.dimmed)} of that, so that its lightest places do not turn plain white.`, source: [b.from.albedo!] })
   } else if (id !== 'sun') {
-    const share = b.albedos ? `${sig(b.albedos[0] * 100, 2)} to ${percent(b.albedos[1])}` : percent(b.albedo!)
-    const why = b.albedosBy && { side: ', depending on the side. The middle is shown.', study: ', depending on the study. The middle is shown.' }[b.albedosBy]
+    const share = b.albedos ? `${sig(b.albedos[0] * 100, 2)} to ${percent(b.albedos[1])}` : b.albedoBelow ? `less than ${percent(b.albedoBelow)}` : percent(b.albedo!)
+    const why = b.albedoBelow ? '. Half of that is shown.' : b.albedosBy && { side: ', depending on the side. The middle is shown.', study: ', depending on the study. The middle is shown.' }[b.albedosBy]
     notes.push({ text: `${b.color ? 'Without a map, it is drawn in the measured average color of its disk' : 'Its color is not known here, so it is plain gray'}. Fully lit, it looks ${share} as bright as a white disk of its size${why ?? '.'}`, source: measured })
     if (b.albedo! > 2 / 3) notes.push({ text: 'It throws more light straight back than a matte white ball could, so it is drawn as bright as the screen allows.', source: [b.from.albedo!] })
   }
   notes.push(...more)
+  if (WITH_DOTS.has(id)) notes.push({ text: 'Moons whose size nobody has measured are dots. These appear from farther away, unless small bodies are switched off in the menu, and mark places, not sizes or brightnesses.', source: ['horizons'] })
   // The color of the Sun's name is a choice, and the menu says so.
   if (b.color) notes.push({ text: 'Its line and name have its measured color, made stronger to tell them apart.', source: [b.from.color!] })
+  if (b.faces) notes.push({ text: `The published model of its rotation is too rough for 150 years. So its axis is from there, and the side that faces ${info(parent!).name} follows from its position.`, source: [b.from.spin!, 'horizons'] })
   if (b.lengths) notes.push({ text: 'Its real shape is not round. Which way it points at a given time is not known here, so it is shown as a ball of the same volume.', source: [b.from.size!] })
+  // Only larger ones are made round by their own weight.
+  else if (parent && !b.model && b.radii[0] === b.radii[2] && b.radii[0] < 200) notes.push({ text: 'Only its average size is known well, not its shape. It is shown as a ball.', source: [b.from.size!] })
   else if (b.model && b.radii[1] < b.radii[0] * 0.95) notes.push({ text: 'Its real shape is irregular. It is shown as a smooth body with the same length, width and height.', source: [b.from.size!] })
+  notes.push(...motion)
   return notes
 }
 
@@ -265,9 +291,10 @@ export function facts(id: BodyId, t: number, system: SolarSystem): Fact[] {
 
   const b = physical(id)!
   const { from } = b
-  const [x, y, z] = b.lengths ?? b.radii.map((r) => r * 2)
+  const [x, y, z] = b.lengths ?? b.radii?.map((r) => r * 2) ?? []
   const size = (km: number) => (km < 1 ? `${sig(km * 1000, 3)} m` : `${sig(km, x > 1e3 ? 6 : 4)} km`)
-  if (y < x * 0.99) {
+  if (isPoint(id)) add('Diameter', 'Not measured yet', 'wikipedia')
+  else if (y < x * 0.99) {
     const [unit, k] = x < 1 ? ['m', 1000] : ['km', 1]
     add('Length, width, height', `${[x, y, z].map((v) => sig(v * k, 4)).join(' × ')} ${unit}`, from.size!)
   } else add(x === z ? 'Diameter' : 'Diameter at the equator', size(x), from.size!)
@@ -280,10 +307,14 @@ export function facts(id: BodyId, t: number, system: SolarSystem): Fact[] {
     add(b.spinLabel ?? 'One rotation', formatDuration(Math.abs(b.spinDays) * 86400) + how, from.spin!)
   }
   if (b.orbitDays) add(parent ? `One orbit of ${info(parent).name}` : 'One orbit', formatOrbit(b.orbitDays), from.orbit!)
+  // Some were lost and found again. Then each name comes with its own year.
+  if (b.found) add('Discovered', b.found.by.includes('(') ? b.found.by : `${b.found.year}, ${b.found.by}`, 'discovery')
+  const moons = moonsOf(id).length
+  if (moons > 2) add('Moons with a known orbit', String(moons), 'satellites')
   const { rings } = info(id)
   if (rings) {
     add('Main rings, edge to edge', `${sig(rings.outer * 2)} km`, 'ringNames')
-    const sun = -dot(bodyAxes(id, t)[2], unit(system.position(id, t)))
+    const sun = -dot(axesOf(id, t, system)[2], unit(system.position(id, t)))
     add('Sunlight on the rings', `From the ${sun > 0 ? 'north' : 'south'}, ${sig((Math.asin(Math.abs(sun)) * 180) / Math.PI, 2)}° high`, 'pck', 'horizons')
   }
   return out

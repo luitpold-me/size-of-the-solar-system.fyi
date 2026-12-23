@@ -1,5 +1,7 @@
+import { info } from './bodies.ts'
+import { cross } from './elements.ts'
 import type { Vec3 } from './ephemeris.ts'
-import { physical, type BodyId } from './system.ts'
+import { dot, length, physical, scale, sub, type BodyId, type SolarSystem } from './system.ts'
 
 const RAD = Math.PI / 180
 /** Obliquity Horizons uses for its ecliptic J2000 axes: 84381.448 arcseconds. */
@@ -46,4 +48,18 @@ export function bodyAxes(id: BodyId, t: number): Axes {
     toEcliptic(-sw * nx + cw * qx, -sw * ny + cw * qy, cw * qz),
     toEcliptic(cd * ca, cd * sa, sd),
   ]
+}
+
+/**
+ * Which way a body faces. The published models of many small moons turn a little too fast or too slowly, and after
+ * some decades they look away from the planet they are locked to. Those take only the axis from the model.
+ */
+export function axesOf(id: BodyId, t: number, system: SolarSystem): Axes {
+  const axes = bodyAxes(id, t)
+  if (!physical(id)?.faces) return axes
+  const [, , z] = axes
+  const way = sub(system.position(info(id).parent!, t), system.position(id, t))
+  const flat = sub(way, scale(z, dot(way, z)))
+  const x = scale(flat, 1 / length(flat))
+  return [x, cross(z, x), z]
 }

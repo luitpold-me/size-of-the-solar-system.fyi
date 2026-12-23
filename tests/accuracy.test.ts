@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { BODIES, info, isProbe, type BodyId } from '../src/bodies.ts'
-import { Track, Waves } from '../src/ephemeris.ts'
+import { Fall, Track, Waves, type Curve } from '../src/ephemeris.ts'
 import { SOURCES, facts, noteOf, sourceUrl } from '../src/facts.ts'
-import { bodyAxes } from '../src/rotation.ts'
+import { axesOf, bodyAxes } from '../src/rotation.ts'
 import { AU_KM, C_KM_S, dot, length, physical, scale, sub } from '../src/system.ts'
 import { RANGE, fromUnix, toUnix } from '../src/time.ts'
 import { curves, fixtures, system } from './data.ts'
@@ -14,23 +14,46 @@ const worstOf = (rows: typeof fixtures.positions, at: (r: (typeof rows)[number])
 const PROBES = new Set<string>(BODIES.filter((b) => isProbe(b.id)).map((b) => b.id))
 
 describe('curves match JPL Horizons', () => {
-  // Allowed error in km. Moons described by waves may be off a little more, by far less than their own size.
-  const LIMITS: Record<string, number> = { hyperion: 100, europa: 20, iapetus: 15, mimas: 15, phobos: 0.6 }
-  test('within 1.2 km for tracks and 10 km for waves, except Hyperion, Europa, Iapetus and Mimas', () => {
+  /**
+   * Allowed error in km. Moons that circle quickly are sums of waves, and those far from their planet follow gravity
+   * from state to state. Both may be off a little more than what is stored piece by piece.
+   */
+  const limitOf = (curve: Curve, waves: number) => (curve instanceof Waves ? waves : curve instanceof Fall ? 100 : 1.2)
+  /**
+   * For a few dozen moments. Those above 10 km disturb each other or are disturbed by the Sun so much that no short sum
+   * describes them. Phobos is so close to Mars that it gets a finer sum.
+   */
+  const LIMITS: Record<string, number> = {
+    phobos: 0.6, hyperion: 100, themisto: 300, daphnis: 40, epimetheus: 30, anthe: 20, pandora: 20, pallene: 20, prometheus: 15, methone: 12,
+  }
+  /** For the worst of thousands of moments in 150 years, as the README lists them. */
+  const WORST: Record<string, number> = {
+    phobos: 0.7, hyperion: 220, themisto: 930, daphnis: 320, epimetheus: 300, janus: 85, pandora: 70, prometheus: 50, polydeuces: 35, methone: 30, anthe: 30, pallene: 25, atlas: 20,
+    'saturn-s2019s1': 320, 'saturn-s2020s49': 125,
+  }
+  test('answers of JPL that the fits have never seen lie within the limits', () => {
     const rows = [...curves].map(([id, curve]) => {
-      const worst = worstOf(fixtures.positions.filter((r) => r.id === id && r.what === 'curve'), (r) => curve.position(r.t))
-      return { id, worst, limit: LIMITS[id] ?? (curve instanceof Waves ? 10 : 1.2) }
+      const mine = fixtures.positions.filter((r) => r.id === id && r.what === 'curve')
+      expect(mine.length, id).toBeGreaterThanOrEqual(curve instanceof Fall ? 4 : 12)
+      return { id, worst: worstOf(mine, (r) => curve.position(r.t)), limit: LIMITS[id] ?? limitOf(curve, 10) }
     })
-    console.log(rows.map((r) => `${r.id} ${r.worst.toFixed(2)}`).join(', '))
     expect(rows.length).toBe(BODIES.length - 1)
     expect(rows.filter((r) => !(r.worst < r.limit))).toEqual([])
   })
 
   test('no moon strays further than the README says, at any of the samples of 150 years', () => {
-    const limits: Record<string, number> = { hyperion: 220, europa: 21 }
-    for (const { meta } of curves.values()) {
-      if (PROBES.has(meta.id)) continue // JPL's own jumps, see README
-      expect(meta.worstKm, meta.id).toBeLessThan(meta.kind === 'track' ? 1.2 : (limits[meta.id] ?? 17))
+    for (const curve of curves.values()) {
+      const { id, worstKm } = curve.meta
+      if (PROBES.has(id)) continue // JPL's own jumps, see README
+      expect(worstKm, id).toBeLessThan(WORST[id] ?? limitOf(curve, 15))
+    }
+  })
+
+  test('the errors of moons near the rings lie along their orbit, not toward the planet', () => {
+    for (const id of ['daphnis', 'epimetheus', 'janus', 'pandora', 'prometheus', 'atlas']) {
+      for (const r of fixtures.positions.filter((x) => x.id === id && x.what === 'curve')) {
+        expect(Math.abs(length(curves.get(id)!.position(r.t)) - length(r.p)), id).toBeLessThan(6)
+      }
     }
   })
 
@@ -67,13 +90,40 @@ describe('curves match JPL Horizons', () => {
   test('the shortcut for waves changes nothing', () => {
     for (const curve of curves.values()) {
       if (!(curve instanceof Waves)) continue
+      const { start, end } = curve.meta
       let worst = 0
-      for (let i = 0; i < 200; i++) {
-        const t = -18000 + i * 271.3137
-        curve.position(t) // the first question is answered by the sum itself
-        worst = Math.max(worst, length(sub(curve.position(t), curve.exact(t))))
+      for (let i = 0; i < 40; i++) {
+        const t = start + 1 + ((end - start - 2) * i) / 39.3137
+        const p = curve.position(t)
+        // The first questions are answered by the sum itself.
+        for (let k = 1; k < 30; k++) curve.position(t + k * 1e-9)
+        const short = curve.position(t)
+        expect(short, `${curve.meta.id} takes the shortcut`).not.toEqual(p)
+        worst = Math.max(worst, length(sub(short, curve.exact(t))))
       }
       expect(worst, curve.meta.id).toBeLessThan(0.5)
+    }
+  })
+
+  test('the outer moons are at the same place no matter from where time comes', () => {
+    for (const curve of curves.values()) {
+      if (!(curve instanceof Fall) || curve.meta.kind !== 'fall') continue
+      const { id, first, every } = curve.meta
+      /** Where it is if nothing nearby was asked for before. */
+      const fresh = (t: number) => {
+        for (const way of [9000, -9000, 18000]) curve.position(t + way)
+        return curve.position(t)
+      }
+      const same = (t: number, from: number) => {
+        const p = fresh(t)
+        fresh(from)
+        expect(length(sub(curve.position(t), p)), `${id} from ${from - t} days away`).toBeLessThan(0.01)
+      }
+      for (const way of [40, -300, 0.4, -3]) same(9850.123, 9850.123 + way)
+      // Here one state takes over from another. Each side belongs to its own.
+      const edge = first + (Math.floor((9850 - first) / every) + 0.5) * every
+      same(edge + 1, edge - 1)
+      same(edge - 1, edge + 1)
     }
   })
 
@@ -92,15 +142,20 @@ describe('curves match JPL Horizons', () => {
     expect(() => system.position('io', 50000)).toThrow(/no JPL data/)
   })
 
-  test('everything but the probes exists from 1950 to 2100', () => {
-    for (const { id } of BODIES) for (const t of [RANGE.start, 0, RANGE.end]) if (!isProbe(id)) expect(system.position(id, t).every(Number.isFinite)).toBe(true)
+  test('everything but the probes and some moons near the rings exists from 1950 to 2100', () => {
+    const missing = (t: number) => BODIES.filter((b) => !isProbe(b.id) && !system.exists(b.id, t)).map((b) => b.id).sort()
+    expect(missing(RANGE.start)).toEqual(['daphnis', 's2009s2'])
+    expect(missing(0)).toEqual([])
+    expect(missing(fromUnix(Date.UTC(2049, 11, 1) / 1000))).toEqual(['daphnis'])
+    expect(missing(RANGE.end)).toEqual(['aegaeon', 'anthe', 'atlas', 'daphnis', 'epimetheus', 'janus', 'pallene', 'pan', 'pandora', 'prometheus', 's2009s2'])
+    for (const { id } of BODIES) for (const t of [RANGE.start, 0, RANGE.end]) if (system.exists(id, t)) expect(system.position(id, t).every(Number.isFinite), id).toBe(true)
   })
 })
 
 describe('rotation matches JPL Horizons', () => {
   test('every body with a rotation model shows the right side to the Sun', () => {
     const rows = [...new Set(fixtures.facing.map((f) => f.id))].map((id) => {
-      const [a, b, c] = physical(id)!.radii
+      const [a, b, c] = physical(id)!.radii!
       const of = (sign: number) => Math.max(...fixtures.facing.filter((f) => f.id === id).map((r) => {
         const emitted = r.t - length(system.position(id, r.t)) / C_KM_S / 86400
         const p = system.position(id, emitted)
@@ -108,7 +163,8 @@ describe('rotation matches JPL Horizons', () => {
         const s = scale(p, -1 / length(p))
         const lon = (sign * Math.atan2(dot(s, y), dot(s, x)) * 180) / Math.PI
         const lat = (Math.atan2(dot(s, z) * (a / c) ** 2, Math.hypot(dot(s, x), dot(s, y))) * 180) / Math.PI
-        const dLon = Math.abs(((((lon - r.lon) % 360) + 540) % 360) - 180) * Math.cos((r.lat * Math.PI) / 180)
+        // Moons turned by their position take only the axis from the model. The next test looks at their sides.
+        const dLon = physical(id)!.faces ? 0 : Math.abs(((((lon - r.lon) % 360) + 540) % 360) - 180) * Math.cos((r.lat * Math.PI) / 180)
         return Math.max(dLon, b === a ? Math.abs(lat - r.lat) : 0)
       }))
       // Horizons counts longitude westward on planets and their moons if they turn forward, and eastward on all others.
@@ -123,10 +179,11 @@ describe('rotation matches JPL Horizons', () => {
     for (const b of BODIES) {
       const p = physical(b.id)
       if (!b.parent || !p?.model || Math.abs(Math.abs(p.spinDays!) / p.orbitDays! - 1) > 1e-3) continue
-      for (const t of [-10000, 0, 9850, 30000]) {
+      for (const t of [-18000, -10000, 0, 9850, 18000, 36000]) {
+        if (!system.exists(b.id, t)) continue
         const toPlanet = sub(system.position(b.parent, t), system.position(b.id, t))
         // Longitude 0 points at the planet, up to the sway of a slightly oval orbit.
-        expect(dot(bodyAxes(b.id, t)[0], scale(toPlanet, 1 / length(toPlanet))), b.id).toBeGreaterThan(0.97)
+        expect(dot(axesOf(b.id, t, system)[0], scale(toPlanet, 1 / length(toPlanet))), b.id).toBeGreaterThan(0.97)
       }
     }
   })
@@ -215,7 +272,7 @@ test('Hill radii match published values', () => {
 describe('facts', () => {
   test('every value has a source with a link, and nothing is missing without notice', () => {
     for (const b of BODIES) {
-      const rows = facts(b.id, 9850, system)
+      const rows = facts(b.id, system.exists(b.id, 9850) ? 9850 : 5000, system)
       expect(rows.length).toBeGreaterThan(3)
       for (const r of rows) expect(r.value, `${b.id}: ${r.label}`).not.toMatch(/NaN|undefined|Infinity/)
       for (const n of noteOf(b.id)) expect(n.text).not.toMatch(/NaN|undefined/)

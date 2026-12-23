@@ -1,6 +1,6 @@
 import './style.css'
 import { ACCENTS } from './accents.ts'
-import { BODIES, called, info, isProbe, type Body, type BodyId } from './bodies.ts'
+import { BODIES, MARKED, called, info, isProbe, type Body, type BodyId } from './bodies.ts'
 import manifest from './data/ephemeris.json'
 import ephemerisFile from './data/ephemeris.bin?url'
 import ringsFile from './data/rings.bin?url'
@@ -15,12 +15,13 @@ import { listen, type InputHandlers } from './input.ts'
 import { Labels, type Box, type Placement } from './labels.ts'
 import { Menu, type Settings } from './menu.ts'
 import { pathOf, type Line } from './paths.ts'
-import { bodyAxes } from './rotation.ts'
+import { axesOf } from './rotation.ts'
 import { PathLine, SolarScene, type Frame } from './scene.ts'
 import { Search } from './search.ts'
 import { readView, writeView, type View } from './share.ts'
+import { SmallMoons } from './small-moons.ts'
 import { Sound } from './sound.ts'
-import { AU_KM, C_KM_S, SolarSystem, add, dot, length, orbitKm, physical, radiusOf, scale, sub, unit } from './system.ts'
+import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, orbitKm, physical, radiusOf, scale, sub, unit } from './system.ts'
 import { RANGE, now, toUnix } from './time.ts'
 import { References, button, icon, link, node, type IconName } from './ui.ts'
 
@@ -53,6 +54,7 @@ async function start() {
   scene.globes.get('saturn')!.setRings(rings)
 
   const belts = new Belts(scene, () => say('The asteroids and icy bodies could not be loaded.'))
+  const smallMoons = new SmallMoons(scene, system)
   const camera = new Camera(calm)
   const sound = new Sound()
   /** Orbits and flights, made when first seen. */
@@ -131,8 +133,8 @@ async function start() {
     camera.retarget(before, targetPosition())
   }
 
-  /** View height after flying to a body, km: the whole globe with some space around it. */
-  const viewKm = (id: BodyId) => (isProbe(id) ? 4e7 : Math.max(radiusOf(id) * 3.75, (info(id).rings?.outer ?? 0) * 2.9))
+  /** View height after flying to a body, km: the whole globe with some space around it. Of a moon without a size, its way around the planet. */
+  const viewKm = (id: BodyId) => (isProbe(id) ? 4e7 : isPoint(id) ? orbitKm(id) * 2.5 : Math.max(radiusOf(id) * 3.75, (info(id).rings?.outer ?? 0) * 2.9))
 
   /** From CSS pixels to those the canvas has. */
   const screenPx = (px: number) => px * Math.min(2, devicePixelRatio)
@@ -140,11 +142,18 @@ async function start() {
   function minHeight(id: BodyId | 'photon') {
     if (id === 'photon') return 10
     // Stop where the maps run out of detail.
-    return isProbe(id) ? 1000 : radiusOf(id) * 0.3
+    return isPoint(id) ? 1000 : radiusOf(id) * 0.3
+  }
+
+  /** Says why something cannot be shown on this date. */
+  function noDataFor(id: BodyId, at: number) {
+    const { start, end } = system.curve(id).meta
+    const month = (x: number) => new Date(toUnix(x) * 1000).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' })
+    return at < start ? `JPL’s data for ${called(id)} starts in ${month(start)}.` : `JPL’s data for ${called(id)} ends in ${month(end)}.`
   }
 
   function select(id: BodyId, focus = true) {
-    if (!system.exists(id, t)) return refuse(`There is no data for ${called(id)} on this date.`)
+    if (!system.exists(id, t)) return refuse(noDataFor(id, t))
     sound.play('go')
     const before = ride && ride.to !== id ? ride.before : null
     endRide()
@@ -173,26 +182,29 @@ async function start() {
   const overview = () => around(OVERVIEW_KM)
 
   // ---- the free view ----------------------------------------------------------------------
-  const PROBE_KM = 1e8 // a selected probe takes the camera along within this distance
+  /** The bodies that matter in the current frame. Most moons are less than a few pixels away from their planet. */
+  let cast: Body[] = MARKED
 
-  /** The nearest surface, which sets the pace of flying and the scale on screen. */
+  const toSurface = (id: BodyId, eye: Vec3) => ({ id, km: Math.max(1e-3, length(sub(eye, system.position(id, t))) - radiusOf(id)) })
+
+  /** The nearest surface, which sets the pace of flying. */
   function nearestSurface(eye: Vec3) {
     let best = { id: 'sun' as BodyId, km: Infinity }
-    for (const b of BODIES) {
+    for (const b of cast) {
       if (!system.exists(b.id, t)) continue
-      const km = length(sub(eye, system.position(b.id, t))) - radiusOf(b.id)
-      if (km < best.km) best = { id: b.id, km }
+      const next = toSurface(b.id, eye)
+      if (next.km < best.km) best = next
     }
-    return { ...best, km: Math.max(1e-3, best.km) }
+    return best
   }
 
   /** Travel along with whatever rules this part of space, so that a planet does not race away. */
   function ruler(eye: Vec3): BodyId {
     let best: { id: BodyId; reach: number } = { id: 'sun', reach: Infinity }
-    for (const b of BODIES) {
+    for (const b of cast) {
       if (b.id === 'sun' || !system.exists(b.id, t)) continue
       // A body the user has chosen holds the camera a bit farther out than its gravity would.
-      const chosen = selected() !== b.id ? 0 : isProbe(b.id) ? PROBE_KM : radiusOf(b.id) * 50
+      const chosen = selected() !== b.id ? 0 : isPoint(b.id) ? viewKm(b.id) * 2.5 : radiusOf(b.id) * 50
       const reach = Math.max(chosen, system.hill(b.id, t))
       if (reach < best.reach && length(sub(eye, system.position(b.id, t))) < reach) best = { id: b.id, reach }
     }
@@ -213,8 +225,8 @@ async function start() {
   /** The first globe on a line of sight. Close to the ground it can fill the view while its center lies behind the eye. */
   function globeOn(ray: Vec3, eye: Vec3) {
     let first: { id: BodyId; km: number } | null = null
-    for (const { id } of BODIES) {
-      if (isProbe(id)) continue
+    for (const { id } of cast) {
+      if (isPoint(id) || !system.exists(id, t)) continue
       const v = sub(system.position(id, t), eye)
       const km = dot(v, ray)
       if (km > 0 && km < (first?.km ?? Infinity) && length(sub(v, scale(ray, km))) < radiusOf(id)) first = { id, km }
@@ -312,10 +324,10 @@ async function start() {
     if (!camera.flying) return
     let eye = eyeInSpace()
     if (length(eye) > MAX_HEIGHT) eye = scale(unit(eye), MAX_HEIGHT)
-    for (const b of BODIES) {
+    for (const b of cast) {
       if (!system.exists(b.id, t)) continue
       const p = system.position(b.id, t)
-      const closest = isProbe(b.id) ? 100 : radiusOf(b.id) * 1.05
+      const closest = isPoint(b.id) ? 100 : radiusOf(b.id) * 1.05
       if (length(sub(eye, p)) < closest) eye = add(p, scale(unit(sub(eye, p)), closest))
     }
     camera.setEye(sub(eye, targetPosition()))
@@ -327,7 +339,7 @@ async function start() {
   const RIDE_SPEEDS = [1, 10, 60, 600]
 
   function startRide(to: BodyId, t0 = t) {
-    if (!system.exists(to, t0)) return refuse(`There is no data for ${called(to)} on this date.`)
+    if (!system.exists(to, t0)) return refuse(noDataFor(to, t0))
     const aim = system.aimLight(to, t0, radiusOf(to))
     if (!aim) return refuse(`The data for ${called(to)} ends before this light would arrive.`)
     sound.play('ride')
@@ -408,7 +420,7 @@ async function start() {
       if (met > before) sound.play('reach', [0, 3, 5, 7, 10][met % 5])
       return
     }
-    say(`After ${formatDuration(flash.arrivals[met - 1].seconds)}, this light has met every object with a name here${flash.partial ? ', as far as the data goes' : ''}.`)
+    say(`After ${formatDuration(flash.arrivals[met - 1].seconds)}, this light has met every object with a marker here${flash.partial ? ', as far as the data goes' : ''}.`)
     sound.play('arrive')
     endFlash()
   }
@@ -567,7 +579,7 @@ async function start() {
       facts(id, t, system).forEach((f, i) => rows[i] && set(rows[i].value, f.value))
       go?.update()
     }
-    const night = settings.night && b.look !== 'star' && b.look !== 'probe'
+    const night = settings.night && b.look !== 'star' && !isPoint(id)
     const note = node('p', 'note', ...noteOf(id).flatMap((n) => [n.text, refs.cite(n.source), ' ']), night ? `The night side${b.rings ? ', all shadows and the unlit side of the rings are' : ' is'} brightened to show the whole ${b.rings ? 'planet' : 'globe'}.` : '')
     const sendButton = button('Send out a flash of light', () => startFlash(id), 'plain')
     sendButton.insertAdjacentHTML('afterbegin', icon('flash'))
@@ -576,7 +588,7 @@ async function start() {
     return [
       name, node('p', 'kind', b.kind),
       ...(go ? [go.el] : []), sendButton,
-      node('dl', '', ...rows.map((r) => r.el)), note, refs.list(link(b.wikipedia, `${b.name} on Wikipedia`)),
+      node('dl', '', ...rows.map((r) => r.el)), note, refs.list(link(b.wikipedia, `${b.article?.replace(/_\(.*/, '').replace(/_/g, ' ') ?? b.name} on Wikipedia`)),
     ]
   }
 
@@ -897,6 +909,7 @@ async function start() {
     return best
   }
 
+  const dotAt = (x: number, y: number, reach: number) => smallMoons.nearest(...pointAt(x, y), reach / (innerHeight / 2))
   const pointAt = (x: number, y: number) => [(x - center.x) / (innerHeight / 2), (center.y - y) / (innerHeight / 2)] as const
   const LOOK = 0.8 // radians for a drag over half the screen height, in place
   const TURN = Math.PI / 2 // and around something
@@ -946,11 +959,11 @@ async function start() {
       camera.zoom(factor, { x: px, y: py, body: id !== undefined })
     },
     tap(x, y) {
-      const id = nearest(x, y, 14)
+      const id = nearest(x, y, 14) ?? dotAt(x, y, 14)
       if (id) select(id)
     },
     hover(x, y) {
-      const id = x === null ? undefined : nearest(x, y, 12)
+      const id = x === null ? undefined : nearest(x, y, 12) ?? dotAt(x, y, 8)
       labels.hovered = id ?? null
       canvas.classList.toggle('over', id !== undefined)
     },
@@ -966,6 +979,8 @@ async function start() {
   addEventListener('resize', resize)
   resize()
 
+  /** Moons get their markers when their orbit is this wide on the screen, px. */
+  const APART = 8
   /** At high speed some bodies circle faster than the eye can follow. Then only their lines stay. */
   const blurred = (id: BodyId) => Math.abs(rate()) / DAY / (physical(id)?.orbitDays ?? Infinity) > (info(id).parent ? 0.45 : 3)
 
@@ -997,7 +1012,8 @@ async function start() {
 
     // Real time stays true through a pause in the background. Faster time would jump, so it waits.
     const speed = ride ? (paused ? 0 : ride.speed) : rate()
-    t += ((Math.abs(speed) === 1 ? passed : dt) * speed) / DAY
+    const step = ((Math.abs(speed) === 1 ? passed : dt) * speed) / DAY
+    t += step
     if (t < RANGE.start || t > RANGE.end) {
       t = Math.max(RANGE.start, Math.min(RANGE.end, t))
       if (!paused) say(t === RANGE.start ? 'The simulation starts in 1950.' : 'The simulation ends in 2100.')
@@ -1013,11 +1029,15 @@ async function start() {
     if (gone) {
       const { start, end } = system.curve(gone).meta
       const early = t < start
+      const [asked, edge] = [t, early ? start : end]
+      const ran = Math.abs(t - edge) <= Math.abs(step)
       if (gone === target) {
-        t = early ? start : end
+        // The camera leaves from the last place there is. Time that ran out stays there, but a jump goes on to its date.
+        t = edge
         overview()
+        if (!ran) t = asked
       } else open(null, false)
-      say(early ? `Before ${launchOf(gone)}, ${info(gone).name} was still on the ground.` : `JPL’s data for ${info(gone).name} ends here.`)
+      say(early && isProbe(gone) ? `Before ${launchOf(gone)}, ${info(gone).name} was still on the ground.` : ran ? `JPL’s data for ${called(gone)} ${early ? 'starts' : 'ends'} here.` : noDataFor(gone, t))
     }
 
     steer(dt)
@@ -1049,7 +1069,11 @@ async function start() {
       const y = center.y - (v[1] * pxPerKm) / w
       return x + r > 0 && x - r < innerWidth && y + r > 0 && y - r < innerHeight
     }
-    const seen = BODIES.filter((b) => system.exists(b.id, t)).map((b) => {
+    const chosen = (id: BodyId) => id === selected() || id === target || id === labels.hovered
+    cast = BODIES.filter((b) => (chosen(b.id) || (!b.dot && (b.parent === undefined || orbitPx(b) > APART))) && system.exists(b.id, t))
+    const casted = new Set(cast.map((b) => b.id))
+    for (const [id, globe] of scene.globes) if (!casted.has(id)) globe.show(0)
+    const seen = cast.map((b) => {
       const p = system.position(b.id, t)
       const v = toView(p, focus, basis)
       const w = 1 + v[2] * camera.k
@@ -1058,7 +1082,7 @@ async function start() {
         // Behind the eye nothing is drawn, except what is close enough to reach around it.
         globe.show(!inView(v, globe.reachKm) ? 0 : w > 0 ? pxPerKm / w : length(sub(p, eye)) < radiusOf(b.id) * 20 ? Infinity : 0)
         if (globe.mesh.visible) scene.maps.need(b.id, w > 0 ? screenPx((radiusOf(b.id) * pxPerKm) / w) : Infinity)
-        if (globe.mesh.visible) globe.place(v, bodyAxes(b.id, t), b.id === 'sun' ? [0, 0, 1] : scale(p, -1 / length(p)), basis)
+        if (globe.mesh.visible) globe.place(v, axesOf(b.id, t, system), b.id === 'sun' ? [0, 0, 1] : scale(p, -1 / length(p)), basis)
       }
       const radius = w > 0 ? (radiusOf(b.id) * pxPerKm) / w : 0
       // Asteroids wait until the camera is among them: seen from far out, their names would hide the planets.
@@ -1068,7 +1092,7 @@ async function start() {
     })
     // A marker behind a globe is hidden, like the object itself. Measured on the line of sight and not on the
     // screen, because close to the ground the center of the globe can lie beside or behind the eye.
-    const big = BODIES.filter(({ id }) => !isProbe(id) && !blurred(id) && radiusOf(id) * pxPerKm > 6 * k * length(sub(system.position(id, t), eye)))
+    const big = cast.filter(({ id }) => !isPoint(id) && !blurred(id) && radiusOf(id) * pxPerKm > 6 * k * length(sub(system.position(id, t), eye)))
       .map(({ id }) => ({ id, p: system.position(id, t), r: radiusOf(id) }))
     const hidden = (id: BodyId) => {
       const p = system.position(id, t)
@@ -1095,24 +1119,18 @@ async function start() {
 
     // paths: colored behind the body, and all of it for what is chosen
     const fade = calm() ? 1 : 1 - Math.exp(-dt * 10)
-    BODIES.forEach(({ id, kind, parent }, i) => {
+    for (const line of lines.values()) line.drawn.mesh.visible = false
+    cast.forEach(({ id, kind, parent }, i) => {
       if (id === 'sun') return
-      const chosen = id === selected() || id === target || id === labels.hovered
+      const whole = chosen(id)
       // Even the longest orbit stays within twice its middle distance.
       const near = () => inView(toView(system.position(parent ?? 'sun', t), focus, basis), 2 * orbitKm(id))
-      const shown = settings.orbits && (isProbe(id) || (orbitPx({ id, parent }) > 24 && (chosen || kind !== 'Asteroid') && near()))
-      if (!shown) {
-        const line = lines.get(id)
-        if (line) {
-          line.drawn.mesh.visible = false
-          line.full = 0
-        }
-        return
-      }
+      const shown = settings.orbits && (isProbe(id) || (orbitPx({ id, parent }) > 24 && (whole || kind !== 'Asteroid') && near()))
+      if (!shown) return
       const line = lineOf(id)
       const { path, drawn } = line
-      line.full += (Number(chosen) - line.full) * fade
-      if (Math.abs(chosen ? 1 - line.full : line.full) < 0.01) line.full = Number(chosen)
+      line.full += (Number(whole) - line.full) * fade
+      if (Math.abs(whole ? 1 - line.full : line.full) < 0.01) line.full = Number(whole)
       drawn.mesh.visible = true
       const rest = kind === 'Dwarf planet' ? 0.45 : 0.8
       const strength = rest + (1 - rest) * line.full
@@ -1124,9 +1142,12 @@ async function start() {
         drawn.set(path.at(when, center, focus, camera.height), strength, line.full, true, f)
       } else drawn.set(path.at(t, center, focus, camera.height), strength, line.full, false, f)
     })
+    for (const line of lines.values()) if (!line.drawn.mesh.visible) line.full = 0
 
     // Behind the open menu no time passes, but its switches show at once.
     belts.draw(t, settings.belts, group(), camera.height, Math.max(1, Math.abs(1 + toView([0, 0, 0], focus, basis)[2] * camera.k)) / pxPerKm, menu.open ? 1 : fade, f)
+
+    smallMoons.draw(t, settings.belts, rate() / DAY, (planet, km) => (km * pxPerKm) / (k * length(sub(system.position(planet, t), eye))), menu.open ? 1 : fade, f)
 
     front.mesh.visible = flash !== null
     if (flash) front.set(circle(flash.center, radiusAt(flash, t), focus, camera.height), 1, 0, false, f)
@@ -1166,15 +1187,18 @@ async function start() {
       } else if (camera.mode === 'free') {
         // In perspective one scale bar would be wrong for everything but one distance.
         if (camera.perspective) {
-          const near = nearestSurface(eyeInSpace())
-          set(scaleMain, `${formatKm(near.km)} to ${called(near.id)}`)
-          set(scaleMore, `Light needs ${lightTime(near.km)}`)
+          // Whatever has its card open counts, else what is nearest.
+          const goal = selected()
+          const { id, km } = goal ? toSurface(goal, eyeInSpace()) : nearestSurface(eyeInSpace())
+          set(scaleMain, `${formatKm(km)} to ${called(id)}`)
+          set(scaleMore, `Light needs ${lightTime(km)}`)
         }
       } else {
         const kmPerPx = camera.height / innerHeight
         const room = Math.min(220, innerWidth * 0.4) * kmPerPx
         const power = 10 ** Math.floor(Math.log10(room))
-        const nice = [5, 2, 1].map((m) => m * power).find((x) => x <= room)!
+        // Just below a power of ten, the logarithm already rounds up to it.
+        const nice = [5, 2, 1, 0.5].map((m) => m * power).find((x) => x <= room)!
         barEl.style.width = `${nice / kmPerPx}px`
         set(scaleMain, `${formatKm(nice)}, light needs ${lightTime(nice)}`)
         set(scaleMore, `1 pixel is ${formatKm(kmPerPx)}`)

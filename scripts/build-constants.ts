@@ -8,6 +8,10 @@ import type { Physical } from '../src/system.ts'
 import { colorOf } from './color.ts'
 import { COLORS } from './colors.ts'
 import { sheet } from './horizons.ts'
+import { MOONS } from './moons.ts'
+import { outerMoons } from './outer-moons.ts'
+import { satellites } from './satellites.ts'
+import { TRACKS } from './tracks.ts'
 
 const NAIF = 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels'
 const get = async (url: string) => {
@@ -44,13 +48,10 @@ function numbers(key: string, optional = false): number[] {
   return (m[1] ?? m[2]).trim().split(/[\s,]+/).map((s) => Number(s.replace(/D/i, 'E')))
 }
 
-/** NAIF number of a body, and the planetary system whose precession angles its rotation uses. */
+/** NAIF number of a body, and the planetary system whose precession angles its rotation uses. Those of moons are the same as in Horizons. */
 const NAIF_ID: Partial<Record<BodyId, number>> = {
-  sun: 10, mercury: 199, venus: 299, earth: 399, moon: 301, mars: 499, phobos: 401, deimos: 402,
-  jupiter: 599, io: 501, europa: 502, ganymede: 503, callisto: 504,
-  saturn: 699, mimas: 601, enceladus: 602, tethys: 603, dione: 604, rhea: 605, titan: 606, hyperion: 607, iapetus: 608, phoebe: 609,
-  uranus: 799, ariel: 701, umbriel: 702, titania: 703, oberon: 704, miranda: 705,
-  neptune: 899, triton: 801, nereid: 802, proteus: 808, pluto: 999, charon: 901,
+  ...Object.fromEntries([...MOONS, ...TRACKS, ...await outerMoons()].map(({ id, target }) => [id, Number(target)]).filter(([, n]) => Number(n) > 400 && !(Number(n) < 1000 && Number(n) % 100 === 99))),
+  sun: 10, mercury: 199, venus: 299, earth: 399, moon: 301, mars: 499, jupiter: 599, saturn: 699, uranus: 799, neptune: 899, pluto: 999,
   ceres: 2000001, pallas: 2000002, juno: 2000003, vesta: 2000004, hygiea: 2000010, psyche: 2000016,
   ida: 2431010, eros: 2000433, itokawa: 2025143,
 }
@@ -65,6 +66,15 @@ const G = 6.6743e-20 // km^3 kg^-1 s^-2, CODATA 2022
 /** Three semi-axes from three full lengths, for bodies whose orientation is known. */
 const half = (...lengths: number[]) => lengths.map((x) => x / 2)
 const ball = (radius: number) => [radius, radius, radius]
+/** The same for bodies whose orientation is unknown: a ball of the same volume, with the lengths beside it. */
+const lump = (...lengths: number[]) => ({ radii: ball(Number((Math.cbrt(lengths[0] * lengths[1] * lengths[2]) / 2).toPrecision(4))), lengths })
+const LOCKED = 'like its orbit'
+/** They turn chaotically, so what New Horizons saw holds for its visit. */
+const IN_2015 = 'One rotation, in 2015'
+/** Nobody has seen these turn. The general file says that they are taken to face their planet, as all moons this close do. */
+const ASSUMED = { spinLabel: 'One rotation, assumed' }
+/** Degrees that a rotation model may turn away from the planet in a century, beyond the slow swings it holds itself. With more, only its axis is used. */
+const DRIFT = 10
 
 /**
  * Newer measurements than the JPL tables have, read from the Wikipedia article of each body, which
@@ -80,8 +90,19 @@ const ball = (radius: number) => [radius, radius, radius]
  * Fuentes-Munoz 2025 (Juno, Hygiea), Shepard 2021 (Psyche), Belton 1996 (Ida), Fujiwara 2006 and
  * Mueller 2011 (Itokawa, one of four values from 0.23 to 0.53), Watanabe 2019 (Ryugu), Cheng 2023
  * and Naidu 2020 (Didymos).
+ *
+ * Small moons: Thomas 1998, Simonelli 2000 and Anderson 2005 (inside Io's orbit), Grav 2015 (outside those of
+ * Callisto and Phoebe: from their warmth), Thomas & Helfenstein 2020, Lainey 2023 and Verbiscer 2007 and 2018 (near
+ * the rings of Saturn), Denk & Mottola 2019 (Albiorix, Siarnaq), Karkoschka 2001, Showalter & Lissauer 2006 and
+ * French 2024 (near Uranus), Lellouch 2013 and Farkas-Takacs 2017 (Sycorax, Caliban), Karkoschka 2003 and Brozovic
+ * 2020 (near Neptune), Weaver 2016 and Porter 2023 (around Pluto).
+ *
+ * A mass counts only if somebody measured how the body pulls on others. Left out are those whose uncertainty is larger
+ * than the value (Adrastea, Despina, Larissa), those calculated from an assumed density (Metis, Thebe, and between
+ * Bianca and Puck all but Cressida) or from the idea that the shape follows gravity (Methone, Pallene, Aegaeon), and
+ * those that a newer study could not confirm (Styx, Kerberos).
  */
-const ARTICLE: Partial<Record<BodyId, Partial<Physical>>> = {
+const ARTICLE: Partial<Record<BodyId, Partial<Omit<Physical, 'spinDays'>> & { spinDays?: number | typeof LOCKED }>> = {
   mercury: { albedo: 0.142 },
   venus: { albedo: 0.689 },
   mars: { albedo: 0.17 },
@@ -115,6 +136,58 @@ const ARTICLE: Partial<Record<BodyId, Partial<Physical>>> = {
   proteus: { kg: null, albedo: 0.096 },
   nereid: { spinDays: 11.594 / 24, albedos: [0.25, 0.27], albedosBy: 'study' },
   charon: { kg: 1.5897e21, albedo: 0.38 },
+  metis: { radii: half(60, 40, 34), kg: null, albedo: 0.061 },
+  adrastea: { ...ASSUMED, radii: half(20, 16, 14), kg: null, albedo: 0.1 },
+  amalthea: { radii: half(252, 146, 126), kg: 2.08e18, albedo: 0.09 },
+  thebe: { radii: half(116, 98, 84), kg: null, albedo: 0.047 },
+  himalia: { radii: ball(69.8), spinDays: 7.7819 / 24, albedo: 0.057 },
+  elara: { radii: ball(39.95), spinDays: 9.596 / 24, albedo: 0.046 },
+  pasiphae: { radii: ball(28.9), albedo: 0.044 },
+  sinope: { radii: ball(17.5), albedo: 0.042 },
+  lysithea: { radii: ball(21.1), spinDays: 12.78 / 24, albedo: 0.036 },
+  carme: { radii: ball(23.35), albedo: 0.035 },
+  ananke: { radii: ball(14.55), albedo: 0.038 },
+  leda: { radii: ball(10.75), albedo: 0.034 },
+  callirrhoe: { radii: ball(4.8), albedo: 0.052 },
+  kalyke: { radii: ball(3.45), albedo: 0.029 },
+  praxidike: { radii: ball(3.5), albedo: 0.029 },
+  janus: { radii: half(203.4, 185.8, 149), kg: 1.89388e18, albedo: 0.71 },
+  epimetheus: { radii: half(129.6, 116.2, 107), kg: 5.25607e17, albedo: 0.73 },
+  helene: { radii: half(45.2, 39.2, 26.6), kg: 7.1e15, albedo: 1.67 },
+  telesto: { radii: half(33.2, 23.4, 19.2), albedo: 0.97 },
+  calypso: { radii: half(29.4, 18.6, 12.8), albedo: 1.34 },
+  atlas: { radii: half(40.8, 35.4, 18.6), kg: 5.49e15, albedo: 0.82 },
+  prometheus: { radii: half(137, 81, 56.2), kg: 1.5972e17, albedo: 1.05 },
+  pandora: { radii: half(103, 79, 63), kg: 1.357e17, albedo: 0.99 },
+  pan: { radii: half(34.6, 28.2, 21), kg: 4.3e15, albedo: 0.86 },
+  daphnis: { ...lump(9.8, 8.4, 5.6), kg: 6.8e13, spinDays: LOCKED, albedo: 0.91 },
+  methone: { ...lump(3.88, 2.58, 2.42), kg: null, spinDays: LOCKED, albedo: 0.57 },
+  pallene: { ...lump(5.76, 4.16, 3.68), kg: null, spinDays: LOCKED, albedo: 0.47 },
+  polydeuces: { ...lump(3.5, 3.1, 2.62), albedo: 1.24 },
+  aegaeon: { ...lump(1.4, 0.5, 0.4), kg: null, spinDays: LOCKED, albedoBelow: 0.15 },
+  albiorix: { radii: ball(14.3), spinDays: 13.33 / 24, albedo: 0.062 },
+  siarnaq: { radii: ball(19.65), spinDays: 10.18785 / 24, albedo: 0.05 },
+  cordelia: { ...ASSUMED, radii: half(50, 36, 36), kg: 6.08e16, albedo: 0.056 },
+  ophelia: { ...ASSUMED, radii: half(54, 38, 38), kg: 3.57e16, albedo: 0.062 },
+  bianca: { ...ASSUMED, radii: half(64, 46, 46), kg: null, albedo: 0.065 },
+  cressida: { ...ASSUMED, radii: half(92, 74, 74), kg: 1.839e17, albedo: 0.069 },
+  desdemona: { ...ASSUMED, radii: half(90, 54, 54), kg: null, albedo: 0.084 },
+  juliet: { ...ASSUMED, radii: half(150, 74, 74), kg: null, albedo: 0.075 },
+  portia: { ...ASSUMED, radii: half(156, 126, 126), kg: null, albedo: 0.069 },
+  rosalind: { ...ASSUMED, radii: ball(36), kg: null, albedo: 0.072 },
+  belinda: { ...ASSUMED, radii: half(128, 64, 64), kg: null, albedo: 0.067 },
+  puck: { ...ASSUMED, radii: ball(81), kg: null, albedos: [0.099, 0.108], albedosBy: 'side' },
+  sycorax: { radii: ball(78.5), spinDays: 6.9162 / 24, albedo: 0.065 },
+  caliban: { radii: ball(21), spinDays: 9.948 / 24, albedo: 0.22 },
+  naiad: { ...ASSUMED, radii: half(96, 60, 52), kg: 1.2e17, albedo: 0.072 },
+  thalassa: { ...ASSUMED, radii: half(108, 100, 52), kg: 3.54e17, albedo: 0.091 },
+  despina: { ...ASSUMED, radii: half(180, 148, 128), kg: null, albedo: 0.09 },
+  galatea: { ...ASSUMED, radii: half(204, 184, 144), kg: 2.12e18, albedo: 0.079 },
+  larissa: { ...ASSUMED, radii: half(216, 204, 168), kg: null, albedo: 0.091 },
+  styx: { ...lump(16, 9, 8), kg: null, spinDays: 3.24, spinLabel: IN_2015, albedo: 0.65 },
+  nix: { ...lump(49.8, 33.2, 31.1), kg: 2.6e16, spinDays: 1.829, spinLabel: IN_2015, albedo: 0.56 },
+  kerberos: { ...lump(19, 10, 9), kg: null, spinDays: 5.31, spinLabel: IN_2015, albedo: 0.56 },
+  hydra: { ...lump(50.9, 36.1, 30.9), kg: 3.01e16, spinDays: 0.4295, spinLabel: IN_2015, albedo: 0.83 },
   vesta: { radii: half(569.24, 554.48, 452.46), albedo: 0.38 },
   juno: { radii: ball(127), lengths: [288, 250, 225], kg: 2.719e19, spinDays: 7.209531 / 24, albedo: 0.202 },
   hygiea: { radii: ball(216.5), lengths: [450, 430, 424], kg: 8.237e19, spinDays: 13.82559 / 24, albedo: 0.063 },
@@ -146,10 +219,13 @@ async function small(id: BodyId) {
 }
 
 const curves = new Map((manifest as unknown as EphemerisManifest).curves.map((c) => [c.id, c]))
+const moons = new Map((await satellites()).map((m) => [Number(m.target), m]))
+/** The general table has a radius for it, but newer estimates from its brightness reach from half of that to five times as much. */
+const UNSURE = new Set<BodyId>(['anthe'])
 
 async function physical(id: BodyId, parent?: BodyId): Promise<Physical> {
   const naif = NAIF_ID[id]
-  const out: Physical = { radii: [], from: {} }
+  const out: Physical & { radii: number[] } = { radii: [], from: {} }
   const put = (part: keyof Physical['from'], source: SourceId, values: Partial<Physical>) => {
     if (Object.values(values).some((v) => v === undefined || [v].flat().some((x) => typeof x === 'number' && !(Math.abs(x) > 0)))) return
     Object.assign(out, values)
@@ -174,7 +250,7 @@ async function physical(id: BodyId, parent?: BodyId): Promise<Physical> {
     if (!out.albedo) put('albedo', 'planets', { albedo: row[7] })
   }
   if (naif) {
-    const [radii, mass, pm] = [numbers(`BODY${naif}_RADII`, true), numbers(`BODY${naif}_GM`, true)[0], numbers(`BODY${naif}_PM`, true)]
+    const [radii, mass, pm] = [UNSURE.has(id) ? [] : numbers(`BODY${naif}_RADII`, true), numbers(`BODY${naif}_GM`, true)[0], numbers(`BODY${naif}_PM`, true)]
     if (mass) put('mass', naif === 2000433 ? 'pck' : 'gm', { gm: mass })
     if (pm.length) {
       put('spin', dawn.includes(`BODY${naif}_PM`) ? 'dawn' : 'pck', { spinDays: 360 / pm[1] })
@@ -201,11 +277,19 @@ async function physical(id: BodyId, parent?: BodyId): Promise<Physical> {
   }
   if (parent) {
     const curve = curves.get(id)!
+    const { days, year, by } = moons.get(naif!)!
     if (curve.kind === 'waves') put('orbit', 'horizons', { orbitDays: (2 * Math.PI) / curve.rate })
-    else if (id !== 'moon') put('orbit', 'satellites', { orbitDays: { phoebe: 550.30391, nereid: 360.133039 }[id as string] })
-    else put('orbit', 'satellites', { orbitDays: 27.322 })
-    const text = await sheet(String(naif))
-    put('albedo', 'horizons', { albedo: Number(text.match(/Geometric Albedo\s*=\s*([\d.]+)/i)?.[1]) })
+    else put('orbit', 'satellites', { orbitDays: days })
+    if (curve.kind === 'fall') out.falls = true
+    if (year) out.found = { year, by }
+    const [spin, orbit] = [Math.abs(out.spinDays ?? 0), out.orbitDays!]
+    if (out.model && curve.kind === 'waves' && Math.abs(spin / orbit - 1) < 1e-3 && 360 * 36525 * Math.abs(1 / spin - 1 / orbit) > DRIFT + Math.max(0, ...out.model.nutPm.map(Math.abs))) {
+      out.faces = true
+      out.spinDays = Math.sign(out.spinDays!) * orbit
+    }
+    const known = ARTICLE[id]?.albedo ?? ARTICLE[id]?.albedos ?? ARTICLE[id]?.albedoBelow
+    // JPL's sheets hold brightnesses of moons without a measured size, too, but those are only assumed.
+    if (!known && out.radii.length) put('albedo', 'horizons', { albedo: Number((await sheet(String(naif))).match(/Geometric Albedo\s*=\s*([\d.]+)/i)?.[1]) })
   }
   const a = ARTICLE[id]
   if (a) {
@@ -217,14 +301,17 @@ async function physical(id: BodyId, parent?: BodyId): Promise<Physical> {
     if (a.kg !== undefined) put('mass', 'wikipedia', { kg: a.kg })
     if (a.kg && !parent) out.gm = a.kg * G
     if (a.massLabel) out.massLabel = a.massLabel
-    put('spin', 'wikipedia', { spinDays: a.spinDays })
+    if (a.spinLabel) out.spinLabel = a.spinLabel
+    put('spin', 'wikipedia', { spinDays: a.spinDays === LOCKED ? out.orbitDays : a.spinDays })
     put('albedo', 'wikipedia', { albedo: a.albedo })
+    if (a.albedoBelow) put('albedo', 'wikipedia', { albedo: a.albedoBelow / 2, albedoBelow: a.albedoBelow })
     if (a.albedos) put('albedo', 'wikipedia', { albedo: Number(((a.albedos[0] + a.albedos[1]) / 2).toFixed(3)), albedos: a.albedos, albedosBy: a.albedosBy })
   }
   if (s) out.sbdb = SBDB[id]
   // It turns about two axes at once. This is the period of its light, see the note in the database.
   if (id === 'apophis') out.spinLabel = 'Its brightness repeats every'
-  return out
+  const { radii, ...rest } = out
+  return radii.length ? out : rest
 }
 
 const bodies: Record<string, Physical> = {}
@@ -252,6 +339,10 @@ for (const [id, { source, points }] of Object.entries(COLORS)) {
 
 await writeFile('src/data/constants.json', JSON.stringify({ bodies, leapSeconds }, null, 1) + '\n')
 for (const [id, b] of Object.entries(bodies)) {
+  if (!b.radii) {
+    console.log(id.padEnd(18), `orbit ${b.orbitDays?.toPrecision(7)}`.padEnd(18), b.found?.year, b.found?.by)
+    continue
+  }
   console.log(id.padEnd(10), b.radii.map((x) => Number(x.toPrecision(6))).join(' × ').padEnd(28), (b.lengths ? `real ${b.lengths.join(' × ')}` : '').padEnd(26),
     `kg ${(b.kg ?? (b.gm ?? 0) / G).toPrecision(5)}`.padEnd(15), `spin ${b.spinDays?.toPrecision(6)}`.padEnd(15), `orbit ${b.orbitDays?.toPrecision(7)}`.padEnd(18), `albedo ${b.albedo}`.padEnd(14), String(b.color).padEnd(22), b.model ? 'model' : '-----', Object.values(b.from).join(' '))
 }

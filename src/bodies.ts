@@ -1,5 +1,6 @@
 /** What exists here, and how it belongs together. Numbers are in data/constants.json, positions in data/ephemeris.bin. */
 
+import list from './data/moons.json' with { type: 'json' } // also read by the build scripts
 import { RINGS } from './rings.ts'
 
 export type Look = 'star' | 'planet' | 'moon' | 'probe'
@@ -23,6 +24,8 @@ interface Entry {
   rings?: { inner: number; outer: number }
   /** Title of the English Wikipedia article, if it is not the name. */
   article?: string
+  /** One of hundreds of moons of unknown size: a dot, with a marker only while it is chosen or pointed at. */
+  dot?: boolean
 }
 
 const TABLE = {
@@ -47,6 +50,22 @@ const TABLE = {
   europa: moon('Europa', 'Jupiter', 3, { article: 'Europa_(moon)' }),
   ganymede: moon('Ganymede', 'Jupiter', 3.1, { article: 'Ganymede_(moon)' }),
   callisto: moon('Callisto', 'Jupiter', 3, { article: 'Callisto_(moon)' }),
+  metis: moon('Metis', 'Jupiter', 1, { article: 'Metis_(moon)' }),
+  adrastea: moon('Adrastea', 'Jupiter', 1, { article: 'Adrastea_(moon)' }),
+  amalthea: moon('Amalthea', 'Jupiter', 1.6, { article: 'Amalthea_(moon)' }),
+  thebe: moon('Thebe', 'Jupiter', 1.2, { article: 'Thebe_(moon)' }),
+  themisto: moon('Themisto', 'Jupiter', 1, { article: 'Themisto_(moon)' }),
+  himalia: moon('Himalia', 'Jupiter', 1.5, { article: 'Himalia_(moon)' }),
+  leda: moon('Leda', 'Jupiter', 1.1, { article: 'Leda_(moon)' }),
+  lysithea: moon('Lysithea', 'Jupiter', 1.1, { article: 'Lysithea_(moon)' }),
+  elara: moon('Elara', 'Jupiter', 1.3, { article: 'Elara_(moon)' }),
+  ananke: moon('Ananke', 'Jupiter', 1.1, { article: 'Ananke_(moon)' }),
+  carme: moon('Carme', 'Jupiter', 1.1, { article: 'Carme_(moon)' }),
+  pasiphae: moon('Pasiphae', 'Jupiter', 1.2, { article: 'Pasiphae_(moon)' }),
+  sinope: moon('Sinope', 'Jupiter', 1.1, { article: 'Sinope_(moon)' }),
+  callirrhoe: moon('Callirrhoe', 'Jupiter', 1, { article: 'Callirrhoe_(moon)' }),
+  kalyke: moon('Kalyke', 'Jupiter', 1),
+  praxidike: moon('Praxidike', 'Jupiter', 1, { article: 'Praxidike_(moon)' }),
   mimas: moon('Mimas', 'Saturn', 2),
   enceladus: moon('Enceladus', 'Saturn', 2.5),
   tethys: moon('Tethys', 'Saturn', 2, { article: 'Tethys_(moon)' }),
@@ -56,15 +75,59 @@ const TABLE = {
   hyperion: moon('Hyperion', 'Saturn', 1.8, { article: 'Hyperion_(moon)' }),
   iapetus: moon('Iapetus', 'Saturn', 2.2, { article: 'Iapetus_(moon)' }),
   phoebe: moon('Phoebe', 'Saturn', 1.8, { article: 'Phoebe_(moon)' }),
+  s2009s2: moon('S/2009 S 2', 'Saturn', 1, { article: 'Moons_of_Saturn' }),
+  pan: moon('Pan', 'Saturn', 1.4, { article: 'Pan_(moon)' }),
+  daphnis: moon('Daphnis', 'Saturn', 1.3, { article: 'Daphnis_(moon)' }),
+  atlas: moon('Atlas', 'Saturn', 1.2, { article: 'Atlas_(moon)' }),
+  prometheus: moon('Prometheus', 'Saturn', 1.3, { article: 'Prometheus_(moon)' }),
+  pandora: moon('Pandora', 'Saturn', 1.3, { article: 'Pandora_(moon)' }),
+  epimetheus: moon('Epimetheus', 'Saturn', 1.4, { article: 'Epimetheus_(moon)' }),
+  janus: moon('Janus', 'Saturn', 1.5, { article: 'Janus_(moon)' }),
+  aegaeon: moon('Aegaeon', 'Saturn', 1, { article: 'Aegaeon_(moon)' }),
+  methone: moon('Methone', 'Saturn', 1, { article: 'Methone_(moon)' }),
+  anthe: moon('Anthe', 'Saturn', 1, { article: 'Anthe_(moon)' }),
+  pallene: moon('Pallene', 'Saturn', 1, { article: 'Pallene_(moon)' }),
+  telesto: moon('Telesto', 'Saturn', 1.1, { article: 'Telesto_(moon)' }),
+  calypso: moon('Calypso', 'Saturn', 1.1, { article: 'Calypso_(moon)' }),
+  helene: moon('Helene', 'Saturn', 1.2, { article: 'Helene_(moon)' }),
+  polydeuces: moon('Polydeuces', 'Saturn', 1, { article: 'Polydeuces_(moon)' }),
+  albiorix: moon('Albiorix', 'Saturn', 1.1, { article: 'Albiorix_(moon)' }),
+  siarnaq: moon('Siarnaq', 'Saturn', 1.1),
   miranda: moon('Miranda', 'Uranus', 2.2, { article: 'Miranda_(moon)' }),
   ariel: moon('Ariel', 'Uranus', 2, { article: 'Ariel_(moon)' }),
   umbriel: moon('Umbriel', 'Uranus', 2),
   titania: moon('Titania', 'Uranus', 2.1, { article: 'Titania_(moon)' }),
   oberon: moon('Oberon', 'Uranus', 2, { article: 'Oberon_(moon)' }),
+  s2025u1: moon('S/2025 U 1', 'Uranus', 1, { article: 'Moons_of_Uranus' }),
+  cordelia: moon('Cordelia', 'Uranus', 1, { article: 'Cordelia_(moon)' }),
+  ophelia: moon('Ophelia', 'Uranus', 1, { article: 'Ophelia_(moon)' }),
+  bianca: moon('Bianca', 'Uranus', 1, { article: 'Bianca_(moon)' }),
+  cressida: moon('Cressida', 'Uranus', 1.1, { article: 'Cressida_(moon)' }),
+  desdemona: moon('Desdemona', 'Uranus', 1, { article: 'Desdemona_(moon)' }),
+  juliet: moon('Juliet', 'Uranus', 1.2, { article: 'Juliet_(moon)' }),
+  portia: moon('Portia', 'Uranus', 1.3, { article: 'Portia_(moon)' }),
+  rosalind: moon('Rosalind', 'Uranus', 1, { article: 'Rosalind_(moon)' }),
+  cupid: moon('Cupid', 'Uranus', 1, { article: 'Cupid_(moon)' }),
+  belinda: moon('Belinda', 'Uranus', 1.1, { article: 'Belinda_(moon)' }),
+  perdita: moon('Perdita', 'Uranus', 1, { article: 'Perdita_(moon)' }),
+  puck: moon('Puck', 'Uranus', 1.6, { article: 'Puck_(moon)' }),
+  mab: moon('Mab', 'Uranus', 1, { article: 'Mab_(moon)' }),
+  caliban: moon('Caliban', 'Uranus', 1.2, { article: 'Caliban_(moon)' }),
+  sycorax: moon('Sycorax', 'Uranus', 1.4, { article: 'Sycorax_(moon)' }),
   triton: moon('Triton', 'Neptune', 3, { article: 'Triton_(moon)' }),
   proteus: moon('Proteus', 'Neptune', 1.9, { article: 'Proteus_(moon)' }),
   nereid: moon('Nereid', 'Neptune', 1.8, { article: 'Nereid_(moon)' }),
+  naiad: moon('Naiad', 'Neptune', 1, { article: 'Naiad_(moon)' }),
+  thalassa: moon('Thalassa', 'Neptune', 1, { article: 'Thalassa_(moon)' }),
+  despina: moon('Despina', 'Neptune', 1.1, { article: 'Despina_(moon)' }),
+  galatea: moon('Galatea', 'Neptune', 1.1, { article: 'Galatea_(moon)' }),
+  larissa: moon('Larissa', 'Neptune', 1.2, { article: 'Larissa_(moon)' }),
+  hippocamp: moon('Hippocamp', 'Neptune', 1, { article: 'Hippocamp_(moon)' }),
   charon: moon('Charon', 'Pluto', 2.4, { article: 'Charon_(moon)' }),
+  styx: moon('Styx', 'Pluto', 1, { article: 'Styx_(moon)' }),
+  nix: moon('Nix', 'Pluto', 1.4, { article: 'Nix_(moon)' }),
+  kerberos: moon('Kerberos', 'Pluto', 1, { article: 'Kerberos_(moon)' }),
+  hydra: moon('Hydra', 'Pluto', 1.4, { article: 'Hydra_(moon)' }),
   vesta: asteroid('Vesta', { article: '4_Vesta', rank: 1.8 }),
   pallas: asteroid('Pallas', { article: '2_Pallas', rank: 1.7 }),
   juno: asteroid('Juno', { article: '3_Juno' }),
@@ -84,7 +147,9 @@ const TABLE = {
   newhorizons: probe('New Horizons'),
 } satisfies Record<string, Entry>
 
-export type BodyId = keyof typeof TABLE
+export type NamedId = keyof typeof TABLE
+/** Moons of unknown size have their planet in front, like `jupiter-dia`, because some share their name with other objects. */
+export type BodyId = NamedId | `${string}-${string}`
 
 export interface Body extends Entry {
   id: BodyId
@@ -93,12 +158,15 @@ export interface Body extends Entry {
   wikipedia: string
 }
 
-export const BODIES: Body[] = Object.entries<Entry>(TABLE).map(([id, b]) => ({
+const DOTS = list.map(({ id, name, planet, article }) => [id, moon(name, planet, 0.5, { article, dot: true })] as [string, Entry])
+export const BODIES: Body[] = [...Object.entries<Entry>(TABLE), ...DOTS].map(([id, b]) => ({
   ...b, id: id as BodyId, parent: b.parent as BodyId | undefined,
   wikipedia: `https://en.wikipedia.org/wiki/${b.article ?? b.name.replace(/ /g, '_')}`,
 }))
 const BY_ID = new Map(BODIES.map((b) => [b.id, b]))
 export const info = (id: BodyId) => BY_ID.get(id)!
 export const called = (id: BodyId) => info(id).called ?? info(id).name
+/** All but the moons of unknown size: what has a marker of its own. */
+export const MARKED = BODIES.filter((b) => !b.dot)
 export const isProbe = (id: BodyId) => info(id).look === 'probe'
 export const moonsOf = (id: BodyId) => BODIES.filter((b) => b.parent === id).map((b) => b.id)

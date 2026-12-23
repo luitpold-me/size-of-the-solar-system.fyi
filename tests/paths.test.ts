@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { BODIES } from '../src/bodies.ts'
+import { BODIES, isProbe } from '../src/bodies.ts'
 import { pathOf, type Path } from '../src/paths.ts'
 import { add, length, sub } from '../src/system.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
@@ -13,10 +13,13 @@ const ordered = (p: Path) => {
 }
 
 test('every line exists at both ends of the time range, in order, and passes through its body', () => {
-  for (const { id } of BODIES) {
+  // The hundreds of small moons all work the same way, so every tenth will do.
+  for (const { id } of BODIES.filter((b, i) => !b.dot || i % 10 === 0)) {
     if (id === 'sun') continue
     const line = pathOf(id, system)
     for (const t of [RANGE.start, 9850, RANGE.end]) {
+      // Moons without data at this date get no line. Probes keep their whole flight.
+      if (!isProbe(id) && !system.exists(id, t)) continue
       const p = line.at(t, system.anchor(id, t), [0, 0, 0], 1e10)
       expect(p.count, id).toBeGreaterThan(30)
       expect(p.count, id).toBeLessThan(2500)
@@ -41,6 +44,16 @@ test('remembered places stay right while time runs, forward and backward', () =>
         expect(length(sub(point(p, i), truth)), `${id} at ${t}`).toBeLessThan(0.01)
       }
     }
+  }
+})
+
+test('a line ends where the data of a moon ends', () => {
+  const { start, end } = system.curve('daphnis').meta
+  const line = pathOf('daphnis', system)
+  for (const [t, days] of [[start + 0.1, [-0.1, 0.297]], [end - 0.1, [-0.297, 0.1]]] as const) {
+    const p = line.at(t, system.anchor('daphnis', t), [0, 0, 0], 1e10)
+    expect(p.days[0]).toBeCloseTo(days[0], 3)
+    expect(p.days[p.count - 1]).toBeCloseTo(days[1], 3)
   }
 })
 

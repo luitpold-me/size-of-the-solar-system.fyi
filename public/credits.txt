@@ -7,9 +7,11 @@ site: resized, turned to a common longitude, and scaled to the measured average 
 
 Positions, sizes, masses, rotation
 
-  NASA/JPL Horizons, JPL Small-Body Database, JPL Solar System Dynamics
+  NASA/JPL Horizons, JPL Small-Body Database, JPL Solar System Dynamics (also the elements and the discovery of moons)
   NASA NAIF and the Dawn mission (rotation of Ceres and Vesta)
   The articles of Wikipedia on each object, and the papers they name
+  Gravity of the flat shapes of Jupiter (Durante et al. 2020), Saturn (Iess et al. 2019), Uranus (Jacobson 2014) and
+  Neptune (Jacobson 2009), for the motion of their outer moons
 
 
 Maps

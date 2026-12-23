@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { BODIES, type BodyId } from '../src/bodies.ts'
+import { MARKED, type BodyId } from '../src/bodies.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
 import { circle, flashFrom as lit, radiusAt } from '../src/flash.ts'
 import { C_KM_S, length, radiusOf, sub } from '../src/system.ts'
@@ -12,7 +12,7 @@ const t0 = fromUnix(Date.UTC(2026, 11, 23, 12) / 1000)
 test('light meets every body exactly when it has come that far', () => {
   for (const from of ['sun', 'earth', 'neptune', 'phobos', 'voyager1'] as const) {
     const f = flashFrom(from, t0)
-    expect(f.arrivals.length).toBe(BODIES.length - 1)
+    expect(f.arrivals.length).toBe(MARKED.filter((b) => system.exists(b.id, t0)).length - 1)
     f.arrivals.forEach(({ id, seconds }, i) => {
       expect(seconds).toBeGreaterThan(0)
       if (i) expect(seconds).toBeGreaterThanOrEqual(f.arrivals[i - 1].seconds)

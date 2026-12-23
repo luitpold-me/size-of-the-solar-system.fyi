@@ -1,10 +1,12 @@
 /** Independent Horizons answers at arbitrary times, used only by the tests. */
 import { writeFile } from 'node:fs/promises'
 import { BODIES } from '../src/bodies.ts'
+import manifest from '../src/data/ephemeris.json' with { type: 'json' }
 import { J2000 } from '../src/ephemeris.ts'
 import { physical } from '../src/system.ts'
 import { VECTORS, answer, parseState } from './horizons.ts'
 import { MOONS } from './moons.ts'
+import { outerMoons } from './outer-moons.ts'
 import { FADED, FLYBYS, TRACKS, daysOf } from './tracks.ts'
 
 // Fixed pseudo-random days, so that no test time falls on a sample the fit has seen.
@@ -28,11 +30,16 @@ interface Case {
   center: string
   jds: number[]
 }
-const cases: Case[] = [...TRACKS, ...MOONS].map(({ id, target, center }, i) => {
+const spans = new Map(manifest.curves.map((c) => [c.id, [c.start + J2000, c.end + J2000]]))
+const outer = await outerMoons()
+const cases: Case[] = [...TRACKS, ...MOONS, ...outer].map(({ id, target, center }, i) => {
   const probe = Number(target) < 0 ? TRACKS.find((t) => t.id === id)! : null
-  const [from, to] = probe ? [day(probe.from.slice(0, 10)) + 60, day(probe.to.slice(0, 10)) - 1] : [2433283, 2488069]
+  const [first, last] = spans.get(id)!
+  const [from, to] = probe ? [day(probe.from.slice(0, 10)) + 60, day(probe.to.slice(0, 10)) - 1] : [Math.max(2433283, first), Math.min(2488069, last)]
+  // All of the many moons far out are calculated in the same way.
+  const count = i < TRACKS.length + MOONS.length ? 12 : 4
   return { id, what: 'curve', target, center: center.startsWith('500@') ? center : `500@${center}`,
-    jds: times(from, to, 12, 7 + i).filter((jd) => !FLYBYS.some((f) => f.id === id && Math.abs(jd - J2000 - daysOf(f.date)) < FADED)) }
+    jds: times(from, to, count, 7 + i).filter((jd) => !FLYBYS.some((f) => f.id === id && Math.abs(jd - J2000 - daysOf(f.date)) < FADED)) }
 })
 const full = times(2433283, 2488069, 12, 101)
 cases.push(

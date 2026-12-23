@@ -1,4 +1,4 @@
-/** Describes a signal as a sum of A * exp(i * (w * t)), found from two evenly spaced sets of samples. */
+/** Describes a signal as a sum of A * exp(i * (w * t)), found from several evenly spaced sets of samples. */
 
 export interface Grid {
   t0: number
@@ -184,7 +184,7 @@ export function analyze(signal: Grid[], options: { fastest: number; noise: numbe
 
   const refine = (grids: Grid[], w: number, windows: (Float64Array | null)[]) => {
     // Golden section around the peak of the windowed spectrum.
-    const f = (x: number) => power(project(grids[0], x, windows[0])) + power(project(grids[1], x, windows[1]))
+    const f = (x: number) => grids.reduce((sum, g, k) => sum + power(project(g, x, windows[k])), 0)
     let a = w - TAU / span / 1.5
     let b = w + TAU / span / 1.5
     const r = (Math.sqrt(5) - 1) / 2
@@ -217,7 +217,7 @@ export function analyze(signal: Grid[], options: { fastest: number; noise: numbe
   let windowed = true
   let settled = 0
   while (ws.length < limit && history.at(-1)![1] > noise) {
-    const shape = windowed ? windows : [null, null]
+    const shape = windowed ? windows : signal.map(() => null)
     const re = new Float64Array(size)
     const im = new Float64Array(size)
     for (let i = 0; i < first.re.length; i++) {
@@ -233,12 +233,12 @@ export function analyze(signal: Grid[], options: { fastest: number; noise: numbe
     for (const i of peaks) {
       if (found.length >= (ws.length < 12 ? 3 : 12) || spectrum[i] < spectrum[peaks[0]] * 0.06) break
       const base = (TAU * (i > size / 2 ? i - size : i)) / size / first.step
-      // The first grid cannot tell frequencies apart that differ by a whole turn per step. The second can.
+      // The first grid cannot tell frequencies apart that differ by a whole turn per step. The others can.
       const turn = TAU / first.step
       let best = { w: base, p: -1 }
       for (let m = Math.ceil((-fastest - base) / turn); base + m * turn <= fastest; m++) {
         const w = base + m * turn
-        const p = power(project(rest[1], w, shape[1]))
+        const p = rest.reduce((sum, g, k) => (k ? sum + power(project(g, w, shape[k])) : 0), 0)
         if (p > best.p) best = { w, p }
       }
       if (best.p < 0) continue

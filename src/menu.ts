@@ -1,3 +1,4 @@
+import { BODIES, MARKED } from './bodies.ts'
 import { GROUPS } from './groups.ts'
 import { button, icon, node, type IconName } from './ui.ts'
 
@@ -24,7 +25,7 @@ const SWITCHES: { key: keyof Settings; name: string; text: string }[] = [
   { key: 'night', name: 'Brighten night sides', text: 'Shows the whole globe. Off, night sides are black.' },
   { key: 'orbits', name: 'Orbits and flight paths', text: 'Off, you see space the way it is: without lines.' },
   { key: 'names', name: 'Names', text: 'Off, only what you choose or point at has a name.' },
-  { key: 'belts', name: 'Asteroids and icy bodies', text: `${GROUPS.reduce((sum, g) => sum + g.shown, 0).toLocaleString('en-US')} more objects as dots. Hidden close to a planet or moon.` },
+  { key: 'belts', name: 'Small bodies', text: `${(GROUPS.reduce((sum, g) => sum + g.shown, 0) + BODIES.length - MARKED.length).toLocaleString('en-US')} asteroids, icy bodies and small moons as dots. Hidden when you come close.` },
   { key: 'sound', name: 'Sounds', text: 'For the controls and for light that arrives. Space is silent.' },
   { key: 'reverseX', name: 'Reverse left and right', text: 'For dragging in the free view and on a ride.' },
   { key: 'reverseY', name: 'Reverse up and down', text: 'For dragging in the free view and on a ride.' },

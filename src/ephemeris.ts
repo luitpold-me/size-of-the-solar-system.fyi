@@ -1,4 +1,5 @@
 import { frameOf, fromElements } from './elements.ts'
+import { fall, type Field } from './fall.ts'
 
 /**
  * Where everything is, made from JPL Horizons data by scripts/build-ephemeris.ts.
@@ -49,18 +50,45 @@ export interface WavesMeta extends Meta {
   days: number
 }
 
+/** States at even distances in time, for moons far from their planet. Between them the app follows gravity, see fall.ts. */
+export interface FallMeta extends Meta {
+  kind: 'fall'
+  /** Place in km and speed in km per day as 32-bit numbers: where they begin in the file, and how many states there are. */
+  offset: number
+  count: number
+  /** Moment of the first state, and days from one to the next. */
+  first: number
+  every: number
+}
+
+/** What pulls on the moons of a planet, see Field in fall.ts. */
+export interface Pulls {
+  gm: number
+  flat: number
+  pole: Vec3
+  /** Length of a step of the calculation, days. */
+  step: number
+  /** The planet whose moons these are, and the masses of the Sun and the other planets. */
+  planet: string
+  others: Record<string, number>
+}
+
+export type CurveMeta = TrackMeta | WavesMeta | FallMeta
+
 export interface EphemerisManifest {
   source: string
   retrieved: string
   frame: string
-  curves: (TrackMeta | WavesMeta)[]
+  /** By the center that the moons are counted from. */
+  pulls: Record<string, Pulls>
+  curves: CurveMeta[]
 }
 
 /** A path through space that is known between two dates and nowhere else. */
 export abstract class Curve {
-  readonly meta: TrackMeta | WavesMeta
+  readonly meta: CurveMeta
 
-  constructor(meta: TrackMeta | WavesMeta) {
+  constructor(meta: CurveMeta) {
     this.meta = meta
   }
 
@@ -147,14 +175,16 @@ export const chebyshev = (c: readonly number[], x: number) => {
 
 const NODES = 13
 const MAX_PIECES = 256
+/** Now and the ends of the line, for some frames. */
+const MAX_ASKED = 16
 
 export class Waves extends Curve {
   private readonly lines: Float64Array
   private readonly frame: [Vec3, Vec3, Vec3]
   /** Adding up hundreds of waves is slow, so it happens once per piece of the orbit. */
   private pieces = new Map<number, Float64Array>()
-  /** The last question answered by the sum itself. */
-  private last: { t: number; piece: number; p: Vec3 } = { t: NaN, piece: NaN, p: [0, 0, 0] }
+  /** Pieces that are not prepared yet: how often each was asked for, with the last answer of the sum itself. */
+  private asked = new Map<number, { times: number; t: number; p: Vec3 }>()
   private readonly m: WavesMeta
 
   constructor(meta: WavesMeta, file: ArrayBuffer) {
@@ -211,11 +241,15 @@ export class Waves extends Curve {
     const i = Math.floor(t / days)
     let coef = this.pieces.get(i)
     if (!coef) {
-      // When time races, every question falls into another piece. Prepare one only for a second moment in it.
-      if (t === this.last.t) return this.last.p
-      if (i !== this.last.piece) {
-        this.last = { t, piece: i, p: this.exact(t) }
-        return this.last.p
+      // When time races, a piece is soon left behind. Prepare it only after as many questions as that would cost,
+      // and not for all moons in the same frame.
+      const before = this.asked.get(i)
+      if (before?.t === t) return before.p
+      if (!before || before.times < NODES + (this.lines.length % NODES)) {
+        const p = this.exact(t)
+        if (!before && this.asked.size >= MAX_ASKED) this.asked.clear()
+        this.asked.set(i, { times: (before?.times ?? 0) + 1, t, p })
+        return p
       }
       coef = new Float64Array(NODES * 3)
       for (let k = 0; k < NODES; k++) {
@@ -232,5 +266,98 @@ export class Waves extends Curve {
   }
 }
 
-export const loadCurves = (manifest: EphemerisManifest, file: ArrayBuffer) =>
-  new Map<string, Curve>(manifest.curves.map((m) => [m.id, m.kind === 'track' ? new Track(m, file) : new Waves(m, file)]))
+/** Moments whose pulls are kept: enough for one way through the time between two states. */
+const MAX_MOMENTS = 4096
+
+/** Joins the masses with where they are. All moons of a planet ask for the same moments, so the answers are kept. */
+export function fieldOf({ gm, flat, pole, planet, others }: Pulls, curves: Map<string, Curve>): Field {
+  const kept = new Map<number, Float64Array>()
+  const names = Object.keys(others)
+  return {
+    gm, flat, pole, others: Object.values(others),
+    at(t) {
+      let places = kept.get(t)
+      if (!places) {
+        const here = curves.get(planet)!.position(t)
+        places = Float64Array.from(names.flatMap((id) => {
+          const there = id === 'sun' ? [0, 0, 0] : curves.get(id)!.position(t)
+          return there.map((x, axis) => x - here[axis])
+        }))
+        if (kept.size >= MAX_MOMENTS) kept.clear()
+        kept.set(t, places)
+      }
+      return places
+    },
+  }
+}
+
+/** The motion of a moon, followed up to one step from the state that is nearest in time. */
+interface Walk {
+  state: number
+  step: number
+  at: Float64Array
+}
+/** Further than this many steps away, a walk is left where it is and another one begins. */
+const FAR = 4
+/** One for now and one for each end of a line, which are asked for in turns. */
+const WALKS = 3
+
+export class Fall extends Curve {
+  private readonly m: FallMeta
+  private readonly states: Float32Array
+  private readonly field: Field
+  /** Length of a step, days. Steps are counted from J2000, so that all moons of a planet share their moments. */
+  private readonly step: number
+  /** The first was used last. */
+  private readonly walks: Walk[] = []
+  private readonly end = new Float64Array(6)
+
+  constructor(meta: FallMeta, file: ArrayBuffer, field: Field, step: number) {
+    super(meta)
+    this.m = meta
+    this.states = new Float32Array(file, meta.offset, meta.count * 6)
+    this.field = field
+    this.step = step
+  }
+
+  protected read(t: number): Vec3 {
+    const { step, field, end, states, walks, m: { first, every, count } } = this
+    const state = Math.max(0, Math.min(count - 1, Math.round((t - first) / every)))
+    const begin = Math.round((first + state * every) / step)
+    const goal = Math.round(t / step)
+    const away = (w: Walk) => (w.state === state ? Math.abs(w.step - goal) : Infinity)
+    let near = 0
+    for (let i = 1; i < walks.length; i++) if (away(walks[i]) < away(walks[near])) near = i
+    let walk = walks[near]
+    if (!walk || away(walk) > FAR) {
+      const start = walk
+      if (walks.length < WALKS) walks.push({ state, step: 0, at: new Float64Array(6) })
+      near = walks.length - 1
+      walk = walks[near]
+      if (start && away(start) < Math.abs(begin - goal)) {
+        walk.step = start.step
+        walk.at.set(start.at)
+      } else {
+        walk.step = begin
+        for (let i = 0; i < 6; i++) walk.at[i] = states[state * 6 + i]
+      }
+      walk.state = state
+    }
+    for (; near > 0; near--) walks[near] = walks[near - 1]
+    walks[0] = walk
+    const way = Math.sign(goal - walk.step)
+    for (; walk.step !== goal; walk.step += way) fall(walk.at, 0, walk.step * step, way * step, field)
+    end.set(walk.at)
+    fall(end, 0, goal * step, t - goal * step, field)
+    return [end[0], end[1], end[2]]
+  }
+}
+
+export function loadCurves({ curves: metas, pulls }: EphemerisManifest, file: ArrayBuffer) {
+  const curves = new Map<string, Curve>()
+  const fields = Object.fromEntries(Object.entries(pulls).map(([center, p]) => [center, fieldOf(p, curves)]))
+  for (const m of metas) {
+    curves.set(m.id, m.kind === 'track' ? new Track(m, file) : m.kind === 'waves' ? new Waves(m, file) : new Fall(m, file, fields[m.center], pulls[m.center].step))
+  }
+  return curves
+}

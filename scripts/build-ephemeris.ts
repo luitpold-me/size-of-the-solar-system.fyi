@@ -1,5 +1,5 @@
 /**
- * Builds src/data/ephemeris.bin from JPL Horizons data. The first run downloads about 75 MB,
+ * Builds src/data/ephemeris.bin from JPL Horizons data. The first run downloads about 300 MB,
  * one request at a time; later runs use .cache. Fitting runs on several processor cores.
  */
 import { execFile } from 'node:child_process'
@@ -7,28 +7,36 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import type { EphemerisManifest, TrackMeta, WavesMeta } from '../src/ephemeris.ts'
+import type { CurveMeta, EphemerisManifest, WavesMeta } from '../src/ephemeris.ts'
 import { CACHE } from './horizons.ts'
 import { MOONS, grids } from './moons.ts'
+import { PLANETS, outerMoons, pathOf, pullsOf } from './outer-moons.ts'
 import { TRACKS, load } from './tracks.ts'
 
+const OUTER = await outerMoons()
 for (const t of TRACKS) await load(t)
 for (const m of MOONS) await grids(m)
+for (const m of OUTER) await pathOf(m)
 
-const ids = [...TRACKS, ...MOONS].map((x) => x.id)
-const waiting = [...MOONS, ...TRACKS].map((x) => x.id)
 const run = promisify(execFile)
-await Promise.all(Array.from({ length: Math.max(1, availableParallelism() >> 1) }, async () => {
-  for (let id = waiting.shift(); id; id = waiting.shift()) {
-    process.stdout.write((await run(process.execPath, [fileURLToPath(new URL('fit.ts', import.meta.url)), id])).stdout)
-  }
-}))
+async function fit(ids: string[]) {
+  const waiting = [...ids]
+  await Promise.all(Array.from({ length: Math.max(1, availableParallelism() >> 1) }, async () => {
+    for (let id = waiting.shift(); id; id = waiting.shift()) {
+      process.stdout.write((await run(process.execPath, [fileURLToPath(new URL('fit.ts', import.meta.url)), id])).stdout)
+    }
+  }))
+}
+await fit([...MOONS, ...TRACKS].map((x) => x.id))
+// What pulls the outer moons has to be there first.
+await fit(OUTER.map((x) => x.id))
 
+const ids = [...TRACKS, ...MOONS, ...OUTER].map((x) => x.id)
 const parts: Buffer[] = []
-const curves: (TrackMeta | WavesMeta)[] = []
+const curves: CurveMeta[] = []
 let at = 0
 for (const id of ids) {
-  const meta = JSON.parse(await readFile(`${CACHE}fit/${id}.json`, 'utf8')) as TrackMeta | WavesMeta
+  const meta = JSON.parse(await readFile(`${CACHE}fit/${id}.json`, 'utf8')) as CurveMeta
   if (meta.kind === 'track') {
     meta.halvings += at
     for (const g of meta.groups) g.offset += at
@@ -42,6 +50,8 @@ const manifest: EphemerisManifest = {
   source: 'https://ssd.jpl.nasa.gov/horizons/',
   retrieved: new Date().toISOString().slice(0, 10),
   frame: 'ICRF, ecliptic J2000 axes, geometric, TDB',
+  pulls: Object.fromEntries(Object.entries(PLANETS).map(([center, { equator }]) =>
+    [`500@${center}`, pullsOf(center, curves.find((c) => c.id === equator) as WavesMeta)])),
   curves,
 }
 await writeFile('src/data/ephemeris.bin', Buffer.concat(parts))

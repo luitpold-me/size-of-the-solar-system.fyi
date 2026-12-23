@@ -102,7 +102,8 @@ test('links to what cannot be shown leave a working page', async ({ page }) => {
   await go(`#at=mars&${map}&time=2026-12-23T12:00:00Z&ride=mars&after=10`)
   await expect(title(page)).toHaveText('Sunlight to Mars')
   await go(`#at=newhorizons&${map}&time=2020-01-01T00:00:00Z&ride=newhorizons&after=1e9`)
-  await expect(page.locator('#status')).toContainText('There is no data for New Horizons')
+  // That light would have left in 1988.
+  await expect(page.locator('#status')).toContainText('JPL’s data for New Horizons starts in January 2006.')
   await expect(page.locator('#panel')).toBeHidden()
   // Light from a probe before its launch: the rest of the view is fine.
   await go(`#at=earth&${map}&time=1977-10-01T00:00:00Z&flash=voyager1&after=1e7`)
@@ -134,7 +135,7 @@ test('a flash of light meets the Moon, goes on and ends', async ({ page }) => {
   await expect(title(page)).toHaveText('Flash from Earth')
   await later(page, 3 * 86400)
   await expect(page.locator('#panel')).toBeHidden()
-  await expect(page.locator('#status')).toContainText('this light has met every object with a name here')
+  await expect(page.locator('#status')).toContainText('this light has met every object with a marker here')
 })
 
 test('the light stays where it left, and time running back takes it away', async ({ page }) => {

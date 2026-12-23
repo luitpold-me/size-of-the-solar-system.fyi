@@ -1,4 +1,4 @@
-import { info, isProbe, moonsOf, type BodyId } from './bodies.ts'
+import { info, moonsOf, type BodyId } from './bodies.ts'
 import data from './data/constants.json' with { type: 'json' } // also read by the build scripts
 import type { Curve, Vec3 } from './ephemeris.ts'
 import type { SourceId } from './facts.ts'
@@ -20,8 +20,8 @@ export const unit = (a: Vec3): Vec3 => scale(a, 1 / length(a))
 export interface Physical {
   /** Number in the JPL Small-Body Database. */
   sbdb?: number
-  /** Semi-axes in km, as drawn. A body whose orientation nobody can tell is a ball of the same volume. */
-  radii: number[]
+  /** Semi-axes in km, as drawn. A body whose orientation nobody can tell is a ball of the same volume. Missing: never measured. */
+  radii?: number[]
   /** Measured full lengths in km, where the drawn shape is simpler. */
   lengths?: number[]
   /** Mass times the gravitational constant, km^3/s^2. For moons JPL's value, so that a planet stands exactly opposite them. */
@@ -32,13 +32,21 @@ export interface Physical {
   spinDays?: number
   spinLabel?: string
   orbitDays?: number
+  /** Year and people, as JPL lists them. */
+  found?: { year: string; by: string }
   /** Brightness when fully lit, compared with a white disk of the same size. */
   albedo?: number
   /** Lowest and highest published albedo, and whether sides or studies differ. `albedo` is the middle. */
   albedos?: [number, number]
   albedosBy?: 'side' | 'study'
+  /** Only this upper limit is known. `albedo` is half of it. */
+  albedoBelow?: number
   /** The same as linear red, green and blue. Missing: nobody published it, or it could not be opened. */
   color?: number[]
+  /** The rotation model drifts away from the planet this moon always faces, so only its axis is used. */
+  faces?: true
+  /** Between states that lie years apart, its motion is calculated here, see fall.ts. */
+  falls?: true
   /** IAU rotation model, see rotation.ts. */
   model?: {
     poleRa: number[]
@@ -55,14 +63,20 @@ export interface Physical {
 const PHYSICAL = data.bodies as unknown as Partial<Record<BodyId, Physical>>
 export const physical = (id: BodyId): Physical | undefined => PHYSICAL[id]
 
-/** Largest radius, km. A probe is a point. */
-export const radiusOf = (id: BodyId) => physical(id)?.radii[0] ?? 0
+/** Largest radius, km. Probes and moons of unknown size are points. */
+export const radiusOf = (id: BodyId) => physical(id)?.radii?.[0] ?? 0
+
+/** Something whose place is known, but not its size, or that is far too small to matter. */
+export const isPoint = (id: BodyId) => !radiusOf(id)
 
 /** Mean distance in km from what a body circles, by Kepler's third law. Only decides which lines are worth drawing. */
 export function orbitKm(id: BodyId) {
   const { gm } = physical(info(id).parent ?? 'sun')!
   return Math.cbrt(gm! * ((physical(id)!.orbitDays! * 86400) / (2 * Math.PI)) ** 2)
 }
+
+/** Moons that swing their planet by less than this many km are not worth the work. */
+const LEAST_SWAY = 0.01
 
 /** Moons whose curves count from the center of mass of their system, not from the planet. */
 const fromCenterOfMass = (c: Curve) => c.meta.center.length === '500@6'.length
@@ -84,8 +98,9 @@ export class SolarSystem {
       if (!moons.length) continue
       const planet = (id === 'emb' ? 'earth' : id) as BodyId
       const total = moons.reduce((sum, m) => sum + (physical(m)!.gm ?? 0), physical(planet)!.gm!)
-      this.pulls.set(planet, moons.filter((m) => !fromCenterOfMass(this.curve(m)))
-        .map((m) => ({ curve: this.curve(m), share: physical(m)!.gm! / total })))
+      const share = (m: BodyId) => (physical(m)!.gm ?? 0) / total
+      this.pulls.set(planet, moons.filter((m) => !fromCenterOfMass(this.curve(m)) && share(m) * orbitKm(m) > LEAST_SWAY)
+        .map((m) => ({ curve: this.curve(m), share: share(m) })))
     }
   }
 
@@ -96,8 +111,9 @@ export class SolarSystem {
     return c
   }
 
+  /** Whether JPL has data for this moment. For probes and some small moons it begins or ends between 1950 and 2100. */
   exists(id: BodyId, t: number) {
-    return !isProbe(id) || this.curve(id).covers(t)
+    return id === 'sun' || this.curve(id).covers(t)
   }
 
   position(id: BodyId, t: number): Vec3 {

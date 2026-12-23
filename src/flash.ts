@@ -1,4 +1,4 @@
-import { BODIES, type BodyId } from './bodies.ts'
+import { MARKED, type BodyId } from './bodies.ts'
 import type { Vec3 } from './ephemeris.ts'
 import type { Path } from './paths.ts'
 import { C_KM_S, radiusOf, type SolarSystem } from './system.ts'
@@ -19,7 +19,7 @@ export interface Flash {
   center: Vec3
   /** Radius of the body, km: there the light starts. */
   startKm: number
-  /** Everything it will meet, in order. */
+  /** Everything with a marker that it will meet, in order. */
   arrivals: Arrival[]
   /** Whether it leaves out something that is there now, because the data ends before the light arrives. */
   partial: boolean
@@ -30,7 +30,7 @@ export function flashFrom(from: BodyId, t0: number, system: SolarSystem): Flash 
   if (!system.exists(from, t0)) return null
   const center = system.position(from, t0)
   const startKm = radiusOf(from)
-  const others = BODIES.filter(({ id }) => id !== from && system.exists(id, t0))
+  const others = MARKED.filter(({ id }) => id !== from && system.exists(id, t0))
   const arrivals = others.flatMap(({ id }) => {
     const seconds = system.lightTo(id, t0, center, startKm + radiusOf(id))?.seconds
     return seconds === undefined ? [] : [{ id, seconds }]

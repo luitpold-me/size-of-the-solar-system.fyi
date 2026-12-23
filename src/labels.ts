@@ -1,5 +1,5 @@
 import { ACCENTS } from './accents.ts'
-import { BODIES, info, type BodyId } from './bodies.ts'
+import { MARKED, info, type BodyId } from './bodies.ts'
 
 export interface Placement {
   id: BodyId
@@ -66,29 +66,47 @@ export class Labels {
   private items = new Map<BodyId, Item>()
   private shown = new Set<BodyId>()
   private readonly calm: () => boolean
+  private readonly root: HTMLElement
+  private readonly sheet = svg('svg', 'leaders')
+  private readonly onSelect: (id: BodyId) => void
 
   constructor(root: HTMLElement, onSelect: (id: BodyId) => void, calm: () => boolean) {
     this.calm = calm
-    const sheet = svg('svg', 'leaders')
-    root.append(sheet)
-    for (const b of BODIES) {
-      const el = document.createElement('button')
-      el.className = 'label'
-      el.textContent = b.name
-      el.addEventListener('click', () => onSelect(b.id))
-      el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.hovered = b.id })
-      el.addEventListener('pointerleave', () => { if (this.hovered === b.id) this.hovered = null })
-      root.append(el)
-      const group = svg('g', '')
-      for (const part of [el, group]) part.style.setProperty('--c', ACCENTS[b.id])
-      const [line, dot, ring] = [svg('path', 'line'), svg('circle', 'dot'), svg('circle', 'ring')]
-      group.append(line, dot, ring)
-      sheet.append(group)
-      this.items.set(b.id, { el, line, dot, ring, width: 0, spot: 0, knee: null })
-    }
+    this.root = root
+    this.onSelect = onSelect
+    root.append(this.sheet)
+    for (const { id } of MARKED) this.make(id)
     const measure = () => { for (const i of this.items.values()) i.width = i.el.offsetWidth }
     measure()
     document.fonts.ready.then(measure)
+  }
+
+  private make(id: BodyId) {
+    const el = document.createElement('button')
+    el.className = 'label'
+    el.textContent = info(id).name
+    el.addEventListener('click', () => this.onSelect(id))
+    el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.hovered = id })
+    el.addEventListener('pointerleave', () => { if (this.hovered === id) this.hovered = null })
+    this.root.append(el)
+    const group = svg('g', '')
+    for (const part of [el, group]) part.style.setProperty('--c', ACCENTS[id])
+    const [line, dot, ring] = [svg('path', 'line'), svg('circle', 'dot'), svg('circle', 'ring')]
+    group.append(line, dot, ring)
+    this.sheet.append(group)
+    const item: Item = { el, line, dot, ring, width: 0, spot: 0, knee: null }
+    this.items.set(id, item)
+    return item
+  }
+
+  /** The hundreds of small moons get theirs when somebody first points at one. Only then its width is read, once. */
+  private item(id: BodyId) {
+    let item = this.items.get(id)
+    if (!item) {
+      item = this.make(id)
+      item.width = item.el.offsetWidth
+    }
+    return item
   }
 
   /** Whether the body has a marker right now, or can be seen itself. */
@@ -103,7 +121,7 @@ export class Labels {
 
   update(places: Placement[], selected: BodyId | null, screen: Box, blocked: Box[], dt: number) {
     const focused = document.activeElement?.matches('.label:focus-visible') ? document.activeElement : null
-    const active = (id: BodyId) => id === this.hovered || this.items.get(id)!.el === focused
+    const active = (id: BodyId) => id === this.hovered || this.item(id).el === focused
     const ranked = places.map((p) => ({ p, rank: active(p.id) ? 200 : p.id === selected ? 100 : info(p.id).rank }))
       .sort((a, b) => b.rank - a.rank).map(({ p }) => p)
     const onScreen = (p: Placement) => p.visible && p.x > screen.l && p.x < screen.r && p.y > screen.t && p.y < screen.b
@@ -132,7 +150,7 @@ export class Labels {
       item.knee = null
     }
     for (const p of shown) {
-      const item = this.items.get(p.id)!
+      const item = this.item(p.id)
       const { el, line, dot, ring } = item
       const isActive = active(p.id)
       const edge = p.radius > SEEN ? p.radius * Math.SQRT1_2 + 2 : 3

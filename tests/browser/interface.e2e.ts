@@ -60,6 +60,13 @@ test('the light button opens the list, starts a ride and ends it', async ({ page
   await expect(light).toHaveAttribute('aria-pressed', 'false')
 })
 
+test('the scale bar has a length just below a power of ten, too', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.goto('/#at=uranus&view=top&km=2.5e5&turn=0,90&time=2026-12-23T12:00:00Z')
+  await page.waitForFunction(() => window.app)
+  await expect(page.locator('#scale-main')).toContainText('50,000 km')
+})
+
 test('dates without data are refused', async ({ page }) => {
   await start(page)
   await page.evaluate(() => window.app.select('voyager1'))
@@ -307,7 +314,7 @@ test('time near the end of a probe: no light, no error, and its card closes', as
   await expect(title(page)).toHaveText('Pioneer 10')
   await page.evaluate((t) => window.app.setTime(t), end + 1)
   await expect(page.locator('#panel')).toBeHidden()
-  await expect(page.locator('#status')).toContainText('ends here')
+  await expect(page.locator('#status')).toContainText('JPL’s data for Pioneer 10 ends in December 2049.')
 })
 
 test('the time for a ride follows the clock', async ({ page }) => {

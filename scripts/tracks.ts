@@ -15,7 +15,7 @@ export const TRACKS = [
   { id: 'emb', target: '3', center: sun, from: FROM, to: TO, step: 2 },
   { id: 'moon', target: '301', center: '500@399', from: FROM, to: TO, step: 0.5, tolKm: 0.5 },
   { id: 'mars', target: '4', center: sun, from: '1948-12-01', to: '2101-02-01', step: 4 },
-  { id: 'jupiter', target: '5', center: sun, from: '1943-12-01', to: '2106-02-01', step: 10 },
+  { id: 'jupiter', target: '5', center: sun, from: '1934-12-01', to: '2115-02-01', step: 10 },
   { id: 'saturn', target: '6', center: sun, from: '1934-12-01', to: '2115-02-01', step: 10 },
   { id: 'uranus', target: '7', center: sun, from: '1907-06-01', to: '2142-06-01', step: 10 },
   // JPL's separate satellite solution (nep098, target 899) drifts from DE441 by up to 2,100 km

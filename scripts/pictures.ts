@@ -1,7 +1,7 @@
 /** Where the maps come from, and how to read each of them. */
 import { inflateRawSync } from 'node:zlib'
 import sharp from 'sharp'
-import type { BodyId } from '../src/bodies.ts'
+import type { NamedId } from '../src/bodies.ts'
 import { colorOf, type Point } from './color.ts'
 import { COLORS } from './colors.ts'
 import { download } from './download.ts'
@@ -344,7 +344,7 @@ const schenk = (id: string, torn?: number[]): Source => ({ load: image(photojour
 /** Voyager 2 passed Uranus when the south of all its moons was in sunlight. The north has never been seen. */
 const uranian = (n: number): Source => ({ load: image(`https://space.jpl.nasa.gov/tmaps/pix/ura${n}vuu2.tif`, 180) })
 
-export const PICTURES: Partial<Record<BodyId, Source>> = {
+export const PICTURES: Partial<Record<NamedId, Source>> = {
   mercury: { load: trek('Mercury/EQ/Mercury_MESSENGER_MDIS_Basemap_LOI_Mosaic_Global_166m', 4, 'jpg') },
   // Without the painted-in sea floor.
   earth: { load: image(`${NASA}/esd/eo/images/bmng/bmng-base/december/world.200412.3x5400x2700.jpg`, -180, { gamma: true, black: true }), geodetic: true, keepLight: true },

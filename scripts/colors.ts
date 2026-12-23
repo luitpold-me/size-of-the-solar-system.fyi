@@ -1,5 +1,5 @@
 /** Reflectance of whole bodies at a few wavelengths, from which build-constants.ts calculates their colors. */
-import type { BodyId } from '../src/bodies.ts'
+import type { NamedId } from '../src/bodies.ts'
 import type { SourceId } from '../src/facts.ts'
 import type { Point } from './color.ts'
 import { download } from './download.ts'
@@ -53,7 +53,7 @@ const vims = at([402, 453, 506, 549, 599, 651, 702])
 const uranian = (rv: number, vb: number) => at([450, 550, 650])([1 / vb, 1, rv])
 
 /** Tables 7, 5, 2, 5 and 1 of the papers behind `mallama`, `mayorga`, `filacchione`, `decolibus` and `fornasier`. */
-export const COLORS: Partial<Record<BodyId, { source: SourceId; points: Point[] | (() => Promise<Point[]>) }>> = {
+export const COLORS: Partial<Record<NamedId, { source: SourceId; points: Point[] | (() => Promise<Point[]>) }>> = {
   mercury: { source: 'mallama', points: mallama([0.105, 0.142, 0.158, 0.18]) },
   venus: { source: 'mallama', points: mallama([0.658, 0.689, 0.658, 0.64]) },
   // With its air and clouds. The map holds its own colors, so this one is only for guides.
@@ -76,6 +76,16 @@ export const COLORS: Partial<Record<BodyId, { source: SourceId; points: Point[] 
   // Magnitudes in the filters g, r and i, minus those of the Sun (Willmer 2018).
   hyperion: { source: 'decam', points: at([481, 617, 752])([10 ** (0.4 * (0.39 - 0.487)), 1, 10 ** (0.4 * (0.182 - 0.12))]) },
   phoebe: { source: 'grav2003', points: indices(0.63, 0.35, 0.64) },
+  lysithea: { source: 'grav2003', points: indices(0.72, 0.36, 0.74) },
+  ananke: { source: 'grav2003', points: indices(0.9, 0.38, 0.86) },
+  carme: { source: 'grav2003', points: indices(0.76, 0.47, 0.97) },
+  pasiphae: { source: 'grav2003', points: indices(0.74, 0.38, 0.74) },
+  sinope: { source: 'grav2003', points: indices(0.84, 0.46, 0.93) },
+  callirrhoe: { source: 'grav2003', points: indices(0.72, 0.5, 1.02) },
+  praxidike: { source: 'grav2003', points: indices(0.77, 0.34, 0.74) },
+  // The mean of two nights.
+  albiorix: { source: 'grav2003', points: indices(0.935, 0.485, 0.915) },
+  siarnaq: { source: 'grav2003', points: indices(0.8, 0.52, 0.96) },
   uranus: { source: 'spectra', points: karkoschka('uranus') },
   ariel: { source: 'decolibus', points: uranian(1.024, 1.025) },
   umbriel: { source: 'decolibus', points: uranian(1.012, 1.028) },
@@ -84,6 +94,8 @@ export const COLORS: Partial<Record<BodyId, { source: SourceId; points: Point[] 
   neptune: { source: 'spectra', points: karkoschka('neptune') },
   triton: { source: 'hicks', points: indices(0.701, 0.408) },
   nereid: { source: 'grav2004', points: indices(0.66, 0.39) },
+  sycorax: { source: 'grav2004', points: indices(0.78, 0.62) },
+  caliban: { source: 'grav2004', points: indices(0.84, 0.57) },
   pluto: { source: 'mboss', points: indices(0.867, 0.515, 0.88) },
   charon: { source: 'mboss', points: indices(0.71) },
   haumea: { source: 'mboss', points: indices(0.631, 0.37, 0.687) },

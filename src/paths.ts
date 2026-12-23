@@ -131,11 +131,15 @@ class Orbit extends Line {
   private readonly step: number
   private readonly places: Float64Array
   private readonly kept: Float64Array
+  /** Where the data of a few moons begins and ends, no further than half an orbit from a date the app can show. */
+  private readonly start: number
+  private readonly end: number
 
   constructor(id: BodyId, system: SolarSystem) {
     super(id, system)
     this.half = physical(id)!.orbitDays! / 2
     const { start, end } = system.curve(id).meta
+    ;[this.start, this.end] = [start, end]
     const reach = Array.from({ length: 65 }, (_, i) => Math.hypot(...this.place((start + end) / 2 + (i / 32 - 1) * this.half * 0.98)))
     const [far, close] = [Math.max(...reach), Math.min(...reach)]
     // A long orbit rushes through its near end: take more steps the less round it is.
@@ -148,14 +152,17 @@ class Orbit extends Line {
 
   /** Earth is drawn on its own path. Other planets follow the center of mass they share with their moons. */
   protected override place(t: number) {
-    return this.id === 'earth' ? this.system.position('earth', t) : super.place(t)
+    if (this.id === 'earth') return this.system.position('earth', t)
+    // Adding up days can land a hair outside the data.
+    return super.place(Math.max(this.start, Math.min(this.end, t)))
   }
 
   at(t: number, center: Vec3, focus: Vec3, height: number): Path {
     const { half, step, places, kept } = this
+    const [back, ahead] = [Math.min(half, t - this.start), Math.min(half, this.end - t)]
     const fixed: Fixed = {
-      from: Math.ceil((t - half) / step),
-      to: Math.floor((t + half) / step) + 1,
+      from: Math.ceil((t - back) / step),
+      to: Math.floor((t + ahead) / step) + 1,
       time: (i) => i * step,
       slot: (i) => {
         const n = kept.length
@@ -169,7 +176,7 @@ class Orbit extends Line {
       places,
     }
     this.fetch(fixed)
-    return this.join(t, fixed, center, focus, height, half, half)
+    return this.join(t, fixed, center, focus, height, back, ahead)
   }
 
   /** For moons described by waves, many missing places are cheaper to get all at once. */

@@ -3,28 +3,12 @@ import type { Page } from '@playwright/test'
 import manifest from '../../src/data/swarm.json' with { type: 'json' }
 import { EPOCH, advance, drift } from '../../src/swarm.ts'
 import { AU_KM } from '../../src/system.ts'
-import { expect, frames, place, start, test, title } from './app.ts'
+import { brightness, expect, frames, place, start, test, title } from './app.ts'
 
 /** Until the worker has sent all parts for the moment that is shown. */
 const ready = async (page: Page) => {
   await page.waitForFunction(() => window.app.belts.clouds.every((c) => Math.abs(window.app.t - c.at) <= 31))
   await frames(page)
-}
-
-/** For each point: the brightest value close to it, 0 to 255. */
-async function brightness(page: Page, points: [number, number][]) {
-  const shot = (await page.screenshot()).toString('base64')
-  return page.evaluate(async ({ shot, points }) => {
-    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob())
-    const g = new OffscreenCanvas(image.width, image.height).getContext('2d')!
-    g.drawImage(image, 0, 0)
-    const { data, width } = g.getImageData(0, 0, image.width, image.height)
-    return points.map(([x, y]) => {
-      let most = 0
-      for (let i = -2; i < 2; i++) for (let j = -2; j < 2; j++) most = Math.max(most, data[((Math.round(y) + i) * width + Math.round(x) + j) * 4 + 2])
-      return most
-    })
-  }, { shot, points })
 }
 
 /** Where the calculation has the centaurs, km: at the last step before a moment, and `days` after it. */
@@ -81,7 +65,7 @@ test('a link opens the asteroid belt, and the menu hides the dots', async ({ pag
   const full = await ring()
   expect(full).toBeGreaterThan(80)
   await page.click('#menu-button')
-  await page.getByRole('switch', { name: 'Asteroids and icy bodies' }).click()
+  await page.getByRole('switch', { name: 'Small bodies' }).click()
   await page.keyboard.press('Escape')
   await frames(page)
   // Names and lines stay.

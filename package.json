@@ -17,6 +17,7 @@
     "data:ephemeris": "node scripts/build-ephemeris.ts",
     "data:fixtures": "node scripts/build-fixtures.ts",
     "data:images": "node scripts/build-images.ts",
+    "data:moons": "node scripts/build-moons.ts",
     "data:preview": "node scripts/build-preview.ts",
     "data:rings": "node scripts/build-rings.ts",
     "data:stars": "node scripts/build-stars.ts",
