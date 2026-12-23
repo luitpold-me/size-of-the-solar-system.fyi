@@ -1,17 +1,17 @@
 import './style.css'
 import { BODIES, LOOKS, info, isProbe, type Body, type BodyId } from './bodies.ts'
 import manifest from './data/ephemeris.json'
-import { Camera, MAX_HEIGHT, toView, type Mode } from './camera.ts'
+import { Camera, MAX_HEIGHT, TAN, toView, type Mode } from './camera.ts'
 import { loadCurves, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
 import { SOURCES, facts, formatAu, formatDuration, formatKm, launchOf, lightTime, noteOf } from './facts.ts'
-import { listen } from './input.ts'
+import { listen, type InputHandlers } from './input.ts'
 import { Labels, type Box, type Placement } from './labels.ts'
 import { Menu, type Settings } from './menu.ts'
 import { pathOf, type Line } from './paths.ts'
 import { bodyAxes } from './rotation.ts'
 import { PathLine, SolarScene, type Frame } from './scene.ts'
 import { Search } from './search.ts'
-import { C_KM_S, SolarSystem, add, length, orbitKm, physical, radiusOf, scale, sub, unit } from './system.ts'
+import { C_KM_S, SolarSystem, add, dot, length, orbitKm, physical, radiusOf, scale, sub, unit } from './system.ts'
 import { RANGE, now, toUnix } from './time.ts'
 import { References, button, icon, link, node, type IconName } from './ui.ts'
 
@@ -23,10 +23,17 @@ const calm = () => reduced.matches
 
 const set = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text }
 
+/** A file did not arrive. Everything else that stops the start is a matter of the browser. */
+class LoadError extends Error {}
+
 const load = async (path: string) => {
-  const res = await fetch(import.meta.env.BASE_URL + path)
-  if (!res.ok) throw new Error(`${res.status} ${path}`)
-  return res.arrayBuffer()
+  try {
+    const res = await fetch(import.meta.env.BASE_URL + path)
+    if (!res.ok) throw new Error(String(res.status))
+    return await res.arrayBuffer()
+  } catch (cause) {
+    throw new LoadError(path, { cause })
+  }
 }
 
 async function start() {
@@ -119,6 +126,7 @@ async function start() {
   function select(id: BodyId) {
     if (!system.exists(id, t)) return say(`${info(id).name} has no data for this date.`)
     endRide()
+    letGo()
     open({ kind: 'body', id })
     follow(id)
     camera.minHeight = 0
@@ -131,16 +139,17 @@ async function start() {
     const mode = ride?.before ?? camera.mode
     const riding = ride !== null
     endRide()
+    letGo()
     open(null)
     follow('sun')
     if (riding || mode === 'free') camera.setMode(mode)
     camera.flyTo(OVERVIEW_KM / Math.min(1, innerWidth / innerHeight))
   }
 
-  // ---- free flight ------------------------------------------------------------------------
+  // ---- the free view ----------------------------------------------------------------------
   const PROBE_KM = 1e8 // a selected probe takes the camera along within this distance
 
-  /** The nearest surface, which sets the pace of free flight and the scale on screen. */
+  /** The nearest surface, which sets the pace of flying and the scale on screen. */
   function nearestSurface(eye: Vec3) {
     let best = { id: 'sun' as BodyId, km: Infinity }
     for (const b of BODIES) {
@@ -166,12 +175,101 @@ async function start() {
 
   const eyeInSpace = () => add(targetPosition(), camera.eye)
 
+  /** What the hand holds: a body, or a point in space that travels with one. */
+  interface Grip {
+    base: BodyId
+    offset: Vec3
+    /** Size of the body, or 0 for a point in space. */
+    radius: number
+    /** Direction in which the point was seen. */
+    ray: Vec3
+  }
+  const placeOf = (g: Grip) => add(system.position(g.base, t), g.offset)
+  const alive = (g: Grip | null) => (g && system.exists(g.base, t) ? g : null)
+
+  /**
+   * What lies under a point of the screen. A body, if there is one. Otherwise turning holds on to
+   * the body in focus, and zooming aims beside it. Far from everything, the plane of Earth's orbit
+   * gives empty space its depth. Null when the body in focus is out of sight.
+   */
+  function gripAt(x: number, y: number, use: 'turn' | 'zoom'): Grip | null {
+    const eye = eyeInSpace()
+    const { forward, right, up } = camera.basis()
+    const ray = camera.rayAt(...pointAt(x, y))
+    const body = (id: BodyId): Grip => ({ base: id, offset: [0, 0, 0], radius: radiusOf(id), ray })
+    const under = nearest(x, y, 24)
+    if (under) return body(under)
+
+    const near = selected() ?? (target === 'sun' || target === 'photon' ? null : target)
+    let km: number
+    if (near) {
+      const v = sub(system.position(near, t), eye)
+      const depth = dot(v, forward)
+      const room = depth * TAN
+      const seen = depth > 0 && Math.abs(dot(v, right)) < (room * innerWidth) / innerHeight + radiusOf(near) && Math.abs(dot(v, up)) < room + radiusOf(near)
+      if (use === 'turn') return seen ? body(near) : null
+      km = seen ? depth / dot(ray, forward) : nearestSurface(eye).km
+    } else {
+      km = -eye[2] / ray[2]
+      const sun = -dot(eye, forward) / dot(ray, forward)
+      if (!(km > 0 && km < 3 * length(eye))) km = sun > 0 ? sun : nearestSurface(eye).km
+    }
+    const base = target as BodyId
+    return { base, offset: sub(add(eye, scale(ray, km)), system.position(base, t)), radius: 0, ray }
+  }
+
+  const hand: { turn: Grip | null; zoom: Grip | null } = { turn: null, zoom: null }
+  /** Turning still to do, in radians, so that it glides. `around` nothing means in place. */
+  const turning = { yaw: 0, pitch: 0, around: null as Grip | null, seen: -Infinity }
+
+  function letGo() {
+    hand.turn = hand.zoom = turning.around = null
+    turning.yaw = turning.pitch = 0
+    turning.seen = -Infinity
+  }
+
+  function turn(yaw: number, pitch: number, around: Grip | null) {
+    turning.yaw += yaw
+    turning.pitch += pitch
+    turning.around = around
+    if (around) turning.seen = performance.now()
+  }
+
+  function glide(dt: number) {
+    if (!turning.yaw && !turning.pitch) return
+    const s = calm() || Math.abs(turning.yaw) + Math.abs(turning.pitch) < 1e-5 ? 1 : 1 - Math.exp(-dt * 16)
+    const [yaw, pitch] = [turning.yaw * s, turning.pitch * s]
+    turning.yaw -= yaw
+    turning.pitch -= pitch
+    const around = alive(turning.around)
+    if (around) camera.swing(sub(placeOf(around), targetPosition()), yaw, pitch)
+    else camera.turnHead(yaw, pitch)
+  }
+
+  const on = (key: string) => (held.has(key) ? 1 : 0)
+  let steering = false
+  /** Arrows, plus and minus do what a drag and the wheel do. */
+  function steer(dt: number) {
+    const [x, y, z] = [on('arrowright') - on('arrowleft'), on('arrowdown') - on('arrowup'), on('-') - on('+')]
+    if (!x && !y && !z) return (steering = false)
+    if (!steering) hands.grab(center.x, center.y)
+    steering = true
+    // The view goes where the arrow points, so what a hand would hold goes the other way.
+    const px = (ride || (camera.mode === 'free' && !hand.turn) ? 0.6 : -0.6) * innerHeight * dt
+    if (x || y) dragView(x * px, y * px, 'turn')
+    if (z) hands.zoom(z * dt * 2.5, center.x, center.y)
+  }
+
   function freeFlight(dt: number) {
-    const on = (key: string) => (held.has(key) ? 1 : 0)
     const boost = held.has('shift') ? 4 : 1.2
     const thrust = scale([on('d') - on('a'), on('e') - on('q'), on('w') - on('s')], boost)
     if (!camera.flying && !length(thrust)) return
-    camera.fly(thrust, camera.flying ? nearestSurface(eyeInSpace()).km : camera.height, dt)
+    const reach = camera.flying ? nearestSurface(eyeInSpace()).km : camera.height
+    const aim = alive(hand.zoom)
+    const way = aim && sub(placeOf(aim), eyeInSpace())
+    // A point in space is flown through, a surface is not.
+    const toward = aim && way && (aim.radius ? { direction: unit(way), km: Math.max(1e-3, length(way) - aim.radius) } : { direction: aim.ray, km: Math.max(reach, dot(way, aim.ray)) })
+    camera.fly(thrust, reach, dt, toward ?? undefined)
     if (!camera.flying) return
     let eye = eyeInSpace()
     if (length(eye) > MAX_HEIGHT) eye = scale(unit(eye), MAX_HEIGHT)
@@ -195,6 +293,7 @@ async function start() {
     if (t + aim.seconds / DAY >= RANGE.end) return say('This ride would end after 2100.')
     ride = { to, t0: t, ...aim, speed: 1, back: true, before: ride?.before ?? camera.mode }
     paused = false
+    letGo()
     target = 'photon'
     camera.jump(10)
     lookAlong()
@@ -227,6 +326,22 @@ async function start() {
   /** Updates the numbers in the open panel. */
   let refresh = () => {}
 
+  /** On phones a panel can shrink to its title, and a ride starts that way: the view is the point of it. */
+  const folded = { body: false, ride: true }
+  const foldButton = button('', () => {
+    const kind = panel?.kind as keyof typeof folded
+    folded[kind] = !folded[kind]
+    showFold(kind)
+    measure()
+  }, 'fold')
+  foldButton.innerHTML = icon('fold')
+  function showFold(kind: keyof typeof folded) {
+    panelBox.classList.toggle('folded', folded[kind])
+    foldButton.ariaExpanded = String(!folded[kind])
+    foldButton.ariaLabel = folded[kind] ? 'Show more' : 'Show less'
+    if (folded[kind]) panelBox.scrollTop = 0
+  }
+
   function open(next: typeof panel) {
     panel = next
     if (next) hint('')
@@ -249,7 +364,11 @@ async function start() {
     const close = button('', () => (leaving ? overview() : open(ride ? { kind: 'ride' } : null)), 'close')
     close.innerHTML = icon('close')
     close.ariaLabel = leaving ? 'Leave the ride' : 'Close'
-    panelBox.replaceChildren(...content, close)
+    panelBox.classList.remove('folded')
+    if (panel.kind === 'body' || panel.kind === 'ride') {
+      showFold(panel.kind)
+      panelBox.replaceChildren(...content, foldButton, close)
+    } else panelBox.replaceChildren(...content, close)
     if (hadFocus) panelBox.focus({ preventScroll: true })
     refresh()
   }
@@ -282,7 +401,9 @@ async function start() {
     for (const s of Object.values(SOURCES)) list.append(node('li', '', link(s.url, s.label)))
     return [
       node('h1', '', 'Sources'), node('p', 'kind', 'Every number and image here comes from one of these.'), list,
-      node('p', 'note', 'Star data adapted from the HYG catalog by astronexus, shared under CC BY-SA 4.0. Typeface: Oxanium by Severin Meyer, OFL 1.1. NASA, JPL and ESA do not endorse this site.'),
+      node('p', 'note', 'Star data adapted from the HYG catalog by astronexus and shared under ', link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0'),
+        '. Drawn with ', link(`${import.meta.env.BASE_URL}licenses.txt`, 'three.js'), ', set in ', link(`${import.meta.env.BASE_URL}oxanium-license.txt`, 'Oxanium by Severin Meyer'),
+        '. NASA, JPL and ESA do not endorse this site.'),
     ]
   }
 
@@ -297,7 +418,8 @@ async function start() {
 
   function ridePanel() {
     const r = ride!
-    const elapsed = node('p', 'elapsed')
+    const elapsed = node('span')
+    const whole = node('small', '', `of ${formatDuration(r.seconds)}`)
     const [distance, left] = [node('dd'), node('dd')]
     const bar = node('progress')
     bar.max = 1
@@ -317,7 +439,7 @@ async function start() {
       bar.value = s / r.seconds
     }
     return [
-      node('h1', 'star', `Sunlight to ${info(r.to).name}`), node('p', 'kind', 'Time since leaving the Sun'), elapsed, bar,
+      node('h1', 'star', `Sunlight to ${info(r.to).name}`), node('p', 'kind', 'Time since leaving the Sun'), node('p', 'elapsed', elapsed, ' ', whole), bar,
       node('dl', '', node('div', '', node('dt', '', 'From the Sun'), distance), node('div', '', node('dt', '', `Reaches ${info(r.to).name} in`), left)),
       look,
       node('p', 'note', 'A camera moving with the light, without the distortions relativity would add.'),
@@ -337,11 +459,12 @@ async function start() {
   const HINTS: Record<Mode, [string, string]> = {
     top: ['Top view. Drag to move, scroll to zoom.', 'Top view. Drag to move, pinch to zoom.'],
     iso: ['Isometric view. Drag to move, scroll to zoom, Q and E to turn.', 'Isometric view. Drag to move, pinch to zoom.'],
-    free: ['Free flight. Drag to look around, scroll to fly toward the pointer, W A S D and Q E to move, Shift for more speed.',
-      'Free flight. Drag to look around, pinch to fly, two fingers to slide.'],
+    free: ['Free view. Drag to turn around what you hold, scroll to zoom, right button to slide, W A S D to fly.',
+      'Free view. Drag to turn around what you hold, pinch to zoom, two fingers to slide.'],
   }
   function setMode(mode: Mode) {
     if (ride) overview()
+    letGo()
     const landing = camera.mode === 'free' && mode !== 'free' && camera.flying
     const away = landing ? length(camera.eye) : 0
     camera.setMode(mode)
@@ -429,11 +552,14 @@ async function start() {
   }
 
   const held = new Set<string>()
+  /** Shift changes what the plus and minus keys report, and may be let go before them. */
+  const keyOf = (e: KeyboardEvent) => ({ '=': '+', '*': '+', _: '-' })[e.key] ?? e.key.toLowerCase()
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || menu.open || e.target instanceof HTMLInputElement) return
     const onButton = document.activeElement?.matches('button, summary')
-    const key = e.key.toLowerCase()
-    held.add(key)
+    const key = keyOf(e)
+    const scrolls = key.startsWith('arrow') && panelBox.contains(document.activeElement)
+    if (!scrolls) held.add(key)
     if (e.repeat) return
     const actions: Record<string, () => void> = {
       '1': () => setMode('top'), '2': () => setMode('iso'), '3': () => setMode('free'),
@@ -457,7 +583,7 @@ async function start() {
       togglePause()
     } else actions[key]?.()
   })
-  addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()))
+  addEventListener('keyup', (e) => held.delete(keyOf(e)))
   addEventListener('blur', () => held.clear())
 
   let places: Placement[] = []
@@ -485,7 +611,7 @@ async function start() {
     })
   }
   function moveCenter(dt: number) {
-    const s = 1 - Math.exp(-dt * 6)
+    const s = calm() ? 1 : 1 - Math.exp(-dt * 6)
     center.x += (area.width / 2 - center.x) * s
     center.y += (area.top + area.height / 2 - center.y) * s
   }
@@ -495,18 +621,48 @@ async function start() {
       .filter((o) => o.d < reach).sort((a, b) => a.d - b.d)[0]?.p.id
 
   const pointAt = (x: number, y: number) => [(x - center.x) / (innerHeight / 2), (center.y - y) / (innerHeight / 2)] as const
-  listen(canvas, {
-    drag(dx, dy, pan) {
-      if (camera.mode !== 'free') camera.pan(dx, dy, innerHeight)
-      else if (pan && !ride) camera.pan(dx, dy, innerHeight)
-      else camera.turnHead((dx / innerHeight) * 1.6, (dy / innerHeight) * 1.6)
+  const LOOK = 0.8 // radians for a drag over half the screen height, in place
+  const TURN = Math.PI / 2 // and around something
+
+  const dragView: InputHandlers['drag'] = (dx, dy, how) => {
+    if (camera.mode !== 'free') return camera.pan(dx, dy, innerHeight)
+    const [x, y] = [dx / (innerHeight / 2), dy / (innerHeight / 2)]
+    const grip = alive(hand.turn)
+    if (how === 'slide') {
+      if (!camera.perspective) return camera.pan(dx, dy, innerHeight)
+      const eye = eyeInSpace()
+      const depth = grip ? dot(sub(placeOf(grip), eye), camera.basis().forward) - grip.radius : 0
+      return camera.slide(x, y, depth > 0 ? depth : nearestSurface(eye).km)
+    }
+    // With nothing to hold on to, the head turns to where the hand goes, as in games.
+    if (ride || how === 'look' || !grip) return turn(-x * LOOK, y * LOOK, null)
+    // Close to a surface, turn just enough that the ground sticks to the hand.
+    const above = length(sub(placeOf(grip), eyeInSpace())) - grip.radius
+    const speed = grip.radius && camera.perspective ? Math.min(TURN, (above * TAN) / grip.radius) : TURN
+    turn(-x * speed, y * speed, grip)
+  }
+
+  const hands: InputHandlers = {
+    grab(x, y) {
+      if (camera.mode !== 'free' || ride) return
+      hand.turn = gripAt(x, y, 'turn')
+      hand.zoom = gripAt(x, y, 'zoom')
+    },
+    drag(dx, dy, how) {
+      const turns = camera.mode === 'free' && how !== 'slide'
+      dragView(turns && settings.reverseX ? -dx : dx, turns && settings.reverseY ? -dy : dy, how)
+    },
+    twist(angle) {
+      const grip = alive(hand.turn)
+      // Seen from below, everything turns the other way.
+      if (camera.mode === 'free' && !ride && grip) turn(camera.pitch < 0 ? -angle : angle, 0, grip)
     },
     zoom(factor, x, y) {
       if (ride) return
       const id = nearest(x, y, 36)
       const [px, py] = pointAt(x, y)
       if (camera.mode === 'free') {
-        camera.dolly(factor, id && camera.flying ? unit(sub(system.position(id, t), eyeInSpace())) : camera.rayAt(px, py))
+        camera.dolly(factor)
         return
       }
       if (id) follow(id)
@@ -521,7 +677,8 @@ async function start() {
       labels.hovered = id ?? null
       canvas.classList.toggle('over', id !== undefined)
     },
-  })
+  }
+  listen(canvas, hands)
 
   const labels = new Labels($('#labels'), select, calm)
   const resize = () => {
@@ -542,6 +699,7 @@ async function start() {
     timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
   })
   const barEl = $('#bar')
+  const pivot = $('#pivot')
   const scaleMain = $('#scale-main')
   const scaleMore = $('#scale-more')
 
@@ -574,6 +732,8 @@ async function start() {
       say(early ? `Before ${launchOf(gone)}, ${info(gone).name} was still on the ground.` : `JPL’s data for ${info(gone).name} ends here.`)
     }
 
+    steer(dt)
+    if (camera.mode === 'free') glide(dt)
     if (camera.mode === 'free' && !ride) freeFlight(dt)
     camera.minHeight = minHeight(target)
     camera.update(dt)
@@ -623,6 +783,14 @@ async function start() {
       visible: p.visible && !seen.some((o) => o.visible && o.depth < p.depth && o.radius > 6 && Math.hypot(o.x - p.x, o.y - p.y) < o.radius),
     }))
     labels.update(places, selected(), screen, blocked, dt)
+
+    // While turning, a small cross marks the point that stays in place, unless it is a body in plain sight.
+    const fixed = performance.now() - turning.seen < 500 ? alive(turning.around) : null
+    const [hx, hy, hz] = fixed ? toView(placeOf(fixed), focus, basis) : [0, 0, 0]
+    const hw = 1 + hz * camera.k
+    const marked = fixed !== null && hw > 1e-6 && (fixed.radius * pxPerKm) / hw < 20
+    pivot.classList.toggle('on', marked)
+    if (marked) pivot.style.transform = `translate(${(center.x + (hx * pxPerKm) / hw).toFixed(1)}px, ${(center.y - (hy * pxPerKm) / hw).toFixed(1)}px)`
 
     // paths: bright behind the body, faint ahead
     BODIES.forEach(({ id, kind, parent }, i) => {
@@ -703,11 +871,19 @@ async function start() {
 
   camera.jump(OVERVIEW_KM / Math.min(1, innerWidth / innerHeight))
   hint('Everything here is at true size. That is why you see nothing. Pick a name to go there.')
-  requestAnimationFrame(tick)
+  requestAnimationFrame((ms) => {
+    tick(ms)
+    const loading = $('#loading')
+    loading.classList.add('done')
+    setTimeout(() => loading.remove(), 700)
+  })
 
   const small = matchMedia('(max-width: 860px)').matches
   const width = small ? 2048 : 4096
-  await Promise.all([scene.loadMap('earth', width), scene.loadMap('moon', width)])
+  await Promise.all([scene.loadMap('earth', width), scene.loadMap('moon', width)]).catch((error: unknown) => {
+    console.error(error)
+    say('The pictures of Earth and the Moon could not be loaded.')
+  })
 
   if (import.meta.env.DEV) {
     Object.assign(window, { app: { camera, system, select, startRide, eye: eyeInSpace, setTime: (x: number) => (t = x), get t() { return t }, get places() { return places } } })
@@ -716,7 +892,10 @@ async function start() {
 
 start().catch((error: unknown) => {
   console.error(error)
+  document.querySelector('#loading')?.remove()
   const status = $('#status')
-  status.textContent = 'This page needs WebGL 2 and could not start. Please try a current browser.'
+  status.textContent = error instanceof LoadError
+    ? 'The data could not be loaded. Please check your connection and reload the page.'
+    : 'This page needs WebGL 2 and could not start. Please try a current browser.'
   status.classList.add('on')
 })

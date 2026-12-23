@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { Camera } from '../src/camera.ts'
+import { Camera, toView } from '../src/camera.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
 import { length, sub, unit } from '../src/system.ts'
 
@@ -9,12 +9,43 @@ const flying = () => {
   c.jump(1000)
   return c
 }
+/** Where a point stands in front of the eye: right, up, ahead. */
+const seen = (c: Camera, p: Vec3) => toView(p, c.eye, c.basis())
 
-test('turning the head leaves the eye in place', () => {
+test('turning in place leaves the eye where it is', () => {
   const c = flying()
   const eye = c.eye
   for (let i = 0; i < 50; i++) c.turnHead(0.13, i % 2 ? 0.2 : -0.17)
   expect(length(sub(c.eye, eye))).toBeLessThan(1e-6)
+})
+
+test('turning around a point keeps it in the same place on the screen, at any distance', () => {
+  for (const pivot of [[0, 0, 0], [300, -200, 90], [-4e9, 2e9, 1e8]] as Vec3[]) {
+    const c = flying()
+    const before = seen(c, pivot)
+    const eye = c.eye
+    for (let i = 0; i < 50; i++) c.swing(pivot, 0.09, i % 2 ? 0.2 : -0.17)
+    expect(length(sub(seen(c, pivot), before)) / length(before)).toBeLessThan(1e-9)
+    expect(length(sub(c.eye, eye))).toBeGreaterThan(length(before) * 0.5)
+  }
+})
+
+test('the near side follows the hand when turning, and the picture follows it when sliding', () => {
+  const near = (c: Camera): Vec3 => { const e = unit(c.eye); return [e[0] * 100, e[1] * 100, e[2] * 100] }
+  const c = flying()
+  const p = near(c)
+  const [x, y] = seen(c, p)
+  // A drag to the right and down, as main.ts passes it on.
+  c.swing([0, 0, 0], -0.1, 0.1)
+  expect(seen(c, p)[0]).toBeGreaterThan(x)
+  expect(seen(c, p)[1]).toBeLessThan(y)
+
+  const s = flying()
+  const [a, b, depth] = seen(s, [0, 0, 0])
+  s.slide(0.5, 0.25, depth)
+  const tan = Math.tan(Math.PI / 8)
+  expect((seen(s, [0, 0, 0])[0] - a) / (depth * tan)).toBeCloseTo(0.5, 9)
+  expect((seen(s, [0, 0, 0])[1] - b) / (depth * tan)).toBeCloseTo(-0.25, 9)
 })
 
 test('changing the reach leaves the eye and the view in place', () => {
@@ -27,21 +58,21 @@ test('changing the reach leaves the eye and the view in place', () => {
   expect(c.basis().forward).toEqual(forward)
 })
 
-test('flying toward a surface never passes through it', () => {
+test('zooming toward a surface never passes through it', () => {
   const c = flying()
   const body: Vec3 = [5000, 0, 0]
   c.setEye([0, 0, 0])
   for (let i = 0; i < 400; i++) {
     const left = length(sub(body, c.eye)) - 1000
-    if (i < 60) c.dolly(-0.6, unit(sub(body, c.eye)))
-    c.fly([0, 0, 0], left, 1 / 60)
+    if (i < 60) c.dolly(-0.6)
+    c.fly([0, 0, 0], left, 1 / 60, { direction: unit(sub(body, c.eye)), km: left })
     c.update(1 / 60)
     expect(length(sub(body, c.eye))).toBeGreaterThan(1000)
   }
   expect(length(sub(body, c.eye))).toBeLessThan(1001)
 })
 
-test('entering and leaving free flight ends in the right projection', () => {
+test('entering and leaving the free view ends in the right projection', () => {
   const c = new Camera()
   c.setMode('free')
   expect(c.flying).toBe(false)

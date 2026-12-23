@@ -26,6 +26,7 @@ uniform vec2 uHalf;     // km from center to screen edge, at the focus
 uniform float uK;       // perspective strength, 1/km
 uniform float uDepth;   // km around the focus where depth is linear
 uniform vec2 uShift;    // moves the focus away from panels
+const float PI = 3.14159265;
 `
 const VERTEX = /* glsl */ `${COMMON}
 vec4 toClip(vec3 v) {
@@ -112,7 +113,8 @@ out vec3 vNormal;
 out vec3 vView;
 out vec2 vUv;
 void main() {
-  vUv = uv;
+  // Maps count latitude by where the ground points, which on a flattened globe is not the angle at its center.
+  vUv = vec2(uv.x, 0.5 - atan(position.z * uRadii.x, length(position.xy) * uRadii.z) / PI);
   vNormal = uAxes * (position / uRadii) * uRadii.x;
   vView = uCenter + uAxes * (position * uRadii);
   gl_Position = toClip(vView);
@@ -129,7 +131,6 @@ uniform vec3 uRadii;
 uniform mat3 uAxes;
 uniform vec3 uSun;
 uniform sampler2D uSunlight;
-const float PI = 3.14159265;
 const float TOP = ${glsl(AIR.topKm)};
 const float AIR_KM = ${glsl(AIR.airKm)};
 const vec3 RAYLEIGH = ${glsl(AIR.rayleigh)};
@@ -262,7 +263,7 @@ in vec2 vUv;
 void main() {
   float mu = clamp(-dot(normalize(vNormal), normalize(rayThrough(vView))), 1.0e-3, 1.0);
   vec3 light = pow(vec3(mu), -0.023 + 0.292 / vec3(0.6114, 0.5491, 0.4642));
-  outColor = vec4(encode((1.0 - exp(-3.0 * light)) / (1.0 - exp(-3.0))), 1.0);
+  outColor = vec4(encode(light), 1.0);
   gl_FragDepth = depthOf(vView.z);
 }`
 
@@ -449,7 +450,7 @@ void main() {
 
 const pixels = { value: new THREE.Vector2() }
 const lineWidth = { value: 1.3 }
-const DASH = [7, 3.5] // px
+const DASH = [56, 7] // px
 const dash = { value: new THREE.Vector2(...DASH) }
 const solid = { value: new THREE.Vector2() }
 

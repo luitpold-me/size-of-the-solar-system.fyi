@@ -7,10 +7,46 @@
     <meta name="description" content="The solar system at true scale. Nothing enlarged, nothing made up." />
     <title>Size of the Solar System</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 2h28v20l-8 8H2z'/><circle cx='16' cy='16' r='10' fill='none' stroke='%235eeaf2' stroke-width='1.5'/><circle cx='16' cy='16' r='2.5' fill='%23ffe83d'/></svg>" />
+    <style>
+      /* Here and not in the stylesheet, because it has to work before anything else has arrived. */
+      #loading { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 6px; background: #000; color: #94abb0; font: 400 15px/1.4 Oxanium, system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: center; transition: opacity 0.6s; }
+      #loading.done { opacity: 0; pointer-events: none; }
+      /* On a fast connection it never shows. */
+      #loading > * { animation: loading 0.4s 0.25s backwards; }
+      #loading svg { width: 120px; height: 120px; margin-bottom: 14px; fill: none; stroke: #5eeaf2; }
+      #loading g { transform-origin: 50% 50%; animation: orbit 2.4s linear infinite; }
+      #loading b { color: #ffe83d; font-size: 24px; font-weight: 400; }
+      @keyframes loading { from { opacity: 0; } }
+      @keyframes orbit { to { rotate: 360deg; } }
+      @media (prefers-reduced-motion: reduce) { #loading g { animation: none; } }
+    </style>
   </head>
   <body>
+    <div id="loading">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="4" fill="#ffe83d" stroke="none" />
+        <g>
+          <circle cx="60" cy="60" r="46" pathLength="100" stroke-dasharray="62 38" opacity="0.5" />
+          <circle cx="106" cy="60" r="3.5" fill="#5eeaf2" stroke="none" />
+        </g>
+      </svg>
+      <p role="status">Loading the solar system</p>
+      <p aria-hidden="true">Light has already traveled<br /><b id="traveled"></b></p>
+    </div>
+    <script>
+      // True to the kilometer as far as the browser's clock goes: it starts when the page is opened.
+      ;(function count() {
+        const el = document.getElementById('traveled')
+        if (!el) return
+        el.textContent = Math.round(performance.now() * 299.792458).toLocaleString('en-US') + ' km'
+        requestAnimationFrame(count)
+      })()
+    </script>
+    <noscript><style>#loading { display: none; }</style><p>This page needs JavaScript.</p></noscript>
+
     <canvas id="view" aria-label="Solar system at true scale"></canvas>
     <div id="labels"></div>
+    <div id="pivot"></div>
 
     <button id="menu-button" class="module" data-icon="menu" aria-label="Menu" data-key="Esc"></button>
 
@@ -26,7 +62,7 @@
         <i></i>
         <button data-icon="top" data-mode="top" aria-label="Top view" data-key="1"></button>
         <button data-icon="iso" data-mode="iso" aria-label="Isometric view" data-key="2"></button>
-        <button data-icon="free" data-mode="free" aria-label="Free flight" data-key="3"></button>
+        <button data-icon="free" data-mode="free" aria-label="Free view" data-key="3"></button>
         <button data-icon="turn" id="turn" aria-label="Turn by 90°" data-key="E"></button>
       </div>
       <div id="console" class="module" role="group" aria-label="In focus">

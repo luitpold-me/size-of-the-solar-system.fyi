@@ -11,14 +11,19 @@ export type Mode = 'top' | 'iso' | 'free'
  * screen vertically at the focus. A point `z` km behind the focus is divided by 1 + z * k:
  * k = 0 is an exact orthographic view, larger k adds perspective without moving the focus.
  *
- * The free camera flies: its eye is the fixed point, and the focus is only a helper point
- * straight ahead, kept as far away as the nearest body so that numbers stay precise there.
+ * The free camera has an eye. It turns around a point that the hand holds, or around itself. The
+ * focus is only a helper point straight ahead, kept as far away as the nearest body so that
+ * numbers stay precise there.
  */
 export const FOV = Math.PI / 4
 export const ISO_PITCH = Math.atan(1 / Math.SQRT2) // true isometric: 35.264 degrees
 export const MAX_HEIGHT = 9e10 // about 600 au
 
-const TAN = Math.tan(FOV / 2)
+/** Half the view height at distance 1. */
+export const TAN = Math.tan(FOV / 2)
+
+/** The free view stops just short of straight down, where left and right lose their meaning. */
+const STEEPEST = 1.55
 
 const POSES: Record<Mode, { yaw: number; pitch: number }> = {
   top: { yaw: -Math.PI / 2, pitch: Math.PI / 2 },
@@ -81,7 +86,6 @@ export class Camera {
   private flight: Flight | null = null
   private zoomLeft = 0
   private anchor: { x: number; y: number; body: boolean } | null = null
-  private heading: Vec3 = [0, 0, 0]
   private velocity: Vec3 = [0, 0, 0]
   private readonly calm: () => boolean
 
@@ -96,6 +100,11 @@ export class Camera {
   /** True when the free camera is in the user's hands, with full perspective and no trip going on. */
   get flying() {
     return this.mode === 'free' && this.persp === 1 && !this.flight && !this.pose
+  }
+
+  /** True once the free view has its full perspective, even during a trip. */
+  get perspective() {
+    return this.mode === 'free' && this.persp === 1
   }
 
   /** Position of the eye relative to the followed body, km. Needs perspective. */
@@ -139,7 +148,7 @@ export class Camera {
     this.pose = { yaw: this.yaw, pitch: this.pitch, t: this.calm() ? 1 : 0, to: { ...POSES.iso, yaw } }
   }
 
-  // ---- free flight: everything here leaves the eye where it is, or moves the eye ----------
+  // ---- the free view: everything here leaves the eye where it is, or moves the eye ----------
 
   /** Point the free camera somewhere, at once. */
   look(yaw: number, pitch: number) {
@@ -149,18 +158,39 @@ export class Camera {
     this.turnTo(yaw, pitch)
   }
 
-  /** Turn the head by screen distance: the picture sticks to the finger. */
-  turnHead(dx: number, dy: number) {
+  /** Turn in place: the eye stays where it is. */
+  turnHead(yaw: number, pitch: number) {
     this.pose = null
     this.flight = null
-    this.turnTo(this.yaw + dx, this.pitch - dy)
+    this.turnTo(this.yaw + yaw, this.pitch + pitch)
+  }
+
+  /** Turn around a point, given relative to the followed body. The point keeps its place on the screen. */
+  swing(pivot: Vec3, yaw: number, pitch: number) {
+    // Until perspective is complete, the eye is too far out. Turning around the focus looks the same.
+    const from = this.persp === 1 ? toView(pivot, this.eye, this.basis()) : null
+    this.pose = null
+    this.flight = null
+    this.yaw += yaw
+    this.pitch = Math.max(-STEEPEST, Math.min(STEEPEST, this.pitch + pitch))
+    if (!from) return
+    const { right, up, forward } = this.basis()
+    this.setEye(sub(pivot, add(add(scale(right, from[0]), scale(up, from[1])), scale(forward, from[2]))))
+  }
+
+  /** Move sideways, so that things at a distance of `depth` km stick to the hand. In half-heights. */
+  slide(dx: number, dy: number, depth: number) {
+    this.pose = null
+    this.flight = null
+    const { right, up } = this.basis()
+    this.offset = add(this.offset, add(scale(right, -dx * depth * TAN), scale(up, dy * depth * TAN)))
   }
 
   private turnTo(yaw: number, pitch: number) {
     // While perspective still fades in, the eye is too far out to turn around it.
     const eye = this.persp === 1 ? this.eye : null
     this.yaw = yaw
-    this.pitch = Math.max(-1.55, Math.min(1.55, pitch))
+    this.pitch = Math.max(-STEEPEST, Math.min(STEEPEST, pitch))
     if (eye) this.offset = add(eye, scale(this.basis().forward, 1 / this.k))
   }
 
@@ -170,20 +200,19 @@ export class Camera {
     return unit(add(forward, add(scale(right, x * TAN), scale(up, y * TAN))))
   }
 
-  /** Fly along a world direction. The step is a share of the distance to the nearest body. */
-  dolly(logFactor: number, direction: Vec3) {
+  /** Zoom in the free view: go a share of the way to a place, or back from it. See `fly`. */
+  dolly(logFactor: number) {
     this.flight = null
     this.pose = null
     this.zoomLeft += logFactor
-    this.heading = direction
   }
 
   /**
-   * One frame of free flight. `reach` is the distance to the nearest surface: far from
+   * One frame of flying. `reach` is the distance to the nearest surface: far from
    * everything you cross astronomical units, close to a planet you creep.
-   * `thrust` is the wanted direction: right, up, forward.
+   * `thrust` is the wanted direction: right, up, forward. `toward` is where zooming goes.
    */
-  fly(thrust: Vec3, reach: number, dt: number) {
+  fly(thrust: Vec3, reach: number, dt: number, toward?: { direction: Vec3; km: number }) {
     if (length(thrust)) {
       this.flight = null
       this.pose = null
@@ -194,10 +223,10 @@ export class Camera {
     const { right, up, forward } = this.basis()
     const v = scale(this.velocity, reach * dt)
     let move = add(add(scale(right, v[0]), scale(up, v[1])), scale(forward, v[2]))
-    if (Math.abs(this.zoomLeft) > 1e-4) {
-      const step = this.zoomLeft * s * 1.6
+    if (toward && Math.abs(this.zoomLeft) > 1e-4) {
+      const step = this.zoomLeft * (this.calm() ? 1 : s * 1.6)
       this.zoomLeft -= step
-      move = add(move, scale(this.heading, reach * (1 - Math.exp(step))))
+      move = add(move, scale(toward.direction, toward.km * (1 - Math.exp(step))))
     }
     this.offset = add(this.offset, move)
   }

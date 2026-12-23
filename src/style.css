@@ -29,6 +29,8 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; background: #000; color: var(--ink); overscroll-behavior: none; }
+/* Lists scroll, but a pinch that starts on a control must not enlarge the page. It belongs to the view. */
+html { touch-action: pan-x pan-y; }
 button, a { color: inherit; font: inherit; }
 button { background: none; border: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 button svg { display: block; width: 22px; height: 22px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: square; stroke-linejoin: miter; }
@@ -75,9 +77,13 @@ input { -webkit-user-select: text; user-select: text; }
 .leaders .line.on { opacity: 0.95; }
 .leaders .dot { fill: var(--c); r: 1.4px; }
 .leaders .ring { fill: none; stroke: var(--c); stroke-width: 1; }
+/* The point that stays in place while the view turns. */
+#pivot { position: fixed; left: -9px; top: -9px; width: 18px; height: 18px; opacity: 0; transition: opacity 0.25s; pointer-events: none;
+  background: linear-gradient(var(--ink) 0 0) 50% 0 / 1px 6px, linear-gradient(var(--ink) 0 0) 50% 100% / 1px 6px, linear-gradient(var(--ink) 0 0) 0 50% / 6px 1px, linear-gradient(var(--ink) 0 0) 100% 50% / 6px 1px; background-repeat: no-repeat; }
+#pivot.on { opacity: 0.9; }
 .label {
   position: absolute; left: 0; top: 0; height: 30px; margin-top: -15px; padding: 0 6px; color: var(--ink); font-size: 14px; line-height: 30px;
-  white-space: nowrap; pointer-events: auto; will-change: transform;
+  white-space: nowrap; pointer-events: auto; touch-action: none; will-change: transform;
 }
 .label { background: linear-gradient(var(--shade), var(--shade)) center / 100% 22px no-repeat; }
 .label:hover, .label.selected, .label:focus-visible { color: var(--c); }
@@ -109,7 +115,7 @@ input { -webkit-user-select: text; user-select: text; }
   background-image: linear-gradient(135deg, var(--line) calc(var(--cut) * 0.7072 + 1px), transparent 0);
 }
 
-#hint { max-width: 640px; text-align: center; color: var(--dim); transition: opacity 0.6s; padding: 2px 10px; background: var(--shade); text-wrap: balance; }
+#hint { max-width: 760px; text-align: center; color: var(--dim); transition: opacity 0.6s; padding: 2px 10px; background: var(--shade); text-wrap: balance; }
 #hint:empty { display: none; }
 #status { max-width: 620px; text-align: center; font-size: 20px; opacity: 0; transition: opacity 0.6s; padding: 6px 14px; background: var(--shade); text-wrap: balance; }
 #status:empty { padding: 0; }
@@ -158,7 +164,8 @@ input { -webkit-user-select: text; user-select: text; }
 #panel h1 { padding-right: 40px; color: var(--c, var(--ink)); font-size: 24px; font-weight: 600; line-height: 1.15; }
 #panel .kind { color: var(--dim); }
 #panel .close { position: absolute; right: 6px; top: 6px; width: 40px; height: 40px; color: var(--dim); }
-#panel .close:hover { color: var(--ink); }
+#panel .close:hover, #panel .fold:hover { color: var(--ink); }
+#panel .fold { display: none; }
 #panel dl { margin-top: 14px; }
 #panel dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 7px 0; border-top: 1px solid var(--rule); }
 #panel dt { color: var(--dim); }
@@ -195,6 +202,7 @@ input { -webkit-user-select: text; user-select: text; }
 .pick:focus-visible { outline-offset: -2px; }
 
 #panel .elapsed { margin: 12px 0 2px; color: var(--yellow); font-size: 40px; font-weight: 300; line-height: 1.1; }
+#panel .elapsed small { color: var(--dim); font-size: 15px; font-weight: 400; }
 #panel progress { display: block; width: 100%; height: 3px; margin: 10px 0 0; appearance: none; border: 0; background: var(--rule); }
 #panel progress::-webkit-progress-bar { background: var(--rule); }
 #panel progress::-webkit-progress-value { background: var(--yellow); }
@@ -261,14 +269,27 @@ input { -webkit-user-select: text; user-select: text; }
   #panel { width: 100%; max-height: 40dvh; padding: 12px 12px 18px; }
   #panel .elapsed { margin: 4px 0; font-size: 30px; }
   #panel dl { margin-top: 10px; }
+  #panel h1 { padding-right: 84px; font-size: 21px; }
+  #panel .fold { display: block; position: absolute; right: 48px; top: 6px; width: 40px; height: 40px; color: var(--dim); }
+  #panel .fold svg { transition: rotate 0.22s ease-out; }
+  #panel.folded .fold svg { rotate: 180deg; }
+  #panel.folded { overflow: hidden; padding-bottom: 14px; }
+  #panel.folded > :not(h1, .elapsed, progress, button.fold, button.close) { display: none; }
+  #panel.folded h1 { line-height: 28px; }
+  #panel.folded .elapsed { margin: 2px 0 0; font-size: 26px; }
   #menu > div { grid: 'header' 'nav' 'body' 1fr / 1fr; height: min(560px, 100dvh - 32px); }
   #menu header { padding: 16px 16px 12px; }
   #menu nav { flex-flow: row wrap; padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--rule); }
   #menu nav button:not(.go) { flex: 1; padding: 0 4px; border: 0; border-bottom: 2px solid transparent; text-align: center; }
   #menu .body { padding: 10px 16px 24px; }
 }
+/* Next to four buttons, the date needs the room. */
+@media (max-width: 480px) {
+  #time [data-icon] { width: 38px; }
+  #clock { padding-right: 0; font-size: 14px; }
+}
 @media (max-width: 379px) {
-  #base [data-icon] { width: 40px; }
+  #base #views [data-icon], #base #console [data-icon] { width: 40px; }
   #clock { font-size: 13px; }
 }
 @media (pointer: coarse) {

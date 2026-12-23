@@ -18,6 +18,7 @@ const ICONS = {
   menu: '<path d="M4 7h16M4 12h16M4 17h10"/>',
   find: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  fold: '<path d="M6 9l6 6 6-6"/>',
 } as const
 export type IconName = keyof typeof ICONS
 
