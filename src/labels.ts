@@ -1,5 +1,4 @@
-import { BODIES, info } from './facts.ts'
-import { PARENT, type BodyId } from './system.ts'
+import { BODIES, info, type BodyId } from './bodies.ts'
 
 export interface Placement {
   id: BodyId
@@ -34,6 +33,8 @@ const SPOTS = [20, 40, 64].flatMap((reach) => [[1, -1], [1, 1], [-1, -1], [-1, 1
 const ARM = 10
 /** From this radius on the body itself is easy to see, and its marker goes away. */
 const SEEN = 1.5
+/** Markers closer together than this, in px, say nothing yet: only the most important one is shown. */
+const CROWDED = 9
 
 const svg = <K extends keyof SVGElementTagNameMap>(tag: K, className: string) => {
   const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
@@ -58,6 +59,7 @@ const through = (line: [Point, Point], o: Box) =>
 export class Labels {
   hovered: BodyId | null = null
   private items = new Map<BodyId, Item>()
+  private shown = new Set<BodyId>()
   private readonly calm: () => boolean
 
   constructor(root: HTMLElement, onSelect: (id: BodyId) => void, calm: () => boolean) {
@@ -83,31 +85,42 @@ export class Labels {
     document.fonts.ready.then(measure)
   }
 
+  /** Whether the body has a marker right now, or can be seen itself. */
+  shows(id: BodyId) {
+    return this.shown.has(id)
+  }
+
   update(places: Placement[], selected: BodyId | null, screen: Box, blocked: Box[], dt: number) {
-    const active = (id: BodyId) => id === this.hovered || this.items.get(id)!.el.matches(':focus-visible')
-    const rank = (p: Placement) => (active(p.id) ? 200 : p.id === selected ? 100 : info(p.id).rank)
+    const focused = document.activeElement?.matches('.label:focus-visible') ? document.activeElement : null
+    const active = (id: BodyId) => id === this.hovered || this.items.get(id)!.el === focused
+    const ranked = places.map((p) => ({ p, rank: active(p.id) ? 200 : p.id === selected ? 100 : info(p.id).rank }))
+      .sort((a, b) => b.rank - a.rank).map(({ p }) => p)
     const onScreen = (p: Placement) => p.visible && p.x > screen.l && p.x < screen.r && p.y > screen.t && p.y < screen.b
-    // A moon that would sit on its planet's marker says nothing yet.
-    const merged = (p: Placement) => {
-      const parent = places.find((o) => o.id === PARENT[p.id])
-      return parent !== undefined && p.id !== selected && Math.hypot(p.x - parent.x, p.y - parent.y) < 14 + Math.max(0, parent.radius - SEEN)
+    const shown = new Set<Placement>()
+    for (const p of ranked) {
+      if (!onScreen(p)) continue
+      // Moons keep clear of the disk of their planet too. Home is always marked.
+      const { parent } = info(p.id)
+      const crowded = p.id !== selected && p.id !== 'earth' && [...shown].some((o) =>
+        Math.hypot(p.x - o.x, p.y - o.y) < CROWDED + (o.id === parent ? 5 + Math.max(0, o.radius - SEEN) : 0))
+      if (!crowded) shown.add(p)
     }
-    const shown = new Set(places.filter((p) => onScreen(p) && !merged(p)))
-    const bodies = new Map([...shown].map((p) => {
+    this.shown = new Set([...shown].map((p) => p.id))
+    const bodies = [...shown].map((p) => {
       const r = p.radius > SEEN ? p.radius * 0.75 : 4
-      return [p.id, { l: p.x - r, r: p.x + r, t: p.y - r, b: p.y + r }] as const
-    }))
+      return { l: p.x - r, r: p.x + r, t: p.y - r, b: p.y + r }
+    })
     const taken: Box[] = [...blocked]
     const names: Box[] = []
     const lines: [Point, Point][] = []
 
-    // Without a known position there is nothing to point at.
-    for (const [id, { el, line, dot, ring }] of this.items) {
-      if (places.some((p) => p.id === id)) continue
-      el.style.visibility = 'hidden'
-      for (const part of [line, dot, ring]) part.style.display = 'none'
+    for (const [id, item] of this.items) {
+      if (this.shown.has(id)) continue
+      item.el.style.visibility = 'hidden'
+      for (const part of [item.line, item.dot, item.ring]) part.style.display = 'none'
+      item.knee = null
     }
-    for (const p of [...places].sort((a, b) => rank(b) - rank(a))) {
+    for (const p of shown) {
       const item = this.items.get(p.id)!
       const { el, line, dot, ring } = item
       const isActive = active(p.id)
@@ -120,15 +133,15 @@ export class Labels {
         const box: Box = { l: s.x > 0 ? from - 4 : from - item.width + 4, r: s.x > 0 ? from + item.width - 4 : from + 4, t: p.y + y - 11, b: p.y + y + 11 }
         const fits = box.l > screen.l && box.r < screen.r && box.t > screen.t && box.b < screen.b
         const reach: [Point, Point] = [p, { x: p.x + x, y: p.y + y }]
-        const free = fits && taken.every((o) => apart(box, o)) && [...bodies].every(([, o]) => apart(box, o)) &&
+        const free = fits && taken.every((o) => apart(box, o)) && bodies.every((o) => apart(box, o)) &&
           !lines.some((o) => cross(reach, o) || through(o, box)) && !names.some((o) => through(reach, o))
         return { spot, x, y, box, reach, free }
       }
-      let best = shown.has(p) ? place(item.spot) : null
-      if (best && !best.free) best = SPOTS.map((_, i) => place(i)).find((s) => s.free) ?? null
+      let best: ReturnType<typeof place> | null = place(item.spot)
+      if (!best.free) best = SPOTS.map((_, i) => place(i)).find((s) => s.free) ?? null
 
-      dot.style.display = shown.has(p) && p.radius <= SEEN ? '' : 'none'
-      const outlined = shown.has(p) && (isActive || (p.id === selected && p.radius <= SEEN))
+      dot.style.display = p.radius <= SEEN ? '' : 'none'
+      const outlined = isActive || (p.id === selected && p.radius <= SEEN)
       ring.style.display = outlined ? '' : 'none'
       for (const c of [dot, ring]) {
         c.setAttribute('cx', p.x.toFixed(1))

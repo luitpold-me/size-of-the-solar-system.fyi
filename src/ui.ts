@@ -1,4 +1,5 @@
-import { SOURCES, type SourceId } from './facts.ts'
+import type { BodyId } from './bodies.ts'
+import { SOURCES, sourceUrl, type SourceId } from './facts.ts'
 
 /** Icons on a 24 px grid, drawn with straight ends to match the type. */
 const ICONS = {
@@ -45,12 +46,17 @@ export function link(href: string, ...children: (Node | string)[]) {
 /** Numbered references like on Wikipedia: small links beside each value, names at the end. */
 export class References {
   private used: SourceId[] = []
+  private readonly about: BodyId | null
+
+  constructor(about: BodyId | null = null) {
+    this.about = about
+  }
 
   cite(ids: readonly SourceId[]) {
     const el = node('sup')
     for (const id of ids) {
       if (!this.used.includes(id)) this.used.push(id)
-      const a = link(SOURCES[id].url, String(this.used.indexOf(id) + 1))
+      const a = link(sourceUrl(id, this.about), String(this.used.indexOf(id) + 1))
       a.title = `Source: ${SOURCES[id].label}`
       a.ariaLabel = a.title
       el.append(a)
@@ -61,7 +67,7 @@ export class References {
   /** All sources used so far and the article about the object, folded away until asked for. */
   list(article: HTMLAnchorElement) {
     const list = node('ol', 'refs')
-    for (const id of this.used) list.append(node('li', '', link(SOURCES[id].url, SOURCES[id].label)))
+    for (const id of this.used) list.append(node('li', '', link(sourceUrl(id, this.about), SOURCES[id].label)))
     list.append(node('li', '', article))
     const fold = node('details', '', node('summary', '', 'Sources', node('span', '', String(list.children.length))), list)
     // Opening happens at the lower edge of a card: keep the list in view while it unfolds.

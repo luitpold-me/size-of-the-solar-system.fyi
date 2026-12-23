@@ -1,13 +1,12 @@
-import constants from './data/constants.json'
-import type { Track, Vec3 } from './ephemeris.ts'
+import { info, isProbe, moonsOf, type BodyId } from './bodies.ts'
+import data from './data/constants.json' with { type: 'json' } // also read by the build scripts
+import type { Curve, Vec3 } from './ephemeris.ts'
+import type { SourceId } from './facts.ts'
 
-export type BodyId = 'sun' | 'earth' | 'moon' | 'neptune' | 'voyager1'
+export type { BodyId }
 
 export const C_KM_S = 299792.458
 export const AU_KM = 149597870.7
-
-const { earth, moon } = constants.bodies
-const MOON_SHARE = moon.gm / (moon.gm + earth.gm)
 
 export const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 export const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
@@ -16,46 +15,114 @@ export const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 export const length = (a: Vec3) => Math.hypot(a[0], a[1], a[2])
 export const unit = (a: Vec3): Vec3 => scale(a, 1 / length(a))
 
-/** What a body circles, if not the Sun. */
-export const PARENT: Partial<Record<BodyId, BodyId>> = { moon: 'earth' }
-export const radiusOf = (id: BodyId) => (id === 'voyager1' ? 0 : constants.bodies[id].radii[0])
+/** What is known about a body. A missing value has no measurement we can name a source for. */
+export interface Physical {
+  /** Number in the JPL Small-Body Database. */
+  sbdb?: number
+  /** Semi-axes in km, as drawn. */
+  radii: number[]
+  /** Measured full lengths in km, where the drawn shape is simpler. */
+  lengths?: number[]
+  /** Mass times the gravitational constant, km^3/s^2. */
+  gm?: number
+  massLabel?: string
+  spinDays?: number
+  spinLabel?: string
+  orbitDays?: number
+  albedo?: number
+  model?: {
+    poleRa: number[]
+    poleDec: number[]
+    pm: number[]
+    nutRa: number[]
+    nutDec: number[]
+    nutPm: number[]
+    nutAngles: number[]
+    nutDegree: number[]
+  }
+  from: Partial<Record<'size' | 'mass' | 'spin' | 'orbit' | 'albedo', SourceId>>
+}
+const PHYSICAL = data.bodies as unknown as Partial<Record<BodyId, Physical>>
+export const physical = (id: BodyId): Physical | undefined => PHYSICAL[id]
+
+/** Largest radius, km. A probe is a point. */
+export const radiusOf = (id: BodyId) => physical(id)?.radii[0] ?? 0
+
+/** Mean distance in km from what a body circles, by Kepler's third law. Only decides which lines are worth drawing. */
+export function orbitKm(id: BodyId) {
+  const { gm } = physical(info(id).parent ?? 'sun')!
+  return Math.cbrt(gm! * ((physical(id)!.orbitDays! * 86400) / (2 * Math.PI)) ** 2)
+}
+
+/** Moons whose curves count from the center of mass of their system, not from the planet. */
+const fromCenterOfMass = (c: Curve) => c.meta.center.length === '500@6'.length
+const trackOf = (id: BodyId) => (id === 'earth' ? 'emb' : id)
 
 /** Sun-centered positions in km, from JPL data only. */
 export class SolarSystem {
-  private tracks: Map<string, Track>
+  private readonly curves: Map<string, Curve>
+  /** For each planet, the moons that swing it around, with their share of the system's mass. */
+  private readonly pulls = new Map<BodyId, { curve: Curve; share: number }[]>()
+  /** Positions of one moment, because every part of a frame asks for the same ones. */
+  private memo = new Map<BodyId, Vec3>()
+  private memoTime = NaN
 
-  constructor(tracks: Map<string, Track>) {
-    this.tracks = tracks
-  }
-
-  track(id: string) {
-    const t = this.tracks.get(id)
-    if (!t) throw new Error(`No track for ${id}`)
-    return t
-  }
-
-  exists(id: BodyId, t: number) {
-    return id !== 'voyager1' || this.track(id).covers(t)
-  }
-
-  position(id: BodyId, t: number): Vec3 {
-    switch (id) {
-      case 'sun':
-        return [0, 0, 0]
-      case 'earth':
-        return sub(this.track('emb').position(t), scale(this.track('moon').position(t), MOON_SHARE))
-      case 'moon':
-        return add(this.position('earth', t), this.track('moon').position(t))
-      default:
-        return this.track(id).position(t)
+  constructor(curves: Map<string, Curve>) {
+    this.curves = curves
+    for (const id of curves.keys()) {
+      const moons = moonsOf((id === 'emb' ? 'earth' : id) as BodyId)
+      if (!moons.length) continue
+      const planet = (id === 'emb' ? 'earth' : id) as BodyId
+      const total = moons.reduce((sum, m) => sum + (physical(m)!.gm ?? 0), physical(planet)!.gm!)
+      this.pulls.set(planet, moons.filter((m) => !fromCenterOfMass(this.curve(m)))
+        .map((m) => ({ curve: this.curve(m), share: physical(m)!.gm! / total })))
     }
   }
 
-  /** km/s relative to the Sun, by central difference over two minutes. */
-  speed(id: BodyId, t: number) {
+  /** The JPL curve of a body: around the Sun, or around its planet for a moon. */
+  curve(id: BodyId) {
+    const c = this.curves.get(trackOf(id))
+    if (!c) throw new Error(`No data for ${id}`)
+    return c
+  }
+
+  exists(id: BodyId, t: number) {
+    return !isProbe(id) || this.curve(id).covers(t)
+  }
+
+  position(id: BodyId, t: number): Vec3 {
+    if (id === 'sun') return [0, 0, 0]
+    if (t !== this.memoTime) {
+      this.memo.clear()
+      this.memoTime = t
+    }
+    let p = this.memo.get(id)
+    if (!p) this.memo.set(id, (p = this.find(id, t)))
+    return p
+  }
+
+  private find(id: BodyId, t: number): Vec3 {
+    const own = this.curve(id).position(t)
+    if (info(id).parent) return add(this.anchor(id, t), own)
+    // JPL gives the center of mass of a planet and its moons. The planet stands opposite them.
+    let p = own
+    for (const { curve, share } of this.pulls.get(id) ?? []) p = sub(p, scale(curve.position(t), share))
+    return p
+  }
+
+  /** The point that the curve of a body is measured from. */
+  anchor(id: BodyId, t: number): Vec3 {
+    const { parent } = info(id)
+    if (!parent) return [0, 0, 0]
+    return fromCenterOfMass(this.curve(id)) ? this.curve(parent).position(t) : this.position(parent, t)
+  }
+
+  /** km/s relative to `around`, by central difference over two minutes. */
+  speed(id: BodyId, t: number, around: BodyId = 'sun') {
     const h = 60 / 86400
     if (!this.exists(id, t - h) || !this.exists(id, t + h)) return null
-    return length(sub(this.position(id, t + h), this.position(id, t - h))) / 120
+    const at = (x: number) => sub(this.position(id, x), this.position(around, x))
+    return length(sub(at(t + h), at(t - h))) / 120
   }
 
   distance(a: BodyId, b: BodyId, t: number) {
@@ -68,10 +135,8 @@ export class SolarSystem {
    */
   hill(id: BodyId, t: number) {
     if (id === 'sun') return Infinity
-    if (id === 'voyager1') return 0
-    const parent = PARENT[id] ?? 'sun'
-    const { bodies } = constants
-    return this.distance(id, parent, t) * Math.cbrt(bodies[id].gm / (3 * bodies[parent as keyof typeof bodies].gm))
+    const parent = info(id).parent ?? 'sun'
+    return this.distance(id, parent, t) * Math.cbrt((physical(id)?.gm ?? 0) / (3 * physical(parent)!.gm!))
   }
 
   /**
@@ -80,7 +145,7 @@ export class SolarSystem {
    * the travel time in seconds.
    */
   aimLight(target: BodyId, t0: number, targetRadius = 0) {
-    const r0 = constants.bodies.sun.radii[0]
+    const r0 = radiusOf('sun')
     let seconds = 0
     let p: Vec3 = [0, 0, 0]
     for (let i = 0; i < 20; i++) {

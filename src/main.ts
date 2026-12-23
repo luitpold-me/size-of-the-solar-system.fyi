@@ -1,16 +1,17 @@
 import './style.css'
+import { BODIES, LOOKS, info, isProbe, type Body, type BodyId } from './bodies.ts'
 import manifest from './data/ephemeris.json'
 import { Camera, MAX_HEIGHT, toView, type Mode } from './camera.ts'
-import { loadTracks, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
-import { BODIES, LOOKS, SOURCES, facts, formatAu, formatDuration, formatKm, info, lightTime } from './facts.ts'
+import { loadCurves, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
+import { SOURCES, facts, formatAu, formatDuration, formatKm, launchOf, lightTime, noteOf } from './facts.ts'
 import { listen } from './input.ts'
 import { Labels, type Box, type Placement } from './labels.ts'
 import { Menu, type Settings } from './menu.ts'
-import { PATH_IDS, orbitPath, voyagerPath } from './paths.ts'
+import { pathOf, type Line } from './paths.ts'
 import { bodyAxes } from './rotation.ts'
 import { PathLine, SolarScene, type Frame } from './scene.ts'
 import { Search } from './search.ts'
-import { C_KM_S, SolarSystem, add, length, radiusOf, scale, sub, unit, type BodyId } from './system.ts'
+import { C_KM_S, SolarSystem, add, length, orbitKm, physical, radiusOf, scale, sub, unit } from './system.ts'
 import { RANGE, now, toUnix } from './time.ts'
 import { References, button, icon, link, node, type IconName } from './ui.ts'
 
@@ -31,12 +32,21 @@ const load = async (path: string) => {
 async function start() {
   const scene = new SolarScene(canvas)
   const [ephemeris, stars] = await Promise.all([load('data/ephemeris.bin'), load('data/stars.bin')])
-  const system = new SolarSystem(loadTracks(manifest as EphemerisManifest, ephemeris))
+  const system = new SolarSystem(loadCurves(manifest as unknown as EphemerisManifest, ephemeris))
   scene.setStars(stars)
 
   const camera = new Camera(calm)
-  const lines = Object.fromEntries(PATH_IDS.map((id) => [id, new PathLine(id === 'voyager1' ? 2400 : 700, LOOKS[info(id).look], id !== 'voyager1')]))
-  for (const line of Object.values(lines)) scene.add(line)
+  /** Orbits and flights, made when first seen. */
+  const lines = new Map<BodyId, { path: Line; drawn: PathLine }>()
+  function lineOf(id: BodyId) {
+    let line = lines.get(id)
+    if (!line) {
+      line = { path: pathOf(id, system), drawn: new PathLine(LOOKS[info(id).look], !isProbe(id)) }
+      scene.add(line.drawn)
+      lines.set(id, line)
+    }
+    return line
+  }
 
   // ---- time -------------------------------------------------------------------------------
   const DAY = 86400
@@ -97,10 +107,13 @@ async function start() {
     camera.retarget(before, targetPosition())
   }
 
+  /** View height after flying to a body, km: the whole globe with some space around it. */
+  const viewKm = (id: BodyId) => (isProbe(id) ? 4e7 : radiusOf(id) * 3.75)
+
   function minHeight(id: BodyId | 'photon') {
     if (id === 'photon') return 10
     // Stop where the maps run out of detail.
-    return id === 'voyager1' ? 1000 : radiusOf(id) * 0.3
+    return isProbe(id) ? 1000 : radiusOf(id) * 0.3
   }
 
   function select(id: BodyId) {
@@ -111,7 +124,7 @@ async function start() {
     camera.minHeight = 0
     if (camera.mode === 'free' && id !== 'sun') camera.faceDay(scale(unit(system.position(id, t)), -1))
     const area = freeArea()
-    camera.flyTo((info(id).viewKm * innerHeight) / Math.min(area.width, area.height))
+    camera.flyTo((viewKm(id) * innerHeight) / Math.min(area.width, area.height))
   }
 
   function overview() {
@@ -135,7 +148,7 @@ async function start() {
       const km = length(sub(eye, system.position(b.id, t))) - radiusOf(b.id)
       if (km < best.km) best = { id: b.id, km }
     }
-    return { ...best, km: Math.max(1, best.km) }
+    return { ...best, km: Math.max(1e-3, best.km) }
   }
 
   /** Travel along with whatever rules this part of space, so that a planet does not race away. */
@@ -143,7 +156,9 @@ async function start() {
     let best: { id: BodyId; reach: number } = { id: 'sun', reach: Infinity }
     for (const b of BODIES) {
       if (b.id === 'sun' || !system.exists(b.id, t)) continue
-      const reach = b.id === 'voyager1' ? (selected() === b.id ? PROBE_KM : 0) : system.hill(b.id, t)
+      // A body the user has chosen holds the camera a bit farther out than its gravity would.
+      const chosen = selected() !== b.id ? 0 : isProbe(b.id) ? PROBE_KM : radiusOf(b.id) * 50
+      const reach = Math.max(chosen, system.hill(b.id, t))
       if (reach < best.reach && length(sub(eye, system.position(b.id, t))) < reach) best = { id: b.id, reach }
     }
     return best.id
@@ -163,7 +178,7 @@ async function start() {
     for (const b of BODIES) {
       if (!system.exists(b.id, t)) continue
       const p = system.position(b.id, t)
-      const closest = Math.max(100, radiusOf(b.id) * 1.05)
+      const closest = isProbe(b.id) ? 100 : radiusOf(b.id) * 1.05
       if (length(sub(eye, p)) < closest) eye = add(p, scale(unit(sub(eye, p)), closest))
     }
     camera.setEye(sub(eye, targetPosition()))
@@ -247,14 +262,14 @@ async function start() {
 
   function bodyPanel(id: BodyId) {
     const b = info(id)
-    const refs = new References()
+    const refs = new References(id)
     const rows = facts(id, t, system).map((f) => {
       const value = node('span', '', f.value)
       return { value, el: node('div', '', node('dt', '', f.label), node('dd', '', value, refs.cite(f.source))) }
     })
     refresh = () => facts(id, t, system).forEach((f, i) => rows[i] && set(rows[i].value, f.value))
     const night = settings.night && b.look !== 'star' && b.look !== 'probe'
-    const note = node('p', 'note', b.note.text, refs.cite(b.note.source), night ? ' The night side is brightened to show the whole globe.' : '')
+    const note = node('p', 'note', ...noteOf(id).flatMap((n) => [n.text, refs.cite(n.source), ' ']), night ? 'The night side is brightened to show the whole globe.' : '')
     return [
       node('h1', b.look, b.name), node('p', 'kind', b.kind),
       ...(id === 'sun' ? [] : [goButton(id, 'Ride light here')]),
@@ -276,7 +291,7 @@ async function start() {
     return [
       node('h1', 'star', 'Ride the light'),
       node('p', 'kind', 'Leave the Sun’s surface at 299,792.458 km every second.', refs.cite(['light']), ' Where to?'),
-      ...BODIES.filter((b) => b.id !== 'sun' && system.exists(b.id, t)).map((b) => goButton(b.id, b.name, 'pick')),
+      ...BODIES.filter((b) => (b.kind === 'Planet' || isProbe(b.id)) && system.exists(b.id, t)).map((b) => goButton(b.id, b.name, 'pick')),
     ]
   }
 
@@ -459,11 +474,12 @@ async function start() {
   let screen: Box = { l: 0, r: 0, t: 0, b: 0 }
   let blocked: Box[] = []
   let area = freeArea()
-  const solid = ['#panel', '#menu-button', '#views', '#console', '#time', '#scale', '#search'].map((s) => $(s))
+  const solid = ['#panel', '#menu-button', '#views', '#console', '#time', '#scale', '#search', '#hint'].map((s) => $(s))
   function measure() {
     screen = { l: 0, r: innerWidth, t: 0, b: innerHeight }
     area = freeArea()
-    blocked = solid.filter((el) => !el.hidden).map((el) => {
+    // An empty or faded hint takes no room.
+    blocked = solid.filter((el) => el.offsetWidth && el.style.opacity !== '0').map((el) => {
       const { left, right, top, bottom } = el.getBoundingClientRect()
       return { l: left, r: right, t: top, b: bottom }
     })
@@ -474,7 +490,7 @@ async function start() {
     center.y += (area.top + area.height / 2 - center.y) * s
   }
   const nearest = (x: number, y: number, reach: number) =>
-    places.filter((p) => p.visible)
+    places.filter((p) => labels.shows(p.id))
       .map((p) => ({ p, d: Math.hypot(p.x - x, p.y - y) - p.radius }))
       .filter((o) => o.d < reach).sort((a, b) => a.d - b.d)[0]?.p.id
 
@@ -516,6 +532,9 @@ async function start() {
   addEventListener('resize', resize)
   resize()
 
+  /** At high speed some bodies circle faster than the eye can follow. Then only their lines stay. */
+  const blurred = (id: BodyId) => Math.abs(rate()) / DAY / (physical(id)?.orbitDays ?? Infinity) > (info(id).parent ? 0.45 : 3)
+
   // ---- every frame ------------------------------------------------------------------------
   const clockTime = $('#clock time')
   const clockSpeed = $('#clock span')
@@ -546,12 +565,13 @@ async function start() {
       arrive()
     }
     // Outside a probe's data: let go of it instead of inventing a place for it.
-    if (target === 'voyager1' && !system.exists(target, t)) {
-      const { start, end } = system.track('voyager1')
+    if (target !== 'photon' && !system.exists(target, t)) {
+      const { start, end } = system.curve(target).meta
       const early = t < start
+      const gone = target
       t = early ? start : end
       overview()
-      say(early ? 'Before September 5, 1977, Voyager 1 was still on the ground.' : 'JPL’s prediction for Voyager 1 ends here.')
+      say(early ? `Before ${launchOf(gone)}, ${info(gone).name} was still on the ground.` : `JPL’s data for ${info(gone).name} ends here.`)
     }
 
     if (camera.mode === 'free' && !ride) freeFlight(dt)
@@ -560,24 +580,42 @@ async function start() {
     moveCenter(dt)
     const basis = camera.basis()
     const focus = add(targetPosition(), camera.offset)
+    // The map views look from so far away that all lines of sight are parallel.
+    const k = Math.max(camera.k, 1e-15)
+    const eye = sub(focus, scale(basis.forward, 1 / k))
     const f: Frame = { focus, basis, height: camera.height, k: camera.k, aspect: innerWidth / innerHeight,
       shift: [(center.x / innerWidth) * 2 - 1, 1 - (center.y / innerHeight) * 2] }
 
     // bodies and markers
     const pxPerKm = innerHeight / camera.height
+    /** Width of an orbit on screen, by the distance of its center from the eye. */
+    const orbitPx = ({ id, parent }: Pick<Body, 'id' | 'parent'>) =>
+      isProbe(id) || id === 'sun' ? Infinity : (2 * orbitKm(id) * pxPerKm) / (k * length(sub(system.position(parent ?? 'sun', t), eye)))
+    /** Whether anything within `reach` km of a point, given in view directions, can be on screen. */
+    const inView = (v: Vec3, reach: number) => {
+      const w = 1 + v[2] * camera.k
+      const nearest = w - reach * camera.k
+      if (nearest < 1e-6) return true
+      const r = (reach * pxPerKm * (1 + (Math.hypot(v[0], v[1]) * camera.k) / w)) / nearest
+      const x = center.x + (v[0] * pxPerKm) / w
+      const y = center.y - (v[1] * pxPerKm) / w
+      return x + r > 0 && x - r < innerWidth && y + r > 0 && y - r < innerHeight
+    }
     const seen = BODIES.filter((b) => system.exists(b.id, t)).map((b) => {
       const p = system.position(b.id, t)
       const v = toView(p, focus, basis)
       const w = 1 + v[2] * camera.k
-      if (b.id !== 'voyager1') {
-        const toSun = b.id === 'sun' ? ([0, 0, 1] as Vec3) : scale(p, -1 / length(p))
-        scene.globes[b.id].place(v, bodyAxes(b.id, t), toSun, basis)
-        scene.globes[b.id].showHalo(w > 0 ? pxPerKm / w : Infinity)
+      const globe = scene.globes.get(b.id)
+      if (globe) {
+        // Behind the eye nothing is drawn, except what is close enough to reach around it.
+        globe.show(!inView(v, globe.reachKm) ? 0 : w > 0 ? pxPerKm / w : length(sub(p, eye)) < radiusOf(b.id) * 20 ? Infinity : 0)
+        if (globe.mesh.visible) globe.place(v, bodyAxes(b.id, t), b.id === 'sun' ? [0, 0, 1] : scale(p, -1 / length(p)), basis)
       }
       const radius = w > 0 ? (radiusOf(b.id) * pxPerKm) / w : 0
-      // At high speed the Moon circles faster than the eye can follow; its line stays.
-      const blurred = b.id === 'moon' && Math.abs(rate()) > 12 * DAY && target !== 'moon'
-      return { id: b.id, x: center.x + (v[0] * pxPerKm) / w, y: center.y - (v[1] * pxPerKm) / w, radius, depth: v[2], visible: w > 1e-6 && !blurred }
+      // Asteroids wait until the camera is among them: seen from far out, their names would hide the planets.
+      const early = b.kind === 'Asteroid' && orbitPx(b) < 250
+      const marked = target === b.id || selected() === b.id || (!blurred(b.id) && !early)
+      return { id: b.id, x: center.x + (v[0] * pxPerKm) / w, y: center.y - (v[1] * pxPerKm) / w, radius, depth: v[2], visible: w > 1e-6 && marked }
     })
     // A marker behind a globe is hidden, like the object itself.
     places = seen.map((p) => ({
@@ -587,16 +625,30 @@ async function start() {
     labels.update(places, selected(), screen, blocked, dt)
 
     // paths: bright behind the body, faint ahead
-    const moonOrbitPx = 384400 * 2 * pxPerKm
-    for (const id of PATH_IDS) {
-      const line = lines[id]
-      line.mesh.visible = settings.orbits && (id !== 'moon' || (moonOrbitPx > 24 && (!ride || camera.k * length(sub(system.position('earth', t), focus)) < 1e5)))
-      if (!line.mesh.visible) continue
-      const path = id === 'voyager1' ? voyagerPath(t, system) : orbitPath(id, t, system)
+    BODIES.forEach(({ id, kind, parent }, i) => {
+      if (id === 'sun') return
+      const chosen = id === selected() || id === target || id === labels.hovered
+      // Even the longest orbit stays within twice its middle distance.
+      const near = () => inView(toView(system.position(parent ?? 'sun', t), focus, basis), 2 * orbitKm(id))
+      const shown = settings.orbits && (isProbe(id) || (orbitPx({ id, parent }) > 24 && (chosen || kind !== 'Asteroid') && near()))
+      if (!shown) {
+        const line = lines.get(id)
+        if (line) line.drawn.mesh.visible = false
+        return
+      }
+      const { path, drawn } = lineOf(id)
+      drawn.mesh.visible = true
       // Dashes cover less, so they are drawn stronger.
-      const [least, most] = path.dashes ? [0.26, 0.95] : [0.16, 0.76]
-      line.set(path.points, (i) => least + (path.phase[i] <= 0 ? (most - least) * (1 + path.phase[i]) ** 2 : 0), f, path.dashes)
-    }
+      const [least, most] = isProbe(id) ? [0.16, 0.76] : [0.26, 0.95]
+      const share = chosen || kind !== 'Dwarf planet' ? 1 : 0.5
+      const center = system.anchor(id, t)
+      if (parent && blurred(id)) {
+        // Too fast to follow: an even ring, renewed five times a second, each at another moment.
+        const step = Math.abs(rate()) / DAY / 5
+        const when = Math.max(RANGE.start, Math.min(RANGE.end, (Math.round(t / step + i / 5) - i / 5) * step))
+        drawn.set(path.at(when, center, focus, camera.height), when, least * 1.6 * share, least * 1.6 * share, f)
+      } else drawn.set(path.at(t, center, focus, camera.height), t, least * share, most * share, f)
+    })
 
     scene.render(f, camera.mode === 'free' ? 1 : 0.4)
 

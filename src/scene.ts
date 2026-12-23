@@ -1,10 +1,12 @@
 import * as THREE from 'three'
 import { AIR, TABLE, sunlightTable } from './air.ts'
 import constants from './data/constants.json'
-import { FOV, toView, type Basis } from './camera.ts'
+import { BODIES, type BodyId } from './bodies.ts'
+import { FOV, type Basis } from './camera.ts'
 import type { Vec3 } from './ephemeris.ts'
+import type { Path } from './paths.ts'
 import type { Axes } from './rotation.ts'
-import { dot, scale } from './system.ts'
+import { dot, physical } from './system.ts'
 
 export interface Frame {
   focus: Vec3
@@ -71,7 +73,7 @@ const material = (vertex: string, fragment: string, uniforms: Record<string, THR
     ...extra,
   })
 
-/** Unit globe with z through the north pole and longitude 0 in the middle of the map. */
+/** Unit globe with z through the north pole and longitude 0 in the middle of the map, whose first row is the north. */
 function globe(columns = 256, rows = 128) {
   const position: number[] = []
   const uv: number[] = []
@@ -81,7 +83,7 @@ function globe(columns = 256, rows = 128) {
     for (let c = 0; c <= columns; c++) {
       const lon = (c / columns - 0.5) * 2 * Math.PI
       position.push(Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat))
-      uv.push(c / columns, r / rows)
+      uv.push(c / columns, 1 - r / rows)
       if (r < rows && c < columns) {
         const i = r * (columns + 1) + c
         index.push(i, i + 1, i + columns + 1, i + 1, i + columns + 2, i + columns + 1)
@@ -95,7 +97,10 @@ function globe(columns = 256, rows = 128) {
   return g
 }
 
+/** Smooth up close, and a light version for bodies that are small on screen. */
 const GLOBE = globe()
+const SMALL_GLOBE = globe(64, 32)
+const SMALL_PX = 30
 
 const GLOBE_VERTEX = /* glsl */ `
 in vec3 position;
@@ -336,8 +341,16 @@ export class Globe {
     this.halo.frustumCulled = false
   }
 
-  /** `pxPerKm` at the body's own distance. */
-  showHalo(pxPerKm: number) {
+  /** Radius with everything that glows around it. */
+  get reachKm() {
+    return this.radii[0] + this.haloKm
+  }
+
+  /** Draws only what covers enough of a pixel to be seen. `pxPerKm` is measured at the body's own distance. */
+  show(pxPerKm: number) {
+    const radius = this.radii[0] * pxPerKm
+    this.mesh.visible = radius > 0.25
+    this.mesh.geometry = radius > SMALL_PX ? GLOBE : SMALL_GLOBE
     if (this.halo) this.halo.visible = this.haloKm * pxPerKm > 0.5
   }
 
@@ -440,30 +453,16 @@ const DASH = [7, 3.5] // px
 const dash = { value: new THREE.Vector2(...DASH) }
 const solid = { value: new THREE.Vector2() }
 
-/** Moments along a path in days, and how many days pass per kilometer. */
-export interface Dashes {
-  t: number
-  days: number[]
-  perKm: number
-}
-
 /** A path drawn with constant width in pixels. Points are transformed in 64-bit on the CPU. */
 export class PathLine {
   readonly mesh: THREE.Mesh
-  private data: Float32Array
-  private buffer: THREE.InstancedInterleavedBuffer
-  private geometry = new THREE.InstancedBufferGeometry()
+  private data = new Float32Array(0)
+  private buffer!: THREE.InstancedInterleavedBuffer
+  private readonly geometry = new THREE.InstancedBufferGeometry()
 
-  constructor(maxPoints: number, color: string, dashed: boolean) {
-    this.data = new Float32Array(maxPoints * 5)
-    this.buffer = new THREE.InstancedInterleavedBuffer(this.data, 5)
-    this.buffer.setUsage(THREE.DynamicDrawUsage)
+  constructor(color: string, dashed: boolean) {
     this.geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3))
     this.geometry.setIndex([0, 1, 2, 0, 2, 3])
-    this.geometry.setAttribute('a', new THREE.InterleavedBufferAttribute(this.buffer, 4, 0))
-    this.geometry.setAttribute('da', new THREE.InterleavedBufferAttribute(this.buffer, 1, 4))
-    this.geometry.setAttribute('b', new THREE.InterleavedBufferAttribute(this.buffer, 4, 5))
-    this.geometry.setAttribute('db', new THREE.InterleavedBufferAttribute(this.buffer, 1, 9))
     this.mesh = new THREE.Mesh(
       this.geometry,
       material(LINE_VERTEX, LINE_FRAGMENT, {
@@ -476,16 +475,41 @@ export class PathLine {
     this.mesh.frustumCulled = false
   }
 
-  set(points: Vec3[], alpha: (i: number) => number, f: Frame, dashes: Dashes | null) {
+  private grow(points: number) {
+    this.geometry.dispose()
+    this.data = new Float32Array(Math.ceil(points * 1.3) * 5)
+    this.buffer = new THREE.InstancedInterleavedBuffer(this.data, 5)
+    this.buffer.setUsage(THREE.DynamicDrawUsage)
+    this.geometry.setAttribute('a', new THREE.InterleavedBufferAttribute(this.buffer, 4, 0))
+    this.geometry.setAttribute('da', new THREE.InterleavedBufferAttribute(this.buffer, 1, 4))
+    this.geometry.setAttribute('b', new THREE.InterleavedBufferAttribute(this.buffer, 4, 5))
+    this.geometry.setAttribute('db', new THREE.InterleavedBufferAttribute(this.buffer, 1, 9))
+  }
+
+  /** Brightness falls from `most` just behind the body to `least` half an orbit back, and stays there ahead of it. */
+  set(path: Path, t: number, least: number, most: number, f: Frame) {
+    const { count, points, days, center, back, dashPerKm } = path
+    if (count * 5 > this.data.length) this.grow(count)
     // 32-bit numbers cannot hold a date to the second. So time counts in dashes of about the
     // length seen at the focus, from a recent moment that is a gap at every spacing in use.
-    const unit = dashes ? 2 ** Math.ceil(Math.log2(((DASH[0] * f.height) / innerHeight) * dashes.perKm)) : 1
-    const since = dashes ? dashes.t % (unit * 2 ** 18) : 0
-    points.forEach((p, i) => {
-      const v = toView(p, f.focus, f.basis)
-      this.data.set([v[0], v[1], v[2], alpha(i), dashes ? (since + dashes.days[i]) / unit : 0], i * 5)
-    })
-    this.geometry.instanceCount = Math.max(0, points.length - 1)
+    const unit = dashPerKm ? 2 ** Math.ceil(Math.log2(((DASH[0] * f.height) / innerHeight) * dashPerKm)) : 1
+    const since = dashPerKm ? t % (unit * 2 ** 18) : 0
+    const { right, up, forward } = f.basis
+    const [x0, y0, z0] = [center[0] - f.focus[0], center[1] - f.focus[1], center[2] - f.focus[2]]
+    const { data } = this
+    for (let i = 0; i < count; i++) {
+      const x = points[i * 3] + x0
+      const y = points[i * 3 + 1] + y0
+      const z = points[i * 3 + 2] + z0
+      const d = days[i]
+      const o = i * 5
+      data[o] = x * right[0] + y * right[1] + z * right[2]
+      data[o + 1] = x * up[0] + y * up[1] + z * up[2]
+      data[o + 2] = x * forward[0] + y * forward[1] + z * forward[2]
+      data[o + 3] = least + (d <= 0 ? (most - least) * (1 + d / (back || 1)) ** 2 : 0)
+      data[o + 4] = dashPerKm ? (since + d) / unit : 0
+    }
+    this.geometry.instanceCount = Math.max(0, count - 1)
     this.buffer.needsUpdate = true
   }
 }
@@ -523,7 +547,7 @@ void main() {
 }`
 
 export class SolarScene {
-  readonly globes: Record<'sun' | 'earth' | 'moon' | 'neptune', Globe>
+  readonly globes = new Map<BodyId, Globe>()
   private renderer: THREE.WebGLRenderer
   private world = new THREE.Scene()
   private sky = new THREE.Scene()
@@ -540,18 +564,18 @@ export class SolarScene {
     // Dense screens do without edge smoothing: it doubles the work, and lines and air fade out on their own.
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' })
     this.renderer.autoClear = false
-    const b = constants.bodies
-    this.globes = {
-      sun: new Globe(b.sun.radii, { sun: true }),
-      earth: new Globe(b.earth.radii, { air: true }),
-      moon: new Globe(b.moon.radii, {}),
-      // A flat, matte sphere reflects 2/3 of its surface albedo at full phase, hence 3/2.
-      neptune: new Globe(b.neptune.radii, { color: scale(constants.neptuneColor as Vec3, 1.5) }),
-    }
-    for (const g of Object.values(this.globes)) {
+    for (const { id } of BODIES) {
+      const b = physical(id)
+      if (!b) continue
+      // A matte ball looks 2/3 as bright as its surface when fully lit, hence 3/2. No surface reflects more than all light.
+      const seen = (constants.colors as Record<string, number[]>)[id] ?? [b.albedo ?? 0, b.albedo ?? 0, b.albedo ?? 0]
+      const g = new Globe(b.radii, { sun: id === 'sun', air: id === 'earth', color: seen.map((c) => Math.min(1, c * 1.5)) })
+      this.globes.set(id, g)
       this.world.add(g.mesh)
       if (g.halo) this.world.add(g.halo)
     }
+    // Built ahead, so that the first globe does not stutter.
+    this.renderer.compile(this.world, this.camera)
   }
 
   set brightNights(on: boolean) {
@@ -575,11 +599,17 @@ export class SolarScene {
   }
 
   async loadMap(id: 'earth' | 'moon', width: number) {
-    const map = await new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}textures/${id}-${width}.webp`)
+    const response = await fetch(`${import.meta.env.BASE_URL}textures/${id}-${width}.webp`)
+    if (!response.ok) throw new Error(`Map of ${id}: ${response.status}`)
+    // Unpacked in the background and sent to the graphics chip right away, so that arriving there does not stutter.
+    const map = new THREE.Texture(await createImageBitmap(await response.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
+    map.flipY = false
     map.colorSpace = THREE.SRGBColorSpace
     map.wrapS = THREE.RepeatWrapping
     map.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy())
-    this.globes[id].setMap(map)
+    map.needsUpdate = true
+    this.renderer.initTexture(map)
+    this.globes.get(id)!.setMap(map)
   }
 
   resize(width: number, height: number) {

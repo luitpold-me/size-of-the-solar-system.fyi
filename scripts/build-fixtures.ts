@@ -1,7 +1,11 @@
 /** Independent Horizons answers at arbitrary times, used only by the tests. */
 import { writeFile } from 'node:fs/promises'
+import { BODIES } from '../src/bodies.ts'
 import { J2000 } from '../src/ephemeris.ts'
+import { physical } from '../src/system.ts'
 import { VECTORS, horizons, parseState } from './horizons.ts'
+import { MOONS } from './moons.ts'
+import { FADED, FLYBYS, TRACKS, daysOf } from './tracks.ts'
 
 // Fixed pseudo-random days, so that no test time falls on a sample the fit has seen.
 function times(from: number, to: number, count: number, seed: number) {
@@ -10,40 +14,65 @@ function times(from: number, to: number, count: number, seed: number) {
     return Number((from + ((i + seed / 2147483647) * (to - from)) / count).toFixed(5))
   })
 }
+const day = (date: string) => Date.parse(`${date}T00:00Z`) / 86_400_000 + 2440587.5
+const sun = '500@10'
+const PLANET_OF: Record<string, string> = { 5: 'jupiter', 6: 'saturn', 7: 'uranus', 8: 'neptune', 9: 'pluto' }
 
-const full = times(2433283, 2488069, 30, 7)
-const cases = [
-  { id: 'earth', target: '399', center: '500@10', jds: full },
-  { id: 'moon', target: '301', center: '500@399', jds: full },
-  { id: 'neptune', target: '8', center: '500@10', jds: full }, // DE441 system barycenter, what we draw
-  { id: 'neptune-nep098', target: '899', center: '500@10', jds: full }, // JPL's separate satellite solution
-  { id: 'voyager1', target: '-31', center: '500@10', jds: times(2443395, 2488060, 25, 11) },
-  { id: 'voyager1', target: '-31', center: '500@10', jds: times(2443937, 2443940, 10, 13) }, // Jupiter
-  { id: 'voyager1', target: '-31', center: '500@10', jds: times(2444555, 2444557, 10, 17) }, // Titan, Saturn
-]
+interface Case {
+  id: string
+  /** What to compare with: the stored curve, the finished position around the Sun, a planet around its center of mass, or a probe around a planet. */
+  what: 'curve' | 'position' | 'wobble' | 'flyby'
+  /** The planet of a flyby. */
+  near?: string
+  target: string
+  center: string
+  jds: number[]
+}
+const cases: Case[] = [...TRACKS, ...MOONS].map(({ id, target, center }, i) => {
+  const probe = Number(target) < 0 ? TRACKS.find((t) => t.id === id)! : null
+  const [from, to] = probe ? [day(probe.from.slice(0, 10)) + 60, day(probe.to.slice(0, 10)) - 1] : [2433283, 2488069]
+  return { id, what: 'curve', target, center: center.startsWith('500@') ? center : `500@${center}`,
+    jds: times(from, to, 12, 7 + i).filter((jd) => !FLYBYS.some((f) => f.id === id && Math.abs(jd - J2000 - daysOf(f.date)) < FADED)) }
+})
+const full = times(2433283, 2488069, 12, 101)
+cases.push(
+  { id: 'earth', what: 'position', target: '399', center: sun, jds: full },
+  { id: 'moon', what: 'position', target: '301', center: sun, jds: full },
+  ...([['mars', '499', '4'], ['jupiter', '599', '5'], ['saturn', '699', '6'], ['uranus', '799', '7'], ['neptune', '899', '8'], ['pluto', '999', '9']]
+    .map(([id, target, center]): Case => ({ id, what: 'wobble', target, center: `500@${center}`, jds: full }))),
+  // The three days around every flyby, where paths bend the most.
+  ...[...FLYBYS, { id: 'newhorizons', planet: '5', date: '2007-02-28' }, { id: 'newhorizons', planet: '9', date: '2015-07-14' }].map(({ id, planet, date }, i): Case =>
+    ({ id, what: 'flyby', near: PLANET_OF[planet], target: TRACKS.find((t) => t.id === id)!.target, center: `500@${planet}`, jds: times(day(date) - 1, day(date) + 2, 12, 31 + i) })),
+  { id: 'apophis', what: 'curve', target: '99942;', center: sun, jds: times(day('2029-04-13') - 1, day('2029-04-13') + 2, 12, 47) },
+)
 
-const positions: { id: string; t: number; p: number[] }[] = []
+const positions: { id: string; what: string; near?: string; t: number; p: number[] }[] = []
 for (const c of cases) {
   const lines = await horizons({ ...VECTORS, COMMAND: c.target, CENTER: c.center, TLIST: c.jds.join(' '), TLIST_TYPE: 'JD' })
-  lines.forEach((l) => {
+  for (const l of lines) {
     const s = parseState(l)
-    positions.push({ id: c.id, t: s.jd - J2000, p: s.p })
-  })
+    positions.push({ id: c.id, what: c.what, near: c.near, t: s.jd - J2000, p: s.p })
+  }
 }
 
 // Longitude and latitude facing the Sun: an end-to-end check of the rotation model.
 const facing: { id: string; t: number; lon: number; lat: number }[] = []
-for (const [id, target] of [['earth', '399'], ['moon', '301'], ['neptune', '899']]) {
-  const jds = times(2433283, 2469807, 12, 23)
-  const lines = await horizons({
-    EPHEM_TYPE: 'OBSERVER', COMMAND: target, CENTER: '500@10', TLIST: jds.join(' '), TLIST_TYPE: 'JD',
-    QUANTITIES: '14', TIME_TYPE: 'TT', CSV_FORMAT: 'YES', ANG_FORMAT: 'DEG', CAL_FORMAT: 'JD',
-  })
-  lines.forEach((l, i) => {
-    const n = l.split(',').map((s) => s.trim()).filter(Boolean).map(Number).filter((x) => !Number.isNaN(x))
-    if (i === 0) console.log(id, l)
-    facing.push({ id, t: n[0] - J2000, lon: n[n.length - 2], lat: n[n.length - 1] })
-  })
+const PLANETS: Record<string, string> = { mercury: '199', venus: '299', earth: '399', mars: '499', jupiter: '599', saturn: '699', uranus: '799', neptune: '899', pluto: '999' }
+for (const { id } of BODIES) {
+  if (!physical(id)?.model || id === 'sun') continue
+  const target = PLANETS[id] ?? [...MOONS, ...TRACKS].find((t) => t.id === id)!.target
+  try {
+    const lines = await horizons({
+      EPHEM_TYPE: 'OBSERVER', COMMAND: target, CENTER: sun, TLIST: times(2433283, 2469807, 8, 23).join(' '), TLIST_TYPE: 'JD',
+      QUANTITIES: '14', TIME_TYPE: 'TT', CSV_FORMAT: 'YES', ANG_FORMAT: 'DEG', CAL_FORMAT: 'JD',
+    })
+    for (const l of lines) {
+      const n = l.split(',').map((s) => s.trim()).filter(Boolean).map(Number).filter((x) => !Number.isNaN(x))
+      if (n.length >= 3) facing.push({ id, t: n[0] - J2000, lon: n[n.length - 2], lat: n[n.length - 1] })
+    }
+  } catch (e) {
+    console.log(id, 'no orientation:', String(e).slice(0, 80))
+  }
 }
-await writeFile('tests/fixtures/horizons.json', JSON.stringify({ positions, facing }, null, 1) + '\n')
-console.log(positions.length, 'positions', facing.length, 'orientations')
+await writeFile('tests/fixtures/horizons.json', JSON.stringify({ positions, facing }) + '\n')
+console.log(positions.length, 'positions', facing.length, 'orientations of', new Set(facing.map((f) => f.id)).size, 'bodies')

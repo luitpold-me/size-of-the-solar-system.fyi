@@ -1,14 +1,15 @@
-import type { BodyInfo } from './facts.ts'
-import type { BodyId } from './system.ts'
+import type { Body, BodyId } from './bodies.ts'
 import { icon, node } from './ui.ts'
 
+/** An empty search shows only the best known. */
 const LIMIT = 7
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const squeeze = (text: string) => plain(text).replace(/[^\p{L}\p{N}]/gu, '')
 
 /** Best matches first: start of the name, start of a word, inside the name, kind of object. */
-export function find<T extends Pick<BodyInfo, 'name' | 'kind' | 'rank'>>(query: string, bodies: readonly T[]): T[] {
+export function find<T extends Pick<Body, 'name' | 'kind' | 'rank'>>(query: string, bodies: readonly T[]): T[] {
   const q = squeeze(query)
+  const first = q ? bodies.length : LIMIT
   const score = (b: T) => {
     if (squeeze(b.name).startsWith(q)) return 0
     if (plain(b.name).split(/\s+/).some((w) => w.startsWith(q))) return 1
@@ -16,7 +17,7 @@ export function find<T extends Pick<BodyInfo, 'name' | 'kind' | 'rank'>>(query: 
     return plain(b.kind).split(/\s+/).some((w) => w.startsWith(q) || `${w}s` === q) ? 3 : Infinity
   }
   return bodies.map((b) => ({ b, s: score(b) })).filter((x) => x.s < Infinity)
-    .sort((x, y) => x.s - y.s || y.b.rank - x.b.rank).slice(0, LIMIT).map((x) => x.b)
+    .sort((x, y) => x.s - y.s || y.b.rank - x.b.rank).slice(0, first).map((x) => x.b)
 }
 
 /** One field that names the object in focus and finds another. The list follows the ARIA combobox pattern. */
@@ -25,13 +26,13 @@ export class Search {
   private readonly kind = node('span', 'kind')
   private readonly list = node('ul')
   private readonly root: HTMLElement
-  private readonly bodies: readonly BodyInfo[]
+  private readonly bodies: readonly Body[]
   private readonly choose: (id: BodyId) => void
-  private found: BodyInfo[] = []
+  private found: Body[] = []
   private active = 0
-  private shown: BodyInfo | null = null
+  private shown: Body | null = null
 
-  constructor(root: HTMLElement, bodies: readonly BodyInfo[], on: { choose(id: BodyId): void; focus(): void }) {
+  constructor(root: HTMLElement, bodies: readonly Body[], on: { choose(id: BodyId): void; focus(): void }) {
     this.root = root
     this.bodies = bodies
     this.choose = (id) => {
@@ -82,7 +83,7 @@ export class Search {
   }
 
   /** The object in focus, or null for none. */
-  show(body: BodyInfo | null) {
+  show(body: Body | null) {
     if (body === this.shown) return
     this.shown = body
     if (document.activeElement !== this.input) this.write()
@@ -114,6 +115,7 @@ export class Search {
   private mark(i: number) {
     this.active = i
     ;[...this.list.children].forEach((el, j) => (el.ariaSelected = String(i === j && this.found.length > 0)))
+    this.list.children[i].scrollIntoView({ block: 'nearest' })
     if (this.found.length) this.input.setAttribute('aria-activedescendant', `found-${i}`)
     else this.input.removeAttribute('aria-activedescendant')
   }

@@ -1,0 +1,61 @@
+import { expect, test } from 'vitest'
+import { BODIES } from '../src/bodies.ts'
+import { pathOf, type Path } from '../src/paths.ts'
+import { add, length, sub } from '../src/system.ts'
+import type { Vec3 } from '../src/ephemeris.ts'
+import { RANGE } from '../src/time.ts'
+import { system } from './data.ts'
+
+const point = (p: Path, i: number): Vec3 => add(p.center, [p.points[i * 3], p.points[i * 3 + 1], p.points[i * 3 + 2]])
+const ordered = (p: Path) => {
+  for (let i = 1; i < p.count; i++) if (!(p.days[i] >= p.days[i - 1])) return false
+  return true
+}
+
+test('every line exists at both ends of the time range, in order, and passes through its body', () => {
+  for (const { id } of BODIES) {
+    if (id === 'sun') continue
+    const line = pathOf(id, system)
+    for (const t of [RANGE.start, 9850, RANGE.end]) {
+      const p = line.at(t, system.anchor(id, t), [0, 0, 0], 1e10)
+      expect(p.count, id).toBeGreaterThan(30)
+      expect(p.count, id).toBeLessThan(2500)
+      expect(ordered(p), id).toBe(true)
+      expect(p.points.subarray(0, p.count * 3).every(Number.isFinite), id).toBe(true)
+      if (!system.exists(id, t)) continue
+      const now = p.days.indexOf(0)
+      // Planets with moons circle the point their line follows; Pluto stays within 2,200 km of it.
+      expect(length(sub(point(p, now), system.position(id, t))), id).toBeLessThan(2300)
+    }
+  }
+})
+
+test('remembered places stay right while time runs, forward and backward', () => {
+  for (const id of ['mercury', 'phobos', 'nereid', 'earth'] as const) {
+    const line = pathOf(id, system)
+    for (const t of [9000, 9000.01, 9003, 8990, 9400, 9000]) {
+      const p = line.at(t, system.anchor(id, t), [0, 0, 0], 1e10)
+      for (const i of [0, 7, Math.floor(p.count / 2), p.count - 1]) {
+        const at = t + p.days[i]
+        const truth = id === 'earth' ? system.position(id, at) : add(system.anchor(id, t), system.curve(id).position(at))
+        expect(length(sub(point(p, i), truth)), `${id} at ${t}`).toBeLessThan(0.01)
+      }
+    }
+  }
+})
+
+test('lines look smooth wherever the camera looks closely', () => {
+  // Half a year ahead of Earth, seen from a view 20,000 km high: far finer steps than the 1.5 days of the whole orbit.
+  const t = 9850
+  const focus = system.position('earth', t + 180)
+  const p = pathOf('earth', system).at(t, [0, 0, 0], focus, 2e4)
+  let worst = 0
+  for (let i = 1; i < p.count; i++) {
+    const [a, b] = [point(p, i - 1), point(p, i)]
+    const middle: Vec3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]
+    const truth = system.position('earth', t + (p.days[i - 1] + p.days[i]) / 2)
+    worst = Math.max(worst, length(sub(middle, truth)) / Math.max(2e4, length(sub(truth, focus))))
+  }
+  expect(worst).toBeLessThan(1e-3)
+  expect(p.count).toBeLessThan(600)
+})

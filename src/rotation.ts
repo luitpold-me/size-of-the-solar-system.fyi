@@ -1,16 +1,5 @@
-import constants from './data/constants.json'
 import type { Vec3 } from './ephemeris.ts'
-
-/** IAU rotation model, exactly as published in NASA's pck00011 kernel. */
-interface RotationModel {
-  poleRa: number[]
-  poleDec: number[]
-  pm: number[]
-  nutRa: number[]
-  nutDec: number[]
-  nutPm: number[]
-  nutAngles: number[]
-}
+import { physical, type BodyId } from './system.ts'
 
 const RAD = Math.PI / 180
 /** Obliquity Horizons uses for its ecliptic J2000 axes: 84381.448 arcseconds. */
@@ -23,15 +12,25 @@ export type Axes = [Vec3, Vec3, Vec3]
 
 const toEcliptic = (x: number, y: number, z: number): Vec3 => [x, y * CE + z * SE, -y * SE + z * CE]
 
-export function bodyAxes(id: keyof typeof constants.bodies, t: number): Axes {
-  const m: RotationModel = constants.bodies[id]
+const PLAIN: Axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+
+/**
+ * IAU rotation model, exactly as published in NASA's pck00011 kernel. Bodies without one are
+ * drawn as plain spheres, so that nothing on screen claims to know which way they face.
+ */
+export function bodyAxes(id: BodyId, t: number): Axes {
+  const m = physical(id)?.model
+  if (!m) return PLAIN
   const T = t / 36525
-  let ra = m.poleRa[0] + m.poleRa[1] * T + m.poleRa[2] * T * T
-  let dec = m.poleDec[0] + m.poleDec[1] * T + m.poleDec[2] * T * T
-  let w = m.pm[0] + m.pm[1] * t + m.pm[2] * t * t
+  let ra = m.poleRa[0] + m.poleRa[1] * T + (m.poleRa[2] ?? 0) * T * T
+  let dec = m.poleDec[0] + m.poleDec[1] * T + (m.poleDec[2] ?? 0) * T * T
+  let w = m.pm[0] + m.pm[1] * t + (m.pm[2] ?? 0) * t * t
+  const terms = m.nutDegree[0] + 1
   const n = Math.max(m.nutRa.length, m.nutDec.length, m.nutPm.length)
   for (let i = 0; i < n; i++) {
-    const angle = (m.nutAngles[2 * i] + m.nutAngles[2 * i + 1] * T) * RAD
+    let angle = 0
+    for (let j = terms - 1; j >= 0; j--) angle = angle * T + m.nutAngles[terms * i + j]
+    angle *= RAD
     ra += (m.nutRa[i] ?? 0) * Math.sin(angle)
     dec += (m.nutDec[i] ?? 0) * Math.cos(angle)
     w += (m.nutPm[i] ?? 0) * Math.sin(angle)
