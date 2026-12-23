@@ -440,7 +440,7 @@ in float db;
 uniform vec2 uPixels;
 uniform float uWidth;
 out vec2 vSide;       // distance from the middle in pixels, times w so that it stays linear on screen
-out float vAlpha;
+out float vNear;
 out float vZ;
 out float vTime;
 flat out float vRate; // time per pixel along the line, before the division by depth
@@ -471,7 +471,7 @@ void main() {
   float side = position.y * (0.5 * uWidth + 1.0);
   c.xy += normal * side * 2.0 / uPixels * c.w;
   vSide = vec2(side, 1.0) * c.w;
-  vAlpha = position.x < 0.5 ? a.w : b.w;
+  vNear = position.x < 0.5 ? a.w : b.w;
   vZ = position.x < 0.5 ? p.z : q.z;
   vTime = position.x < 0.5 ? time.x : time.y;
   vRate = abs(time.y - time.x) / max(0.5 * len * cp.w * cq.w, 1.0e-20);
@@ -480,11 +480,12 @@ void main() {
 
 const LINE_FRAGMENT = /* glsl */ `
 in vec2 vSide;
-in float vAlpha;
+in float vNear;       // 1 just behind the body, 0 half an orbit away
 in float vZ;
 in float vTime;
 flat in float vRate;
 uniform vec3 uColor;
+uniform float uStrength;
 uniform float uWidth;
 uniform vec2 uDash;   // shortest distance between two gaps, and width of a gap, in pixels
 float gap(float d, float width) {
@@ -503,7 +504,8 @@ void main() {
     cover *= gap(abs(x - floor(x + 0.5)) * length, uDash.y);
     cover *= gap(abs(fract(x) - 0.5) * length, uDash.y * clamp(length / uDash.x - 1.0, 0.0, 1.0));
   }
-  outColor = vec4(uColor, vAlpha * cover);
+  const vec3 FAR = vec3(0.50, 0.53, 0.64);
+  outColor = vec4(mix(FAR, uColor, vNear), mix(0.42, 1.0, vNear) * uStrength * cover);
   gl_FragDepth = depthOf(vZ);
 }`
 
@@ -516,6 +518,7 @@ const solid = { value: new THREE.Vector2() }
 /** A path drawn with constant width in pixels. Points are transformed in 64-bit on the CPU. */
 export class PathLine {
   readonly mesh: THREE.Mesh
+  private readonly strength = { value: 1 }
   private data = new Float32Array(0)
   private buffer!: THREE.InstancedInterleavedBuffer
   private readonly geometry = new THREE.InstancedBufferGeometry()
@@ -527,6 +530,7 @@ export class PathLine {
       this.geometry,
       material(LINE_VERTEX, LINE_FRAGMENT, {
         uColor: { value: new THREE.Color().setStyle(color, THREE.LinearSRGBColorSpace) },
+        uStrength: this.strength,
         uWidth: lineWidth,
         uPixels: pixels,
         uDash: dashed ? dash : solid,
@@ -546,8 +550,9 @@ export class PathLine {
     this.geometry.setAttribute('db', new THREE.InterleavedBufferAttribute(this.buffer, 1, 9))
   }
 
-  /** Brightness falls from `most` just behind the body to `least` half an orbit back, and stays there ahead of it. */
-  set(path: Path, t: number, least: number, most: number, f: Frame) {
+  /** The color fades into gray from just behind the body to half an orbit back. An `even` line is the same all around. */
+  set(path: Path, t: number, strength: number, even: boolean, f: Frame) {
+    this.strength.value = strength
     const { count, points, days, center, back, dashPerKm } = path
     if (count * 5 > this.data.length) this.grow(count)
     // 32-bit numbers cannot hold a date to the second. So time counts in dashes of about the
@@ -566,7 +571,7 @@ export class PathLine {
       data[o] = x * right[0] + y * right[1] + z * right[2]
       data[o + 1] = x * up[0] + y * up[1] + z * up[2]
       data[o + 2] = x * forward[0] + y * forward[1] + z * forward[2]
-      data[o + 3] = least + (d <= 0 ? (most - least) * (1 + d / (back || 1)) ** 2 : 0)
+      data[o + 3] = even ? 0.3 : d <= 0 ? (1 + d / (back || 1)) ** 2 : 0
       data[o + 4] = dashPerKm ? (since + d) / unit : 0
     }
     this.geometry.instanceCount = Math.max(0, count - 1)

@@ -174,7 +174,8 @@
     "mass": "gm",
     "orbit": "planets",
     "albedo": "planets",
-    "spin": "pck"
+    "spin": "pck",
+    "color": "mallama"
    },
    "gm": 398600.43550702266,
    "orbitDays": 365.25635535,
@@ -230,7 +231,12 @@
     "nutDegree": [
      1
     ]
-   }
+   },
+   "color": [
+    0.3321,
+    0.3711,
+    0.4295
+   ]
   },
   "mars": {
    "radii": [

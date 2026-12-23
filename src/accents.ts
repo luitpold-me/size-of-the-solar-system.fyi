@@ -1,0 +1,24 @@
+import { BODIES, type BodyId } from './bodies.ts'
+import { physical } from './system.ts'
+
+/** The two warm colors of the interface, for light and for what people built. The same values are in style.css. */
+const LIGHT = '#ffd2ba'
+const MADE = '#ff7d6b'
+
+/** How strongly the measured colors are told apart, and how light they all come out. */
+const STRENGTH = 3
+const LUMINANCE = 0.42
+const luminance = ([r, g, b]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b
+const encode = (c: number) => Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.min(1, c) ** (1 / 2.4) - 0.055))
+
+/** The measured hue of a body as a color for lines and dots. What was never measured is a neutral gray. */
+export function accent(color = [1, 1, 1]) {
+  const whole = luminance(color)
+  const strong = color.map((c) => (c / whole) ** STRENGTH)
+  const light = LUMINANCE / luminance(strong)
+  return `#${strong.map((c) => encode(c * light).toString(16).padStart(2, '0')).join('')}`
+}
+
+/** One color per object for its orbit, dot and name. These are guides: the bodies themselves keep their true colors. */
+export const ACCENTS = Object.fromEntries(BODIES.map(({ id, look }) =>
+  [id, look === 'star' ? LIGHT : look === 'probe' ? MADE : accent(physical(id)?.color)])) as Record<BodyId, string>

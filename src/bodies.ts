@@ -2,9 +2,7 @@
 
 import { RINGS } from './rings.ts'
 
-/** Line colors on the canvas. The same values are in style.css. One color per kind of object, not one per object. */
-export const LOOKS = { star: '#ffe83d', planet: '#5eeaf2', moon: '#a9bfc4', probe: '#ff6159' }
-export type Look = keyof typeof LOOKS
+export type Look = 'star' | 'planet' | 'moon' | 'probe'
 
 const planet = (name: string, rank: number, more = {}) => ({ name, kind: 'Planet', look: 'planet' as Look, rank, ...more })
 const dwarf = (name: string, more = {}) => ({ name, kind: 'Dwarf planet', look: 'planet' as Look, rank: 2.5, ...more })

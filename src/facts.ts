@@ -37,7 +37,7 @@ export const SOURCES = {
   uranusMoons: { label: 'Maps of the moons of Uranus, Caltech/JPL/USGS', url: 'https://space.jpl.nasa.gov/tmaps/uranus.html' },
   opal: { label: 'Hubble OPAL program, clouds of Jupiter and Saturn, light of the rings: NASA, ESA, A. Simon, M. Wong (CC BY 4.0)', url: 'https://doi.org/10.17909/T9G593' },
   spectra: { label: 'Spectra of the giant planets and Titan, Karkoschka 1994, via NMSU', url: 'https://atmos.nmsu.edu/planetary_datasets/indexinfrared.html' },
-  mallama: { label: 'Color of Mercury, Venus and Mars, Mallama 2017', url: 'https://arxiv.org/abs/1609.05048' },
+  mallama: { label: 'Color of Mercury, Venus, Earth and Mars, Mallama 2017', url: 'https://arxiv.org/abs/1609.05048' },
   rolo: { label: 'Color of the Moon’s near side, ROLO model, Kieffer & Stone 2005', url: 'https://doi.org/10.1086/430185' },
   apollo: { label: 'Adjustment of that model to samples from Apollo, rimopy', url: 'https://github.com/goa-uva/rimopy' },
   fornasier: { label: 'Color of Phobos, Fornasier 2024', url: 'https://arxiv.org/abs/2403.12156' },

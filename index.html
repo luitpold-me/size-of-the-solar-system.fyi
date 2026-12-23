@@ -15,16 +15,16 @@
         loading.querySelector('[role=status]').textContent = 'The page could not start. Please reload it, or try a current browser.'
       }, true)
     </script>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 2h28v20l-8 8H2z'/><circle cx='16' cy='16' r='10' fill='none' stroke='%235eeaf2' stroke-width='1.5'/><circle cx='16' cy='16' r='2.5' fill='%23ffe83d'/></svg>" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 2h28v20l-8 8H2z'/><circle cx='16' cy='16' r='10' fill='none' stroke='%2345c6f3' stroke-width='1.5'/><circle cx='16' cy='16' r='2.5' fill='%23ffd2ba'/></svg>" />
     <style>
       /* Here and not in the stylesheet, because it has to work before anything else has arrived. */
-      #loading { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 6px; background: #000; color: #94abb0; font: 400 15px/1.4 Oxanium, system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: center; transition: opacity 0.6s; }
+      #loading { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 6px; background: #000; color: #97a6cb; font: 400 15px/1.4 Oxanium, system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: center; transition: opacity 0.6s; }
       #loading.done { opacity: 0; pointer-events: none; }
       /* On a fast connection it never shows. */
       #loading > * { animation: loading 0.4s 0.25s backwards; }
-      #loading svg { width: 120px; height: 120px; margin-bottom: 14px; fill: none; stroke: #5eeaf2; }
+      #loading svg { width: 120px; height: 120px; margin-bottom: 14px; fill: none; stroke: #45c6f3; }
       #loading g { transform-origin: 50% 50%; animation: orbit 2.4s linear infinite; }
-      #loading b { color: #ffe83d; font-size: 24px; font-weight: 400; }
+      #loading b { color: #ffd2ba; font-size: 24px; font-weight: 400; }
       @keyframes loading { from { opacity: 0; } }
       @keyframes orbit { to { rotate: 360deg; } }
       @media (prefers-reduced-motion: reduce) { #loading g { animation: none; } }
@@ -33,10 +33,10 @@
   <body>
     <div id="loading">
       <svg viewBox="0 0 120 120" aria-hidden="true">
-        <circle cx="60" cy="60" r="4" fill="#ffe83d" stroke="none" />
+        <circle cx="60" cy="60" r="4" fill="#ffd2ba" stroke="none" />
         <g>
           <circle cx="60" cy="60" r="46" pathLength="100" stroke-dasharray="62 38" opacity="0.5" />
-          <circle cx="106" cy="60" r="3.5" fill="#5eeaf2" stroke="none" />
+          <circle cx="106" cy="60" r="3.5" fill="#45c6f3" stroke="none" />
         </g>
       </svg>
       <p role="status">Loading the solar system</p>

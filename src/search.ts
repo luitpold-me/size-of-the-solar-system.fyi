@@ -1,3 +1,4 @@
+import { ACCENTS } from './accents.ts'
 import type { Body, BodyId } from './bodies.ts'
 import { icon, node } from './ui.ts'
 
@@ -96,14 +97,14 @@ export class Search {
   private write() {
     this.input.value = this.shown?.name ?? ''
     this.kind.textContent = this.shown?.kind ?? ''
-    this.root.classList.remove('star', 'planet', 'moon', 'probe')
-    if (this.shown) this.root.classList.add(this.shown.look)
+    this.root.style.setProperty('--c', this.shown && ACCENTS[this.shown.id])
   }
 
   private update() {
     this.found = find(this.input.value, this.bodies)
     this.list.replaceChildren(...this.found.map((b, i) => {
-      const el = node('li', b.look, node('span', '', b.name), node('small', '', b.kind))
+      const el = node('li', '', node('span', '', b.name), node('small', '', b.kind))
+      el.style.setProperty('--c', ACCENTS[b.id])
       el.id = `found-${i}`
       el.role = 'option'
       el.addEventListener('pointermove', () => this.mark(i))

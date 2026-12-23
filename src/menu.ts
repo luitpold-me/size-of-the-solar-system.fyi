@@ -134,7 +134,7 @@ export class Menu {
     sources.insertAdjacentHTML('afterbegin', icon('sources'))
     return [
       node('p', '', 'The solar system at true scale, from 1950 to 2100. Nothing is enlarged and nothing is made up: every value, image, and motion has a linked source.'),
-      node('p', '', 'Dots, names, and lines are only guides. Orbits are dashed, flight paths solid, and both are brighter where the object has just been. If a moon circles too fast to follow, an even ring stays.'),
+      node('p', '', 'Dots, names, and lines are only guides. Orbits are dashed, flight paths solid. Where an object has just been, its line has the measured color of the object, made stronger to tell them apart. The colors of the Sun and the probes are our choice. If a moon circles too fast to follow, an even ring stays.'),
       node('p', '', 'Some things cannot be shown as they are, like the glow around the Sun or a night side. Pick an object to read what was changed.'),
       node('p', '', 'A personal, non-commercial project.'),
       sources,

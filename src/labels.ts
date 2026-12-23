@@ -1,3 +1,4 @@
+import { ACCENTS } from './accents.ts'
 import { BODIES, info, type BodyId } from './bodies.ts'
 
 export interface Placement {
@@ -68,13 +69,14 @@ export class Labels {
     root.append(sheet)
     for (const b of BODIES) {
       const el = document.createElement('button')
-      el.className = `label ${b.look}`
+      el.className = 'label'
       el.textContent = b.name
       el.addEventListener('click', () => onSelect(b.id))
       el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.hovered = b.id })
       el.addEventListener('pointerleave', () => { if (this.hovered === b.id) this.hovered = null })
       root.append(el)
-      const group = svg('g', b.look)
+      const group = svg('g', '')
+      for (const part of [el, group]) part.style.setProperty('--c', ACCENTS[b.id])
       const [line, dot, ring] = [svg('path', 'line'), svg('circle', 'dot'), svg('circle', 'ring')]
       group.append(line, dot, ring)
       sheet.append(group)

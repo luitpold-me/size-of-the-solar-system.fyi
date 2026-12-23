@@ -1,5 +1,6 @@
 import './style.css'
-import { BODIES, LOOKS, info, isProbe, type Body, type BodyId } from './bodies.ts'
+import { ACCENTS } from './accents.ts'
+import { BODIES, info, isProbe, type Body, type BodyId } from './bodies.ts'
 import manifest from './data/ephemeris.json'
 import ephemerisFile from './data/ephemeris.bin?url'
 import ringsFile from './data/rings.bin?url'
@@ -52,7 +53,7 @@ async function start() {
   function lineOf(id: BodyId) {
     let line = lines.get(id)
     if (!line) {
-      line = { path: pathOf(id, system), drawn: new PathLine(LOOKS[info(id).look], !isProbe(id)) }
+      line = { path: pathOf(id, system), drawn: new PathLine(ACCENTS[id], !isProbe(id)) }
       scene.add(line.drawn)
       lines.set(id, line)
     }
@@ -430,8 +431,10 @@ async function start() {
     }
     const night = settings.night && b.look !== 'star' && b.look !== 'probe'
     const note = node('p', 'note', ...noteOf(id).flatMap((n) => [n.text, refs.cite(n.source), ' ']), night ? `The night side${b.rings ? ', all shadows and the unlit side of the rings are' : ' is'} brightened to show the whole ${b.rings ? 'planet' : 'globe'}.` : '')
+    const name = node('h1', '', b.name)
+    name.style.setProperty('--c', ACCENTS[id])
     return [
-      node('h1', b.look, b.name), node('p', 'kind', b.kind),
+      name, node('p', 'kind', b.kind),
       ...(go ? [go.el] : []),
       node('dl', '', ...rows.map((r) => r.el)), note, refs.list(link(b.wikipedia, `${b.name} on Wikipedia`)),
     ]
@@ -454,7 +457,7 @@ async function start() {
     const goals = BODIES.filter((b) => (b.kind === 'Planet' || isProbe(b.id)) && system.exists(b.id, t)).map((b) => goButton(b.id, b.name, 'pick'))
     refresh = () => goals.forEach((g) => g.update())
     return [
-      node('h1', 'star', 'Ride the light'),
+      node('h1', 'light', 'Ride the light'),
       node('p', 'kind', 'Leave the Sun’s surface at 299,792.458 km every second.', refs.cite(['light']), ' Where to?'),
       ...goals.map((g) => g.el),
     ]
@@ -480,7 +483,7 @@ async function start() {
       bar.value = s / r.seconds
     }
     return [
-      node('h1', 'star', `Sunlight to ${info(r.to).name}`), node('p', 'kind', 'Time since leaving the Sun'), node('p', 'elapsed', elapsed, ' ', whole), bar,
+      node('h1', 'light', `Sunlight to ${info(r.to).name}`), node('p', 'kind', 'Time since leaving the Sun'), node('p', 'elapsed', elapsed, ' ', whole), bar,
       node('dl', '', node('div', '', node('dt', '', 'From the Sun'), distance), node('div', '', node('dt', '', `Reaches ${info(r.to).name} in`), left)),
       node('div', 'choices', ...looks.map((l) => l.el)),
       node('p', 'note', 'A camera moving with the light, without the distortions relativity would add.'),
@@ -881,7 +884,7 @@ async function start() {
     pivot.classList.toggle('on', marked)
     if (marked) pivot.style.transform = `translate(${(center.x + (hx * pxPerKm) / hw).toFixed(1)}px, ${(center.y - (hy * pxPerKm) / hw).toFixed(1)}px)`
 
-    // paths: bright behind the body, faint ahead
+    // paths: colored behind the body, a faint gray ahead
     BODIES.forEach(({ id, kind, parent }, i) => {
       if (id === 'sun') return
       const chosen = id === selected() || id === target || id === labels.hovered
@@ -895,16 +898,14 @@ async function start() {
       }
       const { path, drawn } = lineOf(id)
       drawn.mesh.visible = true
-      // Dashes cover less, so they are drawn stronger.
-      const [least, most] = isProbe(id) ? [0.16, 0.76] : [0.26, 0.95]
-      const share = chosen || kind !== 'Dwarf planet' ? 1 : 0.5
+      const strength = chosen ? 1 : kind === 'Dwarf planet' ? 0.35 : 0.65
       const center = system.anchor(id, t)
       if (parent && blurred(id)) {
         // Too fast to follow: an even ring, renewed five times a second, each at another moment.
         const step = Math.abs(rate()) / DAY / 5
         const when = Math.max(RANGE.start, Math.min(RANGE.end, (Math.round(t / step + i / 5) - i / 5) * step))
-        drawn.set(path.at(when, center, focus, camera.height), when, least * 1.6 * share, least * 1.6 * share, f)
-      } else drawn.set(path.at(t, center, focus, camera.height), t, least * share, most * share, f)
+        drawn.set(path.at(when, center, focus, camera.height), when, strength, true, f)
+      } else drawn.set(path.at(t, center, focus, camera.height), t, strength, false, f)
     })
 
     scene.render(f, camera.mode === 'free' ? 1 : 0.4)
