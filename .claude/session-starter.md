@@ -82,3 +82,6 @@ One line each, only what is not obvious from the code. Propose new ones at the e
 - JPL's probe files are put together from several solutions. Look for jumps where they meet before correcting anything
   across such a date.
 - After a pause, the first animation frame can carry a time from before it. Two clocks for one gap count it twice.
+- Read how a map was made before trusting its colors: the contrast of Viking's Mars was stretched until it looked blue.
+- Test drawn pixels, not only formulas. A correct formula can still end up as a dark line across a moon.
+- Browser tests run on today's date. Never expect what only today's positions give, or set the date in the test.
