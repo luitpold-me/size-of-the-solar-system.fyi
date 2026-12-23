@@ -55,7 +55,7 @@ export class Search {
     input.setAttribute('aria-controls', list.id)
     root.insertAdjacentHTML('afterbegin', icon('find'))
     this.count.role = 'status'
-    root.append(input, this.kind, list, this.count)
+    root.append(node('span', 'field', input, this.kind), list, this.count)
 
     root.addEventListener('pointerdown', (e) => {
       // A press on the icon or the list must not take the focus from the field.
@@ -100,6 +100,8 @@ export class Search {
 
   private write() {
     this.input.value = this.shown?.name ?? ''
+    // As wide as the name, so that the kind drops out of sight when there is no room for both.
+    this.input.size = this.input.value.length || 1
     this.kind.textContent = this.shown?.kind ?? ''
     this.root.style.setProperty('--c', this.shown && ACCENTS[this.shown.id])
   }

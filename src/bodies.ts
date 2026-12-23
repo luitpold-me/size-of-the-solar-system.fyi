@@ -9,7 +9,8 @@ const planet = (name: string, rank: number, more = {}) => ({ name, kind: 'Planet
 const dwarf = (name: string, more = {}) => ({ name, kind: 'Dwarf planet', look: 'planet' as Look, rank: 2.5, ...more })
 const moon = (name: string, parent: string, rank = 2, more = {}) => ({ name, kind: `Moon of ${parent}`, look: 'moon' as Look, rank, parent: parent.toLowerCase(), ...more })
 const asteroid = (name: string, more = {}) => ({ name, kind: 'Asteroid', look: 'moon' as Look, rank: 1.5, ...more })
-const probe = (name: string) => ({ name, kind: 'Space probe', look: 'probe' as Look, rank: 3 })
+const probe = (name: string, more = {}) => ({ name, kind: 'Space probe', look: 'probe' as Look, rank: 2.6, ...more })
+const leaving = (name: string) => probe(name, { rank: 3, leaving: true })
 
 interface Entry {
   name: string
@@ -24,6 +25,8 @@ interface Entry {
   rings?: { inner: number; outer: number }
   /** Title of the English Wikipedia article, if it is not the name. */
   article?: string
+  /** On its way out of the solar system. */
+  leaving?: boolean
   /** One of hundreds of moons of unknown size: a dot, with a marker only while it is chosen or pointed at. */
   dot?: boolean
 }
@@ -140,11 +143,28 @@ const TABLE = {
   bennu: asteroid('Bennu', { article: '101955_Bennu' }),
   didymos: asteroid('Didymos', { article: '65803_Didymos' }),
   apophis: asteroid('Apophis', { article: '99942_Apophis', rank: 1.6 }),
-  voyager1: probe('Voyager 1'),
-  voyager2: probe('Voyager 2'),
-  pioneer10: probe('Pioneer 10'),
-  pioneer11: probe('Pioneer 11'),
-  newhorizons: probe('New Horizons'),
+  voyager1: leaving('Voyager 1'),
+  voyager2: leaving('Voyager 2'),
+  pioneer10: leaving('Pioneer 10'),
+  pioneer11: leaving('Pioneer 11'),
+  newhorizons: leaving('New Horizons'),
+  webb: probe('James Webb', { kind: 'Space telescope', article: 'James_Webb_Space_Telescope' }),
+  parker: probe('Parker Solar Probe'),
+  solarorbiter: probe('Solar Orbiter'),
+  bepicolombo: probe('BepiColombo'),
+  messenger: probe('MESSENGER'),
+  mariner2: probe('Mariner 2'),
+  roadster: probe('Tesla Roadster', { called: 'the Tesla Roadster', kind: 'Car', rank: 1.5, article: 'Elon_Musk%27s_Tesla_Roadster' }),
+  hera: probe('Hera', { article: 'Hera_(space_mission)' }),
+  dart: probe('DART', { article: 'Double_Asteroid_Redirection_Test' }),
+  psychecraft: probe('Psyche (probe)', { called: 'Psyche', article: 'Psyche_(spacecraft)' }),
+  lucy: probe('Lucy', { article: 'Lucy_(spacecraft)' }),
+  galileo: probe('Galileo', { article: 'Galileo_(spacecraft)' }),
+  junocraft: probe('Juno (probe)', { called: 'Juno', article: 'Juno_(spacecraft)' }),
+  clipper: probe('Europa Clipper'),
+  juice: probe('Juice', { article: 'Jupiter_Icy_Moons_Explorer' }),
+  ulysses: probe('Ulysses', { article: 'Ulysses_(spacecraft)' }),
+  cassini: probe('Cassini', { article: 'Cassini%E2%80%93Huygens' }),
 } satisfies Record<string, Entry>
 
 export type NamedId = keyof typeof TABLE

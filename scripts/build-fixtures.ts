@@ -7,10 +7,12 @@ import { physical } from '../src/system.ts'
 import { VECTORS, answer, parseState } from './horizons.ts'
 import { MOONS } from './moons.ts'
 import { outerMoons } from './outer-moons.ts'
-import { FADED, FLYBYS, TRACKS, daysOf } from './tracks.ts'
+import { FADED, FLYBYS, PASSES, TRACKS, daysOf } from './tracks.ts'
 
-// Fixed pseudo-random days, so that no test time falls on a sample the fit has seen.
-function times(from: number, to: number, count: number, seed: number) {
+// Pseudo-random days, so that no test time falls on a sample the fit has seen. The same name always gets the same days.
+function times(from: number, to: number, count: number, name: string) {
+  let seed = 7
+  for (const c of name) seed = (seed * 31 + c.charCodeAt(0)) % 2147483647
   return Array.from({ length: count }, (_, i) => {
     seed = (seed * 48271) % 2147483647
     return Number((from + ((i + seed / 2147483647) * (to - from)) / count).toFixed(5))
@@ -18,7 +20,8 @@ function times(from: number, to: number, count: number, seed: number) {
 }
 const day = (date: string) => Date.parse(`${date}T00:00Z`) / 86_400_000 + 2440587.5
 const sun = '500@10'
-const PLANET_OF: Record<string, string> = { 5: 'jupiter', 6: 'saturn', 7: 'uranus', 8: 'neptune', 9: 'pluto' }
+/** What probes pass, as Horizons knows it: the planet itself, or the center of mass with its moons. */
+const PLANET_OF: Record<string, string> = { 199: 'mercury', 299: 'venus', 399: 'earth', 4: 'mars', 5: 'jupiter', 6: 'saturn', 7: 'uranus', 8: 'neptune', 9: 'pluto' }
 
 interface Case {
   id: string
@@ -33,27 +36,26 @@ interface Case {
 const spans = new Map(manifest.curves.map((c) => [c.id, [c.start + J2000, c.end + J2000]]))
 const outer = await outerMoons()
 const cases: Case[] = [...TRACKS, ...MOONS, ...outer].map(({ id, target, center }, i) => {
-  const probe = Number(target) < 0 ? TRACKS.find((t) => t.id === id)! : null
   const [first, last] = spans.get(id)!
-  const [from, to] = probe ? [day(probe.from.slice(0, 10)) + 60, day(probe.to.slice(0, 10)) - 1] : [Math.max(2433283, first), Math.min(2488069, last)]
+  const [from, to] = Number(target) < 0 ? [first + Math.min(60, (last - first) / 10), last - 1] : [Math.max(2433283, first), Math.min(2488069, last)]
   // All of the many moons far out are calculated in the same way.
   const count = i < TRACKS.length + MOONS.length ? 12 : 4
   return { id, what: 'curve', target, center: center.startsWith('500@') ? center : `500@${center}`,
-    jds: times(from, to, count, 7 + i).filter((jd) => !FLYBYS.some((f) => f.id === id && Math.abs(jd - J2000 - daysOf(f.date)) < FADED)) }
+    jds: times(from, to, count, id).filter((jd) => !FLYBYS.some((f) => f.id === id && Math.abs(jd - J2000 - daysOf(f.date)) < FADED)) }
 })
-const full = times(2433283, 2488069, 12, 101)
+const full = times(2433283, 2488069, 12, 'planets')
 cases.push(
   { id: 'earth', what: 'position', target: '399', center: sun, jds: full },
   { id: 'moon', what: 'position', target: '301', center: sun, jds: full },
   ...([['mars', '499', '4'], ['jupiter', '599', '5'], ['saturn', '699', '6'], ['uranus', '799', '7'], ['neptune', '899', '8'], ['pluto', '999', '9']]
     .map(([id, target, center]): Case => ({ id, what: 'wobble', target, center: `500@${center}`, jds: full }))),
   // The three days around every flyby, where paths bend the most.
-  ...[...FLYBYS, { id: 'newhorizons', planet: '5', date: '2007-02-28' }, { id: 'newhorizons', planet: '9', date: '2015-07-14' }].map(({ id, planet, date }, i): Case =>
-    ({ id, what: 'flyby', near: PLANET_OF[planet], target: TRACKS.find((t) => t.id === id)!.target, center: `500@${planet}`, jds: times(day(date) - 1, day(date) + 2, 12, 31 + i) })),
+  ...[...FLYBYS, ...PASSES].map(({ id, planet, date }): Case =>
+    ({ id, what: 'flyby', near: PLANET_OF[planet], target: TRACKS.find((t) => t.id === id)!.target, center: `500@${planet}`, jds: times(day(date) - 1, day(date) + 2, 12, id + date) })),
   // The weeks after a flyby, up to where JPL's two answers begin to agree and beyond.
-  ...FLYBYS.filter((f) => f.until).map(({ id, planet, date }, i): Case =>
-    ({ id, what: 'departure', near: PLANET_OF[planet], target: TRACKS.find((t) => t.id === id)!.target, center: `500@${planet}`, jds: times(day(date) + 2, day(date) + 110, 24, 61 + i) })),
-  { id: 'apophis', what: 'curve', target: '99942;', center: sun, jds: times(day('2029-04-13') - 1, day('2029-04-13') + 2, 12, 47) },
+  ...FLYBYS.filter((f) => f.until).map(({ id, planet, date }): Case =>
+    ({ id, what: 'departure', near: PLANET_OF[planet], target: TRACKS.find((t) => t.id === id)!.target, center: `500@${planet}`, jds: times(day(date) + 2, day(date) + 110, 24, `after ${id}`) })),
+  { id: 'apophis', what: 'curve', target: '99942;', center: sun, jds: times(day('2029-04-13') - 1, day('2029-04-13') + 2, 12, 'apophis') },
 )
 
 const positions: { id: string; what: string; near?: string; t: number; p: number[] }[] = []
@@ -73,7 +75,7 @@ for (const { id } of BODIES) {
   const target = PLANETS[id] ?? [...MOONS, ...TRACKS].find((t) => t.id === id)!.target
   try {
     const lines = await answer({
-      EPHEM_TYPE: 'OBSERVER', COMMAND: target, CENTER: sun, TLIST: times(2433283, 2469807, 8, 23).join(' '), TLIST_TYPE: 'JD',
+      EPHEM_TYPE: 'OBSERVER', COMMAND: target, CENTER: sun, TLIST: times(2433283, 2469807, 8, 'facing').join(' '), TLIST_TYPE: 'JD',
       QUANTITIES: '14', TIME_TYPE: 'TT', CSV_FORMAT: 'YES', ANG_FORMAT: 'DEG', CAL_FORMAT: 'JD',
     })
     for (const l of lines) {

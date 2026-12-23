@@ -1,5 +1,5 @@
 import { isProbe, type BodyId } from './bodies.ts'
-import { Track, Waves, type Vec3 } from './ephemeris.ts'
+import { Waves, type Curve, type Track, type Vec3 } from './ephemeris.ts'
 import { physical, type SolarSystem } from './system.ts'
 
 /** A line through space, as moments and places. The arrays belong to the line and change with the next call. */
@@ -10,9 +10,8 @@ export interface Path {
   center: Vec3
   /** Days from now, one per point, in order. */
   days: Float64Array
-  /** Days shown behind the body and ahead of it. */
+  /** Days behind the body until the color has faded out. */
   back: number
-  ahead: number
 }
 
 /** Moments at fixed times whose places are remembered, so that running time needs only a few new ones. */
@@ -48,9 +47,10 @@ abstract class Line {
 
   /**
    * The line at a moment, placed around `center`, with finer steps where the camera looks closely:
-   * around `focus`, in km from the Sun like the center, in a view `height` km high.
+   * around `focus`, in km from the Sun like the center, in a view `height` km high. Only a `whole`
+   * line has to reach beyond the part that is colored.
    */
-  abstract at(t: number, center: Vec3, focus: Vec3, height: number): Path
+  abstract at(t: number, center: Vec3, focus: Vec3, height: number, whole: boolean): Path
 
   /** Joins the fixed moments with now and both ends, in order of time, and refines the result near `focus`. */
   protected join(t: number, fixed: Fixed, center: Vec3, focus: Vec3, height: number, back: number, ahead: number) {
@@ -80,7 +80,7 @@ abstract class Line {
       before = day
     }
     const add = (day: number, x: number, y: number, z: number) => {
-      if (this.count) return refine(day, x, y, z, 0)
+      if (this.count) return day > before ? refine(day, x, y, z, 0) : undefined
       this.push(day, x, y, z)
       ;[ax, ay, az] = [x, y, z]
       before = day
@@ -101,7 +101,7 @@ abstract class Line {
         j++
       }
     }
-    return { count: this.count, points: this.points, days: this.days, center, back, ahead }
+    return { count: this.count, points: this.points, days: this.days, center, back }
   }
 
   private push(day: number, x: number, y: number, z: number) {
@@ -195,52 +195,85 @@ class Orbit extends Line {
   }
 }
 
-/** The whole flight as JPL has it, from launch to the end of the prediction. */
+/** A stretch of a flight: some moments and places on it, and how far the probe has turned until then around what it is counted from. */
+interface Stretch {
+  times: number[]
+  places: Float64Array
+  turns: number[]
+}
+
+/** The flight of a probe as JPL has it, around the Sun or around a planet, whichever it circles at the time. */
 class Flight extends Line {
-  private readonly times: number[] = []
-  private readonly places: Float64Array
+  private readonly stretches = new Map<Curve, Stretch>()
+  private curve: Curve
 
   constructor(id: BodyId, system: SolarSystem) {
     super(id, system)
-    const track = system.curve(id) as Track
-    const all: { t: number; p: Vec3 }[] = []
-    track.breaks.forEach((from, i, b) => {
-      const to = b[i + 1] ?? from
-      for (let j = 0; j < (to > from ? 12 : 1); j++) {
-        const t = from + ((to - from) * j) / 12
-        all.push({ t, p: track.position(t) })
-      }
-    })
-    // Keep a point only where a straight line would miss the path by a visible amount.
-    const kept = [0]
-    for (let i = 1; i < all.length - 1; i++) {
-      const [a, b] = [all[kept.at(-1)!].p, all[i + 1].p]
-      const way = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
-      const square = way[0] ** 2 + way[1] ** 2 + way[2] ** 2
-      const misses = all.slice(kept.at(-1)! + 1, i + 1).some(({ p }) => {
-        const d = [p[0] - a[0], p[1] - a[1], p[2] - a[2]]
-        const s = Math.max(0, Math.min(1, (d[0] * way[0] + d[1] * way[1] + d[2] * way[2]) / square))
-        return Math.hypot(d[0] - s * way[0], d[1] - s * way[1], d[2] - s * way[2]) > 2e-4 * Math.hypot(...p)
-      })
-      if (misses) kept.push(i)
-    }
-    kept.push(all.length - 1)
-    this.times = kept.map((i) => all[i].t)
-    this.places = Float64Array.from(kept.flatMap((i) => all[i].p))
+    this.curve = system.curve(id)
+  }
+
+  private stretch() {
+    let s = this.stretches.get(this.curve)
+    if (!s) this.stretches.set(this.curve, (s = measured(this.curve as Track)))
+    return s
   }
 
   /** Adding up days can land a hair outside the data. */
   protected override place(t: number) {
-    return super.place(Math.max(this.times[0], Math.min(this.times.at(-1)!, t)))
+    const { start, end } = this.curve.meta
+    return this.curve.position(Math.max(start, Math.min(end, t)))
   }
 
-  at(t: number, center: Vec3, focus: Vec3, height: number): Path {
-    const { times, places } = this
-    const [start, end] = [times[0], times.at(-1)!]
-    const now = Math.max(start, Math.min(end, t))
-    const fixed: Fixed = { from: 0, to: times.length, time: (i) => times[i], slot: (i) => i, places }
-    return this.join(now, fixed, center, focus, height, now - start, end - now)
+  at(t: number, center: Vec3, focus: Vec3, height: number, whole: boolean): Path {
+    this.curve = this.system.curve(this.id, t)
+    const { times, places, turns } = this.stretch()
+    const last = times.length - 1
+    const now = Math.max(times[0], Math.min(times[last], t))
+    let i = last - 1
+    while (i > 0 && times[i] > now) i--
+    // Like the line of a planet, the color ends where the probe was half a turn ago, or at its launch.
+    const [x, y, z] = this.place(now)
+    const goal = turns[i] + angle(places[i * 3], places[i * 3 + 1], places[i * 3 + 2], x, y, z) - Math.PI
+    let j = i
+    while (j > 0 && turns[j] > goal) j--
+    const from = goal <= 0 ? times[0] : Math.min(now, times[j] + (times[j + 1] - times[j]) * Math.min(1, (goal - turns[j]) / (turns[j + 1] - turns[j])))
+    const fixed: Fixed = { from: whole ? 0 : j, to: whole ? last + 1 : i + 1, time: (k) => times[k], slot: (k) => k, places }
+    return this.join(now, fixed, center, focus, height, now - from, whole ? times[last] - now : 0)
   }
+}
+
+const angle = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) =>
+  Math.atan2(Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx), ax * bx + ay * by + az * bz)
+
+function measured(track: Track): Stretch {
+  const all: { t: number; p: Vec3 }[] = []
+  track.breaks.forEach((from, i, b) => {
+    const to = b[i + 1] ?? from
+    for (let j = 0; j < (to > from ? 12 : 1); j++) {
+      const t = from + ((to - from) * j) / 12
+      const p = track.position(t)
+      const before = all.at(-1)?.p
+      // Where JPL's path jumps, pieces get so short that most of their points say nothing.
+      if (!before || t === b[b.length - 1] || Math.hypot(p[0] - before[0], p[1] - before[1], p[2] - before[2]) > 1e-3 * Math.hypot(...p)) all.push({ t, p })
+    }
+  })
+  // Keep a point only where a straight line would miss the path by a visible amount.
+  const kept = [0]
+  for (let i = 1; i < all.length - 1; i++) {
+    const [a, b] = [all[kept.at(-1)!].p, all[i + 1].p]
+    const way = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+    const square = way[0] ** 2 + way[1] ** 2 + way[2] ** 2
+    const misses = all.slice(kept.at(-1)! + 1, i + 1).some(({ p }) => {
+      const d = [p[0] - a[0], p[1] - a[1], p[2] - a[2]]
+      const s = Math.max(0, Math.min(1, (d[0] * way[0] + d[1] * way[1] + d[2] * way[2]) / square))
+      return Math.hypot(d[0] - s * way[0], d[1] - s * way[1], d[2] - s * way[2]) > 1e-3 * Math.hypot(...p)
+    })
+    if (misses) kept.push(i)
+  }
+  kept.push(all.length - 1)
+  const turns = [0]
+  for (let i = 1; i < kept.length; i++) turns.push(turns[i - 1] + angle(...all[kept[i - 1]].p, ...all[kept[i]].p))
+  return { times: kept.map((i) => all[i].t), places: Float64Array.from(kept.flatMap((i) => all[i].p)), turns }
 }
 
 export const pathOf = (id: BodyId, system: SolarSystem): Line => (isProbe(id) ? new Flight(id, system) : new Orbit(id, system))

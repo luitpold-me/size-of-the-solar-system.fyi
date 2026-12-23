@@ -1,7 +1,8 @@
-import { BODIES, info, isProbe, moonsOf, type BodyId } from './bodies.ts'
+import { BODIES, called, info, isProbe, moonsOf, type BodyId } from './bodies.ts'
 import { MAPS } from './maps.ts'
 import { axesOf } from './rotation.ts'
 import { AU_KM, C_KM_S, dot, isPoint, physical, radiusOf, unit, type SolarSystem } from './system.ts'
+import { toUnix } from './time.ts'
 
 /** Every value on screen names its source. The type makes `source` mandatory. */
 export const SOURCES = {
@@ -148,14 +149,59 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   pluto: [{ text: 'Pluto and Charon both circle a point outside Pluto. The line is the path of that point.', source: ['horizons'] }],
   apophis: [{ text: 'On April 13, 2029, it passes about 31,600 km above the ground, closer than some satellites. Radar shows a long shape, about 450 by 170 m. It is shown as a ball.', source: ['wikipedia'] }],
   hyperion: [{ text: 'It tumbles so chaotically that nobody can say which side it shows on a given day.', source: ['pck'] }],
-  pioneer10: [{ text: 'Its last signal arrived on January 23, 2003. Since then its path is calculated.', source: ['pioneer10'] }],
-  pioneer11: [{ text: 'The last contact was on September 30, 1995. Since then its path is calculated.', source: ['pioneer11'] }],
 }
 
-/** The largest step in JPL's path of each probe, found by comparing every sample with the speed around it. */
-const JUMPS: Partial<Record<BodyId, string>> = {
-  voyager1: '64,000 km, on January 1, 1981', voyager2: '610 km, on August 29, 1989', newhorizons: '4,700 km, on October 1, 2021',
-  pioneer10: '127,000 km, on June 12, 1983', pioneer11: '459,000 km, on May 26, 1976',
+/** What there is to say about a probe besides its position. All dates are UTC. */
+interface Flight {
+  launched: string
+  /** Source of that date, if it is not JPL's data sheet. */
+  by?: SourceId
+  /** What the path rests on. */
+  path?: Note
+  /** Why the path ends before JPL's data does, or what happened then. */
+  over?: Note
+  /** Its flybys are taken from another path of JPL, see FLYBYS in scripts/tracks.ts. */
+  patched?: true
+}
+const path = (text: string, ...source: SourceId[]): Note => ({ text, source: source.length ? source : ['horizons'] })
+const measured = (until: string) => path(`JPL’s path follows measurements until ${until}. After that it is a prediction.`)
+const FLIGHTS: Partial<Record<BodyId, Flight>> = {
+  voyager1: { launched: 'September 5, 1977', by: 'voyager', patched: true, path: path('Until January 1, 1981, JPL’s path is only a rough one, made to match the known events. From then on it follows measurements until 1992, and it is calculated since.') },
+  voyager2: { launched: 'August 20, 1977', by: 'voyager', patched: true, path: path('Until August 29, 1989, JPL’s path is only a rough one, made to match the known events. From then on it follows measurements until 1992, and it is calculated since.') },
+  // 01:49 UTC, still March 2 in Florida.
+  pioneer10: { launched: 'March 3, 1972', by: 'wikipedia', patched: true, path: path('Its last signal arrived on January 23, 2003. Since then its path is calculated.', 'pioneer10') },
+  pioneer11: { launched: 'April 6, 1973', by: 'pioneer11', patched: true, path: path('The last contact was on September 30, 1995. Since then its path is calculated.', 'pioneer11') },
+  newhorizons: { launched: 'January 19, 2006', by: 'newhorizons', path: measured('July 20, 2026') },
+  webb: { launched: 'December 25, 2021', path: measured('December 13, 2026') },
+  parker: { launched: 'August 12, 2018', path: measured('November 15, 2026') },
+  solarorbiter: { launched: 'February 10, 2020', path: measured('December 6, 2026') },
+  bepicolombo: { launched: 'October 20, 2018', over: path('BepiColombo has circled Mercury since November 2026. Its quick orbits from December 14, 2026, on are not shown.') },
+  messenger: { launched: 'August 3, 2004', over: path('MESSENGER circled Mercury from March 18, 2011, to 2015. These quick orbits are not shown.', 'horizons', 'wikipedia') },
+  mariner2: { launched: 'August 27, 1962', path: path('JPL’s path is rebuilt from the radio signals of 1962. It is meant for history, not for precise work.'), over: path('JPL’s path for Mariner 2 ends on December 31, 1962, 17 days after it passed Venus.') },
+  roadster: { launched: 'February 6, 2018', path: path('JPL’s path follows sightings from February 8 to March 19, 2018. Since then it is calculated. By the 2080s, it may be off by several million km.') },
+  hera: { launched: 'October 7, 2024', path: measured('November 1, 2026') },
+  dart: { launched: 'November 24, 2021', over: path('DART hit Dimorphos, the moon of Didymos, on September 26, 2022.') },
+  psychecraft: { launched: 'October 13, 2023', path: measured('December 10, 2026') },
+  lucy: { launched: 'October 16, 2021', path: measured('November 22, 2026') },
+  galileo: { launched: 'October 18, 1989', path: path('JPL’s path follows measurements until August 12, 2002. The last year is calculated.'), over: path('Galileo plunged into Jupiter’s atmosphere on September 21, 2003.') },
+  junocraft: { launched: 'August 5, 2011', path: measured('November 23, 2026') },
+  clipper: { launched: 'October 14, 2024', path: measured('December 9, 2026') },
+  juice: { launched: 'April 14, 2023', path: measured('November 18, 2026') },
+  ulysses: { launched: 'October 6, 1990', patched: true, path: path('The last contact was on June 29, 2009. Since then its path is calculated.') },
+  cassini: { launched: 'October 15, 1997', over: path('Cassini burned up in Saturn’s atmosphere on September 15, 2017.') },
+}
+
+const inUTC = (options: Intl.DateTimeFormatOptions) => (t: number) => new Date(toUnix(t) * 1000).toLocaleDateString('en-US', { timeZone: 'UTC', ...options })
+export const monthOf = inUTC({ month: 'long', year: 'numeric' })
+const dayOf = inUTC({ month: 'long', day: 'numeric', year: 'numeric' })
+
+/** Why something cannot be shown at a moment outside its data. */
+export function absence(id: BodyId, t: number, system: SolarSystem): Note {
+  const { start, end } = system.span(id)
+  const flight = FLIGHTS[id]
+  if (t > end) return flight?.over ?? path(`JPL’s data for ${called(id)} ends in ${monthOf(end)}.`)
+  if (flight && toUnix(t) * 1000 < Date.parse(`${flight.launched} UTC`)) return path(`Before ${flight.launched}, ${called(id)} was still on the ground.`, flight.by ?? 'horizons')
+  return path(`JPL’s data for ${called(id)} starts in ${monthOf(start)}.`)
 }
 
 /** Which paper says how much the flat shape of a planet pulls. */
@@ -163,15 +209,17 @@ const SHAPES: Partial<Record<BodyId, SourceId>> = { jupiter: 'jupiterShape', sat
 
 const WITH_DOTS = new Set(BODIES.filter((b) => b.dot).map((b) => b.parent))
 
-export function noteOf(id: BodyId): Note[] {
+export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   const more = NOTES[id] ?? []
   const notes: Note[] = []
   if (isProbe(id)) {
-    notes.push(...more)
-    notes.push({ text: 'Only its position is shown. At true scale the probe is far too small to see.', source: ['horizons'] })
-    // New Horizons is the one probe for which both paths agree, see scripts/tracks.ts.
-    if (id !== 'newhorizons') notes.push({ text: 'JPL has two slightly different paths for its flybys, one around the Sun and one around the planet. Close to a planet the second is used, with a slow change between them over the months before and after.', source: ['horizons'] })
-    notes.push({ text: `JPL’s path was put together from several solutions and jumps where they meet, by up to ${JUMPS[id]}.`, source: ['horizons'] })
+    const { path, over, patched } = FLIGHTS[id]!
+    if (path) notes.push(path)
+    if (over) notes.push(over)
+    notes.push({ text: 'Only its position is shown. At true scale it is far too small to see.', source: ['horizons'] })
+    if (patched) notes.push({ text: 'JPL has two slightly different paths for its flybys, one around the Sun and one around the planet. Close to a planet the second is used, with a slow change between them over the months before and after.', source: ['horizons'] })
+    const jump = system.jump(id)
+    if (jump) notes.push({ text: `JPL’s path was put together from several solutions and jumps where they meet, by up to ${formatKm(jump.km)}, on ${dayOf(jump.t)}.`, source: ['horizons'] })
     return notes
   }
   const b = physical(id)!
@@ -254,29 +302,23 @@ export function sourceUrl(source: SourceId, id: BodyId | null) {
   return SOURCES[source].url
 }
 
-const LAUNCHES: Partial<Record<BodyId, { date: string; source: SourceId }>> = {
-  voyager1: { date: 'September 5, 1977', source: 'voyager' },
-  voyager2: { date: 'August 20, 1977', source: 'voyager' },
-  // 01:49 UTC, still March 2 in Florida.
-  pioneer10: { date: 'March 3, 1972', source: 'wikipedia' },
-  pioneer11: { date: 'April 6, 1973', source: 'pioneer11' },
-  newhorizons: { date: 'January 19, 2006', source: 'newhorizons' },
-}
-export const launchOf = (id: BodyId) => LAUNCHES[id]!.date
-
 const formatOrbit = (days: number) => (days > 1000 ? `${sig(days / 365.25)} years` : formatDuration(days * 86400))
 
 export function facts(id: BodyId, t: number, system: SolarSystem): Fact[] {
   const out: Fact[] = []
   const add = (label: string, value: string, ...source: SourceId[]) => out.push({ label, value, source })
-  const { parent } = info(id)
+  const parent = system.around(id, t)
   if (parent) add(`From ${info(parent).name}`, formatKm(system.distance(id, parent, t)), 'horizons')
   if (id !== 'sun') {
     const d = system.distance(id, 'sun', t)
     add('From the Sun', `${formatKm(d)} (${formatAu(d)})`, 'horizons', 'au')
   }
   // The same way as on the light ride: from surface to surface.
-  if (id === 'earth') add('Sunlight takes', formatDuration(system.aimLight(id, t, radiusOf(id))!.seconds), 'horizons', 'light')
+  if (id === 'earth') {
+    // Light that leaves in the last minutes of 2099 arrives after the data ends.
+    const aim = system.aimLight(id, t, radiusOf(id))
+    add('Sunlight takes', aim ? formatDuration(aim.seconds) : 'No data', 'horizons', 'light')
+  }
   else {
     const d = system.distance(id, 'earth', t)
     if (parent !== 'earth') add('From Earth', `${formatKm(d)}${d > 1e7 ? ` (${formatAu(d)})` : ''}`, 'horizons', 'au')
@@ -285,7 +327,8 @@ export function facts(id: BodyId, t: number, system: SolarSystem): Fact[] {
   const speed = id === 'sun' ? null : system.speed(id, t, parent)
   if (speed !== null) add(parent ? `Speed around ${info(parent).name}` : isProbe(id) ? 'Speed relative to the Sun' : 'Speed around the Sun', `${sig(speed)} km/s`, 'horizons')
   if (isProbe(id)) {
-    add('Launched', LAUNCHES[id]!.date, LAUNCHES[id]!.source)
+    const { launched, by } = FLIGHTS[id]!
+    add('Launched', launched, by ?? 'horizons')
     return out
   }
 

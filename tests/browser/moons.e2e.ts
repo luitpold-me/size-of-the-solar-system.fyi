@@ -39,21 +39,25 @@ test('small moons are dots at their true places, and open their card', async ({ 
 test('a moon is only shown for the years JPL has data for', async ({ page }) => {
   await start(page)
   await page.evaluate(() => window.app.select('daphnis'))
-  await expect(page.locator('#status')).toContainText('JPL’s data for Daphnis ends in January 2018.')
-  await expect(title(page)).toHaveCount(0)
+  await expect(title(page)).toHaveText('Daphnis')
+  await expect(page.locator('#panel')).toContainText('JPL’s data for Daphnis ends in January 2018.')
+  await expect(page.locator('#panel dl')).toHaveCount(0)
+  await page.click('#panel .go')
+  await expect(page.locator('#clock time')).toContainText('2017')
+  await expect(page.locator('#panel dl')).toContainText('From Saturn')
 })
 
 test('time that runs out of the data of a moon stops there, but a jump to now arrives', async ({ page }) => {
   const link = (time: string) => `/#at=daphnis&view=top&km=1e6&turn=0,90&time=${time}&speed=86400&card=daphnis`
   await page.goto(link('2018-01-12T00:00:00Z'))
   await page.waitForFunction(() => window.app)
-  await expect(page.locator('#status')).toContainText('JPL’s data for Daphnis ends here.')
-  await expect(page.locator('#clock time')).toContainText('Jan 1')
+  await expect(page.locator('#panel')).toContainText('JPL’s data for Daphnis ends in January 2018.')
+  await expect(page.locator('#clock time')).toContainText('Jan')
   await page.goto('about:blank')
   await page.goto(link('2015-01-01T00:00:00Z'))
   await expect(title(page)).toHaveText('Daphnis')
   await page.keyboard.press('n')
-  await expect(page.locator('#status')).toContainText('JPL’s data for Daphnis ends in January 2018.')
+  await expect(page.locator('#panel')).toContainText('JPL’s data for Daphnis ends in January 2018.')
   await expect(page.locator('#clock time')).toContainText(String(new Date().getUTCFullYear()))
 })
 

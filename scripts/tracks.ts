@@ -42,12 +42,34 @@ export const TRACKS = [
   { id: 'ryugu', target: '162173;', center: sun, from: '1949-01-01', to: '2101-01-01', step: 4 },
   { id: 'bennu', target: '101955;', center: sun, from: '1949-01-01', to: '2101-01-01', step: 4 },
   { id: 'apophis', target: '99942;', center: sun, from: '1949-01-01', to: '2101-01-01', step: 2 },
-  // Probes, from the first to the last moment JPL has.
+  // Probes, as far as JPL has data, except for quick orbits: those of MESSENGER and BepiColombo around Mercury are left out.
   { id: 'voyager1', target: '-31', center: sun, from: '1977-09-05T14:00', to: '2099-12-31', step: 1 },
   { id: 'voyager2', target: '-32', center: sun, from: '1977-08-20T15:33', to: '2099-12-31', step: 1 },
   { id: 'pioneer10', target: '-23', center: sun, from: '1972-03-03T02:05', to: '2050-01-01', step: 1 },
   { id: 'pioneer11', target: '-24', center: sun, from: '1973-04-06T02:26', to: '2050-01-01', step: 1 },
   { id: 'newhorizons', target: '-98', center: sun, from: '2006-01-19T19:52', to: '2049-12-31T23:00', step: 1 },
+  { id: 'webb@earth', target: '-170', center: '500@399', from: '2021-12-25T13:02', to: '2031-12-13T23:58', step: 1 },
+  { id: 'parker', target: '-96', center: sun, from: '2018-08-12T08:18', to: '2032-12-31T23:00', step: 1 },
+  { id: 'solarorbiter', target: '-144', center: sun, from: '2020-02-10T05:00', to: '2030-11-19', step: 1 },
+  { id: 'bepicolombo', target: '-121', center: sun, from: '2018-10-20T02:16', to: '2026-11-01', step: 1 },
+  { id: 'bepicolombo@mercury', target: '-121', center: '500@199', from: '2026-10-31', to: '2026-12-14', step: 0.25 },
+  { id: 'messenger', target: '-236', center: sun, from: '2004-08-03T08:00', to: '2011-03-17T20:00', step: 1 },
+  { id: 'mariner2', target: '-2', center: sun, from: '1962-08-27T07:21', to: '1962-12-31T23:00', step: 1 },
+  { id: 'roadster', target: '-143205', center: sun, from: '2018-02-07T03:01', to: '2089-12-31', step: 1 },
+  { id: 'hera', target: '-91', center: sun, from: '2024-10-07T16:12', to: '2027-01-12T23:00', step: 1 },
+  { id: 'dart', target: '-135', center: sun, from: '2021-11-24T07:20', to: '2022-09-26T23:14', step: 1 },
+  { id: 'psychecraft', target: '-255', center: sun, from: '2023-10-13T15:23', to: '2029-02-26', step: 1 },
+  { id: 'lucy', target: '-49', center: sun, from: '2021-10-16T11:00', to: '2033-03-12', step: 1 },
+  { id: 'galileo', target: '-77', center: sun, from: '1989-10-19T02:00', to: '1995-11-20', step: 1 },
+  { id: 'galileo@jupiter', target: '-77', center: '500@599', from: '1995-11-10', to: '2003-09-21T18:00', step: 0.25, tolKm: 5 },
+  { id: 'junocraft', target: '-61', center: sun, from: '2011-08-05T17:20', to: '2016-06-10', step: 1 },
+  { id: 'junocraft@jupiter', target: '-61', center: '500@599', from: '2016-06-01', to: '2028-09-01', step: 0.25, tolKm: 5 },
+  { id: 'clipper', target: '-159', center: sun, from: '2024-10-14T17:15', to: '2030-04-01', step: 1 },
+  { id: 'clipper@jupiter', target: '-159', center: '500@599', from: '2030-03-20', to: '2034-09-02', step: 0.25, tolKm: 5 },
+  { id: 'juice', target: '-28', center: sun, from: '2023-04-14T13:00', to: '2031-07-20', step: 1 },
+  { id: 'ulysses', target: '-55', center: sun, from: '1990-10-07T00:00', to: '2049-12-31', step: 1 },
+  { id: 'cassini', target: '-82', center: sun, from: '1997-10-15T09:29', to: '2004-05-20', step: 1 },
+  { id: 'cassini@saturn', target: '-82', center: '500@699', from: '2004-05-10', to: '2017-09-15T10:30', step: 0.25, tolKm: 5 },
 ]
 
 /**
@@ -63,6 +85,19 @@ export const FLYBYS: { id: string; planet: string; date: string; until?: string 
   { id: 'pioneer10', planet: '5', date: '1973-12-04' }, { id: 'pioneer11', planet: '5', date: '1974-12-03' }, { id: 'pioneer11', planet: '6', date: '1979-09-01' },
   { id: 'voyager1', planet: '5', date: '1979-03-05' }, { id: 'voyager1', planet: '6', date: '1980-11-12', until: '1981-01-01T00:00:30' },
   { id: 'voyager2', planet: '5', date: '1979-07-09' }, { id: 'voyager2', planet: '6', date: '1981-08-26' }, { id: 'voyager2', planet: '7', date: '1986-01-24' }, { id: 'voyager2', planet: '8', date: '1989-08-25', until: '1989-08-29T08:00:30' },
+  { id: 'ulysses', planet: '5', date: '1992-02-08' },
+]
+/** Flybys where both answers agree within 7 km. Only the tests need them. */
+export const PASSES: { id: string; planet: string; date: string }[] = [
+  { id: 'newhorizons', planet: '5', date: '2007-02-28' }, { id: 'newhorizons', planet: '9', date: '2015-07-14' }, { id: 'parker', planet: '299', date: '2018-10-03' },
+  { id: 'parker', planet: '299', date: '2024-11-06' }, { id: 'solarorbiter', planet: '399', date: '2021-11-27' }, { id: 'solarorbiter', planet: '299', date: '2025-02-18' },
+  { id: 'bepicolombo', planet: '399', date: '2020-04-10' }, { id: 'bepicolombo', planet: '299', date: '2021-08-10' }, { id: 'bepicolombo', planet: '199', date: '2025-01-08' },
+  { id: 'messenger', planet: '399', date: '2005-08-02' }, { id: 'messenger', planet: '299', date: '2007-06-05' }, { id: 'messenger', planet: '199', date: '2008-01-14' },
+  { id: 'mariner2', planet: '299', date: '1962-12-14' }, { id: 'hera', planet: '4', date: '2025-03-12' }, { id: 'psychecraft', planet: '4', date: '2026-05-15' },
+  { id: 'lucy', planet: '399', date: '2024-12-13' }, { id: 'galileo', planet: '299', date: '1990-02-10' }, { id: 'galileo', planet: '399', date: '1990-12-08' },
+  { id: 'galileo', planet: '399', date: '1992-12-08' }, { id: 'junocraft', planet: '399', date: '2013-10-09' }, { id: 'clipper', planet: '4', date: '2025-03-01' },
+  { id: 'clipper', planet: '399', date: '2026-12-03' }, { id: 'juice', planet: '399', date: '2024-08-20' }, { id: 'juice', planet: '299', date: '2025-08-31' },
+  { id: 'cassini', planet: '299', date: '1999-06-24' }, { id: 'cassini', planet: '399', date: '1999-08-18' },
 ]
 export const daysOf = (date: string) => Date.parse(date.includes('T') ? `${date}Z` : `${date}T12:00Z`) / 86_400_000 - 10957.5
 const FULL = 3 // days around the flyby with the whole difference applied

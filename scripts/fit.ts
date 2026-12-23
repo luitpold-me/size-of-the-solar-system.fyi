@@ -101,10 +101,24 @@ function cut(read: Read, start: number, end: number, longest: number, degree: nu
   return { degree, days, quantum, halvings, groups, errors, size }
 }
 
+/** The largest step that the speed on both sides does not explain. Only samples a minute apart can show one. */
+function jumpIn(s: Float64Array) {
+  let [t, km] = [0, 0]
+  for (let b = STRIDE; b < s.length; b += STRIDE) {
+    const a = b - STRIDE
+    const dt = s[b] - s[a]
+    if (dt > 1.5 / 1440) continue
+    const off = Math.hypot(...[1, 2, 3].map((k) => s[b + k] - s[a + k] - ((s[a + k + 3] + s[b + k + 3]) / 2) * dt))
+    if (off > km) [t, km] = [s[b], off]
+  }
+  return { t, km }
+}
+
 async function fitTrack(job: (typeof TRACKS)[number]): Promise<Fit> {
   const s = await load(job)
   const tolKm = job.tolKm ?? 1
   const read = reader(s)
+  const jump = jumpIn(s)
   const [start, end] = [s[0], s[s.length - STRIDE]]
   // The best length and degree differ from orbit to orbit, so try a few and keep the smallest.
   let best: ReturnType<typeof cut> | null = null
@@ -122,6 +136,7 @@ async function fitTrack(job: (typeof TRACKS)[number]): Promise<Fit> {
     meta: {
       kind: 'track', id: job.id, target: job.target, center: job.center, start, end,
       worstKm: Math.max(...errors), typicalKm: Math.sqrt(errors.reduce((q, e) => q + e * e, 0) / errors.length),
+      ...(jump.km > 100 ? { jump: { t: Number(jump.t.toFixed(4)), km: Number(jump.km.toPrecision(2)) } } : {}),
       degree, pieces: halvings.length, days, halvings: offsets[0], quantumKm: quantum,
       groups: groups.map((g, i) => ({ offset: offsets[i + 1], bytes: g.bytes })),
     },

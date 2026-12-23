@@ -1,6 +1,7 @@
 /**
  * Builds src/data/ephemeris.bin from JPL Horizons data. The first run downloads about 300 MB,
  * one request at a time; later runs use .cache. Fitting runs on several processor cores.
+ * With ids behind the command, only those curves are fitted again: `node scripts/build-ephemeris.ts webb@earth lucy`.
  */
 import { execFile } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -19,8 +20,9 @@ for (const m of MOONS) await grids(m)
 for (const m of OUTER) await pathOf(m)
 
 const run = promisify(execFile)
+const only = process.argv.slice(2)
 async function fit(ids: string[]) {
-  const waiting = [...ids]
+  const waiting = ids.filter((id) => !only.length || only.includes(id))
   await Promise.all(Array.from({ length: Math.max(1, availableParallelism() >> 1) }, async () => {
     for (let id = waiting.shift(); id; id = waiting.shift()) {
       process.stdout.write((await run(process.execPath, [fileURLToPath(new URL('fit.ts', import.meta.url)), id])).stdout)

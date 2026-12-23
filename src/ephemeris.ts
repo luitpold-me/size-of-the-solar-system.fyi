@@ -10,6 +10,7 @@ export const J2000 = 2451545.0
 export type Vec3 = [number, number, number]
 
 interface Meta {
+  /** The body. A probe that circles a planet for a while has a second curve, with the planet behind an @. */
   id: string
   /** Horizons target and center the samples came from. */
   target: string
@@ -32,6 +33,8 @@ export interface TrackMeta extends Meta {
   /** Coefficients are whole multiples of this, grouped by degree, each group as narrow as it can be. */
   quantumKm: number
   groups: { offset: number; bytes: 1 | 2 | 4 | 8 }[]
+  /** The largest step in JPL's own path, where two solutions meet. */
+  jump?: { t: number; km: number }
 }
 
 /** Orbital elements as sums of waves, for moons that circle too often to be stored piece by piece. */

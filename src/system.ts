@@ -1,6 +1,6 @@
-import { info, moonsOf, type BodyId } from './bodies.ts'
+import { info, isProbe, moonsOf, type BodyId } from './bodies.ts'
 import data from './data/constants.json' with { type: 'json' } // also read by the build scripts
-import type { Curve, Vec3 } from './ephemeris.ts'
+import type { Curve, Track, Vec3 } from './ephemeris.ts'
 import type { SourceId } from './facts.ts'
 import { RANGE } from './time.ts'
 
@@ -80,11 +80,20 @@ const LEAST_SWAY = 0.01
 
 /** Moons whose curves count from the center of mass of their system, not from the planet. */
 const fromCenterOfMass = (c: Curve) => c.meta.center.length === '500@6'.length
-const trackOf = (id: BodyId) => (id === 'earth' ? 'emb' : id)
+const bodyOf = (curve: string) => (curve === 'emb' ? 'earth' : curve) as BodyId
+
+/** A stretch of the way of a body, and what it is counted from: a planet, or the Sun if there is none. */
+interface Leg {
+  curve: Curve
+  around?: BodyId
+  /** Farthest from there, km. */
+  far?: number
+}
 
 /** Sun-centered positions in km, from JPL data only. */
 export class SolarSystem {
-  private readonly curves: Map<string, Curve>
+  /** One for everything but some probes, in order of time. */
+  private readonly legs = new Map<BodyId, Leg[]>()
   /** For each planet, the moons that swing it around, with their share of the system's mass. */
   private readonly pulls = new Map<BodyId, { curve: Curve; share: number }[]>()
   /** Positions of one moment, because every part of a frame asks for the same ones. */
@@ -92,11 +101,14 @@ export class SolarSystem {
   private memoTime = NaN
 
   constructor(curves: Map<string, Curve>) {
-    this.curves = curves
-    for (const id of curves.keys()) {
-      const moons = moonsOf((id === 'emb' ? 'earth' : id) as BodyId)
+    for (const [key, curve] of curves) {
+      const [name, planet] = key.split('@')
+      const id = bodyOf(name)
+      this.legs.set(id, [...(this.legs.get(id) ?? []), { curve, around: (planet as BodyId | undefined) ?? info(id).parent }])
+    }
+    for (const planet of this.legs.keys()) {
+      const moons = moonsOf(planet)
       if (!moons.length) continue
-      const planet = (id === 'emb' ? 'earth' : id) as BodyId
       const total = moons.reduce((sum, m) => sum + (physical(m)!.gm ?? 0), physical(planet)!.gm!)
       const share = (m: BodyId) => (physical(m)!.gm ?? 0) / total
       this.pulls.set(planet, moons.filter((m) => !fromCenterOfMass(this.curve(m)) && share(m) * orbitKm(m) > LEAST_SWAY)
@@ -104,16 +116,46 @@ export class SolarSystem {
     }
   }
 
-  /** The JPL curve of a body: around the Sun, or around its planet for a moon. */
-  curve(id: BodyId) {
-    const c = this.curves.get(trackOf(id))
-    if (!c) throw new Error(`No data for ${id}`)
-    return c
+  /** Where two legs overlap, the later one counts. Without data for this moment, the first one stands in. */
+  private leg(id: BodyId, t: number) {
+    const legs = this.legs.get(id)
+    if (!legs) throw new Error(`No data for ${id}`)
+    for (let i = legs.length - 1; i > 0; i--) if (legs[i].curve.covers(t)) return legs[i]
+    return legs[0]
+  }
+
+  /** The JPL curve of a body: around the Sun, or around its planet for a moon. Only for some probes it depends on the time. */
+  curve(id: BodyId, t = NaN) {
+    return this.leg(id, t).curve
+  }
+
+  /** The planet that a body circles at a moment. Undefined if that is the Sun. */
+  around(id: BodyId, t: number) {
+    return id === 'sun' ? undefined : this.leg(id, t).around
+  }
+
+  /** First and last moment that JPL has data for. The Sun is where everything is counted from, so it needs none. */
+  span(id: BodyId): { start: number; end: number } {
+    const legs = this.legs.get(id)
+    if (!legs) return RANGE
+    return { start: legs[0].curve.meta.start, end: legs.at(-1)!.curve.meta.end }
+  }
+
+  /** Largest step in JPL's path of a probe. */
+  jump(id: BodyId) {
+    return this.legs.get(id)!.flatMap(({ curve: { meta } }) => (meta.kind === 'track' && meta.jump) || []).sort((a, b) => b.km - a.km)[0]
   }
 
   /** Whether JPL has data for this moment. For probes and some small moons it begins or ends between 1950 and 2100. */
   exists(id: BodyId, t: number) {
-    return id === 'sun' || this.curve(id).covers(t)
+    return id === 'sun' || this.curve(id, t).covers(t)
+  }
+
+  /** Half the width of an orbit, km. For the way of a probe, its largest distance. */
+  reachKm(id: BodyId, t: number) {
+    if (!isProbe(id)) return orbitKm(id)
+    const leg = this.leg(id, t)
+    return (leg.far ??= Math.max(...Array.from((leg.curve as Track).breaks, (at) => length(leg.curve.position(at)))))
   }
 
   position(id: BodyId, t: number): Vec3 {
@@ -128,8 +170,9 @@ export class SolarSystem {
   }
 
   private find(id: BodyId, t: number): Vec3 {
-    const own = this.curve(id).position(t)
-    if (info(id).parent) return add(this.anchor(id, t), own)
+    const { curve, around } = this.leg(id, t)
+    const own = curve.position(t)
+    if (around) return add(this.anchor(id, t), own)
     // JPL gives the center of mass of a planet and its moons. The planet stands opposite them.
     let p = own
     for (const { curve, share } of this.pulls.get(id) ?? []) p = sub(p, scale(curve.position(t), share))
@@ -138,9 +181,9 @@ export class SolarSystem {
 
   /** The point that the curve of a body is measured from. */
   anchor(id: BodyId, t: number): Vec3 {
-    const { parent } = info(id)
-    if (!parent) return [0, 0, 0]
-    return fromCenterOfMass(this.curve(id)) ? this.curve(parent).position(t) : this.position(parent, t)
+    const { curve, around } = this.leg(id, t)
+    if (!around) return [0, 0, 0]
+    return fromCenterOfMass(curve) ? this.curve(around).position(t) : this.position(around, t)
   }
 
   /** km/s relative to `around`, by central difference over two minutes. */

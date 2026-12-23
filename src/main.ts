@@ -8,7 +8,7 @@ import starsFile from './data/stars.bin?url'
 import { Belts } from './belts.ts'
 import { Camera, MAX_HEIGHT, TAN, toView, type Mode } from './camera.ts'
 import { loadCurves, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
-import { SOURCES, facts, formatAu, formatDuration, formatKm, launchOf, lightTime, noteOf } from './facts.ts'
+import { SOURCES, absence, facts, formatAu, formatDuration, formatKm, lightTime, monthOf, noteOf } from './facts.ts'
 import { GROUPS, groupOf, type GroupId } from './groups.ts'
 import { circle, flashFrom, radiusAt, type Flash } from './flash.ts'
 import { listen, type InputHandlers } from './input.ts'
@@ -105,7 +105,7 @@ async function start() {
   let ride: Ride | null = null
   let flash: Flash | null = null
   /** One panel at a time. Everything about it derives from this value. */
-  let panel: { kind: 'body'; id: BodyId } | { kind: 'group'; id: GroupId } | { kind: 'sources' | 'light' | 'ride' | 'flash' } | null = null
+  let panel: { kind: 'body' | 'absent'; id: BodyId } | { kind: 'group'; id: GroupId } | { kind: 'sources' | 'light' | 'ride' | 'flash' } | null = null
   /** What stays open when everything else closes. */
   const resting = (): typeof panel => (ride ? { kind: 'ride' } : flash ? { kind: 'flash' } : null)
   const selected = () => (panel?.kind === 'body' ? panel.id : null)
@@ -134,7 +134,11 @@ async function start() {
   }
 
   /** View height after flying to a body, km: the whole globe with some space around it. Of a moon without a size, its way around the planet. */
-  const viewKm = (id: BodyId) => (isProbe(id) ? 4e7 : isPoint(id) ? orbitKm(id) * 2.5 : Math.max(radiusOf(id) * 3.75, (info(id).rings?.outer ?? 0) * 2.9))
+  const viewKm = (id: BodyId) => {
+    const planet = system.around(id, t)
+    if (isProbe(id)) return planet ? system.distance(id, planet, t) * 2.5 : 4e7
+    return isPoint(id) ? orbitKm(id) * 2.5 : Math.max(radiusOf(id) * 3.75, (info(id).rings?.outer ?? 0) * 2.9)
+  }
 
   /** From CSS pixels to those the canvas has. */
   const screenPx = (px: number) => px * Math.min(2, devicePixelRatio)
@@ -145,16 +149,9 @@ async function start() {
     return isPoint(id) ? 1000 : radiusOf(id) * 0.3
   }
 
-  /** Says why something cannot be shown on this date. */
-  function noDataFor(id: BodyId, at: number) {
-    const { start, end } = system.curve(id).meta
-    const month = (x: number) => new Date(toUnix(x) * 1000).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' })
-    return at < start ? `JPL’s data for ${called(id)} starts in ${month(start)}.` : `JPL’s data for ${called(id)} ends in ${month(end)}.`
-  }
-
   function select(id: BodyId, focus = true) {
-    if (!system.exists(id, t)) return refuse(noDataFor(id, t))
     sound.play('go')
+    if (!system.exists(id, t)) return open({ kind: 'absent', id }, focus)
     const before = ride && ride.to !== id ? ride.before : null
     endRide()
     letGo()
@@ -339,7 +336,7 @@ async function start() {
   const RIDE_SPEEDS = [1, 10, 60, 600]
 
   function startRide(to: BodyId, t0 = t) {
-    if (!system.exists(to, t0)) return refuse(noDataFor(to, t0))
+    if (!system.exists(to, t0)) return refuse(absence(to, t0, system).text)
     const aim = system.aimLight(to, t0, radiusOf(to))
     if (!aim) return refuse(`The data for ${called(to)} ends before this light would arrive.`)
     sound.play('ride')
@@ -541,12 +538,12 @@ async function start() {
     if (!panel) return panelBox.replaceChildren()
     // The list for the light opens above its button, everything else at the side.
     panelBox.classList.toggle('side', panel.kind !== 'light')
-    const content = panel.kind === 'body' ? bodyPanel(panel.id) : panel.kind === 'group' ? groupPanel(panel.id) : { sources: sourcesPanel, light: lightPanel, ride: ridePanel, flash: flashPanel }[panel.kind]()
+    const content = panel.kind === 'body' ? bodyPanel(panel.id) : panel.kind === 'absent' ? absentPanel(panel.id) : panel.kind === 'group' ? groupPanel(panel.id) : { sources: sourcesPanel, light: lightPanel, ride: ridePanel, flash: flashPanel }[panel.kind]()
     const title = content[0] as HTMLElement
     panelBox.ariaLabel = title.textContent
     const close = button('', closePanel, 'close')
     close.innerHTML = icon('close')
-    close.ariaLabel = { ride: 'Leave the ride', flash: 'End the flash', body: 'Close', group: 'Close', sources: 'Close', light: 'Close' }[panel.kind]
+    close.ariaLabel = { ride: 'Leave the ride', flash: 'End the flash', body: 'Close', absent: 'Close', group: 'Close', sources: 'Close', light: 'Close' }[panel.kind]
     panelBox.classList.remove('folded')
     if (panel.kind in folded) {
       showFold(panel.kind as keyof typeof folded)
@@ -567,20 +564,25 @@ async function start() {
     return { el, update }
   }
 
+  const titleOf = (b: Body) => decodeURIComponent(b.article?.replace(/_\(.*/, '').replace(/_/g, ' ') ?? b.name)
+
   function bodyPanel(id: BodyId) {
     const b = info(id)
     const refs = new References(id)
     const rows = facts(id, t, system).map((f) => {
       const value = node('span', '', f.value)
-      return { value, el: node('div', '', node('dt', '', f.label), node('dd', '', value, refs.cite(f.source))) }
+      return { label: f.label, value, el: node('div', '', node('dt', '', f.label), node('dd', '', value, refs.cite(f.source))) }
     })
     const go = id === 'sun' ? null : goButton(id, 'Ride the light here')
     refresh = () => {
-      facts(id, t, system).forEach((f, i) => rows[i] && set(rows[i].value, f.value))
+      const now = facts(id, t, system)
+      // A probe that arrives at a planet gets other rows.
+      if (now.length !== rows.length || now.some((f, i) => f.label !== rows[i].label)) return renderPanel()
+      now.forEach((f, i) => set(rows[i].value, f.value))
       go?.update()
     }
     const night = settings.night && b.look !== 'star' && !isPoint(id)
-    const note = node('p', 'note', ...noteOf(id).flatMap((n) => [n.text, refs.cite(n.source), ' ']), night ? `The night side${b.rings ? ', all shadows and the unlit side of the rings are' : ' is'} brightened to show the whole ${b.rings ? 'planet' : 'globe'}.` : '')
+    const note = node('p', 'note', ...noteOf(id, system).flatMap((n) => [n.text, refs.cite(n.source), ' ']), night ? `The night side${b.rings ? ', all shadows and the unlit side of the rings are' : ' is'} brightened to show the whole ${b.rings ? 'planet' : 'globe'}.` : '')
     const sendButton = button('Send out a flash of light', () => startFlash(id), 'plain')
     sendButton.insertAdjacentHTML('afterbegin', icon('flash'))
     const name = node('h1', '', b.name)
@@ -588,7 +590,32 @@ async function start() {
     return [
       name, node('p', 'kind', b.kind),
       ...(go ? [go.el] : []), sendButton,
-      node('dl', '', ...rows.map((r) => r.el)), note, refs.list(link(b.wikipedia, `${b.article?.replace(/_\(.*/, '').replace(/_/g, ' ') ?? b.name} on Wikipedia`)),
+      node('dl', '', ...rows.map((r) => r.el)), note, refs.list(link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
+    ]
+  }
+
+  /** For what is not there on the date shown: why, and the way to a date when it is. */
+  function absentPanel(id: BodyId) {
+    const b = info(id)
+    const refs = new References(id)
+    const { start, end } = system.span(id)
+    const margin = Math.min(30, (end - start) / 2)
+    const when = t < start ? start + margin : end - margin
+    const why = absence(id, t, system)
+    refresh = () => {
+      if (system.exists(id, t)) open({ kind: 'body', id }, false)
+      else if (absence(id, t, system).text !== why.text) renderPanel()
+    }
+    const name = node('h1', '', b.name)
+    name.style.setProperty('--c', ACCENTS[id])
+    return [
+      name, node('p', 'kind', b.kind),
+      button(`Go to ${monthOf(when)}`, () => {
+        t = when
+        select(id)
+      }, 'go'),
+      node('p', 'note', why.text, refs.cite(why.source)),
+      refs.list(link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
     ]
   }
 
@@ -628,7 +655,7 @@ async function start() {
 
   function lightPanel() {
     const refs = new References()
-    const goals = BODIES.filter((b) => (b.kind === 'Planet' || isProbe(b.id)) && system.exists(b.id, t)).map((b) => goButton(b.id, b.name, 'pick'))
+    const goals = BODIES.filter((b) => (b.kind === 'Planet' || b.leaving) && system.exists(b.id, t)).map((b) => goButton(b.id, b.name, 'pick'))
     refresh = () => goals.forEach((g) => g.update())
     return [
       node('h1', 'light', 'Ride the light'),
@@ -1027,17 +1054,19 @@ async function start() {
     // Outside a probe's data: let go of it instead of inventing a place for it.
     const gone = [target, selected()].find((id): id is BodyId => id !== null && id !== 'photon' && !system.exists(id, t))
     if (gone) {
-      const { start, end } = system.curve(gone).meta
-      const early = t < start
-      const [asked, edge] = [t, early ? start : end]
+      const { start, end } = system.span(gone)
+      const [asked, edge] = [t, t < start ? start : end]
       const ran = Math.abs(t - edge) <= Math.abs(step)
+      const carded = selected() === gone
       if (gone === target) {
         // The camera leaves from the last place there is. Time that ran out stays there, but a jump goes on to its date.
         t = edge
         overview()
         if (!ran) t = asked
-      } else open(null, false)
-      say(early && isProbe(gone) ? `Before ${launchOf(gone)}, ${info(gone).name} was still on the ground.` : ran ? `JPL’s data for ${called(gone)} ${early ? 'starts' : 'ends'} here.` : noDataFor(gone, t))
+      }
+      // An open card stays and says why.
+      if (carded) open({ kind: 'absent', id: gone }, false)
+      else say(absence(gone, asked, system).text)
     }
 
     steer(dt)
@@ -1057,8 +1086,8 @@ async function start() {
     // bodies and markers
     const pxPerKm = innerHeight / camera.height
     /** Width of an orbit on screen, by the distance of its center from the eye. */
-    const orbitPx = ({ id, parent }: Pick<Body, 'id' | 'parent'>) =>
-      isProbe(id) || id === 'sun' ? Infinity : (2 * orbitKm(id) * pxPerKm) / (k * length(sub(system.position(parent ?? 'sun', t), eye)))
+    const orbitPx = (id: BodyId) =>
+      id === 'sun' ? Infinity : (2 * system.reachKm(id, t) * pxPerKm) / (k * length(sub(system.position(system.around(id, t) ?? 'sun', t), eye)))
     /** Whether anything within `reach` km of a point, given in view directions, can be on screen. */
     const inView = (v: Vec3, reach: number) => {
       const w = 1 + v[2] * camera.k
@@ -1070,7 +1099,9 @@ async function start() {
       return x + r > 0 && x - r < innerWidth && y + r > 0 && y - r < innerHeight
     }
     const chosen = (id: BodyId) => id === selected() || id === target || id === labels.hovered
-    cast = BODIES.filter((b) => (chosen(b.id) || (!b.dot && (b.parent === undefined || orbitPx(b) > APART))) && system.exists(b.id, t))
+    cast = BODIES.filter((b) => (chosen(b.id) || !b.dot) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || orbitPx(b.id) > APART))
+    /** Asteroids and most probes wait until the camera is among them: seen from far out, their names would hide the planets. */
+    const early = ({ id, kind }: Body) => (kind === 'Asteroid' || isProbe(id)) && !system.around(id, t) && orbitPx(id) < 250
     const casted = new Set(cast.map((b) => b.id))
     for (const [id, globe] of scene.globes) if (!casted.has(id)) globe.show(0)
     const seen = cast.map((b) => {
@@ -1085,9 +1116,7 @@ async function start() {
         if (globe.mesh.visible) globe.place(v, axesOf(b.id, t, system), b.id === 'sun' ? [0, 0, 1] : scale(p, -1 / length(p)), basis)
       }
       const radius = w > 0 ? (radiusOf(b.id) * pxPerKm) / w : 0
-      // Asteroids wait until the camera is among them: seen from far out, their names would hide the planets.
-      const early = b.kind === 'Asteroid' && orbitPx(b) < 250
-      const marked = target === b.id || selected() === b.id || (!blurred(b.id) && !early)
+      const marked = target === b.id || selected() === b.id || (!blurred(b.id) && !early(b))
       return { id: b.id, x: center.x + (v[0] * pxPerKm) / w, y: center.y - (v[1] * pxPerKm) / w, radius, visible: w > 1e-6 && marked }
     })
     // A marker behind a globe is hidden, like the object itself. Measured on the line of sight and not on the
@@ -1120,27 +1149,28 @@ async function start() {
     // paths: colored behind the body, and all of it for what is chosen
     const fade = calm() ? 1 : 1 - Math.exp(-dt * 10)
     for (const line of lines.values()) line.drawn.mesh.visible = false
-    cast.forEach(({ id, kind, parent }, i) => {
+    cast.forEach((b, i) => {
+      const { id, kind, parent } = b
       if (id === 'sun') return
       const whole = chosen(id)
       // Even the longest orbit stays within twice its middle distance.
-      const near = () => inView(toView(system.position(parent ?? 'sun', t), focus, basis), 2 * orbitKm(id))
-      const shown = settings.orbits && (isProbe(id) || (orbitPx({ id, parent }) > 24 && (whole || kind !== 'Asteroid') && near()))
+      const near = () => inView(toView(system.position(system.around(id, t) ?? 'sun', t), focus, basis), 2 * system.reachKm(id, t))
+      const shown = settings.orbits && orbitPx(id) > 24 && (whole || (kind !== 'Asteroid' && !early(b))) && near()
       if (!shown) return
       const line = lineOf(id)
       const { path, drawn } = line
       line.full += (Number(whole) - line.full) * fade
       if (Math.abs(whole ? 1 - line.full : line.full) < 0.01) line.full = Number(whole)
       drawn.mesh.visible = true
-      const rest = kind === 'Dwarf planet' ? 0.45 : 0.8
+      const rest = kind === 'Dwarf planet' || (isProbe(id) && !b.leaving) ? 0.45 : 0.8
       const strength = rest + (1 - rest) * line.full
       const center = system.anchor(id, t)
       if (parent && blurred(id)) {
         // Too fast to follow: an even ring, renewed five times a second, each at another moment.
         const step = Math.abs(rate()) / DAY / 5
         const when = Math.max(RANGE.start, Math.min(RANGE.end, (Math.round(t / step + i / 5) - i / 5) * step))
-        drawn.set(path.at(when, center, focus, camera.height), strength, line.full, true, f)
-      } else drawn.set(path.at(t, center, focus, camera.height), strength, line.full, false, f)
+        drawn.set(path.at(when, center, focus, camera.height, true), strength, line.full, true, f)
+      } else drawn.set(path.at(t, center, focus, camera.height, line.full > 0), strength, line.full, false, f)
     })
     for (const line of lines.values()) if (!line.drawn.mesh.visible) line.full = 0
 

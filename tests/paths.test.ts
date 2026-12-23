@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
-import { BODIES, isProbe } from '../src/bodies.ts'
+import { BODIES, isProbe, type BodyId } from '../src/bodies.ts'
 import { pathOf, type Path } from '../src/paths.ts'
-import { add, length, sub } from '../src/system.ts'
+import { add, dot, length, sub } from '../src/system.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
-import { RANGE } from '../src/time.ts'
+import { RANGE, fromUnix } from '../src/time.ts'
 import { system } from './data.ts'
 
 const point = (p: Path, i: number): Vec3 => add(p.center, [p.points[i * 3], p.points[i * 3 + 1], p.points[i * 3 + 2]])
@@ -20,9 +20,10 @@ test('every line exists at both ends of the time range, in order, and passes thr
     for (const t of [RANGE.start, 9850, RANGE.end]) {
       // Moons without data at this date get no line. Probes keep their whole flight.
       if (!isProbe(id) && !system.exists(id, t)) continue
-      const p = line.at(t, system.anchor(id, t), [0, 0, 0], 1e10)
+      const p = line.at(t, system.anchor(id, t), [0, 0, 0], 1e10, true)
       expect(p.count, id).toBeGreaterThan(30)
-      expect(p.count, id).toBeLessThan(2500)
+      // The whole flight of a probe has every turn around its planet.
+      expect(p.count, id).toBeLessThan(isProbe(id) ? 25000 : 2500)
       expect(ordered(p), id).toBe(true)
       expect(p.points.subarray(0, p.count * 3).every(Number.isFinite), id).toBe(true)
       if (!system.exists(id, t)) continue
@@ -37,7 +38,7 @@ test('remembered places stay right while time runs, forward and backward', () =>
   for (const id of ['mercury', 'phobos', 'nereid', 'earth'] as const) {
     const line = pathOf(id, system)
     for (const t of [9000, 9000.01, 9003, 8990, 9400, 9000]) {
-      const p = line.at(t, system.anchor(id, t), [0, 0, 0], 1e10)
+      const p = line.at(t, system.anchor(id, t), [0, 0, 0], 1e10, true)
       for (const i of [0, 7, Math.floor(p.count / 2), p.count - 1]) {
         const at = t + p.days[i]
         const truth = id === 'earth' ? system.position(id, at) : add(system.anchor(id, t), system.curve(id).position(at))
@@ -51,17 +52,37 @@ test('a line ends where the data of a moon ends', () => {
   const { start, end } = system.curve('daphnis').meta
   const line = pathOf('daphnis', system)
   for (const [t, days] of [[start + 0.1, [-0.1, 0.297]], [end - 0.1, [-0.297, 0.1]]] as const) {
-    const p = line.at(t, system.anchor('daphnis', t), [0, 0, 0], 1e10)
+    const p = line.at(t, system.anchor('daphnis', t), [0, 0, 0], 1e10, true)
     expect(p.days[0]).toBeCloseTo(days[0], 3)
     expect(p.days[p.count - 1]).toBeCloseTo(days[1], 3)
   }
+})
+
+test('the line of a probe reaches back half a turn, or to its launch', () => {
+  const at = (...date: [number, number, number]) => fromUnix(Date.UTC(...date) / 1000)
+  const turned = (id: BodyId, t: number) => {
+    const p = pathOf(id, system).at(t, system.anchor(id, t), [0, 0, 0], 1e10, false)
+    expect(p.days[p.count - 1], id).toBe(0)
+    let sum = 0
+    for (let i = 1; i < p.count; i++) {
+      if (p.days[i] <= -p.back) continue
+      const [a, b] = [i - 1, i].map((k) => [...p.points.subarray(k * 3, k * 3 + 3)] as unknown as Vec3)
+      sum += Math.acos(Math.min(1, dot(a, b) / length(a) / length(b)))
+    }
+    return { sum, back: p.back }
+  }
+  for (const [id, t] of [['cassini', at(2008, 6, 1)], ['junocraft', at(2026, 11, 23)], ['parker', at(2026, 11, 23)], ['roadster', at(2026, 11, 23)]] as const) {
+    expect(Math.abs(turned(id, t).sum - Math.PI), id).toBeLessThan(0.15)
+  }
+  const early = at(1997, 11, 1)
+  expect(turned('cassini', early).back).toBeCloseTo(early - system.span('cassini').start, 6)
 })
 
 test('lines look smooth wherever the camera looks closely', () => {
   // Half a year ahead of Earth, seen from a view 20,000 km high: far finer steps than the 1.5 days of the whole orbit.
   const t = 9850
   const focus = system.position('earth', t + 180)
-  const p = pathOf('earth', system).at(t, [0, 0, 0], focus, 2e4)
+  const p = pathOf('earth', system).at(t, [0, 0, 0], focus, 2e4, true)
   let worst = 0
   for (let i = 1; i < p.count; i++) {
     const [a, b] = [point(p, i - 1), point(p, i)]

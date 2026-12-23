@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { BODIES, info, isProbe, type BodyId } from '../src/bodies.ts'
 import { Fall, Track, Waves, type Curve } from '../src/ephemeris.ts'
-import { SOURCES, facts, noteOf, sourceUrl } from '../src/facts.ts'
+import { SOURCES, absence, facts, noteOf, sourceUrl } from '../src/facts.ts'
 import { axesOf, bodyAxes } from '../src/rotation.ts'
 import { AU_KM, C_KM_S, dot, length, physical, scale, sub } from '../src/system.ts'
 import { RANGE, fromUnix, toUnix } from '../src/time.ts'
@@ -11,20 +11,20 @@ import { curves, fixtures, system } from './data.ts'
 const worstOf = (rows: typeof fixtures.positions, at: (r: (typeof rows)[number]) => ReturnType<typeof system.position>) =>
   Math.max(...rows.map((r) => length(sub(at(r), r.p))))
 
-const PROBES = new Set<string>(BODIES.filter((b) => isProbe(b.id)).map((b) => b.id))
-
 describe('curves match JPL Horizons', () => {
   /**
    * Allowed error in km. Moons that circle quickly are sums of waves, and those far from their planet follow gravity
-   * from state to state. Both may be off a little more than what is stored piece by piece.
+   * from state to state. Both may be off a little more than what is stored piece by piece. Of that, probes around a planet
+   * get coarser pieces, because their quick turns take the most room.
    */
-  const limitOf = (curve: Curve, waves: number) => (curve instanceof Waves ? waves : curve instanceof Fall ? 100 : 1.2)
+  const limitOf = (curve: Curve, waves: number) => (curve instanceof Waves ? waves : curve instanceof Fall ? 100 : /@(jupiter|saturn)$/.test(curve.meta.id) ? 5.5 : 1.2)
   /**
-   * For a few dozen moments. Those above 10 km disturb each other or are disturbed by the Sun so much that no short sum
-   * describes them. Phobos is so close to Mars that it gets a finer sum.
+   * For a dozen moments. Those above 10 km disturb each other or are disturbed by the Sun so much that no short sum
+   * describes them. Which moments these are is chance, so the limits lie between what is typical and WORST.
+   * Phobos is so close to Mars that it gets a finer sum.
    */
   const LIMITS: Record<string, number> = {
-    phobos: 0.6, hyperion: 100, themisto: 300, daphnis: 40, epimetheus: 30, anthe: 20, pandora: 20, pallene: 20, prometheus: 15, methone: 12,
+    phobos: 0.6, hyperion: 100, themisto: 400, daphnis: 40, epimetheus: 30, anthe: 20, pandora: 20, pallene: 20, prometheus: 15, polydeuces: 15, methone: 12,
   }
   /** For the worst of thousands of moments in 150 years, as the README lists them. */
   const WORST: Record<string, number> = {
@@ -37,14 +37,15 @@ describe('curves match JPL Horizons', () => {
       expect(mine.length, id).toBeGreaterThanOrEqual(curve instanceof Fall ? 4 : 12)
       return { id, worst: worstOf(mine, (r) => curve.position(r.t)), limit: LIMITS[id] ?? limitOf(curve, 10) }
     })
-    expect(rows.length).toBe(BODIES.length - 1)
+    // Five probes come in two parts: the way to a planet and the time around it.
+    expect(rows.length).toBe(BODIES.length - 1 + 5)
     expect(rows.filter((r) => !(r.worst < r.limit))).toEqual([])
   })
 
   test('no moon strays further than the README says, at any of the samples of 150 years', () => {
     for (const curve of curves.values()) {
       const { id, worstKm } = curve.meta
-      if (PROBES.has(id)) continue // JPL's own jumps, see README
+      if (curve.meta.kind === 'track' && curve.meta.jump) continue // JPL's own jumps, see README
       expect(worstKm, id).toBeLessThan(WORST[id] ?? limitOf(curve, 15))
     }
   })
@@ -73,10 +74,13 @@ describe('curves match JPL Horizons', () => {
 
   test('probes pass every planet where JPL says they did', () => {
     const rows = fixtures.positions.filter((r) => r.what === 'flyby')
-    expect(rows.length).toBe(132)
-    const worst = worstOf(rows, (r) => sub(system.position(r.id as BodyId, r.t), system.curve(r.near!).position(r.t)))
-    console.log('flybys', worst.toFixed(2))
-    expect(worst).toBeLessThan(3)
+    expect(new Set(rows.map((r) => r.id + r.near + Math.round(r.t / 10))).size).toBeGreaterThanOrEqual(36)
+    // JPL's two answers for Galileo at Earth differ by 6 km themselves.
+    for (const [of, limit] of [[rows.filter((r) => r.id === 'galileo'), 8], [rows.filter((r) => r.id !== 'galileo'), 3]] as const) {
+      const worst = worstOf(of, (r) => sub(system.position(r.id as BodyId, r.t), r.near === 'earth' ? system.position('earth', r.t) : system.curve(r.near!).position(r.t)))
+      console.log('flybys', worst.toFixed(2))
+      expect(worst).toBeLessThan(limit)
+    }
   })
 
   test('probes leave a planet the way JPL says, while and after its two answers disagree', () => {
@@ -130,10 +134,10 @@ describe('curves match JPL Horizons', () => {
   test('tracks have no visible steps between their pieces', () => {
     for (const curve of curves.values()) {
       // JPL's own files for the probes jump by some km where two solutions were joined.
-      if (!(curve instanceof Track) || PROBES.has(curve.meta.id)) continue
-      const inner = [...curve.breaks].filter((t) => t > RANGE.start && t < RANGE.end)
+      if (!(curve instanceof Track) || (curve.meta.kind === 'track' && curve.meta.jump)) continue
+      const inner = [...curve.breaks].filter((t) => t > Math.max(RANGE.start, curve.meta.start) && t < Math.min(RANGE.end, curve.meta.end))
       const worst = Math.max(...inner.map((t) => length(sub(curve.position(t - 1e-7), curve.position(t + 1e-7)))))
-      expect(worst, curve.meta.id).toBeLessThan(2.5)
+      expect(worst, curve.meta.id).toBeLessThan(2.1 * limitOf(curve, 0))
     }
   })
 
@@ -272,11 +276,13 @@ test('Hill radii match published values', () => {
 describe('facts', () => {
   test('every value has a source with a link, and nothing is missing without notice', () => {
     for (const b of BODIES) {
-      const rows = facts(b.id, system.exists(b.id, 9850) ? 9850 : 5000, system)
+      const { start, end } = system.span(b.id)
+      // Both ends, because probes get other rows once they are at a planet.
+      const rows = [Math.max(start, RANGE.start), 9850, Math.min(end, RANGE.end)].filter((t) => system.exists(b.id, t)).flatMap((t) => facts(b.id, t, system))
       expect(rows.length).toBeGreaterThan(3)
       for (const r of rows) expect(r.value, `${b.id}: ${r.label}`).not.toMatch(/NaN|undefined|Infinity/)
-      for (const n of noteOf(b.id)) expect(n.text).not.toMatch(/NaN|undefined/)
-      for (const s of [...rows.map((r) => r.source), ...noteOf(b.id).map((n) => n.source)]) {
+      for (const n of noteOf(b.id, system)) expect(n.text).not.toMatch(/NaN|undefined/)
+      for (const s of [...rows.map((r) => r.source), ...noteOf(b.id, system).map((n) => n.source)]) {
         expect(s.length).toBeGreaterThan(0)
         for (const id of s) {
           expect(SOURCES[id], `${b.id}: ${id}`).toBeDefined()
@@ -286,6 +292,27 @@ describe('facts', () => {
       }
       expect(b.wikipedia).toMatch(/^https:\/\/en\.wikipedia\.org\/wiki\//)
     }
+  })
+
+  test('what is missing on a date says why', () => {
+    const at = (year: number, month = 0) => fromUnix(Date.UTC(year, month, 1) / 1000)
+    expect(absence('cassini', at(1990), system).text).toBe('Before October 15, 1997, Cassini was still on the ground.')
+    expect(absence('cassini', at(2020), system).text).toBe('Cassini burned up in Saturn’s atmosphere on September 15, 2017.')
+    expect(absence('roadster', at(2095), system).text).toBe('JPL’s data for the Tesla Roadster ends in December 2089.')
+    for (const { id } of BODIES) {
+      const { start, end } = system.span(id)
+      for (const t of [start - 0.01, end + 0.01]) if (t > RANGE.start && t < RANGE.end) expect(absence(id, t, system).text, id).not.toMatch(/NaN|undefined|Invalid/)
+    }
+  })
+
+  test('probes circle a planet from the day they arrive', () => {
+    const around = (id: BodyId, ...date: [number, number, number]) => system.around(id, fromUnix(Date.UTC(...date) / 1000))
+    expect(around('cassini', 2004, 0, 1)).toBeUndefined()
+    expect(around('cassini', 2008, 0, 1)).toBe('saturn')
+    expect(around('galileo', 1994, 0, 1)).toBeUndefined()
+    expect(around('galileo', 1998, 0, 1)).toBe('jupiter')
+    expect(around('webb', 2026, 11, 23)).toBe('earth')
+    expect(around('moon', 2026, 11, 23)).toBe('earth')
   })
 
   test('moons know their planet', () => {

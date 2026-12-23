@@ -142,10 +142,11 @@ input { -webkit-user-select: text; user-select: text; }
 #search:hover { border-color: var(--line); }
 #search.on { border-color: var(--cyan); }
 #search > svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--dim); stroke-width: 1.8; }
-#search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; font: inherit; }
+#search .field { display: flex; flex: 1; flex-wrap: wrap; column-gap: 8px; min-width: 0; height: 100%; overflow: hidden; }
+#search input { flex: 1 0 auto; min-width: 0; max-width: 100%; height: 100%; border: 0; outline: 0; background: none; font: inherit; }
 #search.on input { color: var(--ink); }
 #search input::placeholder { color: var(--dim); opacity: 1; }
-#search .kind { flex: none; color: var(--dim); font-size: 13px; line-height: 21px; pointer-events: none; }
+#search .kind { display: grid; flex: none; align-content: center; height: 100%; color: var(--dim); font-size: 13px; line-height: 21px; pointer-events: none; }
 #search.on .kind { display: none; }
 #found { position: absolute; left: -1px; right: -1px; bottom: calc(100% + 16px); z-index: 2; max-height: 50dvh; overflow: auto; list-style: none; border: 1px solid var(--line); background: rgb(10 12 31 / 0.97); }
 #found li { display: flex; align-items: center; min-height: 40px; padding: 0 12px; gap: 10px; cursor: pointer; }

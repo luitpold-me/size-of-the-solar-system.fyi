@@ -296,7 +296,7 @@ test('a missing script says so', async ({ page, quiet }) => {
   quiet.length = 0
 })
 
-test('time near the end of a probe: no light, no error, and its card closes', async ({ page }) => {
+test('time near the end of a probe: no light, no error, and its card says why', async ({ page }) => {
   await start(page)
   const end = await page.evaluate(() => window.app.system.curve('pioneer10').meta.end)
   await page.evaluate((t) => window.app.setTime(t), end - 0.5)
@@ -313,8 +313,26 @@ test('time near the end of a probe: no light, no error, and its card closes', as
   await frames(page)
   await expect(title(page)).toHaveText('Pioneer 10')
   await page.evaluate((t) => window.app.setTime(t), end + 1)
-  await expect(page.locator('#panel')).toBeHidden()
-  await expect(page.locator('#status')).toContainText('JPL’s data for Pioneer 10 ends in December 2049.')
+  await expect(page.locator('#panel')).toContainText('JPL’s data for Pioneer 10 ends in December 2049.')
+})
+
+test('a probe that is gone says why and leads back to its flight, first to its planet and then before it', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => window.app.select('cassini'))
+  await expect(title(page)).toHaveText('Cassini')
+  await expect(page.locator('#panel')).toContainText('burned up in Saturn’s atmosphere on September 15, 2017')
+  await expect(page.locator('#panel .go')).toHaveText('Go to August 2017')
+  await page.click('#panel .go')
+  await expect(page.locator('#panel dl')).toContainText('From Saturn')
+  await expect(page.locator('#panel dl')).toContainText('Speed around Saturn')
+  // The card follows when time goes back to the way there.
+  await page.evaluate(() => window.app.setTime(window.app.system.span('cassini').start + 400))
+  await expect(page.locator('#panel dl')).toContainText('Speed relative to the Sun')
+  await expect(page.locator('#panel dl')).not.toContainText('Saturn')
+  // Before its launch it is gone again.
+  await page.evaluate(() => window.app.setTime(window.app.system.span('cassini').start - 400))
+  await expect(page.locator('#panel')).toContainText('Before October 15, 1997, Cassini was still on the ground.')
+  await expect(page.locator('#panel .go')).toHaveText('Go to November 1997')
 })
 
 test('the time for a ride follows the clock', async ({ page }) => {

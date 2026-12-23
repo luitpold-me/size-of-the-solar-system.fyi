@@ -539,7 +539,7 @@ export class PathLine {
       data[o] = x * right[0] + y * right[1] + z * right[2]
       data[o + 1] = x * up[0] + y * up[1] + z * up[2]
       data[o + 2] = x * forward[0] + y * forward[1] + z * forward[2]
-      data[o + 3] = even ? 0.3 : d <= 0 ? (1 + d / (back || 1)) ** 2 : 0
+      data[o + 3] = even ? 0.3 : d <= 0 ? Math.max(0, 1 + d / (back || 1)) ** 2 : 0
     }
     this.geometry.instanceCount = Math.max(0, count - 1)
     this.buffer.needsUpdate = true

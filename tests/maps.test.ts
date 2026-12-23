@@ -2,6 +2,7 @@ import sharp from 'sharp'
 import { describe, expect, test } from 'vitest'
 import type { BodyId } from '../src/bodies.ts'
 import { noteOf } from '../src/facts.ts'
+import { system } from './data.ts'
 import { MAPS } from '../src/maps.ts'
 import { physical } from '../src/system.ts'
 
@@ -43,7 +44,7 @@ describe('maps of surfaces', () => {
     const { widths, dimmed, unseen } = MAPS[id]!
     const { width, height, mean } = await light(id)
     expect([width, height]).toEqual([widths[0], widths[0] / 2])
-    const card = noteOf(id).map((n) => n.text).join(' ')
+    const card = noteOf(id, system).map((n) => n.text).join(' ')
     expect(card.includes('The plain part')).toBe(unseen > 0.001)
     expect(card.includes('It is drawn at')).toBe(dimmed < 0.99)
     // Earth's picture shows it without clouds, its measured brightness includes them.

@@ -103,7 +103,7 @@ test('links to what cannot be shown leave a working page', async ({ page }) => {
   await expect(title(page)).toHaveText('Sunlight to Mars')
   await go(`#at=newhorizons&${map}&time=2020-01-01T00:00:00Z&ride=newhorizons&after=1e9`)
   // That light would have left in 1988.
-  await expect(page.locator('#status')).toContainText('JPL’s data for New Horizons starts in January 2006.')
+  await expect(page.locator('#status')).toContainText('Before January 19, 2006, New Horizons was still on the ground.')
   await expect(page.locator('#panel')).toBeHidden()
   // Light from a probe before its launch: the rest of the view is fine.
   await go(`#at=earth&${map}&time=1977-10-01T00:00:00Z&flash=voyager1&after=1e7`)
