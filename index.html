@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en-US">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="description" content="The solar system at true scale. Nothing enlarged, nothing made up." />
+    <title>Size of the Solar System</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 2h28v20l-8 8H2z'/><circle cx='16' cy='16' r='10' fill='none' stroke='%235eeaf2' stroke-width='1.5'/><circle cx='16' cy='16' r='2.5' fill='%23ffe83d'/></svg>" />
+  </head>
+  <body>
+    <canvas id="view" aria-label="Solar system at true scale"></canvas>
+    <div id="labels"></div>
+
+    <button id="menu-button" class="module" data-icon="menu" aria-label="Menu" data-key="Esc"></button>
+
+    <!-- Desktop: how you look on the left, what you see in the middle, when on the right. -->
+    <div id="base">
+      <div id="messages">
+        <p id="status" role="status" aria-live="polite"></p>
+        <p id="hint"></p>
+      </div>
+      <section id="panel" class="frame" tabindex="-1" hidden></section>
+      <div id="views" class="module" role="group" aria-label="Camera">
+        <button data-icon="overview" id="home" aria-label="Whole system" data-key="H"></button>
+        <i></i>
+        <button data-icon="top" data-mode="top" aria-label="Top view" data-key="1"></button>
+        <button data-icon="iso" data-mode="iso" aria-label="Isometric view" data-key="2"></button>
+        <button data-icon="free" data-mode="free" aria-label="Free flight" data-key="3"></button>
+        <button data-icon="turn" id="turn" aria-label="Turn by 90°" data-key="E"></button>
+      </div>
+      <div id="console" class="module" role="group" aria-label="In focus">
+        <div id="scale">
+          <div id="bar"></div>
+          <p id="scale-main"></p>
+          <p id="scale-more"></p>
+        </div>
+        <div id="search" role="search"></div>
+        <button data-icon="light" id="light" aria-label="Ride the light" data-key="L"></button>
+        <button data-icon="sources" id="sources" aria-label="Sources"></button>
+      </div>
+      <div id="time" class="module" role="group" aria-label="Time">
+        <p id="clock"><time></time><span></span></p>
+        <button data-icon="now" id="now" aria-label="Back to now" data-key="N"></button>
+        <button data-icon="slower" id="slower" aria-label="Slower, then backward" data-key=","></button>
+        <button data-icon="pause" id="play" aria-label="Pause" data-key="Space"></button>
+        <button data-icon="faster" id="faster" aria-label="Faster" data-key="."></button>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

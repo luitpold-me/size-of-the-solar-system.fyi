@@ -1,0 +1,608 @@
+import * as THREE from 'three'
+import { AIR, TABLE, sunlightTable } from './air.ts'
+import constants from './data/constants.json'
+import { FOV, toView, type Basis } from './camera.ts'
+import type { Vec3 } from './ephemeris.ts'
+import type { Axes } from './rotation.ts'
+import { dot, scale } from './system.ts'
+
+export interface Frame {
+  focus: Vec3
+  basis: Basis
+  height: number
+  k: number
+  aspect: number
+  /** Where the focus sits on screen, in half-screens from the middle. */
+  shift: [number, number]
+}
+
+/** Shared by all shaders. Depth is logarithmic on both sides of the focus, so 1 km and 600 au coexist. */
+const COMMON = /* glsl */ `
+precision highp float;
+precision highp int;
+uniform vec2 uHalf;     // km from center to screen edge, at the focus
+uniform float uK;       // perspective strength, 1/km
+uniform float uDepth;   // km around the focus where depth is linear
+uniform vec2 uShift;    // moves the focus away from panels
+`
+const VERTEX = /* glsl */ `${COMMON}
+vec4 toClip(vec3 v) {
+  float w = 1.0 + v.z * uK;
+  return vec4(v.xy / uHalf + uShift * w, 0.0, w);
+}
+`
+const FRAGMENT = /* glsl */ `${COMMON}
+out vec4 outColor;
+float depthOf(float z) {
+  return 0.5 + 0.5 * sign(z) * log2(1.0 + abs(z) / uDepth) / log2(1.0 + 1.0e13 / uDepth);
+}
+// Linear light to sRGB, with half a step of noise so that soft gradients show no rings.
+vec3 encode(vec3 c) {
+  c = clamp(c, 0.0, 1.0);
+  c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+  float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  return c + (noise - 0.5) / 255.0;
+}
+// Direction of the view ray through a point, not normalized: 1 km deeper per unit.
+vec3 rayThrough(vec3 v) {
+  return vec3(v.xy * uK / (1.0 + v.z * uK), 1.0);
+}
+// Where a view ray passes closest to a center, relative to that center. As the depth of a halo
+// it lies behind the near side of the globe and in front of everything farther away.
+vec3 closest(vec3 v, vec3 ray, vec3 center) {
+  vec3 p = v - center;
+  return p - ray * dot(p, ray) / dot(ray, ray);
+}
+`
+
+const shared = { uHalf: { value: new THREE.Vector2() }, uK: { value: 0 }, uDepth: { value: 1 }, uShift: { value: new THREE.Vector2() } }
+
+/** Light added to the night side so that a whole globe can be seen, as a share of full sunlight. */
+const NIGHT = 0.045
+const night = { value: NIGHT }
+
+const material = (vertex: string, fragment: string, uniforms: Record<string, THREE.IUniform>, extra: THREE.ShaderMaterialParameters = {}) =>
+  new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    vertexShader: VERTEX + vertex,
+    fragmentShader: FRAGMENT + fragment,
+    uniforms: { ...shared, ...uniforms },
+    side: THREE.DoubleSide,
+    ...extra,
+  })
+
+/** Unit globe with z through the north pole and longitude 0 in the middle of the map. */
+function globe(columns = 256, rows = 128) {
+  const position: number[] = []
+  const uv: number[] = []
+  const index: number[] = []
+  for (let r = 0; r <= rows; r++) {
+    const lat = (r / rows - 0.5) * Math.PI
+    for (let c = 0; c <= columns; c++) {
+      const lon = (c / columns - 0.5) * 2 * Math.PI
+      position.push(Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat))
+      uv.push(c / columns, r / rows)
+      if (r < rows && c < columns) {
+        const i = r * (columns + 1) + c
+        index.push(i, i + 1, i + columns + 1, i + 1, i + columns + 2, i + columns + 1)
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setIndex(index)
+  return g
+}
+
+const GLOBE = globe()
+
+const GLOBE_VERTEX = /* glsl */ `
+in vec3 position;
+in vec2 uv;
+uniform vec3 uCenter;
+uniform vec3 uRadii;
+uniform mat3 uAxes;
+out vec3 vNormal;
+out vec3 vView;
+out vec2 vUv;
+void main() {
+  vUv = uv;
+  vNormal = uAxes * (position / uRadii) * uRadii.x;
+  vView = uCenter + uAxes * (position * uRadii);
+  gl_Position = toClip(vView);
+}`
+
+/**
+ * Sunlight scattered once in clear air. Works in the planet's own frame, stretched so that
+ * the ellipsoid is a sphere. How much sunlight arrives where comes from a table (air.ts).
+ */
+const glsl = (v: number | number[]) => (Array.isArray(v) ? `vec3(${v.map((x) => x.toFixed(7)).join(', ')})` : v.toFixed(7))
+const AIR_GLSL = /* glsl */ `
+uniform vec3 uCenter;
+uniform vec3 uRadii;
+uniform mat3 uAxes;
+uniform vec3 uSun;
+uniform sampler2D uSunlight;
+const float PI = 3.14159265;
+const float TOP = ${glsl(AIR.topKm)};
+const float AIR_KM = ${glsl(AIR.airKm)};
+const vec3 RAYLEIGH = ${glsl(AIR.rayleigh)};
+const vec3 OZONE = ${glsl(AIR.ozone)};
+const float HAZE = ${glsl(AIR.haze)};
+const float HAZE_LOSS = ${glsl(AIR.hazeLoss)};
+// Exposed like a photo: dark sea and land come up, bright ice does not burn out.
+vec3 expose(vec3 c) { return 1.0 - exp(-1.7 * c); }
+
+vec3 toAir(vec3 v) { return (v * uAxes) / uRadii * uRadii.x; }
+vec3 airAt(float h) {
+  return vec3(exp(-h / AIR_KM), exp(-h / ${glsl(AIR.hazeKm)}), max(0.0, 1.0 - abs(h - ${glsl(AIR.ozoneKm)}) / ${glsl(AIR.ozoneHalfWidthKm)}));
+}
+vec3 loss(vec3 air) { return RAYLEIGH * air.x + HAZE_LOSS * air.y + OZONE * air.z; }
+
+// Where a ray crosses a sphere around the planet; x > y means it misses.
+vec2 crossing(vec3 p, vec3 d, float r) {
+  float b = dot(p, d);
+  vec3 side = p - d * b;
+  float h = r * r - dot(side, side);
+  return h < 0.0 ? vec2(1.0, -1.0) : vec2(-b - sqrt(h), -b + sqrt(h));
+}
+
+vec3 sunlightAt(vec3 p, vec3 s) {
+  float r = length(p);
+  float h = clamp(r - uRadii.x, 0.0, TOP);
+  float mu = dot(p, s) / r;
+  float ratio = uRadii.x / (uRadii.x + h);
+  float low = -sqrt(1.0 - ratio * ratio);
+  vec2 at = sqrt(vec2(clamp((mu - low) / (1.0 - low), 0.0, 1.0), h / TOP));
+  const vec2 SIZE = vec2(${glsl(TABLE.width)}, ${glsl(TABLE.height)});
+  // The Sun is half a degree wide, so it sets gradually.
+  return texture(uSunlight, (at * (SIZE - 1.0) + 0.5) / SIZE).rgb * smoothstep(low - 0.0047, low + 0.0047, mu);
+}
+
+// Light scattered toward the eye between two points of a ray; \`through\` is what gets past.
+// Toward the ground the steps get shorter as the air gets denser. Against a fine sum, the worst
+// error of 4 such steps is 8 of 255 brightness levels; 8 even steps reach 22.
+vec3 airlight(vec3 p, vec3 d, float from, float to, vec3 s, int steps, bool toGround, out vec3 through) {
+  float c = dot(d, s);
+  const float G = 0.8;
+  float air = 3.0 / (16.0 * PI) * (1.0 + c * c);
+  float haze = 3.0 / (8.0 * PI) * (1.0 - G * G) * (1.0 + c * c) / ((2.0 + G * G) * pow(1.0 + G * G - 2.0 * G * c, 1.5));
+  vec3 sum = vec3(0.0);
+  vec3 passed = vec3(0.0);
+  float start = from;
+  for (int i = 1; i <= steps; i++) {
+    float left = 1.0 - float(i) / float(steps);
+    float end = to - (to - from) * (toGround ? left * left : left);
+    float dt = end - start;
+    vec3 q = p + d * (start + 0.5 * dt);
+    start = end;
+    vec3 a = airAt(max(length(q) - uRadii.x, 0.0));
+    vec3 here = loss(a) * dt;
+    sum += exp(-passed - here * 0.5) * sunlightAt(q, s) * (RAYLEIGH * a.x * air + HAZE * a.y * haze) * dt;
+    passed += here;
+  }
+  through = exp(-passed);
+  return sum * PI;                      // a white, matte surface facing the Sun is 1
+}
+`
+
+const HALO_VERTEX = GLOBE_VERTEX
+  .replace('uniform mat3 uAxes;', 'uniform mat3 uAxes;\nuniform float uHalo;')
+  .replace('position * uRadii)', 'position * uRadii * uHalo)')
+
+const PLANET_FRAGMENT = /* glsl */ `
+in vec3 vNormal;
+in vec3 vView;
+in vec2 vUv;
+uniform sampler2D uMap;
+uniform bool uHasMap;
+uniform vec3 uColor;
+uniform float uNight;
+#ifndef HAS_AIR
+uniform vec3 uSun;
+#endif
+void main() {
+  vec3 surface = uHasMap ? texture(uMap, vUv).rgb : uColor;
+  float day = max(dot(normalize(vNormal), uSun), 0.0);
+  vec3 light = surface * day;
+  vec3 dark = surface * uNight * (1.0 - day);
+#ifdef HAS_AIR
+  vec3 p = toAir(vView - uCenter);
+  vec3 d = normalize(toAir(rayThrough(vView)));
+  vec3 s = normalize(toAir(uSun));
+  vec3 through;
+  // End at the true round surface: the mesh dips up to half a kilometer below it.
+  vec2 ground = crossing(p, d, uRadii.x);
+  vec3 glow = airlight(p, d, crossing(p, d, uRadii.x + TOP).x, ground.x < ground.y ? ground.x : 0.0, s, 4, true, through);
+  // The night side gets the blue of the air as well, as seen from above at noon.
+  dark += RAYLEIGH * AIR_KM * 0.375 * uNight * (1.0 - day);
+  light = expose(light * sunlightAt(normalize(p) * (uRadii.x + 0.01), s) * through + glow + dark);
+#else
+  light += dark;
+#endif
+  outColor = vec4(encode(light), 1.0);
+  gl_FragDepth = depthOf(vView.z);
+}`
+
+/** The rim of air beside the globe. Drawn once per pixel, on the far side of its shell. */
+const AIR_FRAGMENT = /* glsl */ `
+in vec3 vNormal;
+in vec3 vView;
+in vec2 vUv;
+void main() {
+  vec3 ray = rayThrough(vView);
+  if (dot(vNormal, ray) < 0.0) discard;
+  vec3 p = toAir(vView - uCenter);
+  vec3 d = normalize(toAir(ray));
+  vec2 air = crossing(p, d, uRadii.x + TOP);
+  if (air.x > air.y) discard;
+  // Skip what the globe covers. Being a polygon, it leaves slivers of the true sphere open:
+  // there the ray ends at the ground.
+  if (crossing(p, d, uRadii.x - 2.0).x < crossing(p, d, uRadii.x - 2.0).y) discard;
+  vec2 ground = crossing(p, d, uRadii.x);
+  if (ground.x < ground.y) air.y = ground.x;
+  vec3 through;
+  vec3 glow = airlight(p, d, air.x, air.y, normalize(toAir(uSun)), 24, false, through);
+  outColor = vec4(encode(expose(glow)), dot(through, vec3(1.0 / 3.0)));
+  gl_FragDepth = depthOf(uCenter.z + closest(vView, ray, uCenter).z);
+}`
+
+// Limb darkening I(mu)/I(1) = mu^a with a = -0.023 + 0.292 / wavelength in micrometers
+// (see sources: limbDarkening), at the dominant wavelengths of the screen's red, green and blue.
+const SUN_FRAGMENT = /* glsl */ `
+in vec3 vNormal;
+in vec3 vView;
+in vec2 vUv;
+void main() {
+  float mu = clamp(-dot(normalize(vNormal), normalize(rayThrough(vView))), 1.0e-3, 1.0);
+  vec3 light = pow(vec3(mu), -0.023 + 0.292 / vec3(0.6114, 0.5491, 0.4642));
+  outColor = vec4(encode((1.0 - exp(-3.0 * light)) / (1.0 - exp(-3.0))), 1.0);
+  gl_FragDepth = depthOf(vView.z);
+}`
+
+/**
+ * What an eclipse shows around the Sun. The corona follows Baumbach's average of ten eclipses,
+ * I(r) in millionths of the disk's center; the chromosphere is a red layer up to 5,000 km.
+ * Both are far too faint to see beside the disk, so their brightness is raised and compressed.
+ * Their size is not.
+ */
+const CORONA_RADII = 9
+const CORONA_FRAGMENT = /* glsl */ `
+in vec3 vNormal;
+in vec3 vView;
+in vec2 vUv;
+uniform vec3 uCenter;
+uniform vec3 uRadii;
+float baumbach(float r) { return 0.0532 * pow(r, -2.5) + 1.425 * pow(r, -7.0) + 2.565 * pow(r, -17.0); }
+void main() {
+  vec3 ray = rayThrough(vView);
+  if (dot(vNormal, ray) < 0.0) discard;
+  vec3 close = closest(vView, ray, uCenter);
+  gl_FragDepth = depthOf(uCenter.z + close.z);
+  float ahead = 1.0;      // share of the corona along this line that lies in front of the eye
+  if (uK > 0.0) {
+    vec3 way = ray * (1.0 + (close.z + uCenter.z) * uK) / uK;
+    ahead = 0.5 + 0.5 * sign(way.z) * length(way) / max(length(way - close), 1.0);
+    if (way.z < 0.0) close -= way;
+  }
+  bool sliver = length(close) < uRadii.x;     // the globe is a polygon and leaves gaps at its edge
+  float r = max(length(close) / uRadii.x, 1.0);
+  float glow = 0.4 * ahead * pow(baumbach(r) / baumbach(1.0), 0.75) * smoothstep(${CORONA_RADII}.0, 2.0, r);
+  float km = (r - 1.0) * uRadii.x;
+  vec3 layer = vec3(0.95, 0.09, 0.13) * exp(-km / 1700.0) * step(km, 5000.0);
+  outColor = vec4(encode(sliver ? vec3(glow) : glow + layer), 1.0);
+}`
+
+function sunlightTexture(radius: number) {
+  const half = Uint16Array.from(sunlightTable(radius), THREE.DataUtils.toHalfFloat)
+  const map = new THREE.DataTexture(half, TABLE.width, TABLE.height, THREE.RGBAFormat, THREE.HalfFloatType)
+  map.minFilter = map.magFilter = THREE.LinearFilter
+  map.needsUpdate = true
+  return map
+}
+
+export class Globe {
+  readonly mesh: THREE.Mesh
+  /** Air or corona around the body, drawn only when it would cover at least a pixel. */
+  readonly halo: THREE.Mesh | null = null
+  readonly radii: Vec3
+  private uniforms
+  private haloKm = 0
+
+  constructor(radii: number[], options: { sun?: boolean; air?: boolean; color?: number[] }) {
+    this.radii = radii as Vec3
+    this.uniforms = {
+      uCenter: { value: new THREE.Vector3() },
+      uRadii: { value: new THREE.Vector3(...this.radii) },
+      uAxes: { value: new THREE.Matrix3() },
+      uSun: { value: new THREE.Vector3() },
+      uMap: { value: null as THREE.Texture | null },
+      uHasMap: { value: false },
+      uNight: night,
+      uColor: { value: new THREE.Color().fromArray(options.color ?? [0, 0, 0]) },
+      uSunlight: { value: options.air ? sunlightTexture(radii[0]) : null },
+    }
+    const surface = options.sun ? SUN_FRAGMENT : options.air ? `#define HAS_AIR\n${AIR_GLSL}${PLANET_FRAGMENT}` : PLANET_FRAGMENT
+    this.mesh = new THREE.Mesh(GLOBE, material(GLOBE_VERTEX, surface, this.uniforms))
+    this.mesh.frustumCulled = false
+    if (!options.sun && !options.air) return
+    this.haloKm = options.sun ? radii[0] * (CORONA_RADII - 1) : AIR.topKm
+    this.halo = new THREE.Mesh(GLOBE, material(HALO_VERTEX, options.sun ? CORONA_FRAGMENT : AIR_GLSL + AIR_FRAGMENT,
+      { ...this.uniforms, uHalo: { value: 1 + this.haloKm / radii[0] } }, {
+        transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+        blendSrc: THREE.OneFactor, blendDst: options.sun ? THREE.OneFactor : THREE.SrcAlphaFactor,
+      }))
+    this.halo.frustumCulled = false
+  }
+
+  /** `pxPerKm` at the body's own distance. */
+  showHalo(pxPerKm: number) {
+    if (this.halo) this.halo.visible = this.haloKm * pxPerKm > 0.5
+  }
+
+  setMap(map: THREE.Texture) {
+    this.uniforms.uMap.value = map
+    this.uniforms.uHasMap.value = true
+  }
+
+  place(center: Vec3, axes: Axes, toSun: Vec3, b: Basis) {
+    this.uniforms.uCenter.value.set(...center)
+    this.uniforms.uSun.value.set(dot(toSun, b.right), dot(toSun, b.up), dot(toSun, b.forward))
+    const [x, y, z] = axes
+    this.uniforms.uAxes.value.set(
+      dot(x, b.right), dot(y, b.right), dot(z, b.right),
+      dot(x, b.up), dot(y, b.up), dot(z, b.up),
+      dot(x, b.forward), dot(y, b.forward), dot(z, b.forward),
+    )
+  }
+}
+
+const LINE_VERTEX = /* glsl */ `
+in vec3 position;
+in vec4 a;
+in vec4 b;
+in float da;
+in float db;
+uniform vec2 uPixels;
+uniform float uWidth;
+out vec2 vSide;       // distance from the middle in pixels, times w so that it stays linear on screen
+out float vAlpha;
+out float vZ;
+out float vTime;
+flat out float vRate; // time per pixel along the line, before the division by depth
+void main() {
+  vec3 p = a.xyz;
+  vec3 q = b.xyz;
+  vec2 time = vec2(da, db);
+  float wp = 1.0 + p.z * uK;
+  float wq = 1.0 + q.z * uK;
+  const float NEAR = 1.0e-4;
+  if (wp < NEAR && wq < NEAR) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (wp < NEAR) {
+    float s = (NEAR - wp) / (wq - wp);
+    p = mix(p, q, s);
+    time.x = mix(time.x, time.y, s);
+  }
+  if (wq < NEAR) {
+    float s = (NEAR - wq) / (wp - wq);
+    q = mix(q, p, s);
+    time.y = mix(time.y, time.x, s);
+  }
+  vec4 cp = toClip(p);
+  vec4 cq = toClip(q);
+  vec2 along = (cq.xy / cq.w - cp.xy / cp.w) * uPixels;
+  float len = length(along);
+  vec2 normal = len > 0.0 ? vec2(-along.y, along.x) / len : vec2(0.0);
+  vec4 c = position.x < 0.5 ? cp : cq;
+  float side = position.y * (0.5 * uWidth + 1.0);
+  c.xy += normal * side * 2.0 / uPixels * c.w;
+  vSide = vec2(side, 1.0) * c.w;
+  vAlpha = position.x < 0.5 ? a.w : b.w;
+  vZ = position.x < 0.5 ? p.z : q.z;
+  vTime = position.x < 0.5 ? time.x : time.y;
+  vRate = abs(time.y - time.x) / max(0.5 * len * cp.w * cq.w, 1.0e-20);
+  gl_Position = c;
+}`
+
+const LINE_FRAGMENT = /* glsl */ `
+in vec2 vSide;
+in float vAlpha;
+in float vZ;
+in float vTime;
+flat in float vRate;
+uniform vec3 uColor;
+uniform float uWidth;
+uniform vec2 uDash;   // shortest distance between two gaps, and width of a gap, in pixels
+float gap(float d, float width) {
+  return 1.0 - clamp(0.5 * width + 0.5 - d, 0.0, 1.0) * min(width, 1.0);
+}
+void main() {
+  float cover = clamp(0.5 * uWidth + 0.5 - abs(vSide.x / vSide.y), 0.0, 1.0);
+  if (uDash.x > 0.0) {
+    // Gaps sit at fixed moments of the orbit, so they stay in place while the planet moves on.
+    // Their spacing is a power of two. When zooming in stretches a dash to double its length,
+    // a new gap has opened in its middle.
+    float rate = max(vRate / (gl_FragCoord.w * gl_FragCoord.w), 1.0e-9);
+    float period = exp2(max(ceil(log2(rate * uDash.x)), -4.0));
+    float length = period / rate;
+    float x = vTime / period;
+    cover *= gap(abs(x - floor(x + 0.5)) * length, uDash.y);
+    cover *= gap(abs(fract(x) - 0.5) * length, uDash.y * clamp(length / uDash.x - 1.0, 0.0, 1.0));
+  }
+  outColor = vec4(uColor, vAlpha * cover);
+  gl_FragDepth = depthOf(vZ);
+}`
+
+const pixels = { value: new THREE.Vector2() }
+const lineWidth = { value: 1.3 }
+const DASH = [7, 3.5] // px
+const dash = { value: new THREE.Vector2(...DASH) }
+const solid = { value: new THREE.Vector2() }
+
+/** Moments along a path in days, and how many days pass per kilometer. */
+export interface Dashes {
+  t: number
+  days: number[]
+  perKm: number
+}
+
+/** A path drawn with constant width in pixels. Points are transformed in 64-bit on the CPU. */
+export class PathLine {
+  readonly mesh: THREE.Mesh
+  private data: Float32Array
+  private buffer: THREE.InstancedInterleavedBuffer
+  private geometry = new THREE.InstancedBufferGeometry()
+
+  constructor(maxPoints: number, color: string, dashed: boolean) {
+    this.data = new Float32Array(maxPoints * 5)
+    this.buffer = new THREE.InstancedInterleavedBuffer(this.data, 5)
+    this.buffer.setUsage(THREE.DynamicDrawUsage)
+    this.geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3))
+    this.geometry.setIndex([0, 1, 2, 0, 2, 3])
+    this.geometry.setAttribute('a', new THREE.InterleavedBufferAttribute(this.buffer, 4, 0))
+    this.geometry.setAttribute('da', new THREE.InterleavedBufferAttribute(this.buffer, 1, 4))
+    this.geometry.setAttribute('b', new THREE.InterleavedBufferAttribute(this.buffer, 4, 5))
+    this.geometry.setAttribute('db', new THREE.InterleavedBufferAttribute(this.buffer, 1, 9))
+    this.mesh = new THREE.Mesh(
+      this.geometry,
+      material(LINE_VERTEX, LINE_FRAGMENT, {
+        uColor: { value: new THREE.Color().setStyle(color, THREE.LinearSRGBColorSpace) },
+        uWidth: lineWidth,
+        uPixels: pixels,
+        uDash: dashed ? dash : solid,
+      }, { transparent: true, depthWrite: false }),
+    )
+    this.mesh.frustumCulled = false
+  }
+
+  set(points: Vec3[], alpha: (i: number) => number, f: Frame, dashes: Dashes | null) {
+    // 32-bit numbers cannot hold a date to the second. So time counts in dashes of about the
+    // length seen at the focus, from a recent moment that is a gap at every spacing in use.
+    const unit = dashes ? 2 ** Math.ceil(Math.log2(((DASH[0] * f.height) / innerHeight) * dashes.perKm)) : 1
+    const since = dashes ? dashes.t % (unit * 2 ** 18) : 0
+    points.forEach((p, i) => {
+      const v = toView(p, f.focus, f.basis)
+      this.data.set([v[0], v[1], v[2], alpha(i), dashes ? (since + dashes.days[i]) / unit : 0], i * 5)
+    })
+    this.geometry.instanceCount = Math.max(0, points.length - 1)
+    this.buffer.needsUpdate = true
+  }
+}
+
+// Stars are directions only. They get their own fixed field of view, because at infinite
+// distance an orthographic view would show a single point of the sky.
+const STAR_VERTEX = /* glsl */ `
+in vec3 position;
+in vec2 look;
+uniform mat3 uSky;
+uniform float uTan;
+uniform float uRatio;
+out vec3 vColor;
+void main() {
+  vec3 v = uSky * position;
+  gl_Position = vec4(v.x / (uTan * uRatio), v.y / uTan, 0.0, v.z);
+  float flux = pow(10.0, -0.4 * (look.x - 3.0));   // relative to magnitude 3
+  gl_PointSize = uWidth0 * clamp(1.6 * pow(flux, 0.22), 1.3, 5.0);
+  float light = clamp(pow(flux, 0.62), 0.05, 1.0);
+  // B-V to temperature (Ballesteros 2012), then a rough black-body tint between warm and blue white.
+  float bv = look.y > 90.0 ? 0.0 : look.y;
+  float kelvin = 4600.0 * (1.0 / (0.92 * bv + 1.7) + 1.0 / (0.92 * bv + 0.62));
+  float warm = clamp((6500.0 - kelvin) / 3500.0, 0.0, 1.0);
+  float cool = clamp((kelvin - 6500.0) / 9000.0, 0.0, 1.0);
+  vec3 tint = look.y > 90.0 ? vec3(1.0) : mix(mix(vec3(1.0), vec3(1.0, 0.72, 0.45), warm), vec3(0.68, 0.79, 1.0), cool);
+  vColor = tint * light;
+}`.replace('uniform float uTan;', 'uniform float uTan;\nuniform float uWidth0;')
+
+const STAR_FRAGMENT = /* glsl */ `
+in vec3 vColor;
+uniform float uFade;
+void main() {
+  float r = length(gl_PointCoord - 0.5) * 2.0;
+  outColor = vec4(vColor * uFade * smoothstep(1.0, 0.35, r), 1.0);
+}`
+
+export class SolarScene {
+  readonly globes: Record<'sun' | 'earth' | 'moon' | 'neptune', Globe>
+  private renderer: THREE.WebGLRenderer
+  private world = new THREE.Scene()
+  private sky = new THREE.Scene()
+  private camera = new THREE.Camera()
+  private star = {
+    uSky: { value: new THREE.Matrix3() },
+    uTan: { value: Math.tan(FOV / 2) },
+    uRatio: { value: 1 },
+    uWidth0: { value: 1 },
+    uFade: { value: 1 },
+  }
+
+  constructor(canvas: HTMLCanvasElement) {
+    // Dense screens do without edge smoothing: it doubles the work, and lines and air fade out on their own.
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' })
+    this.renderer.autoClear = false
+    const b = constants.bodies
+    this.globes = {
+      sun: new Globe(b.sun.radii, { sun: true }),
+      earth: new Globe(b.earth.radii, { air: true }),
+      moon: new Globe(b.moon.radii, {}),
+      // A flat, matte sphere reflects 2/3 of its surface albedo at full phase, hence 3/2.
+      neptune: new Globe(b.neptune.radii, { color: scale(constants.neptuneColor as Vec3, 1.5) }),
+    }
+    for (const g of Object.values(this.globes)) {
+      this.world.add(g.mesh)
+      if (g.halo) this.world.add(g.halo)
+    }
+  }
+
+  set brightNights(on: boolean) {
+    night.value = on ? NIGHT : 0
+  }
+
+  add(line: PathLine) {
+    this.world.add(line.mesh)
+  }
+
+  setStars(file: ArrayBuffer) {
+    const buffer = new THREE.InterleavedBuffer(new Float32Array(file), 5)
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.InterleavedBufferAttribute(buffer, 3, 0))
+    g.setAttribute('look', new THREE.InterleavedBufferAttribute(buffer, 2, 3))
+    const points = new THREE.Points(g, material(STAR_VERTEX, STAR_FRAGMENT, this.star, {
+      depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending,
+    }))
+    points.frustumCulled = false
+    this.sky.add(points)
+  }
+
+  async loadMap(id: 'earth' | 'moon', width: number) {
+    const map = await new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}textures/${id}-${width}.webp`)
+    map.colorSpace = THREE.SRGBColorSpace
+    map.wrapS = THREE.RepeatWrapping
+    map.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy())
+    this.globes[id].setMap(map)
+  }
+
+  resize(width: number, height: number) {
+    const ratio = Math.min(2, devicePixelRatio)
+    this.renderer.setPixelRatio(ratio)
+    this.renderer.setSize(width, height, false)
+    pixels.value.set(width * ratio, height * ratio)
+    lineWidth.value = 1.3 * ratio
+    dash.value.set(DASH[0] * ratio, DASH[1] * ratio)
+    this.star.uWidth0.value = ratio
+  }
+
+  render(f: Frame, starFade: number) {
+    shared.uHalf.value.set((f.height / 2) * f.aspect, f.height / 2)
+    shared.uK.value = f.k
+    shared.uShift.value.set(...f.shift)
+    shared.uDepth.value = Math.max(f.height * 1e-3, 1e-3)
+    const { right, up, forward } = f.basis
+    this.star.uSky.value.set(...right, ...up, ...forward)
+    this.star.uRatio.value = f.aspect
+    this.star.uFade.value = starFade
+    this.renderer.clear()
+    this.renderer.render(this.sky, this.camera)
+    this.renderer.render(this.world, this.camera)
+  }
+}

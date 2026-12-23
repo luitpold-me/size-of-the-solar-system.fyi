@@ -1,0 +1,51 @@
+{
+  "source": "https://ssd.jpl.nasa.gov/horizons/",
+  "retrieved": "2026-12-23",
+  "frame": "ICRF, ecliptic J2000 axes, geometric, TDB",
+  "tracks": [
+    {
+      "id": "emb",
+      "target": "3",
+      "center": "500@10",
+      "degree": 10,
+      "segments": 1726,
+      "breaksOffset": 0,
+      "coefOffset": 13816,
+      "coefBytes": 8,
+      "maxErrorKm": 0.0404
+    },
+    {
+      "id": "moon",
+      "target": "301",
+      "center": "500@399",
+      "degree": 10,
+      "segments": 6902,
+      "breaksOffset": 469480,
+      "coefOffset": 524704,
+      "coefBytes": 4,
+      "maxErrorKm": 0.0228
+    },
+    {
+      "id": "neptune",
+      "target": "8",
+      "center": "500@10",
+      "degree": 10,
+      "segments": 908,
+      "breaksOffset": 1435768,
+      "coefOffset": 1443040,
+      "coefBytes": 8,
+      "maxErrorKm": 0.537
+    },
+    {
+      "id": "voyager1",
+      "target": "-31",
+      "center": "500@10",
+      "degree": 10,
+      "segments": 480,
+      "breaksOffset": 1682752,
+      "coefOffset": 1686600,
+      "coefBytes": 8,
+      "maxErrorKm": 0.964
+    }
+  ]
+}
