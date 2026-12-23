@@ -79,3 +79,6 @@ One line each, only what is not obvious from the code. Propose new ones at the e
 - NASA's kernel files write a single number with or without parentheses. A parser that expects them drops values
   silently.
 - A test that fails only sometimes may be right: one of ours pointed to a freeze of 0.4 s, not to bad timing.
+- JPL's probe files are put together from several solutions. Look for jumps where they meet before correcting anything
+  across such a date.
+- After a pause, the first animation frame can carry a time from before it. Two clocks for one gap count it twice.

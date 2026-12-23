@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises'
 import { BODIES } from '../src/bodies.ts'
 import { J2000 } from '../src/ephemeris.ts'
 import { physical } from '../src/system.ts'
-import { VECTORS, horizons, parseState } from './horizons.ts'
+import { VECTORS, answer, parseState } from './horizons.ts'
 import { MOONS } from './moons.ts'
 import { FADED, FLYBYS, TRACKS, daysOf } from './tracks.ts'
 
@@ -51,7 +51,7 @@ cases.push(
 
 const positions: { id: string; what: string; near?: string; t: number; p: number[] }[] = []
 for (const c of cases) {
-  const lines = await horizons({ ...VECTORS, COMMAND: c.target, CENTER: c.center, TLIST: c.jds.join(' '), TLIST_TYPE: 'JD' })
+  const lines = await answer({ ...VECTORS, COMMAND: c.target, CENTER: c.center, TLIST: c.jds.join(' '), TLIST_TYPE: 'JD' })
   for (const l of lines) {
     const s = parseState(l)
     positions.push({ id: c.id, what: c.what, near: c.near, t: s.jd - J2000, p: s.p })
@@ -65,7 +65,7 @@ for (const { id } of BODIES) {
   if (!physical(id)?.model || id === 'sun') continue
   const target = PLANETS[id] ?? [...MOONS, ...TRACKS].find((t) => t.id === id)!.target
   try {
-    const lines = await horizons({
+    const lines = await answer({
       EPHEM_TYPE: 'OBSERVER', COMMAND: target, CENTER: sun, TLIST: times(2433283, 2469807, 8, 23).join(' '), TLIST_TYPE: 'JD',
       QUANTITIES: '14', TIME_TYPE: 'TT', CSV_FORMAT: 'YES', ANG_FORMAT: 'DEG', CAL_FORMAT: 'JD',
     })

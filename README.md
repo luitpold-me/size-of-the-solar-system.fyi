@@ -6,6 +6,8 @@ The solar system at true scale, in the browser. A personal, non-commercial proje
 
 ## Run
 
+Needs Node.js 24.
+
 ```sh
 npm install
 npm run dev -- --host   # also reachable from a phone in the same network
@@ -51,6 +53,7 @@ The Sun, eight planets, five dwarf planets, 25 moons, 12 asteroids and the five 
 - The corona and chromosphere are brightened: in reality the corona is at least 250,000 times fainter than the disk. Their size is true. Sunspots and streamers are not shown.
 - Night sides are brightened to 4.5% of full sunlight so that a whole globe can be seen. The menu turns this off.
 - Earth has no clouds, seasons or city lights yet. Light scattered more than once in the air is left out.
+- A pinch zooms the view and never enlarges the page, also on phones. Larger text needs the text size setting of the browser or the phone, and how well the layout follows has not been tested.
 - Stars are fixed directions for J2000; their own motion is not included yet.
 - Positions are geometric: where things are, not where they appear after the light's travel time.
 
@@ -60,4 +63,4 @@ The Sun, eight planets, five dwarf planets, 25 moons, 12 asteroids and the five 
 
 ## Credits
 
-NASA/JPL Horizons and NAIF, NASA Earth Observatory (Blue Marble), NASA Scientific Visualization Studio and LRO, E. Karkoschka's spectra of the giant planets and Titan via NMSU, JPL Small-Body Database, CIE. Atmosphere values from E. Bruneton and S. Hillaire. Drawn with [three.js](https://threejs.org) (MIT). Typeface: [Oxanium](https://github.com/sevmeyer/oxanium) under the SIL Open Font License. The build puts both license texts beside the site. `public/data/stars.bin` is adapted from the [HYG catalog](https://codeberg.org/astronexus/hyg) and shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+NASA/JPL Horizons and NAIF, NASA Earth Observatory (Blue Marble), NASA Scientific Visualization Studio and LRO, E. Karkoschka's spectra of the giant planets and Titan via NMSU, JPL Small-Body Database, CIE. Atmosphere values from E. Bruneton and S. Hillaire. Drawn with [three.js](https://threejs.org) (MIT). Typeface: [Oxanium](https://github.com/sevmeyer/oxanium) under the SIL Open Font License. The build puts both license texts beside the site. `src/data/stars.bin` is adapted from the [HYG catalog](https://codeberg.org/astronexus/hyg) and shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

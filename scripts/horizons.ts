@@ -1,15 +1,18 @@
 /** Minimal client for the JPL Horizons API. */
+import { createHash } from 'node:crypto'
 import { mkdir, readFile, rmdir, stat, writeFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
 
 const API = 'https://ssd.jpl.nasa.gov/api/horizons.api'
 /** Everything already downloaded. The path does not depend on where a script is started. */
-export const CACHE = new URL('../.cache/', import.meta.url).pathname
+export const CACHE = fileURLToPath(new URL('../.cache/', import.meta.url))
 
 /** JPL asks for one request at a time. A folder as a lock ensures that across all processes. */
 async function alone<T>(work: () => Promise<T>): Promise<T> {
   const lock = `${CACHE}horizons.lock`
   await mkdir(CACHE, { recursive: true })
-  while (!(await mkdir(lock).then(() => true, () => false))) {
+  for (let tries = 0; !(await mkdir(lock).then(() => true, () => false)); tries++) {
+    if (tries === 10) console.log(`Waiting for another script to finish with Horizons. If none is running, delete ${lock}`)
     const age = Date.now() - (await stat(lock).then((s) => s.mtimeMs, () => Date.now()))
     if (age > 600_000) await rmdir(lock).catch(() => {})
     await new Promise((r) => setTimeout(r, 500))
@@ -21,7 +24,20 @@ async function alone<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Asks JPL every time. For long tables that the caller keeps in a smaller form, see `samples`. */
 export const horizons = (params: Record<string, string>) => alone(() => request(params))
+
+/** The same, but keeps the answer, so that JPL gets every question only once. */
+export async function answer(params: Record<string, string>): Promise<string[]> {
+  const key = createHash('sha1').update(JSON.stringify(params)).digest('hex').slice(0, 16)
+  const path = `${CACHE}answers/${key}.txt`
+  const cached = await readFile(path, 'utf8').catch(() => null)
+  if (cached) return cached.split('\n')
+  const lines = await horizons(params)
+  await mkdir(`${CACHE}answers`, { recursive: true })
+  await writeFile(path, lines.join('\n'))
+  return lines
+}
 
 /** The data sheet Horizons keeps about a body, as text. */
 export async function sheet(target: string): Promise<string> {
