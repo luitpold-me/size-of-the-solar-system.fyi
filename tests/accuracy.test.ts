@@ -116,9 +116,7 @@ describe('rotation matches JPL Horizons', () => {
       return { id, worst: of(west ? -1 : 1) }
     })
     console.log(rows.map((r) => `${r.id} ${r.worst.toFixed(3)}`).join(', '))
-    // For Ceres and Vesta JPL has newer spin rates from the Dawn mission than NASA's pck00011, our source.
-    const limits: Partial<Record<BodyId, number>> = { ceres: 1.6, vesta: 3.2 }
-    expect(rows.filter((r) => !(r.worst < (limits[r.id] ?? 0.4)))).toEqual([])
+    expect(rows.filter((r) => !(r.worst < 0.4))).toEqual([])
   })
 
   test('moons that always face their planet do so', () => {

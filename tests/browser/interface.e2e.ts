@@ -1,5 +1,8 @@
 import { expect, frames, place, start, test, title } from './app.ts'
 
+/** The data itself, not the module of the development server that knows its address. */
+const positions = (url: URL) => url.pathname.endsWith('/ephemeris.bin') && !url.searchParams.has('import')
+
 test('search finds, moves by keyboard and closes', async ({ page }) => {
   await start(page)
   await page.keyboard.press('/')
@@ -170,7 +173,7 @@ for (const width of [360, 390, 412]) {
 test('the loading screen shows progress and goes away', async ({ page }) => {
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
-  await page.route('**/ephemeris.bin', async (route) => { await held; await route.continue() })
+  await page.route(positions, async (route) => { await held; await route.continue() })
   await page.goto('/')
   await expect(page.getByText('Loading the solar system')).toBeVisible()
   const km = () => page.locator('#traveled').evaluate((el) => Number(el.textContent!.replace(/\D/g, '')))
@@ -182,11 +185,20 @@ test('the loading screen shows progress and goes away', async ({ page }) => {
 })
 
 test('a failed download says so', async ({ page, quiet }) => {
-  await page.route('**/ephemeris.bin', (route) => route.abort())
+  await page.route(positions, (route) => route.abort())
   await page.goto('/')
   await expect(page.locator('#status')).toContainText('could not be loaded')
   await expect(page.locator('#loading')).toHaveCount(0)
   quiet.length = 0 // the browser reports the failed download itself
+})
+
+test('a map that does not arrive says so, and the globe stays plain', async ({ page, quiet }) => {
+  await page.route('**/textures/io-*', (route) => route.abort())
+  await start(page)
+  await page.evaluate(() => window.app.select('io'))
+  await expect(page.locator('#status')).toContainText('The picture of Io could not be loaded')
+  expect((await place(page, 'io')).visible).toBe(true)
+  quiet.length = 0
 })
 
 test('a missing script says so', async ({ page, quiet }) => {

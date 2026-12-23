@@ -1,11 +1,13 @@
-import constants from './data/constants.json'
 import { info, isProbe, type BodyId } from './bodies.ts'
-import { AU_KM, C_KM_S, physical, radiusOf, type SolarSystem } from './system.ts'
+import { MAPS } from './maps.ts'
+import { bodyAxes } from './rotation.ts'
+import { AU_KM, C_KM_S, dot, physical, radiusOf, unit, type SolarSystem } from './system.ts'
 
 /** Every value on screen names its source. The type makes `source` mandatory. */
 export const SOURCES = {
   horizons: { label: 'JPL Horizons. Distances, speeds, light times and orbits are calculated from its positions', url: 'https://ssd.jpl.nasa.gov/horizons/' },
   pck: { label: 'NASA NAIF pck00011', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc' },
+  dawn: { label: 'Rotation of Ceres and Vesta, NASA NAIF, Dawn mission', url: 'https://naif.jpl.nasa.gov/pub/naif/DAWN/kernels/pck/' },
   gm: { label: 'JPL DE440 masses', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc' },
   gravity: { label: 'NIST CODATA', url: 'https://physics.nist.gov/cgi-bin/cuu/Value?bg' },
   planets: { label: 'JPL planetary parameters', url: 'https://ssd.jpl.nasa.gov/planets/phys_par.html' },
@@ -20,13 +22,36 @@ export const SOURCES = {
   au: { label: 'Astronomical unit', url: 'https://en.wikipedia.org/wiki/Astronomical_unit' },
   blueMarble: { label: 'NASA Earth Observatory, Blue Marble, December 2004', url: 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/' },
   moonKit: { label: 'NASA CGI Moon Kit (LRO)', url: 'https://svs.gsfc.nasa.gov/4720' },
-  spectra: { label: 'Spectra of the giant planets, Karkoschka 1994, via NMSU', url: 'https://atmos.nmsu.edu/planetary_datasets/indexinfrared.html' },
+  usgs: { label: 'Maps from spacecraft pictures, USGS Astrogeology and NASA', url: 'https://astrogeology.usgs.gov/search' },
+  photojournal: { label: 'Maps from spacecraft pictures, NASA/JPL-Caltech/SSI/LPI', url: 'https://photojournal.jpl.nasa.gov/' },
+  uranusMoons: { label: 'Maps of the moons of Uranus, Caltech/JPL/USGS', url: 'https://space.jpl.nasa.gov/tmaps/uranus.html' },
+  opal: { label: 'Hubble OPAL program, clouds of Jupiter and Saturn, light of the rings: NASA, ESA, A. Simon, M. Wong (CC BY 4.0)', url: 'https://doi.org/10.17909/T9G593' },
+  spectra: { label: 'Spectra of the giant planets and Titan, Karkoschka 1994, via NMSU', url: 'https://atmos.nmsu.edu/planetary_datasets/indexinfrared.html' },
+  mallama: { label: 'Color of Mercury, Venus and Mars, Mallama 2017', url: 'https://arxiv.org/abs/1609.05048' },
+  rolo: { label: 'Color of the Moon, ROLO model, Kieffer & Stone 2005', url: 'https://doi.org/10.1086/430185' },
+  fornasier: { label: 'Color of Phobos, Fornasier 2024', url: 'https://arxiv.org/abs/2403.12156' },
+  mayorga: { label: 'Color of Jupiter’s large moons, Mayorga 2020', url: 'https://doi.org/10.3847/1538-3881/abb8df' },
+  filacchione: { label: 'Color of Saturn’s moons, Filacchione 2022', url: 'https://arxiv.org/abs/2111.15541' },
+  decam: { label: 'Color of Hyperion, Dark Energy Camera, 2022', url: 'https://arxiv.org/abs/2204.08391' },
+  grav2003: { label: 'Color of Phoebe, Grav 2003', url: 'https://arxiv.org/abs/astro-ph/0301016' },
+  decolibus: { label: 'Color of Uranus’ moons, DeColibus 2026', url: 'https://doi.org/10.3847/PSJ/ae4a1b' },
+  hicks: { label: 'Color of Triton, Hicks 2022', url: 'https://doi.org/10.3847/PSJ/ac5689' },
+  grav2004: { label: 'Color of Nereid, Grav 2004', url: 'https://doi.org/10.1086/424997' },
+  mboss: { label: 'Color of distant dwarf planets and Charon, Hainaut 2012', url: 'https://doi.org/10.26093/cds/vizier.35460115' },
+  gaia: { label: 'Color of asteroids, ESA Gaia DR3', url: 'https://doi.org/10.1051/0004-6361/202243791' },
+  hergenrother: { label: 'Color of Bennu, Hergenrother 2013, as quoted here', url: 'https://arxiv.org/abs/1409.4704' },
+  moskovitz: { label: 'Color of Didymos, Moskovitz 2023', url: 'https://arxiv.org/abs/2311.01971' },
+  reddy: { label: 'Color of Apophis, Reddy 2022', url: 'https://doi.org/10.3847/PSJ/ac66eb' },
   cie: { label: 'CIE 1931 observer', url: 'https://cie.co.at/datatable/cie-1931-colour-matching-functions-2-degree-observer' },
   limbDarkening: { label: 'Limb darkening by color, Hestroffer & Magnan 1998 (eq. 8 here)', url: 'https://arxiv.org/abs/2407.21583' },
   corona: { label: 'Corona brightness, Baumbach 1937 (eq. 5.5 here)', url: 'https://science.gsfc.nasa.gov/671/staff/bios/cs/Nelson_Reginald/Chapter5.pdf' },
   chromosphere: { label: 'Chromosphere', url: 'https://en.wikipedia.org/wiki/Chromosphere' },
   air: { label: 'Air and haze, Bruneton 2017', url: 'https://ebruneton.github.io/precomputed_atmospheric_scattering/atmosphere/demo/demo.cc.html' },
   ozone: { label: 'Ozone, Hillaire 2020 (table 1)', url: 'https://diglib.eg.org/handle/10.1111/cgf14050' },
+  ringOpacity: { label: 'Opacity of the rings, Cassini UVIS, Beta Centauri on December 8, 2008', url: 'https://pds-rings.seti.org/holdings/volumes/COUVIS_8xxx/COUVIS_8001/' },
+  ringPhase: { label: 'How ring particles return light, Salo & French 2010 (eq. 12)', url: 'https://arxiv.org/abs/1007.0349' },
+  ringNames: { label: 'Rings and gaps, IAU Gazetteer', url: 'https://planetarynames.wr.usgs.gov/Page/Rings' },
+  ringThickness: { label: 'Rings of Saturn', url: 'https://en.wikipedia.org/wiki/Rings_of_Saturn' },
   hyg: { label: 'HYG star catalog (CC BY-SA 4.0)', url: 'https://codeberg.org/astronexus/hyg' },
   leapSeconds: { label: 'NASA NAIF leap seconds', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls' },
 } as const
@@ -44,17 +69,52 @@ interface Note {
   source: SourceId[]
 }
 
-/** What the picture shows, and what it leaves out. The brightened night side is added where it applies. */
-const NOTES: Partial<Record<BodyId, Note>> = {
-  sun: { text: 'Shown as through a strong filter. The edge is darker and warmer, as measured. The red rim is the chromosphere, up to 5,000 km high. Around it glows the corona, after the average of ten eclipses. Both are far too faint to see beside the disk, so they are brightened and their contrast is reduced: even at the edge, the corona is about 250,000 times fainter than the disk. Sunspots and streamers are not shown.', source: ['limbDarkening', 'chromosphere', 'corona'] },
+const USGS = 'https://astrogeology.usgs.gov/search/map'
+const PHOTOJOURNAL = 'https://photojournal.jpl.nasa.gov/catalog'
+const VOYAGER_GALILEO: Note = { text: 'Put together from Voyager and Galileo pictures, 1979 to 2001. Some places are much sharper than others.', source: ['usgs'] }
+const CASSINI_GREEN: Note = { text: 'Put together from Cassini pictures, 2004 to 2014, in green light. Near the poles the map is smeared.', source: ['photojournal'] }
+const VOYAGER_URANUS: Note = { text: 'Put together from Voyager 2 pictures of January 1986, the only visit so far. Only its south was in sunlight. Since the end of 2007 the Sun lights mostly the north, which nobody has photographed.', source: ['uranusMoons', 'horizons'] }
+const NEW_HORIZONS: Note = { text: 'Put together from New Horizons pictures of July 2015, the only visit so far. The far south was in the dark, and the side that faced away during the flyby is much less sharp.', source: ['usgs'] }
+
+/** How the picture of each surface was made. `page` is where this very map comes from. */
+const SURFACES: Partial<Record<BodyId, Note & { page?: string }>> = {
   earth: { text: 'Cloud-free satellite composite for December. The blue haze is sunlight scattered in the air, calculated from measured values, at its true height. Exposed like a photo. Clouds, seasons and city lights are not shown.', source: ['blueMarble', 'air', 'ozone'] },
-  moon: { text: 'Color map from Lunar Reconnaissance Orbiter images.', source: ['moonKit'] },
-  saturn: { text: 'The rings are not shown yet. The color is the average of the whole disk, calculated from its measured spectrum.', source: ['spectra', 'cie'] },
-  pluto: { text: 'Pluto and Charon both circle a point outside Pluto. The dashed line is the path of that point.', source: ['horizons'] },
-  apophis: { text: 'On April 13, 2029, it passes about 31,600 km above the ground, closer than some satellites. Radar shows a long shape, about 450 by 170 m. It is shown as a ball.', source: ['wikipedia'] },
-  hyperion: { text: 'It tumbles so chaotically that nobody can say which side it shows on a given day.', source: ['pck'] },
-  pioneer10: { text: 'Its last signal arrived on January 23, 2003. Since then its path is calculated.', source: ['pioneer10'] },
-  pioneer11: { text: 'The last contact was on September 30, 1995. Since then its path is calculated.', source: ['pioneer11'] },
+  moon: { text: 'Color map from Lunar Reconnaissance Orbiter pictures.', source: ['moonKit'] },
+  jupiter: { text: 'Its clouds as Hubble saw them on December 11, 2025, in color calculated from four filters. They never stand still, so they look different on other dates. Its thin, dark rings are not shown.', source: ['opal', 'cie'] },
+  io: { text: 'Put together from Voyager and Galileo pictures, 1979 to 2001. The color for the eye is calculated from three filters, one of them infrared. Volcanoes have changed the ground since.', source: ['usgs', 'cie'], page: `${USGS}/io_galileo_ssi_voyager_color_merged_global_mosaic_1km` },
+  europa: { ...VOYAGER_GALILEO, page: `${USGS}/europa_voyager_galileo_ssi_global_mosaic_500m` },
+  ganymede: { ...VOYAGER_GALILEO, page: `${USGS}/ganymede_voyager_galileo_ssi_global_mosaic_1km` },
+  callisto: { ...VOYAGER_GALILEO, page: `${USGS}/callisto_galileo_voyager_global_mosaic_1km` },
+  saturn: { text: 'Its bands are the average of each latitude, measured by Hubble in 2025 and, where the rings were in the way, in 2024. Single clouds and storms are not shown.', source: ['opal', 'cie'] },
+  mimas: { text: 'Put together from Cassini pictures, 2004 to 2017.', source: ['photojournal'], page: `${PHOTOJOURNAL}/PIA17214` },
+  enceladus: { text: 'Put together from Cassini pictures, 2004 to 2017. The map brings out fine detail and evens out large differences in brightness.', source: ['usgs'], page: `${USGS}/enceladus-cassini-global-mosaic-100m-schenk` },
+  tethys: { ...CASSINI_GREEN, page: `${PHOTOJOURNAL}/PIA18439` },
+  dione: { ...CASSINI_GREEN, page: `${PHOTOJOURNAL}/PIA18434` },
+  rhea: { ...CASSINI_GREEN, page: `${PHOTOJOURNAL}/PIA18438` },
+  iapetus: { text: `${CASSINI_GREEN.text} The dark half is real: it returns 4% of the light, the bright half up to 45%.`, source: ['photojournal', 'wikipedia'], page: `${PHOTOJOURNAL}/PIA18436` },
+  phoebe: { text: 'Put together from Cassini pictures of June 2004. Some areas are only coarsely seen.', source: ['photojournal'], page: `${PHOTOJOURNAL}/PIA07775` },
+  miranda: VOYAGER_URANUS, ariel: VOYAGER_URANUS, umbriel: VOYAGER_URANUS, titania: VOYAGER_URANUS, oberon: VOYAGER_URANUS,
+  triton: { text: 'Put together from Voyager 2 pictures of August 1989, the only visit so far. The far north was in the dark. The map has more contrast than the eye would see.', source: ['photojournal'], page: `${PHOTOJOURNAL}/PIA18668` },
+  pluto: { ...NEW_HORIZONS, page: `${USGS}/pluto_new_horizons_lorri_mvic_global_mosaic_300m` },
+  charon: { ...NEW_HORIZONS, page: `${USGS}/charon_new_horizons_lorri_mvic_global_mosaic_300m` },
+}
+
+/** Everything else worth knowing about a picture, or the lack of one. The brightened night side is added where it applies. */
+const NOTES: Partial<Record<BodyId, Note[]>> = {
+  sun: [{ text: 'Shown as through a strong filter. The edge is darker and warmer, as measured. The red rim is the chromosphere, up to 5,000 km high. Around it glows the corona, after the average of ten eclipses. Both are far too faint to see beside the disk, so they are brightened and their contrast is reduced: even at the edge, the corona is about 250,000 times fainter than the disk. Sunspots and streamers are not shown.', source: ['limbDarkening', 'chromosphere', 'corona'] }],
+  saturn: [
+    { text: 'How much light the rings let through was measured by Cassini on December 8, 2008, their brightness and color by Hubble on June 6, 2018.', source: ['ringOpacity', 'opal', 'ringPhase'] },
+    { text: 'They are only about 5 to 30 m thick, so seen from the side they vanish. The faint D, F, G and E rings are not shown.', source: ['ringThickness'] },
+  ],
+  titan: [{ text: 'An orange haze hides its ground.', source: ['wikipedia'] }],
+  uranus: [{ text: 'Its faint clouds and its thin, dark rings are not shown.', source: ['wikipedia'] }],
+  neptune: [{ text: 'Its clouds and its thin, dark rings are not shown.', source: ['wikipedia'] }],
+  proteus: [{ text: 'The only map of it is a drawing, so none is shown.', source: ['wikipedia'] }],
+  pluto: [{ text: 'Pluto and Charon both circle a point outside Pluto. The dashed line is the path of that point.', source: ['horizons'] }],
+  apophis: [{ text: 'On April 13, 2029, it passes about 31,600 km above the ground, closer than some satellites. Radar shows a long shape, about 450 by 170 m. It is shown as a ball.', source: ['wikipedia'] }],
+  hyperion: [{ text: 'It tumbles so chaotically that nobody can say which side it shows on a given day.', source: ['pck'] }],
+  pioneer10: [{ text: 'Its last signal arrived on January 23, 2003. Since then its path is calculated.', source: ['pioneer10'] }],
+  pioneer11: [{ text: 'The last contact was on September 30, 1995. Since then its path is calculated.', source: ['pioneer11'] }],
 }
 
 /** The largest step in JPL's path of each probe, found by comparing every sample with the speed around it. */
@@ -64,7 +124,7 @@ const JUMPS: Partial<Record<BodyId, string>> = {
 }
 
 export function noteOf(id: BodyId): Note[] {
-  const notes = NOTES[id] ? [NOTES[id]] : []
+  const notes = [...(NOTES[id] ?? [])]
   if (isProbe(id)) {
     notes.push({ text: 'Only its position is shown. At true scale the probe is far too small to see.', source: ['horizons'] })
     // New Horizons is the one probe for which both paths agree, see scripts/tracks.ts.
@@ -73,22 +133,26 @@ export function noteOf(id: BodyId): Note[] {
     return notes
   }
   const b = physical(id)!
-  if (id in constants.colors && !NOTES[id]) {
-    notes.push({ text: 'Its clouds are not shown yet. The color is the average of the whole disk, calculated from its measured spectrum.', source: ['spectra', 'cie'] })
-  }
-  if (!MAPPED.has(id) && !(id in constants.colors)) {
-    const percent = (x: number) => sig(x * 100, x < 1 ? 2 : 3)
-    const share = b.albedos ? `${percent(b.albedos[0])} to ${percent(b.albedos[1])}%` : `${percent(b.albedo!)}%`
-    const why = b.albedosBy && { side: ', depending on the side. The gray is the middle.', study: ', depending on the study. The gray is the middle.' }[b.albedosBy]
-    notes.push({ text: `Plain gray, because surface and color are not included yet. The brightness is measured: fully lit, it looks ${share} as bright as a white disk of its size${why ?? '.'}`, source: [b.from.albedo!] })
-    if (b.albedo! > 2 / 3) notes.push({ text: 'It throws more light straight back than a matte white ball could, so it is drawn pure white.', source: [b.from.albedo!] })
+  const map = MAPS[id]
+  const percent = (x: number) => `${sig(x * 100, x < 1 ? 2 : 3)}%`
+  const measured = [b.from.albedo!, ...(b.from.color ? [b.from.color] : [])]
+  if (map) {
+    const { text, source } = SURFACES[id]!
+    notes.unshift({ text, source })
+    if (map.unseen > 0.001) notes.push({ text: `The plain part, ${percent(map.unseen)} of the surface, is where no good picture exists.`, source: [source[0]] })
+    // Earth's picture holds true values already.
+    if (id !== 'earth') notes.push({ text: `Its average brightness ${b.color ? 'and color are the measured ones' : 'is the measured one. Its color is not known here, so it stays gray'}.`, source: measured })
+    if (map.dimmed < 0.99) notes.push({ text: `At that brightness the lightest places would be plain white. To keep their detail, the globe is drawn at ${percent(map.dimmed)} of it.`, source: [b.from.albedo!] })
+  } else if (id !== 'sun') {
+    const share = b.albedos ? `${sig(b.albedos[0] * 100, 2)} to ${percent(b.albedos[1])}` : percent(b.albedo!)
+    const why = b.albedosBy && { side: ', depending on the side. The middle is shown.', study: ', depending on the study. The middle is shown.' }[b.albedosBy]
+    notes.push({ text: `${b.color ? 'Without a map, it is drawn in the measured average color of its disk' : 'Its color is not known here, so it is plain gray'}. Fully lit, it looks ${share} as bright as a white disk of its size${why ?? '.'}`, source: measured })
+    if (b.albedo! > 2 / 3) notes.push({ text: 'It throws more light straight back than a matte white ball could, so it is drawn as bright as the screen allows.', source: [b.from.albedo!] })
   }
   if (b.lengths) notes.push({ text: 'Its real shape is not round. Which way it points at a given time is not known here, so it is shown as a ball of the same volume.', source: [b.from.size!] })
   else if (b.model && b.radii[1] < b.radii[0] * 0.95) notes.push({ text: 'Its real shape is irregular. It is shown as a smooth body with the same length, width and height.', source: [b.from.size!] })
   return notes
 }
-/** Bodies with a picture of their surface. */
-export const MAPPED = new Set<BodyId>(['sun', 'earth', 'moon'])
 
 const n0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 const sig = (x: number, digits = 4) => new Intl.NumberFormat('en-US', { maximumSignificantDigits: digits }).format(x)
@@ -126,6 +190,7 @@ function formatMass(kg: number) {
 /** Where a source has a page about this very body, link there. */
 export function sourceUrl(source: SourceId, id: BodyId | null) {
   if (id && source === 'wikipedia') return info(id).wikipedia
+  if (id && (source === 'usgs' || source === 'photojournal')) return SURFACES[id]!.page!
   if (id && source === 'sbdb') return `${SOURCES.sbdb.url}#/?sstr=${physical(id)?.sbdb}`
   return SOURCES[source].url
 }
@@ -182,5 +247,11 @@ export function facts(id: BodyId, t: number, system: SolarSystem): Fact[] {
     add(b.spinLabel ?? 'One rotation', formatDuration(Math.abs(b.spinDays) * 86400) + how, from.spin!)
   }
   if (b.orbitDays) add(parent ? `One orbit of ${info(parent).name}` : 'One orbit', formatOrbit(b.orbitDays), from.orbit!)
+  const { rings } = info(id)
+  if (rings) {
+    add('Main rings, edge to edge', `${sig(rings.outer * 2)} km`, 'ringNames')
+    const sun = -dot(bodyAxes(id, t)[2], unit(system.position(id, t)))
+    add('Sunlight on the rings', `From the ${sun > 0 ? 'north' : 'south'}, ${sig((Math.asin(Math.abs(sun)) * 180) / Math.PI, 2)}° high`, 'pck', 'horizons')
+  }
   return out
 }

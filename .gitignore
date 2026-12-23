@@ -4,7 +4,7 @@ dist/
 .vite/
 *.tsbuildinfo
 
-# Downloads from JPL, NASA and others, about 110 MB. Rebuilt by the scripts in `scripts/`.
+# Downloads from JPL, NASA and others, about 2 GB. Rebuilt by the scripts in `scripts/`.
 .cache/
 
 # Browser tests

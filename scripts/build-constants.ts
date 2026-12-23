@@ -5,6 +5,8 @@ import { BODIES, isProbe, type BodyId } from '../src/bodies.ts'
 import type { EphemerisManifest } from '../src/ephemeris.ts'
 import type { SourceId } from '../src/facts.ts'
 import type { Physical } from '../src/system.ts'
+import { colorOf } from './color.ts'
+import { COLORS } from './colors.ts'
 import { sheet } from './horizons.ts'
 
 const NAIF = 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels'
@@ -14,18 +16,24 @@ const get = async (url: string) => {
   return res.text()
 }
 
-const [pck, gm, lsk, planetPage, cie] = await Promise.all([
+const [ceres, vesta, pck, gm, lsk, planetPage] = await Promise.all([
+  get('https://naif.jpl.nasa.gov/pub/naif/DAWN/kernels/pck/dawn_ceres_grv171219_v1.tpc'),
+  get('https://naif.jpl.nasa.gov/pub/naif/DAWN/kernels/pck/dawn_vesta_grv221108_v1.tpc'),
   get(`${NAIF}/pck/pck00011.tpc`),
   get(`${NAIF}/pck/gm_de440.tpc`),
   get(`${NAIF}/lsk/naif0012.tls`),
   get('https://ssd.jpl.nasa.gov/planets/phys_par.html'),
-  get('https://files.cie.co.at/Publications-datasets/CIE_xyz_1931_2deg.csv'),
 ])
 
 /** Only text between \begindata and \begintext is data; the rest is commentary. */
 const dataOf = (kernel: string) =>
   [...kernel.matchAll(/^\s*\\begindata\s*$([\s\S]*?)(?=^\s*\\begintext\s*$|$(?![\s\S]))/gm)].map((m) => m[1]).join('\n')
-const data = dataOf(pck) + dataOf(gm)
+/**
+ * How Ceres and Vesta turn was measured better by the Dawn mission than in the general file. The first match counts.
+ * Tiny wobbles of Vesta's axis, less than 0.001 degrees, are left out.
+ */
+const dawn = (dataOf(ceres) + dataOf(vesta)).match(/BODY\d+_(POLE_RA|POLE_DEC|PM)\s*=\s*\([^)]*\)/g)!.join('\n')
+const data = `${dawn}\n` + dataOf(pck) + dataOf(gm)
 
 function numbers(key: string, optional = false): number[] {
   const m = data.match(new RegExp(`\\b${key}\\s*=\\s*(?:\\(([^)]*)\\)|(\\S+))`))
@@ -169,7 +177,7 @@ async function physical(id: BodyId, parent?: BodyId): Promise<Physical> {
     const [radii, mass, pm] = [numbers(`BODY${naif}_RADII`, true), numbers(`BODY${naif}_GM`, true)[0], numbers(`BODY${naif}_PM`, true)]
     if (mass) put('mass', naif === 2000433 ? 'pck' : 'gm', { gm: mass })
     if (pm.length) {
-      put('spin', 'pck', { spinDays: 360 / pm[1] })
+      put('spin', dawn.includes(`BODY${naif}_PM`) ? 'dawn' : 'pck', { spinDays: 360 / pm[1] })
       const system = naif < 1000 && naif > 100 ? Math.floor(naif / 100) : 0
       const degree = numbers(`BODY${system}_MAX_PHASE_DEGREE`, true)[0] ?? 1
       out.model = {
@@ -227,44 +235,17 @@ const leapSeconds = [...dataOf(lsk).matchAll(/(\d+),\s*@(\d{4})-(JAN|JUL)-1/g)].
   taiMinusUtc: Number(m[1]),
 }))
 
-// Color: full-disk albedo x sunlight x CIE 1931 observer, with sunlight itself as white.
-const cmf = cie.trim().split('\n').map((l) => l.split(',').map(Number)).filter((r) => r.length >= 4 && !Number.isNaN(r[0]))
-const T_SUN = 5772 // IAU 2015 nominal solar effective temperature
-const planck = (nm: number) => 1 / (nm ** 5 * (Math.exp(1.438777e7 / (nm * T_SUN)) - 1))
-const toLinearSrgb = ([x, y, z]: number[]) => [
-  3.2406 * x - 1.5372 * y - 0.4986 * z,
-  -0.9689 * x + 1.8758 * y + 0.0415 * z,
-  0.0557 * x - 0.204 * y + 1.057 * z,
-]
-async function colorOf(planet: string) {
-  const albedo = (await get(`https://atmos.nmsu.edu/planetary_datasets/infrared${planet}.txt`)).split('\n')
-    .map((l) => l.trim().split(/\s+/).map(Number)).filter((r) => r.length >= 4 && r.every((x) => !Number.isNaN(x)))
-    .map((r) => ({ nm: r[1], a: r[3] }))
-  const at = (nm: number) => {
-    const i = albedo.findIndex((r) => r.nm >= nm)
-    if (i <= 0) return null
-    const [p, q] = [albedo[i - 1], albedo[i]]
-    return p.a + ((q.a - p.a) * (nm - p.nm)) / (q.nm - p.nm)
-  }
-  const sun = [0, 0, 0]
-  const body = [0, 0, 0]
-  for (const [nm, ...xyz] of cmf) {
-    const a = at(nm)
-    if (a === null) continue
-    xyz.slice(0, 3).forEach((c, i) => {
-      sun[i] += c * planck(nm)
-      body[i] += c * planck(nm) * a
-    })
-  }
-  const white = toLinearSrgb(sun)
-  return toLinearSrgb(body).map((c, i) => Number((c / white[i]).toFixed(4)))
+for (const [id, { source, points }] of Object.entries(COLORS)) {
+  const b = bodies[id]
+  const color = colorOf(typeof points === 'function' ? await points() : points)
+  // Spectra of the giant planets and Titan hold the brightness, too. The others are only a tint for the albedo.
+  const scale = source === 'spectra' ? 1 : b.albedo! / (0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2])
+  b.color = color.map((c) => Number((c * scale).toFixed(4)))
+  b.from.color = source
 }
-const colors: Record<string, number[]> = {}
-for (const p of ['jupiter', 'saturn', 'uranus', 'neptune', 'titan']) colors[p] = await colorOf(p)
 
-await writeFile('src/data/constants.json', JSON.stringify({ bodies, leapSeconds, colors }, null, 1) + '\n')
+await writeFile('src/data/constants.json', JSON.stringify({ bodies, leapSeconds }, null, 1) + '\n')
 for (const [id, b] of Object.entries(bodies)) {
   console.log(id.padEnd(10), b.radii.map((x) => Number(x.toPrecision(6))).join(' × ').padEnd(28), (b.lengths ? `real ${b.lengths.join(' × ')}` : '').padEnd(26),
-    `kg ${(b.kg ?? (b.gm ?? 0) / G).toPrecision(5)}`.padEnd(15), `spin ${b.spinDays?.toPrecision(6)}`.padEnd(15), `orbit ${b.orbitDays?.toPrecision(7)}`.padEnd(18), `albedo ${b.albedo}`.padEnd(14), b.model ? 'model' : '-----', Object.values(b.from).join(' '))
+    `kg ${(b.kg ?? (b.gm ?? 0) / G).toPrecision(5)}`.padEnd(15), `spin ${b.spinDays?.toPrecision(6)}`.padEnd(15), `orbit ${b.orbitDays?.toPrecision(7)}`.padEnd(18), `albedo ${b.albedo}`.padEnd(14), String(b.color).padEnd(22), b.model ? 'model' : '-----', Object.values(b.from).join(' '))
 }
-console.log(colors)

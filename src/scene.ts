@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import { AIR, TABLE, sunlightTable } from './air.ts'
-import constants from './data/constants.json'
-import { BODIES, type BodyId } from './bodies.ts'
+import { BODIES, info, type BodyId } from './bodies.ts'
 import { FOV, type Basis } from './camera.ts'
 import type { Vec3 } from './ephemeris.ts'
+import { MAPS, MapLoader, type MapInfo } from './maps.ts'
 import type { Path } from './paths.ts'
+import { RINGS, RINGS_FRAGMENT, RINGS_GLSL, ringLevels } from './rings.ts'
 import type { Axes } from './rotation.ts'
 import { dot, physical } from './system.ts'
 
@@ -111,10 +112,15 @@ uniform vec3 uRadii;
 uniform mat3 uAxes;
 out vec3 vNormal;
 out vec3 vView;
+uniform bool uGeodetic;
 out vec2 vUv;
 void main() {
-  // Maps count latitude by where the ground points, which on a flattened globe is not the angle at its center.
-  vUv = vec2(uv.x, 0.5 - atan(position.z * uRadii.x, length(position.xy) * uRadii.z) / PI);
+  // Maps count longitude and latitude as angles at the center, which are not even steps on a body that is not round.
+  // Some count latitude by where the ground points instead.
+  vec3 ground = position * uRadii;
+  float east = atan((uRadii.y - uRadii.x) * position.x * position.y, dot(uRadii.xy, position.xy * position.xy) + 1.0e-9);
+  float north = uGeodetic ? atan(position.z * uRadii.x, length(position.xy) * uRadii.z) : atan(ground.z, length(ground.xy));
+  vUv = vec2(uv.x + east / (2.0 * PI), 0.5 - north / PI);
   vNormal = uAxes * (position / uRadii) * uRadii.x;
   vView = uCenter + uAxes * (position * uRadii);
   gl_Position = toClip(vView);
@@ -202,15 +208,21 @@ in vec3 vNormal;
 in vec3 vView;
 in vec2 vUv;
 uniform sampler2D uMap;
-uniform bool uHasMap;
-uniform vec3 uColor;
+uniform vec3 uColor;     // of the whole surface, or what white in the map stands for
 uniform float uNight;
 #ifndef HAS_AIR
 uniform vec3 uSun;
 #endif
+#ifdef HAS_RINGS
+uniform vec3 uCenter;
+uniform mat3 uAxes;
+#endif
 void main() {
-  vec3 surface = uHasMap ? texture(uMap, vUv).rgb : uColor;
+  vec3 surface = texture(uMap, vUv).rgb * uColor;
   float day = max(dot(normalize(vNormal), uSun), 0.0);
+#ifdef HAS_RINGS
+  day *= throughRings(vView - uCenter, uAxes[2], uSun);
+#endif
   vec3 light = surface * day;
   vec3 dark = surface * uNight * (1.0 - day);
 #ifdef HAS_AIR
@@ -300,38 +312,73 @@ void main() {
   outColor = vec4(encode(sliver ? vec3(glow) : glow + layer), 1.0);
 }`
 
+/** Flat rings around the equator. Their real thickness, about 10 m, would never cover a pixel here. */
+const RING_SIDES = 128
+const RING_PLANE = new THREE.RingGeometry(RINGS.inner, RINGS.outer / Math.cos(Math.PI / RING_SIDES), RING_SIDES)
+const RING_VERTEX = /* glsl */ `
+in vec3 position;
+uniform vec3 uCenter;
+uniform mat3 uAxes;
+out vec3 vView;
+out vec2 vPlane;
+void main() {
+  vPlane = position.xy;
+  vView = uCenter + uAxes * position;
+  gl_Position = toClip(vView);
+}`
+
+const halfFloats = (values: Float32Array) => Uint16Array.from(values, THREE.DataUtils.toHalfFloat)
+
 function sunlightTexture(radius: number) {
-  const half = Uint16Array.from(sunlightTable(radius), THREE.DataUtils.toHalfFloat)
-  const map = new THREE.DataTexture(half, TABLE.width, TABLE.height, THREE.RGBAFormat, THREE.HalfFloatType)
+  const map = new THREE.DataTexture(halfFloats(sunlightTable(radius)), TABLE.width, TABLE.height, THREE.RGBAFormat, THREE.HalfFloatType)
   map.minFilter = map.magFilter = THREE.LinearFilter
   map.needsUpdate = true
   return map
 }
 
+/** What a globe wears until its map arrives, or for good. */
+const WHITE = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
+WHITE.needsUpdate = true
+
 export class Globe {
   readonly mesh: THREE.Mesh
   /** Air or corona around the body, drawn only when it would cover at least a pixel. */
   readonly halo: THREE.Mesh | null = null
+  readonly rings: THREE.Mesh[] = []
   readonly radii: Vec3
   private uniforms
   private haloKm = 0
 
-  constructor(radii: number[], options: { sun?: boolean; air?: boolean; color?: number[] }) {
+  constructor(radii: number[], options: { sun?: boolean; air?: boolean; rings?: boolean; color?: number[] }) {
     this.radii = radii as Vec3
     this.uniforms = {
       uCenter: { value: new THREE.Vector3() },
       uRadii: { value: new THREE.Vector3(...this.radii) },
       uAxes: { value: new THREE.Matrix3() },
       uSun: { value: new THREE.Vector3() },
-      uMap: { value: null as THREE.Texture | null },
-      uHasMap: { value: false },
+      uMap: { value: WHITE as THREE.Texture },
+      uGeodetic: { value: false },
       uNight: night,
       uColor: { value: new THREE.Color().fromArray(options.color ?? [0, 0, 0]) },
       uSunlight: { value: options.air ? sunlightTexture(radii[0]) : null },
+      uRings: { value: null as THREE.Texture | null },
     }
-    const surface = options.sun ? SUN_FRAGMENT : options.air ? `#define HAS_AIR\n${AIR_GLSL}${PLANET_FRAGMENT}` : PLANET_FRAGMENT
+    const surface = options.sun ? SUN_FRAGMENT : options.air ? `#define HAS_AIR\n${AIR_GLSL}${PLANET_FRAGMENT}`
+      : options.rings ? `#define HAS_RINGS\n${RINGS_GLSL}${PLANET_FRAGMENT}` : PLANET_FRAGMENT
     this.mesh = new THREE.Mesh(GLOBE, material(GLOBE_VERTEX, surface, this.uniforms))
     this.mesh.frustumCulled = false
+    if (options.rings) {
+      // After the globes and before the lines, which are hidden behind dense rings by the second mesh.
+      this.rings = ['', '#define ONLY_DEPTH\n'].map((define, i) => {
+        const mesh = new THREE.Mesh(RING_PLANE, material(RING_VERTEX, define + RINGS_FRAGMENT, this.uniforms, {
+          transparent: true, depthWrite: i === 1, colorWrite: i === 0, blending: THREE.CustomBlending,
+          blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor,
+        }))
+        mesh.frustumCulled = false
+        mesh.renderOrder = i - 2
+        return mesh
+      })
+    }
     if (!options.sun && !options.air) return
     this.haloKm = options.sun ? radii[0] * (CORONA_RADII - 1) : AIR.topKm
     this.halo = new THREE.Mesh(GLOBE, material(HALO_VERTEX, options.sun ? CORONA_FRAGMENT : AIR_GLSL + AIR_FRAGMENT,
@@ -342,9 +389,9 @@ export class Globe {
     this.halo.frustumCulled = false
   }
 
-  /** Radius with everything that glows around it. */
+  /** Radius with everything around it. */
   get reachKm() {
-    return this.radii[0] + this.haloKm
+    return this.rings.length ? RINGS.outer : this.radii[0] + this.haloKm
   }
 
   /** Draws only what covers enough of a pixel to be seen. `pxPerKm` is measured at the body's own distance. */
@@ -353,11 +400,23 @@ export class Globe {
     this.mesh.visible = radius > 0.25
     this.mesh.geometry = radius > SMALL_PX ? GLOBE : SMALL_GLOBE
     if (this.halo) this.halo.visible = this.haloKm * pxPerKm > 0.5
+    for (const mesh of this.rings) mesh.visible = this.uniforms.uRings.value !== null && RINGS.outer * pxPerKm > 0.5
   }
 
-  setMap(map: THREE.Texture) {
+  setMap(map: THREE.Texture, { light, geodetic }: MapInfo) {
     this.uniforms.uMap.value = map
-    this.uniforms.uHasMap.value = true
+    this.uniforms.uColor.value.fromArray(light)
+    this.uniforms.uGeodetic.value = geodetic
+  }
+
+  setRings(file: ArrayBuffer) {
+    const levels = ringLevels(file).map((data) => ({ data: halfFloats(data), width: data.length / 4, height: 1 }))
+    const map = new THREE.DataTexture(levels[0].data, levels[0].width, 1, THREE.RGBAFormat, THREE.HalfFloatType)
+    map.mipmaps = levels as unknown as typeof map.mipmaps
+    map.minFilter = THREE.LinearMipmapLinearFilter
+    map.magFilter = THREE.LinearFilter
+    map.needsUpdate = true
+    this.uniforms.uRings.value = map
   }
 
   place(center: Vec3, axes: Axes, toSun: Vec3, b: Basis) {
@@ -549,6 +608,7 @@ void main() {
 
 export class SolarScene {
   readonly globes = new Map<BodyId, Globe>()
+  readonly maps: MapLoader
   private renderer: THREE.WebGLRenderer
   private world = new THREE.Scene()
   private sky = new THREE.Scene()
@@ -561,19 +621,22 @@ export class SolarScene {
     uFade: { value: 1 },
   }
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, mapFailed: (id: BodyId) => void) {
     // Dense screens do without edge smoothing: it doubles the work, and lines and air fade out on their own.
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' })
     this.renderer.autoClear = false
+    this.maps = new MapLoader(this.renderer, (id, map) => this.globes.get(id)!.setMap(map, MAPS[id]!), mapFailed)
     for (const { id } of BODIES) {
       const b = physical(id)
       if (!b) continue
-      // A matte ball looks 2/3 as bright as its surface when fully lit, hence 3/2. No surface reflects more than all light.
-      const seen = (constants.colors as Record<string, number[]>)[id] ?? [b.albedo ?? 0, b.albedo ?? 0, b.albedo ?? 0]
-      const g = new Globe(b.radii, { sun: id === 'sun', air: id === 'earth', color: seen.map((c) => Math.min(1, c * 1.5)) })
+      // A matte ball looks 2/3 as bright as its surface when fully lit, hence 3/2. Nothing on a screen is brighter than white.
+      const { albedo = 0, color = [albedo, albedo, albedo] } = b
+      const share = Math.min(1.5, 1 / Math.max(...color))
+      const g = new Globe(b.radii, { sun: id === 'sun', air: id === 'earth', rings: Boolean(info(id).rings), color: color.map((c) => c * share) })
       this.globes.set(id, g)
       this.world.add(g.mesh)
       if (g.halo) this.world.add(g.halo)
+      if (g.rings.length) this.world.add(...g.rings)
     }
     // Built ahead, so that the first globe does not stutter.
     this.renderer.compile(this.world, this.camera)
@@ -597,20 +660,6 @@ export class SolarScene {
     }))
     points.frustumCulled = false
     this.sky.add(points)
-  }
-
-  async loadMap(id: 'earth' | 'moon', width: number) {
-    const response = await fetch(`${import.meta.env.BASE_URL}textures/${id}-${width}.webp`)
-    if (!response.ok) throw new Error(`Map of ${id}: ${response.status}`)
-    // Unpacked in the background and sent to the graphics chip right away, so that arriving there does not stutter.
-    const map = new THREE.Texture(await createImageBitmap(await response.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
-    map.flipY = false
-    map.colorSpace = THREE.SRGBColorSpace
-    map.wrapS = THREE.RepeatWrapping
-    map.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy())
-    map.needsUpdate = true
-    this.renderer.initTexture(map)
-    this.globes.get(id)!.setMap(map)
   }
 
   resize(width: number, height: number) {

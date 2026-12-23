@@ -36,6 +36,8 @@ export interface Physical {
   /** Lowest and highest published albedo, and whether sides or studies differ. `albedo` is the middle. */
   albedos?: [number, number]
   albedosBy?: 'side' | 'study'
+  /** The same as linear red, green and blue. Missing: nobody published it, or it could not be opened. */
+  color?: number[]
   /** IAU rotation model, see rotation.ts. */
   model?: {
     poleRa: number[]
@@ -47,7 +49,7 @@ export interface Physical {
     nutAngles: number[]
     nutDegree: number[]
   }
-  from: Partial<Record<'size' | 'mass' | 'spin' | 'orbit' | 'albedo', SourceId>>
+  from: Partial<Record<'size' | 'mass' | 'spin' | 'orbit' | 'albedo' | 'color', SourceId>>
 }
 const PHYSICAL = data.bodies as unknown as Partial<Record<BodyId, Physical>>
 export const physical = (id: BodyId): Physical | undefined => PHYSICAL[id]

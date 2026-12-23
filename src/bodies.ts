@@ -1,5 +1,7 @@
 /** What exists here, and how it belongs together. Numbers are in data/constants.json, positions in data/ephemeris.bin. */
 
+import { RINGS } from './rings.ts'
+
 /** Line colors on the canvas. The same values are in style.css. One color per kind of object, not one per object. */
 export const LOOKS = { star: '#ffe83d', planet: '#5eeaf2', moon: '#a9bfc4', probe: '#ff6159' }
 export type Look = keyof typeof LOOKS
@@ -17,6 +19,8 @@ interface Entry {
   /** Higher wins when labels collide. */
   rank: number
   parent?: string
+  /** Edges of its rings, in km from its center. */
+  rings?: { inner: number; outer: number }
   /** Title of the English Wikipedia article, if it is not the name. */
   article?: string
 }
@@ -28,7 +32,7 @@ const TABLE = {
   earth: planet('Earth', 9),
   mars: planet('Mars', 7),
   jupiter: planet('Jupiter', 8),
-  saturn: planet('Saturn', 8),
+  saturn: planet('Saturn', 8, { rings: RINGS }),
   uranus: planet('Uranus', 7),
   neptune: planet('Neptune', 7),
   ceres: dwarf('Ceres', { article: 'Ceres_(dwarf_planet)' }),

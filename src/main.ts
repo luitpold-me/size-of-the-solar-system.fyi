@@ -2,6 +2,7 @@ import './style.css'
 import { BODIES, LOOKS, info, isProbe, type Body, type BodyId } from './bodies.ts'
 import manifest from './data/ephemeris.json'
 import ephemerisFile from './data/ephemeris.bin?url'
+import ringsFile from './data/rings.bin?url'
 import starsFile from './data/stars.bin?url'
 import { Camera, MAX_HEIGHT, TAN, toView, type Mode } from './camera.ts'
 import { loadCurves, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
@@ -39,10 +40,11 @@ const load = async (url: string) => {
 }
 
 async function start() {
-  const scene = new SolarScene(canvas)
-  const [ephemeris, stars] = await Promise.all([load(ephemerisFile), load(starsFile)])
+  const scene = new SolarScene(canvas, (id) => say(`The picture of ${info(id).name} could not be loaded.`))
+  const [ephemeris, stars, rings] = await Promise.all([load(ephemerisFile), load(starsFile), load(ringsFile)])
   const system = new SolarSystem(loadCurves(manifest as unknown as EphemerisManifest, ephemeris))
   scene.setStars(stars)
+  scene.globes.get('saturn')!.setRings(rings)
 
   const camera = new Camera(calm)
   /** Orbits and flights, made when first seen. */
@@ -117,7 +119,10 @@ async function start() {
   }
 
   /** View height after flying to a body, km: the whole globe with some space around it. */
-  const viewKm = (id: BodyId) => (isProbe(id) ? 4e7 : radiusOf(id) * 3.75)
+  const viewKm = (id: BodyId) => (isProbe(id) ? 4e7 : Math.max(radiusOf(id) * 3.75, (info(id).rings?.outer ?? 0) * 2.9))
+
+  /** From CSS pixels to those the canvas has. */
+  const screenPx = (px: number) => px * Math.min(2, devicePixelRatio)
 
   function minHeight(id: BodyId | 'photon') {
     if (id === 'photon') return 10
@@ -135,7 +140,9 @@ async function start() {
     follow(id)
     if (camera.mode === 'free' && id !== 'sun') camera.faceDay(scale(unit(system.position(id, t)), -1))
     const area = freeArea()
-    camera.flyTo((viewKm(id) * innerHeight) / Math.min(area.width, area.height))
+    const height = (viewKm(id) * innerHeight) / Math.min(area.width, area.height)
+    camera.flyTo(height)
+    scene.maps.need(id, screenPx(radiusOf(id) * (innerHeight / height)))
   }
 
   function overview() {
@@ -838,6 +845,7 @@ async function start() {
       if (globe) {
         // Behind the eye nothing is drawn, except what is close enough to reach around it.
         globe.show(!inView(v, globe.reachKm) ? 0 : w > 0 ? pxPerKm / w : length(sub(p, eye)) < radiusOf(b.id) * 20 ? Infinity : 0)
+        if (globe.mesh.visible) scene.maps.need(b.id, w > 0 ? screenPx((radiusOf(b.id) * pxPerKm) / w) : Infinity)
         if (globe.mesh.visible) globe.place(v, bodyAxes(b.id, t), b.id === 'sun' ? [0, 0, 1] : scale(p, -1 / length(p)), basis)
       }
       const radius = w > 0 ? (radiusOf(b.id) * pxPerKm) / w : 0
@@ -963,15 +971,8 @@ async function start() {
     setTimeout(() => loading.remove(), 700)
   })
 
-  const small = matchMedia('(max-width: 860px)').matches
-  const width = small ? 2048 : 4096
-  await Promise.all([scene.loadMap('earth', width), scene.loadMap('moon', width)]).catch((error: unknown) => {
-    console.error(error)
-    say('The pictures of Earth and the Moon could not be loaded.')
-  })
-
   if (import.meta.env.DEV) {
-    Object.assign(window, { app: { camera, system, select, startRide, eye: eyeInSpace, setTime: (x: number) => (t = x), get t() { return t }, get places() { return places } } })
+    Object.assign(window, { app: { camera, system, radius: radiusOf, select, startRide, eye: eyeInSpace, setTime: (x: number) => (t = x), get t() { return t }, get places() { return places } } })
   }
 }
 
