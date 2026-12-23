@@ -134,7 +134,7 @@ test('a flash of light meets the Moon, goes on and ends', async ({ page }) => {
   await expect(title(page)).toHaveText('Flash from Earth')
   await later(page, 3 * 86400)
   await expect(page.locator('#panel')).toBeHidden()
-  await expect(page.locator('#status')).toContainText('this light has met every object here')
+  await expect(page.locator('#status')).toContainText('this light has met every object with a name here')
 })
 
 test('the light stays where it left, and time running back takes it away', async ({ page }) => {

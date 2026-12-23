@@ -7,7 +7,7 @@ import { MAPS, MapLoader, type MapInfo } from './maps.ts'
 import type { Path } from './paths.ts'
 import { RINGS, RINGS_FRAGMENT, RINGS_GLSL, ringLevels } from './rings.ts'
 import type { Axes } from './rotation.ts'
-import { dot, physical } from './system.ts'
+import { AU_KM, dot, physical } from './system.ts'
 
 export interface Frame {
   focus: Vec3
@@ -546,6 +546,79 @@ export class PathLine {
   }
 }
 
+// Between two steps of the calculation every body follows its ellipse, see drift() in swarm.ts. Here in au and days.
+const CLOUD_VERTEX = /* glsl */ `
+in vec3 place;
+in vec3 speed;
+uniform float uDays;   // since the state
+uniform float uSun;    // its mass times the gravitational constant
+uniform vec3 uFocus;
+uniform mat3 uView;
+uniform float uSize;
+out float vZ;
+void main() {
+  float r = length(place);
+  float a = 1.0 / (2.0 / r - dot(speed, speed) / uSun);
+  float n = sqrt(uSun / a) / a;
+  float ec = 1.0 - r / a;
+  float es = dot(place, speed) / (n * a * a);
+  float d = n * uDays;
+  for (int i = 0; i < 4; i++) d -= (d - ec * sin(d) + es * (1.0 - cos(d)) - n * uDays) / (1.0 - ec * cos(d) + es * sin(d));
+  vec3 p = (1.0 - a / r * (1.0 - cos(d))) * place + (uDays - (d - sin(d)) / n) * speed;
+  vec3 v = uView * (p - uFocus) * ${AU_KM.toFixed(1)};
+  vZ = v.z;
+  gl_Position = toClip(v);
+  gl_PointSize = uSize;
+}`
+
+const CLOUD_FRAGMENT = /* glsl */ `
+in float vZ;
+uniform float uLight;
+void main() {
+  float r = length(gl_PointCoord - 0.5) * 2.0;
+  outColor = vec4(0.62, 0.66, 0.76, uLight * smoothstep(1.0, 0.4, r));
+  gl_FragDepth = depthOf(vZ);
+}`
+/** Width of a dot on the screen. Seen are its middle parts only. */
+export const DOT = 1.9
+const dotSize = { value: 1 }
+
+/** A part of the small bodies, each a dot of the same size: a marker, far larger than what it stands for. */
+export class Cloud {
+  readonly mesh: THREE.Points
+  /** The moment of the state it holds. */
+  at = NaN
+  private readonly buffer: THREE.InterleavedBuffer
+  private readonly own = { uDays: { value: 0 }, uFocus: { value: new THREE.Vector3() }, uView: { value: new THREE.Matrix3() }, uLight: { value: 0 } }
+
+  constructor(count: number, sun: number) {
+    this.buffer = new THREE.InterleavedBuffer(new Float32Array(count * 6), 6).setUsage(THREE.DynamicDrawUsage)
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('place', new THREE.InterleavedBufferAttribute(this.buffer, 3, 0))
+    g.setAttribute('speed', new THREE.InterleavedBufferAttribute(this.buffer, 3, 3))
+    g.setDrawRange(0, count)
+    this.mesh = new THREE.Points(g, material(CLOUD_VERTEX, CLOUD_FRAGMENT, { ...this.own, uSun: { value: sun }, uSize: dotSize }, { transparent: true, depthWrite: false }))
+    this.mesh.frustumCulled = false
+    this.mesh.visible = false
+  }
+
+  set(state: Float32Array, at: number) {
+    this.buffer.array.set(state)
+    this.buffer.needsUpdate = true
+    this.at = at
+  }
+
+  draw(t: number, light: number, fade: number, { focus, basis: { right, up, forward } }: Frame) {
+    const { uDays, uFocus, uView, uLight } = this.own
+    uLight.value += (light - uLight.value) * fade
+    this.mesh.visible = uLight.value > 0.004
+    if (!this.mesh.visible) return
+    uDays.value = t - this.at
+    uFocus.value.set(focus[0] / AU_KM, focus[1] / AU_KM, focus[2] / AU_KM)
+    uView.value.set(...right, ...up, ...forward)
+  }
+}
+
 // Stars are directions only. They get their own fixed field of view, because at infinite
 // distance an orthographic view would show a single point of the sky.
 const STAR_VERTEX = /* glsl */ `
@@ -618,8 +691,8 @@ export class SolarScene {
     night.value = on ? NIGHT : 0
   }
 
-  add(line: PathLine) {
-    this.world.add(line.mesh)
+  add({ mesh }: { mesh: THREE.Object3D }) {
+    this.world.add(mesh)
   }
 
   setStars(file: ArrayBuffer) {
@@ -640,6 +713,7 @@ export class SolarScene {
     this.renderer.setSize(width, height, false)
     pixels.value.set(width * ratio, height * ratio)
     lineWidth.value = 1.3 * ratio
+    dotSize.value = DOT * ratio
     this.star.uWidth0.value = ratio
   }
 

@@ -1,4 +1,5 @@
 import { BODIES, type BodyId } from './bodies.ts'
+import { GROUPS, type GroupId } from './groups.ts'
 import { physical } from './system.ts'
 
 /** The two warm colors of the interface, for light and for what people built. The same values are in style.css. */
@@ -20,5 +21,7 @@ export function accent(color = [1, 1, 1]) {
 }
 
 /** One color per object for its orbit, dot and name. These are guides: the bodies themselves keep their true colors. */
-export const ACCENTS = Object.fromEntries(BODIES.map(({ id, look }) =>
-  [id, look === 'star' ? LIGHT : look === 'probe' ? MADE : accent(physical(id)?.color)])) as Record<BodyId, string>
+export const ACCENTS = Object.fromEntries([
+  ...BODIES.map(({ id, look }) => [id, look === 'star' ? LIGHT : look === 'probe' ? MADE : accent(physical(id)?.color)]),
+  ...GROUPS.map(({ id }) => [id, accent()]),
+]) as Record<BodyId | GroupId, string>

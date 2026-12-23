@@ -11,14 +11,14 @@ Needs Node.js 24.
 ```sh
 npm install
 npm run dev -- --host   # also reachable from a phone in the same network
-npm run check           # unit tests (positions and rotations against JPL Horizons, maps, rings, lines, camera, air, search), types and build in dist/
+npm run check           # unit tests (positions and rotations against JPL Horizons, asteroids, maps, rings, lines, camera, air, search), types and build in dist/
 npx playwright install  # once, for the next line
 npm run test:browser    # interactions in Chromium, Firefox and WebKit
 ```
 
 ## Status: prototype
 
-The Sun, eight planets, five dwarf planets, 25 moons, 12 asteroids and the five probes leaving the solar system, from 1950 to 2100. Top, isometric and free camera, time control, light ride, flashes of light, search, links to any view, sounds, pause menu with options. Saturn has its main rings. Surface maps of 29 bodies (`src/data/maps.json`); the others are plain, in their measured brightness and color.
+The Sun, eight planets, five dwarf planets, 25 moons, 12 asteroids, the five probes leaving the solar system, and 27,092 smaller objects of the asteroid belt and beyond as dots, from 1950 to 2100. Top, isometric and free camera, time control, light ride, flashes of light, search, links to any view, sounds, pause menu with options. Saturn has its main rings. Surface maps of 29 bodies (`src/data/maps.json`); the others are plain, in their measured brightness and color.
 
 ## How it works
 
@@ -38,6 +38,7 @@ The Sun, eight planets, five dwarf planets, 25 moons, 12 asteroids and the five 
 - **Maps** (`scripts/pictures.ts`, `scripts/build-images.ts`, `src/maps.ts`): a map says how light and dark places compare. How bright and what color the body is on average comes from the measurements above, so the maps of different makers fit together. Jupiter, Saturn and Io are calculated from pictures in single filters, Eros and most moons are gray maps in their body's color. Places that no camera has seen get the plain average. A small map loads when a globe is 3 pixels wide, a large one when the small one gets blurry; phones get at most 2048 pixels around the globe, and only three large maps stay in memory.
 - **Rings** (`scripts/build-rings.ts`, `src/rings.ts`): how much light passes comes from a star that Cassini watched through the rings, every 10 km; brightness and color come from calibrated Hubble pictures in five filters. From both follows how bright the particles are, and from that how the rings look from any side, lit or unlit (light scattered once, after Chandrasekhar). The planet and the rings shade each other, with the soft edge of a Sun that is not a point. Browser tests compare what is drawn with the same physics, calculated in another way.
 - **Orbits** (`src/paths.ts`, `src/scene.ts`): a line shows where an object has just been, fading out half an orbit back, or at the launch of a probe. The whole path appears when the object is pointed at or chosen. Lines get finer steps wherever the camera looks closely.
+- **Asteroid belt, trojans, Kuiper belt, centaurs** (`scripts/build-swarm.ts`, `src/swarm.ts`, `src/swarm-worker.ts`): 27,092 real objects as dots. The planets pull on them: within 75 years, a plain ellipse would be wrong by more than 43 million km for half of the belt, and by more than 330 million km for one in twenty. So the file holds only JPL's orbits for one day, and the browser calculates the rest in a second thread: exact ellipses, and every 60 days a pull by all planets (Wisdom and Holman 1991). Between two such steps the graphics card follows the ellipse. The build compares every single orbit with a finer calculation over all 150 years and leaves out what strays by more than 1 million km. The tests compare a sample with JPL Horizons. The more dots share a place on the screen, the less light each one gets, and close to a planet or moon they are hidden, because they would look like stars there.
 - **Guides** (`src/accents.ts`): lines, dots and the name of the chosen object take its measured color, with the differences strengthened by the same rule for all and the same lightness. What has no measured color stays gray. Only the colors of the Sun and the probes are chosen.
 - **Flash of light** (`src/flash.ts`): light leaves a body in all directions and stays centered on where the body was then. When it meets the others follows from their JPL positions at that later moment. The circle is the sphere of light cut by a plane parallel to Earth's orbit.
 - **Links** (`src/share.ts`): a view is written into the part of the address after `#`, which browsers never send to a server. Everything read from there is checked first.
@@ -55,7 +56,10 @@ The Sun, eight planets, five dwarf planets, 25 moons, 12 asteroids and the five 
 - Saturn is turned by the radio period of the IAU model, its card shows the newer one from waves in the rings. Its bands are the same all around, so no difference can be seen.
 - Vesta's axis wobbles by less than 0.001°, which is left out.
 - Hyperion, Haumea and several asteroids are not round, but which way they point at a given time is unknown or not included. They are drawn as balls of the same volume, and their card says so.
-- Smaller moons and the other million asteroids are missing. So are the thin, dark rings of Jupiter, Uranus and Neptune, and Saturn's faint D, F, G and E rings.
+- Of 1.5 million asteroids in the belt, the 20,000 brightest are shown, and of 17,000 trojans the 4,500 brightest. Asteroids that cross the orbit of Mars or come near Earth are missing except for the six with a name here, because close flybys need a finer calculation.
+- Of centaurs and everything beyond Neptune, those are shown whose place should be known to within 15 million km (one standard deviation) between 1950 and 2100. JPL's list allows only an estimate of that. JPL Horizons gave the full uncertainty for a sample of 36 near that limit or on long orbits: 35 stay within it, one reaches 19.5 million km.
+- The calculated motion of those dots leaves out relativity and the pull of large asteroids. In a sample of 216 places from 1950 to 2098, the largest distance from JPL Horizons is 111,000 km in the belt, 15,000 km beyond Neptune, 14,000 km for the trojans, and 181,000 km for the centaurs. Half of each group is within 14,000 km. Bodies that pass a giant planet do worse: in another sample, a centaur that came within 0.7 au of Jupiter in 2015 was 413,000 km off.
+- Smaller moons are missing. So are the thin, dark rings of Jupiter, Uranus and Neptune, and Saturn's faint D, F, G and E rings.
 - The rings count only light that was scattered once. Light bouncing between ring particles, clumps of particles, and light from the planet on the rings are left out. Compared with Hubble's picture in green light every 200 km, the A and B rings are off by 1% in the middle and by 5 to 6% at most in 95% of the places, the C ring by 3% and 11%, the Cassini Division by 10% and 20% (`npm run data:rings` prints this). The rings are the same all around, as one star showed them on one day.
 - How bright ring particles look from other angles than Hubble's follows a formula that fits Jupiter's moon Callisto and that Salo and French also use for ring particles, not a measurement of each ring.
 - Maps are pictures of one time: clouds on Jupiter and volcanoes on Io have changed since. Most were made to show the ground, not to measure it: contrasts are often stronger than in reality, and shadows are part of the picture.
@@ -77,7 +81,7 @@ The Sun, eight planets, five dwarf planets, 25 moons, 12 asteroids and the five 
 
 ## Rebuild the data
 
-`npm run data:preview` draws the picture for link previews and the icon, with the development server running. For the rest, `npm run data:ephemeris` first, then `data:constants`, `data:fixtures`, `data:images`, `data:rings`, `data:stars`. All download from the original sources. The first ephemeris build asks JPL Horizons for about 75 MB, one request at a time as JPL wants it, and keeps the answers in `.cache`. The maps are another 2 GB. `node scripts/build-images.ts mars io` builds only these.
+`npm run data:preview` draws the picture for link previews and the icon, with the development server running. For the rest, `npm run data:ephemeris` first, then `data:constants`, `data:fixtures`, `data:images`, `data:rings`, `data:stars`, `data:swarm`. All download from the original sources. The first ephemeris build asks JPL Horizons for about 75 MB, one request at a time as JPL wants it, and keeps the answers in `.cache`. The maps are another 2 GB. `node scripts/build-images.ts mars io` builds only these.
 
 ## Credits
 

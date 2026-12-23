@@ -1,12 +1,16 @@
 /** Downloads a file once and keeps it in `.cache`. Of a huge one, a range of bytes can be enough. */
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 const CACHE = fileURLToPath(new URL('../.cache/files/', import.meta.url))
 
+const pathOf = (key: string) => CACHE + createHash('sha256').update(key).digest('hex').slice(0, 24)
+/** When a file was downloaded, which can be long ago. */
+export const downloaded = async (url: string) => (await stat(pathOf(url))).mtime
+
 export async function download(url: string, bytes?: [first: number, last: number]) {
-  const path = CACHE + createHash('sha256').update(bytes ? `${url} ${bytes}` : url).digest('hex').slice(0, 24)
+  const path = pathOf(bytes ? `${url} ${bytes}` : url)
   try {
     return await readFile(path)
   } catch (error) {

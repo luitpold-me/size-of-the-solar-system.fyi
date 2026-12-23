@@ -19,7 +19,8 @@
     "data:images": "node scripts/build-images.ts",
     "data:preview": "node scripts/build-preview.ts",
     "data:rings": "node scripts/build-rings.ts",
-    "data:stars": "node scripts/build-stars.ts"
+    "data:stars": "node scripts/build-stars.ts",
+    "data:swarm": "node scripts/build-swarm.ts"
   },
   "dependencies": {
     "@fontsource-variable/oxanium": "^5.3.1",

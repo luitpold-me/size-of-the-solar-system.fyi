@@ -1,6 +1,9 @@
 import { ACCENTS } from './accents.ts'
 import type { Body, BodyId } from './bodies.ts'
+import type { Group, GroupId } from './groups.ts'
 import { icon, node } from './ui.ts'
+
+type Goal = Body | Group
 
 /** An empty search shows only the best known. */
 const LIMIT = 7
@@ -29,13 +32,13 @@ export class Search {
   /** Tells screen readers how many were found. */
   private readonly count = node('p', 'unseen')
   private readonly root: HTMLElement
-  private readonly bodies: readonly Body[]
-  private readonly choose: (id: BodyId) => void
-  private found: Body[] = []
+  private readonly bodies: readonly Goal[]
+  private readonly choose: (id: BodyId | GroupId) => void
+  private found: Goal[] = []
   private active = 0
-  private shown: Body | null = null
+  private shown: Goal | null = null
 
-  constructor(root: HTMLElement, bodies: readonly Body[], on: { choose(id: BodyId): void; focus(): void }) {
+  constructor(root: HTMLElement, bodies: readonly Goal[], on: { choose(id: BodyId | GroupId): void; focus(): void }) {
     this.root = root
     this.bodies = bodies
     this.choose = (id) => {
@@ -88,7 +91,7 @@ export class Search {
   }
 
   /** The object in focus, or null for none. */
-  show(body: Body | null) {
+  show(body: Goal | null) {
     if (body === this.shown) return
     this.shown = body
     if (document.activeElement !== this.input) this.write()

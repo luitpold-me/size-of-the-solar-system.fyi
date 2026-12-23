@@ -59,7 +59,7 @@ const through = (line: [Point, Point], o: Box) =>
 /** Points, lines and names. They lead to true-scale objects, they are never the objects themselves. */
 export class Labels {
   hovered: BodyId | null = null
-  /** Off, only the object that is pointed at has a name. */
+  /** Off, only what is chosen, pointed at or in keyboard focus has a name. */
   names = true
   /** Until when a body shows that light has just met it. */
   private lit = new Map<BodyId, number>()
@@ -148,7 +148,8 @@ export class Labels {
           !lines.some((o) => cross(reach, o) || through(o, box)) && !names.some((o) => through(reach, o))
         return { spot, x, y, box, reach, free }
       }
-      let best: ReturnType<typeof place> | null = this.names || isActive ? place(item.spot) : null
+      const named = this.names || isActive || p.id === selected
+      let best: ReturnType<typeof place> | null = named ? place(item.spot) : null
       if (best && !best.free) best = SPOTS.map((_, i) => place(i)).find((s) => s.free) ?? null
 
       dot.style.display = p.radius <= SEEN ? '' : 'none'
@@ -162,9 +163,12 @@ export class Labels {
       }
       ring.setAttribute('r', (p.radius > SEEN ? p.radius + 6 : 9).toFixed(1))
 
-      el.style.visibility = best ? 'visible' : 'hidden'
+      // Without its name, an object can still be reached by keyboard and screen reader.
+      el.classList.toggle('off', !named)
+      el.style.visibility = best || !named ? 'visible' : 'hidden'
       line.style.display = best ? '' : 'none'
       if (!best) {
+        el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`
         item.knee = null
         continue
       }

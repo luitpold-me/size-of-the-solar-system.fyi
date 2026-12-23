@@ -104,7 +104,7 @@ test('a line shows where a planet has been, and its whole orbit while it is poin
 
 test('names can be switched off, and come back for what is pointed at', async ({ page }) => {
   await start(page)
-  const named = () => page.locator('.label').evaluateAll((all) => all.filter((el) => getComputedStyle(el).visibility === 'visible').map((el) => el.textContent))
+  const named = () => page.locator('.label').evaluateAll((all) => all.filter((el) => getComputedStyle(el).visibility === 'visible' && getComputedStyle(el).opacity === '1').map((el) => el.textContent))
   expect((await named()).length).toBeGreaterThan(4)
   await page.click('#menu-button')
   await page.getByRole('switch', { name: 'Names' }).click()
@@ -117,6 +117,21 @@ test('names can be switched off, and come back for what is pointed at', async ({
   expect(await named()).toEqual(['Neptune'])
   await page.mouse.click(x, y)
   await expect(title(page)).toHaveText('Neptune')
+  await page.mouse.move(5, 400)
+  await frames(page)
+  expect(await named()).toEqual(['Neptune'])
+})
+
+test('without names, objects can still be reached by keyboard', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ names: false })))
+  await start(page)
+  await page.keyboard.press('Tab')
+  await frames(page)
+  const label = page.locator('.label:focus')
+  await expect(label).toHaveCSS('opacity', '1')
+  const name = await label.textContent()
+  await page.keyboard.press('Enter')
+  await expect(title(page)).toHaveText(name!)
 })
 
 test('names never overlap, and no line runs through another name', async ({ page }) => {

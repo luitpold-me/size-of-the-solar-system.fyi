@@ -89,6 +89,7 @@ input { -webkit-user-select: text; user-select: text; }
 /* As text, the color of an object is lightened: some of them are dark grays. */
 .label.selected, #panel h1, #search input { color: color-mix(in oklab, var(--c, var(--ink)) 70%, white); }
 .label:hover, .label:focus-visible { color: var(--cyan); }
+.label.off { opacity: 0; pointer-events: none; }
 
 /* ---- controls ---- */
 [data-icon] { position: relative; flex: none; width: 44px; height: 44px; color: var(--dim); }
@@ -176,6 +177,7 @@ input { -webkit-user-select: text; user-select: text; }
 #panel sup { font-size: 11px; line-height: 0; }
 #panel sup a { margin-left: 3px; padding: 6px 1px; color: var(--cyan); text-decoration: none; }
 #panel .note { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 14px; }
+#panel .more { margin-top: 8px; font-size: 14px; }
 #panel details { margin-top: 10px; border-top: 1px solid var(--rule); }
 #panel summary { display: flex; align-items: center; gap: 8px; min-height: 40px; color: var(--dim); cursor: pointer; list-style: none; }
 #panel summary::-webkit-details-marker { display: none; }

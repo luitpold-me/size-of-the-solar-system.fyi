@@ -1,4 +1,4 @@
-import constants from './data/constants.json'
+import constants from './data/constants.json' with { type: 'json' } // also read by the build scripts
 
 /** Simulation time is TDB days since J2000. The screen shows UTC. */
 const UNIX_J2000 = Date.UTC(2000, 0, 1, 12) / 1000
