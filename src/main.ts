@@ -429,7 +429,7 @@ async function start() {
       go?.update()
     }
     const night = settings.night && b.look !== 'star' && b.look !== 'probe'
-    const note = node('p', 'note', ...noteOf(id).flatMap((n) => [n.text, refs.cite(n.source), ' ']), night ? 'The night side is brightened to show the whole globe.' : '')
+    const note = node('p', 'note', ...noteOf(id).flatMap((n) => [n.text, refs.cite(n.source), ' ']), night ? `The night side${b.rings ? ', all shadows and the unlit side of the rings are' : ' is'} brightened to show the whole ${b.rings ? 'planet' : 'globe'}.` : '')
     return [
       node('h1', b.look, b.name), node('p', 'kind', b.kind),
       ...(go ? [go.el] : []),
@@ -443,6 +443,7 @@ async function start() {
     return [
       node('h1', '', 'Sources'), node('p', 'kind', 'Every number and image here comes from one of these.'), list,
       node('p', 'note', 'Star data adapted from the HYG catalog by astronexus and shared under ', link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0'),
+        '. Everyone whose data is used here, with licenses and what was changed: ', link(`${import.meta.env.BASE_URL}credits.txt`, 'credits'),
         '. Drawn with ', link(`${import.meta.env.BASE_URL}licenses.txt`, 'three.js'), ', set in ', link(`${import.meta.env.BASE_URL}oxanium-license.txt`, 'Oxanium by Severin Meyer'),
         '. NASA, JPL and ESA do not endorse this site.'),
     ]

@@ -433,13 +433,13 @@
     "size": "pck",
     "mass": "gm",
     "orbit": "planets",
-    "albedo": "planets",
+    "albedo": "spectra",
     "spin": "pck",
     "color": "spectra"
    },
    "gm": 126686531.9003704,
    "orbitDays": 4332.82012875,
-   "albedo": 0.52,
+   "albedo": 0.5,
    "spinDays": 0.4135383258130623,
    "model": {
     "poleRa": [
@@ -560,13 +560,13 @@
     "size": "pck",
     "mass": "gm",
     "orbit": "planets",
-    "albedo": "planets",
+    "albedo": "spectra",
     "spin": "wikipedia",
     "color": "spectra"
    },
    "gm": 37931206.23436167,
    "orbitDays": 10755.6986445,
-   "albedo": 0.47,
+   "albedo": 0.479,
    "spinDays": 0.4400231481481482,
    "model": {
     "poleRa": [
@@ -625,13 +625,13 @@
     "size": "pck",
     "mass": "gm",
     "orbit": "planets",
-    "albedo": "planets",
+    "albedo": "spectra",
     "spin": "pck",
     "color": "spectra"
    },
    "gm": 5793951.256527211,
    "orbitDays": 30687.1530015,
-   "albedo": 0.51,
+   "albedo": 0.513,
    "spinDays": -0.7183333333439753,
    "model": {
     "poleRa": [
@@ -710,13 +710,13 @@
     "size": "pck",
     "mass": "gm",
     "orbit": "planets",
-    "albedo": "planets",
+    "albedo": "spectra",
     "spin": "pck",
     "color": "spectra"
    },
    "gm": 6835103.145462294,
    "orbitDays": 60190.029630000005,
-   "albedo": 0.41,
+   "albedo": 0.437,
    "spinDays": 0.6652624999415655,
    "model": {
     "poleRa": [
@@ -2246,7 +2246,7 @@
     "spin": "pck",
     "size": "wikipedia",
     "orbit": "horizons",
-    "albedo": "horizons",
+    "albedo": "spectra",
     "color": "spectra"
    },
    "gm": 8978.137095521046,
@@ -2320,7 +2320,7 @@
     ]
    },
    "orbitDays": 15.945448003296228,
-   "albedo": 0.2,
+   "albedo": 0.222,
    "color": [
     0.2792,
     0.2156,

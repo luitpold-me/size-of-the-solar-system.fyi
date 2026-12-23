@@ -400,7 +400,7 @@ export class Globe {
     this.mesh.visible = radius > 0.25
     this.mesh.geometry = radius > SMALL_PX ? GLOBE : SMALL_GLOBE
     if (this.halo) this.halo.visible = this.haloKm * pxPerKm > 0.5
-    for (const mesh of this.rings) mesh.visible = this.uniforms.uRings.value !== null && RINGS.outer * pxPerKm > 0.5
+    for (const mesh of this.rings) mesh.visible = this.mesh.visible && this.uniforms.uRings.value !== null
   }
 
   setMap(map: THREE.Texture, { light, geodetic }: MapInfo) {

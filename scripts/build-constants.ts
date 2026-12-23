@@ -238,8 +238,14 @@ const leapSeconds = [...dataOf(lsk).matchAll(/(\d+),\s*@(\d{4})-(JAN|JUL)-1/g)].
 for (const [id, { source, points }] of Object.entries(COLORS)) {
   const b = bodies[id]
   const color = colorOf(typeof points === 'function' ? await points() : points)
+  const brightness = 0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2]
   // Spectra of the giant planets and Titan hold the brightness, too. The others are only a tint for the albedo.
-  const scale = source === 'spectra' ? 1 : b.albedo! / (0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2])
+  const measured = source === 'spectra'
+  const scale = measured ? 1 : b.albedo! / brightness
+  if (measured) {
+    b.albedo = Number(brightness.toFixed(3))
+    b.from.albedo = source
+  }
   b.color = color.map((c) => Number((c * scale).toFixed(4)))
   b.from.color = source
 }

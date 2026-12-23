@@ -5,7 +5,7 @@ import { AU_KM, C_KM_S, dot, physical, radiusOf, unit, type SolarSystem } from '
 
 /** Every value on screen names its source. The type makes `source` mandatory. */
 export const SOURCES = {
-  horizons: { label: 'JPL Horizons. Distances, speeds, light times and orbits are calculated from its positions', url: 'https://ssd.jpl.nasa.gov/horizons/' },
+  horizons: { label: 'JPL Horizons. Distances, speeds, light times and orbits are calculated from its positions, some brightnesses are from its data sheets', url: 'https://ssd.jpl.nasa.gov/horizons/' },
   pck: { label: 'NASA NAIF pck00011', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc' },
   dawn: { label: 'Rotation of Ceres and Vesta, NASA NAIF, Dawn mission', url: 'https://naif.jpl.nasa.gov/pub/naif/DAWN/kernels/pck/' },
   gm: { label: 'JPL DE440 masses', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc' },
@@ -23,12 +23,23 @@ export const SOURCES = {
   blueMarble: { label: 'NASA Earth Observatory, Blue Marble, December 2004', url: 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/' },
   moonKit: { label: 'NASA CGI Moon Kit (LRO)', url: 'https://svs.gsfc.nasa.gov/4720' },
   usgs: { label: 'Maps from spacecraft pictures, USGS Astrogeology and NASA', url: 'https://astrogeology.usgs.gov/search' },
+  marsAlbedo: { label: 'How light Mars is, Mars Global Surveyor, USGS and Christensen et al. 2001', url: 'https://astrogeology.usgs.gov/search/map/mars_mgs_tes_global_bolometric_albedo_map_7410m' },
+  marsTint: { label: 'Tint of Mars, Tianwen-1, Liu et al. 2024 (CC BY 4.0)', url: 'https://doi.org/10.1016/j.scib.2024.04.045' },
+  vestaMap: { label: 'Map of Vesta, NASA Trek, DLR and the Dawn team', url: 'https://trek.nasa.gov/vesta/TrekWS/rest/cat/metadata/fgdc/html?label=Vesta_Dawn_HAMO_TrueClr_DLR_global_74ppd_IAU' },
+  venusClouds: { label: 'Clouds of Venus, NASA/JPL-Caltech', url: 'https://science.nasa.gov/photojournal/venus-from-mariner-10/' },
   photojournal: { label: 'Maps from spacecraft pictures, NASA/JPL-Caltech/SSI/LPI', url: 'https://photojournal.jpl.nasa.gov/' },
+  messenger: { label: 'MESSENGER at Mercury', url: 'https://en.wikipedia.org/wiki/MESSENGER' },
+  voyagerFlybys: { label: 'Flybys of Voyager 2', url: 'https://en.wikipedia.org/wiki/Voyager_2' },
+  galileo: { label: 'Galileo at Jupiter', url: 'https://en.wikipedia.org/wiki/Galileo_(spacecraft)' },
+  cassini: { label: 'Cassini at Saturn', url: 'https://en.wikipedia.org/wiki/Cassini%E2%80%93Huygens' },
+  plutoFlyby: { label: 'New Horizons at Pluto', url: 'https://en.wikipedia.org/wiki/New_Horizons' },
+  smallMaps: { label: 'Maps of small bodies, P. Stooke, NASA PDS', url: 'https://sbn.psi.edu/pds/resource/stookemaps.html' },
   uranusMoons: { label: 'Maps of the moons of Uranus, Caltech/JPL/USGS', url: 'https://space.jpl.nasa.gov/tmaps/uranus.html' },
   opal: { label: 'Hubble OPAL program, clouds of Jupiter and Saturn, light of the rings: NASA, ESA, A. Simon, M. Wong (CC BY 4.0)', url: 'https://doi.org/10.17909/T9G593' },
   spectra: { label: 'Spectra of the giant planets and Titan, Karkoschka 1994, via NMSU', url: 'https://atmos.nmsu.edu/planetary_datasets/indexinfrared.html' },
   mallama: { label: 'Color of Mercury, Venus and Mars, Mallama 2017', url: 'https://arxiv.org/abs/1609.05048' },
-  rolo: { label: 'Color of the Moon, ROLO model, Kieffer & Stone 2005', url: 'https://doi.org/10.1086/430185' },
+  rolo: { label: 'Color of the Moon’s near side, ROLO model, Kieffer & Stone 2005', url: 'https://doi.org/10.1086/430185' },
+  apollo: { label: 'Adjustment of that model to samples from Apollo, rimopy', url: 'https://github.com/goa-uva/rimopy' },
   fornasier: { label: 'Color of Phobos, Fornasier 2024', url: 'https://arxiv.org/abs/2403.12156' },
   mayorga: { label: 'Color of Jupiter’s large moons, Mayorga 2020', url: 'https://doi.org/10.3847/1538-3881/abb8df' },
   filacchione: { label: 'Color of Saturn’s moons, Filacchione 2022', url: 'https://arxiv.org/abs/2111.15541' },
@@ -71,45 +82,58 @@ interface Note {
 
 const USGS = 'https://astrogeology.usgs.gov/search/map'
 const PHOTOJOURNAL = 'https://photojournal.jpl.nasa.gov/catalog'
-const VOYAGER_GALILEO: Note = { text: 'Put together from Voyager and Galileo pictures, 1979 to 2001. Some places are much sharper than others.', source: ['usgs'] }
-const CASSINI_GREEN: Note = { text: 'Put together from Cassini pictures, 2004 to 2014, in green light. Near the poles the map is smeared.', source: ['photojournal'] }
-const VOYAGER_URANUS: Note = { text: 'Put together from Voyager 2 pictures of January 1986, the only visit so far. Only its south was in sunlight. Since the end of 2007 the Sun lights mostly the north, which nobody has photographed.', source: ['uranusMoons', 'horizons'] }
-const NEW_HORIZONS: Note = { text: 'Put together from New Horizons pictures of July 2015, the only visit so far. The far south was in the dark, and the side that faced away during the flyby is much less sharp.', source: ['usgs'] }
+const VOYAGER_GALILEO: Note = { text: 'Put together from pictures by Voyager, 1979, and Galileo, 1995 to 2003. Some places are much sharper than others.', source: ['usgs', 'voyagerFlybys', 'galileo'] }
+const CASSINI_GREEN: Note = { text: 'Put together from pictures of Cassini’s first ten years at Saturn, in green light.', source: ['photojournal'] }
+const VOYAGER_URANUS: Note = { text: 'Put together from Voyager 2 pictures of January 1986, the only visit so far. Only the south was in sunlight, so nobody has photographed the north.', source: ['uranusMoons', 'wikipedia', 'voyagerFlybys'] }
+const NEW_HORIZONS: Note = { text: 'Put together from New Horizons pictures of July 2015, the only visit so far. Some places are much sharper than others.', source: ['usgs', 'plutoFlyby'] }
 
 /** How the picture of each surface was made. `page` is where this very map comes from. */
 const SURFACES: Partial<Record<BodyId, Note & { page?: string }>> = {
   earth: { text: 'Cloud-free satellite composite for December. The blue haze is sunlight scattered in the air, calculated from measured values, at its true height. Exposed like a photo. Clouds, seasons and city lights are not shown.', source: ['blueMarble', 'air', 'ozone'] },
   moon: { text: 'Color map from Lunar Reconnaissance Orbiter pictures.', source: ['moonKit'] },
+  mercury: { text: 'Put together from pictures by MESSENGER, which circled Mercury from 2011 to 2015, in near-infrared light. The Sun stood low in them, so shadows are part of the map.', source: ['usgs', 'messenger'], page: `${USGS}/mercury_messenger_mdis_basemap_loi_global_mosaic_166m` },
+  mars: { text: 'Put together from three missions: detail from the Viking orbiters, 1976 to 1980, how light each region is from Mars Global Surveyor, and its tint from Tianwen-1. Dust and ice change with the seasons, and the thin air is not shown.', source: ['usgs', 'marsAlbedo', 'marsTint'], page: `${USGS}/mars_viking_global_color_mosaic_925m` },
+  phobos: { text: 'Put together from 26 Mars Express and 8 Viking pictures. Shadows are part of the map, and some areas are much sharper than others.', source: ['usgs'], page: `${USGS}/phobos_mars_express_src_global_mosaic_12m` },
   jupiter: { text: 'Its clouds as Hubble saw them on December 11, 2025, in color calculated from four filters. They never stand still, so they look different on other dates. Its thin, dark rings are not shown.', source: ['opal', 'cie'] },
-  io: { text: 'Put together from Voyager and Galileo pictures, 1979 to 2001. The color for the eye is calculated from three filters, one of them infrared. Volcanoes have changed the ground since.', source: ['usgs', 'cie'], page: `${USGS}/io_galileo_ssi_voyager_color_merged_global_mosaic_1km` },
+  io: { text: 'Put together from pictures by Voyager, 1979, and Galileo, 1995 to 2003. The color for the eye is calculated from three filters, one of them infrared. Volcanoes have changed the ground since.', source: ['usgs', 'voyagerFlybys', 'galileo', 'cie'], page: `${USGS}/io_galileo_ssi_voyager_color_merged_global_mosaic_1km` },
   europa: { ...VOYAGER_GALILEO, page: `${USGS}/europa_voyager_galileo_ssi_global_mosaic_500m` },
   ganymede: { ...VOYAGER_GALILEO, page: `${USGS}/ganymede_voyager_galileo_ssi_global_mosaic_1km` },
   callisto: { ...VOYAGER_GALILEO, page: `${USGS}/callisto_galileo_voyager_global_mosaic_1km` },
   saturn: { text: 'Its bands are the average of each latitude, measured by Hubble in 2025 and, where the rings were in the way, in 2024. Single clouds and storms are not shown.', source: ['opal', 'cie'] },
-  mimas: { text: 'Put together from Cassini pictures, 2004 to 2017.', source: ['photojournal'], page: `${PHOTOJOURNAL}/PIA17214` },
-  enceladus: { text: 'Put together from Cassini pictures, 2004 to 2017. The map brings out fine detail and evens out large differences in brightness.', source: ['usgs'], page: `${USGS}/enceladus-cassini-global-mosaic-100m-schenk` },
+  mimas: { text: 'Put together from Cassini pictures, 2004 to 2017.', source: ['photojournal', 'cassini'], page: `${PHOTOJOURNAL}/PIA17214` },
+  enceladus: { text: 'Put together from more than 500 Cassini pictures, 2004 to 2017.', source: ['usgs', 'cassini'], page: `${USGS}/enceladus-cassini-global-mosaic-100m-schenk` },
   tethys: { ...CASSINI_GREEN, page: `${PHOTOJOURNAL}/PIA18439` },
   dione: { ...CASSINI_GREEN, page: `${PHOTOJOURNAL}/PIA18434` },
   rhea: { ...CASSINI_GREEN, page: `${PHOTOJOURNAL}/PIA18438` },
   iapetus: { text: `${CASSINI_GREEN.text} The dark half is real: it returns 4% of the light, the bright half up to 45%.`, source: ['photojournal', 'wikipedia'], page: `${PHOTOJOURNAL}/PIA18436` },
   phoebe: { text: 'Put together from Cassini pictures of June 2004. Some areas are only coarsely seen.', source: ['photojournal'], page: `${PHOTOJOURNAL}/PIA07775` },
   miranda: VOYAGER_URANUS, ariel: VOYAGER_URANUS, umbriel: VOYAGER_URANUS, titania: VOYAGER_URANUS, oberon: VOYAGER_URANUS,
-  triton: { text: 'Put together from Voyager 2 pictures of August 1989, the only visit so far. The far north was in the dark. The map has more contrast than the eye would see.', source: ['photojournal'], page: `${PHOTOJOURNAL}/PIA18668` },
+  triton: { text: 'Put together from Voyager 2 pictures of August 1989, the only visit so far. The map has more contrast than the eye would see.', source: ['photojournal', 'voyagerFlybys'], page: `${PHOTOJOURNAL}/PIA18668` },
   pluto: { ...NEW_HORIZONS, page: `${USGS}/pluto_new_horizons_lorri_mvic_global_mosaic_300m` },
   charon: { ...NEW_HORIZONS, page: `${USGS}/charon_new_horizons_lorri_mvic_global_mosaic_300m` },
+  ceres: { text: 'Put together from Dawn pictures of 2015. They were taken in different light, and shadows are part of the map.', source: ['usgs'], page: `${USGS}/ceres_dawn_fc_global_mosaic_140m` },
+  vesta: { text: 'Put together from Dawn pictures of fall 2011, in natural color.', source: ['vestaMap'] },
+  eros: { text: 'Put together from NEAR Shoemaker pictures, 2000 and 2001, in green light. The map shows how light the ground is, without shadows.', source: ['usgs'], page: `${USGS}/near_msi_albedo_mosaics` },
 }
+
+/** Spacecraft were there and maps exist, but retouched by hand or without places that show whether they are turned right. */
+const NO_MAP: Note = { text: 'No map of it is shown, because none could be checked.', source: ['smallMaps'] }
 
 /** Everything else worth knowing about a picture, or the lack of one. The brightened night side is added where it applies. */
 const NOTES: Partial<Record<BodyId, Note[]>> = {
   sun: [{ text: 'Shown as through a strong filter. The edge is darker and warmer, as measured. The red rim is the chromosphere, up to 5,000 km high. Around it glows the corona, after the average of ten eclipses. Both are far too faint to see beside the disk, so they are brightened and their contrast is reduced: even at the edge, the corona is about 250,000 times fainter than the disk. Sunspots and streamers are not shown.', source: ['limbDarkening', 'chromosphere', 'corona'] }],
   saturn: [
-    { text: 'How much light the rings let through was measured by Cassini on December 8, 2008, their brightness and color by Hubble on June 6, 2018.', source: ['ringOpacity', 'opal', 'ringPhase'] },
-    { text: 'They are only about 5 to 30 m thick, so seen from the side they vanish. The faint D, F, G and E rings are not shown.', source: ['ringThickness'] },
+    { text: 'The rings are as dense as Cassini measured on December 8, 2008, and as bright as Hubble saw them on June 6, 2018. They are only about 5 to 30 m thick, so seen from the side they vanish. The faint D, F, G and E rings are not shown.', source: ['ringOpacity', 'opal', 'ringPhase', 'ringThickness'] },
   ],
+  venus: [{ text: 'Its clouds hide the ground and are mostly white. Their well-known patterns come from pictures that include ultraviolet light.', source: ['venusClouds'] }],
+  deimos: [NO_MAP],
+  ida: [NO_MAP],
+  itokawa: [NO_MAP],
   titan: [{ text: 'An orange haze hides its ground.', source: ['wikipedia'] }],
   uranus: [{ text: 'Its faint clouds and its thin, dark rings are not shown.', source: ['wikipedia'] }],
   neptune: [{ text: 'Its clouds and its thin, dark rings are not shown.', source: ['wikipedia'] }],
-  proteus: [{ text: 'The only map of it is a drawing, so none is shown.', source: ['wikipedia'] }],
+  moon: [{ text: 'The color is that of its near side, measured from Earth.', source: ['rolo', 'apollo'] }],
+  charon: [{ text: 'Its color rests on two filters.', source: ['mboss'] }],
   pluto: [{ text: 'Pluto and Charon both circle a point outside Pluto. The dashed line is the path of that point.', source: ['horizons'] }],
   apophis: [{ text: 'On April 13, 2029, it passes about 31,600 km above the ground, closer than some satellites. Radar shows a long shape, about 450 by 170 m. It is shown as a ball.', source: ['wikipedia'] }],
   hyperion: [{ text: 'It tumbles so chaotically that nobody can say which side it shows on a given day.', source: ['pck'] }],
@@ -124,8 +148,10 @@ const JUMPS: Partial<Record<BodyId, string>> = {
 }
 
 export function noteOf(id: BodyId): Note[] {
-  const notes = [...(NOTES[id] ?? [])]
+  const more = NOTES[id] ?? []
+  const notes: Note[] = []
   if (isProbe(id)) {
+    notes.push(...more)
     notes.push({ text: 'Only its position is shown. At true scale the probe is far too small to see.', source: ['horizons'] })
     // New Horizons is the one probe for which both paths agree, see scripts/tracks.ts.
     if (id !== 'newhorizons') notes.push({ text: 'JPL has two slightly different paths for its flybys, one around the Sun and one around the planet. Close to a planet the second is used, with a slow change between them over the months before and after.', source: ['horizons'] })
@@ -135,20 +161,21 @@ export function noteOf(id: BodyId): Note[] {
   const b = physical(id)!
   const map = MAPS[id]
   const percent = (x: number) => `${sig(x * 100, x < 1 ? 2 : 3)}%`
-  const measured = [b.from.albedo!, ...(b.from.color ? [b.from.color] : [])]
+  const measured = [...new Set([b.from.albedo!, b.from.color ?? b.from.albedo!])]
   if (map) {
     const { text, source } = SURFACES[id]!
-    notes.unshift({ text, source })
+    notes.push({ text, source })
     if (map.unseen > 0.001) notes.push({ text: `The plain part, ${percent(map.unseen)} of the surface, is where no good picture exists.`, source: [source[0]] })
     // Earth's picture holds true values already.
     if (id !== 'earth') notes.push({ text: `Its average brightness ${b.color ? 'and color are the measured ones' : 'is the measured one. Its color is not known here, so it stays gray'}.`, source: measured })
-    if (map.dimmed < 0.99) notes.push({ text: `At that brightness the lightest places would be plain white. To keep their detail, the globe is drawn at ${percent(map.dimmed)} of it.`, source: [b.from.albedo!] })
+    if (map.dimmed < 0.99) notes.push({ text: `It is drawn at ${percent(map.dimmed)} of that, so that its lightest places do not turn plain white.`, source: [b.from.albedo!] })
   } else if (id !== 'sun') {
     const share = b.albedos ? `${sig(b.albedos[0] * 100, 2)} to ${percent(b.albedos[1])}` : percent(b.albedo!)
     const why = b.albedosBy && { side: ', depending on the side. The middle is shown.', study: ', depending on the study. The middle is shown.' }[b.albedosBy]
     notes.push({ text: `${b.color ? 'Without a map, it is drawn in the measured average color of its disk' : 'Its color is not known here, so it is plain gray'}. Fully lit, it looks ${share} as bright as a white disk of its size${why ?? '.'}`, source: measured })
     if (b.albedo! > 2 / 3) notes.push({ text: 'It throws more light straight back than a matte white ball could, so it is drawn as bright as the screen allows.', source: [b.from.albedo!] })
   }
+  notes.push(...more)
   if (b.lengths) notes.push({ text: 'Its real shape is not round. Which way it points at a given time is not known here, so it is shown as a ball of the same volume.', source: [b.from.size!] })
   else if (b.model && b.radii[1] < b.radii[0] * 0.95) notes.push({ text: 'Its real shape is irregular. It is shown as a smooth body with the same length, width and height.', source: [b.from.size!] })
   return notes

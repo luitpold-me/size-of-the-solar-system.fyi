@@ -20,12 +20,16 @@ export const MAPS = maps as Partial<Record<BodyId, MapInfo>>
 /** A large map takes up to 43 MB of graphics memory, a small one 3 MB. The small ones stay. */
 const LARGE_KEPT = 3
 const RETRY_MS = 10_000
+/** Addresses of the pictures. The build gives each a name after its content, so a new one never meets old numbers in maps.json. */
+const FILES = import.meta.glob<string>('./textures/*.webp', { eager: true, query: '?url', import: 'default' })
 
 export class MapLoader {
   /** The large map that was needed last comes last. */
   private readonly small = new Map<BodyId, THREE.Texture>()
   private readonly large = new Map<BodyId, THREE.Texture>()
   private readonly waiting = new Set<string>()
+  /** Maps that did not arrive so far. */
+  private readonly missing = new Set<string>()
   private readonly widest = matchMedia('(max-width: 860px), (max-height: 500px)').matches ? 2048 : 4096
   private readonly renderer: THREE.WebGLRenderer
   private readonly wear: (id: BodyId, map: THREE.Texture) => void
@@ -63,9 +67,9 @@ export class MapLoader {
     if (this.waiting.has(name)) return
     this.waiting.add(name)
     try {
-      const response = await fetch(`${import.meta.env.BASE_URL}textures/${name}.webp`)
+      const response = await fetch(FILES[`./textures/${name}.webp`])
       if (!response.ok) throw new Error(`Map of ${id}: ${response.status}`)
-      // Unpacked in the background and sent to the graphics chip right away, so that arriving there does not stutter.
+      // Unpacked in the background and sent to the graphics chip right away, so that arriving there hardly stutters.
       const map = new THREE.Texture(await createImageBitmap(await response.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
       map.flipY = false
       map.colorSpace = THREE.SRGBColorSpace
@@ -76,10 +80,13 @@ export class MapLoader {
       into.set(id, map)
       this.wear(id, map)
       this.waiting.delete(name)
+      this.missing.delete(name)
       if (this.large.size > LARGE_KEPT) this.drop([...this.large.keys()][0])
     } catch (error) {
       console.error(error)
-      this.failed(id)
+      // Said once, and only if there is nothing to see. It is tried again without a word.
+      if (into === this.small && !this.missing.has(name)) this.failed(id)
+      this.missing.add(name)
       setTimeout(() => this.waiting.delete(name), RETRY_MS)
     }
   }

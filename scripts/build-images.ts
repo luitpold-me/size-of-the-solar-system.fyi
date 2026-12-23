@@ -90,7 +90,7 @@ const bodies = constants.bodies as unknown as Partial<Record<BodyId, Physical>>
 const only = process.argv.slice(2)
 const file = 'src/data/maps.json'
 const made: Partial<Record<BodyId, MapInfo>> = {}
-await mkdir('public/textures', { recursive: true })
+await mkdir('src/textures', { recursive: true })
 
 for (const [name, { load, geodetic = false, keepLight = false }] of Object.entries(PICTURES)) {
   const id = name as BodyId
@@ -100,7 +100,7 @@ for (const [name, { load, geodetic = false, keepLight = false }] of Object.entri
   // Small sources keep every pixel they have.
   if (source.width < 4096 && source.width > widths.at(-1)! * 1.25) widths.push(source.width)
   const { light, seen, width, height } = shrink(source, widths.at(-1)!)
-  tidy(seen, width, height)
+  if (!source.marked) tidy(seen, width, height)
 
   // Averages over the globe, where rows near the poles count less.
   const mean = [0, 0, 0]
@@ -134,7 +134,7 @@ for (const [name, { load, geodetic = false, keepLight = false }] of Object.entri
   const pixels = Buffer.alloc(width * height * 3)
   for (let i = 0; i < seen.length; i++) for (let c = 0; c < 3; c++) pixels[i * 3 + c] = encode((seen[i] ? light[i * 3 + c] : mean[c]) / peak[c])
   const sizes = await Promise.all(widths.map(async (w) => {
-    const { size } = await sharp(pixels, { raw: { width, height, channels: 3 } }).resize(w, w / 2).webp({ quality: 88 }).toFile(`public/textures/${id}-${w}.webp`)
+    const { size } = await sharp(pixels, { raw: { width, height, channels: 3 } }).resize(w, w / 2).webp({ quality: 88 }).toFile(`src/textures/${id}-${w}.webp`)
     return `${w}: ${(size / 1024).toFixed(0)} KB`
   }))
   const round = (x: number) => Number(x.toPrecision(4))

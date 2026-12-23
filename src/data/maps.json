@@ -1,9 +1,13 @@
 {
+ "mercury": {"widths":[1024,2048,4096],"light":[0.5997,0.5275,0.4045],"geodetic":false,"unseen":0.0007,"dimmed":1},
  "earth": {"widths":[1024,2048,4096],"light":[1,1,1],"geodetic":true,"unseen":0,"dimmed":1},
+ "mars": {"widths":[1024,2048,4096],"light":[0.731,0.7691,0.8499],"geodetic":false,"unseen":0,"dimmed":1},
  "jupiter": {"widths":[1024,2048,4096],"light":[0.8924,0.9553,0.8828],"geodetic":true,"unseen":0.03501,"dimmed":1},
  "saturn": {"widths":[1024,2048],"light":[1.005,0.9007,0.6276],"geodetic":true,"unseen":0.002352,"dimmed":0.9625},
+ "ceres": {"widths":[1024,2048,4096],"light":[0.3486,0.35,0.3332],"geodetic":false,"unseen":0.0087,"dimmed":1},
  "pluto": {"widths":[1024,2048,4096],"light":[1.156,0.9966,0.8326],"geodetic":false,"unseen":0.2328,"dimmed":0.5087},
  "moon": {"widths":[1024,2048,4096],"light":[0.3976,0.3698,0.3163],"geodetic":false,"unseen":0,"dimmed":1},
+ "phobos": {"widths":[1024,2048,4096],"light":[0.1809,0.1772,0.1563],"geodetic":false,"unseen":0.0236,"dimmed":1},
  "io": {"widths":[1024,2048,4096],"light":[1.18,1.057,0.8098],"geodetic":false,"unseen":0.004093,"dimmed":0.6371},
  "europa": {"widths":[1024,2048,4096],"light":[1.164,1.102,0.9736],"geodetic":false,"unseen":0.005077,"dimmed":0.6628},
  "ganymede": {"widths":[1024,2048,4096],"light":[1.281,1.225,1.104],"geodetic":false,"unseen":0.004181,"dimmed":0.6957},
@@ -21,5 +25,7 @@
  "titania": {"widths":[1024,1440],"light":[0.9624,0.9334,0.8963],"geodetic":false,"unseen":0.689,"dimmed":1},
  "oberon": {"widths":[1024,1440],"light":[0.9411,0.9077,0.8651],"geodetic":false,"unseen":0.6654,"dimmed":1},
  "triton": {"widths":[1024,2048,4096],"light":[1.103,1.038,1.073],"geodetic":false,"unseen":0.3323,"dimmed":0.5692},
- "charon": {"widths":[1024,2048,4096],"light":[1.023,1.014,0.9703],"geodetic":false,"unseen":0.2616,"dimmed":0.9187}
+ "charon": {"widths":[1024,2048,4096],"light":[1.023,1.014,0.9703],"geodetic":false,"unseen":0.2616,"dimmed":0.9187},
+ "vesta": {"widths":[1024,2048,4096],"light":[0.8523,0.9662,1.095],"geodetic":false,"unseen":0.0198,"dimmed":0.5967},
+ "eros": {"widths":[1024,2048,4096],"light":[0.7393,0.6572,0.5379],"geodetic":false,"unseen":0.0007,"dimmed":1}
 }

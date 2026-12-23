@@ -222,9 +222,19 @@ for (let i = 0; i < RINGS.steps; i++) {
 }
 await writeFile('src/data/rings.bin', out)
 
-// Check: the finished rings, seen as Hubble saw them, against the pictures.
-for (const [name, r] of [['C', 80_000], ['C', 88_000], ['B', 93_000], ['B', 100_000], ['B', 108_000], ['B', 116_000], ['Cassini', 120_500], ['A', 123_000], ['A', 127_000], ['A', 135_000]] as const) {
-  const i = Math.round((r - FROM) / STEP)
-  console.log(name.padEnd(8), r, 'particles', particles[i].map((v) => v.toFixed(3)).join(' '), '| passes', passing(r - 100, r + 100).toFixed(3),
-    '| 501 nm seen', frames[2].clean[i].toFixed(3), 'drawn', (smooth(ideal, BLUR)[i] * spectra[2].a[i]).toFixed(3))
+// Check: the finished rings, seen as Hubble saw them in green light, against its picture at every step.
+const drawn = smooth(ideal, BLUR)
+for (const [name, from, to] of [['C ring', 74_600, 91_900], ['B ring', 92_100, 117_400], ['Cassini Division', 117_600, 122_000], ['A ring', 122_200, 136_600]] as const) {
+  const off: number[] = []
+  let [seen, shown] = [0, 0]
+  for (let r = from; r <= to; r += STEP) {
+    const i = Math.round((r - FROM) / STEP)
+    const [a, b] = [frames[2].clean[i], drawn[i] * spectra[2].a[i]]
+    off.push(Math.abs(b / a - 1))
+    seen += a
+    shown += b
+  }
+  off.sort((a, b) => a - b)
+  const percent = (x: number) => `${(x * 100).toFixed(1)}%`
+  console.log(name.padEnd(17), 'light drawn', percent(shown / seen), '| off by', percent(off[off.length >> 1]), 'in the middle,', percent(off[Math.floor(off.length * 0.95)]), 'for 95%,', percent(off.at(-1)!), 'at most')
 }

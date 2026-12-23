@@ -28,12 +28,25 @@ const float HALF_SUN = 4.9e-4;
 // Share of sunlight that reaches a point through the rings. Relative to the planet's center.
 float throughRings(vec3 p, vec3 pole, vec3 sun) {
   float height = dot(sun, pole);
-  float way = -dot(p, pole) / height;
-  float r = length(p + sun * way);
+  float steep = max(abs(height), 1.0e-3);
+  float way = -dot(p, pole) / (height < 0.0 ? -steep : steep);
+  vec3 hit = p + sun * way;
+  float r = length(hit);
   float at = (r - RING_FROM) / RING_KM;
-  float blur = max(fwidth(at), 2.0 * HALF_SUN * abs(way / height) / RING_KM);
-  float straight = textureLod(uRings, vec2(at, 0.5), log2(max(blur * RING_STEPS, 1.0))).a;
-  return way > 0.0 ? pow(straight, 1.0 / max(abs(height), 1.0e-3)) : 1.0;
+  // The Sun is a disk, so its light crosses the rings on a patch, which is longest in the direction of the Sun.
+  float along = dot(hit, sun - pole * height) / (r * sqrt(max(1.0 - height * height, 1.0e-6)));
+  float wide = 2.0 * HALF_SUN * abs(way) * sqrt(along * along / (steep * steep) + 1.0 - along * along) / RING_KM;
+  wide = max(wide, fwidth(at));
+  if (way <= 0.0 || at + wide < 0.0 || at - wide > 1.0) return 1.0;
+  // The slant makes light and dark rings differ more, so it has to be applied before they are averaged.
+  const int PARTS = 8;
+  float level = log2(max(wide * RING_STEPS / float(PARTS), 1.0));
+  float light = 0.0;
+  for (int i = 0; i < PARTS; i++) {
+    float x = at + wide * ((float(i) + 0.5) / float(PARTS) - 0.5);
+    light += x < 0.0 || x > 1.0 ? 1.0 : pow(textureLod(uRings, vec2(x, 0.5), level).a, 1.0 / steep);
+  }
+  return light / float(PARTS);
 }
 `
 

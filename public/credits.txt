@@ -1,0 +1,100 @@
+CREDITS
+
+size-of-the-solar-system.fyi is a personal, non-commercial project. NASA, JPL, ESA and everyone else named here do not
+endorse it. The page of each object links to the sources of its values. Maps and measurements were changed for this
+site: resized, turned to a common longitude, and scaled to the measured average brightness and color of each body.
+
+
+Positions, sizes, masses, rotation
+
+  NASA/JPL Horizons, JPL Small-Body Database, JPL Solar System Dynamics
+  NASA NAIF and the Dawn mission (rotation of Ceres and Vesta)
+  The articles of Wikipedia on each object, and the papers they name
+
+
+Maps
+
+  Mercury             NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington
+                      (MESSENGER), via NASA Trek
+  Venus               No map
+  Earth               NASA Earth Observatory, Blue Marble Next Generation, R. Stockli
+  Moon                NASA Scientific Visualization Studio, CGI Moon Kit, from Lunar Reconnaissance Orbiter data
+  Mars                NASA/JPL/USGS (Viking orbiters)
+                      Brightness of regions: Christensen et al. 2001 (Mars Global Surveyor, NASA/JPL/ASU), via USGS
+                      Tint of regions: figure 1 of Liu, J., et al., 2024, A 76-m per pixel global color image dataset and
+                      map of Mars by Tianwen-1, Science Bulletin 69, 2183, https://doi.org/10.1016/j.scib.2024.04.045.
+                      License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Changed: only its broad
+                      differences in tint are used, and their strength is adjusted.
+  Phobos              ESA/DLR/FU Berlin (Mars Express) and NASA (Viking), Willner et al. 2008,
+                      https://doi.org/10.1051/0004-6361:200809787, via USGS
+  Ceres               NASA/JPL-Caltech/UCLA/MPS/DLR/IDA (Dawn), via USGS
+  Vesta               NASA/JPL-Caltech/UCLA/MPS/DLR/IDA (Dawn), via NASA Trek
+  Eros                Golish et al. 2023, from NASA NEAR Shoemaker data, via USGS
+  Jupiter, Saturn     Hubble OPAL program, see below
+  Io, Europa,
+  Ganymede, Callisto  NASA/JPL/USGS (Voyager, Galileo)
+  Mimas, Phoebe       NASA/JPL-Caltech/Space Science Institute (Cassini)
+  Enceladus           Schenk, P. M., McKinnon, W. B., 2024, Icarus 408, 115827,
+                      https://doi.org/10.1016/j.icarus.2023.115827, via USGS
+  Tethys, Dione,
+  Rhea, Iapetus       NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute, P. Schenk (Cassini)
+  Miranda, Ariel, Umbriel,
+  Titania, Oberon     Caltech/JPL/USGS (Voyager 2)
+  Triton              NASA/JPL-Caltech/Lunar and Planetary Institute, P. Schenk (Voyager 2), via USGS
+  Pluto, Charon       NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute/
+                      Lunar and Planetary Institute (New Horizons), via USGS
+
+
+Hubble OPAL program: clouds of Jupiter and Saturn, brightness and color of the rings
+
+  NASA, ESA, A. A. Simon, M. H. Wong. License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  Changed: colors calculated from single filters, bands of Saturn averaged, rings measured from the pictures.
+
+  This work used data acquired from the NASA/ESA HST Space Telescope, associated with OPAL program (PI: Simon, GO13937),
+  and archived by the Space Telescope Science Institute, which is operated by the Association of Universities for
+  Research in Astronomy, Inc., under NASA contract NAS 5-26555. All maps are available at
+  http://dx.doi.org/10.17909/T9G593.
+
+
+Opacity of Saturn's rings
+
+  Colwell, J. E., Jerousek, R. G., Becker, T. M., Esposito, L. W., Cassini Orbiter Saturn UVIS Ring Stellar
+  Occultations 3.0, CO-SR-UVIS-HSP-2/4-OCC-V3.0, NASA Planetary Data System, 2020
+
+
+Color of asteroids
+
+  ESA Gaia DR3. License: CC BY-NC 3.0 IGO, https://creativecommons.org/licenses/by-nc/3.0/igo/
+  Changed: spectra turned into one color each.
+
+  This work has made use of data from the European Space Agency (ESA) mission Gaia (https://www.cosmos.esa.int/gaia),
+  processed by the Gaia Data Processing and Analysis Consortium (DPAC,
+  https://www.cosmos.esa.int/web/gaia/dpac/consortium). Funding for the DPAC has been provided by national institutions,
+  in particular the institutions participating in the Gaia Multilateral Agreement.
+
+
+Other colors and brightnesses
+
+  Planets and Titan   Karkoschka 1994 via NMSU, Mallama et al. 2017
+  Moons               Kieffer & Stone 2005 with coefficients from rimopy (Roman et al. 2020,
+                      https://doi.org/10.5194/amt-13-6293-2020), Fornasier et al. 2024, Mayorga et al. 2020,
+                      Filacchione et al. 2022, Pena et al. 2022, Grav et al. 2003 and 2004, DeColibus et al. 2026,
+                      Hicks et al. 2022
+  Dwarf planets       Hainaut et al. 2012
+  Asteroids           Hergenrother et al. 2013, Moskovitz et al. 2023, Reddy et al. 2022
+  The eye             CIE 1931 colour-matching functions, 2 degree observer, International Commission on Illumination.
+                      License: CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
+  Sun                 Hestroffer & Magnan 1998, Baumbach 1937
+  Air of Earth        Bruneton 2017, Hillaire 2020
+
+
+Stars
+
+  HYG catalog by astronexus, https://codeberg.org/astronexus/hyg. Adapted, and shared under the same license:
+  CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
+
+
+Software and typeface
+
+  three.js, MIT license: see licenses.txt
+  Oxanium by Severin Meyer, SIL Open Font License: see oxanium-license.txt

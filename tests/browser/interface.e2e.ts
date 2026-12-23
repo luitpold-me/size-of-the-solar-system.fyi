@@ -1,4 +1,5 @@
 import { expect, frames, place, start, test, title } from './app.ts'
+import { lightAt, noonOf } from './light.ts'
 
 /** The data itself, not the module of the development server that knows its address. */
 const positions = (url: URL) => url.pathname.endsWith('/ephemeris.bin') && !url.searchParams.has('import')
@@ -193,10 +194,12 @@ test('a failed download says so', async ({ page, quiet }) => {
 })
 
 test('a map that does not arrive says so, and the globe stays plain', async ({ page, quiet }) => {
-  await page.route('**/textures/io-*', (route) => route.abort())
-  await start(page)
+  await page.route('**/textures/io-*.webp', (route) => route.abort())
+  await start(page, 'free')
   await page.evaluate(() => window.app.select('io'))
   await expect(page.locator('#status')).toContainText('The picture of Io could not be loaded')
+  // Plain means the same light in the middle of the lit half everywhere, not black.
+  expect(await lightAt(page, 'io', await noonOf(page, 'io'), 0)).toBeGreaterThan(150)
   expect((await place(page, 'io')).visible).toBe(true)
   quiet.length = 0
 })

@@ -11,14 +11,14 @@ Needs Node.js 24.
 ```sh
 npm install
 npm run dev -- --host   # also reachable from a phone in the same network
-npm run check           # unit tests (positions and rotations against JPL Horizons, lines, camera, air, search), types and build in dist/
+npm run check           # unit tests (positions and rotations against JPL Horizons, maps, rings, lines, camera, air, search), types and build in dist/
 npx playwright install  # once, for the next line
 npm run test:browser    # interactions in Chromium, Firefox and WebKit
 ```
 
 ## Status: prototype
 
-The Sun, eight planets, five dwarf planets, 25 moons, 12 asteroids and the five probes leaving the solar system, from 1950 to 2100. Top, isometric and free camera, time control, light ride, search, pause menu with options. Saturn has its main rings. Every body with a good map wears it (`src/data/maps.json`); the others are plain, in their measured brightness and color.
+The Sun, eight planets, five dwarf planets, 25 moons, 12 asteroids and the five probes leaving the solar system, from 1950 to 2100. Top, isometric and free camera, time control, light ride, search, pause menu with options. Saturn has its main rings. Surface maps of 29 bodies (`src/data/maps.json`); the others are plain, in their measured brightness and color.
 
 ## How it works
 
@@ -35,8 +35,8 @@ The Sun, eight planets, five dwarf planets, 25 moons, 12 asteroids and the five 
 - **Sun** (`src/scene.ts`): measured darkening toward the edge, chromosphere up to 5,000 km, corona after Baumbach's eclipse average.
 - **Brightness** (`src/scene.ts`): measured albedo is the brightness of the fully lit disk. A matte ball shows 2/3 of what its surface reflects, so the surface gets 3/2 of the albedo. Icy moons throw back more than that. They are drawn as bright as the screen allows, or, with a map, dark enough to keep its detail, and their card says so.
 - **Color** (`scripts/colors.ts`, `scripts/color.ts`): published spectra, filter measurements or color indices of the whole body, turned into what the eye would see with the CIE 1931 observer. Sunlight itself is white.
-- **Maps** (`scripts/pictures.ts`, `scripts/build-images.ts`, `src/maps.ts`): a map says how light and dark places compare. How bright and what color the body is on average comes from the measurements above, so the maps of different makers fit together. Jupiter, Saturn and Io are calculated from pictures in single filters. Places that no camera has seen get the plain average. A small map loads when a globe is 3 pixels wide, a large one when the small one gets blurry; phones get at most 2048 pixels around the globe, and only three large maps stay in memory.
-- **Rings** (`scripts/build-rings.ts`, `src/rings.ts`): how much light passes comes from a star that Cassini watched through the rings, every 10 km; brightness and color come from calibrated Hubble pictures in five filters. From both follows how bright the particles are, and from that how the rings look from any side, lit or unlit (light scattered once, after Chandrasekhar). The planet and the rings shade each other, with the soft edge of a Sun that is not a point.
+- **Maps** (`scripts/pictures.ts`, `scripts/build-images.ts`, `src/maps.ts`): a map says how light and dark places compare. How bright and what color the body is on average comes from the measurements above, so the maps of different makers fit together. Jupiter, Saturn and Io are calculated from pictures in single filters, Eros and most moons are gray maps in their body's color. Places that no camera has seen get the plain average. A small map loads when a globe is 3 pixels wide, a large one when the small one gets blurry; phones get at most 2048 pixels around the globe, and only three large maps stay in memory.
+- **Rings** (`scripts/build-rings.ts`, `src/rings.ts`): how much light passes comes from a star that Cassini watched through the rings, every 10 km; brightness and color come from calibrated Hubble pictures in five filters. From both follows how bright the particles are, and from that how the rings look from any side, lit or unlit (light scattered once, after Chandrasekhar). The planet and the rings shade each other, with the soft edge of a Sun that is not a point. Browser tests compare what is drawn with the same physics, calculated in another way.
 - **Orbits** (`src/paths.ts`, `src/scene.ts`): long dashes, with gaps at fixed moments of the orbit, so they stay in place at any zoom while the planet moves on. The path of a probe is a solid line. Lines get finer steps wherever the camera looks closely.
 - **Search** (`src/search.ts`) and **menu** (`src/menu.ts`): options are kept in the browser's local storage, nothing is sent anywhere.
 - **Facts** (`src/facts.ts`): the type requires a source for every value, and a test checks the links.
@@ -52,9 +52,12 @@ The Sun, eight planets, five dwarf planets, 25 moons, 12 asteroids and the five 
 - Vesta's axis wobbles by less than 0.001°, which is left out.
 - Hyperion, Haumea and several asteroids are not round, but which way they point at a given time is unknown or not included. They are drawn as balls of the same volume, and their card says so.
 - Smaller moons and the other million asteroids are missing. So are the thin, dark rings of Jupiter, Uranus and Neptune, and Saturn's faint D, F, G and E rings.
-- The rings count only light that was scattered once. Light bouncing between ring particles, clumps of particles, and light from the planet on the rings are left out. Measured in the Cassini Division, the result is 16% too bright; elsewhere it is within 5% of Hubble. The rings are the same all around, as one star showed them on one day.
-- How bright ring particles look from other angles than Hubble's follows a formula fitted to Saturn's rings, not a measurement of each ring.
+- The rings count only light that was scattered once. Light bouncing between ring particles, clumps of particles, and light from the planet on the rings are left out. Compared with Hubble's picture in green light every 200 km, the A and B rings are off by 1% in the middle and by 5 to 6% at most in 95% of the places, the C ring by 3% and 11%, the Cassini Division by 10% and 20% (`npm run data:rings` prints this). The rings are the same all around, as one star showed them on one day.
+- How bright ring particles look from other angles than Hubble's follows a formula that fits Jupiter's moon Callisto and that Salo and French also use for ring particles, not a measurement of each ring.
 - Maps are pictures of one time: clouds on Jupiter and volcanoes on Io have changed since. Most were made to show the ground, not to measure it: contrasts are often stronger than in reality, and shadows are part of the picture.
+- No map is shown of Venus, Titan, Uranus and Neptune (their clouds or haze show hardly anything to the eye), of Deimos, Ida and Itokawa (the maps found are retouched by hand or cannot be checked against named places), and of Proteus, Pallas, Ryugu and Bennu (none found, or no rotation to go with it).
+- Mars is put together from three sources, because none is right in everything. The contrast of the Viking mosaic was raised until dark regions looked black and blue, as NASA says itself, so it only gives the detail. How light each region of half a degree is comes from the albedo measured by Mars Global Surveyor, up to 65° north and south; toward the poles Viking's own contrast has to do. The tint comes from the true-color map of Tianwen-1, from the figure in its paper, because the license of the full data could not be found. The strength of its colors is adjusted until their average is the measured color of the whole disk, while white ice stays white.
+- Phobos and Eros have the right length, width and height, but a smooth shape. Craters are only in the picture.
 - Most maps of moons do not state how their values relate to light. They are read as even counts of light. Read as pictures for screens, Osiris on Ganymede would return half as much light again as it gets.
 - Paul Schenk's maps of Tethys, Dione, Rhea and Iapetus are taken to count latitude by where the ground points. Their makers do not say so; it follows from comparing them with other maps.
 - Miranda, Iapetus, Deimos, Proteus and Itokawa are gray, because no measurement of their color could be opened. Charon's color rests on two filters.
@@ -73,4 +76,4 @@ The Sun, eight planets, five dwarf planets, 25 moons, 12 asteroids and the five 
 
 ## Credits
 
-NASA/JPL Horizons and NAIF, NASA Earth Observatory (Blue Marble), NASA Scientific Visualization Studio and LRO, E. Karkoschka's spectra of the giant planets and Titan via NMSU, JPL Small-Body Database, CIE. Atmosphere values from E. Bruneton and S. Hillaire. Drawn with [three.js](https://threejs.org) (MIT). Typeface: [Oxanium](https://github.com/sevmeyer/oxanium) under the SIL Open Font License. The build puts both license texts beside the site. `src/data/stars.bin` is adapted from the [HYG catalog](https://codeberg.org/astronexus/hyg) and shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+Everyone whose data, maps and software are used here, with licenses and what was changed: [`public/credits.txt`](public/credits.txt). The build puts that file beside the site, along with the license texts of three.js and of the typeface. `src/data/stars.bin` is adapted from the [HYG catalog](https://codeberg.org/astronexus/hyg) and shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
