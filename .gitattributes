@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.bin binary
+*.webp binary
+
+# Written by scripts, so folded in diffs and left out of the language statistics.
+src/data/*.json linguist-generated
+tests/fixtures/*.json linguist-generated
+package-lock.json linguist-generated

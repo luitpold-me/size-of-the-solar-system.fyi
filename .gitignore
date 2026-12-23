@@ -1,4 +1,26 @@
-node_modules
-dist
-.cache
+# Dependencies and output
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Downloads from JPL, NASA and others, about 110 MB. Rebuilt by the scripts in `scripts/`.
+.cache/
+
+# Browser tests
+test-results/
+playwright-report/
+
+# Local settings and secrets
 *.local
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Editors, systems, logs
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log

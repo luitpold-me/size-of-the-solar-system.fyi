@@ -1,0 +1,51 @@
+# CLAUDE.md
+
+The solar system at true scale, in the browser. TypeScript, Vite and three.js, no framework, no server. Personal and
+non-commercial. `README.md` explains how each part works and lists the known limits; read it before changing anything.
+
+## Rules that outrank everything else
+
+1. **True scale, always.** Nothing is enlarged, not even as an option.
+2. **Nothing is made up.** Every value, picture and motion has a source that the visitor can open. No source, no
+   feature. What is unknown is shown as unknown; the code refuses dates without data and never extrapolates.
+3. **Accuracy comes before effects.** A visual aid (brighter night sides, plain gray instead of a missing map) is
+   allowed only if the card of the object says so.
+
+## Commands
+
+```sh
+npm run dev -- --host   # often already running on port 5173: check before starting another
+npm run check           # types, unit tests and build. Must pass before every commit
+npm run test:browser    # interactions in real browsers, needs `npx playwright install` once
+```
+
+`npm run data:*` rebuilds the data from its sources. Generated, never edited by hand: `src/data/*.json`,
+`public/data/*.bin`, `public/textures/*`, `tests/fixtures/*.json`.
+
+## Data
+
+- **JPL Horizons gets one request at a time.** All access goes through `scripts/horizons.ts`, which holds a lock and
+  caches every answer in `.cache`. Never call it any other way, and never from parallel agents.
+- Tests compare with JPL answers the fits have not seen. If one fails, find out why. Raising a limit needs a reason in
+  the test and a line under "Known limits" in the README.
+- Where sources disagree, take the newer measurement, and say which one it is.
+- Licenses decide what can be used: NASA and USGS are free with credit, non-commercial ones are fine, everything else
+  needs a question first. Credits go into the README and the Sources panel (`src/facts.ts`).
+
+## Code
+
+- A new object is a line in `src/bodies.ts` plus its data in `scripts/`. If it needs an `if` elsewhere, look for the
+  missing property instead.
+- Positions are 64-bit, in km from the Sun, and become 32-bit only relative to the point in focus. Anything else
+  jitters at true scale.
+- Work per frame counts: no allocations in inner loops, nothing for what is off screen, no layout reads outside
+  `measure()`. Phones are the target.
+- Comments explain a why that the code cannot say, in plain English. No history; that belongs in the commit.
+- Visible text is American English, short, in sentence case, and calm. Units are metric.
+- Must work in current Chromium, Firefox and Safari, on phones from 360 px width, by keyboard, and with reduced motion.
+- No trackers, no requests to other servers, nothing stored except the options.
+
+## Working here
+
+Sessions follow `.claude/session-starter.md`: when to ask, when to split work between agents, how to verify, and how
+the independent review runs.

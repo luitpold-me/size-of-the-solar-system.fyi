@@ -1,0 +1,190 @@
+import { expect, frames, place, start, test, title } from './app.ts'
+
+test('search finds, moves by keyboard and closes', async ({ page }) => {
+  await start(page)
+  await page.keyboard.press('/')
+  await page.keyboard.type('ne')
+  await expect(page.locator('#found li').first()).toContainText('Neptune')
+  await page.keyboard.press('Enter')
+  await expect(title(page)).toHaveText('Neptune')
+  await page.keyboard.press('/')
+  await page.keyboard.type('123 l') // digits and letters must not switch the camera
+  expect(await page.evaluate(() => window.app.camera.mode)).toBe('top')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#found')).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#panel')).toBeHidden()
+})
+
+test('the menu stops time, keeps the options and gives time back', async ({ page }) => {
+  await start(page)
+  const t = () => page.evaluate(() => window.app.t)
+  await page.keyboard.press('.')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#menu')).toHaveJSProperty('open', true)
+  const stopped = await t()
+  await page.keyboard.press('3') // the page behind does not listen
+  await page.waitForTimeout(300)
+  expect(await t()).toBe(stopped)
+  await page.getByRole('switch', { name: 'Brighten night sides' }).click()
+  await page.keyboard.press('Escape')
+  await expect.poll(t).toBeGreaterThan(stopped)
+  expect(await page.evaluate(() => window.app.camera.mode)).toBe('top')
+  await page.reload()
+  await page.waitForFunction(() => window.app)
+  await page.click('#menu-button')
+  await expect(page.getByRole('switch', { name: 'Brighten night sides' })).toHaveAttribute('aria-checked', 'false')
+})
+
+test('the light button opens the list, starts a ride and ends it', async ({ page }) => {
+  await start(page)
+  const light = page.locator('#light')
+  await light.click()
+  await expect(title(page)).toHaveText('Ride the light')
+  await light.click()
+  await expect(page.locator('#panel')).toBeHidden()
+  await light.click()
+  await page.locator('.pick', { hasText: 'Mercury' }).click()
+  await expect(title(page)).toHaveText('Sunlight to Mercury')
+  await page.click('#sources')
+  await expect(title(page)).toHaveText('Sources')
+  await page.click('#panel .close')
+  await expect(title(page)).toHaveText('Sunlight to Mercury')
+  // 230 s of real time, at up to 1000 times the speed
+  for (let i = 0; i < 3; i++) await page.click('#faster')
+  await expect(title(page)).toHaveText('Mercury', { timeout: 8000 })
+  await expect(light).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('dates without data are refused', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => window.app.select('voyager1'))
+  await expect(title(page)).toHaveText('Voyager 1')
+  await page.evaluate(() => window.app.setTime(window.app.t - 60 * 365.25))
+  await expect(page.locator('#status')).toContainText('was still on the ground')
+  await page.evaluate(() => window.app.setTime(window.app.t + 200 * 365.25))
+  await expect(page.locator('#status')).toContainText('ends in 2100')
+  await expect(page.locator('#clock span')).toHaveText('Paused')
+})
+
+test('dashes stay where they are while time runs', async ({ page }) => {
+  await start(page)
+  const clip = { x: 150, y: 120, width: 160, height: 260 }
+  await page.keyboard.press('Space')
+  const before = await page.screenshot({ clip })
+  const from = await page.evaluate(() => window.app.t)
+  // Far enough that dashes tied to the planet would have moved by several of their lengths.
+  await page.evaluate(() => window.app.setTime(window.app.t + 400))
+  await frames(page, 20)
+  expect(await page.evaluate(() => window.app.t) - from).toBeGreaterThan(300)
+  const after = await page.screenshot({ clip })
+  const { lit, same } = await page.evaluate(async (shots) => {
+    const [a, b] = await Promise.all(shots.map(async (base64) => {
+      const image = new Image()
+      image.src = `data:image/png;base64,${base64}`
+      await image.decode()
+      const g = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d')!
+      g.drawImage(image, 0, 0)
+      return g.getImageData(0, 0, image.width, image.height).data
+    }))
+    let [lit, same] = [0, 0]
+    for (let i = 1; i < a.length; i += 4) if (a[i] > 30) { lit++; if (b[i] > 15) same++ }
+    return { lit, same }
+  }, [before.toString('base64'), after.toString('base64')])
+  expect(lit).toBeGreaterThan(50)
+  expect(same / lit).toBeGreaterThan(0.95)
+})
+
+test('names never overlap, and no line runs through another name', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await start(page, 'iso')
+  const bad = await page.evaluate(async () => {
+    const { camera } = window.app
+    const visible = () => [...document.querySelectorAll<HTMLElement>('.label')].filter((x) => getComputedStyle(x).visibility === 'visible')
+    const found: string[] = []
+    for (let i = 0; i < 80; i++) {
+      camera.height = 1e6 * 10 ** (i / 16)
+      camera.yaw += 0.21
+      for (let n = 0; n < 2; n++) await new Promise(requestAnimationFrame)
+      const names = visible().map((el) => {
+        // The box a finger hits is taller than the text.
+        const { left, right, top, bottom } = el.getBoundingClientRect()
+        const middle = (top + bottom) / 2
+        return { name: el.textContent, left: left + 5, right: right - 5, top: middle - 7, bottom: middle + 7 }
+      })
+      for (const a of names) for (const b of names)
+        if (a !== b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) found.push(`${a.name} on ${b.name}`)
+      for (const line of document.querySelectorAll<SVGPathElement>('.leaders .line')) {
+        if (line.style.display === 'none') continue
+        // Its last bit leads to its own name.
+        const end = line.getTotalLength() - 14
+        for (let s = 0; s < end; s += 2) {
+          const { x, y } = line.getPointAtLength(s)
+          const hit = names.find((r) => x > r.left && x < r.right && y > r.top && y < r.bottom)
+          if (hit) { found.push(`line through ${hit.name}`); break }
+        }
+      }
+    }
+    return found
+  })
+  expect(bad).toEqual([])
+})
+
+for (const width of [360, 390, 412]) {
+  test(`everything fits on a phone ${width} px wide, and a ride leaves the view free`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 })
+    await start(page)
+    const problems = () => page.evaluate(() => {
+      const found: string[] = []
+      if (document.documentElement.scrollWidth > innerWidth) found.push('page is wider than the screen')
+      const shown = [...document.querySelectorAll<HTMLElement>('#menu-button, #base button, #clock time, #search')]
+        .filter((el) => el.offsetWidth && getComputedStyle(el).visibility === 'visible' && !el.closest('#panel'))
+        .map((el) => {
+          const text = document.createRange()
+          text.selectNodeContents(el)
+          const icon = el.querySelector('svg')
+          const r = (el.matches('button') && icon ? icon : el.matches('time') ? text : el).getBoundingClientRect()
+          return { name: el.id || el.ariaLabel || el.tagName, l: r.left, r: r.right, t: r.top, b: r.bottom }
+        })
+      for (const a of shown) {
+        if (a.l < 0 || a.r > innerWidth || a.t < 0 || a.b > innerHeight) found.push(`${a.name} is cut off`)
+        for (const b of shown) if (a.name < b.name && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b) found.push(`${a.name} covers ${b.name}`)
+      }
+      return found
+    })
+    expect(await problems()).toEqual([])
+    await page.click('#light')
+    await page.locator('.pick').last().click()
+    await frames(page, 30)
+    expect(await problems()).toEqual([])
+    const share = () => page.locator('#panel').evaluate((el) => el.getBoundingClientRect().height / innerHeight)
+    expect(await share()).toBeLessThan(0.18)
+    await expect(page.locator('#panel .elapsed')).toBeVisible()
+    await expect(page.locator('#panel dl')).toBeHidden()
+    await page.click('.fold')
+    await expect(page.locator('#panel dl')).toBeVisible()
+    await expect(page.locator('.fold')).toHaveAttribute('aria-expanded', 'true')
+  })
+}
+
+test('the loading screen shows progress and goes away', async ({ page }) => {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/ephemeris.bin', async (route) => { await held; await route.continue() })
+  await page.goto('/')
+  await expect(page.getByText('Loading the solar system')).toBeVisible()
+  const km = () => page.locator('#traveled').evaluate((el) => Number(el.textContent!.replace(/\D/g, '')))
+  const first = await km()
+  await expect.poll(km).toBeGreaterThan(first)
+  release()
+  await expect(page.locator('#loading')).toHaveCount(0)
+  expect((await place(page, 'sun')).visible).toBe(true)
+})
+
+test('a failed download says so', async ({ page, quiet }) => {
+  await page.route('**/ephemeris.bin', (route) => route.abort())
+  await page.goto('/')
+  await expect(page.locator('#status')).toContainText('could not be loaded')
+  await expect(page.locator('#loading')).toHaveCount(0)
+  quiet.length = 0 // the browser reports the failed download itself
+})

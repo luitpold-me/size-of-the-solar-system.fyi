@@ -1,0 +1,59 @@
+# Dependabot version updates.
+#
+# GitHub reads this file from the default branch only, so it does nothing until it is on `main`.
+#
+# `npm run check` runs on every pull request (.github/workflows/checks.yml). For three.js it proves little: a change in
+# how something is drawn passes all of it. Look at the page before merging one of those.
+
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Ho_Chi_Minh
+    # A release that gets pulled or fixed within days never becomes a pull request. Security updates do not wait.
+    cooldown:
+      default-days: 7
+    groups:
+      # three.js breaks things in minor versions, and its types must match it. Both move together, apart from the rest.
+      three:
+        patterns:
+          - three
+          - "@types/three"
+      tooling:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # The types follow the Node version in .nvmrc, which is raised by hand.
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Ho_Chi_Minh
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns:
+          - "*"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore
+      include: scope
