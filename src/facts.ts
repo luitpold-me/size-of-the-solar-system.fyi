@@ -134,7 +134,7 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   neptune: [{ text: 'Its clouds and its thin, dark rings are not shown.', source: ['wikipedia'] }],
   moon: [{ text: 'The color is that of its near side, measured from Earth.', source: ['rolo', 'apollo'] }],
   charon: [{ text: 'Its color rests on two filters.', source: ['mboss'] }],
-  pluto: [{ text: 'Pluto and Charon both circle a point outside Pluto. The dashed line is the path of that point.', source: ['horizons'] }],
+  pluto: [{ text: 'Pluto and Charon both circle a point outside Pluto. The line is the path of that point.', source: ['horizons'] }],
   apophis: [{ text: 'On April 13, 2029, it passes about 31,600 km above the ground, closer than some satellites. Radar shows a long shape, about 450 by 170 m. It is shown as a ball.', source: ['wikipedia'] }],
   hyperion: [{ text: 'It tumbles so chaotically that nobody can say which side it shows on a given day.', source: ['pck'] }],
   pioneer10: [{ text: 'Its last signal arrived on January 23, 2003. Since then its path is calculated.', source: ['pioneer10'] }],

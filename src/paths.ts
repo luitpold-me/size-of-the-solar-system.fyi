@@ -13,8 +13,6 @@ export interface Path {
   /** Days shown behind the body and ahead of it. */
   back: number
   ahead: number
-  /** Orbits are dashed: about how many days pass per km. The path of a probe is one solid line. */
-  dashPerKm: number | null
 }
 
 /** Moments at fixed times whose places are remembered, so that running time needs only a few new ones. */
@@ -131,7 +129,6 @@ class Orbit extends Line {
   /** Number of steps per orbit, and the length of one in days. Moments are whole steps from J2000. */
   private readonly size: number
   private readonly step: number
-  private readonly perKm: number
   private readonly places: Float64Array
   private readonly kept: Float64Array
 
@@ -145,7 +142,6 @@ class Orbit extends Line {
     const e = (far - close) / (far + close)
     this.size = Math.min(1200, Math.ceil((240 * (1 + e) ** 2) / (1 - e * e) ** 1.5))
     this.step = (2 * this.half) / this.size
-    this.perKm = this.half / ((Math.PI * (far + close)) / 2)
     this.places = new Float64Array((this.size + 2) * 3)
     this.kept = new Float64Array(this.size + 2).fill(NaN)
   }
@@ -173,7 +169,7 @@ class Orbit extends Line {
       places,
     }
     this.fetch(fixed)
-    return { ...this.join(t, fixed, center, focus, height, half, half), dashPerKm: this.perKm }
+    return this.join(t, fixed, center, focus, height, half, half)
   }
 
   /** For moons described by waves, many missing places are cheaper to get all at once. */
@@ -236,7 +232,7 @@ class Flight extends Line {
     const [start, end] = [times[0], times.at(-1)!]
     const now = Math.max(start, Math.min(end, t))
     const fixed: Fixed = { from: 0, to: times.length, time: (i) => times[i], slot: (i) => i, places }
-    return { ...this.join(now, fixed, center, focus, height, now - start, end - now), dashPerKm: null }
+    return this.join(now, fixed, center, focus, height, now - start, end - now)
   }
 }
 

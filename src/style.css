@@ -71,7 +71,7 @@ input { -webkit-user-select: text; user-select: text; }
 /* ---- names and lines ---- */
 #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 .leaders { position: absolute; inset: 0; width: 100%; height: 100%; }
-.leaders .line { fill: none; stroke: var(--c); stroke-width: 1; opacity: 0.45; }
+.leaders .line { fill: none; stroke: var(--c); stroke-width: 1; opacity: 0.35; }
 .leaders .line.on { opacity: 0.95; }
 .leaders .dot { fill: var(--c); r: 1.4px; }
 .leaders .ring { fill: none; stroke: var(--c); stroke-width: 1; }
@@ -82,7 +82,7 @@ input { -webkit-user-select: text; user-select: text; }
   background: linear-gradient(var(--ink) 0 0) 50% 0 / 1px 6px, linear-gradient(var(--ink) 0 0) 50% 100% / 1px 6px, linear-gradient(var(--ink) 0 0) 0 50% / 6px 1px, linear-gradient(var(--ink) 0 0) 100% 50% / 6px 1px; background-repeat: no-repeat; }
 #pivot.on { opacity: 0.9; }
 .label {
-  position: absolute; left: 0; top: 0; height: 30px; margin-top: -15px; padding: 0 6px; color: var(--ink); font-size: 14px; line-height: 30px;
+  position: absolute; left: 0; top: 0; height: 30px; margin-top: -15px; padding: 0 6px; color: #b3bdd6; font-size: 14px; line-height: 30px;
   white-space: nowrap; pointer-events: auto; touch-action: none; will-change: transform;
 }
 .label { background: linear-gradient(var(--shade), var(--shade)) center / 100% 22px no-repeat; }

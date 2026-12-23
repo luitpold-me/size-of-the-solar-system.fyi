@@ -59,6 +59,8 @@ const through = (line: [Point, Point], o: Box) =>
 /** Points, lines and names. They lead to true-scale objects, they are never the objects themselves. */
 export class Labels {
   hovered: BodyId | null = null
+  /** Off, only the object that is pointed at has a name. */
+  names = true
   /** Until when a body shows that light has just met it. */
   private lit = new Map<BodyId, number>()
   private items = new Map<BodyId, Item>()
@@ -146,8 +148,8 @@ export class Labels {
           !lines.some((o) => cross(reach, o) || through(o, box)) && !names.some((o) => through(reach, o))
         return { spot, x, y, box, reach, free }
       }
-      let best: ReturnType<typeof place> | null = place(item.spot)
-      if (!best.free) best = SPOTS.map((_, i) => place(i)).find((s) => s.free) ?? null
+      let best: ReturnType<typeof place> | null = this.names || isActive ? place(item.spot) : null
+      if (best && !best.free) best = SPOTS.map((_, i) => place(i)).find((s) => s.free) ?? null
 
       dot.style.display = p.radius <= SEEN ? '' : 'none'
       const outlined = isActive || (p.id === selected && p.radius <= SEEN)

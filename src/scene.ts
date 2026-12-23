@@ -435,33 +435,20 @@ const LINE_VERTEX = /* glsl */ `
 in vec3 position;
 in vec4 a;
 in vec4 b;
-in float da;
-in float db;
 uniform vec2 uPixels;
 uniform float uWidth;
 out vec2 vSide;       // distance from the middle in pixels, times w so that it stays linear on screen
 out float vNear;
 out float vZ;
-out float vTime;
-flat out float vRate; // time per pixel along the line, before the division by depth
 void main() {
   vec3 p = a.xyz;
   vec3 q = b.xyz;
-  vec2 time = vec2(da, db);
   float wp = 1.0 + p.z * uK;
   float wq = 1.0 + q.z * uK;
   const float NEAR = 1.0e-4;
   if (wp < NEAR && wq < NEAR) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  if (wp < NEAR) {
-    float s = (NEAR - wp) / (wq - wp);
-    p = mix(p, q, s);
-    time.x = mix(time.x, time.y, s);
-  }
-  if (wq < NEAR) {
-    float s = (NEAR - wq) / (wp - wq);
-    q = mix(q, p, s);
-    time.y = mix(time.y, time.x, s);
-  }
+  if (wp < NEAR) p = mix(p, q, (NEAR - wp) / (wq - wp));
+  if (wq < NEAR) q = mix(q, p, (NEAR - wq) / (wp - wq));
   vec4 cp = toClip(p);
   vec4 cq = toClip(q);
   vec2 along = (cq.xy / cq.w - cp.xy / cp.w) * uPixels;
@@ -473,8 +460,6 @@ void main() {
   vSide = vec2(side, 1.0) * c.w;
   vNear = position.x < 0.5 ? a.w : b.w;
   vZ = position.x < 0.5 ? p.z : q.z;
-  vTime = position.x < 0.5 ? time.x : time.y;
-  vRate = abs(time.y - time.x) / max(0.5 * len * cp.w * cq.w, 1.0e-20);
   gl_Position = c;
 }`
 
@@ -482,48 +467,30 @@ const LINE_FRAGMENT = /* glsl */ `
 in vec2 vSide;
 in float vNear;       // 1 just behind the body, 0 half an orbit away
 in float vZ;
-in float vTime;
-flat in float vRate;
 uniform vec3 uColor;
 uniform float uStrength;
+uniform float uFull;  // 1 shows the whole path in gray under the color, 0 only the color
 uniform float uWidth;
-uniform vec2 uDash;   // shortest distance between two gaps, and width of a gap, in pixels
-float gap(float d, float width) {
-  return 1.0 - clamp(0.5 * width + 0.5 - d, 0.0, 1.0) * min(width, 1.0);
-}
 void main() {
   float cover = clamp(0.5 * uWidth + 0.5 - abs(vSide.x / vSide.y), 0.0, 1.0);
-  if (uDash.x > 0.0) {
-    // Gaps sit at fixed moments of the orbit, so they stay in place while the planet moves on.
-    // Their spacing is a power of two. When zooming in stretches a dash to double its length,
-    // a new gap has opened in its middle.
-    float rate = max(vRate / (gl_FragCoord.w * gl_FragCoord.w), 1.0e-9);
-    float period = exp2(max(ceil(log2(rate * uDash.x)), -4.0));
-    float length = period / rate;
-    float x = vTime / period;
-    cover *= gap(abs(x - floor(x + 0.5)) * length, uDash.y);
-    cover *= gap(abs(fract(x) - 0.5) * length, uDash.y * clamp(length / uDash.x - 1.0, 0.0, 1.0));
-  }
   const vec3 FAR = vec3(0.50, 0.53, 0.64);
-  outColor = vec4(mix(FAR, uColor, vNear), mix(0.42, 1.0, vNear) * uStrength * cover);
+  outColor = vec4(mix(mix(uColor, FAR, uFull), uColor, vNear), mix(0.42 * uFull, 1.0, vNear) * uStrength * cover);
   gl_FragDepth = depthOf(vZ);
 }`
 
 const pixels = { value: new THREE.Vector2() }
 const lineWidth = { value: 1.3 }
-const DASH = [56, 7] // px
-const dash = { value: new THREE.Vector2(...DASH) }
-const solid = { value: new THREE.Vector2() }
 
 /** A path drawn with constant width in pixels. Points are transformed in 64-bit on the CPU. */
 export class PathLine {
   readonly mesh: THREE.Mesh
   private readonly strength = { value: 1 }
+  private readonly full = { value: 0 }
   private data = new Float32Array(0)
   private buffer!: THREE.InstancedInterleavedBuffer
   private readonly geometry = new THREE.InstancedBufferGeometry()
 
-  constructor(color: string, dashed: boolean) {
+  constructor(color: string) {
     this.geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3))
     this.geometry.setIndex([0, 1, 2, 0, 2, 3])
     this.mesh = new THREE.Mesh(
@@ -531,9 +498,9 @@ export class PathLine {
       material(LINE_VERTEX, LINE_FRAGMENT, {
         uColor: { value: new THREE.Color().setStyle(color, THREE.LinearSRGBColorSpace) },
         uStrength: this.strength,
+        uFull: this.full,
         uWidth: lineWidth,
         uPixels: pixels,
-        uDash: dashed ? dash : solid,
       }, { transparent: true, depthWrite: false }),
     )
     this.mesh.frustumCulled = false
@@ -541,24 +508,25 @@ export class PathLine {
 
   private grow(points: number) {
     this.geometry.dispose()
-    this.data = new Float32Array(Math.ceil(points * 1.3) * 5)
-    this.buffer = new THREE.InstancedInterleavedBuffer(this.data, 5)
+    this.data = new Float32Array(Math.ceil(points * 1.3) * 4)
+    this.buffer = new THREE.InstancedInterleavedBuffer(this.data, 4)
     this.buffer.setUsage(THREE.DynamicDrawUsage)
     this.geometry.setAttribute('a', new THREE.InterleavedBufferAttribute(this.buffer, 4, 0))
-    this.geometry.setAttribute('da', new THREE.InterleavedBufferAttribute(this.buffer, 1, 4))
-    this.geometry.setAttribute('b', new THREE.InterleavedBufferAttribute(this.buffer, 4, 5))
-    this.geometry.setAttribute('db', new THREE.InterleavedBufferAttribute(this.buffer, 1, 9))
+    this.geometry.setAttribute('b', new THREE.InterleavedBufferAttribute(this.buffer, 4, 4))
   }
 
-  /** The color fades into gray from just behind the body to half an orbit back. An `even` line is the same all around. */
-  set(path: Path, t: number, strength: number, even: boolean, f: Frame) {
+  /**
+   * The color fades out from just behind the body to half an orbit back. `full` adds the rest of the path in gray,
+   * from 0 to 1. An `even` line is the same all around.
+   */
+  set(path: Path, strength: number, full: number, even: boolean, f: Frame) {
     this.strength.value = strength
-    const { count, points, days, center, back, dashPerKm } = path
-    if (count * 5 > this.data.length) this.grow(count)
-    // 32-bit numbers cannot hold a date to the second. So time counts in dashes of about the
-    // length seen at the focus, from a recent moment that is a gap at every spacing in use.
-    const unit = dashPerKm ? 2 ** Math.ceil(Math.log2(((DASH[0] * f.height) / innerHeight) * dashPerKm)) : 1
-    const since = dashPerKm ? t % (unit * 2 ** 18) : 0
+    this.full.value = full
+    const { points, days, center, back } = path
+    let { count } = path
+    // What lies ahead would be drawn without being seen.
+    if (!full && !even) while (count > 1 && days[count - 1] > 0) count--
+    if (count * 4 > this.data.length) this.grow(count)
     const { right, up, forward } = f.basis
     const [x0, y0, z0] = [center[0] - f.focus[0], center[1] - f.focus[1], center[2] - f.focus[2]]
     const { data } = this
@@ -567,12 +535,11 @@ export class PathLine {
       const y = points[i * 3 + 1] + y0
       const z = points[i * 3 + 2] + z0
       const d = days[i]
-      const o = i * 5
+      const o = i * 4
       data[o] = x * right[0] + y * right[1] + z * right[2]
       data[o + 1] = x * up[0] + y * up[1] + z * up[2]
       data[o + 2] = x * forward[0] + y * forward[1] + z * forward[2]
       data[o + 3] = even ? 0.3 : d <= 0 ? (1 + d / (back || 1)) ** 2 : 0
-      data[o + 4] = dashPerKm ? (since + d) / unit : 0
     }
     this.geometry.instanceCount = Math.max(0, count - 1)
     this.buffer.needsUpdate = true
@@ -673,7 +640,6 @@ export class SolarScene {
     this.renderer.setSize(width, height, false)
     pixels.value.set(width * ratio, height * ratio)
     lineWidth.value = 1.3 * ratio
-    dash.value.set(DASH[0] * ratio, DASH[1] * ratio)
     this.star.uWidth0.value = ratio
   }
 

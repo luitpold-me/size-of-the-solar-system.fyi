@@ -59,5 +59,5 @@ export function circle(center: Vec3, radius: number, focus: Vec3, height: number
     points[at + 1] = radius * Math.sin(angle)
     points[at + 2] = 0
   }
-  return { count: 2 * HALF + 1, points, days, center, back: 0, ahead: 0, dashPerKm: null }
+  return { count: 2 * HALF + 1, points, days, center, back: 0, ahead: 0 }
 }

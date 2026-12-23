@@ -71,32 +71,52 @@ test('dates without data are refused', async ({ page }) => {
   await expect(page.locator('#clock span')).toHaveText('Paused')
 })
 
-test('dashes stay where they are while time runs', async ({ page }) => {
+test('a line shows where a planet has been, and its whole orbit while it is pointed at', async ({ page }) => {
   await start(page)
-  const clip = { x: 150, y: 120, width: 160, height: 260 }
   await page.keyboard.press('Space')
-  const before = await page.screenshot({ clip })
-  const from = await page.evaluate(() => window.app.t)
-  // Far enough that dashes tied to the planet would have moved by several of their lengths.
-  await page.evaluate(() => window.app.setTime(window.app.t + 400))
+  await frames(page)
+  /** How bright the orbit of Neptune is so many years from now, seen from above. */
+  const light = async (years: number) => {
+    const { x, y } = await page.evaluate((days) => {
+      const { app } = window
+      const [px, [a, b]] = [innerHeight / app.camera.height, app.system.position('neptune', app.t + days)]
+      return { x: innerWidth / 2 + a * px, y: innerHeight / 2 - b * px }
+    }, years * 365.25)
+    const shot = (await page.screenshot({ clip: { x: Math.round(x) - 4, y: Math.round(y) - 4, width: 8, height: 8 } })).toString('base64')
+    return page.evaluate(async (data) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob())
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+      context.drawImage(image, 0, 0)
+      return Math.max(...context.getImageData(0, 0, image.width, image.height).data.filter((_, i) => i % 4 === 2))
+    }, shot)
+  }
+  expect(await light(-12)).toBeGreaterThan(60)
+  expect(await light(-12)).toBeGreaterThan(await light(-40))
+  expect(await light(12)).toBeLessThan(12)
+  const { x, y } = await place(page, 'neptune')
+  await page.mouse.move(x, y)
   await frames(page, 20)
-  expect(await page.evaluate(() => window.app.t) - from).toBeGreaterThan(300)
-  const after = await page.screenshot({ clip })
-  const { lit, same } = await page.evaluate(async (shots) => {
-    const [a, b] = await Promise.all(shots.map(async (base64) => {
-      const image = new Image()
-      image.src = `data:image/png;base64,${base64}`
-      await image.decode()
-      const g = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d')!
-      g.drawImage(image, 0, 0)
-      return g.getImageData(0, 0, image.width, image.height).data
-    }))
-    let [lit, same] = [0, 0]
-    for (let i = 1; i < a.length; i += 4) if (a[i] > 30) { lit++; if (b[i] > 15) same++ }
-    return { lit, same }
-  }, [before.toString('base64'), after.toString('base64')])
-  expect(lit).toBeGreaterThan(50)
-  expect(same / lit).toBeGreaterThan(0.95)
+  expect(await light(12)).toBeGreaterThan(40)
+  await page.mouse.move(600, 60)
+  await frames(page, 20)
+  expect(await light(12)).toBeLessThan(12)
+})
+
+test('names can be switched off, and come back for what is pointed at', async ({ page }) => {
+  await start(page)
+  const named = () => page.locator('.label').evaluateAll((all) => all.filter((el) => getComputedStyle(el).visibility === 'visible').map((el) => el.textContent))
+  expect((await named()).length).toBeGreaterThan(4)
+  await page.click('#menu-button')
+  await page.getByRole('switch', { name: 'Names' }).click()
+  await page.keyboard.press('Escape')
+  await frames(page)
+  expect(await named()).toEqual([])
+  const { x, y } = await place(page, 'neptune')
+  await page.mouse.move(x, y)
+  await frames(page)
+  expect(await named()).toEqual(['Neptune'])
+  await page.mouse.click(x, y)
+  await expect(title(page)).toHaveText('Neptune')
 })
 
 test('names never overlap, and no line runs through another name', async ({ page }) => {

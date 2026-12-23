@@ -53,11 +53,11 @@ async function start() {
   const camera = new Camera(calm)
   const sound = new Sound()
   /** Orbits and flights, made when first seen. */
-  const lines = new Map<BodyId, { path: Line; drawn: PathLine }>()
+  const lines = new Map<BodyId, { path: Line; drawn: PathLine; full: number }>()
   function lineOf(id: BodyId) {
     let line = lines.get(id)
     if (!line) {
-      line = { path: pathOf(id, system), drawn: new PathLine(ACCENTS[id], !isProbe(id)) }
+      line = { path: pathOf(id, system), drawn: new PathLine(ACCENTS[id]), full: 0 }
       scene.add(line.drawn)
       lines.set(id, line)
     }
@@ -359,7 +359,7 @@ async function start() {
 
   // ---- a flash of light in all directions ---------------------------------------------------
   const FLASH_KM = 6e6 // light needs ten seconds from the middle of such a view to its edge
-  const front = new PathLine(ACCENTS.sun, false)
+  const front = new PathLine(ACCENTS.sun)
   front.mesh.visible = false
   scene.add(front)
   /** How many objects the flash has met so far. */
@@ -1048,6 +1048,7 @@ async function start() {
       })
     }
     places = seen.map((p) => ({ ...p, visible: p.visible && !hidden(p.id) }))
+    labels.names = settings.names
     labels.update(places, selected(), screen, blocked, dt)
 
     // While turning, a small cross marks the point that stays in place, unless it is a body in plain sight.
@@ -1058,7 +1059,8 @@ async function start() {
     pivot.classList.toggle('on', marked)
     if (marked) pivot.style.transform = `translate(${(center.x + (hx * pxPerKm) / hw).toFixed(1)}px, ${(center.y - (hy * pxPerKm) / hw).toFixed(1)}px)`
 
-    // paths: colored behind the body, a faint gray ahead
+    // paths: colored behind the body, and all of it for what is chosen
+    const fade = calm() ? 1 : 1 - Math.exp(-dt * 10)
     BODIES.forEach(({ id, kind, parent }, i) => {
       if (id === 'sun') return
       const chosen = id === selected() || id === target || id === labels.hovered
@@ -1067,23 +1069,30 @@ async function start() {
       const shown = settings.orbits && (isProbe(id) || (orbitPx({ id, parent }) > 24 && (chosen || kind !== 'Asteroid') && near()))
       if (!shown) {
         const line = lines.get(id)
-        if (line) line.drawn.mesh.visible = false
+        if (line) {
+          line.drawn.mesh.visible = false
+          line.full = 0
+        }
         return
       }
-      const { path, drawn } = lineOf(id)
+      const line = lineOf(id)
+      const { path, drawn } = line
+      line.full += (Number(chosen) - line.full) * fade
+      if (Math.abs(chosen ? 1 - line.full : line.full) < 0.01) line.full = Number(chosen)
       drawn.mesh.visible = true
-      const strength = chosen ? 1 : kind === 'Dwarf planet' ? 0.35 : 0.65
+      const rest = kind === 'Dwarf planet' ? 0.45 : 0.8
+      const strength = rest + (1 - rest) * line.full
       const center = system.anchor(id, t)
       if (parent && blurred(id)) {
         // Too fast to follow: an even ring, renewed five times a second, each at another moment.
         const step = Math.abs(rate()) / DAY / 5
         const when = Math.max(RANGE.start, Math.min(RANGE.end, (Math.round(t / step + i / 5) - i / 5) * step))
-        drawn.set(path.at(when, center, focus, camera.height), when, strength, true, f)
-      } else drawn.set(path.at(t, center, focus, camera.height), t, strength, false, f)
+        drawn.set(path.at(when, center, focus, camera.height), strength, line.full, true, f)
+      } else drawn.set(path.at(t, center, focus, camera.height), strength, line.full, false, f)
     })
 
     front.mesh.visible = flash !== null
-    if (flash) front.set(circle(flash.center, radiusAt(flash, t), focus, camera.height), t, 1, false, f)
+    if (flash) front.set(circle(flash.center, radiusAt(flash, t), focus, camera.height), 1, 0, false, f)
 
     scene.render(f, camera.mode === 'free' ? 1 : 0.4)
 
