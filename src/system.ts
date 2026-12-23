@@ -149,13 +149,14 @@ export class SolarSystem {
   /**
    * Straight path of light leaving the Sun's surface at `t0` and meeting `target` where it
    * will be on arrival, `targetRadius` km from its center. Returns the unit direction and
-   * the travel time in seconds.
+   * the travel time in seconds, or null when JPL's data for the target ends before that.
    */
   aimLight(target: BodyId, t0: number, targetRadius = 0) {
     const r0 = radiusOf('sun')
     let seconds = 0
     let p: Vec3 = [0, 0, 0]
     for (let i = 0; i < 20; i++) {
+      if (!this.exists(target, t0 + seconds / 86400)) return null
       p = this.position(target, t0 + seconds / 86400)
       const next = (length(p) - r0 - targetRadius) / C_KM_S
       if (Math.abs(next - seconds) < 1e-6) break

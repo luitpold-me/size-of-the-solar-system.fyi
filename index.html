@@ -6,6 +6,15 @@
     <meta name="theme-color" content="#000000" />
     <meta name="description" content="The solar system at true scale. Nothing enlarged, nothing made up." />
     <title>Size of the Solar System</title>
+    <script>
+      // What the app cannot report itself: that its script never arrived, or that this browser cannot read it.
+      addEventListener('error', function () {
+        var loading = document.getElementById('loading')
+        if (!loading) return
+        loading.querySelectorAll('svg, [aria-hidden]').forEach(function (el) { el.remove() })
+        loading.querySelector('[role=status]').textContent = 'The page could not start. Please reload it, or try a current browser.'
+      }, true)
+    </script>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 2h28v20l-8 8H2z'/><circle cx='16' cy='16' r='10' fill='none' stroke='%235eeaf2' stroke-width='1.5'/><circle cx='16' cy='16' r='2.5' fill='%23ffe83d'/></svg>" />
     <style>
       /* Here and not in the stylesheet, because it has to work before anything else has arrived. */

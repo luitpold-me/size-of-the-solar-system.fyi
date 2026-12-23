@@ -152,7 +152,7 @@ export function facts(id: BodyId, t: number, system: SolarSystem): Fact[] {
     add('From the Sun', `${formatKm(d)} (${formatAu(d)})`, 'horizons', 'au')
   }
   // The same way as on the light ride: from surface to surface.
-  if (id === 'earth') add('Sunlight takes', formatDuration(system.aimLight(id, t, radiusOf(id)).seconds), 'horizons', 'light')
+  if (id === 'earth') add('Sunlight takes', formatDuration(system.aimLight(id, t, radiusOf(id))!.seconds), 'horizons', 'light')
   else {
     const d = system.distance(id, 'earth', t)
     if (parent !== 'earth') add('From Earth', `${formatKm(d)}${d > 1e7 ? ` (${formatAu(d)})` : ''}`, 'horizons', 'au')

@@ -188,3 +188,99 @@ test('a failed download says so', async ({ page, quiet }) => {
   await expect(page.locator('#loading')).toHaveCount(0)
   quiet.length = 0 // the browser reports the failed download itself
 })
+
+test('a missing script says so', async ({ page, quiet }) => {
+  await page.route('**/src/main.ts*', (route) => route.abort())
+  await page.goto('/')
+  await expect(page.locator('#loading')).toContainText('could not start')
+  quiet.length = 0
+})
+
+test('time near the end of a probe: no light, no error, and its card closes', async ({ page }) => {
+  await start(page)
+  const end = await page.evaluate(() => window.app.system.curve('pioneer10').meta.end)
+  await page.evaluate((t) => window.app.setTime(t), end - 0.5)
+  await page.evaluate(() => window.app.select('pioneer10'))
+  await expect(page.locator('#panel .go')).toContainText('No data')
+  await page.click('#panel .go')
+  await expect(page.locator('#status')).toContainText('ends before this light would arrive')
+  // The camera goes with the Sun again, the card stays with the probe until its data ends.
+  await page.evaluate(() => { window.app.camera.jump(5e10) })
+  await frames(page)
+  const sun = await place(page, 'sun')
+  await page.mouse.move(sun.x, sun.y)
+  await page.mouse.wheel(0, -10)
+  await frames(page)
+  await expect(title(page)).toHaveText('Pioneer 10')
+  await page.evaluate((t) => window.app.setTime(t), end + 1)
+  await expect(page.locator('#panel')).toBeHidden()
+  await expect(page.locator('#status')).toContainText('ends here')
+})
+
+test('the time for a ride follows the clock', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => window.app.select('voyager1'))
+  const time = page.locator('#panel .go span')
+  const before = await time.textContent()
+  await page.evaluate(() => window.app.setTime(window.app.t + 3 * 365.25))
+  await expect(time).not.toHaveText(before!)
+})
+
+test('after a click on a time button, Space pauses', async ({ page }) => {
+  await start(page)
+  await page.click('#faster')
+  await page.keyboard.press('Space')
+  await expect(page.locator('#clock span')).toHaveText('Paused')
+})
+
+test('the keyboard gets into a panel and back to where it came from', async ({ page }) => {
+  await start(page)
+  await page.focus('#light')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#panel')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.locator('#panel :focus')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#light')).toBeFocused()
+})
+
+test('shortcuts can be switched off', async ({ page }) => {
+  await start(page)
+  await page.click('#menu-button')
+  await page.getByRole('switch', { name: 'Keyboard shortcuts' }).click()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('3')
+  await frames(page)
+  expect(await page.evaluate(() => window.app.camera.mode)).toBe('top')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#menu')).toHaveJSProperty('open', true)
+})
+
+test('real time stays true through a pause of the page', async ({ page }) => {
+  await start(page)
+  await frames(page)
+  const lag = () => page.evaluate(() => Date.now() / 1000 - window.app.t * 86400)
+  const before = await lag()
+  await page.evaluate(() => { const until = performance.now() + 1500; while (performance.now() < until); })
+  await frames(page)
+  expect(Math.abs((await lag()) - before)).toBeLessThan(0.1)
+})
+
+for (const [width, height] of [[667, 375], [740, 360], [844, 390]]) {
+  test(`a phone on its side, ${width} x ${height}, shows object and card beside each other`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await start(page)
+    await page.evaluate(() => window.app.select('saturn'))
+    await expect.poll(async () => (await place(page, 'saturn')).radius).toBeGreaterThan(50)
+    const { x, radius } = await place(page, 'saturn')
+    const boxes = await page.evaluate(() => ['#panel', '#search', '#time', '#views', '#console'].map((s) => {
+      const { left, right, top, bottom } = document.querySelector(s)!.getBoundingClientRect()
+      return { left, right, top, bottom }
+    }))
+    const [panel, ...rest] = boxes
+    expect(x + radius).toBeLessThan(panel.left)
+    expect(panel.bottom - panel.top).toBeGreaterThan(height * 0.8)
+    for (const b of rest) expect(b.right).toBeLessThanOrEqual(panel.left)
+    for (const b of boxes) expect(Math.min(b.left, b.top, width - b.right, height - b.bottom)).toBeGreaterThanOrEqual(0)
+  })
+}

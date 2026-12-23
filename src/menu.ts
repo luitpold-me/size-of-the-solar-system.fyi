@@ -1,7 +1,9 @@
-import { button, icon, node } from './ui.ts'
+import { button, icon, node, type IconName } from './ui.ts'
+
+const touch = () => matchMedia('(pointer: coarse)').matches
 
 /** What people can switch. Kept in this browser only. */
-const DEFAULTS = { night: true, orbits: true, reverseX: false, reverseY: false }
+const DEFAULTS = { night: true, orbits: true, reverseX: false, reverseY: false, keys: true }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 
@@ -23,6 +25,9 @@ const SWITCHES: { key: keyof Settings; name: string; text: string }[] = [
   { key: 'reverseX', name: 'Reverse left and right', text: 'For dragging in the free view and on a ride.' },
   { key: 'reverseY', name: 'Reverse up and down', text: 'For dragging in the free view and on a ride.' },
 ]
+
+/** Only for a real keyboard. Those who control the computer by voice can switch the keys off. */
+const KEY_SWITCH: (typeof SWITCHES)[number] = { key: 'keys', name: 'Keyboard shortcuts', text: 'Off, letters, digits, and signs do nothing.' }
 
 const KEYS: [string, string][] = [
   ['1 2 3', 'Top view, isometric view, free view'], ['Drag', 'Move the map, or turn the free view around what you hold'], ['Scroll', 'Zoom toward the pointer'],
@@ -93,7 +98,7 @@ export class Menu {
   }
 
   private options() {
-    return SWITCHES.map(({ key, name, text }) => {
+    return [...SWITCHES, ...(touch() ? [] : [KEY_SWITCH])].map(({ key, name, text }) => {
       const el = button('', () => {
         this.settings[key] = !this.settings[key]
         el.ariaChecked = String(this.settings[key])
@@ -110,8 +115,15 @@ export class Menu {
   }
 
   private controls() {
-    const list = matchMedia('(pointer: coarse)').matches ? GESTURES : KEYS
-    return [node('dl', '', ...list.map(([key, text]) => node('div', '', node('dt', '', key), node('dd', '', text))))]
+    const row = (key: Node | string, text: string) => node('div', '', node('dt', '', key), node('dd', '', text))
+    if (!touch()) return [node('dl', '', ...KEYS.map(([key, text]) => row(key, text)))]
+    // A finger cannot hover, so this is where the icons get their names.
+    const icons = [...document.querySelectorAll<HTMLButtonElement>('#base button[data-icon]')].map((b) => {
+      const key = node('span')
+      key.innerHTML = icon(b.dataset.icon as IconName)
+      return row(key, b.ariaLabel ?? '')
+    })
+    return [node('dl', '', ...GESTURES.map(([key, text]) => row(key, text)), ...icons)]
   }
 
   private about() {
@@ -122,7 +134,8 @@ export class Menu {
     sources.insertAdjacentHTML('afterbegin', icon('sources'))
     return [
       node('p', '', 'The solar system at true scale, from 1950 to 2100. Nothing is enlarged and nothing is made up: every value, image, and motion has a linked source.'),
-      node('p', '', 'What cannot be shown as it is, like the glow of the corona or a night side, is described on the card of the object.'),
+      node('p', '', 'Dots, names, and lines are only guides. Orbits are dashed, flight paths solid, and both are brighter where the object has just been. If a moon circles too fast to follow, an even ring stays.'),
+      node('p', '', 'Some things cannot be shown as they are, like the glow around the Sun or a night side. Pick an object to read what was changed.'),
       node('p', '', 'A personal, non-commercial project.'),
       sources,
     ]

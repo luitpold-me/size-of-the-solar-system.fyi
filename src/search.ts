@@ -25,6 +25,8 @@ export class Search {
   private readonly input = node('input')
   private readonly kind = node('span', 'kind')
   private readonly list = node('ul')
+  /** Tells screen readers how many were found. */
+  private readonly count = node('p', 'unseen')
   private readonly root: HTMLElement
   private readonly bodies: readonly Body[]
   private readonly choose: (id: BodyId) => void
@@ -47,7 +49,8 @@ export class Search {
     Object.assign(input, { type: 'text', placeholder: 'Find an object', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go', role: 'combobox', ariaLabel: 'Find an object', ariaExpanded: 'false', ariaAutoComplete: 'list' })
     input.setAttribute('aria-controls', list.id)
     root.insertAdjacentHTML('afterbegin', icon('find'))
-    root.append(input, this.kind, list)
+    this.count.role = 'status'
+    root.append(input, this.kind, list, this.count)
 
     root.addEventListener('pointerdown', (e) => {
       // A press on the icon or the list must not take the focus from the field.
@@ -64,6 +67,7 @@ export class Search {
     input.addEventListener('blur', () => {
       this.root.classList.remove('on')
       list.hidden = true
+      this.count.textContent = ''
       input.ariaExpanded = 'false'
       this.write()
     })
@@ -106,7 +110,9 @@ export class Search {
       el.addEventListener('click', () => this.choose(b.id))
       return el
     }))
-    if (!this.found.length) this.list.append(node('li', 'none', 'Nothing with this name here yet.'))
+    const nothing = 'Nothing with this name here yet.'
+    if (!this.found.length) this.list.append(node('li', 'none', nothing))
+    this.count.textContent = this.found.length ? `${this.found.length} found` : nothing
     this.list.hidden = false
     this.input.ariaExpanded = 'true'
     this.mark(0)

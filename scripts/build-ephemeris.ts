@@ -1,10 +1,11 @@
 /**
- * Builds public/data/ephemeris.bin from JPL Horizons data. The first run downloads about 75 MB,
+ * Builds src/data/ephemeris.bin from JPL Horizons data. The first run downloads about 75 MB,
  * one request at a time; later runs use .cache. Fitting runs on several processor cores.
  */
 import { execFile } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import { availableParallelism } from 'node:os'
+import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import type { EphemerisManifest, TrackMeta, WavesMeta } from '../src/ephemeris.ts'
 import { CACHE } from './horizons.ts'
@@ -19,7 +20,7 @@ const waiting = [...MOONS, ...TRACKS].map((x) => x.id)
 const run = promisify(execFile)
 await Promise.all(Array.from({ length: Math.max(1, availableParallelism() >> 1) }, async () => {
   for (let id = waiting.shift(); id; id = waiting.shift()) {
-    process.stdout.write((await run(process.execPath, [new URL('fit.ts', import.meta.url).pathname, id])).stdout)
+    process.stdout.write((await run(process.execPath, [fileURLToPath(new URL('fit.ts', import.meta.url)), id])).stdout)
   }
 }))
 
@@ -43,6 +44,6 @@ const manifest: EphemerisManifest = {
   frame: 'ICRF, ecliptic J2000 axes, geometric, TDB',
   curves,
 }
-await writeFile('public/data/ephemeris.bin', Buffer.concat(parts))
+await writeFile('src/data/ephemeris.bin', Buffer.concat(parts))
 await writeFile('src/data/ephemeris.json', JSON.stringify(manifest) + '\n')
 console.log(`${ids.length} curves, ${(at / 1024).toFixed(0)} KB`)

@@ -46,6 +46,8 @@ export function listen(canvas: HTMLCanvasElement, on: InputHandlers) {
   })
 
   addEventListener('pointermove', (e) => {
+    // A menu of the system can swallow the release of a button.
+    if (e.pointerType === 'mouse' && !e.buttons) pointers.delete(e.pointerId)
     const last = pointers.get(e.pointerId)
     if (!last) {
       if (e.pointerType === 'mouse' && e.target === canvas) on.hover(e.clientX, e.clientY)
@@ -80,7 +82,7 @@ export function listen(canvas: HTMLCanvasElement, on: InputHandlers) {
   addEventListener('pointerup', end)
   addEventListener('pointercancel', end)
   canvas.addEventListener('pointerleave', () => on.hover(null, 0))
-  canvas.addEventListener('contextmenu', (e) => e.preventDefault())
+  addEventListener('contextmenu', (e) => { if (e.target === canvas || (e.target as Element).closest('.label')) e.preventDefault() })
   // The middle button turns the view too, instead of starting to scroll.
   canvas.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault() })
 

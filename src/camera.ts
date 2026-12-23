@@ -223,7 +223,9 @@ export class Camera {
     const { right, up, forward } = this.basis()
     const v = scale(this.velocity, reach * dt)
     let move = add(add(scale(right, v[0]), scale(up, v[1])), scale(forward, v[2]))
-    if (toward && Math.abs(this.zoomLeft) > 1e-4) {
+    // Without anything to zoom at, forget it. Kept, it would all come with the next drag.
+    if (!toward) this.zoomLeft = 0
+    else if (Math.abs(this.zoomLeft) > 1e-4) {
       const step = this.zoomLeft * (this.calm() ? 1 : s * 1.6)
       this.zoomLeft -= step
       move = add(move, scale(toward.direction, toward.km * (1 - Math.exp(step))))

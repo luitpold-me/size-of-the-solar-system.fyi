@@ -4,7 +4,7 @@ import type { BodyId } from '../src/bodies.ts'
 import { loadCurves, type EphemerisManifest, type Vec3 } from '../src/ephemeris.ts'
 import { SolarSystem } from '../src/system.ts'
 
-const buf = readFileSync('public/data/ephemeris.bin')
+const buf = readFileSync('src/data/ephemeris.bin')
 const file = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer
 export const curves = loadCurves(manifest as unknown as EphemerisManifest, file)
 export const system = new SolarSystem(curves)

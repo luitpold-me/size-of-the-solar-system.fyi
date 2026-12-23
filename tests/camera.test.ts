@@ -82,3 +82,12 @@ test('entering and leaving the free view ends in the right projection', () => {
   for (let i = 0; i < 120; i++) c.update(1 / 60)
   expect(c.k).toBe(0)
 })
+
+test('zooming at nothing is forgotten and does not come with the next zoom', () => {
+  const c = flying()
+  const eye = c.eye
+  c.dolly(-3)
+  c.fly([0, 0, 0], 1000, 1 / 60)
+  for (let i = 0; i < 60; i++) c.fly([0, 0, 0], 1000, 1 / 60, { direction: [1, 0, 0], km: 1000 })
+  expect(length(sub(c.eye, eye))).toBe(0)
+})

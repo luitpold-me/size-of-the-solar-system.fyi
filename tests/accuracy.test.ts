@@ -137,7 +137,7 @@ describe('rotation matches JPL Horizons', () => {
 test('bright stars are where the sky has them', () => {
   // Right ascension and declination in degrees, J2000, from https://en.wikipedia.org/wiki/List_of_brightest_stars.
   const sky: Record<string, [number, number, number]> = { Sirius: [101.287, -16.716, -1.46], Vega: [279.234, 38.784, 0.03], Betelgeuse: [88.793, 7.407, 0.5], Spica: [201.298, -11.161, 0.97] }
-  const stars = new Float32Array(new Uint8Array(readFileSync('public/data/stars.bin')).buffer)
+  const stars = new Float32Array(new Uint8Array(readFileSync('src/data/stars.bin')).buffer)
   const [deg, tilt] = [Math.PI / 180, (84381.448 / 3600) * (Math.PI / 180)]
   for (const [name, [ra, dec, magnitude]] of Object.entries(sky)) {
     const [x, y, z] = [Math.cos(dec * deg) * Math.cos(ra * deg), Math.cos(dec * deg) * Math.sin(ra * deg), Math.sin(dec * deg)]
@@ -161,11 +161,17 @@ describe('time and light', () => {
 
   test('light from the Sun reaches the place Earth will be', () => {
     const t0 = fromUnix(Date.UTC(2026, 11, 23) / 1000)
-    const { direction, seconds, startKm } = system.aimLight('earth', t0)
+    const { direction, seconds, startKm } = system.aimLight('earth', t0)!
     const photon = scale(direction, startKm + seconds * C_KM_S)
     expect(length(sub(photon, system.position('earth', t0 + seconds / 86400)))).toBeLessThan(1)
     expect(seconds).toBeGreaterThan(480)
     expect(seconds).toBeLessThan(510)
+  })
+
+  test('light that would arrive after the data of a probe is not aimed', () => {
+    const { end } = system.curve('pioneer10').meta
+    expect(system.aimLight('pioneer10', end - 0.5)).toBeNull()
+    expect(system.aimLight('pioneer10', end - 2)).not.toBeNull()
   })
 
   test('Voyager 1 is one light-day from Earth in November 2026', () => {

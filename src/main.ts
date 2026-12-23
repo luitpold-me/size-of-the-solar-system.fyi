@@ -1,6 +1,8 @@
 import './style.css'
 import { BODIES, LOOKS, info, isProbe, type Body, type BodyId } from './bodies.ts'
 import manifest from './data/ephemeris.json'
+import ephemerisFile from './data/ephemeris.bin?url'
+import starsFile from './data/stars.bin?url'
 import { Camera, MAX_HEIGHT, TAN, toView, type Mode } from './camera.ts'
 import { loadCurves, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
 import { SOURCES, facts, formatAu, formatDuration, formatKm, launchOf, lightTime, noteOf } from './facts.ts'
@@ -26,19 +28,19 @@ const set = (el: HTMLElement, text: string) => { if (el.textContent !== text) el
 /** A file did not arrive. Everything else that stops the start is a matter of the browser. */
 class LoadError extends Error {}
 
-const load = async (path: string) => {
+const load = async (url: string) => {
   try {
-    const res = await fetch(import.meta.env.BASE_URL + path)
+    const res = await fetch(url)
     if (!res.ok) throw new Error(String(res.status))
     return await res.arrayBuffer()
   } catch (cause) {
-    throw new LoadError(path, { cause })
+    throw new LoadError(url, { cause })
   }
 }
 
 async function start() {
   const scene = new SolarScene(canvas)
-  const [ephemeris, stars] = await Promise.all([load('data/ephemeris.bin'), load('data/stars.bin')])
+  const [ephemeris, stars] = await Promise.all([load(ephemerisFile), load(starsFile)])
   const system = new SolarSystem(loadCurves(manifest as unknown as EphemerisManifest, ephemeris))
   scene.setStars(stars)
 
@@ -123,13 +125,14 @@ async function start() {
     return isProbe(id) ? 1000 : radiusOf(id) * 0.3
   }
 
-  function select(id: BodyId) {
+  function select(id: BodyId, focus = true) {
     if (!system.exists(id, t)) return say(`${info(id).name} has no data for this date.`)
+    const before = ride && ride.to !== id ? ride.before : null
     endRide()
     letGo()
-    open({ kind: 'body', id })
+    if (before) camera.setMode(before)
+    open({ kind: 'body', id }, focus)
     follow(id)
-    camera.minHeight = 0
     if (camera.mode === 'free' && id !== 'sun') camera.faceDay(scale(unit(system.position(id, t)), -1))
     const area = freeArea()
     camera.flyTo((viewKm(id) * innerHeight) / Math.min(area.width, area.height))
@@ -184,6 +187,17 @@ async function start() {
     /** Direction in which the point was seen. */
     ray: Vec3
   }
+  /** The first globe on a line of sight. Close to the ground it can fill the view while its center lies behind the eye. */
+  function globeOn(ray: Vec3, eye: Vec3) {
+    let first: { id: BodyId; km: number } | null = null
+    for (const { id } of BODIES) {
+      if (isProbe(id)) continue
+      const v = sub(system.position(id, t), eye)
+      const km = dot(v, ray)
+      if (km > 0 && km < (first?.km ?? Infinity) && length(sub(v, scale(ray, km))) < radiusOf(id)) first = { id, km }
+    }
+    return first?.id
+  }
   const placeOf = (g: Grip) => add(system.position(g.base, t), g.offset)
   const alive = (g: Grip | null) => (g && system.exists(g.base, t) ? g : null)
 
@@ -222,7 +236,9 @@ async function start() {
   /** Turning still to do, in radians, so that it glides. `around` nothing means in place. */
   const turning = { yaw: 0, pitch: 0, around: null as Grip | null, seen: -Infinity }
 
+  /** Before the camera goes somewhere else. Keys still held must not stop it on the way. */
   function letGo() {
+    held.clear()
     hand.turn = hand.zoom = turning.around = null
     turning.yaw = turning.pitch = 0
     turning.seen = -Infinity
@@ -290,6 +306,7 @@ async function start() {
   function startRide(to: BodyId) {
     if (!system.exists(to, t)) return say(`${info(to).name} has no data for this date.`)
     const aim = system.aimLight(to, t, radiusOf(to))
+    if (!aim) return say(`JPL’s data for ${info(to).name} ends before this light would arrive.`)
     if (t + aim.seconds / DAY >= RANGE.end) return say('This ride would end after 2100.')
     ride = { to, t0: t, ...aim, speed: 1, back: true, before: ride?.before ?? camera.mode }
     paused = false
@@ -318,7 +335,7 @@ async function start() {
   function arrive() {
     const { to, seconds } = ride!
     say(`After ${formatDuration(seconds)}, this light reaches ${info(to).name}.`)
-    select(to)
+    select(to, false)
   }
 
   // ---- the panel --------------------------------------------------------------------------
@@ -342,11 +359,19 @@ async function start() {
     if (folded[kind]) panelBox.scrollTop = 0
   }
 
-  function open(next: typeof panel) {
+  /** What had the focus before the panel took it. */
+  let opener: Element | null = null
+  /** `focus` is off when the panel opens by itself: then it must not take the keyboard away from anything. */
+  function open(next: typeof panel, focus = true) {
+    const inside = panelBox.contains(document.activeElement)
+    if (!inside) opener = document.activeElement
     panel = next
-    if (next) hint('')
+    hint('')
     renderPanel()
-    if (next) panelBox.scrollTop = 0
+    if (next) {
+      panelBox.scrollTop = 0
+      if (focus) panelBox.focus({ preventScroll: true })
+    } else if (inside && opener instanceof HTMLButtonElement) opener.focus()
     measure()
   }
 
@@ -375,8 +400,13 @@ async function start() {
 
   const goButton = (id: BodyId, text: string, className = 'go') => {
     const el = button(text, () => startRide(id), className)
-    el.append(node('span', '', formatDuration(system.aimLight(id, t, radiusOf(id)).seconds)))
-    return el
+    const time = node('span')
+    el.append(time)
+    const update = () => {
+      const aim = system.aimLight(id, t, radiusOf(id))
+      set(time, aim ? formatDuration(aim.seconds) : 'No data')
+    }
+    return { el, update }
   }
 
   function bodyPanel(id: BodyId) {
@@ -386,12 +416,16 @@ async function start() {
       const value = node('span', '', f.value)
       return { value, el: node('div', '', node('dt', '', f.label), node('dd', '', value, refs.cite(f.source))) }
     })
-    refresh = () => facts(id, t, system).forEach((f, i) => rows[i] && set(rows[i].value, f.value))
+    const go = id === 'sun' ? null : goButton(id, 'Ride the light here')
+    refresh = () => {
+      facts(id, t, system).forEach((f, i) => rows[i] && set(rows[i].value, f.value))
+      go?.update()
+    }
     const night = settings.night && b.look !== 'star' && b.look !== 'probe'
     const note = node('p', 'note', ...noteOf(id).flatMap((n) => [n.text, refs.cite(n.source), ' ']), night ? 'The night side is brightened to show the whole globe.' : '')
     return [
       node('h1', b.look, b.name), node('p', 'kind', b.kind),
-      ...(id === 'sun' ? [] : [goButton(id, 'Ride light here')]),
+      ...(go ? [go.el] : []),
       node('dl', '', ...rows.map((r) => r.el)), note, refs.list(link(b.wikipedia, `${b.name} on Wikipedia`)),
     ]
   }
@@ -409,10 +443,12 @@ async function start() {
 
   function lightPanel() {
     const refs = new References()
+    const goals = BODIES.filter((b) => (b.kind === 'Planet' || isProbe(b.id)) && system.exists(b.id, t)).map((b) => goButton(b.id, b.name, 'pick'))
+    refresh = () => goals.forEach((g) => g.update())
     return [
       node('h1', 'star', 'Ride the light'),
       node('p', 'kind', 'Leave the Sun’s surface at 299,792.458 km every second.', refs.cite(['light']), ' Where to?'),
-      ...BODIES.filter((b) => (b.kind === 'Planet' || isProbe(b.id)) && system.exists(b.id, t)).map((b) => goButton(b.id, b.name, 'pick')),
+      ...goals.map((g) => g.el),
     ]
   }
 
@@ -424,13 +460,10 @@ async function start() {
     const bar = node('progress')
     bar.max = 1
     bar.ariaLabel = 'Share of the way'
-    const look = node('div', 'choices')
-    for (const [text, back] of [['Look back', true], ['Look ahead', false]] as const) {
-      const el = button(text, () => { r.back = back; lookAlong(); renderPanel() })
-      el.ariaPressed = String(r.back === back)
-      look.append(el)
-    }
+    const looks = ([['Look back', true], ['Look ahead', false]] as const).map(([text, back]) =>
+      ({ back, el: button(text, () => { r.back = back; lookAlong(); refresh() }) }))
     refresh = () => {
+      for (const { back, el } of looks) el.ariaPressed = String(r.back === back)
       const s = (t - r.t0) * DAY
       const km = r.startKm + s * C_KM_S
       set(elapsed, s < 1 ? '0 s' : formatDuration(Math.floor(s)))
@@ -441,7 +474,7 @@ async function start() {
     return [
       node('h1', 'star', `Sunlight to ${info(r.to).name}`), node('p', 'kind', 'Time since leaving the Sun'), node('p', 'elapsed', elapsed, ' ', whole), bar,
       node('dl', '', node('div', '', node('dt', '', 'From the Sun'), distance), node('div', '', node('dt', '', `Reaches ${info(r.to).name} in`), left)),
-      look,
+      node('div', 'choices', ...looks.map((l) => l.el)),
       node('p', 'note', 'A camera moving with the light, without the distortions relativity would add.'),
     ]
   }
@@ -478,6 +511,9 @@ async function start() {
   function hint(text: string) {
     hintBox.textContent = text
     hintBox.style.opacity = '1'
+    fadeHint()
+  }
+  function fadeHint() {
     clearTimeout(hintTimer)
     hintTimer = window.setTimeout(() => (hintBox.style.opacity = '0'), 8000)
   }
@@ -537,7 +573,7 @@ async function start() {
   tip.hidden = true
   document.body.append(tip)
   const showTip = (b: HTMLButtonElement) => {
-    tip.replaceChildren(b.ariaLabel ?? '', ...(b.dataset.key ? [node('kbd', '', b.dataset.key)] : []))
+    tip.replaceChildren(b.ariaLabel ?? '', ...(b.dataset.key && settings.keys ? [node('kbd', '', b.dataset.key)] : []))
     tip.hidden = false
     hint('')
     const r = b.getBoundingClientRect()
@@ -556,11 +592,18 @@ async function start() {
   const keyOf = (e: KeyboardEvent) => ({ '=': '+', '*': '+', _: '-' })[e.key] ?? e.key.toLowerCase()
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || menu.open || e.target instanceof HTMLInputElement) return
-    const onButton = document.activeElement?.matches('button, summary')
     const key = keyOf(e)
-    const scrolls = key.startsWith('arrow') && panelBox.contains(document.activeElement)
-    if (!scrolls) held.add(key)
+    // Signs, letters and digits can be switched off: they get in the way of controlling a computer by voice.
+    if (!settings.keys && key.length === 1 && key !== ' ') return
+    const focused = document.activeElement
+    const onButton = focused?.matches('button, summary')
+    if (key.startsWith('arrow')) {
+      // Within a panel they scroll it. A panel that has just opened leaves them to the view.
+      if (focused !== panelBox && panelBox.contains(focused)) return
+      e.preventDefault()
+    }
     if (e.repeat) return
+    held.add(key)
     const actions: Record<string, () => void> = {
       '1': () => setMode('top'), '2': () => setMode('iso'), '3': () => setMode('free'),
       q: () => camera.mode === 'iso' && camera.turn(-1), e: () => camera.mode === 'iso' && camera.turn(1),
@@ -585,16 +628,23 @@ async function start() {
   })
   addEventListener('keyup', (e) => held.delete(keyOf(e)))
   addEventListener('blur', () => held.clear())
+  // Pressed with a mouse or finger, a button gives the focus back. Otherwise Space would press it again instead of pausing.
+  addEventListener('click', (e) => {
+    const focused = document.activeElement
+    if (e.detail && !menu.open && focused instanceof HTMLElement && focused.matches('button, summary')) focused.blur()
+  })
 
   let places: Placement[] = []
   /** Screen position of the focus. It moves aside when a panel is open. */
   const center = { x: innerWidth / 2, y: innerHeight / 2 }
   /** The part of the screen that no panel covers. */
   function freeArea() {
-    const wide = innerWidth > 860
-    if (!panel || (wide && panel.kind === 'light')) return { top: 0, width: innerWidth, height: innerHeight }
+    const all = { top: 0, width: innerWidth, height: innerHeight }
+    if (!panel) return all
     const box = panelBox.getBoundingClientRect()
-    return wide ? { top: 0, width: box.left, height: innerHeight } : { top: 104, width: innerWidth, height: box.top - 104 }
+    // The stylesheet decides where a panel goes: to the side, or between the view and the controls.
+    if (getComputedStyle(panelBox).position === 'fixed') return { ...all, width: box.left }
+    return innerWidth > 860 ? all : { top: 104, width: innerWidth, height: Math.max(80, box.top - 104) }
   }
   /** What labels keep clear of: the screen edge, the panel and all controls. */
   let screen: Box = { l: 0, r: 0, t: 0, b: 0 }
@@ -615,10 +665,19 @@ async function start() {
     center.x += (area.width / 2 - center.x) * s
     center.y += (area.top + area.height / 2 - center.y) * s
   }
-  const nearest = (x: number, y: number, reach: number) =>
-    places.filter((p) => labels.shows(p.id))
-      .map((p) => ({ p, d: Math.hypot(p.x - x, p.y - y) - p.radius }))
-      .filter((o) => o.d < reach).sort((a, b) => a.d - b.d)[0]?.p.id
+  /** The body at a point of the screen, or the nearest within `reach` pixels. A moon wins over the planet behind it. */
+  function nearest(x: number, y: number, reach: number) {
+    const DISK = 10 // px that a marker may be away and still count more than a disk under the pointer
+    let best = camera.perspective ? globeOn(camera.rayAt(...pointAt(x, y)), eyeInSpace()) : undefined
+    let least = best ? DISK : reach
+    for (const p of places) {
+      if (!labels.shows(p.id)) continue
+      const d = Math.hypot(p.x - x, p.y - y) - p.radius
+      const far = d > 0 ? d : Math.min(DISK, p.radius)
+      if (far < least) [best, least] = [p.id, far]
+    }
+    return best
+  }
 
   const pointAt = (x: number, y: number) => [(x - center.x) / (innerHeight / 2), (center.y - y) / (innerHeight / 2)] as const
   const LOOK = 0.8 // radians for a drag over half the screen height, in place
@@ -704,15 +763,23 @@ async function start() {
   const scaleMore = $('#scale-more')
 
   let last = performance.now()
+  let lastClock = Date.now()
   let sinceText = 1
   function tick(ms: number) {
     requestAnimationFrame(tick)
-    const dt = menu.open ? 0 : Math.min(0.1, (ms - last) / 1000)
-    last = ms
+    // The timer of the frames can stand still while a device sleeps, the clock does not.
+    const slept = (Date.now() - lastClock) / 1000
+    const passed = menu.open ? 0 : slept > 1 ? slept : Math.max(0, ms - last) / 1000
+    const dt = Math.min(0.1, passed)
+    // The first frame afterwards can still carry a time from before.
+    last = slept > 1 ? performance.now() : ms
+    lastClock = Date.now()
     if (menu.open && !redraw) return
     redraw = false
 
-    t += (dt * (ride ? (paused ? 0 : ride.speed) : rate())) / DAY
+    // Real time stays true through a pause in the background. Faster time would jump, so it waits.
+    const speed = ride ? (paused ? 0 : ride.speed) : rate()
+    t += ((Math.abs(speed) === 1 ? passed : dt) * speed) / DAY
     if (t < RANGE.start || t > RANGE.end) {
       t = Math.max(RANGE.start, Math.min(RANGE.end, t))
       if (!paused) say(t === RANGE.start ? 'The simulation starts in 1950.' : 'The simulation ends in 2100.')
@@ -723,12 +790,14 @@ async function start() {
       arrive()
     }
     // Outside a probe's data: let go of it instead of inventing a place for it.
-    if (target !== 'photon' && !system.exists(target, t)) {
-      const { start, end } = system.curve(target).meta
+    const gone = [target, selected()].find((id): id is BodyId => id !== null && id !== 'photon' && !system.exists(id, t))
+    if (gone) {
+      const { start, end } = system.curve(gone).meta
       const early = t < start
-      const gone = target
-      t = early ? start : end
-      overview()
+      if (gone === target) {
+        t = early ? start : end
+        overview()
+      } else open(null, false)
       say(early ? `Before ${launchOf(gone)}, ${info(gone).name} was still on the ground.` : `JPL’s data for ${info(gone).name} ends here.`)
     }
 
@@ -775,13 +844,24 @@ async function start() {
       // Asteroids wait until the camera is among them: seen from far out, their names would hide the planets.
       const early = b.kind === 'Asteroid' && orbitPx(b) < 250
       const marked = target === b.id || selected() === b.id || (!blurred(b.id) && !early)
-      return { id: b.id, x: center.x + (v[0] * pxPerKm) / w, y: center.y - (v[1] * pxPerKm) / w, radius, depth: v[2], visible: w > 1e-6 && marked }
+      return { id: b.id, x: center.x + (v[0] * pxPerKm) / w, y: center.y - (v[1] * pxPerKm) / w, radius, visible: w > 1e-6 && marked }
     })
-    // A marker behind a globe is hidden, like the object itself.
-    places = seen.map((p) => ({
-      ...p,
-      visible: p.visible && !seen.some((o) => o.visible && o.depth < p.depth && o.radius > 6 && Math.hypot(o.x - p.x, o.y - p.y) < o.radius),
-    }))
+    // A marker behind a globe is hidden, like the object itself. Measured on the line of sight and not on the
+    // screen, because close to the ground the center of the globe can lie beside or behind the eye.
+    const big = BODIES.filter(({ id }) => !isProbe(id) && !blurred(id) && radiusOf(id) * pxPerKm > 6 * k * length(sub(system.position(id, t), eye)))
+      .map(({ id }) => ({ id, p: system.position(id, t), r: radiusOf(id) }))
+    const hidden = (id: BodyId) => {
+      const p = system.position(id, t)
+      const away = sub(eye, p)
+      const km = length(away)
+      return big.some((o) => {
+        if (o.id === id) return false
+        const v = sub(o.p, p)
+        const along = dot(v, away) / km
+        return along > 0 && along < km && length(sub(v, scale(away, along / km))) < o.r
+      })
+    }
+    places = seen.map((p) => ({ ...p, visible: p.visible && !hidden(p.id) }))
     labels.update(places, selected(), screen, blocked, dt)
 
     // While turning, a small cross marks the point that stays in place, unless it is a body in plain sight.
@@ -836,7 +916,9 @@ async function start() {
       }
       for (const b of modeButtons) b.ariaPressed = String(!ride && b.dataset.mode === camera.mode)
       const light = $('#light')
-      light.ariaPressed = String(ride !== null || panel?.kind === 'light')
+      // During a ride the name says what the button does, so it has no state of its own.
+      light.ariaPressed = ride ? null : String(panel?.kind === 'light')
+      light.classList.toggle('on', ride !== null || panel?.kind === 'light')
       light.ariaLabel = ride ? 'Leave the ride' : 'Ride the light'
       $('#sources').ariaPressed = String(panel?.kind === 'sources')
       $('#turn').hidden = camera.mode !== 'iso'
@@ -850,7 +932,7 @@ async function start() {
         set(scaleMore, '299,792.458 km every second')
       } else if (camera.mode === 'free') {
         // In perspective one scale bar would be wrong for everything but one distance.
-        if (camera.flying) {
+        if (camera.perspective) {
           const near = nearestSurface(eyeInSpace())
           set(scaleMain, `${formatKm(near.km)} to ${info(near.id).name}`)
           set(scaleMore, `Light needs ${lightTime(near.km)}`)
@@ -870,7 +952,10 @@ async function start() {
   }
 
   camera.jump(OVERVIEW_KM / Math.min(1, innerWidth / innerHeight))
+  // The first hint waits until somebody does something.
   hint('Everything here is at true size. That is why you see nothing. Pick a name to go there.')
+  clearTimeout(hintTimer)
+  for (const type of ['pointerdown', 'keydown', 'wheel']) addEventListener(type, fadeHint, { once: true })
   requestAnimationFrame((ms) => {
     tick(ms)
     const loading = $('#loading')

@@ -20,5 +20,5 @@ for (const row of rows) {
   // 99 marks "color index not measured"; the shader draws those white.
   out.push(x, y * ce + z * se, -y * se + z * ce, mag, c[CI] === '' ? 99 : Number(c[CI]))
 }
-await writeFile('public/data/stars.bin', new Uint8Array(Float32Array.from(out).buffer))
+await writeFile('src/data/stars.bin', new Uint8Array(Float32Array.from(out).buffer))
 console.log(out.length / 5, 'stars')

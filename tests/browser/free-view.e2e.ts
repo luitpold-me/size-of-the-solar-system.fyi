@@ -1,4 +1,4 @@
-import { drag, expect, eyeFrom, frames, goTo, length, place, start, sub, test } from './app.ts'
+import { drag, expect, eyeFrom, frames, goTo, length, place, start, sub, test, title } from './app.ts'
 
 const EARTH = 6378
 
@@ -153,4 +153,72 @@ test('leaving the free view lands on the body it was with', async ({ page }) => 
   await page.keyboard.press('1')
   await expect.poll(async () => (await place(page, 'jupiter')).visible).toBe(true)
   expect(await page.evaluate(() => window.app.camera.mode)).toBe('top')
+})
+
+test('names of what is behind the ground are hidden', async ({ page }) => {
+  await start(page, 'free')
+  await goTo(page, 'earth')
+  await page.keyboard.press('Space')
+  // The eye 380 km above the ground, looking at the horizon below which the Sun stands. Earth's center is beside the eye.
+  const look = (below: number) => page.evaluate(async (below) => {
+    const { app } = window
+    const unit = (a: number[]) => a.map((x) => x / Math.hypot(...a))
+    const sun = unit(app.system.position('earth', app.t).map((x) => -x))
+    const side = unit([-sun[1], sun[0], 0])
+    const north = [sun[1] * side[2] - sun[2] * side[1], sun[2] * side[0] - sun[0] * side[2], sun[0] * side[1] - sun[1] * side[0]]
+    const angle = (below * Math.PI) / 180
+    const up = north.map((x, i) => x * Math.cos(angle) - sun[i] * Math.sin(angle))
+    const ahead = unit(sun.map((x, i) => x + up[i] * Math.sin(angle)))
+    app.camera.look(Math.atan2(-ahead[1], -ahead[0]), Math.asin(-ahead[2]))
+    app.camera.setEye(up.map((x) => x * 6378.14 * 1.06) as [number, number, number])
+    for (let i = 0; i < 12; i++) await new Promise(requestAnimationFrame)
+    return app.places.find((p) => p.id === 'sun')!.visible
+  }, below)
+  expect(await look(5)).toBe(true) // the horizon is 19 degrees down from here
+  expect(await look(25)).toBe(false)
+})
+
+test('a key held while the view goes elsewhere has no say in it, nor later', async ({ page }) => {
+  await start(page, 'free')
+  await goTo(page, 'earth')
+  await page.keyboard.down('+')
+  await frames(page, 4)
+  await page.keyboard.press('h')
+  await frames(page, 30)
+  await page.keyboard.up('+')
+  const far = length(await eyeFrom(page, 'sun'))
+  await drag(page, [600, 700], [612, 700])
+  await frames(page, 20)
+  expect(length(await eyeFrom(page, 'sun')) / far).toBeCloseTo(1, 2)
+})
+
+test.describe('with motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } })
+
+  test('a flight in the free view arrives, and the distance counts along', async ({ page }) => {
+    await start(page, 'free')
+    await goTo(page, 'earth')
+    await page.evaluate(() => window.app.select('neptune'))
+    await expect(title(page)).toHaveText('Neptune')
+    const middle = await page.locator('#panel').evaluate((el) => el.getBoundingClientRect().left / 2)
+    const distance = page.locator('#scale-main')
+    const first = await distance.textContent()
+    await expect.poll(() => distance.textContent(), { timeout: 3000 }).not.toBe(first)
+    await expect(distance).toContainText('Neptune', { timeout: 8000 })
+    await expect.poll(async () => { const { x, y } = await place(page, 'neptune'); return Math.hypot(x - middle, y - 400) }, { timeout: 8000 }).toBeLessThan(5)
+    await expect.poll(() => page.evaluate(() => window.app.camera.flying)).toBe(true)
+  })
+
+  test('a drag glides out and comes to rest', async ({ page }) => {
+    await start(page, 'free')
+    await goTo(page, 'mars')
+    const yaw = () => page.evaluate(() => window.app.camera.yaw)
+    const before = await yaw()
+    await drag(page, [300, 600], [420, 600])
+    await page.waitForTimeout(700)
+    const after = await yaw()
+    expect(Math.abs(after - before)).toBeGreaterThan(0.2)
+    await frames(page, 10)
+    expect(await yaw()).toBe(after)
+  })
 })

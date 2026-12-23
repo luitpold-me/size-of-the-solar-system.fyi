@@ -20,7 +20,7 @@ npm run test:browser    # interactions in real browsers, needs `npx playwright i
 ```
 
 `npm run data:*` rebuilds the data from its sources. Generated, never edited by hand: `src/data/*.json`,
-`public/data/*.bin`, `public/textures/*`, `tests/fixtures/*.json`.
+`src/data/*.bin`, `public/textures/*`, `tests/fixtures/*.json`.
 
 ## Data
 
