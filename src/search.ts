@@ -1,9 +1,10 @@
 import { ACCENTS } from './accents.ts'
-import type { Body, BodyId } from './bodies.ts'
-import type { Group, GroupId } from './groups.ts'
+import type { Body } from './bodies.ts'
+import type { Group } from './groups.ts'
+import type { Orbit } from './orbits.ts'
 import { icon, node } from './ui.ts'
 
-type Goal = Body | Group
+type Goal = Body | Group | Orbit
 
 /** An empty search shows only the best known. */
 const LIMIT = 7
@@ -11,7 +12,7 @@ const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g
 const squeeze = (text: string) => plain(text).replace(/[^\p{L}\p{N}]/gu, '')
 
 /** Best matches first: the whole name, start of the name, start of a word, inside the name, kind of object. */
-export function find<T extends Pick<Body, 'name' | 'kind' | 'rank'>>(query: string, bodies: readonly T[]): T[] {
+export function find<T extends Pick<Body, 'name' | 'kind' | 'rank' | 'also'>>(query: string, bodies: readonly T[]): T[] {
   const q = squeeze(query)
   const first = q ? bodies.length : LIMIT
   const score = (b: T) => {
@@ -19,7 +20,13 @@ export function find<T extends Pick<Body, 'name' | 'kind' | 'rank'>>(query: stri
     if (squeeze(b.name).startsWith(q)) return 0
     if (plain(b.name).split(/\s+/).some((w) => w.startsWith(q))) return 1
     if (squeeze(b.name).includes(q)) return 2
-    return plain(b.kind).split(/\s+/).some((w) => w.startsWith(q) || `${w}s` === q) ? 3 : Infinity
+    return [b.kind, b.also ?? ''].some((kind) => {
+      const words = plain(kind).split(/\s+/)
+      return words.some((w, i) => {
+        const rest = words.slice(i).join('')
+        return rest.startsWith(q) || [w, rest].includes(q.replace(/s$/, ''))
+      })
+    }) ? 3 : Infinity
   }
   return bodies.map((b) => ({ b, s: score(b) })).filter((x) => x.s < Infinity)
     .sort((x, y) => x.s - y.s || y.b.rank - x.b.rank).slice(0, first).map((x) => x.b)
@@ -34,12 +41,12 @@ export class Search {
   private readonly count = node('p', 'unseen')
   private readonly root: HTMLElement
   private readonly bodies: readonly Goal[]
-  private readonly choose: (id: BodyId | GroupId) => void
+  private readonly choose: (id: Goal['id']) => void
   private found: Goal[] = []
   private active = 0
   private shown: Goal | null = null
 
-  constructor(root: HTMLElement, bodies: readonly Goal[], on: { choose(id: BodyId | GroupId): void; focus(): void }) {
+  constructor(root: HTMLElement, bodies: readonly Goal[], on: { choose(id: Goal['id']): void; focus(): void }) {
     this.root = root
     this.bodies = bodies
     this.choose = (id) => {

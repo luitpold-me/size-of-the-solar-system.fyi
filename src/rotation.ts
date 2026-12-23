@@ -1,7 +1,7 @@
 import { info } from './bodies.ts'
 import { cross } from './elements.ts'
 import type { Vec3 } from './ephemeris.ts'
-import { dot, length, physical, scale, sub, type BodyId, type SolarSystem } from './system.ts'
+import { dot, length, physical, scale, sub, unit, type BodyId, type SolarSystem } from './system.ts'
 
 const RAD = Math.PI / 180
 /** Obliquity Horizons uses for its ecliptic J2000 axes: 84381.448 arcseconds. */
@@ -48,6 +48,13 @@ export function bodyAxes(id: BodyId, t: number): Axes {
     toEcliptic(-sw * nx + cw * qx, -sw * ny + cw * qy, cw * qz),
     toEcliptic(cd * ca, cd * sa, sd),
   ]
+}
+
+/** Earth's equator at a moment: toward the spring point, 90 degrees further east, and toward the north pole. */
+export function equatorOf(t: number): Axes {
+  const pole = bodyAxes('earth', t)[2]
+  const x = unit(sub([1, 0, 0], scale(pole, pole[0])))
+  return [x, cross(pole, x), pole]
 }
 
 /**

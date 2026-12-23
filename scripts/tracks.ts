@@ -99,6 +99,12 @@ export const PASSES: { id: string; planet: string; date: string }[] = [
   { id: 'clipper', planet: '399', date: '2026-12-03' }, { id: 'juice', planet: '399', date: '2024-08-20' }, { id: 'juice', planet: '299', date: '2025-08-31' },
   { id: 'cassini', planet: '299', date: '1999-06-24' }, { id: 'cassini', planet: '399', date: '1999-08-18' },
 ]
+/** What circles Earth so low that only its orbit is shown. `parts` splits the time, because one answer holds 90,000 lines at most. */
+export const LOW = [
+  { id: 'iss', target: '-125544', parts: ['1998-11-21', '2012-01-01'] },
+  { id: 'hubble', target: '-48', parts: ['1990-04-26', '2008-01-01'] },
+]
+
 export const daysOf = (date: string) => Date.parse(date.includes('T') ? `${date}Z` : `${date}T12:00Z`) / 86_400_000 - 10957.5
 const FULL = 3 // days around the flyby with the whole difference applied
 export const FADED = 120

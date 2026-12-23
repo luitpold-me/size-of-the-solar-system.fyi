@@ -72,6 +72,13 @@ test('dates without data are refused', async ({ page }) => {
   await page.evaluate(() => window.app.select('voyager1'))
   await expect(title(page)).toHaveText('Voyager 1')
   await page.evaluate(() => window.app.setTime(window.app.t - 60 * 365.25))
+  await expect(page.locator('#panel')).toContainText('was still on the ground')
+  // Without its card, a short message says so.
+  await page.evaluate(() => window.app.setTime(window.app.t + 60 * 365.25))
+  await expect(page.locator('#panel dl')).toBeVisible()
+  await page.evaluate(() => window.app.select('voyager1'))
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => window.app.setTime(window.app.t - 60 * 365.25))
   await expect(page.locator('#status')).toContainText('was still on the ground')
   await page.evaluate(() => window.app.setTime(window.app.t + 200 * 365.25))
   await expect(page.locator('#status')).toContainText('ends in 2100')
@@ -314,6 +321,25 @@ test('time near the end of a probe: no light, no error, and its card says why', 
   await expect(title(page)).toHaveText('Pioneer 10')
   await page.evaluate((t) => window.app.setTime(t), end + 1)
   await expect(page.locator('#panel')).toContainText('JPL’s data for Pioneer 10 ends in December 2049.')
+})
+
+test('a button to another date works during a light ride, and a link keeps the card of what is not there', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => window.app.startRide('neptune'))
+  await page.evaluate(() => window.app.select('cassini'))
+  await expect(page.locator('#panel')).toContainText('burned up')
+  await page.click('#panel .go')
+  await expect(page.locator('#panel dl')).toContainText('From Saturn')
+  // Neptune's distance and a bit: nothing was thrown out of the solar system.
+  expect(await page.evaluate(() => Math.hypot(...window.app.camera.offset))).toBeLessThan(1e10)
+
+  await page.goto('about:blank')
+  await page.goto('/#at=sun&view=top&km=1.16e10&turn=0,90&time=2026-12-23T00:00:00Z&card=cassini')
+  await page.waitForFunction(() => window.app)
+  await expect(title(page)).toHaveText('Cassini')
+  await expect(page.locator('#search input')).toHaveValue('Cassini')
+  await page.keyboard.press('c')
+  await expect.poll(() => page.url()).toContain('card=cassini')
 })
 
 test('a probe that is gone says why and leads back to its flight, first to its planet and then before it', async ({ page }) => {

@@ -9,7 +9,7 @@ const planet = (name: string, rank: number, more = {}) => ({ name, kind: 'Planet
 const dwarf = (name: string, more = {}) => ({ name, kind: 'Dwarf planet', look: 'planet' as Look, rank: 2.5, ...more })
 const moon = (name: string, parent: string, rank = 2, more = {}) => ({ name, kind: `Moon of ${parent}`, look: 'moon' as Look, rank, parent: parent.toLowerCase(), ...more })
 const asteroid = (name: string, more = {}) => ({ name, kind: 'Asteroid', look: 'moon' as Look, rank: 1.5, ...more })
-const probe = (name: string, more = {}) => ({ name, kind: 'Space probe', look: 'probe' as Look, rank: 2.6, ...more })
+const probe = (name: string, more = {}) => ({ name, kind: 'Space probe', also: 'Spacecraft', look: 'probe' as Look, rank: 2.6, ...more })
 const leaving = (name: string) => probe(name, { rank: 3, leaving: true })
 
 interface Entry {
@@ -17,6 +17,8 @@ interface Entry {
   /** The name inside a sentence, if it needs an article there. */
   called?: string
   kind: string
+  /** Another word for this kind, for the search. */
+  also?: string
   look: Look
   /** Higher wins when labels collide. */
   rank: number

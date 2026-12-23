@@ -8,13 +8,15 @@ import starsFile from './data/stars.bin?url'
 import { Belts } from './belts.ts'
 import { Camera, MAX_HEIGHT, TAN, toView, type Mode } from './camera.ts'
 import { loadCurves, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
-import { SOURCES, absence, facts, formatAu, formatDuration, formatKm, lightTime, monthOf, noteOf } from './facts.ts'
+import { SOURCES, absence, facts, formatAu, formatDuration, formatKm, lightTime, monthOf, noteOf, orbitAbsence, orbitFacts, orbitNotes, type Fact } from './facts.ts'
 import { GROUPS, groupOf, type GroupId } from './groups.ts'
-import { circle, flashFrom, radiusAt, type Flash } from './flash.ts'
+import { cross } from './elements.ts'
+import { flashFrom, radiusAt, type Flash } from './flash.ts'
 import { listen, type InputHandlers } from './input.ts'
-import { Labels, type Box, type Placement } from './labels.ts'
+import { Labels, type Box, type LabelId, type Placement } from './labels.ts'
 import { Menu, type Settings } from './menu.ts'
-import { pathOf, type Line } from './paths.ts'
+import { ORBITS, orbitOf, ringOf, spanOf, type OrbitId } from './orbits.ts'
+import { circle, pathOf, type Line } from './paths.ts'
 import { axesOf } from './rotation.ts'
 import { PathLine, SolarScene, type Frame } from './scene.ts'
 import { Search } from './search.ts'
@@ -69,6 +71,13 @@ async function start() {
     return line
   }
 
+  /** Lines for what has an orbit but no place on it. */
+  const loops = ORBITS.map((of) => {
+    const drawn = new PathLine(ACCENTS[of.id])
+    scene.add(drawn)
+    return { of, drawn, full: 0 }
+  })
+
   // ---- time -------------------------------------------------------------------------------
   const DAY = 86400
   const SPEEDS: [number, string][] = [
@@ -93,9 +102,14 @@ async function start() {
     sound.play('step', gear * 2)
   }
   const isNow = () => !paused && !ride && gear === 1 && Math.abs(t - now()) * DAY < 2
-  function goNow() {
+  /** The camera cannot follow a light to another date. */
+  function jumpTo(date: number) {
     if (ride) overview()
-    t = now()
+    t = date
+  }
+
+  function goNow() {
+    jumpTo(now())
     gear = 1
     paused = false
   }
@@ -105,11 +119,13 @@ async function start() {
   let ride: Ride | null = null
   let flash: Flash | null = null
   /** One panel at a time. Everything about it derives from this value. */
-  let panel: { kind: 'body' | 'absent'; id: BodyId } | { kind: 'group'; id: GroupId } | { kind: 'sources' | 'light' | 'ride' | 'flash' } | null = null
+  let panel: { kind: 'body' | 'absent'; id: BodyId } | { kind: 'group'; id: GroupId } | { kind: 'orbit'; id: OrbitId } | { kind: 'sources' | 'light' | 'ride' | 'flash' } | null = null
   /** What stays open when everything else closes. */
   const resting = (): typeof panel => (ride ? { kind: 'ride' } : flash ? { kind: 'flash' } : null)
   const selected = () => (panel?.kind === 'body' ? panel.id : null)
   const group = () => (panel?.kind === 'group' ? panel.id : null)
+  const orbit = () => (panel?.kind === 'orbit' ? panel.id : null)
+  const absent = () => (panel?.kind === 'absent' ? panel.id : null)
 
   interface Ride {
     to: BodyId
@@ -164,19 +180,32 @@ async function start() {
     scene.maps.need(id, screenPx(radiusOf(id) * (innerHeight / height)))
   }
 
-  /** Looks at everything around the Sun up to a distance. */
-  function around(km: number, id?: GroupId) {
+  /** Looks at everything around the Sun or a planet up to a distance. */
+  function around(km: number, card: typeof panel = null, center: BodyId = 'sun') {
     const mode = ride?.before ?? camera.mode
     const riding = ride !== null
-    sound.play('go', id ? 0 : -5)
+    sound.play('go', card ? 0 : -5)
     endRide()
     letGo()
-    open(id ? { kind: 'group', id } : resting())
-    follow('sun')
+    open(card ?? resting())
+    follow(center)
     if (riding || mode === 'free') camera.setMode(mode)
+    if (mode === 'free' && center !== 'sun') camera.faceDay(scale(unit(system.position(center, t)), -1))
     camera.flyTo(km * tallness())
   }
   const overview = () => around(OVERVIEW_KM)
+
+  /** Goes to whatever has a name. */
+  function choose(id: LabelId | GroupId) {
+    const region = groupOf(id)
+    const craft = orbitOf(id)
+    if (region) return around(region.viewKm, { kind: 'group', id: region.id })
+    if (!craft) return select(id as BodyId)
+    const card = { kind: 'orbit', id: craft.id } as const
+    if (ringOf(craft, t)) return around(viewKm('earth'), card, 'earth')
+    sound.play('go')
+    open(card)
+  }
 
   // ---- the free view ----------------------------------------------------------------------
   /** The bodies that matter in the current frame. Most moons are less than a few pixels away from their planet. */
@@ -427,7 +456,7 @@ async function start() {
     const light = ride ? { kind: 'ride' as const, body: ride.to, after: (t - ride.t0) * DAY, back: ride.back }
       : flash ? { kind: 'flash' as const, body: flash.from, after: (t - flash.t0) * DAY, back: true } : null
     return {
-      mode: camera.mode, at: target === 'photon' ? ride!.to : target, card: selected() ?? group(), light,
+      mode: camera.mode, at: target === 'photon' ? ride!.to : target, card: selected() ?? absent() ?? group() ?? orbit(), light,
       km: camera.mode === 'free' ? camera.height : camera.height / tallness(),
       offset: camera.offset, yaw: camera.yaw, pitch: camera.pitch,
       t: isNow() && !flash ? null : t, speed: ride?.speed ?? Math.sign(gear) * SPEEDS[Math.abs(gear) - 1][0], paused,
@@ -465,8 +494,9 @@ async function start() {
     }
     target = v.at
     const region = groupOf(v.card ?? '')?.id
-    const card = region ? null : (v.card as BodyId | null)
-    open(region ? { kind: 'group', id: region } : card && system.exists(card, t) ? { kind: 'body', id: card } : resting(), false)
+    const craft = orbitOf(v.card ?? '')?.id
+    const card = region || craft ? null : (v.card as BodyId | null)
+    open(region ? { kind: 'group', id: region } : craft ? { kind: 'orbit', id: craft } : card ? { kind: system.exists(card, t) ? 'body' : 'absent', id: card } : resting(), false)
     camera.restore(v.mode, v.yaw, v.pitch, v.mode === 'free' ? v.km : v.km * tallness(), v.offset)
     center.x = area.width / 2
     center.y = area.top + area.height / 2
@@ -494,7 +524,7 @@ async function start() {
   let refresh = () => {}
 
   /** On phones a panel can shrink to its title, and a ride starts that way: the view is the point of it. */
-  const folded = { body: false, group: false, ride: true, flash: true }
+  const folded = { body: false, group: false, orbit: false, ride: true, flash: true }
   const foldButton = button('', () => {
     const kind = panel?.kind as keyof typeof folded
     folded[kind] = !folded[kind]
@@ -538,12 +568,12 @@ async function start() {
     if (!panel) return panelBox.replaceChildren()
     // The list for the light opens above its button, everything else at the side.
     panelBox.classList.toggle('side', panel.kind !== 'light')
-    const content = panel.kind === 'body' ? bodyPanel(panel.id) : panel.kind === 'absent' ? absentPanel(panel.id) : panel.kind === 'group' ? groupPanel(panel.id) : { sources: sourcesPanel, light: lightPanel, ride: ridePanel, flash: flashPanel }[panel.kind]()
+    const content = panel.kind === 'body' ? bodyPanel(panel.id) : panel.kind === 'absent' ? absentPanel(panel.id) : panel.kind === 'group' ? groupPanel(panel.id) : panel.kind === 'orbit' ? orbitPanel(panel.id) : { sources: sourcesPanel, light: lightPanel, ride: ridePanel, flash: flashPanel }[panel.kind]()
     const title = content[0] as HTMLElement
     panelBox.ariaLabel = title.textContent
     const close = button('', closePanel, 'close')
     close.innerHTML = icon('close')
-    close.ariaLabel = { ride: 'Leave the ride', flash: 'End the flash', body: 'Close', absent: 'Close', group: 'Close', sources: 'Close', light: 'Close' }[panel.kind]
+    close.ariaLabel = { ride: 'Leave the ride', flash: 'End the flash', body: 'Close', absent: 'Close', group: 'Close', orbit: 'Close', sources: 'Close', light: 'Close' }[panel.kind]
     panelBox.classList.remove('folded')
     if (panel.kind in folded) {
       showFold(panel.kind as keyof typeof folded)
@@ -564,15 +594,22 @@ async function start() {
     return { el, update }
   }
 
-  const titleOf = (b: Body) => decodeURIComponent(b.article?.replace(/_\(.*/, '').replace(/_/g, ' ') ?? b.name)
+  const titleOf = ({ wikipedia }: { wikipedia: string }) => decodeURIComponent(wikipedia.split('/wiki/')[1]).replace(/_\(.*/, '').replace(/_/g, ' ')
+
+  const headOf = ({ id, name, kind }: { id: BodyId | OrbitId; name: string; kind: string }) => {
+    const title = node('h1', '', name)
+    title.style.setProperty('--c', ACCENTS[id])
+    return [title, node('p', 'kind', kind)]
+  }
+  const rowsOf = (list: Fact[], refs: References) => list.map((f) => {
+    const value = node('span', '', f.value)
+    return { label: f.label, value, el: node('div', '', node('dt', '', f.label), node('dd', '', value, refs.cite(f.source))) }
+  })
 
   function bodyPanel(id: BodyId) {
     const b = info(id)
     const refs = new References(id)
-    const rows = facts(id, t, system).map((f) => {
-      const value = node('span', '', f.value)
-      return { label: f.label, value, el: node('div', '', node('dt', '', f.label), node('dd', '', value, refs.cite(f.source))) }
-    })
+    const rows = rowsOf(facts(id, t, system), refs)
     const go = id === 'sun' ? null : goButton(id, 'Ride the light here')
     refresh = () => {
       const now = facts(id, t, system)
@@ -585,37 +622,54 @@ async function start() {
     const note = node('p', 'note', ...noteOf(id, system).flatMap((n) => [n.text, refs.cite(n.source), ' ']), night ? `The night side${b.rings ? ', all shadows and the unlit side of the rings are' : ' is'} brightened to show the whole ${b.rings ? 'planet' : 'globe'}.` : '')
     const sendButton = button('Send out a flash of light', () => startFlash(id), 'plain')
     sendButton.insertAdjacentHTML('afterbegin', icon('flash'))
-    const name = node('h1', '', b.name)
-    name.style.setProperty('--c', ACCENTS[id])
     return [
-      name, node('p', 'kind', b.kind),
+      ...headOf(b),
       ...(go ? [go.el] : []), sendButton,
       node('dl', '', ...rows.map((r) => r.el)), note, refs.list(link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
     ]
   }
 
-  /** For what is not there on the date shown: why, and the way to a date when it is. */
+  /** For what is not there on the date shown: a button to a date when it is. */
+  function backButton({ start, end }: { start: number; end: number }, id: LabelId, most = 30) {
+    const margin = Math.min(most, (end - start) / 2)
+    const when = t < start ? start + margin : end - margin
+    return button(`Go to ${monthOf(when)}`, () => {
+      jumpTo(when)
+      choose(id)
+    }, 'go')
+  }
+
   function absentPanel(id: BodyId) {
     const b = info(id)
     const refs = new References(id)
-    const { start, end } = system.span(id)
-    const margin = Math.min(30, (end - start) / 2)
-    const when = t < start ? start + margin : end - margin
     const why = absence(id, t, system)
     refresh = () => {
       if (system.exists(id, t)) open({ kind: 'body', id }, false)
       else if (absence(id, t, system).text !== why.text) renderPanel()
     }
-    const name = node('h1', '', b.name)
-    name.style.setProperty('--c', ACCENTS[id])
     return [
-      name, node('p', 'kind', b.kind),
-      button(`Go to ${monthOf(when)}`, () => {
-        t = when
-        select(id)
-      }, 'go'),
-      node('p', 'note', why.text, refs.cite(why.source)),
+      ...headOf(b), backButton(system.span(id), id), node('p', 'note', why.text, refs.cite(why.source)),
       refs.list(link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
+    ]
+  }
+
+  function orbitPanel(id: OrbitId) {
+    const o = orbitOf(id)!
+    const refs = new References()
+    const stateNow = () => (ringOf(o, t) ? (t > o.last ? 'later' : 'known') : t < o.last ? 'before' : 'after')
+    const state = stateNow()
+    const there = state === 'known' || state === 'later'
+    const rows = there ? rowsOf(orbitFacts(o, t), refs) : []
+    refresh = () => {
+      if (stateNow() !== state) return renderPanel()
+      if (there) orbitFacts(o, t).forEach((f, i) => set(rows[i].value, f.value))
+    }
+    const notes = there ? orbitNotes(o, t) : [orbitAbsence(o, t)]
+    return [
+      ...headOf(o),
+      ...(there ? [node('dl', '', ...rows.map((r) => r.el))] : [backButton({ start: spanOf(o).start, end: o.last }, id, 1)]),
+      node('p', 'note', ...notes.flatMap((n) => [n.text, refs.cite(n.source), ' '])),
+      refs.list(link(o.wikipedia, `${titleOf(o)} on Wikipedia`)),
     ]
   }
 
@@ -781,12 +835,8 @@ async function start() {
   })
   $('#menu-button').addEventListener('click', () => menu.show())
 
-  const search = new Search($('#search'), [...BODIES, ...GROUPS], {
-    choose(id) {
-      const g = groupOf(id)
-      if (g) around(g.viewKm, g.id)
-      else select(id as BodyId)
-    },
+  const search = new Search($('#search'), [...BODIES, ...GROUPS, ...ORBITS], {
+    choose,
     focus: () => { if (panel?.kind === 'light') open(resting()) },
   })
   /** What the camera is with. The Sun counts only when chosen, because every overview centers on it. */
@@ -997,7 +1047,7 @@ async function start() {
   }
   listen(canvas, hands)
 
-  const labels = new Labels($('#labels'), select, calm)
+  const labels = new Labels($('#labels'), choose, calm)
   const resize = () => {
     scene.resize(innerWidth, innerHeight)
     redraw = true
@@ -1010,6 +1060,9 @@ async function start() {
   const APART = 8
   /** At high speed some bodies circle faster than the eye can follow. Then only their lines stay. */
   const blurred = (id: BodyId) => Math.abs(rate()) / DAY / (physical(id)?.orbitDays ?? Infinity) > (info(id).parent ? 0.45 : 3)
+
+  /** From this speed on, seconds per second, the orbits around Earth would flicker: they turn once in about two months. Their cards say so. */
+  const STROBE = 100 * DAY
 
   // ---- every frame ------------------------------------------------------------------------
   const clockTime = $('#clock time')
@@ -1054,19 +1107,17 @@ async function start() {
     // Outside a probe's data: let go of it instead of inventing a place for it.
     const gone = [target, selected()].find((id): id is BodyId => id !== null && id !== 'photon' && !system.exists(id, t))
     if (gone) {
-      const { start, end } = system.span(gone)
-      const [asked, edge] = [t, t < start ? start : end]
-      const ran = Math.abs(t - edge) <= Math.abs(step)
-      const carded = selected() === gone
       if (gone === target) {
-        // The camera leaves from the last place there is. Time that ran out stays there, but a jump goes on to its date.
-        t = edge
-        overview()
-        if (!ran) t = asked
+        // The view stays where it was last, and goes on with the planet there.
+        const { start, end } = system.span(gone)
+        const asked = t
+        t = t < start ? start : end
+        follow(system.around(gone, t) ?? 'sun')
+        t = asked
       }
       // An open card stays and says why.
-      if (carded) open({ kind: 'absent', id: gone }, false)
-      else say(absence(gone, asked, system).text)
+      if (selected() === gone) open({ kind: 'absent', id: gone }, false)
+      else say(absence(gone, t, system).text)
     }
 
     steer(dt)
@@ -1136,7 +1187,39 @@ async function start() {
     }
     places = seen.map((p) => ({ ...p, visible: p.visible && !hidden(p.id) }))
     labels.names = settings.names
-    labels.update(places, selected(), screen, blocked, dt)
+    const fade = calm() ? 1 : 1 - Math.exp(-dt * 10)
+    labels.update([...places, ...drawLoops()], selected() ?? orbit(), screen, blocked, dt)
+
+    /** Orbits without a place on them. The name goes to the point that stands out furthest beside Earth, which is never behind it. */
+    function drawLoops() {
+      const earth = system.position('earth', t)
+      const away = sub(earth, eye)
+      const pxHere = pxPerKm / (k * length(away))
+      const seenFrom = toView(earth, focus, basis)
+      // None of them rises as much as 1,000 km above the ground.
+      const near = settings.orbits && Math.abs(rate()) < STROBE && 1000 * pxHere > 1 && inView(seenFrom, radiusOf('earth') + 1000)
+      const named: Placement<LabelId>[] = []
+      for (const loop of loops) {
+        const { of, drawn } = loop
+        const whole = orbit() === of.id || labels.hovered === of.id
+        const ring = near ? ringOf(of, t) : null
+        drawn.mesh.visible = ring !== null && (ring.km - radiusOf('earth')) * pxHere > (whole ? 1 : 5)
+        if (!ring || !drawn.mesh.visible) {
+          loop.full = 0
+          continue
+        }
+        loop.full += (Number(whole) - loop.full) * fade
+        drawn.set(circle(earth, ring.km, focus, camera.height, ring.axes), 1.3 + 2 * loop.full, 0, true, f)
+        const side = cross(cross(...ring.axes), away)
+        const long = length(side)
+        const out = long > 1e-6 * length(away) ? scale(side, ring.km / long) : scale(ring.axes[0], ring.km)
+        const up = dot(out, basis.right) + dot(out, basis.up) < 0 ? -1 : 1
+        const v = toView(add(earth, scale(out, up)), focus, basis)
+        const w = 1 + v[2] * camera.k
+        named.push({ id: of.id, x: center.x + (v[0] * pxPerKm) / w, y: center.y - (v[1] * pxPerKm) / w, radius: 0, visible: w > 1e-6, bare: true })
+      }
+      return named
+    }
 
     // While turning, a small cross marks the point that stays in place, unless it is a body in plain sight.
     const fixed = performance.now() - turning.seen < 500 ? alive(turning.around) : null
@@ -1147,7 +1230,6 @@ async function start() {
     if (marked) pivot.style.transform = `translate(${(center.x + (hx * pxPerKm) / hw).toFixed(1)}px, ${(center.y - (hy * pxPerKm) / hw).toFixed(1)}px)`
 
     // paths: colored behind the body, and all of it for what is chosen
-    const fade = calm() ? 1 : 1 - Math.exp(-dt * 10)
     for (const line of lines.values()) line.drawn.mesh.visible = false
     cast.forEach((b, i) => {
       const { id, kind, parent } = b
@@ -1207,8 +1289,8 @@ async function start() {
       $('#sources').ariaPressed = String(panel?.kind === 'sources')
       $('#turn').hidden = camera.mode !== 'iso'
       $('#now').classList.toggle('off', isNow())
-      const focused = inFocus()
-      search.show(focused ? info(focused) : (groupOf(group() ?? '') ?? null))
+      const focused = absent() ?? inFocus()
+      search.show(groupOf(group() ?? '') ?? orbitOf(orbit() ?? '') ?? (focused ? info(focused) : null))
 
       barEl.hidden = camera.mode === 'free'
       if (ride) {

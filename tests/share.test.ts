@@ -13,6 +13,7 @@ test('a link brings back the view, finer than a pixel', () => {
     { ...view, mode: 'top', at: 'sun', card: null, km: 1.16e10, offset: [0, 0, 0], t: null, speed: 1 },
     { ...view, mode: 'iso', paused: true, km: 0.00123, offset: [0.001, 0, -0.002] },
     { ...view, at: 'mars', card: null, speed: 60, light: { kind: 'ride', body: 'mars', after: 512.345, back: false } },
+    { ...view, at: 'earth', card: 'iss' },
     { ...view, card: null, light: { kind: 'flash', body: 'sun', after: 0, back: true } },
   ]
   for (const v of views) {

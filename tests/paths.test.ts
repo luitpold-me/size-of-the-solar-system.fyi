@@ -22,8 +22,7 @@ test('every line exists at both ends of the time range, in order, and passes thr
       if (!isProbe(id) && !system.exists(id, t)) continue
       const p = line.at(t, system.anchor(id, t), [0, 0, 0], 1e10, true)
       expect(p.count, id).toBeGreaterThan(30)
-      // The whole flight of a probe has every turn around its planet.
-      expect(p.count, id).toBeLessThan(isProbe(id) ? 25000 : 2500)
+      expect(p.count, id).toBeLessThan(isProbe(id) ? 6000 : 2500)
       expect(ordered(p), id).toBe(true)
       expect(p.points.subarray(0, p.count * 3).every(Number.isFinite), id).toBe(true)
       if (!system.exists(id, t)) continue
@@ -76,6 +75,32 @@ test('the line of a probe reaches back half a turn, or to its launch', () => {
   }
   const early = at(1997, 11, 1)
   expect(turned('cassini', early).back).toBeCloseTo(early - system.span('cassini').start, 6)
+})
+
+test('a chosen probe shows one round of a planet, but its whole flight around the Sun', () => {
+  for (const [id, year] of [['cassini', 2010], ['junocraft', 2020], ['galileo', 1998]] as const) {
+    const line = pathOf(id, system)
+    const t = fromUnix(Date.UTC(year, 5, 1) / 1000)
+    const p = line.at(t, system.anchor(id, t), system.position(id, t), 1e6, true)
+    let [back, ahead] = [0, 0]
+    const from = (i: number) => sub(point(p, i), p.center)
+    for (let i = 1; i < p.count; i++) {
+      const [a, b] = [from(i - 1), from(i)]
+      const angle = Math.acos(Math.min(1, dot(a, b) / length(a) / length(b)))
+      if (p.days[i] <= 0) back += angle
+      else ahead += angle
+    }
+    // Lines begin at a stored moment, so up to one step before half a turn.
+    expect(back, id).toBeGreaterThan(Math.PI - 0.1)
+    expect(back, id).toBeLessThan(Math.PI + 1)
+    expect(ahead, id).toBeGreaterThan(Math.PI - 0.1)
+    expect(ahead, id).toBeLessThan(Math.PI + 0.1)
+  }
+  const t = fromUnix(Date.UTC(2001, 0, 1) / 1000)
+  const p = pathOf('cassini', system).at(t, system.anchor('cassini', t), [0, 0, 0], 1e10, true)
+  const { start, end } = system.curve('cassini', t).meta
+  expect(p.days[0]).toBeCloseTo(start - t, 6)
+  expect(p.days[p.count - 1]).toBeCloseTo(end - t, 6)
 })
 
 test('lines look smooth wherever the camera looks closely', () => {

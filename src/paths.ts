@@ -1,6 +1,6 @@
 import { isProbe, type BodyId } from './bodies.ts'
 import { Waves, type Curve, type Track, type Vec3 } from './ephemeris.ts'
-import { physical, type SolarSystem } from './system.ts'
+import { dot, physical, sub, type SolarSystem } from './system.ts'
 
 /** A line through space, as moments and places. The arrays belong to the line and change with the next call. */
 export interface Path {
@@ -48,7 +48,7 @@ abstract class Line {
   /**
    * The line at a moment, placed around `center`, with finer steps where the camera looks closely:
    * around `focus`, in km from the Sun like the center, in a view `height` km high. Only a `whole`
-   * line has to reach beyond the part that is colored.
+   * line has to reach beyond the part that is colored: the full orbit, or a flight around the Sun from launch to end.
    */
   abstract at(t: number, center: Vec3, focus: Vec3, height: number, whole: boolean): Path
 
@@ -233,12 +233,21 @@ class Flight extends Line {
     while (i > 0 && times[i] > now) i--
     // Like the line of a planet, the color ends where the probe was half a turn ago, or at its launch.
     const [x, y, z] = this.place(now)
-    const goal = turns[i] + angle(places[i * 3], places[i * 3 + 1], places[i * 3 + 2], x, y, z) - Math.PI
+    const turned = turns[i] + angle(places[i * 3], places[i * 3 + 1], places[i * 3 + 2], x, y, z)
+    const moment = (k: number, turn: number) => times[k] + (times[k + 1] - times[k]) * Math.min(1, (turn - turns[k]) / (turns[k + 1] - turns[k]))
     let j = i
-    while (j > 0 && turns[j] > goal) j--
-    const from = goal <= 0 ? times[0] : Math.min(now, times[j] + (times[j + 1] - times[j]) * Math.min(1, (goal - turns[j]) / (turns[j + 1] - turns[j])))
-    const fixed: Fixed = { from: whole ? 0 : j, to: whole ? last + 1 : i + 1, time: (k) => times[k], slot: (k) => k, places }
-    return this.join(now, fixed, center, focus, height, now - from, whole ? times[last] - now : 0)
+    while (j > 0 && turns[j] > turned - Math.PI) j--
+    const back = turned <= Math.PI ? now - times[0] : Math.max(0, now - moment(j, turned - Math.PI))
+    const fixed: Fixed = { from: j, to: i + 1, time: (k) => times[k], slot: (k) => k, places }
+    let ahead = 0
+    if (whole && this.system.around(this.id, t)) {
+      // Years of circling a planet would bury it under lines. One round is what a planet shows, too.
+      while (fixed.to < last && turns[fixed.to] < turned + Math.PI) fixed.to++
+      ahead = (turns[last] <= turned + Math.PI ? times[last] : Math.max(now, moment(fixed.to - 1, turned + Math.PI))) - now
+    } else if (whole) {
+      ;[fixed.from, fixed.to, ahead] = [0, last + 1, times[last] - now]
+    }
+    return this.join(now, fixed, center, focus, height, back, ahead)
   }
 }
 
@@ -278,3 +287,26 @@ function measured(track: Track): Stretch {
 
 export const pathOf = (id: BodyId, system: SolarSystem): Line => (isProbe(id) ? new Flight(id, system) : new Orbit(id, system))
 export type { Line }
+
+const HALF = 420
+const round = new Float64Array((2 * HALF + 1) * 3)
+const never = new Float64Array(2 * HALF + 1)
+/** The plane of Earth's orbit. */
+const LEVEL: [Vec3, Vec3] = [[1, 0, 0], [0, 1, 0]]
+
+/**
+ * A circle in the plane of two directions. The steps are shortest beside the focus and grow with the distance from it,
+ * so that the circle stays round there, however large it is. The next circle uses the same arrays.
+ */
+export function circle(center: Vec3, radius: number, focus: Vec3, height: number, [u, v] = LEVEL): Path {
+  const way = sub(focus, center)
+  const toward = Math.atan2(dot(way, v), dot(way, u))
+  const stretch = Math.max(1, Math.asinh((Math.PI * radius) / height))
+  for (let i = -HALF; i <= HALF; i++) {
+    const angle = toward + (Math.PI * Math.sinh((stretch * i) / HALF)) / Math.sinh(stretch)
+    const [c, s] = [radius * Math.cos(angle), radius * Math.sin(angle)]
+    const at = (i + HALF) * 3
+    for (let k = 0; k < 3; k++) round[at + k] = c * u[k] + s * v[k]
+  }
+  return { count: 2 * HALF + 1, points: round, days: never, center, back: 0 }
+}

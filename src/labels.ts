@@ -1,13 +1,20 @@
 import { ACCENTS } from './accents.ts'
 import { MARKED, info, type BodyId } from './bodies.ts'
+import { ORBITS, orbitOf, type OrbitId } from './orbits.ts'
 
-export interface Placement {
-  id: BodyId
+/** What can have a name on the screen. */
+export type LabelId = BodyId | OrbitId
+const about = (id: LabelId): { name: string; label?: string; rank: number; parent?: BodyId } => orbitOf(id) ?? info(id as BodyId)
+
+export interface Placement<Id = BodyId> {
+  id: Id
   x: number
   y: number
   /** Radius on screen, px. */
   radius: number
   visible: boolean
+  /** The name belongs to a line and not to a place, so nothing marks the point. */
+  bare?: true
 }
 
 export interface Box {
@@ -58,33 +65,34 @@ const through = (line: [Point, Point], o: Box) =>
 
 /** Points, lines and names. They lead to true-scale objects, they are never the objects themselves. */
 export class Labels {
-  hovered: BodyId | null = null
+  hovered: LabelId | null = null
   /** Off, only what is chosen, pointed at or in keyboard focus has a name. */
   names = true
   /** Until when a body shows that light has just met it. */
-  private lit = new Map<BodyId, number>()
-  private items = new Map<BodyId, Item>()
-  private shown = new Set<BodyId>()
+  private lit = new Map<LabelId, number>()
+  private items = new Map<LabelId, Item>()
+  private shown = new Set<LabelId>()
   private readonly calm: () => boolean
   private readonly root: HTMLElement
   private readonly sheet = svg('svg', 'leaders')
-  private readonly onSelect: (id: BodyId) => void
+  private readonly onSelect: (id: LabelId) => void
 
-  constructor(root: HTMLElement, onSelect: (id: BodyId) => void, calm: () => boolean) {
+  constructor(root: HTMLElement, onSelect: (id: LabelId) => void, calm: () => boolean) {
     this.calm = calm
     this.root = root
     this.onSelect = onSelect
     root.append(this.sheet)
-    for (const { id } of MARKED) this.make(id)
+    for (const { id } of [...MARKED, ...ORBITS]) this.make(id)
     const measure = () => { for (const i of this.items.values()) i.width = i.el.offsetWidth }
     measure()
     document.fonts.ready.then(measure)
   }
 
-  private make(id: BodyId) {
+  private make(id: LabelId) {
     const el = document.createElement('button')
     el.className = 'label'
-    el.textContent = info(id).name
+    const { name, label = name } = about(id)
+    el.textContent = label
     el.addEventListener('click', () => this.onSelect(id))
     el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.hovered = id })
     el.addEventListener('pointerleave', () => { if (this.hovered === id) this.hovered = null })
@@ -100,7 +108,7 @@ export class Labels {
   }
 
   /** The hundreds of small moons get theirs when somebody first points at one. Only then its width is read, once. */
-  private item(id: BodyId) {
+  private item(id: LabelId) {
     let item = this.items.get(id)
     if (!item) {
       item = this.make(id)
@@ -119,17 +127,17 @@ export class Labels {
     this.lit.set(id, performance.now() + 1600)
   }
 
-  update(places: Placement[], selected: BodyId | null, screen: Box, blocked: Box[], dt: number) {
+  update(places: Placement<LabelId>[], selected: LabelId | null, screen: Box, blocked: Box[], dt: number) {
     const focused = document.activeElement?.matches('.label:focus-visible') ? document.activeElement : null
-    const active = (id: BodyId) => id === this.hovered || this.item(id).el === focused
-    const ranked = places.map((p) => ({ p, rank: active(p.id) ? 200 : p.id === selected ? 100 : info(p.id).rank }))
+    const active = (id: LabelId) => id === this.hovered || this.item(id).el === focused
+    const ranked = places.map((p) => ({ p, rank: active(p.id) ? 200 : p.id === selected ? 100 : about(p.id).rank }))
       .sort((a, b) => b.rank - a.rank).map(({ p }) => p)
-    const onScreen = (p: Placement) => p.visible && p.x > screen.l && p.x < screen.r && p.y > screen.t && p.y < screen.b
-    const shown = new Set<Placement>()
+    const onScreen = (p: Placement<LabelId>) => p.visible && p.x > screen.l && p.x < screen.r && p.y > screen.t && p.y < screen.b
+    const shown = new Set<Placement<LabelId>>()
     for (const p of ranked) {
       if (!onScreen(p)) continue
       // Moons keep clear of the disk of their planet too. Home is always marked.
-      const { parent } = info(p.id)
+      const { parent } = about(p.id)
       const crowded = p.id !== selected && p.id !== 'earth' && [...shown].some((o) =>
         Math.hypot(p.x - o.x, p.y - o.y) < CROWDED + (o.id === parent ? 5 + Math.max(0, o.radius - SEEN) : 0))
       if (!crowded) shown.add(p)
@@ -170,8 +178,8 @@ export class Labels {
       let best: ReturnType<typeof place> | null = named ? place(item.spot) : null
       if (best && !best.free) best = SPOTS.map((_, i) => place(i)).find((s) => s.free) ?? null
 
-      dot.style.display = p.radius <= SEEN ? '' : 'none'
-      const outlined = isActive || (p.id === selected && p.radius <= SEEN)
+      dot.style.display = p.radius <= SEEN && !p.bare ? '' : 'none'
+      const outlined = !p.bare && (isActive || (p.id === selected && p.radius <= SEEN))
       const lit = (this.lit.get(p.id) ?? 0) > performance.now()
       ring.classList.toggle('lit', lit)
       ring.style.display = outlined || lit ? '' : 'none'
@@ -199,7 +207,7 @@ export class Labels {
       item.knee = item.knee ? { x: item.knee.x + (best.x - item.knee.x) * s, y: item.knee.y + (best.y - item.knee.y) * s } : { x: best.x, y: best.y }
       const { x, y } = item.knee
       const side = SPOTS[best.spot].x
-      const start = isActive || outlined ? (p.radius > SEEN ? p.radius + 6 : 9) : p.radius > SEEN ? p.radius + 3 : 3
+      const start = p.bare ? 0 : isActive || outlined ? (p.radius > SEEN ? p.radius + 6 : 9) : p.radius > SEEN ? p.radius + 3 : 3
       const reach = Math.hypot(x, y) || 1
       const kx = p.x + x
       const ky = p.y + y

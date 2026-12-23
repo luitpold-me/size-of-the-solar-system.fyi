@@ -1,13 +1,14 @@
 /** Independent Horizons answers at arbitrary times, used only by the tests. */
 import { writeFile } from 'node:fs/promises'
 import { BODIES } from '../src/bodies.ts'
+import { ORBITS } from '../src/orbits.ts'
 import manifest from '../src/data/ephemeris.json' with { type: 'json' }
 import { J2000 } from '../src/ephemeris.ts'
 import { physical } from '../src/system.ts'
 import { VECTORS, answer, parseState } from './horizons.ts'
 import { MOONS } from './moons.ts'
 import { outerMoons } from './outer-moons.ts'
-import { FADED, FLYBYS, PASSES, TRACKS, daysOf } from './tracks.ts'
+import { FADED, FLYBYS, LOW, PASSES, TRACKS, daysOf } from './tracks.ts'
 
 // Pseudo-random days, so that no test time falls on a sample the fit has seen. The same name always gets the same days.
 function times(from: number, to: number, count: number, name: string) {
@@ -67,6 +68,15 @@ for (const c of cases) {
   }
 }
 
+// Places of what is only shown as an orbit: they have to lie on it.
+const orbits: { id: string; t: number; p: number[] }[] = []
+for (const { id, target } of LOW) {
+  const { knots, last } = ORBITS.find((o) => o.id === id)!
+  const jds = times(knots[0][0] + J2000 + 1, last + J2000 - 1, 40, id)
+  const lines = await answer({ ...VECTORS, COMMAND: target, CENTER: '500@399', TLIST: jds.join(' '), TLIST_TYPE: 'JD' })
+  for (const s of lines.map(parseState)) orbits.push({ id, t: s.jd - J2000, p: s.p })
+}
+
 // Longitude and latitude facing the Sun: an end-to-end check of the rotation model.
 const facing: { id: string; t: number; lon: number; lat: number }[] = []
 const PLANETS: Record<string, string> = { mercury: '199', venus: '299', earth: '399', mars: '499', jupiter: '599', saturn: '699', uranus: '799', neptune: '899', pluto: '999' }
@@ -86,5 +96,5 @@ for (const { id } of BODIES) {
     console.log(id, 'no orientation:', String(e).slice(0, 80))
   }
 }
-await writeFile('tests/fixtures/horizons.json', JSON.stringify({ positions, facing }) + '\n')
+await writeFile('tests/fixtures/horizons.json', JSON.stringify({ positions, facing, orbits }) + '\n')
 console.log(positions.length, 'positions', facing.length, 'orientations of', new Set(facing.map((f) => f.id)).size, 'bodies')

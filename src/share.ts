@@ -2,6 +2,7 @@ import { info, BODIES, type BodyId } from './bodies.ts'
 import { MAX_HEIGHT, type Mode } from './camera.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { groupOf, type GroupId } from './groups.ts'
+import { orbitOf, type OrbitId } from './orbits.ts'
 import { RANGE, fromUnix, toUnix } from './time.ts'
 
 /** Everything a link has to say so that somebody else sees the same. */
@@ -9,7 +10,7 @@ export interface View {
   mode: Mode
   /** The body that the camera travels with, and the one whose card is open. */
   at: BodyId
-  card: BodyId | GroupId | null
+  card: BodyId | GroupId | OrbitId | null
   /** Shown km on the shorter side of the free part of the screen, or the height for the free view. */
   km: number
   /** Middle of the view relative to the body, km. */
@@ -78,7 +79,7 @@ export function readView(hash: string): View | null {
   // A ride starts at the Sun and needs a goal. Neither works without the moment it left, within our dates.
   const light = lit && left && !(kind === 'ride' && info(lit).kind === 'Star') ? { kind, body: lit, after, back: !q.has('ahead') } as const : null
   return {
-    at, mode: mode as Mode, km, t, light, card: body('card') ?? groupOf(q.get('card') ?? '')?.id ?? null, speed: numbers('speed', 1, 4e7)?.[0] || 1, paused: q.has('paused'),
+    at, mode: mode as Mode, km, t, light, card: body('card') ?? (groupOf(q.get('card') ?? '') ?? orbitOf(q.get('card') ?? ''))?.id ?? null, speed: numbers('speed', 1, 4e7)?.[0] || 1, paused: q.has('paused'),
     offset: (numbers('from', 3, MAX_HEIGHT * 4) ?? [0, 0, 0]) as Vec3, yaw: turn[0] / DEG, pitch: turn[1] / DEG,
   }
 }

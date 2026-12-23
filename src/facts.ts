@@ -1,5 +1,6 @@
 import { BODIES, called, info, isProbe, moonsOf, type BodyId } from './bodies.ts'
 import { MAPS } from './maps.ts'
+import { heightOf, ringOf, spanOf, type Orbit } from './orbits.ts'
 import { axesOf } from './rotation.ts'
 import { AU_KM, C_KM_S, dot, isPoint, physical, radiusOf, unit, type SolarSystem } from './system.ts'
 import { toUnix } from './time.ts'
@@ -26,7 +27,6 @@ export const SOURCES = {
   lostMoons: { label: 'Orbits of Saturn’s outer moons and how certain they are, Jacobson 2022', url: 'https://doi.org/10.3847/1538-3881/ac98c7' },
   wisdom: { label: 'The way of calculating, Wisdom and Holman 1991', url: 'https://doi.org/10.1086/115978' },
   wikipedia: { label: 'Wikipedia, the article of each object, which names the papers', url: 'https://en.wikipedia.org/wiki/List_of_Solar_System_objects_by_size' },
-  pioneer10: { label: 'NASA, Pioneer 10', url: 'https://science.nasa.gov/mission/pioneer-10/' },
   pioneer11: { label: 'NASA, Pioneer 11', url: 'https://science.nasa.gov/mission/pioneer-11/' },
   newhorizons: { label: 'NASA, New Horizons', url: 'https://science.nasa.gov/mission/new-horizons/' },
   voyager: { label: 'NASA Voyager fact sheet', url: 'https://science.nasa.gov/mission/voyager/fact-sheet/' },
@@ -76,6 +76,7 @@ export const SOURCES = {
   ringNames: { label: 'Rings and gaps, IAU Gazetteer', url: 'https://planetarynames.wr.usgs.gov/Page/Rings' },
   ringThickness: { label: 'Rings of Saturn', url: 'https://en.wikipedia.org/wiki/Rings_of_Saturn' },
   hyg: { label: 'HYG star catalog (CC BY-SA 4.0)', url: 'https://codeberg.org/astronexus/hyg' },
+  precession: { label: 'How Earth’s flat shape turns orbits, nodal precession', url: 'https://en.wikipedia.org/wiki/Nodal_precession' },
   leapSeconds: { label: 'NASA NAIF leap seconds', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls' },
 } as const
 
@@ -158,27 +159,28 @@ interface Flight {
   by?: SourceId
   /** What the path rests on. */
   path?: Note
-  /** Why the path ends before JPL's data does, or what happened then. */
+  /** Said once its path has ended: why, or what happened then. */
   over?: Note
   /** Its flybys are taken from another path of JPL, see FLYBYS in scripts/tracks.ts. */
   patched?: true
 }
 const path = (text: string, ...source: SourceId[]): Note => ({ text, source: source.length ? source : ['horizons'] })
-const measured = (until: string) => path(`JPL’s path follows measurements until ${until}. After that it is a prediction.`)
+const measured = (until: string, then = 'a prediction') => path(`JPL’s path follows measurements until ${until}. After that it is ${then}.`)
+const history = 'It is meant for history, not for precise work.'
 const FLIGHTS: Partial<Record<BodyId, Flight>> = {
-  voyager1: { launched: 'September 5, 1977', by: 'voyager', patched: true, path: path('Until January 1, 1981, JPL’s path is only a rough one, made to match the known events. From then on it follows measurements until 1992, and it is calculated since.') },
-  voyager2: { launched: 'August 20, 1977', by: 'voyager', patched: true, path: path('Until August 29, 1989, JPL’s path is only a rough one, made to match the known events. From then on it follows measurements until 1992, and it is calculated since.') },
+  voyager1: { launched: 'September 5, 1977', by: 'voyager', patched: true, path: path('Until January 1, 1981, JPL’s path is only a rough one, made to match the known events. From then on it follows measurements until 1992. After that it is calculated.') },
+  voyager2: { launched: 'August 20, 1977', by: 'voyager', patched: true, path: path('Until August 29, 1989, JPL’s path is only a rough one, made to match the known events. From then on it follows measurements until 1992. After that it is calculated.') },
   // 01:49 UTC, still March 2 in Florida.
-  pioneer10: { launched: 'March 3, 1972', by: 'wikipedia', patched: true, path: path('Its last signal arrived on January 23, 2003. Since then its path is calculated.', 'pioneer10') },
-  pioneer11: { launched: 'April 6, 1973', by: 'pioneer11', patched: true, path: path('The last contact was on September 30, 1995. Since then its path is calculated.', 'pioneer11') },
+  pioneer10: { launched: 'March 3, 1972', by: 'wikipedia', patched: true, path: path(`How JPL’s path was made is not well known. ${history}`) },
+  pioneer11: { launched: 'April 6, 1973', by: 'pioneer11', patched: true, path: path(`How JPL’s path was made is not well known. ${history}`) },
   newhorizons: { launched: 'January 19, 2006', by: 'newhorizons', path: measured('July 20, 2026') },
   webb: { launched: 'December 25, 2021', path: measured('December 13, 2026') },
   parker: { launched: 'August 12, 2018', path: measured('November 15, 2026') },
   solarorbiter: { launched: 'February 10, 2020', path: measured('December 6, 2026') },
   bepicolombo: { launched: 'October 20, 2018', over: path('BepiColombo has circled Mercury since November 2026. Its quick orbits from December 14, 2026, on are not shown.') },
   messenger: { launched: 'August 3, 2004', over: path('MESSENGER circled Mercury from March 18, 2011, to 2015. These quick orbits are not shown.', 'horizons', 'wikipedia') },
-  mariner2: { launched: 'August 27, 1962', path: path('JPL’s path is rebuilt from the radio signals of 1962. It is meant for history, not for precise work.'), over: path('JPL’s path for Mariner 2 ends on December 31, 1962, 17 days after it passed Venus.') },
-  roadster: { launched: 'February 6, 2018', path: path('JPL’s path follows sightings from February 8 to March 19, 2018. Since then it is calculated. By the 2080s, it may be off by several million km.') },
+  mariner2: { launched: 'August 27, 1962', path: path(`JPL’s path is rebuilt from the radio signals of 1962. ${history}`), over: path('JPL’s path for Mariner 2 ends on December 31, 1962, 17 days after it passed Venus.') },
+  roadster: { launched: 'February 6, 2018', path: path('JPL’s path follows sightings from February 8 to March 19, 2018. After that it is calculated. By the 2080s, it may be off by several million km.') },
   hera: { launched: 'October 7, 2024', path: measured('November 1, 2026') },
   dart: { launched: 'November 24, 2021', over: path('DART hit Dimorphos, the moon of Didymos, on September 26, 2022.') },
   psychecraft: { launched: 'October 13, 2023', path: measured('December 10, 2026') },
@@ -187,7 +189,7 @@ const FLIGHTS: Partial<Record<BodyId, Flight>> = {
   junocraft: { launched: 'August 5, 2011', path: measured('November 23, 2026') },
   clipper: { launched: 'October 14, 2024', path: measured('December 9, 2026') },
   juice: { launched: 'April 14, 2023', path: measured('November 18, 2026') },
-  ulysses: { launched: 'October 6, 1990', patched: true, path: path('The last contact was on June 29, 2009. Since then its path is calculated.') },
+  ulysses: { launched: 'October 6, 1990', patched: true, path: measured('June 29, 2009', 'calculated') },
   cassini: { launched: 'October 15, 1997', over: path('Cassini burned up in Saturn’s atmosphere on September 15, 2017.') },
 }
 
@@ -195,13 +197,44 @@ const inUTC = (options: Intl.DateTimeFormatOptions) => (t: number) => new Date(t
 export const monthOf = inUTC({ month: 'long', year: 'numeric' })
 const dayOf = inUTC({ month: 'long', day: 'numeric', year: 'numeric' })
 
+const grounded = (launched: string, name: string, t: number, source: SourceId = 'horizons') =>
+  toUnix(t) * 1000 < Date.parse(`${launched} UTC`) ? path(`Before ${launched}, ${name} was still on the ground.`, source) : undefined
+
 /** Why something cannot be shown at a moment outside its data. */
 export function absence(id: BodyId, t: number, system: SolarSystem): Note {
   const { start, end } = system.span(id)
   const flight = FLIGHTS[id]
   if (t > end) return flight?.over ?? path(`JPL’s data for ${called(id)} ends in ${monthOf(end)}.`)
-  if (flight && toUnix(t) * 1000 < Date.parse(`${flight.launched} UTC`)) return path(`Before ${flight.launched}, ${called(id)} was still on the ground.`, flight.by ?? 'horizons')
-  return path(`JPL’s data for ${called(id)} starts in ${monthOf(start)}.`)
+  return (flight && grounded(flight.launched, called(id), t, flight.by)) ?? path(`JPL’s data for ${called(id)} starts in ${monthOf(start)}.`)
+}
+
+/** What is known about an orbit without a place on it. */
+export function orbitFacts(orbit: Orbit, t: number): Fact[] {
+  const ring = ringOf(orbit, t)!
+  const gm = physical('earth')!.gm!
+  return [
+    { label: 'Above the ground', value: `${formatKm(Math.round(heightOf(ring)))} on average`, source: ['horizons', 'pck'] },
+    { label: 'Tilt to the equator', value: `${ring.tilt.toFixed(1)}°`, source: ['horizons', 'pck'] },
+    { label: 'One orbit takes', value: formatDuration(2 * Math.PI * Math.sqrt(ring.km ** 3 / gm)), source: ['horizons', 'gm'] },
+    { label: 'Speed around Earth', value: `${sig(Math.sqrt(gm / ring.km), 3)} km/s`, source: ['horizons', 'gm'] },
+    { label: 'Launched', value: orbit.launched, source: ['horizons'] },
+  ]
+}
+
+export function orbitNotes(orbit: Orbit, t: number): Note[] {
+  const { called, last, usualMiss, mostMiss } = orbit
+  const degrees = Math.abs(ringOf(orbit, t)!.turn).toFixed(0)
+  return [
+    path(`The line is the orbit of ${called}, without its place on it. Past places are known but not included, and future ones can be predicted for only a few days. At true scale it is far too small to see.`),
+    path(`Earth is not a perfect ball, and that turns the orbit by about ${degrees}° a day. At 1 year per second, that is too fast to follow, so the line is hidden.`, 'horizons', 'precession'),
+    ...(t > last ? [path(`JPL’s data shown here ends on ${dayOf(last)}. After that, the orbit goes on turning at the same pace here. In the past, half a year of that would usually have been off by about ${Math.max(1, Math.round(usualMiss))}°, and at worst by ${mostMiss}°.`)] : []),
+  ]
+}
+
+export function orbitAbsence(orbit: Orbit, t: number): Note {
+  const { called, last, launched } = orbit
+  if (t > last) return path(`The data shown here for the orbit of ${called} ends on ${dayOf(last)}. The orbit changes too much to be calculated for long after that.`)
+  return grounded(launched, called, t) ?? path(`JPL’s data for ${called} starts on ${dayOf(spanOf(orbit).start)}.`)
 }
 
 /** Which paper says how much the flat shape of a planet pulls. */
@@ -213,9 +246,8 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   const more = NOTES[id] ?? []
   const notes: Note[] = []
   if (isProbe(id)) {
-    const { path, over, patched } = FLIGHTS[id]!
+    const { path, patched } = FLIGHTS[id]!
     if (path) notes.push(path)
-    if (over) notes.push(over)
     notes.push({ text: 'Only its position is shown. At true scale it is far too small to see.', source: ['horizons'] })
     if (patched) notes.push({ text: 'JPL has two slightly different paths for its flybys, one around the Sun and one around the planet. Close to a planet the second is used, with a slow change between them over the months before and after.', source: ['horizons'] })
     const jump = system.jump(id)
