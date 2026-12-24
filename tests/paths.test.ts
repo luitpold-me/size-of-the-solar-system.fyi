@@ -15,7 +15,7 @@ const ordered = (p: Path) => {
 test('every line exists at both ends of the time range, in order, and passes through its body', () => {
   // The hundreds of small moons all work the same way, so every tenth will do.
   for (const { id } of BODIES.filter((b, i) => !b.dot || i % 10 === 0)) {
-    if (id === 'sun' || isStar(id)) continue
+    if (id === 'sun' || id === 'sgra' || isStar(id)) continue
     const line = pathOf(id, system)
     for (const t of [RANGE.start, 9850, RANGE.end]) {
       // Moons without data at this date get no line. Probes keep their whole flight.

@@ -27,7 +27,7 @@ interface Fixed {
 /**
  * How straight a line may be, as shares of the distance from the point in view (or of the view
  * height, if that is more). Pieces up to SHORT are fine as they are, and pieces up to LONG if
- * they miss the true path by no more than MISS, about half a pixel.
+ * they miss the true path by no more than MISS, about half a pixel. An orbit with a sharp end needs shorter ones there.
  */
 const SHORT = 0.05
 const LONG = 1
@@ -39,6 +39,7 @@ export abstract class Line {
   private points = new Float64Array(3 * 512)
   private days = new Float64Array(512)
   private count = 0
+  protected short = SHORT
 
   constructor(id: BodyId, system: SolarSystem) {
     this.id = id
@@ -65,7 +66,7 @@ export abstract class Line {
       const s = Math.max(0, Math.min(1, ((fx - ax) * dx + (fy - ay) * dy + (fz - az) * dz) / (square || 1)))
       const [ox, oy, oz] = [ax + s * dx - fx, ay + s * dy - fy, az + s * dz - fz]
       const room = Math.max(height * height, ox * ox + oy * oy + oz * oz)
-      if (depth < 40 && square > SHORT * SHORT * room) {
+      if (depth < 40 && square > this.short * this.short * room) {
         const middle = (before + day) / 2
         const [mx, my, mz] = this.place(t + middle)
         const miss = (mx - (ax + x) / 2) ** 2 + (my - (ay + y) / 2) ** 2 + (mz - (az + z) / 2) ** 2
@@ -138,12 +139,14 @@ class Orbit extends Line {
   constructor(id: BodyId, system: SolarSystem) {
     super(id, system)
     this.half = physical(id)!.orbitDays! / 2
-    const { start, end } = system.curve(id).meta
+    const { meta } = system.curve(id)
+    const { start, end } = meta
     ;[this.start, this.end] = [start, end]
     const reach = Array.from({ length: 65 }, (_, i) => Math.hypot(...this.place((start + end) / 2 + (i / 32 - 1) * this.half * 0.98)))
     const [far, close] = [Math.max(...reach), Math.min(...reach)]
     // A long orbit rushes through its near end: take more steps the less round it is.
-    const e = (far - close) / (far + close)
+    const e = meta.kind === 'swing' ? meta.e : (far - close) / (far + close)
+    this.short = SHORT * Math.min(1, 4 * (1 - e))
     this.size = Math.min(1200, Math.ceil((240 * (1 + e) ** 2) / (1 - e * e) ** 1.5))
     this.step = (2 * this.half) / this.size
     this.places = new Float64Array((this.size + 2) * 3)

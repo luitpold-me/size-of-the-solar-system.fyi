@@ -1,4 +1,4 @@
-import { BODIES, isStar, type BodyId } from './bodies.ts'
+import { BODIES, isDeep, type BodyId } from './bodies.ts'
 import { borderOf, type BorderId } from './borders.ts'
 import { MAX_HEIGHT, type Mode } from './camera.ts'
 import type { Vec3 } from './ephemeris.ts'
@@ -81,7 +81,7 @@ export function readView(hash: string): View | null {
   const lit = body(kind)
   const left = t !== null && after >= 0 && t - after / 86400 >= RANGE.start
   // A ride starts at the Sun and needs a goal nearer than another star. Neither works without the moment it left, within our dates.
-  const light = lit && left && !isStar(lit) && !(kind === 'ride' && lit === 'sun') ? { kind, body: lit, after, back: !q.has('ahead') } as const : null
+  const light = lit && left && !isDeep(lit) && !(kind === 'ride' && lit === 'sun') ? { kind, body: lit, after, back: !q.has('ahead') } as const : null
   return {
     at, mode: mode as Mode, km, t, light, card: body('card') ?? named(q.get('card') ?? '')?.id ?? null, speed: numbers('speed', 1, 4e7)?.[0] || 1, paused: q.has('paused'),
     offset: (numbers('from', 3, MAX_HEIGHT * 4) ?? [0, 0, 0]) as Vec3, yaw: turn[0] / DEG, pitch: turn[1] / DEG,

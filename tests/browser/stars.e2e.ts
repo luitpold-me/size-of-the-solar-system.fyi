@@ -432,3 +432,49 @@ test('the Milky Way from outside has its glow, its dots, and a card, and the way
   await expect(title(page)).toHaveText('Solar System')
   await expect(label(page, 'Neptune')).toBeVisible()
 })
+
+test('from the whole galaxy, the way leads to the black hole in its center, and the stars race around it', async ({ page }) => {
+  await start(page, 'free')
+  await search(page, 'milky way')
+  await expect(label(page, 'Sagittarius A*')).toBeVisible()
+  await page.getByRole('button', { name: 'Go to its center' }).click()
+  await expect(title(page)).toHaveText('Sagittarius A*')
+  for (const name of ['S2', 'S38', 'S55']) await expect(label(page, name)).toBeVisible()
+  // In a black sky, one step further in: the dark globe with the ring around it, both at their true size.
+  await page.getByRole('button', { name: 'See it up close' }).click()
+  await frames(page, 20)
+  await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > *:not(canvas)')) el.style.opacity = '0' })
+  const middle = await place(page, 'sgra')
+  const away = length(await eyeFrom(page, 'sgra'))
+  const tan = await page.evaluate(() => window.app.camera.tan)
+  /** Light on lines of sight that pass the middle so many km away. */
+  const light = async (km: number) => {
+    const px = ((800 / 2) * Math.tan(Math.asin(km / away))) / tan
+    const values = await brightness(page, [80, 95, 110, 125].map((angle) => [middle.x + Math.cos((angle * Math.PI) / 180) * px, middle.y + Math.sin((angle * Math.PI) / 180) * px] as [number, number]))
+    return values.sort((a, b) => a - b)[1]
+  }
+  expect(await light(11e6)).toBe(0)
+  // Half as bright on both sides, so far from the middle of the ring as half its thickness.
+  const linear = async (km: number) => (((await light(km)) / 255 + 0.055) / 1.055) ** 2.4
+  const ring = await linear(32.07e6)
+  for (const km of [19.2e6, 44.9e6]) expect((await linear(km)) / ring).toBeCloseTo(0.5, 1)
+  expect(await light(72e6)).toBeLessThan(3)
+  await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > *')) el.style.opacity = '' })
+  // On to one of its stars, which goes around in 16 years.
+  await search(page, 'S0-2')
+  await expect(title(page)).toHaveText('S2')
+  await expect(label(page, 'Sagittarius A*')).toBeVisible()
+  await page.getByRole('button', { name: 'Details' }).click()
+  await expect(page.locator('#panel')).toContainText('One orbit16.1 years')
+  const from = () => page.evaluate(() => { const { system, t } = window.app; return system.distance('sgra-s2' as never, 'sgra', t) })
+  await page.evaluate(() => window.app.setTime(6713))
+  await expect.poll(from).toBeLessThan(18e9)
+  await page.evaluate(() => window.app.setTime(6713 + 8 * 365.25))
+  await expect.poll(from).toBeGreaterThan(290e9)
+  await expect(page.locator('#panel')).toContainText('Next time closestIn 2034')
+  // Back at the planets, nothing of it is left.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('h')
+  await expect(label(page, 'Neptune')).toBeVisible()
+  await expect(label(page, 'Sagittarius A*')).toBeHidden()
+})

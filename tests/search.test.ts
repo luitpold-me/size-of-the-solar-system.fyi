@@ -65,3 +65,10 @@ test('stars and constellations are found by any of their names, the brighter sta
   for (const name of ['Mars', 'Titan', 'Europa', 'Pluto']) expect(all(name)[0]).toBe(name)
   expect(all('')).toEqual(['Sun', 'Earth', 'Jupiter', 'Saturn', 'Mars', 'Uranus', 'Neptune'])
 })
+
+test('the black hole and its stars are found by all their names, and the constellation keeps its own', () => {
+  const all = (query: string) => find(query, [...BODIES, ...FIGURES]).map((b) => b.name)
+  expect(all('sagittarius')[0]).toBe('Sagittarius')
+  for (const query of ['sagittarius a', 'black hole', 'center of the milky way']) expect(all(query)[0], query).toBe('Sagittarius A*')
+  for (const query of ['s2', 's0-2']) expect(all(query)[0], query).toBe('S2')
+})

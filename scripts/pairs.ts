@@ -11,7 +11,7 @@ type Vec3 = [number, number, number]
 /** Distance as parallax in thousandths of an arcsecond, motion in the same per year, speed in km/s. */
 export interface Far { mas: number; error: number; east: number; north: number; away?: number; from: (typeof SOURCES)[number] }
 
-interface Entry {
+export interface Entry {
   /** Where the center of mass is in the sky, in degrees at the given year. */
   at: [ra: number, dec: number, year: number]
   far: Far & { away: number }
@@ -100,11 +100,19 @@ function axes([, size, tilt, node, , e, angle]: Entry['orbit']): [Vec3, Vec3] {
   return [along(angle, size), along(angle + 90, size * Math.sqrt(1 - e * e))]
 }
 
+/** Directions at a place in the sky, given in degrees: north, east, and away from us. */
+export function skyAt(ra: number, dec: number) {
+  const [sr, cr, sd, cd] = [Math.sin(ra * RAD), Math.cos(ra * RAD), Math.sin(dec * RAD), Math.cos(dec * RAD)]
+  return ([[-sd * cr, -sd * sr, cd], [-sr, cr, 0], [cd * cr, cd * sr, sd]] as Vec3[]).map(turn) as [Vec3, Vec3, Vec3]
+}
+/** The half axes of an orbit in space, km, so many parsecs from here. */
+export const ellipse = (orbit: Entry['orbit'], [north, east, there]: [Vec3, Vec3, Vec3], parsecs: number) =>
+  axes(orbit).map(([x, y, z]) => fixed(sum([x, north], [y, east], [z, there]).map((v) => v * AU_KM * parsecs) as Vec3, 0))
+
 /** What the app needs to know about a pair. */
 export function pairOf(number: string, ids: string[]): Pair {
   const { at: [ra, dec, year], placeOf, motionOf, far, orbit, share, either, speed, from } = PAIRS[number]
-  const [sr, cr, sd, cd] = [Math.sin(ra * RAD), Math.cos(ra * RAD), Math.sin(dec * RAD), Math.cos(dec * RAD)]
-  const [north, east, there] = ([[-sd * cr, -sd * sr, cd], [-sr, cr, 0], [cd * cr, cd * sr, sd]] as Vec3[]).map(turn)
+  const [north, east, there] = skyAt(ra, dec)
   const across = (AU_KM / (far.mas / 1000)) / (YEAR * 86400)
   const ly = (1000 / far.mas) * PARSEC_LY
   /** From a star to the center, as a share of the way from A to B. */
@@ -114,7 +122,7 @@ export function pairOf(number: string, ids: string[]): Pair {
   const pull = later.map((x, k) => ((x - earlier[k]) / 0.1) * back(motionOf))
   const pace = sum([(far.north / 1000 + pull[0]) * across, north], [(far.east / 1000 + pull[1]) * across, east], [far.away, there])
   const place = sum([ly + way[2], there], [way[0], north], [way[1], east], [(2000 - year) / C_KM_S, pace])
-  const [close, ahead] = axes(orbit).map(([x, y, z]) => fixed(sum([x, north], [y, east], [z, there]).map((v) => v * (AU_KM / (far.mas / 1000))) as Vec3, 0))
+  const [close, ahead] = ellipse(orbit, [north, east, there], 1000 / far.mas)
   return {
     ids, place: fixed(place, 9), pace: fixed(pace, 3), close, ahead, e: orbit[5], days: Number((orbit[0] * YEAR).toFixed(2)), start: Number(((orbit[4] - 2000) * YEAR).toFixed(2)), share: Number(share.toFixed(5)), ...(either && { either }), speed, from,
   }

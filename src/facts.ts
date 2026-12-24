@@ -1,15 +1,17 @@
 import { figureOf } from './figures.ts'
-import { BODIES, called, info, isProbe, isStar, moonsOf, starOf, type BodyId } from './bodies.ts'
+import { BODIES, called, info, isDeep, isProbe, isStar, moonsOf, starOf, type BodyId } from './bodies.ts'
 import { OORT, SOUNDED, fieldOf, type Border } from './borders.ts'
+import { CLOSE_STARS, HOLE, closeStarOf, type CloseStar } from './center.ts'
+import type { Vec3 } from './ephemeris.ts'
 import { FAINT_RINGS, outerOf } from './faint-rings.ts'
 import { MAPS } from './maps.ts'
 import { heightOf, ringOf, spanOf, type Orbit } from './orbits.ts'
 import { axesOf } from './rotation.ts'
-import { AU_KM, C_KM_S, dot, isPoint, length, LY_KM, physical, radiusOf, unit, type SolarSystem } from './system.ts'
+import { AU_KM, C_KM_S, dot, isPoint, length, LY_KM, physical, radiusOf, sub, unit, type SolarSystem } from './system.ts'
 import { PARSEC_LY } from './star-files.ts'
 import { pairOf, partnerOf } from './pairs.ts'
 import type { Straight } from './stars.ts'
-import { toUnix } from './time.ts'
+import { RANGE, toUnix } from './time.ts'
 
 /** Every value on screen names its source. The type makes `source` mandatory. */
 export const SOURCES = {
@@ -164,7 +166,12 @@ export const SOURCES = {
   galaxyModel: { label: 'Stars and gravity of the Milky Way, Hunter 2024', url: 'https://arxiv.org/abs/2403.18000' },
   galaxyBar: { label: 'The bar in the middle of the Milky Way, Sormani 2022', url: 'https://arxiv.org/abs/2204.13114' },
   galaxyColor: { label: 'Color of the Milky Way, Licquia 2015', url: 'https://arxiv.org/abs/1508.04446' },
-  galaxyCenter: { label: 'Distance of the center of the Milky Way, GRAVITY 2021', url: 'https://arxiv.org/abs/2101.12098' },
+  centerOrbits: { label: 'Sagittarius A* and the stars around it, GRAVITY 2024', url: 'https://arxiv.org/abs/2409.12261' },
+  centerOrbits2022: { label: 'Older orbits of four of them, GRAVITY 2022', url: 'https://arxiv.org/abs/2112.07478' },
+  youngOrbits: { label: 'Orbits of young stars in the center, von Fellenberg 2022', url: 'https://arxiv.org/abs/2205.07595' },
+  olderOrbits: { label: 'Orbits of stars in the center, Gillessen 2017', url: 'https://arxiv.org/abs/1611.09144' },
+  centerImage: { label: 'Picture of Sagittarius A*, Event Horizon Telescope 2022', url: 'https://arxiv.org/abs/2311.08680' },
+  horizon: { label: 'Size of a black hole on Wikipedia', url: 'https://en.wikipedia.org/wiki/Schwarzschild_radius' },
   galaxyTurn: { label: 'Motion of Sagittarius A*, Reid & Brunthaler 2020', url: 'https://arxiv.org/abs/2001.04386' },
   arms: { label: 'Spiral arms and places where stars are born, Reid 2019', url: 'https://arxiv.org/abs/1910.03357' },
   cepheids: { label: 'Cepheids in the Milky Way, Skowron 2025', url: 'https://arxiv.org/abs/2406.09113' },
@@ -459,8 +466,23 @@ function starNotes(id: BodyId, system: SolarSystem): Note[] {
   ]
 }
 
+const EARTH_DATES = 'It is where we see it from Earth on the date shown. The light for that left about 27,000 years earlier.'
+const HOLE_NOTES: Note[] = [
+  { text: 'The black globe is as large as the horizon of a black hole of this mass that does not spin. Nothing comes back from in there. How fast it really spins is not known.', source: ['horizon', 'centerOrbits'] },
+  { text: 'The ring is what the Event Horizon Telescope saw in 2017 with radio waves 1.3 mm long. No eye sees those, so it has no color here, and its brightness means nothing. Its width is measured, but its thickness only roughly. Some parts of it were brighter than others, but not where for sure, so it is even here.', source: ['centerImage'] },
+  { text: 'Nobody has seen it from another side than ours. Here it looks the same from everywhere. That its gravity bends the light of whatever is behind it is not shown.', source: ['centerImage'] },
+  { text: `Many more stars are around it. Shown are the ${CLOSE_STARS.length} whose orbits two studies agree on, to within a quarter of half their length at any time from 1950 to 2100.`, source: ['centerOrbits', 'centerOrbits2022', 'youngOrbits', 'olderOrbits'] },
+  { text: EARTH_DATES, source: ['centerOrbits', 'light'] },
+]
+const closeNotes = ({ from }: CloseStar): Note[] => [
+  { text: 'Its size is not known, so only its position is shown.', source: ['wikipedia'] },
+  { text: 'The gravity of the black hole is so strong that the orbit itself slowly turns. That follows from the theory of relativity.', source: ['centerOrbits'] },
+  { text: `Two studies of its orbit were compared, and the newer one is shown. ${EARTH_DATES}`, source: from },
+]
+
 export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   if (isStar(id)) return [...starNotes(id, system), ...(NOTES[id] ?? [])]
+  if (isDeep(id)) return closeStarOf(id) ? closeNotes(closeStarOf(id)!) : HOLE_NOTES
   const more = NOTES[id] ?? []
   const notes: Note[] = []
   if (isProbe(id)) {
@@ -650,6 +672,51 @@ function starFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fa
   return out
 }
 
+/** What everything among the stars has: how far away it is, and since when its light travels. */
+const farFacts = (id: BodyId, t: number, system: SolarSystem): Fact[] => {
+  const { measured } = straightOf(id, system)
+  return [
+    { label: 'From Earth', value: formatFar(system.distance(id, 'earth', t), id, system), source: [measured], main: true },
+    { label: 'The light we see left it', value: yearLeft(id, t, system), source: [measured, 'light'], main: true },
+  ]
+}
+
+function holeFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fact[] {
+  const { error, kmPerSecond, measured } = straightOf(id, system)
+  const { horizonKm, ring, suns } = HOLE
+  return [
+    ...farFacts(id, t, system),
+    { label: 'Mass', value: `${sig(suns / 1e6, 2)} million Suns${all ? ` (${formatMass(HOLE.gm / G)})` : ''}`, source: all ? [measured, 'gravity'] : [measured], main: true },
+    { label: 'Diameter of its horizon', value: `${sig((2 * horizonKm) / 1e6, 3)} million km, ${sig(horizonKm / radiusOf('sun'), 2)} times the Sun`, source: [measured, 'horizon'], main: true },
+    { label: 'Diameter of the ring of light', value: `${sig((2 * ring.km) / 1e6, 2)} million km`, source: ['centerImage', measured], main: true },
+    ...(all ? [{ label: 'Give or take', value: `${sig((system.distance(id, 'earth', t) / LY_KM) * error, 2)} light-years`, source: [measured, 'centerOrbits2022'] } as Fact] : []),
+    { label: 'Stars shown around it', value: String(CLOSE_STARS.length), source: ['centerOrbits', 'youngOrbits'] },
+    { label: 'Speed relative to the Sun', value: `${sig(kmPerSecond, 3)} km/s, mostly the Sun’s own way around it`, source: ['galaxyTurn', 'arms'] },
+  ]
+}
+
+function closeStarFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fact[] {
+  const { close, e, days, start, off, from } = closeStarOf(id)!
+  const hole = info(info(id).parent!).name
+  const curve = system.curve(id)
+  // From the curve itself: so far from the Sun, positions are too coarse for this.
+  const speed = length(sub(curve.position(t + 0.01), curve.position(t - 0.01))) / (0.02 * 86400)
+  const half = length(close as Vec3)
+  const next = start + Math.ceil((t - start) / days) * days
+  const source = [from[0]]
+  return [
+    { label: `From ${hole}`, value: formatKm(Number(length(curve.position(t)).toPrecision(3))), source, main: true, to: info(id).parent },
+    { label: 'Speed around it', value: `${sig(speed, 3)} km/s, ${sig((speed / C_KM_S) * 100, 2)}% of the speed of light`, source: [...source, 'light'], main: true },
+    { label: 'One orbit', value: `${sig(days / 365.25, 3)} years`, source, main: true },
+    { label: 'When closest', value: formatKm(Number((half * (1 - e)).toPrecision(3))), source, main: true },
+    { label: 'Next time closest', value: next > RANGE.end ? 'After 2100' : `In ${new Date(toUnix(next) * 1000).getUTCFullYear()}`, source, main: true },
+    { label: 'When farthest', value: formatKm(Number((half * (1 + e)).toPrecision(3))), source },
+    { label: 'Two studies differ by', value: `Up to ${formatKm(off)}`, source: from },
+    ...farFacts(id, t, system).map((f) => ({ ...f, main: false })),
+    ...(all ? [{ label: 'Shape of its orbit', value: `Eccentricity ${sig(e, 3)}`, source } as Fact] : []),
+  ]
+}
+
 /** The first star that a probe passes after it has left us, and the one it comes closest to in the next million years: thousands of years from now, and parsecs between them. */
 const PASSES: Partial<Record<BodyId, [first: Pass, closest: Pass]>> = {
   voyager1: [['Proxima Centauri', 16.7, 1.072], ['TYC 3135-52-1', 302.7, 0.296]],
@@ -663,6 +730,7 @@ const passOf = ([star, thousandYears, parsecs]: Pass) => `${star} in ${sig(thous
 /** What a card lists: what most people want to know, or `all` there is. */
 export function facts(id: BodyId, t: number, system: SolarSystem, all = true): Fact[] {
   if (isStar(id)) return starFacts(id, t, system, all)
+  if (isDeep(id)) return (info(id).parent ? closeStarFacts : holeFacts)(id, t, system, all)
   const out: Fact[] = []
   const add = (label: string, value: string, ...source: SourceId[]) => out.push({ label, value, source })
   const addMain = (...fact: Parameters<typeof add>) => {

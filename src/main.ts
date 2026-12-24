@@ -1,7 +1,7 @@
 import './style.css'
 import { ACCENTS } from './accents.ts'
 import { SEEN_LY, TRACES, traceOf } from './arms.ts'
-import { BODIES, MARKED, STARS, called, info, isProbe, isStar, type Body, type BodyId } from './bodies.ts'
+import { BODIES, MARKED, STARS, called, info, isDeep, isProbe, isStar, moonsOf, type Body, type BodyId } from './bodies.ts'
 import manifest from './data/ephemeris.json'
 import ephemerisFile from './data/ephemeris.bin?url'
 import ringsFile from './data/rings.bin?url'
@@ -14,6 +14,7 @@ import { loadCurves, type Curve, type EphemerisManifest, type Vec3 } from './eph
 import { SOURCES, absence, borderFacts, borderNotes, facts, formatAu, formatDuration, formatFar, formatKm, lightTime, monthDay, monthOf, noteOf, orbitAbsence, orbitFacts, orbitNotes, roughly, shortDay, sig, trillions, yearLeft, type Fact } from './facts.ts'
 import { FIGURES, figureOf, meaning, shapeOf, sideOf, sunIn, type Figure, type FigureId } from './figures.ts'
 import { FAINT_RINGS } from './faint-rings.ts'
+import { closeStarOf } from './center.ts'
 import { CENTER_LY, GALACTIC, ROUND_YEARS } from './galactic.ts'
 import { KINDS, countOf } from './galaxy.ts'
 import { GROUPS, groupOf, type GroupId } from './groups.ts'
@@ -195,28 +196,36 @@ async function start() {
   }
 
   /** View height after flying to a body, km: the whole globe with some space around it. Of a moon without a size, its way around the planet. */
-  const viewKm = (id: BodyId) => {
+  const viewKm = (id: BodyId): number => {
     const planet = system.around(id, t)
     if (isStar(id)) {
       const partner = partnerOf(id) as BodyId | undefined
       // From one star of a pair to the other, both stay in sight. Else with the Sun beside it, because how far that is says the most about it.
-      return partner && stageOf(partner) ? pairKm(id) : system.distance(id, 'sun', t) * 2.5
+      return partner && stageOf(partner) ? groupKm(id) : mapKm(id)
     }
+    if (isDeep(id)) return groupKm(id)
     if (isProbe(id)) return planet ? system.distance(id, planet, t) * 2.5 : 4e7
     return isPoint(id) ? orbitKm(id) * 2.5 : Math.max(radiusOf(id) * 3.75, (info(id).rings?.outer ?? 0) * 2.9, (FAINT_RINGS[id]?.main ?? 0) * 2.4)
   }
 
-  /** A star itself, with some space around it. */
-  const closeKm = (id: BodyId) => radiusOf(id) * 3.75
-  /** A star and its partner, wherever on their orbits they are. */
-  const pairKm = (id: BodyId) => {
-    const { close, e } = pairOf(id)!
-    return length(close as Vec3) * (1 + e) * 2.5
+  /** A star or the black hole with the Sun beside it. */
+  const mapKm = (id: BodyId) => system.distance(id, 'sun', t) * 2.5
+  /** The thing itself, with some space around it. */
+  const closeKm = (id: BodyId) => {
+    const { ring } = physical(id)!
+    return Math.max(radiusOf(id) * 3.75, ring ? (ring.km + ring.thick) * 2.6 : 0)
   }
-  /** How far into a star the view goes: 0 for the map, 1 for a pair, 2 for the globe. */
+  /** What circles what, wherever on their orbits they are: a star and its partner, or a star and the black hole. That is shown with its best known star. 0 for a star that is alone. */
+  const groupKm = (id: BodyId): number => {
+    const orbit = pairOf(id) ?? closeStarOf(id)
+    if (orbit) return length(orbit.close as Vec3) * (1 + orbit.e) * 2.5
+    const [first] = [...moonsOf(id)].sort((a, b) => info(b).rank - info(a).rank)
+    return first ? groupKm(first) : 0
+  }
+  /** How far into it the view goes: 0 for the map, 1 for what circles there, 2 for the globe. */
   function stageOf(id: BodyId) {
     if (target !== id) return 0
-    return !isPoint(id) && camera.bound < closeKm(id) * 300 ? 2 : pairOf(id) && camera.bound < pairKm(id) * 30 ? 1 : 0
+    return !isPoint(id) && camera.bound < closeKm(id) * 300 ? 2 : camera.bound < groupKm(id) * 30 ? 1 : 0
   }
 
   /** From CSS pixels to those the canvas has. */
@@ -224,8 +233,8 @@ async function start() {
 
   function minHeight(id: BodyId | 'photon') {
     if (id === 'photon') return 10
-    // Stop where the maps run out of detail.
-    return isPoint(id) ? 1000 : radiusOf(id) * 0.3
+    // Stop where the maps run out of detail, or the places run out of digits.
+    return isPoint(id) ? Math.max(1000, length(system.position(id, t)) * 1e-12) : radiusOf(id) * 0.3
   }
 
   function select(id: BodyId, focus = true, km = viewKm(id)) {
@@ -653,8 +662,10 @@ async function start() {
     for (const b of cast) {
       if (b.id === 'sun' || !system.exists(b.id, t)) continue
       // A body the user has chosen holds the camera a bit farther out than its gravity would.
-      const chosen = selected() !== b.id ? 0 : isPoint(b.id) || isStar(b.id) ? viewKm(b.id) * 2.5 : radiusOf(b.id) * 50
-      const reach = Math.max(chosen, isStar(b.id) ? radiusOf(b.id) * 1000 : system.hill(b.id, t))
+      const chosen = selected() !== b.id ? 0 : isDeep(b.id) ? mapKm(b.id) * 2.5 : isPoint(b.id) ? viewKm(b.id) * 2.5 : radiusOf(b.id) * 50
+      let reach = Math.max(chosen, system.hill(b.id, t))
+      // Around the black hole, a chosen star comes before the hole. From farther out, only the star holds the camera.
+      if (b.deep && b.parent && length(sub(eye, system.position(b.parent, t))) < system.hill(b.parent, t)) reach = Math.min(reach, 0.999 * system.hill(b.parent, t))
       if (reach < best.reach && length(sub(eye, system.position(b.id, t))) < reach) best = { id: b.id, reach }
     }
     return best.id
@@ -799,7 +810,7 @@ async function start() {
   const RIDE_SPEEDS = [1, 10, 60, 600]
 
   function startRide(to: BodyId, t0 = t) {
-    if (isStar(to)) return
+    if (isDeep(to)) return
     if (!system.exists(to, t0)) return refuse(absence(to, t0, system).text)
     const aim = system.aimLight(to, t0, radiusOf(to))
     if (!aim) return refuse(`The data for ${called(to)} ends before this light would arrive.`)
@@ -856,7 +867,7 @@ async function start() {
   const metBy = (f: Flash) => f.arrivals.filter((a) => a.seconds <= (t - f.t0) * DAY).length
 
   function startFlash(from: BodyId) {
-    if (ride || isStar(from)) return
+    if (ride || isDeep(from)) return
     const next = flashFrom(from, t, system)
     if (!next?.arrivals.length) return refuse('The data ends before this light would arrive anywhere.')
     sound.play('flash')
@@ -1161,7 +1172,7 @@ async function start() {
         const { name } = vistaOf(about.id)!
         if (about.id === 'stars') return plain(name, 'The stars that the naked eye sees from Earth, at their true distances.')
         return {
-          content: [heading(name, 'huge'), far, act(...actions(), text('Back to the planets', overview))],
+          content: [heading(name, 'huge'), far, act(...actions(toCenter()), text('Back to the planets', overview))],
           update() {
             const all = 'Our galaxy, with around 100 billion stars. '
             if (camera.perspective) return tell(far, `${all}The Sun is `, `${sig(length(eyeInSpace()) / LY_KM, 2)} light-years`, ' away, one of them.')
@@ -1173,14 +1184,14 @@ async function start() {
       case 'body': {
         const { id } = about
         const earth = id === 'earth'
-        const visit = isStar(id) ? visitOf(id) : null
+        const visit = isDeep(id) ? visitOf(id) : null
         const go = visit?.all ?? (id === 'sun' ? [] : [button('Ride the light', () => startRide(id), 'go')])
         return {
           content: [heading(info(id).name, 'huge', ACCENTS[id]), far, act(...actions(...go))],
           update() {
             const km = system.distance(earth ? 'moon' : id, 'earth', t)
             visit?.update()
-            if (isStar(id)) return tell(far, '', formatFar(km, id, system), ` from Earth. The light we see left it ${yearLeft(id, t, system)}.`)
+            if (isDeep(id)) return tell(far, '', formatFar(km, id, system), ` from Earth. The light we see left it ${yearLeft(id, t, system)}.`)
             tell(far, earth ? 'The Moon is ' : '', formatKm(km), `${earth ? ' away' : ' from Earth'}. Light needs ${lightTime(km)}.`)
           },
         }
@@ -1393,11 +1404,11 @@ async function start() {
     return { el, update: now }
   }
 
-  /** One button for a star, which leads one step further in, and from the last one back out. The keyboard stays on it. */
+  /** One button for what is out among the stars, which leads one step further in, and from the last one back out. The keyboard stays on it. */
   function visitOf(id: BodyId) {
     const steps = [
-      { text: 'Show it with the Sun', go: () => select(id, false) },
-      ...(pairOf(id) ? [{ text: 'See both stars', go: () => select(id, false, pairKm(id)) }] : []),
+      { text: 'Show it with the Sun', go: () => select(id, false, mapKm(id)) },
+      ...(groupKm(id) ? [{ text: pairOf(id) ? 'See both stars' : info(id).parent ? 'See its orbit' : 'See the stars around it', go: () => select(id, false, groupKm(id)) }] : []),
       ...(isPoint(id) ? [] : [{ text: 'See it up close', go: () => select(id, false, closeKm(id)) }]),
     ]
     const next = () => steps[(Math.min(stageOf(id), steps.length - 1) + 1) % steps.length]
@@ -1413,7 +1424,7 @@ async function start() {
     const rows = rowsOf(list(), refs)
     const moments = momentList(id, refs)
     const travel = id === 'earth' ? null : travelFold(id, refs)
-    const visit = isStar(id) ? visitOf(id) : null
+    const visit = isDeep(id) ? visitOf(id) : null
     const lit = id === 'sun' ? [] : [button('Ride the light', () => startRide(id), 'go')]
     const buttons = visit?.all ?? [...lit, button('Send a flash', () => startFlash(id), 'plain')]
     refreshSheet = () => {
@@ -1424,7 +1435,7 @@ async function start() {
       now.forEach((f, i) => set(rows[i].value, f.value))
       travel?.update()
     }
-    const night = settings.night && b.look !== 'star' && !isPoint(id)
+    const night = settings.night && b.look !== 'star' && b.look !== 'hole' && !isPoint(id)
     const note = node('p', 'note', ...noteOf(id, system).flatMap((n) => [n.text, refs.cite(n.source), ' ']), night ? `The night side${b.rings ? ', all shadows and the unlit side of the rings are' : ' is'} brightened to show the whole ${b.rings ? 'planet' : 'globe'}.` : '')
     const part = (main: boolean) => rows.filter((r) => (r.main ?? false) === main).map((r) => r.el)
     const toggle = button(settings.details ? 'Fewer values' : 'More values', () => menu.set('details', !settings.details), 'quiet')
@@ -1432,7 +1443,7 @@ async function start() {
       ...headOf(b), node('dl', 'key', ...part(true)),
       ...(buttons.length ? [node('div', 'act', ...buttons)] : []),
       ...moments, ...(travel ? [travel.el] : []),
-      foldOf('values', [isStar(id) ? 'Brightness and speed' : isProbe(id) ? 'Distances and launch' : 'Orbit and rotation'], node('dl', '', ...part(false)), ...(more ? [toggle] : [])),
+      foldOf('values', [isStar(id) ? 'Brightness and speed' : isDeep(id) ? 'Place and motion' : isProbe(id) ? 'Distances and launch' : 'Orbit and rotation'], node('dl', '', ...part(false)), ...(more ? [toggle] : [])),
       foldOf('notes', ['What you see here'], note),
       refs.list(link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
     ]
@@ -1555,13 +1566,15 @@ async function start() {
     ]
   }
 
+  const toCenter = () => button('Go to its center', () => select('sgra'), 'go')
+
   function galaxyPanel() {
     const refs = new References()
     const row = rowsWith(refs)
     const { name, kind } = vistaOf('galaxy')!
     const sizes = node('dl', '',
       row('Stars', 'About 100 billion', 'milkyWay'), row('Width of its disc', 'About 100,000 light-years', 'milkyWay'),
-      row('From the Sun to its center', `${sig(CENTER_LY, 2)} light-years`, 'galaxyCenter'),
+      row('From the Sun to its center', `${sig(CENTER_LY, 2)} light-years`, 'centerOrbits'),
       row('One round of the Sun', `About ${sig(ROUND_YEARS / 1e6, 1)} million years`, 'galaxyTurn'))
     const legend = KINDS.map(({ id, name, color, source }) => {
       const label = node('span', 'swatch', name)
@@ -1569,7 +1582,7 @@ async function start() {
       return row(label, count.format(countOf(id)), source)
     })
     return [
-      heading(name), node('p', 'kind', kind), sizes,
+      heading(name), node('p', 'kind', kind), sizes, node('div', 'act', toCenter()),
       node('h2', '', 'Measured one by one'), node('dl', '', ...legend),
       node('p', 'note', 'Each of these dots stands where it was measured. The colors only tell them apart. Most are on our side, because beyond the center, dust and distance hide almost everything.', refs.cite(['cepheids'])),
       node('p', 'note', 'Nobody has seen the Milky Way from outside. The glow is a model of where the mass of its stars is, made from star counts and from how stars and gas move. Dust and spiral arms are not in it.', refs.cite(['galaxyModel', 'galaxyBar']),
@@ -2111,13 +2124,14 @@ async function start() {
     else line = 0
     // From out here, the Sun and all of its planets are one point, and one name is enough.
     const far = amongStars() > 0.3 || length(focus) > LY_KM
-    /** A star on the screen that is more than a dot: a globe, or one of two whose orbits are wide enough. */
+    /** A star on the screen that is more than a dot: a globe, or on an orbit that is wide enough. What others circle marks the center of the galaxy as soon as that shows. */
     const isNear = (id: BodyId) => {
-      if (!isStar(id) || (isPoint(id) && !pairOf(id))) return false
+      if (moonsOf(id).length) return sky.galaxy.shown >= 0.9
+      if (isPoint(id) && !system.reachKm(id, t)) return false
       const p = system.position(id, t)
       return (radiusOf(id) * pxPerKm > 0.25 * k * length(sub(p, eye)) || orbitPx(id) > APART) && inView(toView(p, focus, basis), radiusOf(id) + 2 * system.reachKm(id, t))
     }
-    cast = BODIES.filter((b) => (!plain || b.rank >= 4) && (chosen(b.id) || b.id === 'sun' || (far ? isNear(b.id) : !b.dot)) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || orbitPx(b.id) > APART))
+    cast = BODIES.filter((b) => (!plain || b.rank >= 4) && (chosen(b.id) || b.id === 'sun' || (b.deep ? far && isNear(b.id) : !far && !b.dot)) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || orbitPx(b.id) > APART))
     /** Asteroids and most probes wait until the camera is among them: seen from far out, their names would hide the planets. */
     const early = ({ id, kind }: Body) => (kind === 'Asteroid' || isProbe(id)) && !system.around(id, t) && orbitPx(id) < 250
     const casted = new Set(cast.map((b) => b.id))
@@ -2185,7 +2199,7 @@ async function start() {
       const near = selected() ?? (camera.perspective || target === 'photon' ? id : target)
       const from = near !== id ? system.position(near, t) : camera.perspective ? eye : focus
       const km = length(sub(p, from))
-      return { id, x, y: -y, lines: [`${info(id).name}, ${isStar(near) ? formatFar(km, near, system) : formatKm(km)}`] }
+      return { id, x, y: -y, lines: [`${info(id).name}, ${isDeep(near) ? formatFar(km, near, system) : formatKm(km)}`] }
     }
 
     /** Outlines of what nobody can see, each with its name on it. */

@@ -18,8 +18,9 @@ export function outward(longitude: number, latitude: number, distance: number): 
   return [0, 1, 2].map((i) => GALACTIC[0][i] * x + GALACTIC[1][i] * y + GALACTIC[2][i] * z) as Vec3
 }
 
-/** From the Sun to Sagittarius A*, light-years: 8,277 parsecs, measured by the GRAVITY collaboration in 2021 with the stars that circle it. */
-export const CENTER_LY = 8277 * PARSEC_LY
+/** From the Sun to Sagittarius A*, parsecs. Measured with the stars that circle it, see https://arxiv.org/abs/2409.12261, table B.1. */
+export const CENTER_PARSECS = 8275.9
+export const CENTER_LY = CENTER_PARSECS * PARSEC_LY
 /** How long the Sun takes for one round at its speed today, years. Reid & Brunthaler 2020 saw Sagittarius A* move backward by 6.411 thousandths of an arcsecond each year. */
 export const ROUND_YEARS = (360 * 3600 * 1000) / 6.411
 /** Where it is, light-years from the Sun. */

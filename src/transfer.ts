@@ -3,7 +3,7 @@
  * when the probe arrives. Both ends are JPL's positions, the orbit in between is calculated. The dates come from
  * scripts/build-flights.ts.
  */
-import { info, isProbe, isStar, type BodyId } from './bodies.ts'
+import { info, isProbe, isDeep, type BodyId } from './bodies.ts'
 import flights from './data/flights.json' with { type: 'json' }
 import { cross } from './elements.ts'
 import type { Vec3 } from './ephemeris.ts'
@@ -82,7 +82,7 @@ export function along({ from, velocity }: Pick<Transfer, 'from' | 'velocity'>, s
 }
 
 /** Whether something goes around the Sun like a planet. */
-export const isGoal = (id: BodyId) => id !== 'sun' && id !== 'earth' && !info(id).parent && !isProbe(id) && !isStar(id)
+export const isGoal = (id: BodyId) => id !== 'sun' && id !== 'earth' && !info(id).parent && !isProbe(id) && !isDeep(id)
 
 /** km/s around the Sun. */
 export function velocityOf(id: BodyId, t: number, system: SolarSystem): Vec3 {

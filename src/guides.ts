@@ -209,7 +209,7 @@ export const GUIDES: Guide[] = [
         text: () => `Of the stars that the naked eye can see, about 97 in 100 are less than ${sig(SEEN_LY, 1)} light-years away. All constellations are made of them.`,
       },
       {
-        title: 'The galaxy around them', about: 'galaxy', source: ['milkyWay', 'galaxyCenter', 'horizons'],
+        title: 'The galaxy around them', about: 'galaxy', source: ['milkyWay', 'centerOrbits', 'horizons'],
         text(system, t) {
           const speed = system.speed('voyager1', t)
           const years = speed && t > day('1981-01-01') ? ` At the speed of Voyager 1, it would take ${sig((CENTER_LY * C_KM_S) / speed / 1e6, 2)} million years to get there.` : ''

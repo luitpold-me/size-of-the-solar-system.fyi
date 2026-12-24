@@ -27,7 +27,7 @@ export function accent(color = [1, 1, 1]) {
 
 /** One color per object for its orbit, dot and name. These are guides: the bodies themselves keep their true colors. */
 export const ACCENTS = Object.fromEntries([
-  ...BODIES.map(({ id, look }) => [id, look === 'star' ? LIGHT : look === 'probe' ? MADE : accent(physical(id)?.color)]),
+  ...BODIES.map(({ id, look }) => [id, look === 'star' || look === 'hole' ? LIGHT : look === 'probe' ? MADE : accent(physical(id)?.color)]),
   ...[...GROUPS, ...BORDERS, ...TRACES].map(({ id }) => [id, accent()]),
   ...ORBITS.map(({ id }) => [id, MADE]),
   ...[...VISTAS, ...FIGURES].map(({ id }) => [id, LIGHT]),

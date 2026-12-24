@@ -24,7 +24,7 @@ export function find<T extends Pick<Body, 'name' | 'kind' | 'rank' | 'also'>>(qu
     if (plain(b.name).split(/\s+/).some((w) => w.startsWith(q))) return 1
     if (squeeze(b.name).includes(q)) return 2
     return [b.kind, b.also ?? ''].some((kind) => {
-      const words = plain(kind).split(/\s+/)
+      const words = kind.split(/\s+/).map(squeeze)
       return words.some((w, i) => {
         const rest = words.slice(i).join('')
         return rest.startsWith(q) || [w, rest].includes(q.replace(/s$/, ''))

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { AIR, TABLE, sunlightTable } from './air.ts'
-import { BODIES, info, isStar, type BodyId } from './bodies.ts'
+import { BODIES, info, isDeep, type BodyId } from './bodies.ts'
 import type { Basis } from './camera.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { FAINT_RINGS, FLAT_FRAGMENT, HULL_VERTEX, THICK_FRAGMENT, outerOf, ringNumbers, ringZero, turnedBy, type FaintRings } from './faint-rings.ts'
@@ -319,6 +319,27 @@ void main() {
   outColor = vec4(encode(sliver ? vec3(glow) : glow + layer), 1.0);
 }`
 
+/**
+ * The light around a black hole. Telescopes saw it from Earth as a ring that fades to both sides, half as bright at half
+ * its thickness from the middle line. It faces whoever looks. How bright it is here is a choice.
+ */
+const HOLE_FRAGMENT = /* glsl */ `
+in vec3 vNormal;
+in vec3 vView;
+in vec2 vUv;
+uniform vec3 uCenter;
+uniform vec2 uRing;
+void main() {
+  vec3 ray = rayThrough(vView);
+  if (dot(vNormal, ray) < 0.0) discard;
+  vec3 close = closest(vView, ray, uCenter);
+  // Whoever is inside and looks away from the middle has it behind them.
+  if (1.0 + (close.z + uCenter.z) * uK < 0.0) discard;
+  gl_FragDepth = depthOf(uCenter.z + close.z);
+  float off = 2.0 * (length(close) - uRing.x) / uRing.y;
+  outColor = vec4(encode(vec3(0.25 * exp(-0.6931472 * off * off))), 1.0);
+}`
+
 /** Flat rings around the equator. Their real thickness, about 10 m, would never cover a pixel here. */
 const RING_SIDES = 128
 const RING_PLANE = new THREE.RingGeometry(RINGS.inner, RINGS.outer / Math.cos(Math.PI / RING_SIDES), RING_SIDES)
@@ -399,7 +420,7 @@ WHITE.needsUpdate = true
 
 export class Globe {
   readonly mesh: THREE.Mesh
-  /** Air or corona around the body, drawn only when it would cover at least a pixel. */
+  /** Air, corona or the ring of a black hole around the body, drawn only when it would cover at least a pixel. */
   readonly halo: THREE.Mesh | null = null
   readonly rings: THREE.Mesh[] = []
   readonly faint: Faint | null = null
@@ -407,8 +428,8 @@ export class Globe {
   private uniforms
   private haloKm = 0
 
-  constructor(radii: number[], options: { light?: Light; corona?: boolean; air?: boolean; rings?: boolean; faint?: FaintRings; color?: number[] }) {
-    const { light, corona } = options
+  constructor(radii: number[], options: { light?: Light; ring?: { km: number; thick: number }; corona?: boolean; air?: boolean; rings?: boolean; faint?: FaintRings; color?: number[] }) {
+    const { light, corona, ring } = options
     this.radii = radii as Vec3
     this.uniforms = {
       uCenter: { value: new THREE.Vector3() },
@@ -440,12 +461,12 @@ export class Globe {
       })
     }
     if (options.faint) this.faint = new Faint(options.faint, this.uniforms)
-    if (!corona && !options.air) return
-    this.haloKm = corona ? radii[0] * (CORONA_RADII - 1) : AIR.topKm
-    this.halo = new THREE.Mesh(GLOBE, material(HALO_VERTEX, corona ? CORONA_FRAGMENT : AIR_GLSL + AIR_FRAGMENT,
-      { ...this.uniforms, uHalo: { value: 1 + this.haloKm / radii[0] } }, {
+    if (!corona && !options.air && !ring) return
+    this.haloKm = corona ? radii[0] * (CORONA_RADII - 1) : ring ? ring.km + 2 * ring.thick - radii[0] : AIR.topKm
+    this.halo = new THREE.Mesh(GLOBE, material(HALO_VERTEX, corona ? CORONA_FRAGMENT : ring ? HOLE_FRAGMENT : AIR_GLSL + AIR_FRAGMENT,
+      { ...this.uniforms, uHalo: { value: 1 + this.haloKm / radii[0] }, ...(ring && { uRing: { value: new THREE.Vector2(ring.km, ring.thick) } }) }, {
         transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
-        blendSrc: THREE.OneFactor, blendDst: corona ? THREE.OneFactor : THREE.SrcAlphaFactor,
+        blendSrc: THREE.OneFactor, blendDst: options.air ? THREE.SrcAlphaFactor : THREE.OneFactor,
       }))
     this.halo.frustumCulled = false
   }
@@ -914,20 +935,20 @@ export class SolarScene {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' })
     this.renderer.autoClear = false
     this.maps = new MapLoader(this.renderer, (id, map) => this.globes.get(id)!.setMap(map, MAPS[id]!), mapFailed)
-    for (const { id } of BODIES) if (!isStar(id)) this.globe(id)
+    for (const { id } of BODIES) if (!isDeep(id)) this.globe(id)
     this.world.add(this.guides)
     // Built ahead, so that the first globe does not stutter.
     this.renderer.compile(this.world, this.camera)
   }
 
-  /** Other stars get theirs when somebody comes close to them. There are many, and all look like the Sun to the graphics chip. */
+  /** Other stars and the black hole get theirs when somebody comes close to them. There are many, and all look like the Sun to the graphics chip. */
   globe(id: BodyId) {
     const b = physical(id)
     if (this.globes.has(id) || !b?.radii) return this.globes.get(id)
     // A matte ball looks 2/3 as bright as its surface when fully lit, hence 3/2. Nothing on a screen is brighter than white.
     const { light, albedo = 0, color = [albedo, albedo, albedo] } = b
     const share = Math.min(1.5, 1 / Math.max(...color))
-    const g = new Globe(b.radii, { light, corona: id === 'sun', air: id === 'earth', rings: Boolean(info(id).rings), faint: FAINT_RINGS[id], color: color.map((c) => c * share) })
+    const g = new Globe(b.radii, { light, ring: b.ring, corona: id === 'sun', air: id === 'earth', rings: Boolean(info(id).rings), faint: FAINT_RINGS[id], color: color.map((c) => c * share) })
     this.globes.set(id, g)
     this.world.add(g.mesh)
     if (g.halo) this.world.add(g.halo)

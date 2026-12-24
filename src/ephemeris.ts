@@ -88,6 +88,8 @@ interface StraightMeta extends Path {
 /** For the stars of a pair. */
 interface SwingMeta extends Path {
   kind: 'swing'
+  /** How far from round the orbit is. */
+  e: number
   /** The way of the center of mass, which the curve is counted from. */
   base: Curve
   /** Half the length of the ellipse. */

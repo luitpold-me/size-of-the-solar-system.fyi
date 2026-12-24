@@ -1,4 +1,5 @@
-import { info, isProbe, isStar, moonsOf, type BodyId } from './bodies.ts'
+import { info, isDeep, isProbe, moonsOf, type BodyId } from './bodies.ts'
+import { CLOSE_STARS, HOLE } from './center.ts'
 import data from './data/constants.json' with { type: 'json' } // also read by the build scripts
 import suns from './data/suns.json' with { type: 'json' }
 import { cross } from './elements.ts'
@@ -64,6 +65,8 @@ export interface Physical {
     nutDegree: number[]
   }
   light?: Light
+  /** Light around it: how far from its middle, and how thick, km. */
+  ring?: { km: number; thick: number }
   /** Known planets of a star. */
   planets?: number
   from: Partial<Record<'size' | 'mass' | 'spin' | 'orbit' | 'albedo' | 'color' | 'heat', SourceId>>
@@ -85,6 +88,8 @@ export interface Light {
 }
 const PHYSICAL = { ...data.bodies, ...suns } as unknown as Partial<Record<BodyId, Physical>>
 for (const { ids, days, from } of PAIRS) for (const id of ids as BodyId[]) PHYSICAL[id] = { ...PHYSICAL[id], orbitDays: days, from: { ...PHYSICAL[id]?.from, orbit: from[0] } }
+PHYSICAL.sgra = { radii: Array(3).fill(HOLE.horizonKm), gm: HOLE.gm, ring: HOLE.ring, color: [0, 0, 0], from: { mass: 'centerOrbits', size: 'horizon' } }
+for (const { id, days, from } of CLOSE_STARS) PHYSICAL[id] = { orbitDays: days, from: { orbit: from[0] } }
 export const physical = (id: BodyId): Physical | undefined => PHYSICAL[id]
 
 /** Largest radius, km. Probes and moons of unknown size are points. */
@@ -177,11 +182,11 @@ export class SolarSystem {
     return curve.covers(t) && (curve.meta.kind !== 'swing' || curve.meta.base.covers(t))
   }
 
-  /** Half the width of an orbit, km. For the way of a probe, its largest distance. A star has one if it is part of a pair. */
+  /** Half the width of an orbit, km. For the way of a probe, its largest distance. A star has one if it is part of a pair or circles a black hole. */
   reachKm(id: BodyId, t: number) {
     const leg = this.leg(id, t)
     if (leg.curve.meta.kind === 'swing') return leg.curve.meta.reachKm
-    if (isStar(id)) return 0
+    if (isDeep(id)) return 0
     if (!isProbe(id)) return orbitKm(id)
     return (leg.far ??= Math.max(...Array.from((leg.curve as Track).breaks, (at) => length(leg.curve.position(at)))))
   }
@@ -247,6 +252,8 @@ export class SolarSystem {
    */
   hill(id: BodyId, t: number) {
     if (id === 'sun') return Infinity
+    // Between the stars, that would lead far beyond what circles it here.
+    if (isDeep(id)) return Math.max(radiusOf(id) * 1000, ...moonsOf(id).map((m) => 3 * orbitKm(m)))
     const parent = info(id).parent ?? 'sun'
     return this.distance(id, parent, t) * Math.cbrt((physical(id)?.gm ?? 0) / (3 * physical(parent)!.gm!))
   }

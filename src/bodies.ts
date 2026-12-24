@@ -1,10 +1,11 @@
 /** What exists here, and how it belongs together. Numbers are in data/constants.json, positions in data/ephemeris.bin. */
 
+import { CLOSE_STARS } from './center.ts'
 import list from './data/moons.json' with { type: 'json' } // also read by the build scripts
 import stars from './data/stars.json' with { type: 'json' }
 import { RINGS } from './rings.ts'
 
-export type Look = 'star' | 'planet' | 'moon' | 'probe'
+export type Look = 'star' | 'planet' | 'moon' | 'probe' | 'hole'
 
 const planet = (name: string, rank: number, more = {}) => ({ name, kind: 'Planet', look: 'planet' as Look, rank, ...more })
 const dwarf = (name: string, more = {}) => ({ name, kind: 'Dwarf planet', look: 'planet' as Look, rank: 2.5, ...more })
@@ -30,7 +31,9 @@ interface Entry {
   article?: string
   /** On its way out of the solar system. */
   leaving?: boolean
-  /** One of hundreds of moons of unknown size, or a star: a dot, with a marker only while it is chosen or pointed at. */
+  /** Out among the stars, where distances are light-years. */
+  deep?: boolean
+  /** One of hundreds of moons of unknown size: a dot, with a marker only while it is chosen or pointed at. */
   dot?: boolean
 }
 
@@ -168,6 +171,7 @@ const TABLE = {
   juice: probe('Juice', { article: 'Jupiter_Icy_Moons_Explorer' }),
   ulysses: probe('Ulysses', { article: 'Ulysses_(spacecraft)' }),
   cassini: probe('Cassini', { article: 'Cassini%E2%80%93Huygens' }),
+  sgra: { name: 'Sagittarius A*', kind: 'Black hole', also: 'Center of the Milky Way', look: 'hole' as Look, rank: 3.5, deep: true, article: 'Sagittarius_A*' },
 } satisfies Record<string, Entry>
 
 export type NamedId = keyof typeof TABLE
@@ -205,17 +209,24 @@ export const STARS: Star[] = stars.map((s) => ({ ...s, id: `star-${s.id}` }))
 const STAR_BY_ID = new Map(STARS.map((s) => [s.id, s]))
 export const starOf = (id: BodyId) => STAR_BY_ID.get(id)
 // The brighter, the more important.
-const SUNS = STARS.map(({ id, name, also, mag, article }) => [id, { name, also, article, kind: 'Star', look: 'star', rank: 1 - mag / 100, dot: true }] as [string, Entry])
-export const BODIES: Body[] = [...Object.entries<Entry>(TABLE), ...DOTS, ...SUNS].map(([id, b]) => ({
+const SUNS = STARS.map(({ id, name, also, mag, article }) => [id, { name, also, article, kind: 'Star', look: 'star', rank: 1 - mag / 100, deep: true }] as [string, Entry])
+const ARTICLES: Record<string, string> = { S2: 'S2_(star)', S55: 'S55_(star)' }
+// The closer to the black hole, the more important.
+const NEAREST = CLOSE_STARS.map(({ id, name, also }, i) => [id, { name, also, article: ARTICLES[name] ?? 'Sagittarius_A*_cluster', kind: 'Star around a black hole', look: 'star', parent: 'sgra', rank: name === 'S2' ? 3 : 2 - i / 100, deep: true }] as [string, Entry])
+export const BODIES: Body[] = [...Object.entries<Entry>(TABLE), ...DOTS, ...SUNS, ...NEAREST].map(([id, b]) => ({
   ...b, id: id as BodyId, parent: b.parent as BodyId | undefined,
   wikipedia: `https://en.wikipedia.org/wiki/${b.article ?? b.name.replace(/ /g, '_')}`,
 }))
 const BY_ID = new Map(BODIES.map((b) => [b.id, b]))
 export const info = (id: BodyId) => BY_ID.get(id)!
 export const called = (id: BodyId) => info(id).called ?? info(id).name
-/** All but the moons of unknown size: what has a marker of its own. */
-export const MARKED = BODIES.filter((b) => !b.dot)
-/** Any star but the Sun. */
+/** All of the solar system but the moons of unknown size: what has a marker of its own. */
+export const MARKED = BODIES.filter((b) => !b.dot && !b.deep)
+/** Any star that is seen in the sky, but not the Sun. */
 export const isStar = (id: BodyId) => STAR_BY_ID.has(id)
+/** Stars and what is among them, far outside the solar system. */
+export const isDeep = (id: BodyId) => info(id).deep ?? false
 export const isProbe = (id: BodyId) => info(id).look === 'probe'
-export const moonsOf = (id: BodyId) => BODIES.filter((b) => b.parent === id).map((b) => b.id)
+const CIRCLING = new Map<BodyId, BodyId[]>()
+for (const { id, parent } of BODIES) if (parent) CIRCLING.set(parent, [...(CIRCLING.get(parent) ?? []), id])
+export const moonsOf = (id: BodyId) => CIRCLING.get(id) ?? []

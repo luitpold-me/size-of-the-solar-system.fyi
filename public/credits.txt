@@ -126,6 +126,17 @@ Milky Way from outside (galaxy.bin)
                       Changed: only certain ones, as places in space.
 
 
+Center of the Milky Way (center.json)
+
+  Black hole          GRAVITY Collaboration 2024, A&A 692, A242, https://arxiv.org/abs/2409.12261. Motion: Reid &
+                      Brunthaler 2020, ApJ 892, 39, https://arxiv.org/abs/2001.04386, and Reid et al. 2019, as above
+  Ring of light       Event Horizon Telescope Collaboration 2022, ApJL 930, L12, https://doi.org/10.3847/2041-8213/ac6674
+  Orbits of stars     GRAVITY Collaboration 2024, as above, and 2022, A&A 657, L12, https://arxiv.org/abs/2112.07478.
+                      Von Fellenberg et al. 2022, ApJL 932, L6, https://doi.org/10.3847/2041-8213/ac68ef, and Gillessen
+                      et al. 2017, ApJ 837, 30, https://doi.org/10.3847/1538-4357/aa5c41, both from VizieR
+                      Changed: only those that two papers agree on, as ellipses in space.
+
+
 Stars
 
   Which stars, where in the sky, how bright, their colors, some speeds, and names (stars.bin, stars.json)

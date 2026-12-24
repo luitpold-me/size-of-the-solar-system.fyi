@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { BODIES, STARS, info, isProbe, isStar, type BodyId } from '../src/bodies.ts'
+import { BODIES, STARS, info, isDeep, isProbe, type BodyId } from '../src/bodies.ts'
 import { Fall, Track, Waves, type Curve, type CurveMeta } from '../src/ephemeris.ts'
 import { SOURCES, absence, facts, formatFar, noteOf, sourceUrl, yearLeft } from '../src/facts.ts'
 import { axesOf, bodyAxes } from '../src/rotation.ts'
@@ -40,7 +40,7 @@ describe('curves match JPL Horizons', () => {
       return { id, worst: worstOf(mine, (r) => curve.position(r.t)), limit: LIMITS[id] ?? limitOf(curve, 10) }
     })
     // Five probes come in two parts: the way to a planet and the time around it.
-    expect(rows.length).toBe(BODIES.filter((b) => b.id !== 'sun' && !isStar(b.id)).length + 5)
+    expect(rows.length).toBe(BODIES.filter((b) => b.id !== 'sun' && !isDeep(b.id)).length + 5)
     expect(rows.filter((r) => !(r.worst < r.limit))).toEqual([])
   })
 
@@ -382,6 +382,6 @@ describe('facts', () => {
   })
 
   test('moons know their planet', () => {
-    for (const b of BODIES) if (b.parent) expect(b.kind).toBe(`Moon of ${info(b.parent).name}`)
+    for (const b of BODIES) if (b.parent && !b.deep) expect(b.kind).toBe(`Moon of ${info(b.parent).name}`)
   })
 })

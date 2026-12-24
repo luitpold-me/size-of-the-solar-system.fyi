@@ -1,9 +1,11 @@
 /** The stars: where they are, how they move, and which of them have a name here. Made by scripts/build-stars.ts. */
 
 import { STARS } from './bodies.ts'
+import { CLOSE_STARS, HOLE } from './center.ts'
 import { cross } from './elements.ts'
 import { Curve, type Vec3 } from './ephemeris.ts'
-import { apart, pairOf, partOf, type Pair } from './pairs.ts'
+import type { SourceId } from './facts.ts'
+import { apart, pairOf, partOf, type Ellipse } from './pairs.ts'
 import { OBLIQUITY } from './rotation.ts'
 import { AWAY_BYTES, PARSEC_LY, SKY_BYTES, SOURCES, STEP_ERROR, STEP_MOTION, UNMEASURED } from './star-files.ts'
 import { C_KM_S, LY_KM, length, scale, unit } from './system.ts'
@@ -79,6 +81,15 @@ export const distances = ({ count, place }: StarTable) =>
 export const faintOnes = ({ count, place, look }: StarTable) =>
   Array.from({ length: count }, (_, i) => [look[i * 2] / 1000, Math.hypot(place[i * 3], place[i * 3 + 1], place[i * 3 + 2])]).filter(([absolute, ly]) => ly < NOWHERE / 2 && absolute + 5 * Math.log10(ly / PARSEC_LY / 10) > 6.501).length
 
+/** Where something is at J2000, light-years from the Sun, and how fast it moves, km/s. */
+interface Way {
+  place: ArrayLike<number>
+  pace: ArrayLike<number>
+  error: number
+  measured: SourceId
+  older?: boolean
+}
+
 /** Over 150 years, the way of a star around the center of the Milky Way is a straight line. */
 export class Straight extends Curve {
   private readonly from: Vec3
@@ -89,20 +100,18 @@ export class Straight extends Curve {
   /** How far off its distance may be, as a share of it. */
   readonly error: number
   /** Who measured the distance and the motion. */
-  readonly measured: (typeof SOURCES)[number]
+  readonly measured: SourceId
   /** Whether the speed toward us or away is from HYG instead. */
   readonly older: boolean
 
-  constructor(id: string, { place, way, error, source, older }: StarTable, at: number) {
+  constructor(id: string, { place, pace, error, measured, older = false }: Way) {
     super({ id, target: id, center: '500@10', start: RANGE.start, end: RANGE.end, kind: 'straight' })
-    const [i, j, k] = [at * 3, at * 3 + 1, at * 3 + 2]
-    this.from = [place[i] * LY_KM, place[j] * LY_KM, place[k] * LY_KM]
-    const step = 0.02 * 86400
-    this.pace = [way[i] * step, way[j] * step, way[k] * step]
-    this.kmPerSecond = Math.hypot(way[i], way[j], way[k]) * 0.02
-    this.error = error[at]
-    this.measured = SOURCES[source[at]]
-    this.older = older[at] === 1
+    this.from = scale([place[0], place[1], place[2]], LY_KM)
+    this.pace = scale([pace[0], pace[1], pace[2]], 86400)
+    this.kmPerSecond = Math.hypot(pace[0], pace[1], pace[2])
+    this.error = error
+    this.measured = measured
+    this.older = older
   }
 
   protected read(t: number): Vec3 {
@@ -110,26 +119,34 @@ export class Straight extends Curve {
   }
 }
 
-/** A star of a pair, on its way around the center of mass. That repeats, so it is known for more than the years between 1950 and 2100. */
+/** A star on its way around something that moves straight ahead. That repeats, so it is known for more than the years between 1950 and 2100. */
 class Swing extends Curve {
-  private readonly pair: Pair
+  private readonly orbit: Ellipse
   private readonly part: number
 
-  constructor(id: string, pair: Pair, base: Straight) {
-    const part = partOf(id, pair)
-    const half = pair.days / 2
-    super({ id, target: id, center: pair.ids.join(' and '), start: RANGE.start - half, end: RANGE.end + half, kind: 'swing', base, reachKm: Math.abs(part) * length(pair.close as Vec3) })
-    this.pair = pair
+  /** `part` of the orbit is its own: for a star of a pair, the way around the center of mass. */
+  constructor(id: string, orbit: Ellipse, base: Straight, part = 1) {
+    const half = orbit.days / 2
+    super({ id, target: id, center: base.meta.id, start: RANGE.start - half, end: RANGE.end + half, kind: 'swing', base, e: orbit.e, reachKm: Math.abs(part) * length(orbit.close as Vec3) })
+    this.orbit = orbit
     this.part = part
   }
 
   protected read(t: number): Vec3 {
-    return scale(apart(this.pair, t), this.part)
+    return scale(apart(this.orbit, t), this.part)
   }
 }
 
-export const starCurves = (table: StarTable) => new Map(STARS.map(({ id, at }): [string, Curve] => {
-  const straight = new Straight(id, table, at)
-  const pair = pairOf(id)
-  return [id, pair ? new Swing(id, pair, straight) : straight]
-}))
+export function starCurves({ place, way, error, source, older }: StarTable) {
+  const curves = new Map<string, Curve>()
+  for (const { id, at } of STARS) {
+    const three = [at * 3, at * 3 + 1, at * 3 + 2]
+    const straight = new Straight(id, { place: three.map((i) => place[i]), pace: three.map((i) => way[i] * 0.02), error: error[at], measured: SOURCES[source[at]], older: older[at] === 1 })
+    const pair = pairOf(id)
+    curves.set(id, pair ? new Swing(id, pair, straight, partOf(id, pair)) : straight)
+  }
+  const hole = new Straight('sgra', { ...HOLE, measured: 'centerOrbits' })
+  curves.set('sgra', hole)
+  for (const star of CLOSE_STARS) curves.set(star.id, new Swing(star.id, star, hole))
+  return curves
+}
