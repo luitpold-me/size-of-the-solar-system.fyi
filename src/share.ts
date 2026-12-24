@@ -5,15 +5,15 @@ import type { Vec3 } from './ephemeris.ts'
 import { figureOf, type FigureId } from './figures.ts'
 import { groupOf, type GroupId } from './groups.ts'
 import { orbitOf, type OrbitId } from './orbits.ts'
-import { STAR_MAP } from './stars.ts'
 import { RANGE, fromUnix, toUnix } from './time.ts'
+import { vistaOf, type VistaId } from './vistas.ts'
 
 /** Everything a link has to say so that somebody else sees the same. */
 export interface View {
   mode: Mode
   /** The body that the camera travels with, and the one whose card is open. */
   at: BodyId
-  card: BodyId | GroupId | OrbitId | BorderId | 'stars' | FigureId | null
+  card: BodyId | GroupId | OrbitId | BorderId | VistaId | FigureId | null
   /** Shown km on the shorter side of the free part of the screen, or the height for the free view. */
   km: number
   /** Middle of the view relative to the body, km. */
@@ -33,7 +33,7 @@ export interface View {
 const DEG = 180 / Math.PI
 const CLOSEST_KM = 1e-4 // no view is closer than a few decimeters
 const IDS = new Set<string>(BODIES.map((b) => b.id))
-const named = (id: string) => groupOf(id) ?? orbitOf(id) ?? borderOf(id) ?? figureOf(id) ?? (id === STAR_MAP.id ? STAR_MAP : undefined)
+const named = (id: string) => groupOf(id) ?? orbitOf(id) ?? borderOf(id) ?? figureOf(id) ?? vistaOf(id)
 const MODES: Record<Mode, true> = { top: true, iso: true, free: true, row: true }
 
 /** The part of a link after #. Browsers keep it to themselves: no server gets to see it. */

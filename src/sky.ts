@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { STARS, type BodyId } from './bodies.ts'
 import { TAN } from './camera.ts'
 import { FIGURES, type FigureId } from './figures.ts'
+import { Galaxy } from './galaxy.ts'
 import { Band } from './milky-way.ts'
 import { lineWidth, material, pixels, type Frame } from './scene.ts'
 import { apart, pairOf, partOf } from './pairs.ts'
@@ -149,6 +150,7 @@ const DEEP = 1e9
  */
 export class Sky {
   readonly mesh = new THREE.Group()
+  readonly galaxy = new Galaxy()
   private readonly band: Band
   private readonly table: StarTable
   private readonly places: Pass
@@ -170,7 +172,7 @@ export class Sky {
     const lines = linesOf(table)
     this.places = new Pass(g, lines)
     this.sky = new Pass(g, lines)
-    this.mesh.add(this.band.mesh)
+    this.mesh.add(this.band.mesh, this.galaxy.mesh)
     for (const { points, lines } of [this.places, this.sky]) this.mesh.add(points, lines)
   }
 
@@ -234,13 +236,16 @@ export class Sky {
     this.swing.needsUpdate = true
   }
 
-  /** `all` is the strength of the lines of all figures, `chosen` the one that stands out by `full`. `band` is whether the Milky Way shows. */
-  draw(t: number, f: Frame, all: number, chosen: FigureId | null, full: number, band: boolean) {
+  /** `all` is the strength of the lines of all figures, `chosen` the one that stands out by `full`. `band` is whether the Milky Way shows from inside, `galaxy` whether it does from outside, with or without `lines`. */
+  draw(t: number, f: Frame, all: number, chosen: FigureId | null, full: number, band: boolean, galaxy: boolean, lines: boolean) {
     const { unit, eye, perspective, out, real, gain, deep } = this.look(f)
     const years = t / 365.25
     this.turnPairs(t)
     const dots = lineDots()
-    this.places.set(f, years, 1, f.k * LY_KM, unit * LY_KM, [(f.height / 2 / LY_KM) * f.aspect, f.height / 2 / LY_KM], gain, real, 1 - out, deep, dots, Math.max(real, out) > 0.004)
+    this.galaxy.set(f, sub(f.focus, scale(f.basis.forward, 1 / unit)), galaxy ? 1 : 0, lines ? 1 : 0)
+    // The stars we know best would outshine the middle of the galaxy.
+    const quiet = 1 - 0.8 * this.galaxy.shown
+    this.places.set(f, years, 1, f.k * LY_KM, unit * LY_KM, [(f.height / 2 / LY_KM) * f.aspect, f.height / 2 / LY_KM], gain, real * quiet, 1 - out, deep, dots, Math.max(real, out) > 0.004)
     this.sky.set(f, years, 0, 1, 1, [TAN * f.aspect, TAN], 0, 0.4 * (1 - real), 1 - out, DEEP, dots)
     // A map is no view of the sky: there, a cloud of stars would look like something between the planets.
     this.band.set(f, band ? perspective ** 4 : 0, eye / LY_KM)

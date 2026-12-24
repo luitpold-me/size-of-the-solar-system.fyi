@@ -1,7 +1,7 @@
 /** The 88 constellations as star charts draw them: lines between stars of stars.bin. Made by scripts/build-stars.ts. */
 
 import data from './data/figures.json' with { type: 'json' }
-import { MAX_HEIGHT, TAN, basisOf, toView, type Basis } from './camera.ts'
+import { TAN, basisOf, toView, type Basis } from './camera.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { NOWHERE, type StarTable } from './stars.ts'
 import { LY_KM, add, dot, length, scale, sub, unit, type SolarSystem } from './system.ts'
@@ -105,6 +105,8 @@ function fit(points: Vec3[], basis: Basis, width: number, height: number) {
   return { at: add(add(scale(right, middle[0]), scale(up, middle[1])), scale(forward, middle[2])), height: km }
 }
 
+/** The eye stays this close to the Sun, km: 26,000 light-years. From farther out, a constellation is a small thing. */
+export const FARTHEST = 2.5e17
 /** Steeper, the view would show how the stars stand side by side, and not how far away they are. */
 const HIGHEST = 1.35
 /** A view from the side with the Sun and all of its stars that have a place: next to each other on a wide screen, above each other on a tall one. */
@@ -113,7 +115,7 @@ export function sideOf(figure: Figure, table: StarTable, width: number, height: 
   const points: Vec3[] = [[0, 0, 0], ...order.map((i): Vec3 => scale([table.place[i * 3], table.place[i * 3 + 1], table.place[i * 3 + 2]], LY_KM))]
   const [across, above] = [Math.atan2(toward[1], toward[0]), Math.asin(toward[2])]
   let best = null
-  // Not quite from the side shows more of the depth. Best with the stars behind the Sun, and more so where they would not fit within our map.
+  // Not quite from the side shows more of the depth. Best with the stars behind the Sun, and more so where the eye would have to go too far.
   for (const lean of [0.15, -0.15, 0.25, 0.35, 0.45, 0.55]) {
     const poses = width > height ? [{ yaw: across - Math.PI / 2 - lean, pitch: 0.2 }]
       : [{ yaw: across + Math.PI, pitch: Math.PI / 2 - lean - above }, { yaw: across, pitch: Math.PI / 2 + lean + above }]
@@ -122,7 +124,7 @@ export function sideOf(figure: Figure, table: StarTable, width: number, height: 
       const basis = basisOf(pose)
       const goal = fit(points, basis, width, height)
       best = { ...pose, ...goal }
-      if (length(sub(goal.at, scale(basis.forward, goal.height / (2 * TAN)))) < MAX_HEIGHT) return best
+      if (length(sub(goal.at, scale(basis.forward, goal.height / (2 * TAN)))) < FARTHEST) return best
     }
   }
   return best!

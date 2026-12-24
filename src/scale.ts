@@ -10,7 +10,7 @@ export interface Mark {
 /** Height of a name, px. */
 const NAME = 20
 /** The scale ends a bit above the farthest view, as a power of ten in km. It starts at 100 km, or lower where something tiny is in focus. */
-const [LOW, HIGH] = [2, 18]
+const [LOW, HIGH] = [2, 19]
 /** A press that moves less than this many px is a tap. */
 const TAP = 4
 /** What one press of an arrow key is worth, as a power of ten. */

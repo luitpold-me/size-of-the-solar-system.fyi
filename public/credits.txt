@@ -114,6 +114,18 @@ Milky Way in the sky
   Gaia DR2: ESA/Gaia/DPAC, with the acknowledgment above. Changed: other file format, less light, smoother around the poles of the map.
 
 
+Milky Way from outside (galaxy.bin)
+
+  Cepheids            Skowron et al. 2025, ApJS 278, 57, https://doi.org/10.3847/1538-4365/adc3f3, from VizieR
+  Open star clusters  Hunt & Reffert 2024, A&A 686, A42, https://doi.org/10.1051/0004-6361/202348662, from VizieR
+  Where stars are     Reid et al. 2019, ApJ 885, 131, https://doi.org/10.3847/1538-4357/ab4a11, from VizieR, and the
+  born, and arms      arms from its Table 2
+  Globular clusters   Baumgardt & Vasiliev 2021, https://people.smp.uq.edu.au/HolgerBaumgardt/globular/
+  Glow                Formulas of Hunter et al. 2024, https://arxiv.org/abs/2403.18000, and Sormani et al. 2022,
+                      https://arxiv.org/abs/2204.13114. Color from Licquia et al. 2015, https://arxiv.org/abs/1508.04446
+                      Changed: only certain ones, as places in space.
+
+
 Stars
 
   Which stars, where in the sky, how bright, their colors, some speeds, and names (stars.bin, stars.json)

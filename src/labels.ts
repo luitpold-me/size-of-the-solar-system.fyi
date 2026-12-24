@@ -1,12 +1,13 @@
 import { ACCENTS } from './accents.ts'
+import { traceOf, type TraceId } from './arms.ts'
 import { MARKED, info, type BodyId } from './bodies.ts'
 import { BORDERS, borderOf, type BorderId } from './borders.ts'
 import { figureOf, type FigureId } from './figures.ts'
 import { ORBITS, orbitOf, type OrbitId } from './orbits.ts'
 
 /** What can have a name on the screen. */
-export type LabelId = BodyId | OrbitId | BorderId | FigureId
-const about = (id: LabelId): { name: string; label?: string; rank: number; parent?: BodyId } => orbitOf(id) ?? borderOf(id) ?? figureOf(id) ?? info(id as BodyId)
+export type LabelId = BodyId | OrbitId | BorderId | FigureId | TraceId
+const about = (id: LabelId): { name: string; label?: string; rank: number; parent?: BodyId } => orbitOf(id) ?? borderOf(id) ?? figureOf(id) ?? traceOf(id) ?? info(id as BodyId)
 
 export interface Placement<Id = BodyId> {
   id: Id

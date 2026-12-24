@@ -261,6 +261,7 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--cyan); text-decoration:
 #panel dt small { margin-left: 8px; color: var(--dim); font-size: 13px; }
 /* What everybody asks first. */
 #panel .key { border-bottom: 1px solid var(--rule); }
+#panel .swatch::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--c); }
 #panel .key > div { align-items: baseline; }
 #panel .key dd { font-size: 22px; line-height: 1.35; }
 #panel .act { flex-wrap: nowrap; gap: 8px; margin: 18px 0; }

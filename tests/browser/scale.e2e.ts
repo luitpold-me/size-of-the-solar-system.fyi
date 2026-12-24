@@ -8,8 +8,8 @@ const track = (page: Page) => page.locator('#scale .track')
 const flag = (page: Page) => page.locator('#scale .flag')
 const height = (page: Page) => page.evaluate(() => window.app.camera.height)
 const box = async (page: Page) => (await track(page).boundingBox())!
-/** The whole length stands for 100 to 10^18 km. */
-const DECADES = 16
+/** The whole length stands for 100 to 10^19 km. */
+const DECADES = 17
 
 test('dragging the scale zooms by the same share everywhere, and the middle stays', async ({ page }) => {
   await start(page)
@@ -17,7 +17,7 @@ test('dragging the scale zooms by the same share everywhere, and the middle stay
   const [before, sun] = [await height(page), await place(page, 'sun')]
   await expect(flag(page)).toContainText('km')
   const at = (await flag(page).boundingBox())!
-  // On the flag, one sixteenth up is ten times as much space. It is not the place that counts, but the way.
+  // On the flag, one seventeenth up is ten times as much space. It is not the place that counts, but the way.
   // Whole pixels, because some browsers round what the mouse does.
   const [from, way] = [Math.round(at.y + 20), Math.round(long / DECADES)]
   await drag(page, [at.x + 20, from], [at.x + 20, from - way])

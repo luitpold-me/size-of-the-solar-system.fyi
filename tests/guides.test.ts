@@ -7,6 +7,7 @@ import { momentsOf } from '../src/moments.ts'
 import { FIGURES, figureOf, shapeOf, sunIn } from '../src/figures.ts'
 import { AU_KM, physical, radiusOf } from '../src/system.ts'
 import { RANGE, fromUnix } from '../src/time.ts'
+import { vistaOf } from '../src/vistas.ts'
 import { stars, system } from './data.ts'
 
 const at = (date: string) => fromUnix(Date.parse(`${date}Z`) / 1000)
@@ -20,7 +21,7 @@ test('every stop has something to show, a text, and sources', () => {
       expect(s.source.length, name).toBeGreaterThan(0)
       if (g.probe) expect(momentsOf(g.probe, system).filter((m) => m.near === s.passes), name).toHaveLength(1)
       // A card may stay open while somebody goes through all of time.
-      const data = borderOf(s.about) || figureOf(s.about) || s.about === 'stars' ? RANGE : system.span(s.about as BodyId)
+      const data = borderOf(s.about) || figureOf(s.about) || vistaOf(s.about) ? RANGE : system.span(s.about as BodyId)
       const span = { start: Math.max(data.start, RANGE.start), end: Math.min(data.end, RANGE.end) }
       for (let i = 0; i <= 40; i++) {
         const t = span.start + ((span.end - span.start) * i) / 40

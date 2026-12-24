@@ -4,10 +4,10 @@ import type { Border } from './borders.ts'
 import type { Figure } from './figures.ts'
 import type { Group } from './groups.ts'
 import type { Orbit } from './orbits.ts'
-import type { STAR_MAP } from './stars.ts'
 import { icon, node } from './ui.ts'
+import type { Vista } from './vistas.ts'
 
-type Goal = Body | Group | Orbit | Border | typeof STAR_MAP | Figure
+type Goal = Body | Group | Orbit | Border | Vista | Figure
 
 /** An empty search shows only the best known. */
 const LIMIT = 7

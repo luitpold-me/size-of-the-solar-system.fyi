@@ -39,7 +39,7 @@ vec4 toClip(vec3 v) {
 const FRAGMENT = /* glsl */ `${COMMON}
 out vec4 outColor;
 float depthOf(float z) {
-  return 0.5 + 0.5 * sign(z) * log2(1.0 + abs(z) / uDepth) / log2(1.0 + 1.0e18 / uDepth);
+  return 0.5 + 0.5 * sign(z) * log2(1.0 + abs(z) / uDepth) / log2(1.0 + 1.0e20 / uDepth);
 }
 // Linear light to sRGB, with half a step of noise so that soft gradients show no rings.
 vec3 encode(vec3 c) {

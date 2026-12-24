@@ -1,5 +1,6 @@
 import './style.css'
 import { ACCENTS } from './accents.ts'
+import { SEEN_LY, TRACES, traceOf } from './arms.ts'
 import { BODIES, MARKED, STARS, called, info, isProbe, isStar, type Body, type BodyId } from './bodies.ts'
 import manifest from './data/ephemeris.json'
 import ephemerisFile from './data/ephemeris.bin?url'
@@ -13,6 +14,8 @@ import { loadCurves, type Curve, type EphemerisManifest, type Vec3 } from './eph
 import { SOURCES, absence, borderFacts, borderNotes, facts, formatAu, formatDuration, formatFar, formatKm, lightTime, monthDay, monthOf, noteOf, orbitAbsence, orbitFacts, orbitNotes, roughly, shortDay, sig, trillions, yearLeft, type Fact } from './facts.ts'
 import { FIGURES, figureOf, meaning, shapeOf, sideOf, sunIn, type Figure, type FigureId } from './figures.ts'
 import { FAINT_RINGS } from './faint-rings.ts'
+import { CENTER_LY, GALACTIC, ROUND_YEARS } from './galactic.ts'
+import { KINDS, countOf } from './galaxy.ts'
 import { GROUPS, groupOf, type GroupId } from './groups.ts'
 import { cross } from './elements.ts'
 import { flashFrom, radiusAt, type Flash } from './flash.ts'
@@ -37,12 +40,13 @@ import { SmallMoons } from './small-moons.ts'
 import { Sound } from './sound.ts'
 import { Sky } from './sky.ts'
 import { SOURCES as SURVEYS } from './star-files.ts'
-import { LoadError, STAR_MAP, distances, faintOnes, readStars, starCurves } from './stars.ts'
+import { LoadError, distances, faintOnes, readStars, starCurves } from './stars.ts'
 import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, LY_KM, orbitKm, physical, radiusOf, scale, sub, unit } from './system.ts'
 import { RANGE, fromUnix, now, toUnix } from './time.ts'
 import { firstFlight } from './tour.ts'
 import { Voyage, isGoal, nextFlight, type Transfer } from './transfer.ts'
 import { References, button, icon, link, node, type IconName } from './ui.ts'
+import { VISTAS, vistaOf, type Vista, type VistaId } from './vistas.ts'
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 const canvas = $<HTMLCanvasElement>('#view')
@@ -147,13 +151,13 @@ async function start() {
   let ride: Ride | null = null
   let flash: Flash | null = null
   /** What is chosen or running. The title on the screen and everything else about it derive from this value. */
-  type Card = { kind: 'body' | 'absent'; id: BodyId } | { kind: 'group'; id: GroupId } | { kind: 'orbit'; id: OrbitId } | { kind: 'border'; id: BorderId } | { kind: 'stars'; id: 'stars' } | { kind: 'figure'; id: FigureId }
+  type Card = { kind: 'body' | 'absent'; id: BodyId } | { kind: 'group'; id: GroupId } | { kind: 'orbit'; id: OrbitId } | { kind: 'border'; id: BorderId } | { kind: 'vista'; id: VistaId } | { kind: 'figure'; id: FigureId }
   type Subject = Card | { kind: 'ride' | 'flash' | 'guide' }
   let panel: Subject | null = null
   /** What lies open beside the view: all about what is chosen, or a list. */
   let sheet: 'details' | 'sources' | 'light' | null = null
   /** A guided tour, where it is, and what its stop is about. It stays while other cards are open. */
-  let guide: { of: Guide; step: number; body: BodyId | null; border: BorderId | null; figure: FigureId | null } | null = null
+  let guide: { of: Guide; step: number; body: BodyId | null; border: BorderId | null; figure: FigureId | null; vista: VistaId | null } | null = null
   /** What goes on in the meantime, and comes back when everything else closes. */
   const resting = (): Subject | null => (ride ? { kind: 'ride' } : flash ? { kind: 'flash' } : guide ? { kind: 'guide' } : null)
   const selected = () => (panel?.kind === 'body' ? panel.id : panel?.kind === 'guide' ? guide!.body : null)
@@ -162,6 +166,9 @@ async function start() {
   const border = () => (panel?.kind === 'border' ? panel.id : panel?.kind === 'guide' ? guide!.border : null)
   const figure = () => figureOf((panel?.kind === 'figure' ? panel.id : panel?.kind === 'guide' ? guide!.figure : null) ?? '') ?? null
   const absent = () => (panel?.kind === 'absent' ? panel.id : null)
+  const vista = () => (panel?.kind === 'vista' ? panel.id : panel?.kind === 'guide' ? guide!.vista : null)
+  /** Like the borders, the lines in the galaxy cannot be seen in reality. */
+  const traced = () => settings.borders || vista() === 'galaxy'
 
   interface Ride {
     to: BodyId
@@ -244,8 +251,8 @@ async function start() {
     open(card, focus)
   }
 
-  /** Looks at everything around the Sun or a planet up to a distance. */
-  function around(km: number, card: Subject | null = null, center: BodyId = 'sun') {
+  /** Looks at everything around the Sun or a planet up to a distance, or around a point `aside` from there. */
+  function around(km: number, card: Subject | null = null, center: BodyId = 'sun', aside?: Vec3) {
     leaveRow(center === 'sun' ? null : center)
     const mode = ride?.before ?? camera.mode
     const riding = ride !== null
@@ -258,7 +265,7 @@ async function start() {
     if (riding || mode === 'free') camera.setMode(mode)
     if (mode === 'free' && center !== 'sun') camera.faceDay(scale(unit(system.position(center, t)), -1))
     const height = km * tallness()
-    camera.flyTo(height)
+    camera.flyTo(height, false, aside)
     scene.maps.need(center, screenPx(radiusOf(center) * (innerHeight / height)))
   }
   const overview = () => around(OVERVIEW_KM)
@@ -312,7 +319,7 @@ async function start() {
 
   // ---- guided tours -----------------------------------------------------------------------
   function startGuide(of: Guide) {
-    guide = { of, step: 0, body: null, border: null, figure: null }
+    guide = { of, step: 0, body: null, border: null, figure: null, vista: null }
     leaveRow(null)
     goNow()
     camera.setMode(of.mode)
@@ -323,11 +330,11 @@ async function start() {
   function visit(step: number) {
     const { of } = guide!
     const { about, view, passes, apart } = of.stops[step]
-    const [edge, chart] = [borderOf(about), figureOf(about)]
-    guide = { of, step, body: edge || chart || about === 'stars' ? null : (about as BodyId), border: edge?.id ?? null, figure: chart?.id ?? null }
+    const [edge, chart, whole] = [borderOf(about), figureOf(about), vistaOf(about)]
+    guide = { of, step, body: edge || chart || whole ? null : (about as BodyId), border: edge?.id ?? null, figure: chart?.id ?? null, vista: whole?.id ?? null }
     endFlash()
     if (chart) return apart ? pullApart(chart.id, { kind: 'guide' }) : seeFigure(chart.id, { kind: 'guide' })
-    if (about === 'stars') return around(STAR_MAP.viewKm, { kind: 'guide' })
+    if (whole) return overlook(whole, { kind: 'guide' })
     if (of.probe) return watch(of.probe, flightOf(of.probe).find((m) => m.near === passes)!, { kind: 'guide' })
     if (guide.body && !system.exists(guide.body, t)) goNow()
     const at = view?.center ?? (about as BodyId)
@@ -343,20 +350,29 @@ async function start() {
   }
 
   /** The card of whatever has a name. */
-  function cardOf(id: LabelId | GroupId | FigureId | 'stars'): Card {
+  function cardOf(id: LabelId | GroupId | FigureId | VistaId): Card {
     const [region, craft, edge] = [groupOf(id), orbitOf(id), borderOf(id)]
     if (region) return { kind: 'group', id: region.id }
     if (craft) return { kind: 'orbit', id: craft.id }
     if (edge) return { kind: 'border', id: edge.id }
-    if (id === 'stars') return { kind: 'stars', id }
+    if (vistaOf(id)) return { kind: 'vista', id: id as VistaId }
+    if (traceOf(id)) return { kind: 'vista', id: 'galaxy' }
     if (figureOf(id)) return { kind: 'figure', id: id as FigureId }
     return { kind: system.exists(id as BodyId, t) ? 'body' : 'absent', id: id as BodyId }
   }
 
+  /** Goes so far out that everything of a kind is in view. */
+  function overlook({ viewKm, middle, ahead }: Vista, card: Subject) {
+    around(viewKm, card, 'sun', middle)
+    if (camera.mode === 'free' && ahead) camera.face(ahead)
+  }
+
   /** Goes to whatever has a name. */
-  function choose(id: LabelId | GroupId | FigureId | 'stars') {
+  function choose(id: LabelId | GroupId | FigureId | VistaId) {
     const card = cardOf(id)
-    if (card.kind === 'stars') return around(STAR_MAP.viewKm, card)
+    // A line in the galaxy has no card of its own, and somebody who points at one is already there.
+    if (traceOf(id)) return tellOf(card)
+    if (card.kind === 'vista') return overlook(vistaOf(card.id)!, card)
     if (card.kind === 'figure') return seeFigure(card.id)
     if (card.kind === 'group') return around(groupOf(card.id)!.viewKm, card)
     if (card.kind === 'border') {
@@ -699,7 +715,9 @@ async function start() {
       if (use === 'turn') return seen ? body(near) : null
       km = seen ? depth / dot(ray, forward) : null
     } else {
-      km = -eye[2] / ray[2]
+      // Out there, the plane of the galaxy.
+      const north = amongStars() < GALAXY_LY ? [0, 0, 1] as Vec3 : GALACTIC[2]
+      km = -dot(eye, north) / dot(ray, north)
       const sun = -dot(eye, forward) / dot(ray, forward)
       if (!(km > 0 && km < 3 * length(eye))) km = sun > 0 ? sun : null
     }
@@ -884,7 +902,7 @@ async function start() {
     const light = ride ? { kind: 'ride' as const, body: ride.to, after: (t - ride.t0) * DAY, back: ride.back }
       : flash ? { kind: 'flash' as const, body: flash.from, after: (t - flash.t0) * DAY, back: true } : null
     return {
-      mode: camera.mode, at: target === 'photon' ? ride!.to : target, card: selected() ?? absent() ?? group() ?? orbit() ?? border() ?? figure()?.id ?? (panel?.kind === 'stars' ? 'stars' : null), light,
+      mode: camera.mode, at: target === 'photon' ? ride!.to : target, card: selected() ?? absent() ?? group() ?? orbit() ?? border() ?? figure()?.id ?? vista(), light,
       km: camera.mode === 'free' ? camera.usual : camera.height / tallness(),
       offset: camera.offset, yaw: camera.yaw, pitch: camera.pitch,
       t: isNow() && !flash ? null : t, speed: ride?.speed ?? Math.sign(gear) * SPEEDS[Math.abs(gear) - 1][0], paused,
@@ -1046,12 +1064,16 @@ async function start() {
   type Topic = Subject | { kind: 'row' | 'system' | 'near' | 'far' }
   /** Among the stars, the planets are far smaller than a pixel. What the view shows from top to bottom, light-years. */
   const amongStars = () => (camera.perspective ? 2 * TAN * length(eyeInSpace()) : camera.height) / LY_KM
+  /** From here on the view shows the galaxy, and what is close to the Sun is one spot in it. */
+  const GALAXY_LY = 10_000
   /** What the title is about: what is chosen or running, or else what the camera is with. */
   function topic(): Topic {
     if (camera.mode === 'row') return { kind: 'row' }
     const near = inFocus()
     const ly = amongStars()
-    return panel ?? (near ? { kind: 'body', id: near } : { kind: ly < 3 ? 'system' : ly < 100 ? 'near' : 'far' })
+    if (panel) return panel
+    if (near) return { kind: 'body', id: near }
+    return ly < GALAXY_LY ? { kind: ly < 3 ? 'system' : ly < 100 ? 'near' : 'far' } : { kind: 'vista', id: 'galaxy' }
   }
   const nameOf = (about: Topic) => about.kind + ('id' in about ? about.id : '')
 
@@ -1109,7 +1131,7 @@ async function start() {
       case 'near':
       case 'far': return {
         content: [heading(about.kind === 'near' ? 'Nearest stars' : 'Stars we can see', 'huge'), far, act(
-          text('Details', () => { open({ kind: 'stars', id: 'stars' }, false); showSheet('details') }), text('Back to the planets', overview))],
+          text('Details', () => { open({ kind: 'vista', id: 'stars' }, false); showSheet('details') }), text('Back to the planets', overview))],
         update() {
           const all = about.kind === 'near' ? 'All distances are true.' : 'The stars that the naked eye sees from Earth, at their true distances.'
           if (camera.perspective) return tell(far, `${all} The Sun is `, formatKm(length(eyeInSpace())), ' away, one dot among the others.')
@@ -1135,7 +1157,18 @@ async function start() {
           },
         }
       }
-      case 'stars': return plain(STAR_MAP.name, 'The stars that the naked eye sees from Earth, at their true distances.')
+      case 'vista': {
+        const { name } = vistaOf(about.id)!
+        if (about.id === 'stars') return plain(name, 'The stars that the naked eye sees from Earth, at their true distances.')
+        return {
+          content: [heading(name, 'huge'), far, act(...actions(), text('Back to the planets', overview))],
+          update() {
+            const all = 'Our galaxy, with around 100 billion stars. '
+            if (camera.perspective) return tell(far, `${all}The Sun is `, `${sig(length(eyeInSpace()) / LY_KM, 2)} light-years`, ' away, one of them.')
+            tell(far, `${all}One pixel is `, `${sig(camera.height / innerHeight / LY_KM, 2)} light-years`, ' wide.')
+          },
+        }
+      }
       case 'row': return { content: [heading('Side by side', 'huge'), far], update: () => tell(far, rowText()) }
       case 'body': {
         const { id } = about
@@ -1246,7 +1279,7 @@ async function start() {
       case 'group': return groupPanel(about.id)
       case 'orbit': return orbitPanel(about.id)
       case 'border': return borderPanel(about.id)
-      case 'stars': return starsPanel()
+      case 'vista': return { stars: starsPanel, galaxy: galaxyPanel }[about.id]()
       case 'figure': return figurePanel(about.id)
       case 'ride': return ridePanel()
       case 'flash': return flashPanel()
@@ -1511,7 +1544,7 @@ async function start() {
     const refs = new References()
     const row = rowsWith(refs)
     return [
-      heading(STAR_MAP.name), node('p', 'kind', STAR_MAP.kind),
+      heading(vistaOf('stars')!.name), node('p', 'kind', vistaOf('stars')!.kind),
       node('dl', '',
         row('Shown here', count.format(starsAway.length), 'hyg'), row('Nearest', formatKm(starsAway[0] * LY_KM), 'dr4'),
         row('Half of them within', `${sig(starsAway[starsAway.length >> 1], 2)} light-years`, 'dr4', 'hipparcos')),
@@ -1519,6 +1552,30 @@ async function start() {
       node('p', 'note', 'The band of the Milky Way behind them is the light of 1.7 billion fainter stars, brighter than the eye sees it. It is a picture of the sky here, so it fades out on the way to other stars.', refs.cite(['deepStars'])),
       node('p', 'more', `The map views show a cube around the middle, as deep as it is high. ${count.format(table.count - starsAway.length)} stars are only in the sky near the Sun, because nobody has measured their distance to within 30%. Shown all the same are ${count.format(faintOnes(table))} stars within 33 light-years that are too faint for the eye. The nearest of all, Proxima Centauri, is one of them.`),
       refs.list(),
+    ]
+  }
+
+  function galaxyPanel() {
+    const refs = new References()
+    const row = rowsWith(refs)
+    const { name, kind } = vistaOf('galaxy')!
+    const sizes = node('dl', '',
+      row('Stars', 'About 100 billion', 'milkyWay'), row('Width of its disc', 'About 100,000 light-years', 'milkyWay'),
+      row('From the Sun to its center', `${sig(CENTER_LY, 2)} light-years`, 'galaxyCenter'),
+      row('One round of the Sun', `About ${sig(ROUND_YEARS / 1e6, 1)} million years`, 'galaxyTurn'))
+    const legend = KINDS.map(({ id, name, color, source }) => {
+      const label = node('span', 'swatch', name)
+      label.style.setProperty('--c', color)
+      return row(label, count.format(countOf(id)), source)
+    })
+    return [
+      heading(name), node('p', 'kind', kind), sizes,
+      node('h2', '', 'Measured one by one'), node('dl', '', ...legend),
+      node('p', 'note', 'Each of these dots stands where it was measured. The colors only tell them apart. Most are on our side, because beyond the center, dust and distance hide almost everything.', refs.cite(['cepheids'])),
+      node('p', 'note', 'Nobody has seen the Milky Way from outside. The glow is a model of where the mass of its stars is, made from star counts and from how stars and gas move. Dust and spiral arms are not in it.', refs.cite(['galaxyModel', 'galaxyBar']),
+        ' It is far brighter than an eye would see it, and has the color of the galaxy as a whole everywhere.', refs.cite(['galaxyColor'])),
+      node('p', 'note', 'The lines are spiral arms, drawn only as far as they were traced.', refs.cite(['arms']), ' Other studies draw them differently. ', `The circle around the Sun is ${count.format(2 * SEEN_LY)} light-years wide. Of the stars that the naked eye sees from Earth, 97 in 100 are inside.`, refs.cite(['hyg', 'dr4', 'hipparcos'])),
+      refs.list(link('https://en.wikipedia.org/wiki/Milky_Way', 'Milky Way on Wikipedia')),
     ]
   }
 
@@ -1668,7 +1725,7 @@ async function start() {
   })
   $('#menu-button').addEventListener('click', () => menu.show())
 
-  const search = new Search($('#search'), [...BODIES, ...GROUPS, ...ORBITS, ...BORDERS, STAR_MAP, ...FIGURES], choose)
+  const search = new Search($('#search'), [...BODIES, ...GROUPS, ...ORBITS, ...BORDERS, ...VISTAS, ...FIGURES], choose)
   /** Whether a globe can be on the screen, or its edge. */
   function facing(id: BodyId) {
     const away = sub(system.position(id, t), eyeInSpace())
@@ -1825,6 +1882,7 @@ async function start() {
     { name: 'Oort cloud (theory)', km: 2 * OORT[3] * AU_KM },
     { name: 'To the nearest star', km: starsAway[0] * LY_KM },
     { name: 'Half the stars we see', km: 2 * starsAway[starsAway.length >> 1] * LY_KM },
+    { name: 'Disc of the Milky Way', km: 100_000 * LY_KM },
   ]
   /** In perspective, sizes only hold at one distance. */
   const measured = () => selected() ?? (target as BodyId)
@@ -2108,9 +2166,10 @@ async function start() {
     const bare = atHome || amongStars() >= 100 ? { bare: true as const } : {}
     const wanted = (s: (typeof STARS)[number]) => !casted.has(s.id) && (!chart || chart.stars.includes(s.at))
     const spoken = panel?.kind === 'guide' ? guide!.of.stops[guide!.step].stars : undefined
-    if (settings.names && !tour) places.push(...sky.brightest(t, f, atHome && !chart ? 5 : 30, wanted).filter(({ id }) => !hidden(id)).map(({ id, x, y }, i) => (
+    // In the whole galaxy, all of them stand in one spot.
+    if (settings.names && !tour && amongStars() < GALAXY_LY) places.push(...sky.brightest(t, f, atHome && !chart ? 5 : 30, wanted).filter(({ id }) => !hidden(id)).map(({ id, x, y }, i) => (
       { id, x: center.x + (x * innerHeight) / 2, y: center.y - (y * innerHeight) / 2, radius: 0, visible: true, rank: (spoken?.includes(id) ? 2 : 1) - i / 100, ...bare })))
-    labels.update([...places, ...drawLoops(), ...drawBorders(), ...nameFigures()], selected() ?? orbit() ?? border(), screen, taken, dt)
+    labels.update([...places, ...drawLoops(), ...drawBorders(), ...nameFigures(), ...nameTraces()], selected() ?? orbit() ?? border(), screen, taken, dt)
 
     /** Whether nothing is on the screen but the marker of what is in focus, or not even that. */
     function lost() {
@@ -2148,6 +2207,16 @@ async function start() {
         if (v[2] < 0.2 || globeOn(toward, eye)) return []
         const px = innerHeight / (2 * camera.tan * v[2])
         return { id: of.id, x: center.x + v[0] * px, y: center.y - v[1] * px, radius: 0, visible: true, bare: true, rank: 1.2 }
+      })
+    }
+
+    /** The lines in the galaxy have their names once most of it shows. */
+    function nameTraces(): Placement<LabelId>[] {
+      if (!settings.names || !traced() || sky.galaxy.shown < 0.9) return []
+      return TRACES.map(({ id, at }) => {
+        const v = toView(scale(at, LY_KM), focus, basis)
+        const w = 1 + v[2] * camera.k
+        return { id, x: center.x + (v[0] * pxPerKm) / w, y: center.y - (v[1] * pxPerKm) / w, radius: 0, visible: w > 1e-6, bare: true }
       })
     }
 
@@ -2237,7 +2306,7 @@ async function start() {
     front.mesh.visible = flash !== null
     if (flash) front.set(circle(flash.center, radiusAt(flash, t), focus, camera.height), 1, 0, false, f)
 
-    sky.draw(t, f, settings.figures && !tour ? 1 : 0, chart?.id ?? null, line, settings.band)
+    sky.draw(t, f, settings.figures && !tour ? 1 : 0, chart?.id ?? null, line, settings.band, !plain, traced())
     scene.render(f)
   }
 
@@ -2285,7 +2354,7 @@ async function start() {
       }
     }
     signs.update([], center, screen, blocked)
-    sky.draw(t, f, 0, null, 0, false)
+    sky.draw(t, f, 0, null, 0, false, false, false)
     scene.render(f, false)
   }
 
@@ -2391,7 +2460,7 @@ async function start() {
       $('#turn').hidden = camera.mode !== 'iso'
       $('#now').classList.toggle('off', isNow())
       const focused = absent() ?? inFocus()
-      search.show(groupOf(group() ?? '') ?? orbitOf(orbit() ?? '') ?? borderOf(border() ?? '') ?? figure() ?? (panel?.kind === 'stars' ? STAR_MAP : null) ?? (focused ? info(focused) : null))
+      search.show(groupOf(group() ?? '') ?? orbitOf(orbit() ?? '') ?? borderOf(border() ?? '') ?? figure() ?? vistaOf(vista() ?? '') ?? (focused ? info(focused) : null))
 
       refreshTitle()
       refreshSheet()

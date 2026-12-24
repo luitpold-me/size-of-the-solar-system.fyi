@@ -1,15 +1,18 @@
+import { SEEN_LY } from './arms.ts'
 import type { BodyId } from './bodies.ts'
 import { OORT, borderOf, type BorderId } from './borders.ts'
 import { formatDuration, formatKm, lightTime, monthDay, sig, type SourceId } from './facts.ts'
 import { figureOf, sunIn, type FigureId } from './figures.ts'
+import { CENTER_LY } from './galactic.ts'
 import { AU_KM, C_KM_S, LY_KM, length, physical, radiusOf, type SolarSystem } from './system.ts'
 import { RANGE, fromUnix, now } from './time.ts'
+import type { VistaId } from './vistas.ts'
 
 /** One place on a guided tour. Its text is made for the date shown. */
 export interface Stop {
   title: string
   /** What it is about. It has its name and its line on the screen. */
-  about: BodyId | BorderId | FigureId | 'stars'
+  about: BodyId | BorderId | FigureId | VistaId
   /** A constellation seen from the side, and not from Earth. */
   apart?: boolean
   /** The stars its text speaks of. Their names come first where not all have room. */
@@ -176,7 +179,7 @@ export const GUIDES: Guide[] = [
     ],
   },
   {
-    id: 'constellations', name: 'What constellations really are', about: 'Leo, the Big Dipper, and Orion, and how far away their stars are', mode: 'free',
+    id: 'constellations', name: 'What constellations really are', about: 'How far away their stars are, from Leo to the whole Milky Way', mode: 'free',
     stops: [
       {
         title: 'Leo', about: 'figure-leo', stars: ['star-regulus', 'star-etaleonis'], source: ['figures', 'dr4', 'hipparcos'],
@@ -202,8 +205,16 @@ export const GUIDES: Guide[] = [
         },
       },
       {
-        title: 'All the stars we see', about: 'stars', source: ['hyg', 'dr4', 'hipparcos', 'milkyWay'],
-        text: () => 'Of the stars that the naked eye can see, about 97 in 100 are less than 4,000 light-years away. The Milky Way is about 100,000 light-years wide and has around 100 billion stars. So all constellations are part of our closest surroundings.',
+        title: 'All the stars we see', about: 'stars', source: ['hyg', 'dr4', 'hipparcos'],
+        text: () => `Of the stars that the naked eye can see, about 97 in 100 are less than ${sig(SEEN_LY, 1)} light-years away. All constellations are made of them.`,
+      },
+      {
+        title: 'The galaxy around them', about: 'galaxy', source: ['milkyWay', 'galaxyCenter', 'horizons'],
+        text(system, t) {
+          const speed = system.speed('voyager1', t)
+          const years = speed && t > day('1981-01-01') ? ` At the speed of Voyager 1, it would take ${sig((CENTER_LY * C_KM_S) / speed / 1e6, 2)} million years to get there.` : ''
+          return `The small circle holds nearly all the stars we can see. The Milky Way has around 100 billion and is about 100,000 light-years wide. Light from its center needs about ${sig(CENTER_LY, 2)} years to reach us.${years}`
+        },
       },
     ],
   },

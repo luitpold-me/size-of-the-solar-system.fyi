@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { STARS } from '../src/bodies.ts'
-import { MAX_HEIGHT, TAN, basisOf, toView } from '../src/camera.ts'
-import { FIGURES, figureOf, meaning, shapeOf, sideOf } from '../src/figures.ts'
+import { TAN, basisOf, toView } from '../src/camera.ts'
+import { FARTHEST, FIGURES, figureOf, meaning, shapeOf, sideOf } from '../src/figures.ts'
 import { NOWHERE } from '../src/stars.ts'
 import { LY_KM, add, dot, length, scale } from '../src/system.ts'
 import { stars } from './data.ts'
@@ -50,7 +50,7 @@ test('from the side, every star with a place is in the free part of the screen, 
       const view = sideOf(f, stars, width / screen, height / screen)
       const basis = basisOf(view)
       const eye = add(view.at, scale(basis.forward, -view.height / (2 * TAN)))
-      expect(length(eye), what).toBeLessThan(MAX_HEIGHT)
+      expect(length(eye), what).toBeLessThan(FARTHEST)
       for (const i of f.stars) {
         const p = scale([stars.place[i * 3], stars.place[i * 3 + 1], stars.place[i * 3 + 2]], LY_KM)
         if (length(p) > (NOWHERE / 2) * LY_KM) continue

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { CENTER_LY } from '../../src/galactic.ts'
 import { atRest, brightness, copyLink, expect, eyeFrom, frames, length, listenToClipboard, openDetails, place, start, sub, test, title } from './app.ts'
 
 const label = (page: Page, name: string) => page.locator(`#labels .label:text-is("${name}")`)
@@ -273,7 +274,7 @@ test('an option draws all constellations with their names, and a name opens the 
   await expect(title(page)).toHaveText('Orion')
 })
 
-test('the tour of the constellations goes from Earth to the edge of the map', async ({ page }) => {
+test('the tour of the constellations goes from Earth to the whole galaxy', async ({ page }) => {
   await start(page)
   await page.click('#menu-button')
   await page.getByRole('button', { name: 'Tours' }).click()
@@ -283,7 +284,7 @@ test('the tour of the constellations goes from Earth to the edge of the map', as
   await expect(label(page, 'Regulus')).toBeVisible()
   await expect(label(page, 'Eta Leonis')).toBeVisible()
   expect(await away(page)).toBeLessThan(0.001)
-  for (const [name, far] of [['Leo from the side', true], ['The Big Dipper', false], ['Orion', true], ['Ophiuchus', false], ['All the stars we see', null]] as const) {
+  for (const [name, far] of [['Leo from the side', true], ['The Big Dipper', false], ['Orion', true], ['Ophiuchus', false], ['All the stars we see', null], ['The galaxy around them', null]] as const) {
     await next.click({ timeout: 5000 })
     await expect(title(page)).toHaveText(name)
     if (far !== null) await expect.poll(async () => (await away(page)) > 100).toBe(far)
@@ -375,4 +376,59 @@ test('the Milky Way stands behind the stars where it belongs, and can be switche
   await page.getByRole('switch', { name: 'Milky Way in the sky' }).click()
   await page.keyboard.press('Escape')
   expect((await look(269, -30))[0]).toBeLessThan(30)
+})
+
+test('the Milky Way from outside has its glow, its dots, and a card, and the way back leads to the planets', async ({ page }) => {
+  await start(page, 'free')
+  await search(page, 'milky way')
+  await expect(title(page)).toHaveText('Milky Way')
+  for (const name of ['Sun', 'Perseus Arm']) await expect(label(page, name)).toBeVisible()
+  // In the whole galaxy, single stars would all stand in one spot.
+  await expect(label(page, 'Rigel')).toBeHidden()
+  await label(page, 'Perseus Arm').click()
+  await page.getByRole('button', { name: 'Details' }).click()
+  await expect(page.locator('#panel')).toContainText('Cepheids, pulsating stars3,342')
+  // Closes the details, then lets go of the galaxy, then opens the menu.
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Escape')
+  await page.getByRole('switch', { name: 'Invisible borders' }).click()
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > *:not(canvas)')) el.style.opacity = '0' })
+  // Straight down on the disc, from 200,000 light-years above its center.
+  const up = 200_000
+  const px = await page.evaluate(async (up) => {
+    const { camera } = window.app
+    const { CENTER, GALACTIC } = await import('/src/galactic.ts' as string) as typeof import('../../src/galactic.ts')
+    const north = GALACTIC[2]
+    camera.look(Math.atan2(north[1], north[0]), Math.asin(north[2]))
+    camera.setEye(CENTER.map((c, i) => (c + north[i] * up) * 9.4607304725808e12) as [number, number, number])
+    // How the direction to the Sun, and the one it is heading for, lie on the screen, in pixels for each light-year.
+    const { right, up: high } = camera.basis()
+    const scale = innerHeight / 2 / camera.tan / up
+    return [0, 1].map((axis) => [right, high].map((side) => side.reduce((sum, v, i) => sum + v * GALACTIC[axis][i], 0) * scale))
+  }, up)
+  await frames(page, 20)
+  const sun = await place(page, 'sun')
+  /** How much of full light comes from places so many kpc from the center, at angles counted from the Sun toward where it is heading. */
+  const light = async (kpc: number, angles: number[]) => {
+    const ly = kpc * 3261.56
+    const values = await brightness(page, angles.map((angle) => {
+      const [ahead, aside] = [CENTER_LY - ly * Math.cos((angle * Math.PI) / 180), ly * Math.sin((angle * Math.PI) / 180)]
+      return [sun.x + px[0][0] * ahead + px[1][0] * aside, sun.y - px[0][1] * ahead - px[1][1] * aside] as [number, number]
+    }))
+    const middle = values.sort((a, b) => a - b)[values.length >> 1]
+    return ((middle / 255 + 0.055) / 1.055) ** 2.4
+  }
+  // Behind the center, as far from it as the Sun, there are the discs alone. Their formula, added up from below to above, has
+  // 54 solar masses for each square parsec, and the color of the glow has 84% blue.
+  const mass = 1.3719 * Math.exp(-8.277 / 2 - 2.4 / 8.277) + 0.92391 * Math.exp(-8.277 / 2.8 - 2.4 / 8.277)
+  const behind = (await light(8.277, [130, 145, 160, 175, 190, 205, 220])) / (0.838 * (1 - Math.exp(-mass / 2)))
+  expect(behind).toBeGreaterThan(0.85)
+  expect(behind).toBeLessThan(1.15)
+  // The near end of the bar is on the side that the Sun is heading for.
+  const [near, other] = [await light(3, [22, 25, 28, 31, 34]), await light(3, [-22, -25, -28, -31, -34])]
+  expect(near).toBeGreaterThan(1.5 * other)
+  await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > *')) el.style.opacity = '' })
+  await page.getByRole('button', { name: 'Back to the planets' }).click()
+  await expect(title(page)).toHaveText('Solar System')
+  await expect(label(page, 'Neptune')).toBeVisible()
 })

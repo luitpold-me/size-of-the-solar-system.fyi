@@ -30,7 +30,7 @@ const VIEW: Switch[] = [
   { key: 'names', name: 'Names', text: 'Off, only what you choose or point at has a name.' },
   { key: 'dots', name: 'Dots', text: 'Mark what is too small to see. Off, only names and lines lead there.' },
   { key: 'belts', name: 'Small bodies', text: `${(GROUPS.reduce((sum, g) => sum + g.shown, 0) + BODIES.filter((b) => b.dot && b.parent).length).toLocaleString('en-US')} asteroids, icy bodies and small moons as dots. Hidden when you come close.` },
-  { key: 'borders', name: 'Invisible borders', text: 'Faint outlines of magnetic fields and the heliosphere, and a haze for the Oort cloud. Off, only the one you choose.' },
+  { key: 'borders', name: 'Invisible borders', text: 'Faint outlines of magnetic fields and the heliosphere, a haze for the Oort cloud, and lines for the arms of the galaxy. Off, only the one you choose.' },
   { key: 'band', name: 'Milky Way in the sky', text: 'In the free view, the light of 1.7 billion faint stars, brighter than the eye sees it. Only near the Sun, because it looks different from elsewhere.' },
   { key: 'figures', name: 'Constellations', text: 'Lines between the stars, as star charts show them. They only look like this from near the Sun.' },
   { key: 'details', name: 'Detailed cards', text: 'Also show mass, speed, and other values for those who know their way around.' },

@@ -18,8 +18,8 @@ export type Mode = 'top' | 'iso' | 'free' | 'row'
  */
 export const FOV = Math.PI / 4
 export const ISO_PITCH = Math.atan(1 / Math.SQRT2) // true isometric: 35.264 degrees
-/** 26,000 light-years. Of the stars that the eye can see from Earth, 97 in 100 are within 4,000, but the farthest is 11,000 away. */
-export const MAX_HEIGHT = 2.5e17
+/** 420,000 light-years: the disc of the Milky Way four times over, and all but the farthest star clusters around it. */
+export const MAX_HEIGHT = 4e18
 
 /** Half the view height at distance 1. */
 export const TAN = Math.tan(FOV / 2)

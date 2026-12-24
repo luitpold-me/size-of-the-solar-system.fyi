@@ -79,9 +79,6 @@ export const distances = ({ count, place }: StarTable) =>
 export const faintOnes = ({ count, place, look }: StarTable) =>
   Array.from({ length: count }, (_, i) => [look[i * 2] / 1000, Math.hypot(place[i * 3], place[i * 3 + 1], place[i * 3 + 2])]).filter(([absolute, ly]) => ly < NOWHERE / 2 && absolute + 5 * Math.log10(ly / PARSEC_LY / 10) > 6.501).length
 
-/** All of them together, for the search and for a card. */
-export const STAR_MAP = { id: 'stars' as const, name: 'Stars we can see', kind: 'With the naked eye, from Earth', also: 'Stars', rank: 2.35, viewKm: 2500 * LY_KM }
-
 /** Over 150 years, the way of a star around the center of the Milky Way is a straight line. */
 export class Straight extends Curve {
   private readonly from: Vec3
