@@ -81,6 +81,9 @@ input { -webkit-user-select: text; user-select: text; }
 #pivot { position: fixed; left: -9px; top: -9px; width: 18px; height: 18px; opacity: 0; transition: opacity 0.25s; pointer-events: none;
   background: linear-gradient(var(--ink) 0 0) 50% 0 / 1px 6px, linear-gradient(var(--ink) 0 0) 50% 100% / 1px 6px, linear-gradient(var(--ink) 0 0) 0 50% / 6px 1px, linear-gradient(var(--ink) 0 0) 100% 50% / 6px 1px; background-repeat: no-repeat; }
 #pivot.on { opacity: 0.9; }
+/* Where a probe would be on a calculated flight. */
+#craft { position: fixed; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); visibility: hidden; pointer-events: none; }
+#craft.on { visibility: visible; }
 .label {
   position: absolute; left: 0; top: 0; height: 30px; margin-top: -15px; padding: 0 6px; color: #b3bdd6; font-size: 14px; line-height: 30px;
   white-space: nowrap; pointer-events: auto; touch-action: none; will-change: transform;
@@ -187,6 +190,9 @@ input { -webkit-user-select: text; user-select: text; }
 #panel dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 7px 0; border-top: 1px solid var(--rule); }
 #panel dt { color: var(--dim); }
 #panel dd { margin-left: auto; text-align: right; }
+#panel dt small { margin-left: 8px; color: var(--dim); font-size: 13px; }
+#panel h2 { margin-top: 16px; font-size: 16px; font-weight: 600; }
+#panel details .plain { width: 100%; margin: 8px 0; }
 #panel sup { font-size: 11px; line-height: 0; }
 #panel sup a { margin-left: 3px; padding: 6px 1px; color: var(--cyan); text-decoration: none; }
 #panel .note { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 14px; }

@@ -9,7 +9,7 @@ import { Belts } from './belts.ts'
 import { BORDERS, borderOf, type BorderId } from './borders.ts'
 import { basisOf, Camera, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toView, type Mode } from './camera.ts'
 import { loadCurves, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
-import { SOURCES, absence, borderFacts, borderNotes, facts, formatAu, formatDuration, formatKm, lightTime, monthOf, noteOf, orbitAbsence, orbitFacts, orbitNotes, shortDay, sig, type Fact } from './facts.ts'
+import { SOURCES, absence, borderFacts, borderNotes, facts, formatAu, formatDuration, formatKm, lightTime, monthOf, noteOf, orbitAbsence, orbitFacts, orbitNotes, roughly, shortDay, sig, type Fact } from './facts.ts'
 import { FAINT_RINGS } from './faint-rings.ts'
 import { GROUPS, groupOf, type GroupId } from './groups.ts'
 import { cross } from './elements.ts'
@@ -21,6 +21,7 @@ import { momentsOf, stagingOf, type Moment } from './moments.ts'
 import type { Guide } from './guides.ts'
 import { ORBITS, orbitOf, ringOf, spanOf, type OrbitId } from './orbits.ts'
 import { Outlines } from './outlines.ts'
+import { PACES } from './paces.ts'
 import { circle, pathOf, type Line } from './paths.ts'
 import { axesOf } from './rotation.ts'
 import { ROW, rowOf, systemKm, type Row } from './row.ts'
@@ -32,6 +33,7 @@ import { Sound } from './sound.ts'
 import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, orbitKm, physical, radiusOf, scale, sub, unit } from './system.ts'
 import { RANGE, fromUnix, now, toUnix } from './time.ts'
 import { firstFlight } from './tour.ts'
+import { Voyage, isGoal, nextFlight, type Transfer } from './transfer.ts'
 import { References, button, icon, link, node, type IconName } from './ui.ts'
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
@@ -224,26 +226,51 @@ async function start() {
   }
   const overview = () => around(OVERVIEW_KM)
 
-  /** Goes back or ahead to a moment of a flight, and lets it happen before the camera. */
-  function watch(id: BodyId, moment: Moment, card: typeof panel) {
-    const { center, km, pace } = stagingOf(id, moment, system, viewKm)
+  /** Of the fixed speeds, the one that comes closest. */
+  function gearFor(pace: number) {
+    const off = (i: number) => Math.abs(Math.log(SPEEDS[i][0] / pace))
+    return SPEEDS.reduce((least, _, i) => (off(i) < off(least) ? i : least), 0) + 1
+  }
+
+  /** Goes to a view and a date, and lets time run from there. With reduced motion, it stands at a moment that says the most. */
+  function play(view: { center: BodyId; km: number }, card: typeof panel, time: { from: number; still: number; until: number; gear: number; pause: boolean }) {
     endFlash()
     // Before the clock changes: what we follow now may have no place at the new date.
     if (ride) overview()
     follow('sun')
-    // Of the fixed speeds, the one that comes closest. Beyond a day per second, nothing could be followed.
-    const off = (i: number) => Math.abs(Math.log(SPEEDS[i][0] / pace))
-    const best = SPEEDS.reduce((least, _, i) => (off(i) < off(least) ? i : least), 0)
-    const { start, end } = system.span(id)
-    const ahead = (AHEAD * SPEEDS[best][0]) / DAY
-    const from = Math.max(start, moment.t - ahead)
-    jumpTo(calm() ? moment.t : from)
-    around(km, card, center)
-    gear = calm() ? 1 : best + 1
     paused = calm()
+    jumpTo(paused ? time.still : time.from)
+    around(view.km, card, view.center)
+    gear = paused ? 1 : time.gear
     waiting = !paused
+    slowdown = paused ? null : { t: time.until, pause: time.pause }
+  }
+
+  /** Goes back or ahead to a moment of a flight, and lets it happen before the camera. */
+  function watch(id: BodyId, moment: Moment, card: typeof panel) {
+    const { center, km, pace } = stagingOf(id, moment, system, viewKm)
+    const best = gearFor(pace)
+    const { start, end } = system.span(id)
+    const ahead = (AHEAD * SPEEDS[best - 1][0]) / DAY
+    const from = Math.max(start, moment.t - ahead)
     const until = from + 2 * ahead
-    slowdown = paused ? null : { t: Math.min(until, end), pause: until > end }
+    play({ center, km }, card, { from, still: moment.t, until: Math.min(until, end), gear: best, pause: until > end })
+  }
+
+  // ---- calculated flights -----------------------------------------------------------------
+  /** The flight on the screen. It ends with the card of its goal, or when somebody goes to another time. */
+  let voyage: { flight: Transfer; path: Voyage } | null = null
+  // In the color of the interface, because it is none of the real probes.
+  const wake = new PathLine(getComputedStyle(document.documentElement).getPropertyValue('--cyan'))
+  scene.add(wake)
+  /** About how many seconds a flight takes to watch. */
+  const VOYAGE_SECONDS = 16
+
+  function depart(flight: Transfer) {
+    const { to, leave, arrive } = flight
+    const km = 2.4 * Math.max(system.distance('sun', 'earth', leave), system.distance('sun', to, arrive))
+    play({ center: 'sun', km }, panel, { from: leave, still: arrive, until: arrive, gear: gearFor(((arrive - leave) * DAY) / VOYAGE_SECONDS), pause: false })
+    voyage = { flight, path: new Voyage(flight, system) }
   }
 
   // ---- guided tours -----------------------------------------------------------------------
@@ -834,6 +861,7 @@ async function start() {
     const stays = inside && next?.kind === 'guide' && panel?.kind === 'guide'
     if (!inside) opener = document.activeElement
     panel = next
+    if (voyage && (panel?.kind !== 'body' || panel.id !== voyage.flight.to)) voyage = null
     hint('')
     renderPanel()
     if (next) {
@@ -901,8 +929,16 @@ async function start() {
     return { label: f.label, value, el: node('div', '', node('dt', '', f.label), node('dd', '', value, refs.cite(f.source))) }
   })
 
-  /** What happened on the way of a probe, folded away until asked for, and then for all of them. */
-  let unfolded = false
+  /** Parts of a card that are folded away until asked for, and then open on all cards. */
+  const unfolded = { moments: false, travel: false }
+  function foldOf(kind: keyof typeof unfolded, title: (Node | string)[], ...content: (Node | string)[]) {
+    const fold = node('details', '', node('summary', '', ...title), node('div', '', ...content))
+    fold.open = unfolded[kind]
+    fold.addEventListener('toggle', () => (unfolded[kind] = fold.open))
+    return fold
+  }
+
+  /** What happened on the way of a probe. */
   const flights = new Map<BodyId, Moment[]>()
   function flightOf(id: BodyId) {
     let list = flights.get(id)
@@ -920,16 +956,69 @@ async function start() {
     })
     const note = node('p', 'more', 'Distances count from the surface or the clouds.', refs.cite([...new Set(['horizons' as const, 'pck' as const, 'wikipedia' as const, ...list.flatMap((m) => m.source ?? [])])]),
       list.some((m) => m.dayOnly) ? ' Where only the day is known, the view goes to noon.' : '')
-    const fold = node('details', '', node('summary', '', 'Moments of its flight', node('span', '', String(list.length))), node('div', '', ...rows, note))
-    fold.open = unfolded
-    fold.addEventListener('toggle', () => (unfolded = fold.open))
-    return [fold]
+    return [foldOf('moments', ['Moments of its flight', node('span', '', String(list.length))], ...rows, note)]
+  }
+
+  /** How long the way from Earth takes: at speeds that people know, and as a real probe would go. */
+  function travelPart(id: BodyId, refs: References) {
+    const row = (label: string, more: string, ...cite: HTMLElement[]) => {
+      const [name, value] = [node('span', '', label), node('span')]
+      return { label: name, value, el: node('div', '', node('dt', '', name, ...(more ? [node('small', '', more)] : [])), node('dd', '', value, ...cite)) }
+    }
+    const paces = PACES.map((p) => ({ ...p, ...row(p.name, p.speed, refs.cite([p.source])) }))
+    const straight = [
+      node('dl', '', ...paces.map((p) => p.el)),
+      node('p', 'more', 'In a straight line, at the distance on this date. Only light really travels like that.'),
+    ]
+    const update = () => {
+      const km = system.distance(id, 'earth', t)
+      for (const { value, kmS } of paces) set(value, roughly(km / kmS))
+    }
+    if (!isGoal(id)) return { straight, real: [], update }
+
+    const flightNow = () => voyage?.flight ?? nextFlight(id, t, system)
+    const [leaves, arrives, takes, speed] = [row('Next good launch', ''), row('Arrives', ''), row('Flight', ''), row('Leaves Earth at', '')]
+    const list = node('dl', '', ...[leaves, arrives, takes, speed].map((r) => r.el))
+    const none = node('p', 'more', 'After this date, no good launch arrives before 2100, where the data ends.')
+    const watchButton = button('Watch this flight', () => depart(flightNow()!), 'plain')
+    const real = [
+      node('h2', '', 'As a probe would fly'),
+      node('p', 'more', `One push at Earth, then around the Sun without engines, to where ${called(id)} will be. Unless it brakes there, it flies past.`),
+      list, none, watchButton,
+      node('p', 'more', 'Our own calculation, from JPL’s positions and the pull of the Sun alone.', refs.cite(['horizons', 'lambert']), ' Many real missions swing past other planets to save fuel.'),
+    ]
+    return {
+      straight, real,
+      update() {
+        update()
+        const flight = flightNow()
+        list.hidden = watchButton.hidden = !flight
+        none.hidden = flight !== null
+        if (!flight) return
+        const { leave, arrive, away } = flight
+        const under = voyage && t > leave && t < arrive
+        set(leaves.label, voyage ? 'Launch' : 'Next good launch')
+        set(leaves.value, shortDay(leave))
+        set(arrives.value, shortDay(arrive))
+        set(takes.value, under ? `Day ${Math.ceil(t - leave).toLocaleString('en-US')} of ${(arrive - leave).toLocaleString('en-US')}` : roughly((arrive - leave) * DAY))
+        set(speed.value, `${away.toFixed(1)} km/s`)
+      },
+    }
+  }
+
+  function travelFold(id: BodyId, refs: References) {
+    const { straight, real, update } = travelPart(id, refs)
+    const el = foldOf('travel', ['How long to get there'], ...straight, ...real)
+    const now = () => { if (el.open) update() }
+    el.addEventListener('toggle', now)
+    return { el, update: now }
   }
 
   function bodyPanel(id: BodyId) {
     const b = info(id)
     const refs = new References(id)
     const moments = momentList(id, refs)
+    const travel = id === 'earth' ? null : travelFold(id, refs)
     const rows = rowsOf(facts(id, t, system), refs)
     const go = id === 'sun' ? null : goButton(id, 'Ride the light here')
     refresh = () => {
@@ -938,6 +1027,7 @@ async function start() {
       if (now.length !== rows.length || now.some((f, i) => f.label !== rows[i].label)) return renderPanel()
       now.forEach((f, i) => set(rows[i].value, f.value))
       go?.update()
+      travel?.update()
     }
     const night = settings.night && b.look !== 'star' && !isPoint(id)
     const note = node('p', 'note', ...noteOf(id, system).flatMap((n) => [n.text, refs.cite(n.source), ' ']), night ? `The night side${b.rings ? ', all shadows and the unlit side of the rings are' : ' is'} brightened to show the whole ${b.rings ? 'planet' : 'globe'}.` : '')
@@ -945,7 +1035,7 @@ async function start() {
     sendButton.insertAdjacentHTML('afterbegin', icon('flash'))
     return [
       ...headOf(b),
-      ...(go ? [go.el] : []), sendButton, ...moments,
+      ...(go ? [go.el] : []), sendButton, ...moments, ...(travel ? [travel.el] : []),
       node('dl', '', ...rows.map((r) => r.el)), note, refs.list(link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
     ]
   }
@@ -1450,6 +1540,7 @@ async function start() {
   })
   const barEl = $('#bar')
   const pivot = $('#pivot')
+  const craft = $('#craft')
   const scaleMain = $('#scale-main')
   const scaleMore = $('#scale-more')
 
@@ -1568,6 +1659,18 @@ async function start() {
     pivot.classList.toggle('on', marked)
     if (marked) pivot.style.transform = `translate(${(center.x + (hx * pxPerKm) / hw).toFixed(1)}px, ${(center.y - (hy * pxPerKm) / hw).toFixed(1)}px)`
 
+    // A calculated flight, with a dot where the probe would be.
+    if (voyage && (t < voyage.flight.leave - 1 || t > voyage.flight.arrive + 1)) voyage = null
+    wake.mesh.visible = voyage !== null
+    const { leave = 0, arrive = 0 } = voyage?.flight ?? {}
+    const [cx, cy, cz] = voyage ? toView(voyage.path.place(Math.max(leave, Math.min(arrive, t))), focus, basis) : [0, 0, 0]
+    const cw = 1 + cz * camera.k
+    craft.classList.toggle('on', voyage !== null && cw > 1e-6 && t >= leave && t < arrive)
+    if (voyage) {
+      craft.style.transform = `translate(${(center.x + (cx * pxPerKm) / cw).toFixed(1)}px, ${(center.y - (cy * pxPerKm) / cw).toFixed(1)}px)`
+      wake.set(voyage.path.at(t, [0, 0, 0], focus, camera.height), 1, 1, false, f)
+    }
+
     // paths: colored behind the body, and all of it for what is chosen
     for (const line of lines.values()) line.drawn.mesh.visible = false
     cast.forEach((b, i) => {
@@ -1608,6 +1711,7 @@ async function start() {
 
   /** The planets side by side, and nothing else. */
   function drawRow({ down, places: spots, light }: Row, f: Frame, dt: number) {
+    craft.classList.remove('on')
     const pxPerKm = innerHeight / f.height
     opening.left = Math.max(0, opening.left - dt / 1.1)
     const left = opening.left ** 3

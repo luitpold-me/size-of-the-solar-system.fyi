@@ -33,7 +33,7 @@ const SHORT = 0.05
 const LONG = 1
 const MISS = 5e-4
 
-abstract class Line {
+export abstract class Line {
   protected readonly system: SolarSystem
   protected readonly id: BodyId
   private points = new Float64Array(3 * 512)
@@ -286,7 +286,6 @@ function measured(track: Track): Stretch {
 }
 
 export const pathOf = (id: BodyId, system: SolarSystem): Line => (isProbe(id) ? new Flight(id, system) : new Orbit(id, system))
-export type { Line }
 
 const HALF = 420
 const round = new Float64Array((2 * HALF + 1) * 3)

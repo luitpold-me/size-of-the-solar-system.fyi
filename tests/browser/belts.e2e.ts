@@ -50,7 +50,7 @@ test('a link opens the asteroid belt, and the menu hides the dots', async ({ pag
   await page.goto('/#at=sun&view=top&km=1.15e9&turn=0,90&card=belt')
   await page.waitForFunction(() => window.app?.places.length)
   await expect(title(page)).toHaveText('Asteroid belt')
-  await expect(page.locator('#panel dl')).toContainText('1,500,983')
+  await expect(page.locator('#panel > dl')).toContainText('1,500,983')
   await expect(page.locator('#search input')).toHaveValue('Asteroid belt')
   await ready(page)
   await page.keyboard.press('Escape')

@@ -17,6 +17,7 @@
     "data:constants": "node scripts/build-constants.ts",
     "data:ephemeris": "node scripts/build-ephemeris.ts",
     "data:fixtures": "node scripts/build-fixtures.ts",
+    "data:flights": "node scripts/build-flights.ts",
     "data:images": "node scripts/build-images.ts",
     "data:moons": "node scripts/build-moons.ts",
     "data:orbits": "node scripts/build-orbits.ts",

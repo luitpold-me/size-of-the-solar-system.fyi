@@ -49,6 +49,12 @@ export const SOURCES = {
   clipper: { label: 'Europa Clipper', url: 'https://en.wikipedia.org/wiki/Europa_Clipper' },
   voyagerFlybys: { label: 'Flybys of Voyager 2', url: 'https://en.wikipedia.org/wiki/Voyager_2' },
   galileo: { label: 'Galileo at Jupiter', url: 'https://en.wikipedia.org/wiki/Galileo_(spacecraft)' },
+  walking: { label: 'Walking speed', url: 'https://en.wikipedia.org/wiki/Preferred_walking_speed' },
+  autobahn: { label: 'Recommended speed on the German autobahn', url: 'https://en.wikipedia.org/wiki/Advisory_speed_limit' },
+  a380: { label: 'Airbus A380', url: 'https://en.wikipedia.org/wiki/Airbus_A380' },
+  concorde: { label: 'Concorde', url: 'https://en.wikipedia.org/wiki/Concorde' },
+  parker: { label: 'Parker Solar Probe', url: 'https://en.wikipedia.org/wiki/Parker_Solar_Probe' },
+  lambert: { label: 'How to calculate an orbit between two places', url: 'https://en.wikipedia.org/wiki/Lambert%27s_problem' },
   huygens: { label: 'Landing of Huygens on Titan, ESA', url: 'https://sci.esa.int/web/cassini-huygens/-/36280-titan-surface-landing' },
   cassini: { label: 'Cassini at Saturn', url: 'https://en.wikipedia.org/wiki/Cassini%E2%80%93Huygens' },
   plutoFlyby: { label: 'New Horizons at Pluto', url: 'https://en.wikipedia.org/wiki/New_Horizons' },
@@ -421,9 +427,12 @@ export function formatDuration(seconds: number) {
   return `${m} min ${s % 60} s`
 }
 
-/** Nobody needs months of light to the hour, so long times are rounded. */
-export function lightTime(km: number, digits = 3) {
-  const days = km / C_KM_S / 86400
+/** Light needs so many seconds for a distance. */
+export const lightTime = (km: number, digits = 3) => roughly(km / C_KM_S, digits)
+
+/** Nobody needs months of travel to the hour, so long times are rounded. */
+export function roughly(seconds: number, digits = 3) {
+  const days = seconds / 86400
   return days > 365.25 ? `${sig(days / 365.25, digits)} years` : days > 9 ? `${sig(days, digits)} days` : formatDuration(days * 86400)
 }
 

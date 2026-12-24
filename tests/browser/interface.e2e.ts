@@ -75,7 +75,7 @@ test('dates without data are refused', async ({ page }) => {
   await expect(page.locator('#panel')).toContainText('was still on the ground')
   // Without its card, a short message says so.
   await page.evaluate(() => window.app.setTime(window.app.t + 60 * 365.25))
-  await expect(page.locator('#panel dl')).toBeVisible()
+  await expect(page.locator('#panel > dl')).toBeVisible()
   await page.evaluate(() => window.app.select('voyager1'))
   await page.keyboard.press('Escape')
   await page.evaluate(() => window.app.setTime(window.app.t - 60 * 365.25))
@@ -256,9 +256,9 @@ for (const width of [360, 390, 412]) {
     const share = () => page.locator('#panel').evaluate((el) => el.getBoundingClientRect().height / innerHeight)
     expect(await share()).toBeLessThan(0.18)
     await expect(page.locator('#panel .elapsed')).toBeVisible()
-    await expect(page.locator('#panel dl')).toBeHidden()
+    await expect(page.locator('#panel > dl')).toBeHidden()
     await page.click('.fold')
-    await expect(page.locator('#panel dl')).toBeVisible()
+    await expect(page.locator('#panel > dl')).toBeVisible()
     await expect(page.locator('.fold')).toHaveAttribute('aria-expanded', 'true')
   })
 }
@@ -329,7 +329,7 @@ test('a button to another date works during a light ride, and a link keeps the c
   await page.evaluate(() => window.app.select('cassini'))
   await expect(page.locator('#panel')).toContainText('burned up')
   await page.click('#panel .go')
-  await expect(page.locator('#panel dl')).toContainText('From Saturn')
+  await expect(page.locator('#panel > dl')).toContainText('From Saturn')
   // Neptune's distance and a bit: nothing was thrown out of the solar system.
   expect(await page.evaluate(() => Math.hypot(...window.app.camera.offset))).toBeLessThan(1e10)
 
@@ -349,12 +349,12 @@ test('a probe that is gone says why and leads back to its flight, first to its p
   await expect(page.locator('#panel')).toContainText('burned up in Saturn’s atmosphere on September 15, 2017')
   await expect(page.locator('#panel .go')).toHaveText('Go to August 2017')
   await page.click('#panel .go')
-  await expect(page.locator('#panel dl')).toContainText('From Saturn')
-  await expect(page.locator('#panel dl')).toContainText('Speed around Saturn')
+  await expect(page.locator('#panel > dl')).toContainText('From Saturn')
+  await expect(page.locator('#panel > dl')).toContainText('Speed around Saturn')
   // The card follows when time goes back to the way there.
   await page.evaluate(() => window.app.setTime(window.app.system.span('cassini').start + 400))
-  await expect(page.locator('#panel dl')).toContainText('Speed relative to the Sun')
-  await expect(page.locator('#panel dl')).not.toContainText('Saturn')
+  await expect(page.locator('#panel > dl')).toContainText('Speed relative to the Sun')
+  await expect(page.locator('#panel > dl')).not.toContainText('Saturn')
   // Before its launch it is gone again.
   await page.evaluate(() => window.app.setTime(window.app.system.span('cassini').start - 400))
   await expect(page.locator('#panel')).toContainText('Before October 15, 1997, Cassini was still on the ground.')

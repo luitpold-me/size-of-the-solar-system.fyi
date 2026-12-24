@@ -33,7 +33,7 @@ test('small moons are dots at their true places, and open their card', async ({ 
   const lone = free.find((a) => (free.every((b) => a === b || Math.hypot(a.x - b.x, a.y - b.y) > 40)))!
   await page.mouse.click(lone.x + 3, lone.y - 3)
   await expect(title(page)).toHaveText(moons.find((m) => m.id === lone.id)!.name)
-  await expect(page.locator('#panel dl')).toContainText('Not measured yet')
+  await expect(page.locator('#panel > dl')).toContainText('Not measured yet')
 })
 
 test('a moon is only shown for the years JPL has data for', async ({ page }) => {
@@ -41,10 +41,10 @@ test('a moon is only shown for the years JPL has data for', async ({ page }) => 
   await page.evaluate(() => window.app.select('daphnis'))
   await expect(title(page)).toHaveText('Daphnis')
   await expect(page.locator('#panel')).toContainText('JPL’s data for Daphnis ends in January 2018.')
-  await expect(page.locator('#panel dl')).toHaveCount(0)
+  await expect(page.locator('#panel > dl')).toHaveCount(0)
   await page.click('#panel .go')
   await expect(page.locator('#clock time')).toContainText('2017')
-  await expect(page.locator('#panel dl')).toContainText('From Saturn')
+  await expect(page.locator('#panel > dl')).toContainText('From Saturn')
 })
 
 test('a moon whose data ends leaves the view at its planet, also after a jump to now', async ({ page }) => {

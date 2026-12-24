@@ -114,8 +114,8 @@ test('a flash of light meets the Moon, goes on and ends', async ({ page }) => {
   await start(page)
   await flashFrom(page, 'earth')
   await later(page, 1.5)
-  await expect(page.locator('#panel dl')).toContainText('Moon, 1 of ')
-  await expect(page.locator('#panel dl')).toContainText(/Next.* in \d/)
+  await expect(page.locator('#panel > dl')).toContainText('Moon, 1 of ')
+  await expect(page.locator('#panel > dl')).toContainText(/Next.* in \d/)
   // Another card can open meanwhile. Closing it leads back to the light.
   await page.evaluate(() => window.app.select('moon'))
   await expect(title(page)).toHaveText('Moon')

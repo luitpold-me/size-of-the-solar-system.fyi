@@ -10,7 +10,7 @@ test('the ISS is found, and shows its orbit without a place on it', async ({ pag
   await page.keyboard.press('Enter')
   await expect(title(page)).toHaveText('ISS')
   await expect(page.locator('#search input')).toHaveValue('ISS')
-  await expect(page.locator('#panel dl')).toContainText('Above the ground')
+  await expect(page.locator('#panel > dl')).toContainText('Above the ground')
   await expect(page.locator('#panel')).toContainText('without its place on it')
   await expect(page.locator(label('ISS orbit'))).toBeVisible()
   // Its name leads to the line, and no dot claims to be the station.
@@ -28,12 +28,12 @@ test('a link opens the card of an orbit, also on a date without data', async ({ 
   await page.goto(link('2005-06-01T00:00:00Z'))
   await page.waitForFunction(() => window.app?.places.length)
   await expect(title(page)).toHaveText('Hubble')
-  await expect(page.locator('#panel dl')).toContainText('28.5°')
+  await expect(page.locator('#panel > dl')).toContainText('28.5°')
   await page.evaluate(() => window.app.setTime(-5000))
   await expect(page.locator('#panel')).toContainText('Before April 24, 1990, Hubble was still on the ground.')
   await expect(page.locator(label('Hubble orbit'))).toBeHidden()
   await page.click('#panel .go')
-  await expect(page.locator('#panel dl')).toContainText('Speed around Earth')
+  await expect(page.locator('#panel > dl')).toContainText('Speed around Earth')
   await expect(page.locator(label('Hubble orbit'))).toBeVisible()
 })
 
