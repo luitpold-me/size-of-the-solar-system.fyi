@@ -490,9 +490,11 @@ test('in the galaxy, a hand holds its plane, a small map of a far place is not t
   await expect(title(page)).toHaveText('Milky Way')
   await expect(page.locator('#words')).toContainText(/One pixel is [\d.]+ billion km wide/)
 
-  await search(page, 'milky way')
+  // Around the black hole, as after a first step of zooming at it. What fills the screen is still the galaxy.
+  await page.evaluate(() => (location.hash = 'at=sgra&view=top&km=9e17&turn=0,90&card=galaxy'))
   await expect(label(page, 'Sagittarius A*')).toBeVisible()
   await frames(page, 20)
+  await expect(title(page)).toHaveText('Milky Way')
   const { x, y } = await place(page, 'sgra')
   await page.mouse.move(x, y)
   await expect(async () => {

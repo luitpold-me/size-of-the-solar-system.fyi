@@ -1082,12 +1082,14 @@ async function start() {
   const amongStars = () => (camera.perspective ? 2 * TAN * length(eyeInSpace()) : camera.height) / LY_KM
   /** From here on the view shows the galaxy, and what is close to the Sun is one spot in it. */
   const GALAXY_LY = 10_000
-  /** Lets go of what is chosen or followed once somebody has zoomed out so far that it is lost in the galaxy. The galaxy and the stars themselves end where the title without them would be about something else. */
+  /** Lets go of what is chosen or followed once somebody has zoomed out so far that it is lost in the galaxy, and of the galaxy or the stars around us once the view is too small or too far away for them. */
   function outgrow() {
     if (resting() || sheet || row || camera.travels || (!panel && target === 'sun')) return
     if (panel?.kind === 'vista') {
-      const here = place()
-      if (panel.id === 'galaxy' ? here.kind !== 'vista' : here.kind !== 'near' && here.kind !== 'far') open(null, false)
+      // Around what the camera follows, which may be far from the Sun.
+      const ly = (camera.perspective ? 2 * TAN * length(camera.eye) : camera.height) / LY_KM
+      const inGalaxy = place().kind === 'vista'
+      if (panel.id === 'galaxy' ? ly < GALAXY_LY && !inGalaxy : ly < 3 || inGalaxy) open(null, false)
       return
     }
     const about = figure()

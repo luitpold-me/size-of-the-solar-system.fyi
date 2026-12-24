@@ -160,10 +160,13 @@ input { -webkit-user-select: text; user-select: text; }
 #title { position: fixed; left: max(36px, env(safe-area-inset-left)); bottom: calc(var(--deck) + 32px); max-width: calc(100vw - 280px); isolation: isolate; pointer-events: none; }
 #title :is(button, a) { pointer-events: auto; }
 #title > * { animation: open 0.25s ease-out; }
-/* Darkens the lines behind the words without an edge. On a bright disk that would not do, so there it is a plate, with a step where the name is shorter than the sentence. */
+/* Darkens the lines behind the words without an edge, with a step where the name is shorter than the sentence. On a bright disk that would not do, so there it is a plate. */
 #title::before {
   content: ''; position: absolute; inset: -30px -40px -14px; z-index: -1; background: rgb(0 0 0 / 0.66);
-  -webkit-mask: linear-gradient(to top, #000 70%, transparent), linear-gradient(to right, #000 calc(100% - 64px), transparent); -webkit-mask-composite: source-in; mask-composite: intersect;
+  /* From below: as wide as the name, or below the name, then no wider than the sentence, and soft at the top. */
+  -webkit-mask: linear-gradient(to top, #000 70%, transparent), linear-gradient(to right, #000 calc(var(--words) + 16px), transparent calc(var(--words) + 80px)),
+    linear-gradient(transparent calc(var(--foot) + 10px), #000 calc(var(--foot) + 46px)), linear-gradient(to right, #000 calc(var(--head) + 16px), transparent calc(var(--head) + 80px));
+  -webkit-mask-composite: source-in, source-in, source-over; mask-composite: intersect, intersect, add;
 }
 #title.disk::before {
   --pad: 40px; --top: 16px; inset: calc(-1 * var(--top)) auto -14px -18px; width: calc(var(--words) + var(--pad)); background: rgb(0 0 0 / 0.8); -webkit-mask: none; mask: none;
