@@ -46,7 +46,8 @@ export async function goTo(page: Page, id: BodyId) {
     const before = await eyeFrom(page, id)
     await frames(page, 4)
     return length(sub(await eyeFrom(page, id), before)) / length(before)
-  }).toBeLessThan(1e-3)
+    // On a busy computer, a flight takes longer.
+  }, { timeout: 10_000 }).toBeLessThan(1e-3)
 }
 
 /** The eye relative to a body, km. */

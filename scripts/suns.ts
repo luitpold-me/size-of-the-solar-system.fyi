@@ -4,7 +4,8 @@
  */
 import type { SourceId } from '../src/facts.ts'
 import type { Physical } from '../src/system.ts'
-import { edgeOf, lightOf, paper } from './starlight.ts'
+import { paper } from './download.ts'
+import { edgeOf, lightOf } from './starlight.ts'
 
 /** Distance as parallax in thousandths of an arcsecond, with its error. Direction in radians. */
 export interface Placed { id: string; hd: string; mas: number; error: number; ra: number; dec: number }

@@ -68,7 +68,7 @@ async function start() {
   const table = readStars(stars, away)
   const starsAway = distances(table)
   const system = new SolarSystem(new Map<string, Curve>([...loadCurves(manifest as unknown as EphemerisManifest, ephemeris), ...starCurves(table)]))
-  const sky = new Sky(table)
+  const sky = new Sky(table, (name) => scene.picture(name))
   scene.addSky(sky)
   scene.globes.get('saturn')!.setRings(rings)
 
@@ -1516,6 +1516,7 @@ async function start() {
         row('Shown here', count.format(starsAway.length), 'hyg'), row('Nearest', formatKm(starsAway[0] * LY_KM), 'dr4'),
         row('Half of them within', `${sig(starsAway[starsAway.length >> 1], 2)} light-years`, 'dr4', 'hipparcos')),
       node('p', 'note', 'Each star stands where it was measured, and moves as measured. Its dot is as bright as the star would look from here. The farther out, the fewer of them the eye would see, so more than 100 light-years away from the Sun all are brightened.', refs.cite(['hyg', 'dr4', 'hipparcos'])),
+      node('p', 'note', 'The band of the Milky Way behind them is the light of 1.7 billion fainter stars, brighter than the eye sees it. It is a picture of the sky here, so it fades out on the way to other stars.', refs.cite(['deepStars'])),
       node('p', 'more', `The map views show a cube around the middle, as deep as it is high. ${count.format(table.count - starsAway.length)} stars are only in the sky near the Sun, because nobody has measured their distance to within 30%. Shown all the same are ${count.format(faintOnes(table))} stars within 33 light-years that are too faint for the eye. The nearest of all, Proxima Centauri, is one of them.`),
       refs.list(),
     ]
@@ -2236,7 +2237,7 @@ async function start() {
     front.mesh.visible = flash !== null
     if (flash) front.set(circle(flash.center, radiusAt(flash, t), focus, camera.height), 1, 0, false, f)
 
-    sky.draw(t, f, settings.figures && !tour ? 1 : 0, chart?.id ?? null, line)
+    sky.draw(t, f, settings.figures && !tour ? 1 : 0, chart?.id ?? null, line, settings.band)
     scene.render(f)
   }
 
@@ -2284,7 +2285,7 @@ async function start() {
       }
     }
     signs.update([], center, screen, blocked)
-    sky.draw(t, f, 0, null, 0)
+    sky.draw(t, f, 0, null, 0, false)
     scene.render(f, false)
   }
 

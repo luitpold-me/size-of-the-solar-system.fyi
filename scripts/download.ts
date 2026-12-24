@@ -32,3 +32,12 @@ export async function download(url: string, bytes?: [first: number, last: number
 
 /** A source that is a web page itself. */
 export const downloadPage = async (url: string) => (await download(url, undefined, true)).toString()
+
+const VIZIER = 'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-out.max=unlimited&-source='
+/** One table of a paper as the archive in Strasbourg keeps it. */
+export async function paper(table: string, columns: string[], more = '') {
+  const file = (await download(`${VIZIER}${table.replace('+', '%2B')}${columns.map((c) => `&-out=${encodeURIComponent(c)}`).join('')}${more}`)).toString()
+  const [head, , , ...rows] = file.split('\n').filter((l) => l.trim() && !l.startsWith('#')).map((l) => l.split('\t').map((v) => v.trim()))
+  if (head?.join() !== columns.join() || !rows.length) throw new Error(`${table} has changed its form`)
+  return rows
+}

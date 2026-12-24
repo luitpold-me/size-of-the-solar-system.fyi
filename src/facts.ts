@@ -160,6 +160,8 @@ export const SOURCES = {
   constellationBorders: { label: 'Official borders of the constellations, from d3-celestial', url: 'https://github.com/ofrohn/d3-celestial' },
   ursaMajorGroup: { label: 'Ursa Major moving group on Wikipedia', url: 'https://en.wikipedia.org/wiki/Ursa_Major_moving_group' },
   ophiuchus: { label: 'Ophiuchus on Wikipedia', url: 'https://en.wikipedia.org/wiki/Ophiuchus' },
+  deepStars: { label: 'Deep Star Maps 2020, NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC', url: 'https://svs.gsfc.nasa.gov/4851' },
+  hipparcosGuide: { label: 'Directions of the Milky Way, Hipparcos catalog, section 1.5.3', url: 'https://www.cosmos.esa.int/web/hipparcos/catalogues' },
   milkyWay: { label: 'The Milky Way, NASA', url: 'https://imagine.gsfc.nasa.gov/science/objects/milkyway1.html' },
   joyce: { label: 'Betelgeuse in a model, Joyce 2020', url: 'https://arxiv.org/abs/2006.09837' },
   starNames: { label: 'Star names approved by the International Astronomical Union', url: 'https://exopla.net/star-names/modern-iau-star-names/' },

@@ -108,6 +108,12 @@ Invisible borders
   Oort cloud          Range of distances from NASA
 
 
+Milky Way in the sky
+
+  NASA/Goddard Space Flight Center Scientific Visualization Studio, Deep Star Maps 2020, https://svs.gsfc.nasa.gov/4851.
+  Gaia DR2: ESA/Gaia/DPAC, with the acknowledgment above. Changed: other file format, less light, smoother around the poles of the map.
+
+
 Stars
 
   Which stars, where in the sky, how bright, their colors, some speeds, and names (stars.bin, stars.json)

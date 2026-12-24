@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { STARS, type BodyId } from './bodies.ts'
 import { TAN } from './camera.ts'
 import { FIGURES, type FigureId } from './figures.ts'
+import { Band } from './milky-way.ts'
 import { lineWidth, material, pixels, type Frame } from './scene.ts'
 import { apart, pairOf, partOf } from './pairs.ts'
 import { PARSEC_LY, UNMEASURED } from './star-files.ts'
@@ -148,6 +149,7 @@ const DEEP = 1e9
  */
 export class Sky {
   readonly mesh = new THREE.Group()
+  private readonly band: Band
   private readonly table: StarTable
   private readonly places: Pass
   private readonly sky: Pass
@@ -155,8 +157,9 @@ export class Sky {
   private readonly swing: THREE.BufferAttribute
   private swingTime = NaN
 
-  constructor(table: StarTable) {
+  constructor(table: StarTable, picture: (name: string) => Promise<THREE.Texture>) {
     this.table = table
+    this.band = new Band(picture)
     const g = new THREE.BufferGeometry()
     g.setAttribute('place', new THREE.BufferAttribute(table.place, 3))
     g.setAttribute('way', new THREE.BufferAttribute(table.way, 3))
@@ -167,6 +170,7 @@ export class Sky {
     const lines = linesOf(table)
     this.places = new Pass(g, lines)
     this.sky = new Pass(g, lines)
+    this.mesh.add(this.band.mesh)
     for (const { points, lines } of [this.places, this.sky]) this.mesh.add(points, lines)
   }
 
@@ -178,7 +182,7 @@ export class Sky {
     const share = (km: number) => Math.max(0, Math.min(1, Math.log10(km / 1e12)))
     const perspective = Math.min(1, f.k / unit)
     return {
-      unit, out: share(eye), real: Math.max(perspective ** 4, share(1 / unit)), gain: Math.max(0, Math.log10(eye / LY_KM / 100)) * 4,
+      unit, eye, perspective, out: share(eye), real: Math.max(perspective ** 4, share(1 / unit)), gain: Math.max(0, Math.log10(eye / LY_KM / 100)) * 4,
       // A map sees along parallel lines, and would put a star a thousand light-years below next to our neighbors. So it shows a cube.
       deep: f.height / 2 / LY_KM + DEEP * perspective ** 4,
     }
@@ -230,14 +234,16 @@ export class Sky {
     this.swing.needsUpdate = true
   }
 
-  /** `all` is the strength of the lines of all figures, `chosen` the one that stands out by `full`. */
-  draw(t: number, f: Frame, all: number, chosen: FigureId | null, full: number) {
-    const { unit, out, real, gain, deep } = this.look(f)
+  /** `all` is the strength of the lines of all figures, `chosen` the one that stands out by `full`. `band` is whether the Milky Way shows. */
+  draw(t: number, f: Frame, all: number, chosen: FigureId | null, full: number, band: boolean) {
+    const { unit, eye, perspective, out, real, gain, deep } = this.look(f)
     const years = t / 365.25
     this.turnPairs(t)
     const dots = lineDots()
     this.places.set(f, years, 1, f.k * LY_KM, unit * LY_KM, [(f.height / 2 / LY_KM) * f.aspect, f.height / 2 / LY_KM], gain, real, 1 - out, deep, dots, Math.max(real, out) > 0.004)
     this.sky.set(f, years, 0, 1, 1, [TAN * f.aspect, TAN], 0, 0.4 * (1 - real), 1 - out, DEEP, dots)
+    // A map is no view of the sky: there, a cloud of stars would look like something between the planets.
+    this.band.set(f, band ? perspective ** 4 : 0, eye / LY_KM)
     const one = FIGURES.findIndex((figure) => figure.id === chosen)
     // Seen from next to the Sun, they would only cross the picture.
     this.places.figures(all * real, one, full * real, out * 0.35)

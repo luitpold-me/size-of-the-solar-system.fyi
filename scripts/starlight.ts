@@ -1,6 +1,6 @@
 /** What stars look like from close by, as models of their atmospheres have it: the color of the light, and how much darker the edge is. */
 import { observer, toLinearSrgb } from './color.ts'
-import { download } from './download.ts'
+import { download, paper } from './download.ts'
 import { readFits } from './fits.ts'
 
 /** The table in a FITS file, by column. `rows` picks some of them, because the finest spectra are huge. */
@@ -72,14 +72,6 @@ function powerOf(a: number[]) {
   let best = 0.5
   for (let step = 0.25; step > 1e-4; step /= 2) best = [best - step, best, best + step].sort((p, q) => off(p) - off(q))[0]
   return best
-}
-const VIZIER = 'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-out.max=unlimited&-source='
-/** One table of a paper as the archive in Strasbourg keeps it. */
-export async function paper(table: string, columns: string[], more = '') {
-  const file = (await download(`${VIZIER}${table.replace('+', '%2B')}${columns.map((c) => `&-out=${encodeURIComponent(c)}`).join('')}${more}`)).toString()
-  const [head, , , ...rows] = file.split('\n').filter((l) => l.trim() && !l.startsWith('#')).map((l) => l.split('\t').map((v) => v.trim()))
-  if (head?.join() !== columns.join() || !rows.length) throw new Error(`${table} has changed its form`)
-  return rows
 }
 /** Claret & Bloemen 2011, for the same two sets of models. */
 const edges = await Promise.all(Object.keys(BANDS).map(async (band) => (await paper('J/A+A/529/A75/tableeq5', ['logg', 'Teff', 'a1', 'a2', 'a3', 'a4', 'Mod', 'Filt'], `&Z=0&xi=2&Met=L&Filt=${band}`))

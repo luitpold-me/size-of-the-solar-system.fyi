@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { TAN } from '../../src/camera.ts'
 import { drag, expect, eyeFrom, frames, goTo, length, place, start, test } from './app.ts'
 
 // The scale at the right edge: how much space the screen shows, and a way to change it.
@@ -86,7 +87,9 @@ test.describe('with motion', () => {
       const { x, y, height: long } = await box(page)
       await page.mouse.click(x + 30, Math.round(y + long * (1 - 2.5 / DECADES)))
       await expect.poll(() => page.evaluate(() => window.app.camera.trip)).toBe(false)
-      await expect.poll(async () => Math.log10(await height(page))).toBeCloseTo(4.5, 1)
+      // In the free view, the height that the camera keeps belongs to whatever is nearest, and that can be Phobos.
+      const shown = async () => (mode === 'free' ? 2 * TAN * length(await eyeFrom(page, 'mars')) : await height(page))
+      await expect.poll(async () => Math.log10(await shown())).toBeCloseTo(4.5, 2)
       // In the middle of what the words and the bar leave free.
       await expect.poll(async () => (await place(page, 'mars')).x).toBeCloseTo(660, 0)
       expect((await place(page, 'mars')).y).toBeCloseTo(370, 0)

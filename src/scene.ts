@@ -4,7 +4,7 @@ import { BODIES, info, isStar, type BodyId } from './bodies.ts'
 import type { Basis } from './camera.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { FAINT_RINGS, FLAT_FRAGMENT, HULL_VERTEX, THICK_FRAGMENT, outerOf, ringNumbers, ringZero, turnedBy, type FaintRings } from './faint-rings.ts'
-import { MAPS, MapLoader, type MapInfo } from './maps.ts'
+import { MAPS, MapLoader, loadPicture, type MapInfo } from './maps.ts'
 import type { Path } from './paths.ts'
 import { RINGS, RINGS_FRAGMENT, RINGS_GLSL, ringLevels } from './rings.ts'
 import type { Axes } from './rotation.ts'
@@ -938,6 +938,11 @@ export class SolarScene {
 
   set brightNights(on: boolean) {
     night.value = on ? NIGHT : 0
+  }
+
+  /** A picture that is not on a globe. */
+  picture(name: string) {
+    return loadPicture(name, this.renderer)
   }
 
   add({ mesh }: { mesh: THREE.Object3D }) {

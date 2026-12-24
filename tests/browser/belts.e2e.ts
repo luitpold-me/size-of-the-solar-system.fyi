@@ -93,7 +93,7 @@ test('without the file of the small bodies, everything else works and says so', 
 test('close to a planet no dots pass for stars', async ({ page }) => {
   // The stars alone, with the dots switched off, are the measure.
   const lights = async (belts: boolean) => {
-    await page.evaluate((belts) => localStorage.setItem('settings', JSON.stringify({ intro: false, belts, orbits: false, names: false })), belts)
+    await page.evaluate((belts) => localStorage.setItem('settings', JSON.stringify({ intro: false, belts, orbits: false, names: false, band: false })), belts)
     await page.goto('about:blank')
     await page.goto('/#at=earth&view=free&km=40000&turn=45,20&time=2026-06-09T00:00:00Z')
     await page.waitForFunction(() => window.app?.places.length)

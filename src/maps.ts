@@ -23,6 +23,23 @@ const RETRY_MS = 10_000
 /** Addresses of the pictures. The build gives each a name after its content, so a new one never meets old numbers in maps.json. */
 const FILES = import.meta.glob<string>('./textures/*.webp', { eager: true, query: '?url', import: 'default' })
 
+/** Unpacked in the background and sent to the graphics chip right away, so that arriving there hardly stutters. */
+export async function loadPicture(name: string, renderer: THREE.WebGLRenderer) {
+  const response = await fetch(FILES[`./textures/${name}.webp`])
+  if (!response.ok) throw new Error(`Picture ${name}: ${response.status}`)
+  const picture = new THREE.Texture(await createImageBitmap(await response.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
+  picture.flipY = false
+  picture.colorSpace = THREE.SRGBColorSpace
+  picture.wrapS = THREE.RepeatWrapping
+  picture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+  picture.needsUpdate = true
+  renderer.initTexture(picture)
+  return picture
+}
+
+/** Phones get smaller pictures. */
+export const widest = () => (matchMedia('(max-width: 860px), (max-height: 500px)').matches ? 2048 : 4096)
+
 export class MapLoader {
   /** The large map that was needed last comes last. */
   private readonly small = new Map<BodyId, THREE.Texture>()
@@ -30,7 +47,7 @@ export class MapLoader {
   private readonly waiting = new Set<string>()
   /** Maps that did not arrive so far. */
   private readonly missing = new Set<string>()
-  private readonly widest = matchMedia('(max-width: 860px), (max-height: 500px)').matches ? 2048 : 4096
+  private readonly widest = widest()
   private readonly renderer: THREE.WebGLRenderer
   private readonly wear: (id: BodyId, map: THREE.Texture) => void
   private readonly failed: (id: BodyId) => void
@@ -67,16 +84,7 @@ export class MapLoader {
     if (this.waiting.has(name)) return
     this.waiting.add(name)
     try {
-      const response = await fetch(FILES[`./textures/${name}.webp`])
-      if (!response.ok) throw new Error(`Map of ${id}: ${response.status}`)
-      // Unpacked in the background and sent to the graphics chip right away, so that arriving there hardly stutters.
-      const map = new THREE.Texture(await createImageBitmap(await response.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
-      map.flipY = false
-      map.colorSpace = THREE.SRGBColorSpace
-      map.wrapS = THREE.RepeatWrapping
-      map.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy())
-      map.needsUpdate = true
-      this.renderer.initTexture(map)
+      const map = await loadPicture(name, this.renderer)
       into.set(id, map)
       this.wear(id, map)
       this.waiting.delete(name)

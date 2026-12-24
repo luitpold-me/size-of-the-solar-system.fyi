@@ -23,6 +23,7 @@
     "data:orbits": "node scripts/build-orbits.ts",
     "data:preview": "node scripts/build-preview.ts",
     "data:rings": "node scripts/build-rings.ts",
+    "data:sky": "node scripts/build-sky.ts",
     "data:stars": "node scripts/build-stars.ts",
     "data:swarm": "node scripts/build-swarm.ts"
   },

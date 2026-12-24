@@ -345,3 +345,34 @@ test.describe('on a phone', () => {
     }
   })
 })
+
+test('the Milky Way stands behind the stars where it belongs, and can be switched off', async ({ page }) => {
+  await start(page, 'free')
+  /** Turns the eye to a point in the sky, given by right ascension and declination, and says how bright it is there and 14 degrees to both sides. */
+  const look = async (ra: number, dec: number) => {
+    const points = await page.evaluate(([ra, dec]) => {
+      const { camera } = window.app
+      const [tilt, rad] = [23.4392911 * (Math.PI / 180), Math.PI / 180]
+      const [x, y, z] = [Math.cos(dec * rad) * Math.cos(ra * rad), Math.cos(dec * rad) * Math.sin(ra * rad), Math.sin(dec * rad)]
+      const to = [x, y * Math.cos(tilt) + z * Math.sin(tilt), z * Math.cos(tilt) - y * Math.sin(tilt)]
+      camera.look(Math.atan2(-to[1], -to[0]), Math.asin(-to[2]))
+      const { right, up, forward } = camera.basis()
+      const [a, b, c] = [right, up, forward].map((axis) => axis[0] * to[0] + axis[1] * to[1] + axis[2] * to[2])
+      const px = innerHeight / 2 / camera.tan
+      // The middle of the view: on a wide screen a little to the right of the words, and above the bar.
+      const [cx, cy] = [innerWidth * 0.55, document.querySelector('#deck')!.getBoundingClientRect().top / 2]
+      return [0, -14, 14].map((aside) => [cx + (a / c) * px + Math.tan(aside * rad) * px, cy - (b / c) * px] as [number, number])
+    }, [ra, dec])
+    await frames(page)
+    return brightness(page, points)
+  }
+  await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('#labels, #signs')) el.style.visibility = 'hidden' })
+  // The picture is loaded after the start. Its clouds are orange, and `brightness` measures blue.
+  await expect.poll(async () => (await look(269, -30))[0]).toBeGreaterThan(45)
+  const [cloud, ...beside] = await look(80.894, -69.756)
+  expect(cloud).toBeGreaterThan(2 * Math.max(...beside))
+  await page.keyboard.press('Escape')
+  await page.getByRole('switch', { name: 'Milky Way in the sky' }).click()
+  await page.keyboard.press('Escape')
+  expect((await look(269, -30))[0]).toBeLessThan(30)
+})
