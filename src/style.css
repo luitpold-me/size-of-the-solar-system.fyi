@@ -196,6 +196,7 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--cyan); text-decoration:
 .flag.up { border-width: 0 0 2px; border-bottom: 2px solid var(--cyan); clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%, 0 12px); }
 .flag b { display: block; color: var(--cyan); font-size: 21px; font-weight: 400; }
 .flag p { color: var(--dim); font-size: 13px; }
+.quiet > p, .quiet .flag { visibility: hidden; }
 .awake > p, .awake .flag p { color: var(--ink); }
 .awake .flag { background: rgb(12 34 62 / 0.95); }
 .way :is(.track, .flag) { pointer-events: none; }
@@ -250,6 +251,9 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--cyan); text-decoration:
 #panel dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 7px 0; border-top: 1px solid var(--rule); }
 #panel dt { color: var(--dim); }
 #panel dd { margin-left: auto; text-align: right; }
+/* A name that leads somewhere, as high as its line. */
+#panel dt button { margin: -7px 0; padding: 7px 0; color: var(--ink); text-align: left; }
+#panel dt button:hover { color: var(--cyan); }
 #panel dt small { margin-left: 8px; color: var(--dim); font-size: 13px; }
 /* What everybody asks first. */
 #panel .key { border-bottom: 1px solid var(--rule); }

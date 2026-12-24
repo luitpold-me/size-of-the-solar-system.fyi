@@ -23,7 +23,7 @@ export class SmallMoons {
 
   constructor(scene: SolarScene, system: SolarSystem) {
     this.system = system
-    const moons = BODIES.filter((b) => b.dot)
+    const moons = BODIES.filter((b) => b.dot && b.parent)
     this.planets = [...new Set(moons.map((b) => b.parent!))].map((id) => {
       const own = moons.filter((b) => b.parent === id).map((b) => b.id)
       const dots = new Dots(own.length)

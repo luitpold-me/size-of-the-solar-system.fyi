@@ -1,4 +1,4 @@
-import { BODIES, MARKED } from './bodies.ts'
+import { BODIES } from './bodies.ts'
 import { GROUPS } from './groups.ts'
 import { GUIDES, type Guide } from './guides.ts'
 import { version } from '../package.json'
@@ -7,7 +7,7 @@ import { button, icon, link, node, type IconName } from './ui.ts'
 const touch = () => matchMedia('(pointer: coarse)').matches
 
 /** What people can switch, and whether the first flight is still to come. Kept in this browser only. */
-const DEFAULTS = { intro: true, night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, details: false }
+const DEFAULTS = { intro: true, night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, figures: false, details: false }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 
@@ -29,8 +29,9 @@ const VIEW: Switch[] = [
   { key: 'orbits', name: 'Orbits and flight paths', text: 'Off, you see space the way it is: without lines.' },
   { key: 'names', name: 'Names', text: 'Off, only what you choose or point at has a name.' },
   { key: 'dots', name: 'Dots', text: 'Mark what is too small to see. Off, only names and lines lead there.' },
-  { key: 'belts', name: 'Small bodies', text: `${(GROUPS.reduce((sum, g) => sum + g.shown, 0) + BODIES.length - MARKED.length).toLocaleString('en-US')} asteroids, icy bodies and small moons as dots. Hidden when you come close.` },
+  { key: 'belts', name: 'Small bodies', text: `${(GROUPS.reduce((sum, g) => sum + g.shown, 0) + BODIES.filter((b) => b.dot && b.parent).length).toLocaleString('en-US')} asteroids, icy bodies and small moons as dots. Hidden when you come close.` },
   { key: 'borders', name: 'Invisible borders', text: 'Faint outlines of magnetic fields and the heliosphere, and a haze for the Oort cloud. Off, only the one you choose.' },
+  { key: 'figures', name: 'Constellations', text: 'Lines between the stars, as star charts show them. They only look like this from near the Sun.' },
   { key: 'details', name: 'Detailed cards', text: 'Also show mass, speed, and other values for those who know their way around.' },
 ]
 const SOUND: Switch[] = [{ key: 'sound', name: 'Sounds', text: 'For the controls and for light that arrives. Space is silent.' }]

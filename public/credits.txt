@@ -110,8 +110,25 @@ Invisible borders
 
 Stars
 
-  HYG catalog by astronexus, https://codeberg.org/astronexus/hyg. Adapted, and shared under the same license:
-  CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
+  Which stars, where in the sky, how bright, their colors, some speeds, and names (stars.bin, stars.json)
+                      HYG 4.4 by astronexus, https://codeberg.org/astronexus/hyg, commit 53e3df3. Changed: only the stars
+                      for the naked eye and the near ones, in another form, with official names and links to articles.
+                      The distances below decided which faint ones are near, and which stars have a name. Shared under
+                      the same license: CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
+  Official names      International Astronomical Union, Working Group on Star Names, https://exopla.net, December 2026
+  Articles            Titles from English Wikipedia, December 2026
+  Distances and motions (distances.bin)
+                      Gaia data release 4, ESA/Gaia/DPAC, CC BY-NC 3.0 IGO, with the acknowledgment above, and Hipparcos,
+                      the new reduction, van Leeuwen 2007. Changed: from parallax to light-years, motions rounded.
+                      Alpha Centauri: Akeson et al. 2021. Betelgeuse: Harper et al. 2017
+  Constellations (figures.json)
+                      Lines star by star: Stellarium, sky culture "Modern (IAU)", by the Stellarium team, after the
+                      figures by Alan MacRobert from the charts of the IAU and Sky & Telescope. Changed: numbers of
+                      stars.bin instead of Hipparcos numbers. Shared under the same license: CC BY-SA 4.0,
+                      https://creativecommons.org/licenses/by-sa/4.0/
+                      Where the Sun crosses the borders: calculated from the borders in d3-celestial, copyright (c) 2015
+                      Olaf Frohn, BSD 3-Clause License, https://github.com/ofrohn/d3-celestial/blob/master/LICENSE, after
+                      Davenhall & Leggett 1989, catalog VI/49 of the CDS
 
 
 Picture for link previews (preview.jpg)

@@ -1,10 +1,12 @@
-import { BODIES, called, info, isProbe, moonsOf, type BodyId } from './bodies.ts'
+import { figureOf } from './figures.ts'
+import { BODIES, called, info, isProbe, isStar, moonsOf, starOf, type BodyId } from './bodies.ts'
 import { OORT, SOUNDED, fieldOf, type Border } from './borders.ts'
 import { FAINT_RINGS, outerOf } from './faint-rings.ts'
 import { MAPS } from './maps.ts'
 import { heightOf, ringOf, spanOf, type Orbit } from './orbits.ts'
 import { axesOf } from './rotation.ts'
-import { AU_KM, C_KM_S, dot, isPoint, length, physical, radiusOf, unit, type SolarSystem } from './system.ts'
+import { AU_KM, C_KM_S, dot, isPoint, length, LY_KM, physical, radiusOf, unit, type SolarSystem } from './system.ts'
+import type { Straight } from './stars.ts'
 import { toUnix } from './time.ts'
 
 /** Every value on screen names its source. The type makes `source` mandatory. */
@@ -99,7 +101,18 @@ export const SOURCES = {
   newArc: { label: 'A new arc in Neptune’s outer ring, Souami et al. 2026', url: 'https://www.cbat.eps.harvard.edu/iau/cbet/005700/CBET005759.txt' },
   darkRings: { label: 'How dark ring particles are, Gibbard et al. 2005', url: 'https://zenodo.org/records/1259021' },
   ringThickness: { label: 'Rings of Saturn', url: 'https://en.wikipedia.org/wiki/Rings_of_Saturn' },
-  hyg: { label: 'HYG star catalog (CC BY-SA 4.0)', url: 'https://codeberg.org/astronexus/hyg' },
+  figures: { label: 'Lines of the constellations: Stellarium, Modern (IAU), after Alan MacRobert (CC BY-SA 4.0)', url: 'https://github.com/Stellarium/stellarium/tree/master/skycultures/modern_iau' },
+  hyg: { label: 'HYG star catalog 4.4 (CC BY-SA 4.0)', url: 'https://codeberg.org/astronexus/hyg' },
+  dr4: { label: 'Gaia data release 4, ESA/Gaia/DPAC (CC BY-NC 3.0 IGO)', url: 'https://www.cosmos.esa.int/web/gaia/dr4' },
+  hipparcos: { label: 'Hipparcos, the new reduction, van Leeuwen 2007', url: 'https://arxiv.org/abs/0708.1752' },
+  akeson: { label: 'Distance of Alpha Centauri, Akeson 2021', url: 'https://arxiv.org/abs/2104.10086' },
+  harper: { label: 'Distance of Betelgeuse, Harper 2017', url: 'https://arxiv.org/abs/1706.06020' },
+  constellationBorders: { label: 'Official borders of the constellations, from d3-celestial', url: 'https://github.com/ofrohn/d3-celestial' },
+  ursaMajorGroup: { label: 'Ursa Major moving group on Wikipedia', url: 'https://en.wikipedia.org/wiki/Ursa_Major_moving_group' },
+  ophiuchus: { label: 'Ophiuchus on Wikipedia', url: 'https://en.wikipedia.org/wiki/Ophiuchus' },
+  milkyWay: { label: 'The Milky Way, NASA', url: 'https://imagine.gsfc.nasa.gov/science/objects/milkyway1.html' },
+  joyce: { label: 'Betelgeuse in a model, Joyce 2020', url: 'https://arxiv.org/abs/2006.09837' },
+  starNames: { label: 'Star names approved by the International Astronomical Union', url: 'https://exopla.net/star-names/modern-iau-star-names/' },
   precession: { label: 'How Earth’s flat shape turns orbits, nodal precession', url: 'https://en.wikipedia.org/wiki/Nodal_precession' },
   ibex: { label: 'Shape of the heliosphere, IBEX, Reisenfeld 2021 (supplemental table)', url: 'https://doi.org/10.3847/1538-4365/abf658' },
   interstellar: { label: 'NASA, Voyager interstellar mission', url: 'https://science.nasa.gov/mission/voyager/interstellar-mission/' },
@@ -178,6 +191,7 @@ const NO_MAP: Note = { text: 'No map of it is shown, because none could be check
 
 /** Everything else worth knowing about a picture, or the lack of one. The brightened night side is added where it applies. */
 const NOTES: Partial<Record<BodyId, Note[]>> = {
+  'star-betelgeuse': [{ text: 'Its distance is disputed. This one was measured with radio telescopes and the Hipparcos satellite. A model of how the star swells and shrinks puts it at about 550 light-years.', source: ['harper', 'joyce'] }],
   sun: [{ text: 'Shown as through a strong filter. The edge is darker and warmer, as measured. The red rim is the chromosphere, up to 5,000 km high. Around it glows the corona, after the average of ten eclipses. Both are far too faint to see beside the disk, so they are brightened and their contrast is reduced: even at the edge, the corona is about 250,000 times fainter than the disk. Sunspots and streamers are not shown.', source: ['limbDarkening', 'chromosphere', 'corona'] }],
   saturn: [
     { text: 'The rings are as dense as Cassini measured on December 8, 2008, and as bright as Hubble saw them on June 6, 2018. They are only about 5 to 30 m thick, so seen from the side they vanish. The faint D, F, G and E rings are not shown.', source: ['ringOpacity', 'opal', 'ringPhase', 'ringThickness'] },
@@ -249,6 +263,7 @@ const inUTC = (options: Intl.DateTimeFormatOptions) => (t: number) => new Date(t
 export const monthOf = inUTC({ month: 'long', year: 'numeric' })
 const dayOf = inUTC({ month: 'long', day: 'numeric', year: 'numeric' })
 export const shortDay = inUTC({ month: 'short', day: 'numeric', year: 'numeric' })
+export const monthDay = inUTC({ month: 'long', day: 'numeric' })
 
 const grounded = (launched: string, name: string, t: number, source: SourceId = 'horizons') =>
   toUnix(t) * 1000 < Date.parse(`${launched} UTC`) ? path(`Before ${launched}, ${name} was still on the ground.`, source) : undefined
@@ -337,7 +352,6 @@ export function borderNotes({ id, planet }: Border): Note[] {
   if (id === 'oort') return [
     { text: 'Some comets come from all directions and take thousands of years or more to return. To explain them, Jan Oort proposed a shell of icy bodies around the Sun in 1950. Nobody has ever seen one of them that far out.', source: ['oort', 'oortHistory'] },
     { text: 'The distances above are estimates. The haze shows a cut through the shell, full where all of them agree and fading where they differ. Its brightness means nothing.', source: ['oort'] },
-    { text: 'The stars fade out on the way there, because from so far away they would stand elsewhere in the sky.', source: ['hyg'] },
   ]
   return [
     { text: `${FAINT} At the outer line, the solar wind ends and the space between the stars begins. At the inner line, the wind suddenly slows down. What lies between them is called the heliosheath.`, source: ['interstellar'] },
@@ -353,6 +367,10 @@ const SHAPES: Partial<Record<BodyId, SourceId>> = { jupiter: 'jupiterShape', sat
 const WITH_DOTS = new Set(BODIES.filter((b) => b.dot).map((b) => b.parent))
 
 export function noteOf(id: BodyId, system: SolarSystem): Note[] {
+  if (isStar(id)) return [
+    { text: 'Its place is shown, but not its size. What you see is a dot, as bright as the star would look from here. More than 100 light-years away from the Sun, all stars are brightened so that you can see them.', source: ['hyg'] },
+    ...(NOTES[id] ?? []),
+  ]
   const more = NOTES[id] ?? []
   const notes: Note[] = []
   if (isProbe(id)) {
@@ -406,8 +424,11 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
 const n0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 export const sig = (x: number, digits = 4) => new Intl.NumberFormat('en-US', { maximumSignificantDigits: digits }).format(x)
 
+export const trillions = (km: number) => `${sig(km / 1e12)} trillion km`
+
 export function formatKm(km: number) {
-  if (km >= 1e12) return `${sig(km / 1e12)} trillion km`
+  if (km >= LY_KM) return `${sig(km / LY_KM)} light-year${sig(km / LY_KM) === '1' ? '' : 's'}`
+  if (km >= 1e12) return trillions(km)
   if (km >= 1e9) return `${sig(km / 1e9)} billion km`
   if (km >= 1e6) return `${sig(km / 1e6)} million km`
   if (km >= 100) return `${n0.format(km)} km`
@@ -453,8 +474,45 @@ export function sourceUrl(source: SourceId, id: BodyId | null) {
   return SOURCES[source].url
 }
 
+/** When light that arrives now left a star. As exact as the distance of the star. */
+export function yearLeft(id: BodyId, t: number, system: SolarSystem) {
+  const years = system.distance(id, 'earth', t) / LY_KM
+  const off = years * (system.curve(id) as Straight).error
+  const before = (x: number) => new Date(toUnix(t - x * 365.25) * 1000).getUTCFullYear()
+  const year = before(years)
+  if (year < 1000 || off > 100) return `about ${sig(years, 2)} years ago`
+  if (before(years + off) === before(years - off)) return `in ${year}`
+  const step = [1, 5, 10, 50, 100].find((s) => s > off)!
+  return `around ${Math.round(year / step) * step}`
+}
+
+/** A distance from or to a star, with as many digits as its error allows. */
+export function formatFar(km: number, id: BodyId, system: SolarSystem) {
+  const { error } = system.curve(id) as Straight
+  return km < LY_KM ? formatKm(km) : `${sig(km / LY_KM, Math.max(2, Math.min(4, 1 - Math.floor(Math.log10(error)))))} light-years`
+}
+
+function starFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fact[] {
+  const star = starOf(id)!
+  const { error, kmPerSecond, measured, older } = system.curve(id) as Straight
+  const far = system.distance(id, 'earth', t)
+  const off = (far / LY_KM) * error
+  const out: Fact[] = [
+    { label: 'From Earth', value: `${formatFar(far, id, system)}${all ? ` (${trillions(far)})` : ''}`, source: [measured], main: true },
+    { label: 'The light we see left it', value: yearLeft(id, t, system), source: [measured, 'light'], main: true },
+    { label: 'Constellation', value: figureOf(`figure-${star.con.toLowerCase()}`)!.name, source: ['hyg'] },
+    { label: 'Brightness from Earth', value: `Magnitude ${sig(star.mag, 3)}${star.varies ? ', but it varies' : ''}`, source: ['hyg'] },
+    { label: star.across ? 'Speed across the sky' : 'Speed relative to the Sun', value: `${sig(kmPerSecond, 3)} km/s`, source: older && !star.across ? [measured, 'hyg'] : [measured] },
+  ]
+  // What is known to one part in a hundred needs no warning on the simple card.
+  if (all || error > 0.01) out.splice(1, 0, { label: 'Give or take', value: off < 0.01 ? 'less than 0.01 light-years' : `${sig(off, 2)} light-years`, source: [measured], main: true })
+  if (all && star.type) out.push({ label: 'Spectral type', value: star.type, source: ['hyg'] })
+  return out
+}
+
 /** What a card lists: what most people want to know, or `all` there is. */
 export function facts(id: BodyId, t: number, system: SolarSystem, all = true): Fact[] {
+  if (isStar(id)) return starFacts(id, t, system, all)
   const out: Fact[] = []
   const add = (label: string, value: string, ...source: SourceId[]) => out.push({ label, value, source })
   const addMain = (...fact: Parameters<typeof add>) => {

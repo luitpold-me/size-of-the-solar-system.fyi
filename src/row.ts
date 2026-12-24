@@ -8,7 +8,7 @@ import { dot, orbitKm, radiusOf, scale, type SolarSystem } from './system.ts'
  * The Sun and the planets side by side. Their sizes, tilts and turns are true, and seen from one direction.
  * Their distances are not: at this scale, the real row would be thousands of screens long.
  */
-export const ROW = BODIES.filter((b) => b.kind === 'Star' || b.kind === 'Planet')
+export const ROW = BODIES.filter((b) => b.id === 'sun' || b.kind === 'Planet')
 /** Side by side on a wide screen, below each other on a tall one, all in km. */
 const LAYOUT = {
   /** `gap` lies between two of them, and the small ones get at least `least`, so that their names fit. `peek` is how much

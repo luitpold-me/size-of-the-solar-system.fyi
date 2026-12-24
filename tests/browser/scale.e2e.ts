@@ -7,8 +7,8 @@ const track = (page: Page) => page.locator('#scale .track')
 const flag = (page: Page) => page.locator('#scale .flag')
 const height = (page: Page) => page.evaluate(() => window.app.camera.height)
 const box = async (page: Page) => (await track(page).boundingBox())!
-/** The whole length stands for 100 to 10^14 km. */
-const DECADES = 12
+/** The whole length stands for 100 to 10^18 km. */
+const DECADES = 16
 
 test('dragging the scale zooms by the same share everywhere, and the middle stays', async ({ page }) => {
   await start(page)
@@ -16,14 +16,14 @@ test('dragging the scale zooms by the same share everywhere, and the middle stay
   const [before, sun] = [await height(page), await place(page, 'sun')]
   await expect(flag(page)).toContainText('km')
   const at = (await flag(page).boundingBox())!
-  // On the flag, one twelfth up is ten times as much space. It is not the place that counts, but the way.
+  // On the flag, one sixteenth up is ten times as much space. It is not the place that counts, but the way.
   // Whole pixels, because some browsers round what the mouse does.
   const [from, way] = [Math.round(at.y + 20), Math.round(long / DECADES)]
   await drag(page, [at.x + 20, from], [at.x + 20, from - way])
   await expect.poll(async () => Math.log10((await height(page)) / before)).toBeCloseTo((way * DECADES) / long, 2)
   const after = await place(page, 'sun')
   expect(Math.hypot(after.x - sun.x, after.y - sun.y)).toBeLessThan(1)
-  // A tap goes to that size: here a third of the way up, 10^6 km.
+  // A tap goes to that size: here a quarter of the way up, 10^6 km.
   await page.mouse.click(x + 30, y + long * (1 - 4 / DECADES))
   await expect.poll(async () => Math.log10(await height(page))).toBeCloseTo(6, 1)
   // Below the smallest and above the largest view nothing happens.
@@ -178,7 +178,7 @@ for (const [width, tall] of [[1200, 800], [360, 640], [844, 390]]) {
   test(`at every zoom the flag and the names stay on a screen of ${width} x ${tall}, clear of each other`, async ({ page }) => {
     await page.setViewportSize({ width, height: tall })
     await start(page)
-    for (let km = 2e6; km < 9e13; km *= 3.3) {
+    for (let km = 2e6; km < 2.4e17; km *= 3.3) {
       await page.evaluate((km) => window.app.camera.jump(km), km)
       await frames(page, 8)
       const bad = await page.evaluate(() => {

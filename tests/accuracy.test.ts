@@ -1,12 +1,13 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { BODIES, info, isProbe, type BodyId } from '../src/bodies.ts'
-import { Fall, Track, Waves, type Curve } from '../src/ephemeris.ts'
-import { SOURCES, absence, facts, noteOf, sourceUrl } from '../src/facts.ts'
+import { BODIES, STARS, info, isProbe, isStar, type BodyId } from '../src/bodies.ts'
+import { Fall, Track, Waves, type Curve, type CurveMeta } from '../src/ephemeris.ts'
+import { SOURCES, absence, facts, formatFar, noteOf, sourceUrl, yearLeft } from '../src/facts.ts'
 import { axesOf, bodyAxes } from '../src/rotation.ts'
-import { AU_KM, C_KM_S, dot, length, physical, scale, sub } from '../src/system.ts'
+import { AU_KM, C_KM_S, LY_KM, dot, length, physical, scale, sub } from '../src/system.ts'
 import { RANGE, fromUnix, toUnix } from '../src/time.ts'
-import { curves, fixtures, system } from './data.ts'
+import { AWAY_BYTES, PARSEC_LY, SKY_BYTES, UNMEASURED } from '../src/star-files.ts'
+import { LoadError, NOWHERE, readStars } from '../src/stars.ts'
+import { curves, fixtures, stars, system } from './data.ts'
 
 const worstOf = (rows: typeof fixtures.positions, at: (r: (typeof rows)[number]) => ReturnType<typeof system.position>) =>
   Math.max(...rows.map((r) => length(sub(at(r), r.p))))
@@ -38,13 +39,13 @@ describe('curves match JPL Horizons', () => {
       return { id, worst: worstOf(mine, (r) => curve.position(r.t)), limit: LIMITS[id] ?? limitOf(curve, 10) }
     })
     // Five probes come in two parts: the way to a planet and the time around it.
-    expect(rows.length).toBe(BODIES.length - 1 + 5)
+    expect(rows.length).toBe(BODIES.filter((b) => b.id !== 'sun' && !isStar(b.id)).length + 5)
     expect(rows.filter((r) => !(r.worst < r.limit))).toEqual([])
   })
 
   test('no moon strays further than the README says, at any of the samples of 150 years', () => {
     for (const curve of curves.values()) {
-      const { id, worstKm } = curve.meta
+      const { id, worstKm } = curve.meta as CurveMeta
       if (curve.meta.kind === 'track' && curve.meta.jump) continue // JPL's own jumps, see README
       expect(worstKm, id).toBeLessThan(WORST[id] ?? limitOf(curve, 15))
     }
@@ -142,8 +143,8 @@ describe('curves match JPL Horizons', () => {
   })
 
   test('never extrapolates', () => {
-    expect(() => system.position('voyager1', -10000)).toThrow(/no JPL data/)
-    expect(() => system.position('io', 50000)).toThrow(/no JPL data/)
+    expect(() => system.position('voyager1', -10000)).toThrow(/no data at/)
+    expect(() => system.position('io', 50000)).toThrow(/no data at/)
   })
 
   test('everything but the probes and some moons near the rings exists from 1950 to 2100', () => {
@@ -193,20 +194,71 @@ describe('rotation matches JPL Horizons', () => {
   })
 })
 
-test('bright stars are where the sky has them', () => {
-  // Right ascension and declination in degrees, J2000, from https://en.wikipedia.org/wiki/List_of_brightest_stars.
-  const sky: Record<string, [number, number, number]> = { Sirius: [101.287, -16.716, -1.46], Vega: [279.234, 38.784, 0.03], Betelgeuse: [88.793, 7.407, 0.5], Spica: [201.298, -11.161, 0.97] }
-  const stars = new Float32Array(new Uint8Array(readFileSync('src/data/stars.bin')).buffer)
-  const [deg, tilt] = [Math.PI / 180, (84381.448 / 3600) * (Math.PI / 180)]
-  for (const [name, [ra, dec, magnitude]] of Object.entries(sky)) {
-    const [x, y, z] = [Math.cos(dec * deg) * Math.cos(ra * deg), Math.cos(dec * deg) * Math.sin(ra * deg), Math.sin(dec * deg)]
-    const there = [x, y * Math.cos(tilt) + z * Math.sin(tilt), z * Math.cos(tilt) - y * Math.sin(tilt)]
-    let brightest = Infinity
-    for (let i = 0; i < stars.length; i += 5) {
-      if (there[0] * stars[i] + there[1] * stars[i + 1] + there[2] * stars[i + 2] > Math.cos(0.02 * deg)) brightest = Math.min(brightest, stars[i + 3])
-    }
-    expect(Math.abs(brightest - magnitude), name).toBeLessThan(0.15)
+describe('stars', () => {
+  // Right ascension and declination in degrees, distance in light-years, magnitude: J2000, from the Wikipedia article of each star.
+  // It gives 408 to 548 for Betelgeuse, but the newest measurement says 222 parsecs: https://arxiv.org/abs/1706.06020
+  const SKY: Record<string, [number, number, number, number]> = {
+    sirius: [101.287, -16.716, 8.6, -1.46], vega: [279.234, 38.784, 25, 0.03], betelgeuse: [88.793, 7.407, 724, 0.5], spica: [201.298, -11.161, 250, 0.97],
+    polaris: [37.955, 89.264, 446, 1.98], proximacentauri: [217.429, -62.679, 4.246, 11.13], canopus: [95.988, -52.696, 310, -0.74],
   }
+  const [deg, tilt] = [Math.PI / 180, (84381.448 / 3600) * (Math.PI / 180)]
+  test('stand where the sky has them, as far away and as bright', () => {
+    for (const [name, [ra, dec, ly, magnitude]] of Object.entries(SKY)) {
+      const { at } = STARS.find((s) => s.id === `star-${name}`)!
+      const [x, y, z] = [Math.cos(dec * deg) * Math.cos(ra * deg), Math.cos(dec * deg) * Math.sin(ra * deg), Math.sin(dec * deg)]
+      const there = [x, y * Math.cos(tilt) + z * Math.sin(tilt), z * Math.cos(tilt) - y * Math.sin(tilt)]
+      const place = stars.place.subarray(at * 3, at * 3 + 3)
+      const far = Math.hypot(...place)
+      expect((there[0] * place[0] + there[1] * place[1] + there[2] * place[2]) / far, name).toBeGreaterThan(Math.cos(0.01 * deg))
+      expect(Math.abs(far / ly - 1), name).toBeLessThan(0.12)
+      // Betelgeuse and Proxima Centauri vary by more than that.
+      expect(Math.abs(stars.look[at * 2] / 1000 + 5 * Math.log10(far / PARSEC_LY / 10) - magnitude), name).toBeLessThan(0.15)
+    }
+  })
+
+  test('move as measured: Barnard’s Star, the fastest across the sky', () => {
+    // From SIMBAD: 10.393 arcseconds a year, and closer by 110.5 km/s. As it comes closer, it seems to get faster, by 6 arcseconds in a century.
+    const [from, to] = [0, 36500].map((t) => system.position('star-barnardsstar', t))
+    const turned = Math.acos(dot(from, to) / length(from) / length(to)) / deg
+    expect(turned * 3600).toBeCloseTo((10.393 * 36500) / 365.25 + 6, -1)
+    expect((length(to) - length(from)) / (36500 * 86400)).toBeCloseTo(-110.5, 0)
+  })
+
+  test('the light we see left them in the right year', () => {
+    // Wikipedia: Sirius is 8.60 light-years away, Proxima Centauri 4.246.
+    for (const [day, sirius, proxima] of [['2026-01-10', 2017, 2021], ['2026-12-24', 2018, 2022]] as const) {
+      const t = fromUnix(Date.parse(day) / 1000)
+      expect(yearLeft('star-sirius', t, system), day).toBe(`in ${sirius}`)
+      expect(yearLeft('star-proximacentauri', t, system), day).toBe(`in ${proxima}`)
+    }
+    // Where the error is larger than what is said, it is said more roughly.
+    expect(yearLeft('star-betelgeuse', 0, system)).toBe('about 720 years ago')
+    expect(yearLeft('star-regulus', 0, system)).toMatch(/^around 19\d\d$/)
+  })
+
+  test('a distance has no more digits than its error allows', () => {
+    const far = (id: BodyId) => formatFar(system.distance(id, 'sun', 0), id, system)
+    expect(far('star-betelgeuse')).toBe('720 light-years')
+    expect(far('star-proximacentauri')).toBe('4.246 light-years')
+    expect(formatFar(0.5 * LY_KM, 'star-proximacentauri', system)).toBe('4.73 trillion km')
+  })
+
+  test('damaged files are refused', () => {
+    const [sky, away] = [new ArrayBuffer(2 * SKY_BYTES), new ArrayBuffer(2 * AWAY_BYTES)]
+    expect(readStars(sky, away).count).toBe(2)
+    for (const [a, b] of [[sky.slice(1), away], [sky, away.slice(1)], [sky.slice(SKY_BYTES), away], [sky, new ArrayBuffer(0)]]) expect(() => readStars(a, b)).toThrow(LoadError)
+  })
+
+  test('hold nothing impossible, and every name leads to a place', () => {
+    for (let i = 0; i < stars.count; i++) {
+      const far = Math.hypot(...stars.place.subarray(i * 3, i * 3 + 3))
+      expect(far > 4 && (far < 12000 || Math.abs(far / NOWHERE - 1) < 1e-6), String(i)).toBe(true)
+      const color = stars.look[i * 2 + 1]
+      expect(color === UNMEASURED || (color > -500 && color < 6000), String(i)).toBe(true)
+    }
+    for (const { id, at } of STARS) expect(Math.hypot(...stars.place.subarray(at * 3, at * 3 + 3)), id).toBeLessThan(12000)
+    expect(new Set(STARS.map((s) => s.id)).size).toBe(STARS.length)
+  })
 })
 
 describe('time and light', () => {

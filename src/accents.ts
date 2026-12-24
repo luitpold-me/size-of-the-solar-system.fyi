@@ -1,5 +1,6 @@
 import { BODIES, type BodyId } from './bodies.ts'
 import { BORDERS, type BorderId } from './borders.ts'
+import { FIGURES, type FigureId } from './figures.ts'
 import { GROUPS, type GroupId } from './groups.ts'
 import { ORBITS, type OrbitId } from './orbits.ts'
 import { physical } from './system.ts'
@@ -27,4 +28,6 @@ export const ACCENTS = Object.fromEntries([
   ...BODIES.map(({ id, look }) => [id, look === 'star' ? LIGHT : look === 'probe' ? MADE : accent(physical(id)?.color)]),
   ...[...GROUPS, ...BORDERS].map(({ id }) => [id, accent()]),
   ...ORBITS.map(({ id }) => [id, MADE]),
-]) as Record<BodyId | GroupId | OrbitId | BorderId, string>
+  ['stars', LIGHT],
+  ...FIGURES.map(({ id }) => [id, LIGHT]),
+]) as Record<BodyId | GroupId | OrbitId | BorderId | FigureId | 'stars', string>

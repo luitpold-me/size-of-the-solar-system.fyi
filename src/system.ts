@@ -1,4 +1,4 @@
-import { info, isProbe, moonsOf, type BodyId } from './bodies.ts'
+import { info, isProbe, isStar, moonsOf, type BodyId } from './bodies.ts'
 import data from './data/constants.json' with { type: 'json' } // also read by the build scripts
 import { cross } from './elements.ts'
 import type { Curve, Track, Vec3 } from './ephemeris.ts'
@@ -9,6 +9,8 @@ export type { BodyId }
 
 export const C_KM_S = 299792.458
 export const AU_KM = 149597870.7
+/** What light covers in 365.25 days. */
+export const LY_KM = C_KM_S * 86400 * 365.25
 
 export const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 export const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
@@ -152,8 +154,9 @@ export class SolarSystem {
     return id === 'sun' || this.curve(id, t).covers(t)
   }
 
-  /** Half the width of an orbit, km. For the way of a probe, its largest distance. */
+  /** Half the width of an orbit, km. For the way of a probe, its largest distance. Stars have none here. */
   reachKm(id: BodyId, t: number) {
+    if (isStar(id)) return 0
     if (!isProbe(id)) return orbitKm(id)
     const leg = this.leg(id, t)
     return (leg.far ??= Math.max(...Array.from((leg.curve as Track).breaks, (at) => length(leg.curve.position(at)))))

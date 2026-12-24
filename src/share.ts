@@ -1,9 +1,11 @@
-import { info, BODIES, type BodyId } from './bodies.ts'
+import { BODIES, isStar, type BodyId } from './bodies.ts'
 import { borderOf, type BorderId } from './borders.ts'
 import { MAX_HEIGHT, type Mode } from './camera.ts'
 import type { Vec3 } from './ephemeris.ts'
+import { figureOf, type FigureId } from './figures.ts'
 import { groupOf, type GroupId } from './groups.ts'
 import { orbitOf, type OrbitId } from './orbits.ts'
+import { STAR_MAP } from './stars.ts'
 import { RANGE, fromUnix, toUnix } from './time.ts'
 
 /** Everything a link has to say so that somebody else sees the same. */
@@ -11,7 +13,7 @@ export interface View {
   mode: Mode
   /** The body that the camera travels with, and the one whose card is open. */
   at: BodyId
-  card: BodyId | GroupId | OrbitId | BorderId | null
+  card: BodyId | GroupId | OrbitId | BorderId | 'stars' | FigureId | null
   /** Shown km on the shorter side of the free part of the screen, or the height for the free view. */
   km: number
   /** Middle of the view relative to the body, km. */
@@ -31,7 +33,7 @@ export interface View {
 const DEG = 180 / Math.PI
 const CLOSEST_KM = 1e-4 // no view is closer than a few decimeters
 const IDS = new Set<string>(BODIES.map((b) => b.id))
-const named = (id: string) => groupOf(id) ?? orbitOf(id) ?? borderOf(id)
+const named = (id: string) => groupOf(id) ?? orbitOf(id) ?? borderOf(id) ?? figureOf(id) ?? (id === STAR_MAP.id ? STAR_MAP : undefined)
 const MODES: Record<Mode, true> = { top: true, iso: true, free: true, row: true }
 
 /** The part of a link after #. Browsers keep it to themselves: no server gets to see it. */
@@ -78,8 +80,8 @@ export function readView(hash: string): View | null {
   const kind = body('ride') ? 'ride' : 'flash'
   const lit = body(kind)
   const left = t !== null && after >= 0 && t - after / 86400 >= RANGE.start
-  // A ride starts at the Sun and needs a goal. Neither works without the moment it left, within our dates.
-  const light = lit && left && !(kind === 'ride' && info(lit).kind === 'Star') ? { kind, body: lit, after, back: !q.has('ahead') } as const : null
+  // A ride starts at the Sun and needs a goal nearer than another star. Neither works without the moment it left, within our dates.
+  const light = lit && left && !isStar(lit) && !(kind === 'ride' && lit === 'sun') ? { kind, body: lit, after, back: !q.has('ahead') } as const : null
   return {
     at, mode: mode as Mode, km, t, light, card: body('card') ?? named(q.get('card') ?? '')?.id ?? null, speed: numbers('speed', 1, 4e7)?.[0] || 1, paused: q.has('paused'),
     offset: (numbers('from', 3, MAX_HEIGHT * 4) ?? [0, 0, 0]) as Vec3, yaw: turn[0] / DEG, pitch: turn[1] / DEG,

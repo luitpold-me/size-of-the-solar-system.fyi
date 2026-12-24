@@ -1,14 +1,19 @@
 import type { BodyId } from './bodies.ts'
 import { OORT, borderOf, type BorderId } from './borders.ts'
-import { formatDuration, formatKm, lightTime, sig, type SourceId } from './facts.ts'
-import { AU_KM, C_KM_S, length, physical, radiusOf, type SolarSystem } from './system.ts'
+import { formatDuration, formatKm, lightTime, monthDay, sig, type SourceId } from './facts.ts'
+import { figureOf, sunIn, type FigureId } from './figures.ts'
+import { AU_KM, C_KM_S, LY_KM, length, physical, radiusOf, type SolarSystem } from './system.ts'
 import { RANGE, fromUnix, now } from './time.ts'
 
 /** One place on a guided tour. Its text is made for the date shown. */
 export interface Stop {
   title: string
   /** What it is about. It has its name and its line on the screen. */
-  about: BodyId | BorderId
+  about: BodyId | BorderId | FigureId | 'stars'
+  /** A constellation seen from the side, and not from Earth. */
+  apart?: boolean
+  /** The stars its text speaks of. Their names come first where not all have room. */
+  stars?: BodyId[]
   /** What the view turns around, and how many km it shows. Missing: `about` fills the view, or a moment of the flight brings its own. */
   view?: { center: BodyId; km(system: SolarSystem, t: number): number }
   /** On a tour with a probe, the moment of its flight: what it is near to. */
@@ -51,6 +56,9 @@ function emptiness(id: BodyId, system: SolarSystem, t: number) {
 }
 
 const wide = (id: BodyId) => formatKm(Number((2 * physical(id)!.radii![0]).toPrecision(3)))
+
+const away = (id: BodyId, system: SolarSystem, t: number) => system.distance(id, 'sun', t) / LY_KM
+/** Without the year. */
 
 /** A moon as large as the view allows. */
 const moon = (id: BodyId, title: string, text: string | ((t: number) => string), ...source: SourceId[]): Stop =>
@@ -165,6 +173,38 @@ export const GUIDES: Guide[] = [
       moon('titan', 'Titan, moon of Saturn', (t) => `Titan is the only moon with a dense atmosphere, denser than that of Earth. It is also the only other place known to have lakes that last, but they are filled with liquid methane and ethane.${since(t, '2005-01-15', 'In 2005, the lander Huygens came down there.')}`, 'cassini'),
       moon('triton', 'Triton, moon of Neptune', 'Triton is the only large moon that circles its planet the wrong way around. It was probably a dwarf planet once, until Neptune caught it.'),
       moon('charon', 'Charon, moon of Pluto', 'Charon is half as wide as Pluto. Both always show each other the same side, and they circle a point that lies between them.'),
+    ],
+  },
+  {
+    id: 'constellations', name: 'What constellations really are', about: 'Leo, the Big Dipper, and Orion, and how far away their stars are', mode: 'free',
+    stops: [
+      {
+        title: 'Leo', about: 'figure-leo', stars: ['star-regulus', 'star-etaleonis'], source: ['figures', 'dr4', 'hipparcos'],
+        text: (system, t) => `The Lion, seen from Earth. Regulus and Eta Leonis look like neighbors. But Regulus is ${sig(away('star-regulus', system, t), 2)} light-years away, and Eta Leonis ${sig(away('star-etaleonis', system, t), 2)}.`,
+      },
+      {
+        title: 'Leo from the side', about: 'figure-leo', apart: true, source: ['figures', 'dr4', 'hipparcos'],
+        text: () => 'Now the lion falls apart. The warm lines lead from the Sun to each of its stars. Only from near the Sun do they line up, so nobody out there would see a lion.',
+      },
+      {
+        title: 'The Big Dipper', about: 'figure-uma', stars: ['star-dubhe', 'star-merak', 'star-phecda', 'star-megrez', 'star-alioth', 'star-mizar', 'star-alkaid'], source: ['dr4', 'hipparcos', 'ursaMajorGroup'],
+        text: (system, t) => `Not every pattern is by chance. The Big Dipper has seven stars and is part of Ursa Major. All but Dubhe and Alkaid, at its two ends, travel together, about ${sig(away('star-merak', system, t), 1)} light-years from us. They were probably born together, some 400 million years ago.`,
+      },
+      {
+        title: 'Orion', about: 'figure-ori', apart: true, stars: ['star-betelgeuse', 'star-rigel', 'star-siguai'], source: ['figures', 'dr4', 'hipparcos', 'harper'],
+        text: (system, t) => `Betelgeuse is about ${sig(away('star-betelgeuse', system, t), 2)} light-years away, Rigel ${sig(away('star-rigel', system, t), 2)}, and Siguai, in the raised club, about ${sig(away('star-siguai', system, t), 2)}. From the side, nothing is left of the Hunter. One star is left out, because its distance is not well known.`,
+      },
+      {
+        title: 'Ophiuchus', about: 'figure-oph', source: ['constellationBorders', 'ophiuchus', 'horizons'],
+        text: (system, t) => {
+          const [from, to] = sunIn(figureOf('figure-oph')!, t, system) ?? []
+          return `The Sun passes in front of 13 constellations each year, not only the 12 of the horoscopes. Ophiuchus, the Serpent Bearer, is the one they leave out.${from && to ? ` The Sun is there from ${monthDay(from)} to ${monthDay(to)}.` : ''}`
+        },
+      },
+      {
+        title: 'All the stars we see', about: 'stars', source: ['hyg', 'dr4', 'hipparcos', 'milkyWay'],
+        text: () => 'Of the stars that the naked eye can see, about 97 in 100 are less than 4,000 light-years away. The Milky Way is about 100,000 light-years wide and has around 100 billion stars. So all constellations are part of our closest surroundings.',
+      },
     ],
   },
 ]

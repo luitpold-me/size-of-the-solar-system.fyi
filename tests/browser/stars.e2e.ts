@@ -1,0 +1,258 @@
+import type { Page } from '@playwright/test'
+import { brightness, copyLink, expect, eyeFrom, frames, length, listenToClipboard, openDetails, start, test, title } from './app.ts'
+
+const label = (page: Page, name: string) => page.locator(`#labels .label:text-is("${name}")`)
+const words = (page: Page) => page.locator('#title')
+const LY = 9.4607304725808e12
+const ORION = ['betelgeuse', 'rigel', 'bellatrix', 'saiph', 'alnitak', 'alnilam', 'mintaka'].map((id) => `star-${id}` as const)
+
+async function search(page: Page, name: string) {
+  await page.keyboard.press('/')
+  await page.keyboard.type(name)
+  await page.keyboard.press('Enter')
+}
+/** Where a star stands on the screen, calculated from its place in space, and whether that is in the part above the words, or beside them on a low screen. */
+const spots = (page: Page, ids: readonly string[]) => page.evaluate((ids) => {
+  const { app } = window
+  const { right, up, forward } = app.camera.basis()
+  const [eye, dot] = [app.eye(), (a: readonly number[], b: readonly number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]]
+  // The middle of the free part of the screen, from any object that has a name.
+  const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+  const [phone, low] = [innerWidth <= 600, innerHeight < 500]
+  const [left, end, top, bottom] = [low ? box('#title').right : 0, innerWidth - (phone ? 80 : 0), phone ? box('#search').bottom : 24, low ? box('#deck').top : box('#title').top]
+  return ids.map((id) => {
+    const v = app.system.position(id as 'sun', app.t).map((x, i) => x - eye[i])
+    const px = innerHeight / (2 * app.camera.tan * dot(v, forward))
+    const [x, y] = [(left + end) / 2 + dot(v, right) * px, (top + bottom) / 2 - dot(v, up) * px]
+    return { x, y, free: dot(v, forward) > 0 && x > left && x < innerWidth && y > top && y < bottom }
+  })
+}, ids)
+/** How far the eye is from the Sun, in light-years. */
+const away = async (page: Page) => length(await eyeFrom(page, 'sun')) / LY
+
+test('a star is found by its names, and a link leads back to it', async ({ page }) => {
+  await listenToClipboard(page)
+  await start(page)
+  await search(page, 'alpha centauri')
+  await expect(title(page)).toHaveText('Alpha Centauri A')
+  await expect(words(page)).toContainText('4.34')
+  await openDetails(page)
+  await expect(page.locator('#panel')).toContainText('The light we see left it')
+  await page.keyboard.press('Escape')
+  // Its neighbors have names that open their cards.
+  await label(page, 'Sun').click()
+  await expect(title(page)).toHaveText('Sun')
+  await search(page, 'sirius')
+  await expect(title(page)).toHaveText('Sirius')
+  const link = await copyLink(page)
+  await page.goto('about:blank')
+  await page.goto(link)
+  await expect(title(page)).toHaveText('Sirius')
+  await expect(label(page, 'Sun')).toBeVisible()
+})
+
+test('a constellation looks as from Earth, falls apart, and comes together again', async ({ page }) => {
+  await start(page)
+  await search(page, 'orion')
+  await expect(title(page)).toHaveText('Orion')
+  await expect(words(page)).toContainText('The Hunter, seen from Earth.')
+  await expect.poll(async () => (await spots(page, ORION)).every((s) => s.free)).toBe(true)
+  for (const name of ['Betelgeuse', 'Rigel']) await expect(label(page, name)).toBeVisible()
+  // The stars are drawn exactly where their places in space are.
+  await frames(page)
+  const lights = await brightness(page, (await spots(page, ORION)).map(({ x, y }) => [x, y]))
+  for (const light of lights) expect(light).toBeGreaterThan(90)
+  // What the screen shows at the distance of Earth says nothing about the sky.
+  await expect(page.locator('#scale .flag')).toBeHidden()
+
+  await page.getByRole('button', { name: 'Pull it apart' }).click()
+  await expect(words(page)).toContainText('from elsewhere')
+  await expect.poll(async () => (await spots(page, ['sun', ...ORION, 'star-siguai'])).every((s) => s.free)).toBe(true)
+  expect(await away(page)).toBeGreaterThan(1000)
+  await expect(page.locator('#scale .flag')).toBeVisible()
+  await page.getByRole('button', { name: 'See it from Earth' }).click()
+  await expect(words(page)).toContainText('seen from Earth')
+  await expect.poll(() => away(page)).toBeLessThan(0.001)
+  await page.keyboard.press('Escape')
+  await expect(title(page)).not.toHaveText('Orion')
+})
+
+test('the card of a constellation lists its stars, nearest first, and says which distance is unknown', async ({ page }) => {
+  await start(page)
+  await search(page, 'the hunter')
+  await expect(words(page)).toContainText('The distance of one more is not well known.')
+  await openDetails(page)
+  const stars = page.locator('#panel dt button')
+  const names = await stars.allTextContents()
+  expect(names).toEqual(expect.arrayContaining(['Betelgeuse', 'Rigel', 'Siguai']))
+  const far = await page.locator('#panel dl:has(dt button) dd').allTextContents()
+  const years = far.filter((x) => x.includes('light-years')).map((x) => parseFloat(x.replaceAll(',', '')))
+  expect(years.length).toBeGreaterThan(5)
+  expect(years).toEqual([...years].sort((a, b) => a - b))
+  // Also for the keyboard, because nothing else reaches the stars in the picture.
+  await stars.getByText('Betelgeuse', { exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(title(page)).toHaveText('Betelgeuse')
+})
+
+test('a map view says nothing about how a constellation looks, and the tour goes on from there', async ({ page }) => {
+  await start(page)
+  await search(page, 'orion')
+  await expect(words(page)).toContainText('seen from Earth')
+  // From above, all is flat and there is no eye.
+  await page.keyboard.press('1')
+  await expect(words(page)).not.toContainText('seen from Earth')
+  await expect(words(page)).not.toContainText('elsewhere')
+  await page.click('#menu-button')
+  await page.getByRole('button', { name: 'Tours' }).click()
+  await page.getByRole('button', { name: 'What constellations really are' }).click()
+  await expect(title(page)).toHaveText('Leo')
+  await page.keyboard.press('1')
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(title(page)).toHaveText('Leo from the side')
+  await expect.poll(async () => (await spots(page, ['sun', 'star-regulus', 'star-denebola', 'star-etaleonis'])).every((s) => s.free)).toBe(true)
+})
+
+test('looking away from a constellation or zooming out leaves a way back', async ({ page }) => {
+  await start(page)
+  await search(page, 'orion')
+  const back = page.getByRole('button', { name: 'See it from Earth' })
+  await expect(page.getByRole('button', { name: 'Pull it apart' })).toBeVisible()
+  await expect(back).toBeHidden()
+  await page.mouse.move(300, 300)
+  await page.mouse.down()
+  await page.mouse.move(1100, 300, { steps: 5 })
+  await page.mouse.up()
+  await expect(back).toBeVisible()
+  await expect(words(page)).not.toContainText('seen from Earth')
+  await back.click()
+  await expect(words(page)).toContainText('seen from Earth')
+  // Earth is right behind the eye, so out leads away from it and not into the ground.
+  const height = async () => length(await eyeFrom(page, 'earth'))
+  await expect.poll(async () => (await spots(page, ORION)).every((s) => s.free)).toBe(true)
+  const [star] = await spots(page, ORION)
+  let last = await height()
+  for (const [x, y] of [[1000, 200], [star.x, star.y], [600, 300]]) {
+    await page.mouse.move(x, y)
+    for (let i = 0; i < 4; i++) {
+      await page.mouse.wheel(0, 100)
+      await expect.poll(height).toBeGreaterThan(last * 1.1)
+      const now = await height()
+      expect(now).toBeLessThan(last * 2)
+      last = now
+    }
+  }
+})
+
+test('links keep a constellation, from Earth and pulled apart', async ({ page }) => {
+  await listenToClipboard(page)
+  await start(page)
+  await search(page, 'leo')
+  await expect(title(page)).toHaveText('Leo')
+  for (const pulled of [false, true]) {
+    if (pulled) await page.getByRole('button', { name: 'Pull it apart' }).click()
+    await expect(words(page)).toContainText(pulled ? 'elsewhere' : 'seen from Earth')
+    await frames(page, 20)
+    const before = [await eyeFrom(page, 'sun'), ...(await spots(page, ['star-regulus', 'star-denebola'])).map(({ x, y }) => [x, y, 0])]
+    const link = await copyLink(page)
+    await page.goto('about:blank')
+    await page.goto(link)
+    await page.waitForFunction(() => window.app?.places.length)
+    await expect(title(page)).toHaveText('Leo')
+    await expect(words(page)).toContainText(pulled ? 'elsewhere' : 'seen from Earth')
+    await expect.poll(async () => {
+      const [eye, ...stars] = [await eyeFrom(page, 'sun'), ...(await spots(page, ['star-regulus', 'star-denebola'])).map(({ x, y }) => [x, y, 0])]
+      const off = stars.map((s, i) => Math.hypot(s[0] - before[i + 1][0], s[1] - before[i + 1][1]))
+      return Math.max(...off, (100 * Math.hypot(...eye.map((x, i) => x - before[0][i]))) / length(eye))
+    }).toBeLessThan(1)
+    if (pulled) return
+    await page.evaluate(() => { document.title = '' })
+  }
+})
+
+test('an option draws all constellations with their names, and a name opens the card', async ({ page }) => {
+  await start(page)
+  await search(page, 'orion')
+  await page.keyboard.press('Escape')
+  await expect(label(page, 'Orion')).toHaveCount(0)
+  await page.click('#menu-button')
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('switch', { name: 'Constellations' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#menu')).toBeHidden()
+  await label(page, 'Orion').click()
+  await expect(title(page)).toHaveText('Orion')
+})
+
+test('the tour of the constellations goes from Earth to the edge of the map', async ({ page }) => {
+  await start(page)
+  await page.click('#menu-button')
+  await page.getByRole('button', { name: 'Tours' }).click()
+  await page.getByRole('button', { name: 'What constellations really are' }).click()
+  const next = page.getByRole('button', { name: 'Next', exact: true })
+  await expect(title(page)).toHaveText('Leo')
+  await expect(label(page, 'Regulus')).toBeVisible()
+  await expect(label(page, 'Eta Leonis')).toBeVisible()
+  expect(await away(page)).toBeLessThan(0.001)
+  for (const [name, far] of [['Leo from the side', true], ['The Big Dipper', false], ['Orion', true], ['Ophiuchus', false], ['All the stars we see', null]] as const) {
+    await next.click({ timeout: 5000 })
+    await expect(title(page)).toHaveText(name)
+    if (far !== null) await expect.poll(async () => (await away(page)) > 100).toBe(far)
+  }
+  await page.getByRole('button', { name: 'Finish' }).click()
+  await expect(title(page)).toHaveText('Solar System')
+  // The planets are back, and look as wide as always.
+  await expect(label(page, 'Neptune')).toBeVisible()
+})
+
+test.describe('in motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } })
+  const still = (page: Page) => expect.poll(() => page.evaluate(() => window.app.camera.travels), { timeout: 15000 }).toBe(false)
+  async function onTheWayOut(page: Page) {
+    await start(page)
+    await search(page, 'leo')
+    await still(page)
+    await page.getByRole('button', { name: 'Pull it apart' }).click()
+    await page.waitForTimeout(1000)
+  }
+  test('the scale used on the way out changes how much is seen, not where', async ({ page }) => {
+    await onTheWayOut(page)
+    await page.locator('#scale .track').focus()
+    await page.keyboard.press('ArrowUp')
+    await still(page)
+    // In the middle of Leo, not at the Sun.
+    expect(await away(page)).toBeGreaterThan(500)
+  })
+  test('another choice on the way out ends the turn', async ({ page }) => {
+    await onTheWayOut(page)
+    await search(page, 'sun')
+    await expect(title(page)).toHaveText('Sun')
+    const turn = () => page.evaluate(() => window.app.camera.yaw)
+    const yaw = await turn()
+    await still(page)
+    expect(length(await eyeFrom(page, 'sun'))).toBeLessThan(1e8)
+    expect(await turn()).toBeCloseTo(yaw, 2)
+  })
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+  test('large constellations fit from Earth and from the side', async ({ page }) => {
+    await start(page)
+    for (const [name, stars] of [['Orion', [...ORION, 'star-siguai']], ['Carina', ['canopus', 'miaplacidus']], ['Ursa Major', ['alkaid', 'dubhe', 'merak', 'taniaaustralis']], ['Leo', ['regulus', 'denebola', 'etaleonis']]] as const) {
+      const ids = stars.map((id) => (id.startsWith('star-') ? id : `star-${id}`))
+      await search(page, name)
+      await expect(title(page)).toHaveText(name)
+      await expect.poll(async () => (await spots(page, ids)).every((s) => s.free), name).toBe(true)
+      await page.getByRole('button', { name: 'Pull it apart' }).click()
+      await expect.poll(async () => (await spots(page, ['sun', ...ids])).every((s) => s.free), `${name} pulled apart`).toBe(true)
+      // On its side, the phone has them next to each other. Turned back, above each other.
+      await page.setViewportSize({ width: 844, height: 390 })
+      await page.getByRole('button', { name: 'See it from Earth' }).click()
+      await page.getByRole('button', { name: 'Pull it apart' }).click()
+      await expect.poll(async () => (await spots(page, ['sun', ...ids])).every((s) => s.free), `${name} on a phone on its side`).toBe(true)
+      await page.setViewportSize({ width: 390, height: 844 })
+      await expect.poll(async () => (await spots(page, ['sun', ...ids])).every((s) => s.free), `${name} on a turned phone`).toBe(true)
+    }
+  })
+})

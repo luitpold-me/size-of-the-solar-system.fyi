@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { Camera, toView } from '../src/camera.ts'
+import { Camera, FOV, toView } from '../src/camera.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
 import { length, sub, unit } from '../src/system.ts'
 
@@ -90,4 +90,46 @@ test('zooming at nothing is forgotten and does not come with the next zoom', () 
   c.fly([0, 0, 0], 1000, 1 / 60)
   for (let i = 0; i < 60; i++) c.fly([0, 0, 0], 1000, 1 / 60, { direction: [1, 0, 0], km: 1000 })
   expect(length(sub(c.eye, eye))).toBe(0)
+})
+
+test('a flight ends at the same place, however wide the camera looks on the way', () => {
+  const end = (wide: number, calm: boolean) => {
+    const c = new Camera(() => calm)
+    c.setMode('free')
+    c.jump(1000)
+    c.fovTo = wide
+    for (let i = 0; i < 300; i++) c.update(1 / 60)
+    c.circle(1, 0.2, [5e6, 0, 0], 1e7, 2)
+    for (let i = 0; i < 600; i++) {
+      c.update(1 / 60)
+      // The look is only as wide as usual again once the flight has left.
+      if (length(c.eye) > 1e4) c.fovTo = FOV
+    }
+    return c
+  }
+  const usual = end(FOV, false)
+  for (const calm of [false, true]) {
+    const c = end(1.5, calm)
+    expect(c.height / 1e7).toBeCloseTo(1, 3)
+    expect(length(sub(c.eye, usual.eye)) / 1e7).toBeLessThan(1e-3)
+  }
+})
+
+test('a new size during a trip keeps the goal, and a new trip ends the turn of the last one', () => {
+  const c = flying()
+  const goal: Vec3 = [4e6, 0, 0]
+  c.circle(2, 0.4, goal, 1e7, 6)
+  for (let i = 0; i < 100; i++) c.update(1 / 60)
+  c.flyTo(2e7, true)
+  for (let i = 0; i < 600; i++) c.update(1 / 60)
+  expect(length(sub(c.offset, goal))).toBeLessThan(1)
+  expect(c.height / 2e7).toBeCloseTo(1, 6)
+
+  c.circle(-1, 0, goal, 1e7, 6)
+  for (let i = 0; i < 100; i++) c.update(1 / 60)
+  const { yaw } = c
+  c.flyTo(1000)
+  for (let i = 0; i < 600; i++) c.update(1 / 60)
+  expect(c.yaw).toBe(yaw)
+  expect(length(c.offset)).toBeLessThan(1)
 })

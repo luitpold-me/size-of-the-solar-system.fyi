@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { BODIES } from '../src/bodies.ts'
 import { BORDERS } from '../src/borders.ts'
+import { FIGURES } from '../src/figures.ts'
 import { ORBITS } from '../src/orbits.ts'
 import { find } from '../src/search.ts'
 
@@ -48,4 +49,19 @@ test('borders are found by name, by planet and by what they are, but after the p
   expect(found('border').length).toBe(BORDERS.length)
   expect(found('jupiter').slice(0, 2)).toEqual(['Jupiter', 'Jupiter’s magnetosphere'])
   expect(found('jupiters')[0]).toBe('Jupiter’s magnetosphere')
+})
+
+test('stars and constellations are found by any of their names, the brighter star first', () => {
+  const all = (query: string) => find(query, [...BODIES, ...FIGURES]).map((b) => b.name)
+  expect(all('alpha centauri').slice(0, 2)).toEqual(['Alpha Centauri A', 'Alpha Centauri B'])
+  expect(all('rigil')[0]).toBe('Alpha Centauri A')
+  expect(all('orion')[0]).toBe('Orion')
+  for (const query of ['lion', 'the lion']) expect(all(query), query).toContain('Leo')
+  for (const query of ['great bear', 'the great bear', 'big dipper']) expect(all(query), query).toEqual(['Ursa Major'])
+  expect(all('north star')).toEqual(['Polaris'])
+  expect(all('dog star')).toEqual(['Sirius'])
+  expect(all('alpha orionis')).toEqual(['Betelgeuse'])
+  // Planets, moons, and probes do not drown in stars.
+  for (const name of ['Mars', 'Titan', 'Europa', 'Pluto']) expect(all(name)[0]).toBe(name)
+  expect(all('')).toEqual(['Sun', 'Earth', 'Jupiter', 'Saturn', 'Mars', 'Uranus', 'Neptune'])
 })

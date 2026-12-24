@@ -17,6 +17,9 @@ test('a link brings back the view, finer than a pixel', () => {
     { ...view, mode: 'row', at: 'sun', card: null, km: 4.1e5 },
     { ...view, mode: 'top', at: 'sun', card: 'oort', km: 3.4e13, offset: [0, 0, 0] },
     { ...view, at: 'earth', card: 'earthfield' },
+    { ...view, mode: 'top', at: 'star-sirius', card: 'star-sirius', km: 2e14, offset: [0, 0, 0] },
+    { ...view, at: 'earth', card: 'figure-leo', km: 80000, offset: [-76000, 1000, 9000] },
+    { ...view, at: 'sun', card: 'figure-ori', km: 5e16, offset: [2e16, 1e16, -3e15] },
     { ...view, card: null, light: { kind: 'flash', body: 'sun', after: 0, back: true } },
   ]
   for (const v of views) {
@@ -49,6 +52,8 @@ test('a damaged part falls away and leaves the rest', () => {
   }
   const dated = `${good}&time=2020-01-01T00:00:00Z`
   expect(readView(`${dated}&ride=sun&after=10`)!.light).toBeNull()
+  // Not even in all of our dates would light get to another star.
+  for (const light of ['ride', 'flash']) expect(readView(`${dated}&${light}=star-proximacentauri&after=10`)!.light, light).toBeNull()
   expect(readView(`${dated}&flash=sun&after=-5`)!.light).toBeNull()
   expect(readView(`${dated}&flash=sun&after=5`)!.light).toMatchObject({ kind: 'flash', after: 5 })
   // Light that left before our data begins.

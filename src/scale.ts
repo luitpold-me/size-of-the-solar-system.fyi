@@ -10,7 +10,7 @@ export interface Mark {
 /** Height of a name, px. */
 const NAME = 20
 /** The scale ends a bit above the farthest view, as a power of ten in km. It starts at 100 km, or lower where something tiny is in focus. */
-const [LOW, HIGH] = [2, 14]
+const [LOW, HIGH] = [2, 18]
 /** A press that moves less than this many px is a tap. */
 const TAP = 4
 /** What one press of an arrow key is worth, as a power of ten. */
@@ -39,6 +39,8 @@ export class Scale {
   private most = 1
   private height = 0
   private flagHeight = 0
+  /** Shows only its lines until somebody uses it. */
+  quiet = false
   /** Where the hand or the keys want to go, until they rest. The view follows with a delay. */
   private wanted: number | null = null
   private rest = 0
@@ -180,6 +182,7 @@ export class Scale {
     }
     const awake = this.held !== null || this.pointed || this.track.matches(':focus-visible')
     this.root.classList.toggle('awake', awake && !this.way)
+    this.root.classList.toggle('quiet', this.quiet && !awake)
     const y = (1 - this.share(km)) * this.height
     // Near the lower end the flag stands on its line instead of hanging from it.
     const up = y + this.flagHeight > this.height

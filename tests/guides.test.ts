@@ -1,12 +1,13 @@
 import { expect, test } from 'vitest'
-import type { BodyId } from '../src/bodies.ts'
+import { STARS, type BodyId } from '../src/bodies.ts'
 import { borderOf } from '../src/borders.ts'
 import { SOURCES } from '../src/facts.ts'
 import { GUIDES } from '../src/guides.ts'
 import { momentsOf } from '../src/moments.ts'
+import { FIGURES, figureOf, shapeOf, sunIn } from '../src/figures.ts'
 import { AU_KM, physical, radiusOf } from '../src/system.ts'
 import { RANGE, fromUnix } from '../src/time.ts'
-import { system } from './data.ts'
+import { stars, system } from './data.ts'
 
 const at = (date: string) => fromUnix(Date.parse(`${date}Z`) / 1000)
 const stop = (guide: string, title: string) => GUIDES.find((g) => g.id === guide)!.stops.find((s) => s.title.startsWith(title))!
@@ -19,7 +20,7 @@ test('every stop has something to show, a text, and sources', () => {
       expect(s.source.length, name).toBeGreaterThan(0)
       if (g.probe) expect(momentsOf(g.probe, system).filter((m) => m.near === s.passes), name).toHaveLength(1)
       // A card may stay open while somebody goes through all of time.
-      const data = borderOf(s.about) ? RANGE : system.span(s.about as BodyId)
+      const data = borderOf(s.about) || figureOf(s.about) || s.about === 'stars' ? RANGE : system.span(s.about as BodyId)
       const span = { start: Math.max(data.start, RANGE.start), end: Math.min(data.end, RANGE.end) }
       for (let i = 0; i <= 40; i++) {
         const t = span.start + ((span.end - span.start) * i) / 40
@@ -86,4 +87,51 @@ test('what the texts compare is so', () => {
   for (let t = at('1998-03-17T00:00'); t < at('2049-12-01T00:00'); t += 100) expect(lead(t)).toBeGreaterThan(0)
   // It left the heliosphere far below the plane of the planets.
   expect(system.position('voyager2', at('2018-11-05T00:00'))[2] / AU_KM).toBeLessThan(-50)
+})
+
+test('the Sun is in front of 13 constellations, one after the other', () => {
+  // First days in 2026 for the borders in the catalog VI/49 of the CDS and the Sun's place from the formulas of Meeus, chapter 25.
+  const FIRST: Record<string, string> = {
+    cap: '01-20', aqr: '02-16', psc: '03-12', ari: '04-19', tau: '05-14', gem: '06-21', cnc: '07-21', leo: '08-11', vir: '09-17', lib: '10-31', sco: '11-23', oph: '11-30', sgr: '12-18',
+  }
+  expect(FIGURES.filter((f) => f.sun).map((f) => f.id.slice(7)).sort()).toEqual(Object.keys(FIRST).sort())
+  let last: number | null = null
+  for (const [id, day] of Object.entries(FIRST)) {
+    const [from, to] = sunIn(figureOf(`figure-${id}`)!, at(`2026-${day}T12:00`), system)!
+    expect(Math.abs(from - at(`2026-${day}T12:00`)), id).toBeLessThan(0.6)
+    if (last !== null) expect(from, id).toBeCloseTo(last, 1)
+    last = to
+  }
+  // At the edges of our dates there may be no answer, but never a wrong one: a year earlier or later it is the same day of the year.
+  for (const [t, inside] of [[RANGE.start, 365.25], [RANGE.end, -365.25]]) for (const f of FIGURES) {
+    const [there, then] = [sunIn(f, t, system), sunIn(f, t + inside, system)]
+    there?.forEach((x, i) => expect(Math.abs(((x - then![i] + 547.9) % 365.25) - 182.6), f.name).toBeLessThan(1.5))
+  }
+})
+
+test('what the tour through the constellations says about the stars is right', () => {
+  const t = at('2026-06-01T00:00')
+  // Light-years from Wikipedia: Regulus 79, the Big Dipper group 80, Rigel 860 to 1,200. Betelgeuse is explained in accuracy.test.ts.
+  expect(stop('constellations', 'Leo').text(system, t)).toMatch(/Regulus is 79 light-years away, and Eta Leonis 1,\d00\./)
+  expect(stop('constellations', 'The Big Dipper').text(system, t)).toContain('about 80 light-years from us')
+  const orion = stop('constellations', 'Orion').text(system, t).match(/Betelgeuse is about (\d+) light-years away, Rigel ([\d,]+), and Siguai, .* about ([\d,]+)\./)!
+  const [betelgeuse, rigel, siguai] = orion.slice(1).map((x) => Number(x.replace(',', '')))
+  expect(betelgeuse).toBe(720)
+  expect(rigel).toBeGreaterThan(860)
+  expect(rigel).toBeLessThan(1200)
+  // It belongs to Gemini OB1, a group of stars about 2,000 parsecs away.
+  expect(Math.abs(siguai / 6500 - 1)).toBeLessThan(0.15)
+  // "One star is left out."
+  const { stars: all, ...rest } = figureOf('figure-ori')!
+  expect(all.length - shapeOf({ ...rest, stars: all }, stars).away.length).toBe(1)
+  // Whichever stars the texts name have their names on the screen.
+  for (const s of GUIDES.find((g) => g.id === 'constellations')!.stops) {
+    const named = STARS.filter(({ name }) => new RegExp(`\\b${name}\\b`).test(s.text(system, t))).map(({ id }) => id)
+    expect(s.stars ?? [], s.title).toEqual(expect.arrayContaining(named))
+    if (s.stars) expect(named.length, s.title).toBeGreaterThan(1)
+  }
+
+  const seen = Array.from({ length: stars.count }, (_, i) => i).filter((i) => stars.look[i * 2] <= 6500)
+  const near = seen.filter((i) => Math.hypot(...stars.place.subarray(i * 3, i * 3 + 3)) < 4000)
+  expect(near.length / seen.length).toBeCloseTo(0.97, 2)
 })

@@ -5,7 +5,7 @@ import { dot, length, physical, scale, sub, unit, type BodyId, type SolarSystem 
 
 const RAD = Math.PI / 180
 /** Obliquity Horizons uses for its ecliptic J2000 axes: 84381.448 arcseconds. */
-const OBLIQUITY = (84381.448 / 3600) * RAD
+export const OBLIQUITY = (84381.448 / 3600) * RAD
 const CE = Math.cos(OBLIQUITY)
 const SE = Math.sin(OBLIQUITY)
 

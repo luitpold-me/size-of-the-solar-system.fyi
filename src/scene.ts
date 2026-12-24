@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { AIR, TABLE, sunlightTable } from './air.ts'
 import { BODIES, info, type BodyId } from './bodies.ts'
-import { FOV, type Basis } from './camera.ts'
+import type { Basis } from './camera.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { FAINT_RINGS, FLAT_FRAGMENT, HULL_VERTEX, THICK_FRAGMENT, outerOf, ringNumbers, ringZero, turnedBy, type FaintRings } from './faint-rings.ts'
 import { MAPS, MapLoader, type MapInfo } from './maps.ts'
@@ -39,7 +39,7 @@ vec4 toClip(vec3 v) {
 const FRAGMENT = /* glsl */ `${COMMON}
 out vec4 outColor;
 float depthOf(float z) {
-  return 0.5 + 0.5 * sign(z) * log2(1.0 + abs(z) / uDepth) / log2(1.0 + 1.0e15 / uDepth);
+  return 0.5 + 0.5 * sign(z) * log2(1.0 + abs(z) / uDepth) / log2(1.0 + 1.0e18 / uDepth);
 }
 // Linear light to sRGB, with half a step of noise so that soft gradients show no rings.
 vec3 encode(vec3 c) {
@@ -66,7 +66,7 @@ const shared = { uHalf: { value: new THREE.Vector2() }, uK: { value: 0 }, uDepth
 const NIGHT = 0.045
 const night = { value: NIGHT }
 
-const material = (vertex: string, fragment: string, uniforms: Record<string, THREE.IUniform>, extra: THREE.ShaderMaterialParameters = {}) =>
+export const material = (vertex: string, fragment: string, uniforms: Record<string, THREE.IUniform>, extra: THREE.ShaderMaterialParameters = {}) =>
   new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
     vertexShader: VERTEX + vertex,
@@ -533,8 +533,8 @@ void main() {
   gl_FragDepth = depthOf(vZ);
 }`
 
-const pixels = { value: new THREE.Vector2() }
-const lineWidth = { value: 1.3 }
+export const pixels = { value: new THREE.Vector2() }
+export const lineWidth = { value: 1.3 }
 
 /** A path drawn with constant width in pixels. Points are transformed in 64-bit on the CPU. */
 export class PathLine {
@@ -892,55 +892,15 @@ export class Veil {
   }
 }
 
-// Stars are directions only. They get their own fixed field of view, because at infinite
-// distance an orthographic view would show a single point of the sky.
-const STAR_VERTEX = /* glsl */ `
-in vec3 position;
-in vec2 look;
-uniform mat3 uSky;
-uniform float uTan;
-uniform float uRatio;
-out vec3 vColor;
-void main() {
-  vec3 v = uSky * position;
-  gl_Position = vec4(v.x / (uTan * uRatio), v.y / uTan, 0.0, v.z);
-  float flux = pow(10.0, -0.4 * (look.x - 3.0));   // relative to magnitude 3
-  gl_PointSize = uWidth0 * clamp(1.6 * pow(flux, 0.22), 1.3, 5.0);
-  float light = clamp(pow(flux, 0.62), 0.05, 1.0);
-  // B-V to temperature (Ballesteros 2012), then a rough black-body tint between warm and blue white.
-  float bv = look.y > 90.0 ? 0.0 : look.y;
-  float kelvin = 4600.0 * (1.0 / (0.92 * bv + 1.7) + 1.0 / (0.92 * bv + 0.62));
-  float warm = clamp((6500.0 - kelvin) / 3500.0, 0.0, 1.0);
-  float cool = clamp((kelvin - 6500.0) / 9000.0, 0.0, 1.0);
-  vec3 tint = look.y > 90.0 ? vec3(1.0) : mix(mix(vec3(1.0), vec3(1.0, 0.72, 0.45), warm), vec3(0.68, 0.79, 1.0), cool);
-  vColor = tint * light;
-}`.replace('uniform float uTan;', 'uniform float uTan;\nuniform float uWidth0;')
-
-const STAR_FRAGMENT = /* glsl */ `
-in vec3 vColor;
-uniform float uFade;
-void main() {
-  float r = length(gl_PointCoord - 0.5) * 2.0;
-  outColor = vec4(vColor * uFade * smoothstep(1.0, 0.35, r), 1.0);
-}`
-
 export class SolarScene {
   readonly globes = new Map<BodyId, Globe>()
   readonly maps: MapLoader
   private renderer: THREE.WebGLRenderer
   private world = new THREE.Scene()
-  /** Everything but the globes. */
+  /** Everything but the globes and the stars. */
   private guides = new THREE.Group()
   private sky = new THREE.Scene()
   private camera = new THREE.Camera()
-  private star = {
-    uSky: { value: new THREE.Matrix3() },
-    uTan: { value: Math.tan(FOV / 2) },
-    uRatio: { value: 1 },
-    uWidth0: { value: 1 },
-    uFade: { value: 1 },
-  }
-
   constructor(canvas: HTMLCanvasElement, mapFailed: (id: BodyId) => void) {
     // Dense screens do without edge smoothing: it doubles the work, and lines and air fade out on their own.
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' })
@@ -972,16 +932,9 @@ export class SolarScene {
     this.guides.add(mesh)
   }
 
-  setStars(file: ArrayBuffer) {
-    const buffer = new THREE.InterleavedBuffer(new Float32Array(file), 5)
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.InterleavedBufferAttribute(buffer, 3, 0))
-    g.setAttribute('look', new THREE.InterleavedBufferAttribute(buffer, 2, 3))
-    const points = new THREE.Points(g, material(STAR_VERTEX, STAR_FRAGMENT, this.star, {
-      depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending,
-    }))
-    points.frustumCulled = false
-    this.sky.add(points)
+  /** What lies behind everything else. */
+  addSky({ mesh }: { mesh: THREE.Object3D }) {
+    this.sky.add(mesh)
   }
 
   resize(width: number, height: number) {
@@ -991,19 +944,14 @@ export class SolarScene {
     pixels.value.set(width * ratio, height * ratio)
     lineWidth.value = 1.3 * ratio
     dotSize.value = DOT * ratio
-    this.star.uWidth0.value = ratio
   }
 
-  render(f: Frame, starFade: number, guides = true) {
+  render(f: Frame, guides = true) {
     this.guides.visible = guides
     shared.uHalf.value.set((f.height / 2) * f.aspect, f.height / 2)
     shared.uK.value = f.k
     shared.uShift.value.set(...f.shift)
     shared.uDepth.value = Math.max(f.height * 1e-3, 1e-3)
-    const { right, up, forward } = f.basis
-    this.star.uSky.value.set(...right, ...up, ...forward)
-    this.star.uRatio.value = f.aspect
-    this.star.uFade.value = starFade
     this.renderer.clear()
     this.renderer.render(this.sky, this.camera)
     this.renderer.render(this.world, this.camera)

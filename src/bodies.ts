@@ -1,6 +1,7 @@
 /** What exists here, and how it belongs together. Numbers are in data/constants.json, positions in data/ephemeris.bin. */
 
 import list from './data/moons.json' with { type: 'json' } // also read by the build scripts
+import stars from './data/stars.json' with { type: 'json' }
 import { RINGS } from './rings.ts'
 
 export type Look = 'star' | 'planet' | 'moon' | 'probe'
@@ -29,7 +30,7 @@ interface Entry {
   article?: string
   /** On its way out of the solar system. */
   leaving?: boolean
-  /** One of hundreds of moons of unknown size: a dot, with a marker only while it is chosen or pointed at. */
+  /** One of hundreds of moons of unknown size, or a star: a dot, with a marker only while it is chosen or pointed at. */
   dot?: boolean
 }
 
@@ -170,7 +171,7 @@ const TABLE = {
 } satisfies Record<string, Entry>
 
 export type NamedId = keyof typeof TABLE
-/** Moons of unknown size have their planet in front, like `jupiter-dia`, because some share their name with other objects. */
+/** Moons of unknown size have their planet in front, like `jupiter-dia`, because some share their name with other objects. So do stars: `star-vega`. */
 export type BodyId = NamedId | `${string}-${string}`
 
 export interface Body extends Entry {
@@ -181,7 +182,31 @@ export interface Body extends Entry {
 }
 
 const DOTS = list.map(({ id, name, planet, article }) => [id, moon(name, planet, 0.5, { article, dot: true })] as [string, Entry])
-export const BODIES: Body[] = [...Object.entries<Entry>(TABLE), ...DOTS].map(([id, b]) => ({
+export interface Star {
+  id: BodyId
+  name: string
+  also?: string
+  /** Its place in stars.bin. */
+  at: number
+  /** Short for the constellation it is in, like `CMa`. */
+  con: string
+  /** Magnitude, seen from Earth. */
+  mag: number
+  /** Its brightness changes by a tenth of a magnitude or more. */
+  varies?: boolean
+  /** Spectral type. */
+  type?: string
+  /** Nobody has measured how fast it comes closer or moves away, only its motion across the sky. */
+  across?: boolean
+  article: string
+}
+/** The stars with a name. */
+export const STARS: Star[] = stars.map((s) => ({ ...s, id: `star-${s.id}` }))
+const STAR_BY_ID = new Map(STARS.map((s) => [s.id, s]))
+export const starOf = (id: BodyId) => STAR_BY_ID.get(id)
+// The brighter, the more important.
+const SUNS = STARS.map(({ id, name, also, mag, article }) => [id, { name, also, article, kind: 'Star', look: 'star', rank: 1 - mag / 100, dot: true }] as [string, Entry])
+export const BODIES: Body[] = [...Object.entries<Entry>(TABLE), ...DOTS, ...SUNS].map(([id, b]) => ({
   ...b, id: id as BodyId, parent: b.parent as BodyId | undefined,
   wikipedia: `https://en.wikipedia.org/wiki/${b.article ?? b.name.replace(/ /g, '_')}`,
 }))
@@ -190,5 +215,7 @@ export const info = (id: BodyId) => BY_ID.get(id)!
 export const called = (id: BodyId) => info(id).called ?? info(id).name
 /** All but the moons of unknown size: what has a marker of its own. */
 export const MARKED = BODIES.filter((b) => !b.dot)
+/** Any star but the Sun. */
+export const isStar = (id: BodyId) => STAR_BY_ID.has(id)
 export const isProbe = (id: BodyId) => info(id).look === 'probe'
 export const moonsOf = (id: BodyId) => BODIES.filter((b) => b.parent === id).map((b) => b.id)

@@ -9,7 +9,7 @@ export const J2000 = 2451545.0
 
 export type Vec3 = [number, number, number]
 
-interface Meta {
+interface Path {
   /** The body. A probe that circles a planet for a while has a second curve, with the planet behind an @. */
   id: string
   /** Horizons target and center the samples came from. */
@@ -17,6 +17,9 @@ interface Meta {
   center: string
   start: number
   end: number
+}
+
+interface Meta extends Path {
   /** Largest and typical distance from the Horizons samples, km. */
   worstKm: number
   typicalKm: number
@@ -78,6 +81,11 @@ export interface Pulls {
 
 export type CurveMeta = TrackMeta | WavesMeta | FallMeta
 
+/** For the stars, see stars.ts. */
+interface StraightMeta extends Path {
+  kind: 'straight'
+}
+
 export interface EphemerisManifest {
   source: string
   retrieved: string
@@ -89,9 +97,9 @@ export interface EphemerisManifest {
 
 /** A path through space that is known between two dates and nowhere else. */
 export abstract class Curve {
-  readonly meta: CurveMeta
+  readonly meta: CurveMeta | StraightMeta
 
-  constructor(meta: CurveMeta) {
+  constructor(meta: CurveMeta | StraightMeta) {
     this.meta = meta
   }
 
@@ -101,7 +109,7 @@ export abstract class Curve {
 
   /** Position in km. Throws outside the covered range: we never extrapolate. */
   position(t: number): Vec3 {
-    if (!this.covers(t)) throw new RangeError(`${this.meta.id}: no JPL data at t=${t}`)
+    if (!this.covers(t)) throw new RangeError(`${this.meta.id}: no data at t=${t}`)
     return this.read(t)
   }
 

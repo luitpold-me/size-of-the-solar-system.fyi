@@ -18,8 +18,8 @@ export type Mode = 'top' | 'iso' | 'free' | 'row'
  */
 export const FOV = Math.PI / 4
 export const ISO_PITCH = Math.atan(1 / Math.SQRT2) // true isometric: 35.264 degrees
-/** Enough for the Oort cloud on a narrow screen. The next star is 4e13 km away. */
-export const MAX_HEIGHT = 9e13
+/** 26,000 light-years. Of the stars that the eye can see from Earth, 97 in 100 are within 4,000, but the farthest is 11,000 away. */
+export const MAX_HEIGHT = 2.5e17
 
 /** Half the view height at distance 1. */
 export const TAN = Math.tan(FOV / 2)
@@ -43,6 +43,7 @@ export interface Basis {
 
 interface Flight {
   from: Vec3
+  to: Vec3
   h0: number
   h1: number
   seconds: number
@@ -101,7 +102,10 @@ export class Camera {
   maxHeight = MAX_HEIGHT
   /** 0 is orthographic, 1 the full field of view. Eases toward `perspTo`. */
   private persp = 0
-  private pose: { yaw: number; pitch: number; t: number; to: (typeof POSES)[Mode] } | null = null
+  private pose: { yaw: number; pitch: number; t: number; to: (typeof POSES)[Mode]; seconds?: number } | null = null
+  /** Angle from the top to the bottom of the free view, in radians, and what it changes to. */
+  private fov = FOV
+  fovTo = FOV
   private flight: Flight | null = null
   private zoomLeft = 0
   private anchor: { x: number; y: number; body: boolean } | null = null
@@ -112,8 +116,21 @@ export class Camera {
     this.calm = calm
   }
 
+  /** Half the height of what is seen, one unit away. */
+  get tan() {
+    return Math.tan(this.fov / 2)
+  }
+
+  /** The height of the view if it looked as wide as usual. Flights and links go by this, so they end at the same place however wide it looks just now. */
+  get usual() {
+    return this.height * this.usually
+  }
+  private get usually() {
+    return this.perspective ? TAN / this.tan : 1
+  }
+
   get k() {
-    return (2 * Math.tan((ease(this.persp) * FOV) / 2)) / this.height
+    return (2 * Math.tan((ease(this.persp) * this.fov) / 2)) / this.height
   }
 
   /** True when the free camera is in the user's hands, with full perspective and no trip going on. */
@@ -124,6 +141,11 @@ export class Camera {
   /** True once the free view has its full perspective, even during a trip. */
   get perspective() {
     return this.mode === 'free' && this.persp === 1
+  }
+
+  /** True while zooming takes the eye back, away from what it sees. */
+  get backs() {
+    return this.zoomLeft > 0
   }
 
   /** True while a trip to some place goes on. */
@@ -206,7 +228,7 @@ export class Camera {
     this.pose = null
     this.flight = null
     const { right, up } = this.basis()
-    this.offset = add(this.offset, add(scale(right, -dx * depth * TAN), scale(up, dy * depth * TAN)))
+    this.offset = add(this.offset, add(scale(right, -dx * depth * this.tan), scale(up, dy * depth * this.tan)))
   }
 
   private turnTo(yaw: number, pitch: number) {
@@ -220,7 +242,7 @@ export class Camera {
   /** World direction seen at a screen point, given in half-heights from the center. */
   rayAt(x: number, y: number): Vec3 {
     const { right, up, forward } = this.basis()
-    return unit(add(forward, add(scale(right, x * TAN), scale(up, y * TAN))))
+    return unit(add(forward, add(scale(right, x * this.tan), scale(up, y * this.tan))))
   }
 
   /** Zoom in the free view: go a share of the way to a place, or back from it. See `fly`. */
@@ -264,7 +286,7 @@ export class Camera {
   /** Move only the helper point ahead of the eye. The picture does not change. */
   setReach(reach: number) {
     const eye = this.eye
-    this.height = 2 * reach * TAN
+    this.height = 2 * reach * this.tan
     this.offset = add(eye, scale(this.basis().forward, reach))
   }
 
@@ -297,17 +319,32 @@ export class Camera {
     this.offset = add(this.offset, sub(oldPosition, newPosition))
   }
 
-  /** `soon` is for goals that a hand moves while the trip goes on: it starts at full speed. */
-  flyTo(height: number, soon = false) {
+  /** `soon` is for goals that a hand moves while the trip goes on: it starts at full speed, and keeps the place where it was going. `to` is relative to the followed body. */
+  flyTo(height: number, soon = false, to: Vec3 = (soon && this.flight?.to) || [0, 0, 0]) {
     this.stop()
+    // A slow way around something else ends here.
+    if (this.pose?.seconds && !soon) this.pose = null
     const from = this.offset
-    const path = flightPath(length(from), this.height, height)
+    const path = flightPath(length(sub(from, to)), this.usual, height)
     this.flight = {
-      from, h0: this.height, h1: height, elapsed: 0,
+      from, to, h0: this.usual, h1: height, elapsed: 0,
       seconds: this.calm() ? 0 : soon ? 0.7 : Math.max(0.6, Math.min(5.5, path.length * 0.36)),
       pace: soon ? (s) => 1 - (1 - s) ** 3 : ease,
       at: path.at,
     }
+  }
+
+  /** Free camera only: looks along a direction once it has turned. */
+  face(ahead: Vec3) {
+    this.pose = { yaw: this.yaw, pitch: this.pitch, t: this.calm() ? 1 : 0, to: { yaw: Math.atan2(-ahead[1], -ahead[0]), pitch: Math.asin(-ahead[2]) } }
+  }
+
+  /** Free camera only: a slow way around something, with a turn, a place and a size to end at. */
+  circle(yaw: number, pitch: number, to: Vec3, height: number, seconds: number) {
+    this.stop()
+    const h0 = this.usual
+    this.pose = { yaw: this.yaw, pitch: this.pitch, t: this.calm() ? 1 : 0, to: { yaw, pitch }, seconds }
+    this.flight = { from: this.offset, to, h0, h1: height, elapsed: 0, seconds: this.calm() ? 0 : seconds, pace: ease, at: (s) => ({ left: 1 - s, height: h0 * (height / h0) ** s }) }
   }
 
   jump(height: number) {
@@ -322,6 +359,7 @@ export class Camera {
     const quarter = Math.PI / 2
     const pose = POSES[mode]
     this.jump(Math.min(MAX_HEIGHT, height))
+    this.fov = FOV
     this.mode = mode
     this.persp = mode === 'free' ? 1 : 0
     this.pose = null
@@ -332,9 +370,19 @@ export class Camera {
   }
 
   update(dt: number) {
+    if (this.fov !== this.fovTo) {
+      // The eye stays where it is, unless a trip moves it anyway.
+      const eye = this.perspective ? this.eye : null
+      const reach = 1 / this.k
+      this.fov = this.calm() || Math.abs(this.fovTo - this.fov) < 1e-4 ? this.fovTo : this.fov + (this.fovTo - this.fov) * (1 - Math.exp(-dt * 3))
+      if (eye && !this.flight) {
+        this.height = 2 * reach * this.tan
+        this.offset = add(eye, scale(this.basis().forward, reach))
+      }
+    }
     if (this.pose) {
       const p = this.pose
-      p.t = Math.min(1, p.t + dt / 1.1)
+      p.t = Math.min(1, p.t + dt / (p.seconds ?? 1.1))
       const e = ease(p.t)
       this.yaw = p.yaw + shortest(p.to.yaw - p.yaw) * e
       this.pitch = p.pitch + (p.to.pitch - p.pitch) * e
@@ -348,8 +396,8 @@ export class Camera {
       f.elapsed += dt
       const s = f.seconds ? Math.min(1, f.elapsed / f.seconds) : 1
       const { left, height } = f.at(f.pace(s))
-      this.offset = scale(f.from, left)
-      this.height = height
+      this.offset = add(f.to, scale(sub(f.from, f.to), left))
+      this.height = height / this.usually
       if (s === 1) this.flight = null
     } else if (this.mode !== 'free' && Math.abs(this.zoomLeft) > 1e-4) {
       const step = this.zoomLeft * (1 - Math.exp(-dt * 14))

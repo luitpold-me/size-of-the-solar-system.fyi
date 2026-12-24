@@ -21,6 +21,8 @@ interface Item {
 }
 
 const GAP = 6
+/** How far a sign may stand beside its way where the way itself is taken, px. The arrow is right all the same. */
+const ASIDE = [0, -20, 20, -40, 40, -60, 60]
 /** Cosine of 20°. Closer together, two signs would only stand in each other's way. */
 const SAME = 0.94
 
@@ -68,14 +70,17 @@ export class Signs {
   private placeFor(way: Way, item: Item, middle: { x: number; y: number }, screen: Box, taken: Box[]) {
     const { width, height } = item
     const long = Math.hypot(way.x, way.y) || 1
-    // Closer to the middle it would cover what the view is about.
-    for (let out = Math.hypot(screen.r, screen.b); out > 36; out -= 3) {
-      const [x, y] = [middle.x + (way.x / long) * out, middle.y + (way.y / long) * out]
-      const box: Box = { l: x - width / 2 - GAP, r: x + width / 2 + GAP, t: y - height / 2 - GAP, b: y + height / 2 + GAP }
-      if (box.l < screen.l || box.r > screen.r || box.t < screen.t || box.b > screen.b) continue
-      if (taken.some((o) => box.r >= o.l && box.l <= o.r && box.b >= o.t && box.t <= o.b)) continue
-      item.out = out
-      return box
+    const [dx, dy] = [way.x / long, way.y / long]
+    for (const aside of ASIDE) {
+      // Closer to the middle it would cover what the view is about.
+      for (let out = Math.hypot(screen.r, screen.b); out > 36; out -= 3) {
+        const [x, y] = [middle.x + dx * out - dy * aside, middle.y + dy * out + dx * aside]
+        const box: Box = { l: x - width / 2 - GAP, r: x + width / 2 + GAP, t: y - height / 2 - GAP, b: y + height / 2 + GAP }
+        if (box.l < screen.l || box.r > screen.r || box.t < screen.t || box.b > screen.b) continue
+        if (taken.some((o) => box.r >= o.l && box.l <= o.r && box.b >= o.t && box.t <= o.b)) continue
+        item.out = out
+        return box
+      }
     }
     return null
   }
