@@ -1,0 +1,170 @@
+import type { BodyId } from './bodies.ts'
+import { OORT, borderOf, type BorderId } from './borders.ts'
+import { formatDuration, formatKm, lightTime, sig, type SourceId } from './facts.ts'
+import { AU_KM, C_KM_S, length, physical, radiusOf, type SolarSystem } from './system.ts'
+import { RANGE, fromUnix, now } from './time.ts'
+
+/** One place on a guided tour. Its text is made for the date shown. */
+export interface Stop {
+  title: string
+  /** What it is about. It has its name and its line on the screen. */
+  about: BodyId | BorderId
+  /** What the view turns around, and how many km it shows. Missing: `about` fills the view, or a moment of the flight brings its own. */
+  view?: { center: BodyId; km(system: SolarSystem, t: number): number }
+  /** On a tour with a probe, the moment of its flight: what it is near to. */
+  passes?: BodyId | BorderId
+  text(system: SolarSystem, t: number): string
+  source: SourceId[]
+}
+
+export interface Guide {
+  id: string
+  name: string
+  /** For the list in the menu. */
+  about: string
+  mode: 'top' | 'free'
+  /** The stops are moments of the flight of this probe. */
+  probe?: BodyId
+  stops: Stop[]
+}
+
+const day = (date: string) => fromUnix(Date.parse(`${date}T00:00Z`) / 1000)
+const years = (t: number, since: string) => Math.floor((t - day(since)) / 365.25)
+/** What has not happened yet on the date shown is left out. */
+const since = (t: number, date: string, text: string) => (t < day(date) ? '' : ` ${text}`)
+const sunlight = (id: BodyId, system: SolarSystem, t: number) => formatDuration(system.distance('sun', id, t) / C_KM_S)
+
+/** Around the Sun, with room for a circle through a body. */
+const within = (id: BodyId, room = 2.4) => ({ center: 'sun' as const, km: (system: SolarSystem, t: number) => system.distance('sun', id, t) * room })
+const border = (id: BorderId) => ({ center: 'sun' as const, km: () => borderOf(id)!.unit * borderOf(id)!.view })
+
+/** How fast Voyager 2 was before and after a planet pulled it, km/s. Two months away, that pull hardly counts. */
+function push(date: string, system: SolarSystem) {
+  const [before, after] = [-60, 60].map((days) => system.speed('voyager2', day(date) + days)!.toFixed(0))
+  return `from ${before} to ${after} km/s`
+}
+
+/** How many times larger the disk inside the orbit of a planet is than the disks of the Sun and all planets together. */
+function emptiness(id: BodyId, system: SolarSystem, t: number) {
+  const disks = (['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'] as const).reduce((sum, b) => sum + radiusOf(b) ** 2, 0)
+  return system.distance('sun', id, t) ** 2 / disks
+}
+
+const wide = (id: BodyId) => formatKm(Number((2 * physical(id)!.radii![0]).toPrecision(3)))
+
+/** A moon as large as the view allows. */
+const moon = (id: BodyId, title: string, text: string | ((t: number) => string), ...source: SourceId[]): Stop =>
+  ({ title, about: id, text: typeof text === 'string' ? () => text : (_, t) => text(t), source: ['wikipedia', ...source] })
+
+export const GUIDES: Guide[] = [
+  {
+    id: 'size', name: 'How big is it?', about: 'From the Moon to where the Sun’s reach may end', mode: 'top',
+    stops: [
+      {
+        title: 'Earth and the Moon', about: 'moon', view: { center: 'earth', km: (system, t) => system.distance('earth', 'moon', t) * 2.4 },
+        text: (system, t) => {
+          const km = system.distance('earth', 'moon', t)
+          return `The Moon is ${formatKm(km)} away. About ${sig((km - radiusOf('earth') - radiusOf('moon')) / (2 * radiusOf('earth')), 2)} Earths would fit in between.${since(t, '2026-04-07', 'In April 2026, four people flew around it and were 406,771 km from Earth, farther than anyone before them.')}`
+        },
+        source: ['horizons', 'pck', 'artemis'],
+      },
+      {
+        title: 'The Sun', about: 'earth', view: within('earth', 2.6),
+        text: (system, t) => {
+          const km = system.distance('earth', 'sun', t)
+          return `The Sun is ${sig(km / system.distance('earth', 'moon', t), 2)} times as far away as the Moon. Its light needs ${sunlight('earth', system, t)} to reach us. It is as wide as ${sig(radiusOf('sun') / radiusOf('earth'), 3)} Earths, and still only a dot from here.`
+        },
+        source: ['horizons', 'light', 'pck'],
+      },
+      {
+        title: 'Jupiter', about: 'jupiter', view: within('jupiter'),
+        text: (system, t) => `The first four planets stay close to the Sun. Jupiter is ${sig(system.distance('jupiter', 'sun', t) / system.distance('earth', 'sun', t), 2)} times as far away from it as Earth, and sunlight needs ${sunlight('jupiter', system, t)} to get there. In between lie the asteroids, more than a million of them. At true size, you would not see a single one from here.`,
+        source: ['horizons', 'light', 'sbdbQuery'],
+      },
+      {
+        title: 'Neptune', about: 'neptune', view: within('neptune'),
+        text: (system, t) => `Neptune is the outermost planet. Sunlight needs ${sunlight('neptune', system, t)} to reach it. Seen from above, the Sun and all planets together cover one part in ${sig(emptiness('neptune', system, t) / 1e6, 2)} million of the disk inside its orbit. Almost all the rest is empty.`,
+        source: ['horizons', 'light', 'pck'],
+      },
+      {
+        title: 'Voyager 1', about: 'voyager1', view: within('voyager1'),
+        text: (system, t) => {
+          // Pioneer 10 was ahead until February 17, 1998, and nobody knows what will be launched one day.
+          const first = t > day('1998-02-18') && t < now() + 1
+          const flown = years(t, '1977-09-05')
+          return `${first ? 'Since 1998, nothing people have built has been farther from the Sun than Voyager 1. ' : ''}${flown > 1 ? `After ${flown} years of flight, ${first ? 'it' : 'Voyager 1'}` : 'Voyager 1'} is ${formatKm(system.distance('voyager1', 'sun', t))} away from the Sun. Light needs ${lightTime(system.distance('voyager1', 'earth', t))} from there to Earth.`
+        },
+        source: ['voyager1', 'horizons', 'light'],
+      },
+      {
+        title: 'The heliosphere', about: 'heliosphere', view: border('heliosphere'),
+        text: (_, t) => `The Sun blows a bubble into space with its solar wind. Outside of this heliosphere begins the space between the stars.${since(t, '2012-08-26', 'It took Voyager 1 almost 35 years to get out.')}`,
+        source: ['interstellar', 'ibex'],
+      },
+      {
+        title: 'The Oort cloud', about: 'oort', view: border('oort'),
+        text: (system, t) => {
+          // In the last of its data, 122 years after its launch, a year more or less does not matter.
+          const at = Math.min(Math.max(t, day('2012-08-25')), RANGE.end - 400)
+          const [now, later] = [at, at + 365.25].map((when) => length(system.position('voyager1', when)) / AU_KM)
+          const wait = `Voyager 1 needs at least ${Math.floor((OORT[0] - now) / (later - now) / 100) * 100} more years to reach its inner edge. `
+          return `Far outside, there may be a shell of icy bodies, the Oort cloud. Nobody has ever seen one of them there. ${wait}Even light may need more than a year to its outer edge.`
+        },
+        source: ['oort', 'horizons', 'light'],
+      },
+    ],
+  },
+  {
+    id: 'voyager', name: 'Four planets in twelve years', about: 'The flight of Voyager 2, from 1977 to the space between the stars', mode: 'top', probe: 'voyager2',
+    stops: [
+      {
+        title: 'Leaving Earth', about: 'voyager2', passes: 'earth',
+        text: () => 'On August 20, 1977, Voyager 2 left Earth. Jupiter, Saturn, Uranus, and Neptune stood so that one spacecraft could fly past all of them. That happens only once in 175 years.',
+        source: ['voyager', 'grandTour'],
+      },
+      {
+        title: 'Jupiter', about: 'voyager2', passes: 'jupiter',
+        text: (system) => `A planet can give a spacecraft a push with its gravity. Jupiter bent the path of Voyager 2 toward Saturn and changed its speed around the Sun ${push('1979-07-09', system)}. On the way past, it saw volcanoes erupting on the moon Io.`,
+        source: ['horizons', 'voyagerFlybys'],
+      },
+      {
+        title: 'Saturn', about: 'voyager2', passes: 'saturn',
+        text: (system) => `Voyager 1 had been here nine months earlier. Its close look at the moon Titan threw it out of the plane of the planets. Voyager 2 went on alone, with another push ${push('1981-08-26', system)}.`,
+        source: ['horizons', 'voyager1'],
+      },
+      {
+        title: 'Uranus', about: 'voyager2', passes: 'uranus',
+        text: () => 'No other spacecraft has visited Uranus so far. The pictures of Voyager 2 showed eleven moons and two rings that nobody had known before.',
+        source: ['voyagerFlybys'],
+      },
+      {
+        title: 'Neptune', about: 'voyager2', passes: 'neptune',
+        text: () => 'After twelve years, Voyager 2 reached its last planet and flew over the north pole, 4,950 km above the clouds. That sent it down and out of the plane of the planets, straight to the moon Triton.',
+        source: ['voyagerFlybys'],
+      },
+      {
+        title: 'Triton', about: 'voyager2', passes: 'triton',
+        text: () => 'Five hours later, it passed Triton, the last world on its way. Nobody has been back to Neptune or Triton since.',
+        source: ['voyagerFlybys', 'horizons'],
+      },
+      {
+        title: 'Between the stars', about: 'voyager2', passes: 'heliosphere',
+        text: () => 'On November 5, 2018, after 41 years, Voyager 2 left the bubble of the solar wind. Seen from above, it still seems to be inside, but it left far below the plane of the planets.',
+        source: ['voyager2Edge', 'voyagerFlybys'],
+      },
+    ],
+  },
+  {
+    id: 'moons', name: 'Moons worth a visit', about: 'Volcanoes, hidden oceans, and lakes that are not water', mode: 'free',
+    stops: [
+      moon('phobos', 'Phobos, moon of Mars', () => `Phobos is only ${wide('phobos')} long. It circles Mars faster than Mars turns, so from the ground it rises in the west. Every hundred years, it comes about 2 m closer. In some 30 to 50 million years, Mars will probably tear it apart.`),
+      moon('io', 'Io, moon of Jupiter', 'With more than 400 active volcanoes, no other place in the solar system is as restless as Io. Jupiter and two of its other large moons knead it, and the friction keeps it hot inside.'),
+      moon('europa', 'Europa, moon of Jupiter', (t) => `Under its ice, there is probably an ocean with two to three times as much water as all oceans on Earth.${since(t, '2024-10-15', 'In 2024, the probe Europa Clipper was launched to fly past it 49 times from 2031 on, and to find out whether life could exist there.')}`, 'clipper'),
+      moon('ganymede', 'Ganymede, moon of Jupiter', () => `Ganymede is the largest moon of all. At ${wide('ganymede')}, it is wider than the planet Mercury. It is also the only moon known to make its own magnetic field.`),
+      moon('enceladus', 'Enceladus, moon of Saturn', (t) => `Enceladus is just ${wide('enceladus')} wide and covered in fresh snow. Near its south pole, more than 100 geysers blow water vapor and ice into space.${since(t, '2008-03-13', 'Cassini flew right through them.')}`, 'cassini'),
+      moon('titan', 'Titan, moon of Saturn', (t) => `Titan is the only moon with a dense atmosphere, denser than that of Earth. It is also the only other place known to have lakes that last, but they are filled with liquid methane and ethane.${since(t, '2005-01-15', 'In 2005, the lander Huygens came down there.')}`, 'cassini'),
+      moon('triton', 'Triton, moon of Neptune', 'Triton is the only large moon that circles its planet the wrong way around. It was probably a dwarf planet once, until Neptune caught it.'),
+      moon('charon', 'Charon, moon of Pluto', 'Charon is half as wide as Pluto. Both always show each other the same side, and they circle a point that lies between them.'),
+    ],
+  },
+]

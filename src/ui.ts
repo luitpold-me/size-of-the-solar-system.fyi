@@ -68,11 +68,11 @@ export class References {
     return el
   }
 
-  /** All sources used so far and the article about the object, folded away until asked for. */
-  list(article: HTMLAnchorElement) {
+  /** All sources used so far and the article about the object, if it is about one, folded away until asked for. */
+  list(article?: HTMLAnchorElement) {
     const list = node('ol', 'refs')
     for (const id of this.used) list.append(node('li', '', link(sourceUrl(id, this.about), SOURCES[id].label)))
-    list.append(node('li', '', article))
+    if (article) list.append(node('li', '', article))
     const fold = node('details', '', node('summary', '', 'Sources', node('span', '', String(list.children.length))), list)
     // Opening happens at the lower edge of a card: keep the list in view while it unfolds.
     fold.addEventListener('toggle', () => {

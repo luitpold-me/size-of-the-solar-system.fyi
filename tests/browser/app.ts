@@ -85,3 +85,14 @@ export async function brightness(page: Page, points: [number, number][]) {
 export const title = (page: Page) => page.locator('#panel h1')
 export const length = (v: Vec3) => Math.hypot(...v)
 export const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+
+/** Browsers only hand out the clipboard with permissions that differ between them, so the page gets its own. */
+export const listenToClipboard = (page: Page) => page.addInitScript(() => {
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { document.title = text } } })
+})
+export async function copyLink(page: Page) {
+  await page.keyboard.press('c')
+  await expect(page).toHaveTitle(/^http/)
+  await expect(page.locator('#status')).toContainText('Link copied')
+  return page.title()
+}

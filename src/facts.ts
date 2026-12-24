@@ -43,8 +43,13 @@ export const SOURCES = {
   venusClouds: { label: 'Clouds of Venus, NASA/JPL-Caltech', url: 'https://science.nasa.gov/photojournal/venus-from-mariner-10/' },
   photojournal: { label: 'Maps from spacecraft pictures, NASA/JPL-Caltech/SSI/LPI', url: 'https://photojournal.jpl.nasa.gov/' },
   messenger: { label: 'MESSENGER at Mercury', url: 'https://en.wikipedia.org/wiki/MESSENGER' },
+  voyager1: { label: 'Voyager 1', url: 'https://en.wikipedia.org/wiki/Voyager_1' },
+  grandTour: { label: 'Grand Tour, how the outer planets lined up', url: 'https://en.wikipedia.org/wiki/Grand_Tour_program' },
+  artemis: { label: 'Artemis II, around the Moon in April 2026', url: 'https://en.wikipedia.org/wiki/Artemis_II' },
+  clipper: { label: 'Europa Clipper', url: 'https://en.wikipedia.org/wiki/Europa_Clipper' },
   voyagerFlybys: { label: 'Flybys of Voyager 2', url: 'https://en.wikipedia.org/wiki/Voyager_2' },
   galileo: { label: 'Galileo at Jupiter', url: 'https://en.wikipedia.org/wiki/Galileo_(spacecraft)' },
+  huygens: { label: 'Landing of Huygens on Titan, ESA', url: 'https://sci.esa.int/web/cassini-huygens/-/36280-titan-surface-landing' },
   cassini: { label: 'Cassini at Saturn', url: 'https://en.wikipedia.org/wiki/Cassini%E2%80%93Huygens' },
   plutoFlyby: { label: 'New Horizons at Pluto', url: 'https://en.wikipedia.org/wiki/New_Horizons' },
   smallMaps: { label: 'Maps of small bodies, P. Stooke, NASA PDS', url: 'https://sbn.psi.edu/pds/resource/stookemaps.html' },
@@ -235,6 +240,7 @@ const FLIGHTS: Partial<Record<BodyId, Flight>> = {
 const inUTC = (options: Intl.DateTimeFormatOptions) => (t: number) => new Date(toUnix(t) * 1000).toLocaleDateString('en-US', { timeZone: 'UTC', ...options })
 export const monthOf = inUTC({ month: 'long', year: 'numeric' })
 const dayOf = inUTC({ month: 'long', day: 'numeric', year: 'numeric' })
+export const shortDay = inUTC({ month: 'short', day: 'numeric', year: 'numeric' })
 
 const grounded = (launched: string, name: string, t: number, source: SourceId = 'horizons') =>
   toUnix(t) * 1000 < Date.parse(`${launched} UTC`) ? path(`Before ${launched}, ${name} was still on the ground.`, source) : undefined

@@ -1,5 +1,6 @@
 import { BODIES, MARKED } from './bodies.ts'
 import { GROUPS } from './groups.ts'
+import { GUIDES, type Guide } from './guides.ts'
 import { button, icon, node, type IconName } from './ui.ts'
 
 const touch = () => matchMedia('(pointer: coarse)').matches
@@ -50,6 +51,7 @@ export interface MenuActions {
   settings(s: Settings): void
   sources(): void
   flight(): void
+  guide(of: Guide): void
   opened(): void
   closed(): void
 }
@@ -60,6 +62,8 @@ export class Menu {
   private readonly settings = load()
   private readonly body = node('div', 'body')
   private readonly on: MenuActions
+  /** What to do once the menu has closed and everybody knows. */
+  private then: (() => void) | null = null
 
   constructor(on: MenuActions) {
     this.on = on
@@ -68,7 +72,7 @@ export class Menu {
     title.id = 'menu-title'
     this.dialog.setAttribute('aria-labelledby', title.id)
 
-    const sections: [string, () => Node[]][] = [['Options', () => this.options()], ['Controls', () => this.controls()], ['About', () => this.about()]]
+    const sections: [string, () => Node[]][] = [['Options', () => this.options()], ['Controls', () => this.controls()], ['Tours', () => this.tours()], ['About', () => this.about()]]
     const tabs = sections.map(([name, render]) => {
       const tab = button(name, () => {
         for (const t of tabs) t.ariaCurrent = String(t === tab)
@@ -86,7 +90,11 @@ export class Menu {
 
     // The dialog itself is only hit outside its content.
     this.dialog.addEventListener('click', (e) => { if (e.target === this.dialog) this.close() })
-    this.dialog.addEventListener('close', () => on.closed())
+    this.dialog.addEventListener('close', () => {
+      on.closed()
+      this.then?.()
+      this.then = null
+    })
     on.settings(this.settings)
   }
 
@@ -100,7 +108,8 @@ export class Menu {
     this.on.opened()
   }
 
-  close() {
+  close(then: (() => void) | null = null) {
+    this.then = then
     this.dialog.close()
   }
 
@@ -137,23 +146,26 @@ export class Menu {
     return [node('dl', '', ...GESTURES.map(([key, text]) => row(key, text)), ...icons)]
   }
 
+  private tours() {
+    const row = (name: string, text: string, start: () => void) => {
+      const el = button('', () => this.close(start), 'tour')
+      el.append(name, node('small', '', text))
+      return el
+    }
+    return [
+      row('From Earth to Pluto', 'The first flight again, in 20 seconds', () => this.on.flight()),
+      ...GUIDES.map((g) => row(g.name, `${g.about}. ${g.stops.length} stops`, () => this.on.guide(g))),
+    ]
+  }
+
   private about() {
-    const sources = button('All sources', () => {
-      this.close()
-      this.on.sources()
-    }, 'plain')
+    const sources = button('All sources', () => this.close(() => this.on.sources()), 'plain')
     sources.insertAdjacentHTML('afterbegin', icon('sources'))
-    const flight = button('Fly from Earth to Pluto again', () => {
-      this.close()
-      this.on.flight()
-    }, 'plain')
-    flight.insertAdjacentHTML('afterbegin', icon('free'))
     return [
       node('p', '', 'The solar system at true scale, from 1950 to 2100. Nothing is enlarged and nothing is made up: every value, image, and motion has a linked source. Only the planets side by side leave out their distances.'),
       node('p', '', 'Dots, names, and lines are only guides. A line shows where an object has just been, and its whole path once you point at it or pick it. It has the measured color of the object, made stronger to tell them apart, or gray if nobody has measured it. The colors of the Sun and the probes are our choice. If a moon circles too fast to follow, an even ring stays.'),
       node('p', '', 'Some things cannot be shown as they are, like the glow around the Sun or a night side. Pick an object to read what was changed.'),
       node('p', '', 'A personal, non-commercial project.'),
-      flight,
       sources,
     ]
   }

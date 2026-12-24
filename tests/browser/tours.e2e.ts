@@ -1,0 +1,200 @@
+import type { Page } from '@playwright/test'
+import type { BodyId } from '../../src/bodies.ts'
+import { copyLink, expect, frames, listenToClipboard, place, start, test, title } from './app.ts'
+
+const clock = (page: Page) => page.locator('#clock')
+const moments = (page: Page) => page.getByText('Moments of its flight')
+const now = (page: Page) => page.evaluate(() => window.app.t)
+const distance = (page: Page, a: BodyId, b: BodyId) => page.evaluate(([a, b]) => window.app.system.distance(a, b, window.app.t), [a, b] as const)
+const NEPTUNE = /Passes Neptune/
+
+async function tour(page: Page, name: string) {
+  await page.click('#menu-button')
+  await page.getByRole('button', { name: 'Tours' }).click()
+  await page.getByRole('button', { name }).click()
+}
+const goTo = async (page: Page, id: BodyId) => {
+  await page.evaluate((id) => window.app.select(id), id)
+  await frames(page)
+}
+const back = (page: Page) => page.getByRole('button', { name: 'Back', exact: true })
+const next = (page: Page) => page.getByRole('button', { name: 'Next' })
+
+test('a moment on the card of a probe leads to that place and date', async ({ page }) => {
+  await start(page)
+  await goTo(page, 'voyager2')
+  await expect(page.getByRole('button', { name: NEPTUNE })).toBeHidden()
+  await moments(page).click()
+  await expect(page.locator('#panel .pick')).toHaveCount(8)
+  await page.getByRole('button', { name: NEPTUNE }).focus()
+  await page.keyboard.press('Enter')
+  // With reduced motion, time stands still at the moment itself.
+  await expect(clock(page)).toContainText('Aug 25, 1989, 03:55')
+  await expect(clock(page)).toContainText('Paused')
+  expect(await distance(page, 'voyager2', 'neptune')).toBeLessThan(29300)
+  await expect.poll(async () => (await place(page, 'voyager2')).visible && (await place(page, 'neptune')).visible).toBe(true)
+  // The card stays, with the list open and the focus on the button.
+  await expect(title(page)).toHaveText('Voyager 2')
+  await expect(page.getByRole('button', { name: NEPTUNE })).toBeFocused()
+  await page.getByRole('button', { name: /Leaves Earth/ }).click()
+  await expect(clock(page)).toContainText('Aug 20, 1977')
+  await expect.poll(async () => (await place(page, 'earth')).visible).toBe(true)
+})
+
+test('what comes after JPL’s data was made is called planned', async ({ page }) => {
+  await start(page)
+  await goTo(page, 'juice')
+  await moments(page).click()
+  await expect(page.getByRole('button', { name: /Passes Venus/ })).not.toContainText('planned')
+  await expect(page.getByRole('button', { name: /third time/ })).toContainText('planned, within')
+  await goTo(page, 'jupiter')
+  await expect(moments(page)).toHaveCount(0)
+})
+
+test('a tour goes from stop to stop by keyboard, and ends at the whole system', async ({ page, browserName }) => {
+  await start(page)
+  await tour(page, 'How big is it?')
+  await expect(title(page)).toHaveText('Earth and the Moon')
+  await expect(page.locator('#panel .kind')).toHaveText('Stop 1 of 7')
+  await expect(page.locator('#panel')).toBeFocused()
+  await expect(back(page)).toBeDisabled()
+  // Safari only stops at buttons with Option, or after a change of its settings.
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
+  if (!(await next(page).evaluate((el) => el === document.activeElement))) await next(page).focus()
+  for (const name of ['The Sun', 'Jupiter', 'Neptune', 'Voyager 1', 'The heliosphere', 'The Oort cloud']) {
+    await page.keyboard.press('Enter')
+    await expect(title(page)).toHaveText(name)
+    await expect(page.locator('#panel .go')).toBeFocused()
+  }
+  await expect(page.locator('.label', { hasText: 'Oort cloud' })).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#panel')).toBeHidden()
+  await expect(page.locator('#hint')).toHaveText('More tours are in the menu.')
+  await expect.poll(async () => (await place(page, 'neptune')).visible).toBe(true)
+})
+
+test('the tour with Voyager 2 travels through time, and waits while another card is open', async ({ page }) => {
+  await start(page)
+  await tour(page, 'Four planets')
+  await expect(clock(page)).toContainText('Aug 20, 1977')
+  await next(page).click()
+  await expect(clock(page)).toContainText('Jul 9, 1979, 22:29')
+  await goTo(page, 'io')
+  await expect(title(page)).toHaveText('Io')
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(title(page)).toHaveText('Jupiter')
+  await expect(clock(page)).toContainText('Jul 9, 1979, 22:29')
+  await next(page).click()
+  await expect(clock(page)).toContainText('Aug 26, 1981')
+  await back(page).click()
+  await expect(title(page)).toHaveText('Jupiter')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#panel')).toBeHidden()
+  await goTo(page, 'io')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#panel')).toBeHidden()
+})
+
+test('a tour survives what somebody does in between', async ({ page }) => {
+  await start(page)
+  await tour(page, 'How big is it?')
+  for (let i = 0; i < 4; i++) await next(page).click()
+  await expect(title(page)).toHaveText('Voyager 1')
+  // Before its launch, there is no Voyager 1. The way back leads to the present.
+  await page.evaluate(() => window.app.setTime(-12000))
+  await expect(title(page)).toHaveText('Voyager 1')
+  await expect(page.locator('#panel')).toContainText('Go to')
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.locator('#panel .kind')).toHaveText('Stop 5 of 7')
+  expect(await now(page)).toBeGreaterThan(9000)
+  // A flash of light and a ride come first, then the tour is back.
+  await page.keyboard.press('f')
+  await expect(title(page)).toContainText('Flash from')
+  await page.evaluate(() => window.app.select('mars'))
+  await expect(title(page)).toHaveText('Mars')
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(title(page)).toContainText('Flash from')
+  await page.getByRole('button', { name: 'End the flash' }).click()
+  await expect(page.locator('#panel .kind')).toHaveText('Stop 5 of 7')
+  // The planets side by side end it.
+  await page.keyboard.press('4')
+  await expect(page.locator('#panel')).toBeHidden()
+  await page.keyboard.press('h')
+  await expect(page.locator('#panel')).toBeHidden()
+})
+
+test.describe('with motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } })
+  test('time waits for the camera, runs through the moment, and slows down again', async ({ page }) => {
+    test.slow()
+    await start(page)
+    await page.evaluate(() => window.app.select('voyager2'))
+    await moments(page).click()
+    await page.getByRole('button', { name: NEPTUNE }).click()
+    await expect(clock(page)).toContainText('10 minutes per second')
+    const first = await now(page)
+    await frames(page, 3)
+    expect(await now(page)).toBe(first)
+    const passed: number[] = []
+    await expect.poll(async () => {
+      passed.push(await distance(page, 'voyager2', 'neptune'))
+      return clock(page).innerText()
+    }, { timeout: 60000, intervals: [100] }).toContain('Real time')
+    // First closer, then away again.
+    const least = Math.min(...passed)
+    expect(passed[0]).toBeGreaterThan(least * 1.3)
+    expect(passed.at(-1)).toBeGreaterThan(least * 1.3)
+  })
+
+  test('a link made during a moment does not run on', async ({ page, context }) => {
+    test.slow()
+    await listenToClipboard(page)
+    await start(page)
+    await page.evaluate(() => window.app.select('voyager2'))
+    await moments(page).click()
+    await page.getByRole('button', { name: NEPTUNE }).click()
+    await expect(clock(page)).toContainText('10 minutes per second')
+    const other = await context.newPage()
+    await other.goto(await copyLink(page))
+    await expect(title(other)).toHaveText('Voyager 2')
+    await expect(clock(other)).toContainText('Real time')
+    await expect(clock(other)).toContainText('Aug 25, 1989, 04:')
+  })
+
+  test('at its last known place, a probe stays', async ({ page }) => {
+    test.slow()
+    await start(page)
+    await page.evaluate(() => window.app.select('dart'))
+    await page.evaluate(() => window.app.setTime(window.app.system.span('dart').end - 1))
+    await page.evaluate(() => window.app.select('dart'))
+    await moments(page).click()
+    await page.getByRole('button', { name: /hits Dimorphos/ }).click()
+    await expect(clock(page)).toContainText('Paused', { timeout: 60000 })
+    await expect(title(page)).toHaveText('DART')
+    expect(await distance(page, 'dart', 'didymos')).toBeLessThan(1500)
+  })
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 360, height: 640 }, hasTouch: true })
+  test('text and buttons of every stop fit, also with the card folded', async ({ page }) => {
+    await start(page)
+    for (const [name, stops] of [['How big is it?', 7], ['Four planets', 7], ['Moons worth', 8]] as const) {
+      await tour(page, name)
+      for (let i = 0; i < stops; i++) {
+        await frames(page, 3)
+        const box = (await page.locator('#panel').boundingBox())!
+        const button = (await page.locator('#panel .go').boundingBox())!
+        expect(button.y + button.height, `${name}, stop ${i + 1}`).toBeLessThanOrEqual(box.y + box.height)
+        await page.locator('#panel .go').tap()
+      }
+      await expect(page.locator('#panel')).toBeHidden()
+    }
+    await tour(page, 'Moons worth')
+    await page.getByRole('button', { name: 'Show less' }).tap()
+    await expect(page.locator('.words')).toBeHidden()
+    await next(page).tap()
+    await expect(title(page)).toContainText('Io')
+    await expect(page.locator('.words')).toBeHidden()
+  })
+})

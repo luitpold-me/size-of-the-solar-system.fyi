@@ -124,6 +124,11 @@ export class Camera {
     return this.mode === 'free' && this.persp === 1
   }
 
+  /** True while a trip or a turn of its own goes on. */
+  get travels() {
+    return this.flight !== null || this.pose !== null
+  }
+
   /** Position of the eye relative to the followed body, km. Needs perspective. */
   get eye(): Vec3 {
     return sub(this.offset, scale(this.basis().forward, 1 / this.k))

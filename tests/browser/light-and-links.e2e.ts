@@ -1,16 +1,6 @@
 import type { Page } from '@playwright/test'
-import { eyeFrom, expect, frames, goTo, length, start, sub, test, title } from './app.ts'
+import { copyLink, expect, eyeFrom, frames, goTo, length, listenToClipboard, start, sub, test, title } from './app.ts'
 
-/** Browsers only hand out the clipboard with permissions that differ between them, so the page gets its own. */
-const listenToClipboard = (page: Page) => page.addInitScript(() => {
-  Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { document.title = text } } })
-})
-async function copyLink(page: Page) {
-  await page.keyboard.press('c')
-  await expect(page).toHaveTitle(/^http/)
-  await expect(page.locator('#status')).toContainText('Link copied')
-  return page.title()
-}
 const pose = (page: Page) => page.evaluate(() => {
   const { mode, yaw, pitch, height } = window.app.camera
   return { mode, yaw, pitch, height }

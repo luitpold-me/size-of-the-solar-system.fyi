@@ -9,7 +9,7 @@ import { Belts } from './belts.ts'
 import { BORDERS, borderOf, type BorderId } from './borders.ts'
 import { basisOf, Camera, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toView, type Mode } from './camera.ts'
 import { loadCurves, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
-import { SOURCES, absence, borderFacts, borderNotes, facts, formatAu, formatDuration, formatKm, lightTime, monthOf, noteOf, orbitAbsence, orbitFacts, orbitNotes, sig, type Fact } from './facts.ts'
+import { SOURCES, absence, borderFacts, borderNotes, facts, formatAu, formatDuration, formatKm, lightTime, monthOf, noteOf, orbitAbsence, orbitFacts, orbitNotes, shortDay, sig, type Fact } from './facts.ts'
 import { FAINT_RINGS } from './faint-rings.ts'
 import { GROUPS, groupOf, type GroupId } from './groups.ts'
 import { cross } from './elements.ts'
@@ -17,6 +17,8 @@ import { flashFrom, radiusAt, type Flash } from './flash.ts'
 import { listen, type InputHandlers } from './input.ts'
 import { Labels, type Box, type LabelId, type Placement } from './labels.ts'
 import { Menu, type Settings } from './menu.ts'
+import { momentsOf, stagingOf, type Moment } from './moments.ts'
+import type { Guide } from './guides.ts'
 import { ORBITS, orbitOf, ringOf, spanOf, type OrbitId } from './orbits.ts'
 import { Outlines } from './outlines.ts'
 import { circle, pathOf, type Line } from './paths.ts'
@@ -28,7 +30,7 @@ import { readView, writeView, type View } from './share.ts'
 import { SmallMoons } from './small-moons.ts'
 import { Sound } from './sound.ts'
 import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, orbitKm, physical, radiusOf, scale, sub, unit } from './system.ts'
-import { RANGE, now, toUnix } from './time.ts'
+import { RANGE, fromUnix, now, toUnix } from './time.ts'
 import { firstFlight } from './tour.ts'
 import { References, button, icon, link, node, type IconName } from './ui.ts'
 
@@ -87,16 +89,21 @@ async function start() {
   // ---- time -------------------------------------------------------------------------------
   const DAY = 86400
   const SPEEDS: [number, string][] = [
-    [1, 'Real time'], [60, '1 minute per second'], [3600, '1 hour per second'], [DAY, '1 day per second'],
+    [1, 'Real time'], [60, '1 minute per second'], [600, '10 minutes per second'], [3600, '1 hour per second'], [DAY, '1 day per second'],
     [10 * DAY, '10 days per second'], [30 * DAY, '30 days per second'], [365.25 * DAY, '1 year per second'],
   ]
   let t = now()
   /** Position in SPEEDS, starting at 1. Negative runs backward. */
   let gear = 1
   let paused = false
+  /** The clock stands until the camera has arrived, so that nothing is missed on the way. */
+  let waiting = false
+  /** Where fast time ends: after a moment of a flight, or for good at the last known place of a probe. */
+  let slowdown: { t: number; pause: boolean } | null = null
   const rate = () => (paused ? 0 : Math.sign(gear) * SPEEDS[Math.abs(gear) - 1][0])
   function shift(by: number) {
-    paused = false
+    paused = waiting = false
+    slowdown = null
     if (ride) {
       const i = RIDE_SPEEDS.indexOf(ride.speed) + by
       ride.speed = RIDE_SPEEDS[Math.max(0, Math.min(RIDE_SPEEDS.length - 1, i))]
@@ -112,6 +119,8 @@ async function start() {
   function jumpTo(date: number) {
     if (ride) overview()
     t = date
+    waiting = false
+    slowdown = null
   }
 
   function goNow() {
@@ -120,19 +129,24 @@ async function start() {
     paused = false
   }
 
+  /** Seconds between the start of a scene and its moment, and again until time slows down. */
+  const AHEAD = 4
+
   // ---- what we follow ---------------------------------------------------------------------
   let target: BodyId | 'photon' = 'sun'
   let ride: Ride | null = null
   let flash: Flash | null = null
   /** One panel at a time. Everything about it derives from this value. */
   type Card = { kind: 'body' | 'absent'; id: BodyId } | { kind: 'group'; id: GroupId } | { kind: 'orbit'; id: OrbitId } | { kind: 'border'; id: BorderId }
-  let panel: Card | { kind: 'sources' | 'light' | 'ride' | 'flash' } | null = null
+  let panel: Card | { kind: 'sources' | 'light' | 'ride' | 'flash' | 'guide' } | null = null
+  /** A guided tour, where it is, and what its stop is about. It stays while other cards are open. */
+  let guide: { of: Guide; step: number; body: BodyId | null; border: BorderId | null } | null = null
   /** What stays open when everything else closes. */
-  const resting = (): typeof panel => (ride ? { kind: 'ride' } : flash ? { kind: 'flash' } : null)
-  const selected = () => (panel?.kind === 'body' ? panel.id : null)
+  const resting = (): typeof panel => (ride ? { kind: 'ride' } : flash ? { kind: 'flash' } : guide ? { kind: 'guide' } : null)
+  const selected = () => (panel?.kind === 'body' ? panel.id : panel?.kind === 'guide' ? guide!.body : null)
   const group = () => (panel?.kind === 'group' ? panel.id : null)
   const orbit = () => (panel?.kind === 'orbit' ? panel.id : null)
-  const border = () => (panel?.kind === 'border' ? panel.id : null)
+  const border = () => (panel?.kind === 'border' ? panel.id : panel?.kind === 'guide' ? guide!.border : null)
   const absent = () => (panel?.kind === 'absent' ? panel.id : null)
 
   interface Ride {
@@ -148,6 +162,8 @@ async function start() {
   }
 
   const photon = (r: Ride): Vec3 => scale(r.direction, r.startKm + (t - r.t0) * DAY * C_KM_S)
+  /** When JPL was asked for its paths. What comes later was still a plan. */
+  const DATA_FROM = fromUnix(Date.parse(manifest.retrieved) / 1000)
   const targetPosition = () => (target === 'photon' ? photon(ride!) : system.position(target, t))
 
   function follow(next: BodyId) {
@@ -197,13 +213,68 @@ async function start() {
     sound.play('go', card ? 0 : -5)
     endRide()
     letGo()
-    open(card ?? resting())
+    // A card that stays open keeps the focus and its place in the list.
+    if (!card || card !== panel) open(card ?? resting())
     follow(center)
     if (riding || mode === 'free') camera.setMode(mode)
     if (mode === 'free' && center !== 'sun') camera.faceDay(scale(unit(system.position(center, t)), -1))
-    camera.flyTo(km * tallness())
+    const height = km * tallness()
+    camera.flyTo(height)
+    scene.maps.need(center, screenPx(radiusOf(center) * (innerHeight / height)))
   }
   const overview = () => around(OVERVIEW_KM)
+
+  /** Goes back or ahead to a moment of a flight, and lets it happen before the camera. */
+  function watch(id: BodyId, moment: Moment, card: typeof panel) {
+    const { center, km, pace } = stagingOf(id, moment, system, viewKm)
+    endFlash()
+    // Before the clock changes: what we follow now may have no place at the new date.
+    if (ride) overview()
+    follow('sun')
+    // Of the fixed speeds, the one that comes closest. Beyond a day per second, nothing could be followed.
+    const off = (i: number) => Math.abs(Math.log(SPEEDS[i][0] / pace))
+    const best = SPEEDS.reduce((least, _, i) => (off(i) < off(least) ? i : least), 0)
+    const { start, end } = system.span(id)
+    const ahead = (AHEAD * SPEEDS[best][0]) / DAY
+    const from = Math.max(start, moment.t - ahead)
+    jumpTo(calm() ? moment.t : from)
+    around(km, card, center)
+    gear = calm() ? 1 : best + 1
+    paused = calm()
+    waiting = !paused
+    const until = from + 2 * ahead
+    slowdown = paused ? null : { t: Math.min(until, end), pause: until > end }
+  }
+
+  // ---- guided tours -----------------------------------------------------------------------
+  function startGuide(of: Guide) {
+    guide = { of, step: 0, body: null, border: null }
+    leaveRow(null)
+    goNow()
+    camera.setMode(of.mode)
+    visit(0)
+  }
+
+  /** Goes to a stop, and back to it when a card that was open in between is closed. */
+  function visit(step: number) {
+    const { of } = guide!
+    const { about, view, passes } = of.stops[step]
+    const edge = borderOf(about)
+    guide = { of, step, body: edge ? null : (about as BodyId), border: edge?.id ?? null }
+    endFlash()
+    if (of.probe) return watch(of.probe, flightOf(of.probe).find((m) => m.near === passes)!, { kind: 'guide' })
+    if (guide.body && !system.exists(guide.body, t)) goNow()
+    const at = view?.center ?? (about as BodyId)
+    around(view ? view.km(system, t) : viewKm(at), { kind: 'guide' }, at)
+  }
+
+  function endGuide() {
+    guide = null
+    goNow()
+    camera.setMode('top')
+    overview()
+    hint('More tours are in the menu.')
+  }
 
   /** The card of whatever has a name. */
   function cardOf(id: LabelId | GroupId): Card {
@@ -255,6 +326,7 @@ async function start() {
       sound.play('go', 5)
       letGo()
       endFlash()
+      guide = null
       usual = camera.mode
       const from = info(target as BodyId).parent ?? (target as BodyId)
       const [x, y] = toView(add(targetPosition(), camera.offset), system.position(from, t), camera.basis())
@@ -353,6 +425,8 @@ async function start() {
   function startTour() {
     // The date stays, but in faster time the planets would run away from the flight.
     gear = 1
+    slowdown = null
+    guide = null
     endFlash()
     overview()
     camera.restore('top', 0, 0, OVERVIEW_KM * tallness(), [0, 0, 0])
@@ -633,7 +707,7 @@ async function start() {
 
   function endFlash() {
     flash = null
-    if (panel?.kind === 'flash') open(null, false)
+    if (panel?.kind === 'flash') open(resting(), false)
   }
 
   function followFlash() {
@@ -664,6 +738,8 @@ async function start() {
       km: camera.mode === 'free' ? camera.height : camera.height / tallness(),
       offset: camera.offset, yaw: camera.yaw, pitch: camera.pitch,
       t: isNow() && !flash ? null : t, speed: ride?.speed ?? Math.sign(gear) * SPEEDS[Math.abs(gear) - 1][0], paused,
+      // Whoever opens a link in the middle of a moment gets to where time slows down, or it would run on and on.
+      ...(slowdown && { t: slowdown.t, speed: 1, paused: slowdown.pause }),
     }
   }
 
@@ -671,11 +747,12 @@ async function start() {
     stopTour()
     leaveRow(null)
     endRide()
-    flash = null
+    flash = guide = slowdown = null
     letGo()
     // Before the clock changes: what we follow now may have no place at the new date.
     follow('sun')
     t = v.t ?? now()
+    waiting = false
     if (!system.exists(v.at, t)) {
       overview()
       return say(`There is no data for ${called(v.at)} on the date in this link.`)
@@ -733,7 +810,7 @@ async function start() {
   let refresh = () => {}
 
   /** On phones a panel can shrink to its title, and a ride starts that way: the view is the point of it. */
-  const folded = { body: false, group: false, orbit: false, border: false, ride: true, flash: true }
+  const folded = { body: false, group: false, orbit: false, border: false, guide: false, ride: true, flash: true }
   const foldButton = button('', () => {
     const kind = panel?.kind as keyof typeof folded
     folded[kind] = !folded[kind]
@@ -753,13 +830,15 @@ async function start() {
   /** `focus` is off when the panel opens by itself: then it must not take the keyboard away from anything. */
   function open(next: typeof panel, focus = true) {
     const inside = panelBox.contains(document.activeElement)
+    // From stop to stop of a tour, the focus stays on the button.
+    const stays = inside && next?.kind === 'guide' && panel?.kind === 'guide'
     if (!inside) opener = document.activeElement
     panel = next
     hint('')
     renderPanel()
     if (next) {
       panelBox.scrollTop = 0
-      if (focus) panelBox.focus({ preventScroll: true })
+      if (focus && !stays) panelBox.focus({ preventScroll: true })
     } else if (inside && opener instanceof HTMLButtonElement) opener.focus()
     measure()
   }
@@ -767,28 +846,35 @@ async function start() {
   function closePanel() {
     if (panel?.kind === 'ride') overview()
     else if (panel?.kind === 'flash') endFlash()
+    else if (panel?.kind === 'guide') {
+      guide = null
+      open(null)
+    } else if (guide && !ride && !flash && panel?.kind !== 'sources' && panel?.kind !== 'light') visit(guide.step)
     else open(resting())
   }
 
   function renderPanel() {
     refresh = () => {}
+    const controls = () => [...panelBox.querySelectorAll<HTMLElement>('button, summary')]
+    const enabled = (el?: HTMLElement) => (el?.matches(':disabled') ? undefined : el)
     const hadFocus = panelBox.contains(document.activeElement)
+    const place = controls().indexOf(document.activeElement as HTMLElement)
     panelBox.hidden = !panel
     if (!panel) return panelBox.replaceChildren()
     // The list for the light opens above its button, everything else at the side. There it would push the caption of the row away.
     panelBox.classList.toggle('side', panel.kind !== 'light' || row !== null)
-    const content = panel.kind === 'body' ? bodyPanel(panel.id) : panel.kind === 'absent' ? absentPanel(panel.id) : panel.kind === 'group' ? groupPanel(panel.id) : panel.kind === 'orbit' ? orbitPanel(panel.id) : panel.kind === 'border' ? borderPanel(panel.id) : { sources: sourcesPanel, light: lightPanel, ride: ridePanel, flash: flashPanel }[panel.kind]()
+    const content = panel.kind === 'body' ? bodyPanel(panel.id) : panel.kind === 'absent' ? absentPanel(panel.id) : panel.kind === 'group' ? groupPanel(panel.id) : panel.kind === 'orbit' ? orbitPanel(panel.id) : panel.kind === 'border' ? borderPanel(panel.id) : { sources: sourcesPanel, light: lightPanel, ride: ridePanel, flash: flashPanel, guide: guidePanel }[panel.kind]()
     const title = content[0] as HTMLElement
     panelBox.ariaLabel = title.textContent
     const close = button('', closePanel, 'close')
     close.innerHTML = icon('close')
-    close.ariaLabel = { ride: 'Leave the ride', flash: 'End the flash', body: 'Close', absent: 'Close', group: 'Close', orbit: 'Close', border: 'Close', sources: 'Close', light: 'Close' }[panel.kind]
+    close.ariaLabel = { ride: 'Leave the ride', flash: 'End the flash', guide: 'End the tour', body: 'Close', absent: 'Close', group: 'Close', orbit: 'Close', border: 'Close', sources: 'Close', light: 'Close' }[panel.kind]
     panelBox.classList.remove('folded')
     if (panel.kind in folded) {
       showFold(panel.kind as keyof typeof folded)
       panelBox.replaceChildren(...content, foldButton, close)
     } else panelBox.replaceChildren(...content, close)
-    if (hadFocus) panelBox.focus({ preventScroll: true })
+    if (hadFocus) (enabled(controls()[place]) ?? panelBox).focus({ preventScroll: true })
     refresh()
   }
 
@@ -815,9 +901,35 @@ async function start() {
     return { label: f.label, value, el: node('div', '', node('dt', '', f.label), node('dd', '', value, refs.cite(f.source))) }
   })
 
+  /** What happened on the way of a probe, folded away until asked for, and then for all of them. */
+  let unfolded = false
+  const flights = new Map<BodyId, Moment[]>()
+  function flightOf(id: BodyId) {
+    let list = flights.get(id)
+    if (!list) flights.set(id, (list = momentsOf(id, system)))
+    return list
+  }
+  function momentList(id: BodyId, refs: References) {
+    const list = flightOf(id)
+    if (!list.length) return []
+    const rows = list.map((m) => {
+      const more = [...(m.t > DATA_FROM ? ['planned'] : []), ...(m.within ? [`within ${formatKm(m.within)}`] : [])].join(', ')
+      const el = button('', () => watch(id, m, panel), 'pick')
+      el.append(node('b', '', m.text, ...(more ? [node('small', '', more)] : [])), node('time', '', shortDay(m.t)))
+      return el
+    })
+    const note = node('p', 'more', 'Distances count from the surface or the clouds.', refs.cite([...new Set(['horizons' as const, 'pck' as const, 'wikipedia' as const, ...list.flatMap((m) => m.source ?? [])])]),
+      list.some((m) => m.dayOnly) ? ' Where only the day is known, the view goes to noon.' : '')
+    const fold = node('details', '', node('summary', '', 'Moments of its flight', node('span', '', String(list.length))), node('div', '', ...rows, note))
+    fold.open = unfolded
+    fold.addEventListener('toggle', () => (unfolded = fold.open))
+    return [fold]
+  }
+
   function bodyPanel(id: BodyId) {
     const b = info(id)
     const refs = new References(id)
+    const moments = momentList(id, refs)
     const rows = rowsOf(facts(id, t, system), refs)
     const go = id === 'sun' ? null : goButton(id, 'Ride the light here')
     refresh = () => {
@@ -833,7 +945,7 @@ async function start() {
     sendButton.insertAdjacentHTML('afterbegin', icon('flash'))
     return [
       ...headOf(b),
-      ...(go ? [go.el] : []), sendButton,
+      ...(go ? [go.el] : []), sendButton, ...moments,
       node('dl', '', ...rows.map((r) => r.el)), note, refs.list(link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
     ]
   }
@@ -965,6 +1077,23 @@ async function start() {
     ]
   }
 
+  function guidePanel() {
+    const { of, step } = guide!
+    const stop = of.stops[step]
+    const last = step === of.stops.length - 1
+    const refs = new References(guide!.body)
+    const words = node('span')
+    const text = node('p', 'words', words, refs.cite(stop.source))
+    text.id = 'words'
+    const back = button('Back', () => visit(step - 1))
+    back.disabled = step === 0
+    const next = button(last ? 'Finish' : 'Next', () => (last ? endGuide() : visit(step + 1)), 'go')
+    // Read out along with the button that keeps the focus.
+    next.setAttribute('aria-describedby', text.id)
+    refresh = () => set(words, stop.text(system, t))
+    return [node('h1', '', stop.title), node('p', 'kind', `Stop ${step + 1} of ${of.stops.length}`), text, node('div', 'steps', back, next), refs.list()]
+  }
+
   function flashPanel() {
     const f = flash!
     const refs = new References()
@@ -1025,7 +1154,7 @@ async function start() {
     if (landing) camera.flyTo(Math.max(minHeight(target) * 4, Math.min(MAX_HEIGHT, away * 0.83)))
     hint(HINTS[mode][coarse.matches ? 1 : 0])
   }
-  const WELCOME = 'Everything here is at true size, so all you see are markers. Pick a name to go there.'
+  const WELCOME = 'Everything here is at true size, so all you see are markers. Pick a name to go there, or a tour from the menu.'
   const coarse = matchMedia('(pointer: coarse)')
   const hintBox = $('#hint')
   let hintTimer = 0
@@ -1055,6 +1184,7 @@ async function start() {
     },
     sources: () => open({ kind: 'sources' }),
     flight: startTour,
+    guide: startGuide,
     opened() {
       present = isNow()
       held.clear()
@@ -1529,9 +1659,16 @@ async function start() {
     redraw = false
 
     // Real time stays true through a pause in the background. Faster time would jump, so it waits.
-    const speed = ride ? (paused ? 0 : ride.speed) : rate()
+    if (waiting && !camera.travels) waiting = false
+    const speed = waiting ? 0 : ride ? (paused ? 0 : ride.speed) : rate()
     const step = ((Math.abs(speed) === 1 ? passed : dt) * speed) / DAY
     t += step
+    if (slowdown && t >= slowdown.t) {
+      t = slowdown.t
+      paused = slowdown.pause
+      gear = 1
+      slowdown = null
+    }
     if (t < RANGE.start || t > RANGE.end) {
       t = Math.max(RANGE.start, Math.min(RANGE.end, t))
       if (!paused) say(t === RANGE.start ? 'The simulation starts in 1950.' : 'The simulation ends in 2100.')

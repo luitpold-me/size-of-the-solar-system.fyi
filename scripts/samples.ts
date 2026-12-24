@@ -68,7 +68,11 @@ export async function adaptive(target: string, center: string, from: string, to:
     return parts
   }
   const dayOf = (date: string) => Date.parse(`${date.includes('T') ? date : `${date}T00:00`}Z`) / 86_400_000 - 10957.5
-  let all = merge(await span(dayOf(from), dayOf(to)))
+  const [first, last] = [dayOf(from), dayOf(to)]
+  // Whole steps can end before the data does, and that is where a probe hits something. Asked for one step, JPL answers with both ends.
+  const reached = first + (Math.floor(((last - first) * 1440) / step + 1e-6) * step) / 1440
+  const rest = (last - reached) * 1440 > 1 ? [await samples(target, center, jd(reached), jd(last), '1')] : []
+  let all = merge([...await span(first, last), ...rest])
   while (step > 1) {
     const n = all.length / STRIDE
     const spans: [number, number][] = []

@@ -113,7 +113,7 @@ test('keys fly, stop above the ground and travel along with the planet', async (
   await frames(page, 30)
   const low = await above()
   expect(low).toBeGreaterThan(EARTH * 0.049)
-  for (let i = 0; i < 3; i++) await page.keyboard.press('.') // a day per second: Earth moves 2.6 million km
+  for (let i = 0; i < 4; i++) await page.keyboard.press('.') // a day per second: Earth moves 2.6 million km
   await page.waitForTimeout(800)
   expect(Math.abs((await above()) - low)).toBeLessThan(Math.max(50, low))
 })
