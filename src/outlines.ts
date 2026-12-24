@@ -43,7 +43,7 @@ export interface Look {
   eye: Vec3
   center: { x: number; y: number }
   /** The part of the screen that no panel covers. */
-  area: { top: number; width: number; height: number }
+  area: { left: number; top: number; width: number; height: number }
   pxPerKm: number
   /** Whether something of this size, in km, can be seen at a place in view directions. */
   inView(v: Vec3, reachKm: number): boolean
@@ -150,7 +150,7 @@ export class Outlines {
       const y = middle[1] + (a * xy + b * yy + c * zy) * of.unit
       const px = center.x + (x * pxPerKm) / w
       const py = center.y - (y * pxPerKm) / w
-      if (px < MARGIN || px > area.width - MARGIN || py < area.top + MARGIN || py > area.top + area.height - MARGIN) continue
+      if (px < area.left + MARGIN || px > area.left + area.width - MARGIN || py < area.top + MARGIN || py > area.top + area.height - MARGIN) continue
       const out = px * toX + py * toY - (last ? STAY * Math.sqrt((px - last.x) ** 2 + (py - last.y) ** 2) : 0)
       if (out <= most) continue
       const p = normals[i * 3]

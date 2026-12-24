@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { BodyId } from '../../src/bodies.ts'
-import { expect, frames, place, start, test, title } from './app.ts'
+import { expect, frames, openDetails, place, start, test, title } from './app.ts'
 
 const goTo = async (page: Page, id: BodyId) => {
   await page.evaluate((id) => window.app.select(id), id)
@@ -29,7 +29,7 @@ test('far from everything, signs point to the Sun and Earth and lead back into v
   await page.keyboard.press('Enter')
   await frames(page)
   await expect(signs(page)).toHaveCount(0)
-  await expect(page.locator('#panel')).toBeFocused()
+  await expect(page.locator('#title')).toBeFocused()
   await expect(title(page)).toHaveText('New Horizons')
   for (const id of ['sun', 'newhorizons'] as const) expect((await place(page, id)).visible, id).toBe(true)
 })
@@ -69,9 +69,10 @@ test('in the free view a sign shows the way to what is behind', async ({ page })
 test('a sign tells the distance on the card, also after a drag, and goes once something is in view', async ({ page }) => {
   await start(page)
   await goTo(page, 'voyager1')
+  await openDetails(page)
   await page.evaluate(() => { window.app.camera.jump(6e9); window.app.camera.pan(0, -1200, innerHeight) })
   await frames(page)
-  const far = await page.locator('#panel > dl > div', { hasText: 'From the Sun' }).locator('dd span').innerText()
+  const far = await page.locator('#panel dl > div', { hasText: 'From the Sun' }).locator('dd span').innerText()
   await expect(sun(page)).toContainText(`Sun, ${far}`)
   // Now the Sun is in sight, above the middle of the screen.
   await page.evaluate(() => { const { camera, places } = window.app; const sun = places.find((p) => p.id === 'sun')!; camera.pan(400 - sun.x, 60 - sun.y, innerHeight) })
@@ -91,7 +92,7 @@ test.describe('on a phone', () => {
       expect(x).toBeGreaterThanOrEqual(0)
       expect(x + width).toBeLessThanOrEqual(360)
       expect(y).toBeGreaterThan(48)
-      expect(y + height).toBeLessThan((await page.locator('#panel').boundingBox())!.y)
+      expect(y + height).toBeLessThan((await page.locator('#title').boundingBox())!.y)
       // The name of the probe keeps clear of it.
       const name = (await page.locator('.label.selected:visible').boundingBox())!
       expect(name.x > x + width || name.x + name.width < x || name.y + name.height / 2 - 11 > y + height || name.y + name.height / 2 + 11 < y, id).toBe(true)

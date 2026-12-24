@@ -6,7 +6,7 @@ import ephemerisFile from './data/ephemeris.bin?url'
 import ringsFile from './data/rings.bin?url'
 import starsFile from './data/stars.bin?url'
 import { Belts } from './belts.ts'
-import { BORDERS, borderOf, type BorderId } from './borders.ts'
+import { BORDERS, OORT, borderOf, type BorderId } from './borders.ts'
 import { basisOf, Camera, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toView, type Mode } from './camera.ts'
 import { loadCurves, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
 import { SOURCES, absence, borderFacts, borderNotes, facts, formatAu, formatDuration, formatKm, lightTime, monthOf, noteOf, orbitAbsence, orbitFacts, orbitNotes, roughly, shortDay, sig, type Fact } from './facts.ts'
@@ -19,12 +19,13 @@ import { Labels, SEEN, type Box, type LabelId, type Placement } from './labels.t
 import { Menu, type Settings } from './menu.ts'
 import { momentsOf, stagingOf, type Moment } from './moments.ts'
 import type { Guide } from './guides.ts'
-import { ORBITS, orbitOf, ringOf, spanOf, type OrbitId } from './orbits.ts'
+import { ORBITS, orbitOf, ringOf, spanOf, type Orbit, type OrbitId } from './orbits.ts'
 import { Outlines } from './outlines.ts'
 import { PACES } from './paces.ts'
 import { circle, pathOf, type Line } from './paths.ts'
 import { axesOf } from './rotation.ts'
 import { ROW, rowOf, systemKm, type Row } from './row.ts'
+import { Scale } from './scale.ts'
 import { PathLine, SolarScene, type Frame } from './scene.ts'
 import { Search } from './search.ts'
 import { readView, writeView, type View } from './share.ts'
@@ -139,13 +140,16 @@ async function start() {
   let target: BodyId | 'photon' = 'sun'
   let ride: Ride | null = null
   let flash: Flash | null = null
-  /** One panel at a time. Everything about it derives from this value. */
+  /** What is chosen or running. The title on the screen and everything else about it derive from this value. */
   type Card = { kind: 'body' | 'absent'; id: BodyId } | { kind: 'group'; id: GroupId } | { kind: 'orbit'; id: OrbitId } | { kind: 'border'; id: BorderId }
-  let panel: Card | { kind: 'sources' | 'light' | 'ride' | 'flash' | 'guide' } | null = null
+  type Subject = Card | { kind: 'ride' | 'flash' | 'guide' }
+  let panel: Subject | null = null
+  /** What lies open beside the view: all about what is chosen, or a list. */
+  let sheet: 'details' | 'sources' | 'light' | null = null
   /** A guided tour, where it is, and what its stop is about. It stays while other cards are open. */
   let guide: { of: Guide; step: number; body: BodyId | null; border: BorderId | null } | null = null
-  /** What stays open when everything else closes. */
-  const resting = (): typeof panel => (ride ? { kind: 'ride' } : flash ? { kind: 'flash' } : guide ? { kind: 'guide' } : null)
+  /** What goes on in the meantime, and comes back when everything else closes. */
+  const resting = (): Subject | null => (ride ? { kind: 'ride' } : flash ? { kind: 'flash' } : guide ? { kind: 'guide' } : null)
   const selected = () => (panel?.kind === 'body' ? panel.id : panel?.kind === 'guide' ? guide!.body : null)
   const group = () => (panel?.kind === 'group' ? panel.id : null)
   const orbit = () => (panel?.kind === 'orbit' ? panel.id : null)
@@ -193,9 +197,9 @@ async function start() {
   }
 
   function select(id: BodyId, focus = true) {
+    if (!system.exists(id, t)) return tellOf({ kind: 'absent', id }, focus)
     leaveRow(id)
     sound.play('go')
-    if (!system.exists(id, t)) return open({ kind: 'absent', id }, focus)
     const before = ride && ride.to !== id ? ride.before : null
     endRide()
     letGo()
@@ -208,8 +212,15 @@ async function start() {
     scene.maps.need(id, screenPx(radiusOf(id) * (innerHeight / height)))
   }
 
+  /** For what is not there on this date. The view stays, except that the row says nothing about anything else. */
+  function tellOf(card: Subject, focus = true) {
+    if (row) return around(OVERVIEW_KM, card)
+    sound.play('go')
+    open(card, focus)
+  }
+
   /** Looks at everything around the Sun or a planet up to a distance. */
-  function around(km: number, card: typeof panel = null, center: BodyId = 'sun') {
+  function around(km: number, card: Subject | null = null, center: BodyId = 'sun') {
     leaveRow(center === 'sun' ? null : center)
     const mode = ride?.before ?? camera.mode
     const riding = ride !== null
@@ -234,7 +245,7 @@ async function start() {
   }
 
   /** Goes to a view and a date, and lets time run from there. With reduced motion, it stands at a moment that says the most. */
-  function play(view: { center: BodyId; km: number }, card: typeof panel, time: { from: number; still: number; until: number; gear: number; pause: boolean }) {
+  function play(view: { center: BodyId; km: number }, card: Subject | null, time: { from: number; still: number; until: number; gear: number; pause: boolean }) {
     endFlash()
     // Before the clock changes: what we follow now may have no place at the new date.
     if (ride) overview()
@@ -248,7 +259,7 @@ async function start() {
   }
 
   /** Goes back or ahead to a moment of a flight, and lets it happen before the camera. */
-  function watch(id: BodyId, moment: Moment, card: typeof panel) {
+  function watch(id: BodyId, moment: Moment, card: Subject | null) {
     const { center, km, pace } = stagingOf(id, moment, system, viewKm)
     const best = gearFor(pace)
     const { start, end } = system.span(id)
@@ -323,8 +334,7 @@ async function start() {
     }
     if (card.kind !== 'orbit') return enter(card.id)
     if (ringOf(orbitOf(card.id)!, t)) return around(viewKm('earth'), card, 'earth')
-    sound.play('go')
-    open(card)
+    tellOf(card)
   }
 
   // ---- the planets side by side -----------------------------------------------------------
@@ -332,6 +342,8 @@ async function start() {
   let row: Row | null = null
   /** While the row forms, the others move in from further out and all turn from where they were seen before. `left` runs from 1 to 0. */
   let opening: { at: Vec3; yaw: number; pitch: number; left: number } = { at: [0, 0, 0], yaw: 0, pitch: 0, left: 0 }
+  /** How often a name found no room in the row. The most squeezed one picks its place first, until all have one. */
+  const squeezed = new Map<BodyId, number>()
   /** How somebody looked at space before, to go back to that. */
   let usual: Mode = 'top'
   const tall = () => area.height > area.width
@@ -340,10 +352,11 @@ async function start() {
     return innerHeight * Math.max(width / area.width, height / area.height)
   }
 
-  /** Says what is true about the row and what is not, for the height of the view in km. */
-  const caption = $('#caption')
-  function rowText(height: number, down: boolean) {
-    const screen = (height * (down ? innerHeight : innerWidth)) / innerHeight
+  /** Says what is true about the row and what is not. */
+  function rowText() {
+    // Before it stands, about as long as it will be then.
+    const height = row ? (fitted ?? camera.height) : 4e5
+    const screen = (height * (row?.down ?? tall() ? innerHeight : innerWidth)) / innerHeight
     const screens = (id: BodyId) => sig(system.distance(id, 'sun', t) / screen, 2)
     return `Sizes and tilts are true. Distances and light are not: Earth would be ${screens('earth')} screens from the Sun, and Neptune ${screens('neptune')}. Faint rings are left out.`
   }
@@ -360,10 +373,9 @@ async function start() {
       const [x, y] = toView(add(targetPosition(), camera.offset), system.position(from, t), camera.basis())
       const { yaw, pitch, height } = camera
       const seen = Math.max((Math.abs(x) * innerHeight) / innerWidth, Math.abs(y)) < height / 2
-      // The caption and the controls take room from the row, so they have to be measured first.
+      // The words and the controls take room from the row, so they have to be measured first.
       camera.mode = 'row'
-      caption.textContent = rowText(4e5, tall())
-      caption.hidden = false
+      sheet = null
       open(null, false)
       row = rowOf(tall(), system, t)
       // Ahead of the first frame in which they are large enough to need one.
@@ -391,15 +403,11 @@ async function start() {
     const at = planet && row.places.get(planet)
     target = at ? planet : 'sun'
     if (at) camera.offset = sub(camera.offset, at)
-    endRow()
+    row = null
     camera.setMode(usual)
     if (at) return
     camera.jump(1e9)
     if (!calm()) canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350)
-  }
-  function endRow() {
-    row = null
-    caption.hidden = true
   }
 
   /** From the row, a planet is the way to its moons. */
@@ -421,6 +429,7 @@ async function start() {
     const height = rowHeight(row)
     if (Math.abs(height / fitted - 1) < 0.003) return
     fitted = height
+    squeezed.clear()
     camera.flyTo(height)
   }
 
@@ -675,14 +684,22 @@ async function start() {
     sound.play('ride')
     flash = null
     ride = { to, t0, ...aim, speed: 1, back: true, before: ride?.before ?? (row ? usual : camera.mode) }
-    endRow()
+    row = null
     paused = false
     letGo()
     target = 'photon'
+    gauge.follow(wayOf(ride), `Way to ${called(to)}`)
     camera.jump(10)
     lookAlong()
     open({ kind: 'ride' })
     hint('Drag to look around. Too long? Use the arrows next to pause.')
+  }
+
+  /** Where a light comes past: the Sun, the orbits of the planets, and its goal. */
+  function wayOf({ to, direction, startKm, seconds, t0 }: Ride) {
+    const goal = { name: info(to).name, km: startKm + seconds * C_KM_S }
+    const orbits = BODIES.filter((b) => b.kind === 'Planet' && b.id !== to).map((b) => ({ name: `Orbit of ${b.name}`, km: system.orbitToward(b.id, direction, t0) }))
+    return [{ name: 'Sun', km: 0 }, ...orbits.filter((o) => o.km < goal.km * 0.98), goal]
   }
 
   function lookAlong() {
@@ -694,6 +711,7 @@ async function start() {
     if (!ride) return
     const before = targetPosition()
     ride = null
+    gauge.follow(null)
     target = 'sun'
     camera.retarget(before, [0, 0, 0])
     gear = 1
@@ -796,7 +814,7 @@ async function start() {
       ride.back = v.light.back
       paused = v.paused
       camera.look(v.yaw, v.pitch)
-      return renderPanel()
+      return render()
     }
     if (v.light) {
       const made = flashFrom(v.light.body, t - v.light.after / DAY, system)
@@ -812,8 +830,7 @@ async function start() {
     target = v.at
     open(v.card ? cardOf(v.card) : resting(), false)
     camera.restore(v.mode, v.yaw, v.pitch, v.mode === 'free' ? v.km : v.km * tallness(), v.offset)
-    center.x = area.width / 2
-    center.y = area.top + area.height / 2
+    Object.assign(center, middle())
   }
 
   async function share() {
@@ -832,42 +849,30 @@ async function start() {
     }
   }
 
-  // ---- the panel --------------------------------------------------------------------------
+  // ---- the title and the sheet ------------------------------------------------------------
+  const titleBox = $('#title')
   const panelBox = $('#panel')
-  /** Updates the numbers in the open panel. */
-  let refresh = () => {}
+  /** Both update their own numbers. */
+  let refreshTitle = () => {}
+  let refreshSheet = () => {}
 
-  /** On phones a panel can shrink to its title, and a ride starts that way: the view is the point of it. */
-  const folded = { body: false, group: false, orbit: false, border: false, guide: false, ride: true, flash: true }
-  const foldButton = button('', () => {
-    const kind = panel?.kind as keyof typeof folded
-    folded[kind] = !folded[kind]
-    showFold(kind)
-    measure()
-  }, 'fold')
-  foldButton.innerHTML = icon('fold')
-  function showFold(kind: keyof typeof folded) {
-    panelBox.classList.toggle('folded', folded[kind])
-    foldButton.ariaExpanded = String(!folded[kind])
-    foldButton.ariaLabel = folded[kind] ? 'Show more' : 'Show less'
-    if (folded[kind]) panelBox.scrollTop = 0
-  }
-
-  /** What had the focus before the panel took it. */
+  /** What had the focus before the title or the sheet took it. */
   let opener: Element | null = null
-  /** `focus` is off when the panel opens by itself: then it must not take the keyboard away from anything. */
-  function open(next: typeof panel, focus = true) {
-    const inside = panelBox.contains(document.activeElement)
+  /** `focus` is off when something opens by itself: then it must not take the keyboard away from anything. */
+  function open(next: Subject | null, focus = true) {
+    const inside = titleBox.contains(document.activeElement) || panelBox.contains(document.activeElement)
     // From stop to stop of a tour, the focus stays on the button.
     const stays = inside && next?.kind === 'guide' && panel?.kind === 'guide'
     if (!inside) opener = document.activeElement
     panel = next
+    // Open details go along to whatever comes next. Lists close when somebody chooses something, but not by themselves.
+    if (sheet === 'details' ? !next || !('id' in next) : focus) sheet = null
     if (voyage && (panel?.kind !== 'body' || panel.id !== voyage.flight.to)) voyage = null
     hint('')
-    renderPanel()
+    render()
     if (next) {
       panelBox.scrollTop = 0
-      if (focus && !stays) panelBox.focus({ preventScroll: true })
+      if (focus && !stays) (sheet ? panelBox : titleBox).focus({ preventScroll: true })
     } else if (inside && opener instanceof HTMLButtonElement) opener.focus()
     measure()
   }
@@ -878,33 +883,234 @@ async function start() {
     else if (panel?.kind === 'guide') {
       guide = null
       open(null)
-    } else if (guide && !ride && !flash && panel?.kind !== 'sources' && panel?.kind !== 'light') visit(guide.step)
+    } else if (guide && !ride && !flash) visit(guide.step)
     else open(resting())
   }
 
-  function renderPanel() {
-    refresh = () => {}
-    const controls = () => [...panelBox.querySelectorAll<HTMLElement>('button, summary')]
-    const enabled = (el?: HTMLElement) => (el?.matches(':disabled') ? undefined : el)
-    const hadFocus = panelBox.contains(document.activeElement)
+  function showSheet(next: typeof sheet) {
+    const inside = panelBox.contains(document.activeElement)
+    if (next && !inside) opener = document.activeElement
+    sheet = next
+    hint('')
+    render()
+    panelBox.scrollTop = 0
+    if (next) panelBox.focus({ preventScroll: true })
+    else if (inside) {
+      // The button in the title was made anew.
+      const back = opener instanceof HTMLButtonElement && opener.isConnected ? opener : titleBox.querySelector<HTMLElement>('.details')
+      back?.focus()
+      if (document.activeElement !== back) titleBox.focus({ preventScroll: true })
+    }
+    measure()
+  }
+
+  /** One step back. False if there is nothing to leave. */
+  function goBack() {
+    if (sheet) showSheet(null)
+    else if (panel && (panel.kind !== 'body' || resting())) closePanel()
+    else if (row) overview()
+    else return false
+    return true
+  }
+
+  function render() {
+    renderTitle()
+    renderSheet()
+  }
+
+  /** New content for one of them. The keyboard stays where it was. */
+  function fill(box: HTMLElement, content: (Node | string)[]) {
+    const controls = () => [...box.querySelectorAll<HTMLElement>('button, summary')]
+    const focused = box.contains(document.activeElement)
     const place = controls().indexOf(document.activeElement as HTMLElement)
-    panelBox.hidden = !panel
-    if (!panel) return panelBox.replaceChildren()
-    // The list for the light opens above its button, everything else at the side. There it would push the caption of the row away.
-    panelBox.classList.toggle('side', panel.kind !== 'light' || row !== null)
-    const content = panel.kind === 'body' ? bodyPanel(panel.id) : panel.kind === 'absent' ? absentPanel(panel.id) : panel.kind === 'group' ? groupPanel(panel.id) : panel.kind === 'orbit' ? orbitPanel(panel.id) : panel.kind === 'border' ? borderPanel(panel.id) : { sources: sourcesPanel, light: lightPanel, ride: ridePanel, flash: flashPanel, guide: guidePanel }[panel.kind]()
-    const title = content[0] as HTMLElement
-    panelBox.ariaLabel = title.textContent
-    const close = button('', closePanel, 'close')
+    box.replaceChildren(...content)
+    if (!focused) return
+    const next = controls()[place]
+    ;(next && !next.matches(':disabled') ? next : box).focus({ preventScroll: true })
+  }
+
+  /** A large name. The stylesheet makes it fit by the length of its lines: one for a short name, two for a longer one. */
+  function heading(text: string, className = '', color = '') {
+    const el = node('h1', className, text)
+    const long = text.length > 14
+    el.classList.toggle('long', long)
+    el.style.setProperty('--chars', String(!long ? text.length : Math.max(Math.ceil(text.length / 2), ...text.split(/[ -]/).map((word) => word.length))))
+    if (color) el.style.setProperty('--c', color)
+    return el
+  }
+
+  type Topic = Subject | { kind: 'row' | 'system' }
+  /** What the title is about: what is chosen or running, or else what the camera is with. */
+  function topic(): Topic {
+    if (camera.mode === 'row') return { kind: 'row' }
+    const near = inFocus()
+    return panel ?? (near ? { kind: 'body', id: near } : { kind: 'system' })
+  }
+  const nameOf = (about: Topic) => about.kind + ('id' in about ? about.id : '')
+
+  function renderTitle() {
+    const about = topic()
+    const { content, update } = titleFor(about)
+    document.body.classList.toggle('row', about.kind === 'row')
+    // In the row, its sentence stays in any case: nothing else says that the distances are not true.
+    titleBox.hidden = sheet !== null && about.kind !== 'row'
+    titleBox.classList.toggle('read', about.kind === 'guide')
+    fill(titleBox, content)
+    titleBox.ariaLabel = titleBox.querySelector('h1')!.textContent
+    refreshTitle = () => (nameOf(topic()) === nameOf(about) ? update() : renderTitle())
+    update()
+  }
+
+  /** Writes a sentence. Every second part is a value, which stands out. */
+  function tell(el: HTMLElement, ...parts: string[]) {
+    if (el.textContent !== parts.join('')) el.replaceChildren(...parts.map((part, i) => (i % 2 ? node('b', '', part) : part)))
+  }
+
+  function titleFor(about: Topic): { content: HTMLElement[]; update(): void } {
+    const far = node('p', 'far')
+    const text = (label: string, act: () => void, name = label) => {
+      const el = button(label, act, 'text')
+      el.ariaLabel = name
+      return el
+    }
+    const waits = resting()
+    const act = (...all: HTMLElement[]) => node('div', 'act', ...all)
+    const actions = (...first: HTMLElement[]) => {
+      const more = text('Details', () => {
+        if (!panel) open(about as Card, false)
+        showSheet('details')
+      })
+      more.classList.add('details')
+      const back = waits && panel && waits.kind !== panel.kind ? [text(`Back to the ${{ ride: 'ride', flash: 'flash', guide: 'tour' }[waits.kind as 'ride']}`, closePanel)] : []
+      return [...first, more, ...back]
+    }
+    const plain = (name: string, says: string, color = '') => ({ content: [heading(name, 'huge', color), far, act(...actions())], update: () => tell(far, says) })
+
+    switch (about.kind) {
+      case 'system': return {
+        content: [heading('Solar System', 'huge'), far, act(button('Take a tour', () => menu.show('Tours'), 'go'))],
+        update() {
+          if (camera.perspective) {
+            const { id, km } = nearestSurface(eyeInSpace())
+            return tell(far, `All at true size. ${called(id).replace(/^t/, 'T')} is `, formatKm(km), ` away. Light needs ${lightTime(km)}.`)
+          }
+          const kmPerPx = camera.height / innerHeight
+          tell(far, 'All at true size. One pixel is ', formatKm(kmPerPx), radiusOf('sun') / kmPerPx > SEEN ? '.' : ', so even the Sun is only a marker.')
+        },
+      }
+      case 'row': return { content: [heading('Side by side', 'huge'), far], update: () => tell(far, rowText()) }
+      case 'body': {
+        const { id } = about
+        const earth = id === 'earth'
+        const go = id === 'sun' ? [] : [button('Ride the light', () => startRide(id), 'go')]
+        return {
+          content: [heading(info(id).name, 'huge', ACCENTS[id]), far, act(...actions(...go))],
+          update() {
+            const km = system.distance(earth ? 'moon' : id, 'earth', t)
+            tell(far, earth ? 'The Moon is ' : '', formatKm(km), `${earth ? ' away' : ' from Earth'}. Light needs ${lightTime(km)}.`)
+          },
+        }
+      }
+      case 'absent': {
+        const { id } = about
+        const why = absence(id, t, system).text
+        return {
+          content: [heading(info(id).name, 'huge', ACCENTS[id]), far, act(...actions(backButton(system.span(id), id)))],
+          // Before the launch, the way leads to another date than after the end.
+          update: () => (absence(id, t, system).text === why ? tell(far, why) : renderTitle()),
+        }
+      }
+      case 'orbit': {
+        const o = orbitOf(about.id)!
+        const there = ringOf(o, t) !== null
+        const why = there ? '' : orbitAbsence(o, t).text
+        return {
+          content: [heading(o.name, 'huge', ACCENTS[o.id]), far, act(...actions(...(there ? [] : [backToOrbit(o)])))],
+          update() {
+            if ((ringOf(o, t) ? '' : orbitAbsence(o, t).text) !== why) return renderTitle()
+            if (!there) return tell(far, why)
+            const [height, , takes] = orbitFacts(o, t)
+            tell(far, '', height.value, ' above the ground. One orbit takes ', takes.value, '.')
+          },
+        }
+      }
+      case 'group': return plain(groupOf(about.id)!.name, `${groupOf(about.id)!.where}.`)
+      case 'border': return plain(borderOf(about.id)!.name, `${borderOf(about.id)!.where}.`)
+      case 'guide': {
+        const { of, step } = guide!
+        const stop = of.stops[step]
+        const last = step === of.stops.length - 1
+        const words = node('span')
+        far.append(words, new References(guide!.body).cite(stop.source))
+        far.id = 'words'
+        const next = button(last ? 'Finish' : 'Next', () => (last ? endGuide() : visit(step + 1)), 'go')
+        // Read out along with the button that keeps the focus.
+        next.setAttribute('aria-describedby', far.id)
+        const back = text('Back', () => visit(step - 1))
+        back.disabled = step === 0
+        return {
+          content: [heading(stop.title, 'huge'), far, act(next, back, text('End', closePanel, 'End the tour'), node('p', '', `Stop ${step + 1} of ${of.stops.length}`))],
+          update: () => set(words, stop.text(system, t)),
+        }
+      }
+      case 'ride': {
+        const r = ride!
+        const elapsed = node('p', 'huge')
+        elapsed.style.setProperty('--chars', String(formatDuration(r.seconds).length))
+        const looks = ([['Look back', true], ['Look ahead', false]] as const).map(([label, back]) => ({ back, el: text(label, () => { r.back = back; lookAlong(); refreshTitle() }) }))
+        return {
+          content: [heading(`Sunlight to ${called(r.to)}`, 'to'), elapsed, far, act(...looks.map((l) => l.el), ...actions(), text('End', closePanel, 'End the ride'))],
+          update() {
+            for (const { back, el } of looks) el.ariaPressed = String(r.back === back)
+            const s = (t - r.t0) * DAY
+            set(elapsed, s < 1 ? '0 s' : formatDuration(Math.floor(s)))
+            tell(far, 'Arrives in ', formatDuration(Math.max(0, Math.ceil(r.seconds - s))), '.')
+          },
+        }
+      }
+      case 'flash': {
+        const f = flash!
+        const elapsed = node('p', 'huge')
+        elapsed.style.setProperty('--chars', '10')
+        return {
+          content: [heading(`Flash from ${called(f.from)}`, 'to'), elapsed, far, act(...actions(), text('End', closePanel, 'End the flash'))],
+          update() {
+            const s = (t - f.t0) * DAY
+            const next = f.arrivals[met]
+            set(elapsed, s < 1 ? '0 s' : formatDuration(Math.floor(s)))
+            if (next) tell(far, 'Next: ', info(next.id).name, ' in ', formatDuration(Math.max(0, Math.ceil(next.seconds - s))), '.')
+          },
+        }
+      }
+    }
+  }
+
+  function renderSheet() {
+    refreshSheet = () => {}
+    panelBox.hidden = !sheet
+    document.body.classList.toggle('open', sheet !== null)
+    if (!sheet) return panelBox.replaceChildren()
+    const content = sheet === 'details' ? detailsOf(panel!) : { sources: sourcesPanel, light: lightPanel }[sheet]()
+    panelBox.ariaLabel = content[0].textContent
+    const close = button('', () => showSheet(null), 'close')
     close.innerHTML = icon('close')
-    close.ariaLabel = { ride: 'Leave the ride', flash: 'End the flash', guide: 'End the tour', body: 'Close', absent: 'Close', group: 'Close', orbit: 'Close', border: 'Close', sources: 'Close', light: 'Close' }[panel.kind]
-    panelBox.classList.remove('folded')
-    if (panel.kind in folded) {
-      showFold(panel.kind as keyof typeof folded)
-      panelBox.replaceChildren(...content, foldButton, close)
-    } else panelBox.replaceChildren(...content, close)
-    if (hadFocus) (enabled(controls()[place]) ?? panelBox).focus({ preventScroll: true })
-    refresh()
+    close.ariaLabel = 'Close'
+    fill(panelBox, [close, ...content])
+    refreshSheet()
+  }
+
+  function detailsOf(about: Subject) {
+    switch (about.kind) {
+      case 'body': return bodyPanel(about.id)
+      case 'absent': return absentPanel(about.id)
+      case 'group': return groupPanel(about.id)
+      case 'orbit': return orbitPanel(about.id)
+      case 'border': return borderPanel(about.id)
+      case 'ride': return ridePanel()
+      case 'flash': return flashPanel()
+      // A tour says everything in its title.
+      case 'guide': return []
+    }
   }
 
   const goButton = (id: BodyId, text: string, className = 'go') => {
@@ -920,18 +1126,15 @@ async function start() {
 
   const titleOf = ({ wikipedia }: { wikipedia: string }) => decodeURIComponent(wikipedia.split('/wiki/')[1]).replace(/_\(.*/, '').replace(/_/g, ' ')
 
-  const headOf = ({ id, name, kind }: { id: BodyId | OrbitId; name: string; kind: string }) => {
-    const title = node('h1', '', name)
-    title.style.setProperty('--c', ACCENTS[id])
-    return [title, node('p', 'kind', kind)]
-  }
+  const headOf = ({ id, name, kind }: { id: BodyId | OrbitId; name: string; kind: string }) => [heading(name, '', ACCENTS[id]), node('p', 'kind', kind)]
   const rowsOf = (list: Fact[], refs: References) => list.map((f) => {
     const value = node('span', '', f.value)
-    return { label: f.label, value, el: node('div', '', node('dt', '', f.label), node('dd', '', value, refs.cite(f.source))) }
+    return { label: f.label, main: f.main, value, el: node('div', '', node('dt', '', f.label), node('dd', '', value, refs.cite(f.source))) }
   })
 
-  /** Parts of a card that are folded away until asked for, and then open on all cards. */
-  const unfolded = { moments: false, travel: false }
+  /** Parts of the details that can be folded away. Once open, they are open for everything. On a phone there is no room for them at first. */
+  const roomy = innerWidth > 940
+  const unfolded = { moments: false, travel: false, values: roomy, notes: roomy }
   function foldOf(kind: keyof typeof unfolded, title: (Node | string)[], ...content: (Node | string)[]) {
     const fold = node('details', '', node('summary', '', ...title), node('div', '', ...content))
     fold.open = unfolded[kind]
@@ -1018,30 +1221,29 @@ async function start() {
   function bodyPanel(id: BodyId) {
     const b = info(id)
     const refs = new References(id)
-    const moments = momentList(id, refs)
-    const travel = id === 'earth' ? null : travelFold(id, refs)
     const list = (all = settings.details) => facts(id, t, system, all)
     const more = list(true).length > list(false).length
     const rows = rowsOf(list(), refs)
-    const go = id === 'sun' ? null : goButton(id, 'Ride the light here')
-    refresh = () => {
+    const moments = momentList(id, refs)
+    const travel = id === 'earth' ? null : travelFold(id, refs)
+    refreshSheet = () => {
       const now = list()
       // A probe that arrives at a planet gets other rows.
-      if (now.length !== rows.length || now.some((f, i) => f.label !== rows[i].label)) return renderPanel()
+      if (now.length !== rows.length || now.some((f, i) => f.label !== rows[i].label)) return renderSheet()
       now.forEach((f, i) => set(rows[i].value, f.value))
-      go?.update()
       travel?.update()
     }
     const night = settings.night && b.look !== 'star' && !isPoint(id)
     const note = node('p', 'note', ...noteOf(id, system).flatMap((n) => [n.text, refs.cite(n.source), ' ']), night ? `The night side${b.rings ? ', all shadows and the unlit side of the rings are' : ' is'} brightened to show the whole ${b.rings ? 'planet' : 'globe'}.` : '')
-    const sendButton = button('Send out a flash of light', () => startFlash(id), 'plain')
-    sendButton.insertAdjacentHTML('afterbegin', icon('flash'))
+    const part = (main: boolean) => rows.filter((r) => (r.main ?? false) === main).map((r) => r.el)
+    const toggle = button(settings.details ? 'Fewer values' : 'More values', () => menu.set('details', !settings.details), 'quiet')
     return [
-      ...headOf(b),
-      ...(go ? [go.el] : []), sendButton, ...moments, ...(travel ? [travel.el] : []),
-      node('dl', '', ...rows.map((r) => r.el)),
-      ...(more ? [button(settings.details ? 'Fewer values' : 'More values', () => menu.set('details', !settings.details), 'quiet')] : []),
-      note, refs.list(link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
+      ...headOf(b), node('dl', 'key', ...part(true)),
+      node('div', 'act', ...(id === 'sun' ? [] : [button('Ride the light', () => startRide(id), 'go')]), button('Send a flash', () => startFlash(id), 'plain')),
+      ...moments, ...(travel ? [travel.el] : []),
+      foldOf('values', [isProbe(id) ? 'Distances and launch' : 'Orbit and rotation'], node('dl', '', ...part(false)), ...(more ? [toggle] : [])),
+      foldOf('notes', ['What you see here'], note),
+      refs.list(link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
     ]
   }
 
@@ -1055,14 +1257,13 @@ async function start() {
     }, 'go')
   }
 
+  const backToOrbit = (o: Orbit) => backButton({ start: spanOf(o).start, end: o.last }, o.id, 1)
+
   function absentPanel(id: BodyId) {
     const b = info(id)
     const refs = new References(id)
     const why = absence(id, t, system)
-    refresh = () => {
-      if (system.exists(id, t)) open({ kind: 'body', id }, false)
-      else if (absence(id, t, system).text !== why.text) renderPanel()
-    }
+    refreshSheet = () => { if (absence(id, t, system).text !== why.text) renderSheet() }
     return [
       ...headOf(b), backButton(system.span(id), id), node('p', 'note', why.text, refs.cite(why.source)),
       refs.list(link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
@@ -1076,14 +1277,14 @@ async function start() {
     const state = stateNow()
     const there = state === 'known' || state === 'later'
     const rows = there ? rowsOf(orbitFacts(o, t), refs) : []
-    refresh = () => {
-      if (stateNow() !== state) return renderPanel()
+    refreshSheet = () => {
+      if (stateNow() !== state) return renderSheet()
       if (there) orbitFacts(o, t).forEach((f, i) => set(rows[i].value, f.value))
     }
     const notes = there ? orbitNotes(o, t) : [orbitAbsence(o, t)]
     return [
       ...headOf(o),
-      ...(there ? [node('dl', '', ...rows.map((r) => r.el))] : [backButton({ start: spanOf(o).start, end: o.last }, id, 1)]),
+      ...(there ? [node('dl', '', ...rows.map((r) => r.el))] : [backToOrbit(o)]),
       node('p', 'note', ...notes.flatMap((n) => [n.text, refs.cite(n.source), ' '])),
       refs.list(link(o.wikipedia, `${titleOf(o)} on Wikipedia`)),
     ]
@@ -1093,7 +1294,7 @@ async function start() {
     const b = borderOf(id)!
     const refs = new References()
     return [
-      node('h1', '', b.name), node('p', 'kind', b.where),
+      heading(b.name), node('p', 'kind', b.where),
       node('dl', '', ...rowsOf(borderFacts(b, system), refs).map((r) => r.el)),
       node('p', 'note', ...borderNotes(b).flatMap((n) => [n.text, refs.cite(n.source), ' '])),
       refs.list(link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
@@ -1109,7 +1310,7 @@ async function start() {
     const unit = far.replace(/^\S+/, '')
     const asked = new Date(g.asOf).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' })
     return [
-      node('h1', '', g.name), node('p', 'kind', g.where),
+      heading(g.name), node('p', 'kind', g.where),
       node('dl', '',
         row('Shown here', count.format(g.shown), 'sbdbQuery'), row(`Known in ${asked}`, count.format(g.known), 'sbdbQuery'),
         row('From the Sun', `${near.endsWith(unit) ? near.slice(0, -unit.length) : near} to ${far}`, 'sbdbQuery'), row('One orbit', `${count.format(g.years[0])} to ${count.format(g.years[1])} years`, 'sbdbQuery'),
@@ -1126,7 +1327,7 @@ async function start() {
     const list = node('ol', 'refs')
     for (const s of Object.values(SOURCES)) list.append(node('li', '', link(s.url, s.label)))
     return [
-      node('h1', '', 'Sources'), node('p', 'kind', 'Every number and image here comes from one of these.'), list,
+      heading('Sources'), node('p', 'kind', 'Every number and image here comes from one of these.'), list,
       node('p', 'note', 'Star data adapted from the HYG catalog by astronexus and shared under ', link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0'),
         '. Everyone whose data is used here, with licenses and what was changed: ', link(`${import.meta.env.BASE_URL}credits.txt`, 'credits'),
         '. Drawn with ', link(`${import.meta.env.BASE_URL}licenses.txt`, 'three.js'), ', set in ', link(`${import.meta.env.BASE_URL}oxanium-license.txt`, 'Oxanium by Severin Meyer'),
@@ -1137,9 +1338,9 @@ async function start() {
   function lightPanel() {
     const refs = new References()
     const goals = BODIES.filter((b) => (b.kind === 'Planet' || b.leaving) && system.exists(b.id, t)).map((b) => goButton(b.id, b.name, 'pick'))
-    refresh = () => goals.forEach((g) => g.update())
+    refreshSheet = () => goals.forEach((g) => g.update())
     return [
-      node('h1', 'light', 'Ride the light'),
+      heading('Ride the light', 'light'),
       node('p', 'kind', 'Leave the Sun’s surface at 299,792.458 km every second.', refs.cite(['light']), ' Where to?'),
       ...goals.map((g) => g.el),
     ]
@@ -1153,10 +1354,7 @@ async function start() {
     const bar = node('progress')
     bar.max = 1
     bar.ariaLabel = 'Share of the way'
-    const looks = ([['Look back', true], ['Look ahead', false]] as const).map(([text, back]) =>
-      ({ back, el: button(text, () => { r.back = back; lookAlong(); refresh() }) }))
-    refresh = () => {
-      for (const { back, el } of looks) el.ariaPressed = String(r.back === back)
+    refreshSheet = () => {
       const s = (t - r.t0) * DAY
       const km = r.startKm + s * C_KM_S
       set(elapsed, s < 1 ? '0 s' : formatDuration(Math.floor(s)))
@@ -1165,28 +1363,10 @@ async function start() {
       bar.value = s / r.seconds
     }
     return [
-      node('h1', 'light', `Sunlight to ${called(r.to)}`), node('p', 'kind', 'Time since leaving the Sun'), node('p', 'elapsed', elapsed, ' ', whole), bar,
+      heading(`Sunlight to ${called(r.to)}`, 'light'), node('p', 'kind', 'Time since leaving the Sun'), node('p', 'elapsed', elapsed, ' ', whole), bar,
       node('dl', '', node('div', '', node('dt', '', 'From the Sun'), distance), node('div', '', node('dt', '', `Reaches ${called(r.to)} in`), left)),
-      node('div', 'choices', ...looks.map((l) => l.el)),
       node('p', 'note', 'A camera moving with the light, without the distortions relativity would add.'),
     ]
-  }
-
-  function guidePanel() {
-    const { of, step } = guide!
-    const stop = of.stops[step]
-    const last = step === of.stops.length - 1
-    const refs = new References(guide!.body)
-    const words = node('span')
-    const text = node('p', 'words', words, refs.cite(stop.source))
-    text.id = 'words'
-    const back = button('Back', () => visit(step - 1))
-    back.disabled = step === 0
-    const next = button(last ? 'Finish' : 'Next', () => (last ? endGuide() : visit(step + 1)), 'go')
-    // Read out along with the button that keeps the focus.
-    next.setAttribute('aria-describedby', text.id)
-    refresh = () => set(words, stop.text(system, t))
-    return [node('h1', '', stop.title), node('p', 'kind', `Stop ${step + 1} of ${of.stops.length}`), text, node('div', 'steps', back, next), refs.list()]
   }
 
   function flashPanel() {
@@ -1194,7 +1374,7 @@ async function start() {
     const refs = new References()
     const elapsed = node('span')
     const [distance, last, next] = [node('dd'), node('dd'), node('dd')]
-    refresh = () => {
+    refreshSheet = () => {
       const s = (t - f.t0) * DAY
       const km = radiusAt(f, t)
       const [before, after] = [f.arrivals[met - 1], f.arrivals[met]]
@@ -1205,7 +1385,7 @@ async function start() {
     }
     const row = (label: string, value: HTMLElement, cite?: HTMLElement) => node('div', '', node('dt', '', label, ...(cite ? [cite] : [])), value)
     return [
-      node('h1', 'light', `Flash from ${called(f.from)}`), node('p', 'kind', 'Time since the light left'), node('p', 'elapsed', elapsed),
+      heading(`Flash from ${called(f.from)}`, 'light'), node('p', 'kind', 'Time since the light left'), node('p', 'elapsed', elapsed),
       node('dl', '', row('Radius', distance, refs.cite(['light'])), row('Last met', last), row('Next', next, refs.cite(['horizons']))),
       node('p', 'note', 'Light spreads as a sphere, and nobody could see it from the side. The circle marks where it is in the plane of Earth’s orbit, or in one parallel to it. Objects above or below that plane are met after the circle has passed them, far out by minutes or even hours. What stands in the way of the light is ignored.'),
     ]
@@ -1228,7 +1408,7 @@ async function start() {
   // ---- controls ---------------------------------------------------------------------------
   const HINTS: Record<Exclude<Mode, 'row'>, [string, string]> = {
     top: ['Top view. Drag to move, scroll to zoom.', 'Top view. Drag to move, pinch to zoom.'],
-    iso: ['Isometric view. Drag to move, scroll to zoom, Q and E to turn.', 'Isometric view. Drag to move, pinch to zoom.'],
+    iso: ['Tilted view. Drag to move, scroll to zoom, Q and E to turn.', 'Tilted view. Drag to move, pinch to zoom.'],
     free: ['Free view. Drag to turn around what you hold, scroll to zoom, right button to slide, W A S D to fly.',
       'Free view. Drag to turn around what you hold, pinch to zoom, two fingers to slide.'],
   }
@@ -1249,8 +1429,8 @@ async function start() {
     if (landing) camera.flyTo(Math.max(minHeight(target) * 4, Math.min(MAX_HEIGHT, away * 0.83)))
     hint(HINTS[mode][coarse.matches ? 1 : 0])
   }
-  const WELCOME = 'Everything here is at true size, so all you see are markers. Pick a name to go there, or a tour from the menu.'
   const coarse = matchMedia('(pointer: coarse)')
+  const WELCOME = `Pick a name to go there. Drag to move, ${coarse.matches ? 'pinch' : 'scroll'} to zoom.`
   const hintBox = $('#hint')
   let hintTimer = 0
   function hint(text: string) {
@@ -1275,9 +1455,9 @@ async function start() {
       scene.brightNights = s.night
       sound.on = s.sound
       redraw = true
-      if (panel?.kind === 'body') renderPanel()
+      if (panel?.kind === 'body') render()
     },
-    sources: () => open({ kind: 'sources' }),
+    sources: () => showSheet('sources'),
     flight: startTour,
     guide: startGuide,
     opened() {
@@ -1289,12 +1469,13 @@ async function start() {
   })
   $('#menu-button').addEventListener('click', () => menu.show())
 
-  const search = new Search($('#search'), [...BODIES, ...GROUPS, ...ORBITS, ...BORDERS], {
-    choose,
-    focus: () => { if (panel?.kind === 'light') open(resting()) },
-  })
-  /** What the camera is with. The Sun counts only when chosen, because every overview centers on it. */
-  const inFocus = () => selected() ?? (target === 'photon' ? ride!.to : target === 'sun' ? null : target)
+  const search = new Search($('#search'), [...BODIES, ...GROUPS, ...ORBITS, ...BORDERS], choose)
+  /** What the camera is with. Every overview centers on the Sun, so that counts only when chosen, or from close up. */
+  function inFocus() {
+    if (selected() || target !== 'sun') return selected() ?? (target === 'photon' ? ride!.to : target as BodyId)
+    const [km, away] = camera.perspective ? [length(camera.eye), 0] : [camera.height, length(camera.offset)]
+    return camera.mode !== 'row' && km < 40 * radiusOf('sun') && away < km ? 'sun' : null
+  }
 
   const iconButtons = [...document.querySelectorAll<HTMLButtonElement>('button[data-icon]')]
   for (const b of iconButtons) b.innerHTML = icon(b.dataset.icon as IconName)
@@ -1302,13 +1483,17 @@ async function start() {
   for (const b of modeButtons) b.addEventListener('click', () => setMode(b.dataset.mode as Mode))
   const toggleLight = () => {
     if (ride) return overview()
-    open(panel?.kind === 'light' ? resting() : { kind: 'light' })
+    showSheet(sheet === 'light' ? null : 'light')
   }
-  const toggleSources = () => open(panel?.kind === 'sources' ? resting() : { kind: 'sources' })
   const togglePause = () => {
     paused = !paused
     sound.play(paused ? 'pause' : 'play')
   }
+  /** Phones have one button for all three ways to look at space. */
+  const VIEWS = { top: 'Top', iso: 'Tilted', free: 'Free' }
+  const nextView = $('#next-view')
+  const viewAfter = () => (row ? usual : ({ top: 'iso', iso: 'free', free: 'top' } as const)[camera.mode as keyof typeof VIEWS]) as keyof typeof VIEWS
+  nextView.addEventListener('click', () => setMode(viewAfter()))
   $('#turn').addEventListener('click', () => camera.turn(1))
   $('#slower').addEventListener('click', () => shift(-1))
   $('#faster').addEventListener('click', () => shift(1))
@@ -1316,7 +1501,6 @@ async function start() {
   $('#now').addEventListener('click', goNow)
   $('#home').addEventListener('click', overview)
   $('#light').addEventListener('click', toggleLight)
-  $('#sources').addEventListener('click', toggleSources)
   $('#share').addEventListener('click', share)
 
   // The name and key of an icon, on hover and on keyboard focus.
@@ -1366,13 +1550,10 @@ async function start() {
       q: () => camera.mode === 'iso' && camera.turn(-1), e: () => camera.mode === 'iso' && camera.turn(1),
       ',': () => shift(-1), '.': () => shift(1), n: goNow, h: overview, l: toggleLight, c: share, f: () => startFlash(inFocus() ?? 'sun'),
       escape: () => {
-        if (panel) closePanel()
-        else if (row) overview()
-        else {
-          // Otherwise the browser takes the same key press as a wish to close the menu again.
-          e.preventDefault()
-          menu.show()
-        }
+        if (goBack()) return
+        // Otherwise the browser takes the same key press as a wish to close the menu again.
+        e.preventDefault()
+        menu.show()
       },
     }
     if (key === '/') {
@@ -1397,49 +1578,97 @@ async function start() {
   })
 
   let places: Placement[] = []
-  /** Screen position of the focus. It moves aside when a panel is open. */
+  /** Screen position of the focus. It moves aside when something opens. */
   const center = { x: innerWidth / 2, y: innerHeight / 2 }
-  /** The part of the screen that no panel covers. */
+  /** The part of the screen that no words and no controls cover for long. */
   function freeArea() {
-    const all = { top: 0, width: innerWidth, height: innerHeight }
-    const roomy = innerWidth > 860 // as in the stylesheet
-    if (camera.mode === 'row') {
-      // Between the controls, because every planet has to be seen.
-      const edge = (selector: string) => $(selector).getBoundingClientRect()
-      const top = roomy ? 0 : edge(innerHeight > innerWidth || panel ? '#scale' : '#search').bottom
-      const right = panel && getComputedStyle(panelBox).position === 'fixed' ? edge('#panel').left : innerWidth
-      return { top, width: right, height: Math.max(40, Math.min(edge('#time').top, edge('#caption').top) - top) }
-    }
-    if (!panel) return all
-    const box = panelBox.getBoundingClientRect()
-    // The stylesheet decides where a panel goes: to the side, or between the view and the controls.
-    if (getComputedStyle(panelBox).position === 'fixed') return { ...all, width: box.left }
-    return roomy ? all : { top: 104, width: innerWidth, height: Math.max(80, box.top - 104) }
+    const part = (left: number, top: number, right: number, bottom: number) => ({ left, top, width: right - left, height: Math.max(80, bottom - top) })
+    if (tour !== null) return part(0, 0, innerWidth, innerHeight)
+    const box = (el: HTMLElement) => el.getBoundingClientRect()
+    // The stylesheet decides where the title and the sheet go.
+    const layout = getComputedStyle(document.documentElement).getPropertyValue('--layout')
+    const deck = box($('#deck')).top
+    // In the row every planet has to be seen, so nothing may cover it, and neither the scale at the edge.
+    const inRow = camera.mode === 'row'
+    // On a tall screen, the flag of the scale would lie over a globe in focus, or on the names around the Sun.
+    const beside = inRow ? 24 : target === 'sun' && selected() !== 'sun' ? 60 : 80
+    if (layout === 'tall') return part(0, box($('#search')).bottom, innerWidth - beside, box(sheet && !inRow ? panelBox : titleBox).top - (inRow ? 12 : 0))
+    const side = sheet ? box(panelBox).right : 0
+    if (inRow) return part(side, layout === 'flat' ? box($('#search')).bottom : 0, innerWidth - 24, box(titleBox).top)
+    if (layout === 'flat') return part(side || box(titleBox).right, 0, innerWidth, deck)
+    // The title stands on the left, so the middle of the rest is a bit further right.
+    return part(side || innerWidth * 0.1, 0, innerWidth, deck)
   }
   /** How many km high the window is for each km on the shorter side of the free part. */
   const tallness = () => {
     const { width, height } = freeArea()
     return innerHeight / Math.min(width, height)
   }
-  /** What labels keep clear of: the screen edge, the panel and all controls. */
+  // ---- the scale at the edge --------------------------------------------------------------
+  /** Everything here is a diameter: what fits into the height of the screen. The first ones get their place first. */
+  const SIZES = [
+    ...(['earth', 'sun', 'jupiter', 'moon'] as const).map((id) => ({ name: info(id).name, km: 2 * radiusOf(id) })),
+    ...(['earth', 'neptune', 'jupiter', 'moon'] as const).map((id) => ({ name: `Orbit of ${called(id)}`, km: 2 * orbitKm(id) })),
+    { name: 'Oort cloud (theory)', km: 2 * OORT[3] * AU_KM },
+  ]
+  /** In perspective, sizes only hold at one distance. */
+  const measured = () => selected() ?? (target as BodyId)
+  const awayFrom = (id: BodyId) => length(sub(eyeInSpace(), system.position(id, t)))
+  const gauge = new Scale($('#scale'), SIZES, (km) => {
+    fitted = null
+    // A trip still ends where it was going, but at this size. So does the change to the free view.
+    if (camera.trip || (camera.mode === 'free' && !camera.perspective)) return camera.flyTo(km, true)
+    if (camera.mode !== 'free') return camera.rezoom(Math.log(km / camera.height))
+    const id = measured()
+    const above = (far: number) => Math.max(1e-3, far - radiusOf(id))
+    hand.zoom = { base: id, offset: [0, 0, 0], radius: radiusOf(id), ray: [0, 0, 0] }
+    camera.rezoom(Math.log(above(km / (2 * TAN)) / above(awayFrom(id))))
+  })
+  function moveScale() {
+    if (ride) return gauge.update(ride.startKm + (t - ride.t0) * DAY * C_KM_S, 0, 0)
+    if (!camera.perspective) return gauge.update(camera.height, camera.minHeight, camera.maxHeight)
+    const id = measured()
+    gauge.update(2 * TAN * awayFrom(id), 2 * TAN * (isPoint(id) ? 100 : radiusOf(id) * 1.05), 2 * TAN * MAX_HEIGHT)
+  }
+  function tellScale() {
+    if (ride) return gauge.say('', 'from the Sun', '')
+    // Days, hours and minutes would not fit.
+    const light = `Light needs ${lightTime(gauge.km).replace(/(d \d+ h) \d+ min/, '$1')}`
+    gauge.say(camera.perspective ? `at ${called(measured())}, ` : 'from ', 'top to bottom', light)
+  }
+
+  /** What labels keep clear of: the screen edge, all words and all controls. */
   let screen: Box = { l: 0, r: 0, t: 0, b: 0 }
   let blocked: Box[] = []
   let area = freeArea()
-  const solid = ['#panel', '#menu-button', '#row-button', '#caption', '#views', '#console', '#time', '#scale', '#search', '#hint'].map((s) => $(s))
+  const solid = ['#panel', '#title', '#deck', '#rise', '#menu-button', '#search', '#hint'].map((s) => $(s))
   function measure() {
-    screen = { l: 0, r: innerWidth, t: 0, b: innerHeight }
+    // The scale stands at the right edge.
+    screen = { l: 0, r: innerWidth - 18, t: 0, b: innerHeight }
     area = freeArea()
+    const { left, right, top, bottom, height } = titleBox.getBoundingClientRect()
+    // On phones the scale ends above the title or the sheet, and the sentence of the row stands on the sheet.
+    const { style } = document.body
+    style.setProperty('--below', `${Math.round(innerHeight - area.top - area.height)}px`)
+    style.setProperty('--sheet', `${panelBox.offsetHeight}px`)
+    gauge.measure()
+    // Words need a plate wherever a bright globe lies behind them.
+    const [x, y] = [(left + right) / 2, (top + bottom) / 2]
+    titleBox.classList.toggle('disk', height > 0 && !row && (places.some((p) => p.visible && p.radius > 20 && Math.hypot(Math.max(left - 18 - p.x, 0, p.x - right - 22), Math.max(top - 16 - p.y, 0, p.y - bottom - 14)) < p.radius) ||
+      (camera.perspective && globeOn(camera.rayAt(...pointAt(x, y)), eyeInSpace()) !== undefined)))
     // An empty or faded hint takes no room.
-    blocked = solid.filter((el) => el.offsetWidth && el.style.opacity !== '0').map((el) => {
+    blocked = [...solid, ...gauge.parts].filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((el) => {
       const { left, right, top, bottom } = el.getBoundingClientRect()
       return { l: left, r: right, t: top, b: bottom }
     })
     signs.measure()
   }
+  const middle = () => ({ x: area.left + area.width / 2, y: area.top + area.height / 2 })
   function moveCenter(dt: number) {
     const s = calm() ? 1 : 1 - Math.exp(-dt * 6)
-    center.x += (area.width / 2 - center.x) * s
-    center.y += (area.top + area.height / 2 - center.y) * s
+    const { x, y } = middle()
+    center.x += (x - center.x) * s
+    center.y += (y - center.y) * s
   }
   /** The body at a point of the screen, or the nearest within `reach` pixels. A moon wins over the planet behind it. */
   function nearest(x: number, y: number, reach: number) {
@@ -1525,7 +1754,7 @@ async function start() {
     letGo()
     sound.play('go')
     // The sign goes away now. The keyboard goes on where the chosen body is described.
-    if (document.activeElement?.matches('.sign')) (panel ? panelBox : $('#home')).focus({ preventScroll: true })
+    if (document.activeElement?.matches('.sign')) (sheet ? panelBox : titleBox).focus({ preventScroll: true })
     // In the free view, something else can lead the camera than what is chosen.
     follow(selected() ?? (target === 'photon' ? 'sun' : target))
     // The Sun can be in focus and out of view, when somebody dragged it away.
@@ -1558,11 +1787,8 @@ async function start() {
   const date = new Intl.DateTimeFormat('en-US', {
     timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
   })
-  const barEl = $('#bar')
   const pivot = $('#pivot')
   const craft = $('#craft')
-  const scaleMain = $('#scale-main')
-  const scaleMore = $('#scale-more')
 
   /** Everything where it is. */
   function drawSpace(f: Frame, dt: number) {
@@ -1775,13 +2001,21 @@ async function start() {
     const stands = opening.left < 0.3 && camera.height < 1.2 * (fitted ?? Infinity)
     labels.names = settings.names
     labels.update(places.map((p) => {
-      if (p.id !== 'sun') return { ...p, visible: stands }
+      const rank = squeezed.get(p.id) ?? 0
+      if (p.id !== 'sun') return { ...p, visible: stands, rank }
       // Most of the Sun is off the screen, so its name goes next to its edge, away from Mercury.
-      const aside = Math.min(110, p.radius / 2)
+      const aside = Math.min(90, p.radius / 2)
       const along = Math.sqrt(p.radius ** 2 - aside ** 2)
       const [x, y] = down ? [p.x + aside, p.y + along - 28] : [p.x + along, p.y - aside]
-      return { id: p.id, x, y, radius: 0, visible: stands, bare: true }
+      return { id: p.id, x, y, radius: 0, visible: stands, bare: true, rank }
     }), null, screen, blocked, dt)
+    if (stands && settings.names) {
+      for (const { id } of places) {
+        const times = squeezed.get(id) ?? 0
+        // On a tiny screen some may never find one, and then the names have to rest.
+        if (times < 12 && !labels.hasRoom(id)) squeezed.set(id, times + 1)
+      }
+    }
     signs.update([], center, screen, blocked)
     scene.render(f, 0.4, false)
   }
@@ -1836,7 +2070,7 @@ async function start() {
       // An open card stays and says why.
       if (selected() === gone) open({ kind: 'absent', id: gone }, false)
       else say(absence(gone, t, system).text)
-    }
+    } else if (panel?.kind === 'absent' && system.exists(panel.id, t)) open({ kind: 'body', id: panel.id }, false)
 
     if (tour !== null) fly(dt)
     else {
@@ -1854,6 +2088,7 @@ async function start() {
 
     if (row) drawRow(row, f, dt)
     else drawSpace(f, dt)
+    moveScale()
 
     // text, ten times a second
     sinceText += dt
@@ -1872,47 +2107,34 @@ async function start() {
       for (const b of modeButtons) b.ariaPressed = String(!ride && b.dataset.mode === camera.mode)
       const light = $('#light')
       // During a ride the name says what the button does, so it has no state of its own.
-      light.ariaPressed = ride ? null : String(panel?.kind === 'light')
-      light.classList.toggle('on', ride !== null || panel?.kind === 'light')
-      light.ariaLabel = ride ? 'Leave the ride' : 'Ride the light'
-      $('#sources').ariaPressed = String(panel?.kind === 'sources')
+      light.ariaPressed = ride ? null : String(sheet === 'light')
+      light.classList.toggle('on', ride !== null || sheet === 'light')
+      light.ariaLabel = ride ? 'Light: leave the ride' : 'Ride the light'
+      const seen = (row ? usual : ride ? 'free' : camera.mode) as keyof typeof VIEWS
+      if (nextView.dataset.icon !== seen) {
+        nextView.dataset.icon = seen
+        nextView.innerHTML = icon(seen)
+        nextView.dataset.name = VIEWS[seen]
+      }
+      nextView.classList.toggle('on', !row && !ride)
+      nextView.ariaLabel = `${VIEWS[seen]} view${seen === viewAfter() ? '' : `, next: ${VIEWS[viewAfter()]}`}`
       $('#turn').hidden = camera.mode !== 'iso'
       $('#now').classList.toggle('off', isNow())
       const focused = absent() ?? inFocus()
       search.show(groupOf(group() ?? '') ?? orbitOf(orbit() ?? '') ?? borderOf(border() ?? '') ?? (focused ? info(focused) : null))
 
-      barEl.hidden = camera.mode === 'free'
-      if (ride) {
-        set(scaleMain, 'At the speed of light')
-        set(scaleMore, '299,792.458 km every second')
-      } else if (camera.mode === 'free') {
-        // In perspective one scale bar would be wrong for everything but one distance.
-        if (camera.perspective) {
-          // Whatever has its card open counts, else what is nearest.
-          const goal = selected()
-          const { id, km } = goal ? toSurface(goal, eyeInSpace()) : nearestSurface(eyeInSpace())
-          set(scaleMain, `${formatKm(km)} to ${called(id)}`)
-          set(scaleMore, `Light needs ${lightTime(km)}`)
-        }
-      } else {
-        const kmPerPx = camera.height / innerHeight
-        const room = Math.min(220, innerWidth * 0.4) * kmPerPx
-        const power = 10 ** Math.floor(Math.log10(room))
-        // Just below a power of ten, the logarithm already rounds up to it.
-        const nice = [5, 2, 1, 0.5].map((m) => m * power).find((x) => x <= room)!
-        barEl.style.width = `${nice / kmPerPx}px`
-        // Days, hours and minutes would not fit.
-        set(scaleMain, `${formatKm(nice)}, light needs ${lightTime(nice).replace(/(d \d+ h) \d+ min/, '$1')}`)
-        set(scaleMore, `1 pixel is ${formatKm(kmPerPx)}`)
-      }
-      if (row) set(caption, rowText(fitted ?? camera.height, row.down))
-      refresh()
+      refreshTitle()
+      refreshSheet()
+      tellScale()
       measure()
       fitRow()
     }
   }
 
-  camera.jump(OVERVIEW_KM / Math.min(1, innerWidth / innerHeight))
+  render()
+  measure()
+  Object.assign(center, middle())
+  camera.jump(OVERVIEW_KM * tallness())
   /** Whether the address asked for a view of its own. */
   function readAddress() {
     const view = readView(location.hash)

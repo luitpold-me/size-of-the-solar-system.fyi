@@ -4,7 +4,8 @@ import { brightness, expect, frames, place, start, test, title } from './app.ts'
 // How somebody gets in: the planets side by side, and the flight on the first visit.
 
 const PLANETS = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'] as const
-const caption = (page: Page) => page.locator('#caption')
+/** What the row says about itself. Only there while the planets stand side by side. */
+const caption = (page: Page) => page.locator('.row #title .far')
 const mode = (page: Page) => page.evaluate(() => window.app.camera.mode)
 
 test.describe('planets side by side', () => {
@@ -16,8 +17,8 @@ test.describe('planets side by side', () => {
       await expect(caption(page)).toContainText('Sizes and tilts are true. Distances and light are not')
       await frames(page, 20)
       const spots = await Promise.all(PLANETS.map((id) => place(page, id)))
-      const box = (selector: string) => page.locator(selector).boundingBox()
-      const boxes = (await Promise.all(['#menu-button', '#row-button', '#caption', '#views', '#console', '#time', '#search'].map(box))).filter((b) => b !== null)
+      const box = async (selector: string) => (await page.locator(selector).isVisible() ? page.locator(selector).boundingBox() : null)
+      const boxes = (await Promise.all(['#menu-button', '#title', '#deck', '#rise', '#search', '#scale .ticks .long:first-child', '#scale .flag'].map(box))).filter((b) => b !== null)
       for (const [i, { x, y, radius }] of spots.entries()) {
         expect(x - radius, PLANETS[i]).toBeGreaterThan(0)
         expect(x + radius, PLANETS[i]).toBeLessThan(width)
@@ -71,16 +72,20 @@ test.describe('planets side by side', () => {
       await start(page)
       await page.keyboard.press('4')
       await frames(page, 20)
-      for (const key of ['#light', '#sources']) {
-        await page.locator(key).click()
-        await expect(title(page)).toBeVisible()
+      for (const what of ['light', 'sources']) {
+        if (what === 'light') await page.locator('#light').click()
+        else {
+          await page.locator('#menu-button').click()
+          await page.getByRole('button', { name: 'About' }).click()
+          await page.getByRole('button', { name: 'All sources' }).click()
+        }
+        await expect(title(page)).toHaveText(what === 'light' ? 'Ride the light' : 'Sources')
         await frames(page, 40)
         const [panel, text] = [(await page.locator('#panel').boundingBox())!, (await caption(page).boundingBox())!]
-        expect(text.x + text.width, key).toBeLessThanOrEqual(panel.x)
-        expect(text.y, key).toBeGreaterThan(height / 3)
+        expect(text.x >= panel.x + panel.width || text.y + text.height <= panel.y, what).toBe(true)
         for (const id of PLANETS) {
           const { x, y, radius, visible } = await place(page, id)
-          expect(visible && x + radius < panel.x && y + radius < text.y, `${key} ${id}`).toBe(true)
+          expect(visible && (x - radius > panel.x + panel.width || y + radius < panel.y) && y + radius < text.y, `${what} ${id}`).toBe(true)
         }
       }
     })
@@ -200,7 +205,7 @@ test.describe('first visit', () => {
     await page.goto('/')
     await expect(flight(page)).toContainText('Earth, at its true size')
     await expect(page.locator('#menu-button')).toBeHidden()
-    await expect(page.locator('#console')).toBeHidden()
+    await expect(page.locator('#deck')).toBeHidden()
     expect(await seen(page)).toBeUndefined()
     await page.getByRole('button', { name: 'Skip' }).click()
     await expect(flight(page)).toBeHidden()
@@ -208,7 +213,7 @@ test.describe('first visit', () => {
     expect(await mode(page)).toBe('top')
     expect(await seen(page)).toBe(false)
     await page.reload()
-    await expect(page.locator('#hint')).toContainText('true size')
+    await expect(page.locator('#hint')).toContainText('Pick a name')
     await expect(flight(page)).toBeHidden()
   })
 
@@ -246,8 +251,8 @@ test.describe('first visit', () => {
       await expect(flight(page)).toBeHidden()
       await frames(page)
       expect(await mode(page)).toBe('top')
-      await expect(page.locator('#panel')).toBeHidden()
-      await expect(page.locator('#hint')).toContainText('true size')
+      await expect(title(page)).toHaveText('Solar System')
+      await expect(page.locator('#hint')).toContainText('Pick a name')
     }
   })
 

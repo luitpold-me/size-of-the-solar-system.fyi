@@ -16,6 +16,8 @@ export interface Placement<Id = BodyId> {
   visible: boolean
   /** The name belongs to a line and not to a place, so nothing marks the point. */
   bare?: true
+  /** Names find their places in this order, the highest first, instead of by importance. */
+  rank?: number
 }
 
 export interface Box {
@@ -38,10 +40,12 @@ interface Item {
 }
 
 /** Where a label may sit: direction from the body, and how far the line reaches out. */
-const SPOTS = [20, 40, 64].flatMap((reach) => [[1, -1], [1, 1], [-1, -1], [-1, 1]].map(([x, y]) => ({ x, y, reach })))
+const SPOTS = [20, 40, 64, 88].flatMap((reach) => [[1, -1], [1, 1], [-1, -1], [-1, 1]].map(([x, y]) => ({ x, y, reach })))
 const ARM = 10
 /** From this radius on the body itself is easy to see, and its marker goes away. */
 export const SEEN = 1.5
+/** From this radius on, what is chosen needs no second name beside the large one. */
+const PLAIN = 30
 /** Planets always get a name if there is room. All others only as long as every name has this much of the screen, px²: about 11 on a phone. */
 const AIR = 30000
 const MAIN = 4
@@ -142,7 +146,7 @@ export class Labels {
     const most = ((screen.r - screen.l) * (screen.b - screen.t)) / AIR
     const focused = document.activeElement?.matches('.label:focus-visible') ? document.activeElement : null
     const active = (id: LabelId) => id === this.hovered || this.item(id).el === focused
-    const ranked = places.map((p) => ({ p, rank: active(p.id) ? 200 : p.id === selected ? 100 : about(p.id).rank }))
+    const ranked = places.map((p) => ({ p, rank: active(p.id) ? 200 : p.id === selected ? 100 : p.rank ?? about(p.id).rank }))
       .sort((a, b) => b.rank - a.rank).map(({ p }) => p)
     const onScreen = (p: Placement<LabelId>) => p.visible && p.x > screen.l && p.x < screen.r && p.y > screen.t && p.y < screen.b
     const shown = new Set<Placement<LabelId>>()
@@ -186,7 +190,7 @@ export class Labels {
           !lines.some((o) => cross(reach, o) || through(o, box)) && !names.some((o) => through(reach, o))
         return { spot, x, y, box, reach, free }
       }
-      const named = isActive || p.id === selected || (this.names && (names.length < most || about(p.id).rank >= MAIN))
+      const named = isActive || (p.id === selected ? p.radius < PLAIN : this.names && (names.length < most || about(p.id).rank >= MAIN))
       let best: ReturnType<typeof place> | null = named ? place(item.spot) : null
       if (best && !best.free) best = SPOTS.map((_, i) => place(i)).find((s) => s.free) ?? null
 

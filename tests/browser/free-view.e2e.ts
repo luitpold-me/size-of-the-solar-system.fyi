@@ -2,6 +2,8 @@ import { MAX_HEIGHT } from '../../src/camera.ts'
 import { drag, expect, eyeFrom, frames, goTo, length, place, start, sub, test, title } from './app.ts'
 
 const EARTH = 6378
+/** The middle of what the words on the left and the bar below leave free, px. */
+const MIDDLE = [1200 * 0.55, (800 - 60) / 2]
 
 test('dragging turns around the body in focus and keeps the distance', async ({ page }) => {
   await start(page, 'free')
@@ -145,7 +147,7 @@ test('flying away ends at a limit, and home brings the Sun back to the middle', 
   expect(km).toBeGreaterThan(1e10)
   expect(km / MAX_HEIGHT).toBeLessThan(1.0001)
   await page.keyboard.press('h')
-  await expect.poll(async () => { const { x, y } = await place(page, 'sun'); return Math.hypot(x - 600, y - 400) }).toBeLessThan(3)
+  await expect.poll(async () => { const { x, y } = await place(page, 'sun'); return Math.hypot(x - MIDDLE[0], y - MIDDLE[1]) }).toBeLessThan(3)
 })
 
 test('leaving the free view lands on the body it was with', async ({ page }) => {
@@ -201,12 +203,11 @@ test.describe('with motion', () => {
     await goTo(page, 'earth')
     await page.evaluate(() => window.app.select('neptune'))
     await expect(title(page)).toHaveText('Neptune')
-    const middle = await page.locator('#panel').evaluate((el) => el.getBoundingClientRect().left / 2)
-    const distance = page.locator('#scale-main')
+    const distance = page.locator('#scale .flag')
     const first = await distance.textContent()
     await expect.poll(() => distance.textContent(), { timeout: 3000 }).not.toBe(first)
     await expect(distance).toContainText('Neptune', { timeout: 8000 })
-    await expect.poll(async () => { const { x, y } = await place(page, 'neptune'); return Math.hypot(x - middle, y - 400) }, { timeout: 8000 }).toBeLessThan(5)
+    await expect.poll(async () => { const { x, y } = await place(page, 'neptune'); return Math.hypot(x - MIDDLE[0], y - MIDDLE[1]) }, { timeout: 8000 }).toBeLessThan(5)
     await expect.poll(() => page.evaluate(() => window.app.camera.flying)).toBe(true)
   })
 

@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import manifest from '../../src/data/swarm.json' with { type: 'json' }
 import { EPOCH, advance, drift } from '../../src/swarm.ts'
 import { AU_KM } from '../../src/system.ts'
-import { brightness, expect, frames, place, start, test, title } from './app.ts'
+import { brightness, expect, frames, openDetails, place, start, test, title } from './app.ts'
 
 /** Until the worker has sent all parts for the moment that is shown. */
 const ready = async (page: Page) => {
@@ -38,7 +38,7 @@ test('dots are drawn where the calculation has them, decades away and between it
   const sun = await place(page, 'sun')
   const px = await page.evaluate(() => innerHeight / window.app.camera.height)
   const spots = (days: number) => centaurs(step, days).map(([x, y]): [number, number] => [sun.x + x * px, sun.y - y * px])
-    .filter(([x, y]) => x > 70 && x < 780 && y > 70 && y < 580)
+    .filter(([x, y]) => x > 70 && x < 1000 && y > 40 && y < 440)
   expect(spots(days).length).toBeGreaterThan(40)
   // In the middle between four pixels, each of them gets only part of the light.
   const share = (all: number[]) => all.filter((v) => v > 60).length / all.length
@@ -50,9 +50,11 @@ test('a link opens the asteroid belt, and the menu hides the dots', async ({ pag
   await page.goto('/#at=sun&view=top&km=1.15e9&turn=0,90&card=belt')
   await page.waitForFunction(() => window.app?.places.length)
   await expect(title(page)).toHaveText('Asteroid belt')
+  await openDetails(page)
   await expect(page.locator('#panel > dl')).toContainText('1,500,983')
   await expect(page.locator('#search input')).toHaveValue('Asteroid belt')
   await ready(page)
+  await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await frames(page)
   // A circle around the Sun, 2.7 au wide, in the middle of the belt.

@@ -43,13 +43,13 @@ const CONTROLS: Switch[] = [
 const KEY_SWITCH: Switch = { key: 'keys', name: 'Keyboard shortcuts', text: 'Off, letters, digits, and signs do nothing.' }
 
 const KEYS: [string, string][] = [
-  ['1 2 3', 'Top view, isometric view, free view'], ['4', 'Planets side by side'], ['Drag', 'Move the map, or turn the free view around what you hold'], ['Scroll', 'Zoom toward the pointer'],
+  ['1 2 3', 'Top view, tilted view, free view'], ['4', 'Planets side by side'], ['Drag', 'Move the map, or turn the free view around what you hold'], ['Scroll', 'Zoom toward the pointer'],
   ['Right drag', 'Slide in the free view, also Shift and drag'], ['Ctrl drag', 'Look around in place in the free view'],
-  ['W A S D', 'Fly in the free view, with Shift for more speed'], ['Q E', 'Fly down and up, or turn the isometric view'], ['Arrows', 'Move or turn'], ['+ −', 'Zoom'],
+  ['W A S D', 'Fly in the free view, with Shift for more speed'], ['Q E', 'Fly down and up, or turn the tilted view'], ['Arrows', 'Move or turn'], ['+ −', 'Zoom, like the scale at the right edge'],
   ['H', 'Whole system'], ['/', 'Find an object'], ['L', 'Ride the light'], ['F', 'Flash of light from what is in focus'], ['C', 'Share this view'], ['Space', 'Pause'], [', .', 'Slower, faster'], ['N', 'Back to now'], ['Esc', 'Close, or open this menu'],
 ]
 const GESTURES: [string, string][] = [
-  ['One finger', 'Move the map, or turn the free view around what you hold'], ['Pinch', 'Zoom'], ['Two fingers', 'Slide or turn in the free view'], ['Tap a name', 'Go there'],
+  ['One finger', 'Move the map, or turn the free view around what you hold'], ['Pinch', 'Zoom'], ['Two fingers', 'Slide or turn in the free view'], ['Tap a name', 'Go there'], ['Scale at the edge', 'Drag it to zoom'],
 ]
 
 export interface MenuActions {
@@ -68,6 +68,7 @@ export class Menu {
   private readonly settings = load()
   private readonly body = node('div', 'body')
   private readonly on: MenuActions
+  private readonly tabs: HTMLButtonElement[]
   /** Fills the section that is open. */
   private render = () => {}
   /** What to do once the menu has closed and everybody knows. */
@@ -81,14 +82,14 @@ export class Menu {
     this.dialog.setAttribute('aria-labelledby', title.id)
 
     const sections: [string, () => Node[]][] = [['Options', () => this.options()], ['Controls', () => this.controls()], ['Tours', () => this.tours()], ['About', () => this.about()]]
-    const tabs = sections.map(([name, render]) => {
+    const tabs = (this.tabs = sections.map(([name, render]) => {
       const tab = button(name, () => {
         for (const t of tabs) t.ariaCurrent = String(t === tab)
         this.render = () => this.body.replaceChildren(...render())
         this.render()
       })
       return tab
-    })
+    }))
     const resume = button('Resume', () => this.close(), 'go')
     resume.autofocus = true
     const nav = node('nav', '', resume, ...tabs)
@@ -111,8 +112,10 @@ export class Menu {
     return this.dialog.open
   }
 
-  show() {
+  /** Opens where it was last, or at a section. */
+  show(section?: string) {
     if (this.open) return
+    this.tabs.find((tab) => tab.textContent === section)?.click()
     // A card can switch something, too.
     this.render()
     this.dialog.showModal()
@@ -151,7 +154,7 @@ export class Menu {
     const row = (key: Node | string, text: string) => node('div', '', node('dt', '', key), node('dd', '', text))
     if (!touch()) return [node('dl', '', ...KEYS.map(([key, text]) => row(key, text)))]
     // A finger cannot hover, so this is where the icons get their names.
-    const icons = [...document.querySelectorAll<HTMLButtonElement>('#row-button, #base button[data-icon]')].map((b) => {
+    const icons = [...document.querySelectorAll<HTMLButtonElement>('#deck button[data-icon]')].filter((b) => b.offsetWidth).map((b) => {
       const key = node('span')
       key.innerHTML = icon(b.dataset.icon as IconName)
       return row(key, b.ariaLabel ?? '')

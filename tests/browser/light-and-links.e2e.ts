@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { copyLink, expect, eyeFrom, frames, goTo, length, listenToClipboard, start, sub, test, title } from './app.ts'
+import { copyLink, expect, eyeFrom, frames, goTo, length, listenToClipboard, openDetails, start, sub, test, title } from './app.ts'
 
 const pose = (page: Page) => page.evaluate(() => {
   const { mode, yaw, pitch, height } = window.app.camera
@@ -7,7 +7,8 @@ const pose = (page: Page) => page.evaluate(() => {
 })
 const flashFrom = async (page: Page, id: 'earth' | 'sun') => {
   await page.evaluate((id) => window.app.select(id), id)
-  await page.getByRole('button', { name: 'Send out a flash of light' }).click()
+  await openDetails(page)
+  await page.getByRole('button', { name: 'Send a flash' }).click()
   await expect(title(page)).toHaveText(id === 'sun' ? 'Flash from the Sun' : 'Flash from Earth')
 }
 const later = (page: Page, seconds: number) => page.evaluate((s) => window.app.setTime(window.app.t + s / 86400), seconds)
@@ -49,8 +50,9 @@ test('a link to the present stays in the present, on a screen of another shape',
   const url = await copyLink(page)
   expect(url).not.toContain('time=')
   const width = (p: Page) => p.evaluate(() => {
-    const box = document.querySelector('#panel')!.getBoundingClientRect()
-    const [w, h] = innerWidth > 860 ? [box.left, innerHeight] : [innerWidth, box.top - 104]
+    const box = (s: string) => document.querySelector(s)!.getBoundingClientRect()
+    // On a phone, the flag of the scale gets some room beside the planet.
+    const [w, h] = innerWidth > 940 ? [innerWidth * 0.9, box('#deck').top] : [innerWidth - 80, box('#title').top - box('#search').bottom]
     return (window.app.camera.height / innerHeight) * Math.min(w, h)
   })
   const other = await context.newPage()
@@ -68,7 +70,7 @@ test('a link into a ride rides on, and a damaged one says so', async ({ page }) 
   await page.goto('/#at=mars&view=free&km=10&turn=10,5&time=2026-12-23T12:00:00.000Z&speed=10&ride=mars&after=100&ahead')
   await page.waitForFunction(() => window.app?.places.length)
   await expect(title(page)).toHaveText('Sunlight to Mars')
-  await expect(page.locator('#panel .elapsed')).toContainText('1 min 4')
+  await expect(page.locator('#title .huge')).toContainText('1 min 4')
   await expect(page.locator('#clock span')).toHaveText('10× real time')
   await expect(page.getByRole('button', { name: 'Look ahead' })).toHaveAttribute('aria-pressed', 'true')
   // Another link in the same tab.
@@ -87,14 +89,14 @@ test('links to what cannot be shown leave a working page', async ({ page }) => {
   await go(`#at=newhorizons&${map}&time=1960-06-01T00:00:00Z`)
   await expect(page.locator('#status')).toContainText('There is no data for New Horizons')
   await expect(page.locator('#clock time')).toContainText('Jun 1, 1960')
-  await expect(page.locator('#panel')).toBeHidden()
+  await expect(title(page)).toHaveText('Solar System')
   // A ride that never was, called up during one that is.
   await go(`#at=mars&${map}&time=2026-12-23T12:00:00Z&ride=mars&after=10`)
   await expect(title(page)).toHaveText('Sunlight to Mars')
   await go(`#at=newhorizons&${map}&time=2020-01-01T00:00:00Z&ride=newhorizons&after=1e9`)
   // That light would have left in 1988.
   await expect(page.locator('#status')).toContainText('Before January 19, 2006, New Horizons was still on the ground.')
-  await expect(page.locator('#panel')).toBeHidden()
+  await expect(title(page)).toHaveText('Solar System')
   // Light from a probe before its launch: the rest of the view is fine.
   await go(`#at=earth&${map}&time=1977-10-01T00:00:00Z&flash=voyager1&after=1e7`)
   await expect(page.locator('#clock time')).toContainText('Oct 1, 1977')
@@ -114,17 +116,24 @@ test('a flash of light meets the Moon, goes on and ends', async ({ page }) => {
   await start(page)
   await flashFrom(page, 'earth')
   await later(page, 1.5)
+  await expect(page.locator('#title .far')).toContainText(/Next: .* in \d/)
+  await openDetails(page)
   await expect(page.locator('#panel > dl')).toContainText('Moon, 1 of ')
-  await expect(page.locator('#panel > dl')).toContainText(/Next.* in \d/)
-  // Another card can open meanwhile. Closing it leads back to the light.
+  // Another object can be chosen meanwhile. Leaving it leads back to the light.
   await page.evaluate(() => window.app.select('moon'))
   await expect(title(page)).toHaveText('Moon')
   await page.keyboard.press('Escape')
+  await expect(page.locator('#panel')).toBeHidden()
+  await expect(title(page)).toHaveText('Moon')
+  await page.keyboard.press('Escape')
+  await expect(title(page)).toHaveText('Flash from Earth')
+  await page.evaluate(() => window.app.select('moon'))
+  await page.getByRole('button', { name: 'Back to the flash' }).click()
   await expect(title(page)).toHaveText('Flash from Earth')
   await page.keyboard.press('h')
   await expect(title(page)).toHaveText('Flash from Earth')
   await later(page, 3 * 86400)
-  await expect(page.locator('#panel')).toBeHidden()
+  await expect(title(page)).toHaveText('Solar System')
   await expect(page.locator('#status')).toContainText('this light has met every object with a marker here')
 })
 
@@ -150,7 +159,7 @@ test('the light stays where it left, and time running back takes it away', async
   expect(light.most).toBeGreaterThan(150)
   expect(Math.abs(light.at - 12)).toBeLessThan(3)
   await later(page, -9000)
-  await expect(page.locator('#panel')).toBeHidden()
+  await expect(title(page)).toHaveText('Earth')
   await expect(page.locator('#status')).toContainText('has not left yet')
 })
 
@@ -189,4 +198,20 @@ test('sounds are short, quiet and can be switched off', async ({ page }) => {
     expect(loudest, name).toBeLessThan(0.4)
     expect(end, name).toBeLessThan(1.6)
   }
+})
+
+test('what ends by itself does not close a list that somebody reads', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => window.app.select('earth'))
+  await page.keyboard.press('f')
+  await expect(title(page)).toHaveText('Flash from Earth')
+  await page.locator('#menu-button').click()
+  await page.getByRole('button', { name: 'About' }).click()
+  await page.getByRole('button', { name: 'All sources' }).click()
+  await expect(title(page)).toHaveText('Sources')
+  await page.evaluate(() => window.app.setTime(window.app.t + 400))
+  await frames(page, 20)
+  await expect(title(page)).toHaveText('Sources')
+  await page.keyboard.press('Escape')
+  await expect(title(page)).toHaveText('Earth')
 })

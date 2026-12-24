@@ -242,6 +242,19 @@ describe('time and light', () => {
   })
 })
 
+test('the orbit of a planet lies as far from the Sun in a direction as the planet does when it passes there', () => {
+  for (const [id, days] of [['mercury', 88], ['earth', 365], ['mars', 687], ['jupiter', 4333]] as const) {
+    const t = 9854
+    for (const part of [0, 0.2, 0.5, 0.8]) {
+      const there = system.position(id, t + part * days)
+      // Seen from straight above, so the height of the direction does not matter.
+      const far = system.orbitToward(id, [there[0], there[1], 0], t)
+      // Within one orbit, the pull of the other planets changes it by less than 0.2%.
+      expect(Math.abs(far / length(there) - 1), `${id}, ${part}`).toBeLessThan(part ? 2e-3 : 1e-6)
+    }
+  }
+})
+
 /** Smallest distance between two bodies on a day, searched to the second. */
 function closest(a: BodyId, b: BodyId, date: string) {
   let t = fromUnix(Date.parse(`${date}T12:00:00Z`) / 1000)

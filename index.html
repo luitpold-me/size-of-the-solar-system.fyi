@@ -68,48 +68,47 @@
     <div id="pivot"></div>
     <div id="craft"></div>
 
-    <button id="menu-button" class="module" data-icon="menu" aria-label="Menu" data-key="Esc"></button>
-    <button id="row-button" class="module" data-icon="row" data-mode="row" aria-label="Planets side by side" data-key="4"></button>
+    <!-- What nothing covers for long: which object this is, and how much space the screen shows. -->
+    <section id="panel" tabindex="-1" hidden></section>
+    <section id="title" tabindex="-1"></section>
+    <div id="scale"></div>
+    <div id="messages">
+      <p id="status" role="status" aria-live="polite"></p>
+      <p id="hint"></p>
+    </div>
 
     <div id="tour" hidden>
       <p id="tour-line" aria-live="polite"></p>
       <p id="tour-more"></p>
-      <button id="skip" class="frame">Skip</button>
+      <button id="skip">Skip</button>
     </div>
 
-    <!-- Desktop: how you look on the left, what you see in the middle, when on the right. -->
-    <div id="base">
-      <div id="messages">
-        <p id="status" role="status" aria-live="polite"></p>
-        <p id="caption" hidden></p>
-        <p id="hint"></p>
-      </div>
-      <section id="panel" class="frame" tabindex="-1" hidden></section>
-      <div id="views" class="module" role="group" aria-label="Camera">
-        <button data-icon="overview" id="home" aria-label="Whole system" data-key="H"></button>
+    <!-- `data-name` is the word below an icon. The label of the button has to contain it, for those who speak to their computer. -->
+    <div id="deck">
+      <div id="views" role="group" aria-label="View">
+        <button id="menu-button" data-icon="menu" data-name="Menu" aria-label="Menu" data-key="Esc"></button>
         <i></i>
-        <button data-icon="top" data-mode="top" aria-label="Top view" data-key="1"></button>
-        <button data-icon="iso" data-mode="iso" aria-label="Isometric view" data-key="2"></button>
-        <button data-icon="free" data-mode="free" aria-label="Free view" data-key="3"></button>
-        <button data-icon="turn" id="turn" aria-label="Turn by 90°" data-key="E"></button>
+        <button id="home" data-icon="overview" data-name="System" aria-label="Whole system" data-key="H"></button>
+        <button data-icon="top" data-mode="top" data-name="Top" aria-label="Top view" data-key="1"></button>
+        <button data-icon="iso" data-mode="iso" data-name="Tilted" aria-label="Tilted view" data-key="2"></button>
+        <button data-icon="free" data-mode="free" data-name="Free" aria-label="Free view" data-key="3"></button>
+        <button id="next-view" data-icon="top" data-name="Top"></button>
+        <button id="row-button" data-icon="row" data-mode="row" data-name="Sizes" aria-label="Sizes side by side" data-key="4"></button>
+        <button id="turn" data-icon="turn" data-name="Turn" aria-label="Turn by 90°" data-key="E"></button>
       </div>
-      <div id="console" class="module" role="group" aria-label="In focus">
-        <div id="scale">
-          <div id="bar"></div>
-          <p id="scale-main"></p>
-          <p id="scale-more"></p>
+      <div id="rise"><div id="search" role="search"></div></div>
+      <div class="end">
+        <div id="links" role="group" aria-label="Light and sharing">
+          <button id="light" data-icon="light" data-name="Light" aria-label="Ride the light" data-key="L"></button>
+          <button id="share" data-icon="share" data-name="Share" aria-label="Share this view" data-key="C"></button>
         </div>
-        <div id="search" role="search"></div>
-        <button data-icon="light" id="light" aria-label="Ride the light" data-key="L"></button>
-        <button data-icon="share" id="share" aria-label="Share this view" data-key="C"></button>
-        <button data-icon="sources" id="sources" aria-label="Sources"></button>
-      </div>
-      <div id="time" class="module" role="group" aria-label="Time">
-        <p id="clock"><time></time><span></span></p>
-        <button data-icon="now" id="now" aria-label="Back to now" data-key="N"></button>
-        <button data-icon="slower" id="slower" aria-label="Slower, then backward" data-key=","></button>
-        <button data-icon="pause" id="play" aria-label="Pause" data-key="Space"></button>
-        <button data-icon="faster" id="faster" aria-label="Faster" data-key="."></button>
+        <div id="time" role="group" aria-label="Time">
+          <button data-icon="now" id="now" aria-label="Back to now" data-key="N"></button>
+          <p id="clock"><time></time><span></span></p>
+          <button data-icon="slower" id="slower" aria-label="Slower, then backward" data-key=","></button>
+          <button data-icon="pause" id="play" aria-label="Pause" data-key="Space"></button>
+          <button data-icon="faster" id="faster" aria-label="Faster" data-key="."></button>
+        </div>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>

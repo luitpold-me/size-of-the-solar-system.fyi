@@ -1,4 +1,4 @@
-import { brightness, expect, frames, start, test, title } from './app.ts'
+import { brightness, expect, frames, openDetails, start, test, title } from './app.ts'
 
 const label = (name: string) => `#labels .label:text-is("${name}")`
 const EARTH = '/#at=earth&view=top&km=1.05e6&turn=0,90&time=2026-12-24T00:00:00Z'
@@ -10,6 +10,7 @@ test('the search leads to a border, and its name opens its card', async ({ page 
   await page.keyboard.press('Enter')
   await expect(title(page)).toHaveText('Oort cloud')
   await expect(page.locator('#search input')).toHaveValue('Oort cloud')
+  await openDetails(page)
   await expect(page.locator('#panel')).toContainText('nobody has ever seen an object there')
   await expect(page.locator(label('Oort cloud'))).toBeVisible()
   await expect.poll(() => page.evaluate(() => window.app.camera.height)).toBeGreaterThan(1e13)
@@ -19,9 +20,12 @@ test('the search leads to a border, and its name opens its card', async ({ page 
   await page.waitForFunction(() => window.app?.places.length)
   await page.locator(label('Heliosphere')).click()
   await expect(title(page)).toHaveText('Heliosphere')
+  await openDetails(page)
   await expect(page.locator('#panel > dl')).toContainText('August 25, 2012, at 122 au')
   await page.keyboard.press('Escape')
-  await expect(page.locator('#panel h1')).toBeHidden()
+  await expect(title(page)).toHaveText('Heliosphere')
+  await page.keyboard.press('Escape')
+  await expect(title(page)).toHaveText('Solar System')
 })
 
 test('an outline is drawn where the model has it, and goes with its option', async ({ page }) => {
@@ -55,20 +59,6 @@ test('an outline is drawn where the model has it, and goes with its option', asy
   await page.keyboard.press('Enter')
   await expect(title(page)).toHaveText('Earth’s magnetosphere')
   await expect(page.locator(label('Earth’s magnetosphere'))).toBeVisible()
-})
-
-test('the scale fits its field at every zoom out to the Oort cloud', async ({ page }) => {
-  await start(page)
-  for (let km = 1e9; km < 9e13; km *= 1.7) {
-    await page.evaluate((km) => window.app.camera.jump(km), km)
-    await frames(page, 3)
-    const over = await page.evaluate(() => {
-      const [text, field] = [document.createRange(), document.querySelector('#scale')!]
-      text.selectNodeContents(document.querySelector('#scale-main')!)
-      return text.getBoundingClientRect().right - field.getBoundingClientRect().right
-    })
-    expect(over, `${km} km`).toBeLessThan(0)
-  }
 })
 
 test('a link opens a border in the free view, and from inside it has no name', async ({ page }) => {

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, eyeFrom, frames, goTo, length, place, start, sub, test, title } from './app.ts'
+import { expect, eyeFrom, frames, goTo, length, openDetails, place, start, sub, test, title } from './app.ts'
 
 // Only Chromium lets a test place real fingers.
 test.skip(({ browserName }) => browserName !== 'chromium')
@@ -30,8 +30,9 @@ test('a pinch on the controls never enlarges the page', async ({ page }) => {
     await fingers(page, [[x - 15, y], [x + 15, y]], [[x - 120, y], [x + 120, y]])
     expect(await zoomed(), selector).toBe(1)
   }
-  for (const s of ['.label:visible', '#time', '#views', '#menu-button', '#search', '#scale']) await pinchOn(s)
+  for (const s of ['.label:visible', '#time', '#views', '#menu-button', '#search', '#scale .track', '#title h1']) await pinchOn(s)
   await page.evaluate(() => window.app.select('earth'))
+  await openDetails(page)
   await frames(page, 20)
   await pinchOn('#panel h1')
   await page.locator('#menu-button').tap()
@@ -39,7 +40,7 @@ test('a pinch on the controls never enlarges the page', async ({ page }) => {
   await pinchOn('#menu .body')
 })
 
-test('a tap on a planet presses nothing in the panel that opens below the finger', async ({ page }) => {
+test('a tap on a planet presses nothing that appears below the finger', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 })
   await start(page)
   await page.evaluate(() => addEventListener('click', (e) => { document.title = (e.target as Element).id }, true))
@@ -58,8 +59,6 @@ test('a tap on a planet presses nothing in the panel that opens below the finger
 test('one finger turns the free view, a pinch comes closer, two fingers slide and turn', async ({ page }) => {
   await start(page, 'free')
   await goTo(page, 'earth')
-  await page.locator('.fold').tap()
-  await frames(page, 60)
   const eye = await eyeFrom(page, 'earth')
   await fingers(page, [[80, 250]], [[180, 250]])
   const turned = await eyeFrom(page, 'earth')
@@ -82,12 +81,15 @@ test('one finger turns the free view, a pinch comes closer, two fingers slide an
 
 test('a drag that starts on a name moves the map and selects nothing', async ({ page }) => {
   await start(page)
-  const box = (await page.locator('.label:visible', { hasText: 'Neptune' }).boundingBox())!
+  // Which names find room depends on where the planets are today.
+  const names = (await page.locator('.label:visible').allTextContents()).filter((name) => /^(Jupiter|Saturn|Uranus|Neptune|Pluto)$/.test(name))
+  expect(names.length).toBeGreaterThan(1)
+  const box = (await page.locator('.label:visible', { hasText: names[0] }).boundingBox())!
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
   const sun = await place(page, 'sun')
   await fingers(page, [[x, y]], [[x - 80, y + 40]])
   expect((await place(page, 'sun')).x - sun.x).toBeLessThan(-50)
-  await expect(page.locator('#panel')).toBeHidden()
-  await page.locator('.label:visible', { hasText: 'Uranus' }).tap()
-  await expect(page.locator('#panel h1')).toHaveText('Uranus')
+  await expect(title(page)).toHaveText('Solar System')
+  await page.locator('.label:visible', { hasText: names[1] }).tap()
+  await expect(title(page)).toHaveText(names[1])
 })

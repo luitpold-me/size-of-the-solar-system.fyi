@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { BodyId } from '../../src/bodies.ts'
-import { atRest, expect, frames, start, test, title } from './app.ts'
+import { atRest, expect, frames, openDetails, start, test, title } from './app.ts'
 
 const clock = (page: Page) => page.locator('#clock')
 const row = (page: Page, name: string) => page.locator('#panel details dl > div', { hasText: name }).locator('dd')
@@ -9,6 +9,7 @@ const flight = (page: Page) => page.getByRole('button', { name: 'Watch this flig
 async function card(page: Page, id: BodyId) {
   await page.evaluate((id) => window.app.select(id), id)
   await frames(page)
+  if (await page.locator('#panel').isHidden()) await openDetails(page)
   const fold = page.locator('#panel summary', { hasText: 'How long to get there' })
   if (!(await row(page, 'On foot').isVisible())) await fold.click()
   await expect(row(page, 'On foot')).toContainText(/\d/)

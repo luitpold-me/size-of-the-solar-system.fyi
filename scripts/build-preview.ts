@@ -6,18 +6,21 @@ import { chromium } from '@playwright/test'
 import sharp from 'sharp'
 
 // Saturn on Cassini's last day, when the Sun stood high above this side of the rings.
-const PREVIEW = '#at=saturn&view=free&km=360000&from=96623,67734,-40000&turn=125.0,24&time=2017-09-15T11:55:00.000Z&paused'
+const PREVIEW = '#at=saturn&view=free&km=362000&from=72748,53220,-19514&turn=125.0,24&time=2017-09-15T11:55:00.000Z&paused'
 
 const browser = await chromium.launch({ args: ['--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] })
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, reducedMotion: 'reduce', deviceScaleFactor: 2 })
+// So small a picture has no room for the names of fifteen moons.
+await page.addInitScript(() => localStorage.setItem('settings', '{"intro":false,"names":false}'))
 await page.goto(`http://localhost:5173/${PREVIEW}`)
 await page.waitForFunction(() => 'app' in window)
 await page.addStyleTag({ content: `
-  #base, #menu-button { display: none !important; }
+  /* They keep their room, because the middle of the view depends on it. */
+  :is(#title, #scale, #messages, #deck, #menu-button, #search), :is(#title, #scale, #messages, #deck, #search) * { visibility: hidden !important; }
   /* The name needs a calm ground. */
   #poster { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: end; padding: 0 64px 56px; background: linear-gradient(15deg, #000 26%, transparent 50%); color: var(--ink); }
-  #poster b { font-size: 60px; font-weight: 600; line-height: 1.1; }
-  #poster span { color: var(--light); font-size: 27px; }
+  #poster b { margin-left: -4px; font-size: 70px; font-weight: 250; letter-spacing: -0.012em; line-height: 1.15; }
+  #poster span { color: var(--light); font-size: 28px; }
 ` })
 await page.evaluate(() => {
   const poster = document.createElement('p')

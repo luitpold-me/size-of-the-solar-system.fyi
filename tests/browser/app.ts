@@ -37,7 +37,7 @@ export const frames = (page: Page, count = 8) => page.evaluate(async (n) => {
   for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame)
 }, count)
 
-/** Waits until the card has stopped moving. While a part of it slides open, a button can move away between press and release. */
+/** Waits until the details have stopped moving. While a part of them slides open, a button can move away between press and release. */
 export const atRest = (page: Page) => page.locator('#panel').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => {}))
 
 export async function goTo(page: Page, id: BodyId) {
@@ -85,7 +85,13 @@ export async function brightness(page: Page, points: [number, number][]) {
   }, { shot, points })
 }
 
-export const title = (page: Page) => page.locator('#panel h1')
+/** The largest words on the screen. While something is open, they are at its top. */
+export const title = (page: Page) => page.locator('#title h1, #panel h1').filter({ visible: true })
+/** Opens the details of what the title names. They stay open for what is chosen next. */
+export async function openDetails(page: Page) {
+  await page.locator('#title .details').click()
+  await expect(page.locator('#panel')).toBeVisible()
+}
 export const length = (v: Vec3) => Math.hypot(...v)
 export const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 

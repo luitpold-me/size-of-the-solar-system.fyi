@@ -47,12 +47,12 @@ export class Search {
   private active = 0
   private shown: Goal | null = null
 
-  constructor(root: HTMLElement, bodies: readonly Goal[], on: { choose(id: Goal['id']): void; focus(): void }) {
+  constructor(root: HTMLElement, bodies: readonly Goal[], choose: (id: Goal['id']) => void) {
     this.root = root
     this.bodies = bodies
     this.choose = (id) => {
       this.input.blur()
-      on.choose(id)
+      choose(id)
     }
     const { input, list } = this
     list.id = 'found'
@@ -74,7 +74,6 @@ export class Search {
     input.addEventListener('focus', () => {
       input.value = ''
       this.root.classList.add('on')
-      on.focus()
       this.update()
     })
     input.addEventListener('blur', () => {

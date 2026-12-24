@@ -128,6 +128,8 @@ export interface Fact {
   label: string
   value: string
   source: SourceId[]
+  /** What everybody asks first. */
+  main?: boolean
 }
 
 interface Note {
@@ -455,24 +457,28 @@ export function sourceUrl(source: SourceId, id: BodyId | null) {
 export function facts(id: BodyId, t: number, system: SolarSystem, all = true): Fact[] {
   const out: Fact[] = []
   const add = (label: string, value: string, ...source: SourceId[]) => out.push({ label, value, source })
+  const addMain = (...fact: Parameters<typeof add>) => {
+    add(...fact)
+    out.at(-1)!.main = true
+  }
   const parent = system.around(id, t)
-  if (parent) add(`From ${info(parent).name}`, formatKm(system.distance(id, parent, t)), 'horizons')
+  if (parent) (parent === 'earth' ? addMain : add)(`From ${info(parent).name}`, formatKm(system.distance(id, parent, t)), 'horizons')
   /** Astronomers count in au, most others do not. */
-  const far = (label: string, km: number, au: boolean) => add(label, `${formatKm(km)}${all && au ? ` (${formatAu(km)})` : ''}`, 'horizons', ...(all ? ['au' as const] : []))
-  if (id !== 'sun' && (all || !parent || isProbe(id))) far('From the Sun', system.distance(id, 'sun', t), true)
+  const far = (label: string, km: number, au: boolean, main: boolean) => (main ? addMain : add)(label, `${formatKm(km)}${all && au ? ` (${formatAu(km)})` : ''}`, 'horizons', ...(all ? ['au' as const] : []))
+  if (id !== 'sun' && (all || !parent || isProbe(id))) far('From the Sun', system.distance(id, 'sun', t), true, id === 'earth')
   // The same way as on the light ride: from surface to surface.
   if (id === 'earth') {
     // Light that leaves in the last minutes of 2099 arrives after the data ends.
     const aim = system.aimLight(id, t, radiusOf(id))
-    add('Sunlight takes', aim ? formatDuration(aim.seconds) : 'No data', 'horizons', 'light')
+    addMain('Sunlight needs', aim ? formatDuration(aim.seconds) : 'No data', 'horizons', 'light')
   }
   else {
     const d = system.distance(id, 'earth', t)
-    if (parent !== 'earth') far('From Earth', d, d > 1e7)
-    add('Light to Earth takes', lightTime(d), 'horizons', 'light')
+    if (parent !== 'earth') far('From Earth', d, d > 1e7, true)
+    addMain('Light needs', lightTime(d), 'horizons', 'light')
   }
   const speed = id === 'sun' || !(all || isProbe(id)) ? null : system.speed(id, t, parent)
-  if (speed !== null) add(parent ? `Speed around ${info(parent).name}` : isProbe(id) ? 'Speed relative to the Sun' : 'Speed around the Sun', `${sig(speed)} km/s`, 'horizons')
+  if (speed !== null) (isProbe(id) ? addMain : add)(parent ? `Speed around ${info(parent).name}` : isProbe(id) ? 'Speed relative to the Sun' : 'Speed around the Sun', `${sig(speed)} km/s`, 'horizons')
   if (isProbe(id)) {
     const { launched, by } = FLIGHTS[id]!
     add('Launched', launched, by ?? 'horizons')
@@ -483,11 +489,11 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
   const { from } = b
   const [x, y, z] = b.lengths ?? b.radii?.map((r) => r * 2) ?? []
   const size = (km: number) => (km < 1 ? `${sig(km * 1000, 3)} m` : `${sig(km, x > 1e3 ? 6 : 4)} km`)
-  if (isPoint(id)) add('Diameter', 'Not measured yet', 'wikipedia')
+  if (isPoint(id)) addMain('Diameter', 'Not measured yet', 'wikipedia')
   else if (y < x * 0.99) {
     const [unit, k] = x < 1 ? ['m', 1000] : ['km', 1]
-    add('Length, width, height', `${[x, y, z].map((v) => sig(v * k, 4)).join(' × ')} ${unit}`, from.size!)
-  } else add(x === z ? 'Diameter' : 'Diameter at the equator', size(x), from.size!)
+    addMain('Length, width, height', `${[x, y, z].map((v) => sig(v * k, 4)).join(' × ')} ${unit}`, from.size!)
+  } else addMain(x === z ? 'Diameter' : 'Diameter at the equator', size(x), from.size!)
   // Nobody can picture 10²³ kg, so the simple card goes without.
   if (all) {
     if (b.kg) add(b.massLabel ?? 'Mass', formatMass(b.kg), from.mass!)

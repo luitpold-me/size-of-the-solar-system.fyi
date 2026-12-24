@@ -1,5 +1,6 @@
 import { info, isProbe, moonsOf, type BodyId } from './bodies.ts'
 import data from './data/constants.json' with { type: 'json' } // also read by the build scripts
+import { cross } from './elements.ts'
 import type { Curve, Track, Vec3 } from './ephemeris.ts'
 import type { SourceId } from './facts.ts'
 import { RANGE } from './time.ts'
@@ -192,6 +193,23 @@ export class SolarSystem {
     if (!this.exists(id, t - h) || !this.exists(id, t + h)) return null
     const at = (x: number) => sub(this.position(id, x), this.position(around, x))
     return length(sub(at(t + h), at(t - h))) / 120
+  }
+
+  /**
+   * How far from the Sun the orbit of a planet lies in a direction, km. It hardly ever meets that line, so this is
+   * the distance of the place on the ellipse, as the planet moves at `t`, that is straight above or below it.
+   */
+  orbitToward(id: BodyId, direction: Vec3, t: number) {
+    const { start, end } = this.span(id)
+    const h = 0.5
+    const at = Math.max(start + h, Math.min(end - h, t))
+    const p = this.position(id, at)
+    const v = scale(sub(this.position(id, at + h), this.position(id, at - h)), 1 / (2 * h * 86400))
+    const gm = physical('sun')!.gm! + (physical(id)!.gm ?? 0)
+    const spin = cross(p, v)
+    const toPerihelion = sub(scale(cross(v, spin), 1 / gm), unit(p))
+    const [x, y] = direction
+    return dot(spin, spin) / gm / (1 + dot(toPerihelion, unit([x, y, -(spin[0] * x + spin[1] * y) / spin[2]])))
   }
 
   distance(a: BodyId, b: BodyId, t: number) {

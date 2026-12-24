@@ -47,6 +47,8 @@ interface Flight {
   h1: number
   seconds: number
   elapsed: number
+  /** Share of the way after a share of the time. */
+  pace: (s: number) => number
   at: (s: number) => { left: number; height: number }
 }
 
@@ -122,6 +124,11 @@ export class Camera {
   /** True once the free view has its full perspective, even during a trip. */
   get perspective() {
     return this.mode === 'free' && this.persp === 1
+  }
+
+  /** True while a trip to some place goes on. */
+  get trip() {
+    return this.flight !== null
   }
 
   /** True while a trip or a turn of its own goes on. */
@@ -277,18 +284,28 @@ export class Camera {
     this.anchor = anchor
   }
 
+  /** Zoom in the middle of the view, instead of whatever was still to do. In the free view, `fly` goes there. */
+  rezoom(logFactor: number) {
+    this.flight = null
+    if (this.mode === 'free') this.pose = null
+    this.anchor = null
+    this.zoomLeft = logFactor
+  }
+
   /** Follow another body without any visible jump. */
   retarget(oldPosition: Vec3, newPosition: Vec3) {
     this.offset = add(this.offset, sub(oldPosition, newPosition))
   }
 
-  flyTo(height: number) {
+  /** `soon` is for goals that a hand moves while the trip goes on: it starts at full speed. */
+  flyTo(height: number, soon = false) {
     this.stop()
     const from = this.offset
     const path = flightPath(length(from), this.height, height)
     this.flight = {
       from, h0: this.height, h1: height, elapsed: 0,
-      seconds: this.calm() ? 0 : Math.max(0.6, Math.min(5.5, path.length * 0.36)),
+      seconds: this.calm() ? 0 : soon ? 0.7 : Math.max(0.6, Math.min(5.5, path.length * 0.36)),
+      pace: soon ? (s) => 1 - (1 - s) ** 3 : ease,
       at: path.at,
     }
   }
@@ -330,7 +347,7 @@ export class Camera {
       const f = this.flight
       f.elapsed += dt
       const s = f.seconds ? Math.min(1, f.elapsed / f.seconds) : 1
-      const { left, height } = f.at(ease(s))
+      const { left, height } = f.at(f.pace(s))
       this.offset = scale(f.from, left)
       this.height = height
       if (s === 1) this.flight = null

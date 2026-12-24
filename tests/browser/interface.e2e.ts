@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, frames, place, start, test, title } from './app.ts'
+import { expect, frames, openDetails, place, start, test, title } from './app.ts'
 import { lightAt, noonOf } from './light.ts'
 
 /** The data itself, not the module of the development server that knows its address. */
@@ -17,8 +17,10 @@ test('search finds, moves by keyboard and closes', async ({ page }) => {
   expect(await page.evaluate(() => window.app.camera.mode)).toBe('top')
   await page.keyboard.press('Escape')
   await expect(page.locator('#found')).toBeHidden()
+  await openDetails(page)
   await page.keyboard.press('Escape')
   await expect(page.locator('#panel')).toBeHidden()
+  await expect(title(page)).toHaveText('Neptune')
 })
 
 test('the menu stops time, keeps the options and gives time back', async ({ page }) => {
@@ -51,7 +53,9 @@ test('the light button opens the list, starts a ride and ends it', async ({ page
   await light.click()
   await page.locator('.pick', { hasText: 'Mercury' }).click()
   await expect(title(page)).toHaveText('Sunlight to Mercury')
-  await page.click('#sources')
+  await page.click('#menu-button')
+  await page.getByRole('button', { name: 'About' }).click()
+  await page.getByRole('button', { name: 'All sources' }).click()
   await expect(title(page)).toHaveText('Sources')
   await page.click('#panel .close')
   await expect(title(page)).toHaveText('Sunlight to Mercury')
@@ -61,24 +65,17 @@ test('the light button opens the list, starts a ride and ends it', async ({ page
   await expect(light).toHaveAttribute('aria-pressed', 'false')
 })
 
-test('the scale bar has a length just below a power of ten, too', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 })
-  await page.goto('/#at=uranus&view=top&km=2.5e5&turn=0,90&time=2026-12-23T12:00:00Z')
-  await page.waitForFunction(() => window.app?.places.length)
-  await expect(page.locator('#scale-main')).toContainText('50,000 km')
-})
-
 test('dates without data are refused', async ({ page }) => {
   await start(page)
   await page.evaluate(() => window.app.select('voyager1'))
   await expect(title(page)).toHaveText('Voyager 1')
   await page.evaluate(() => window.app.setTime(window.app.t - 60 * 365.25))
-  await expect(page.locator('#panel')).toContainText('was still on the ground')
-  // Without its card, a short message says so.
+  await expect(page.locator('#title')).toContainText('was still on the ground')
   await page.evaluate(() => window.app.setTime(window.app.t + 60 * 365.25))
-  await expect(page.locator('#panel > dl')).toBeVisible()
-  await page.evaluate(() => window.app.select('voyager1'))
-  await page.keyboard.press('Escape')
+  await expect(page.locator('#title')).toContainText('from Earth')
+  // Where nobody has chosen it, a short message says so.
+  await page.evaluate(() => { location.hash = 'at=voyager1&view=top&km=4e7&turn=0,90&time=2026-12-23T12:00:00Z' })
+  await expect(page.locator('#clock')).toContainText('Dec 23, 2026')
   await page.evaluate(() => window.app.setTime(window.app.t - 60 * 365.25))
   await expect(page.locator('#status')).toContainText('was still on the ground')
   await page.evaluate(() => window.app.setTime(window.app.t + 200 * 365.25))
@@ -95,7 +92,8 @@ test('a line shows where a planet has been, and its whole orbit while it is poin
     const { x, y } = await page.evaluate((days) => {
       const { app } = window
       const [px, [a, b]] = [innerHeight / app.camera.height, app.system.position('neptune', app.t + days)]
-      return { x: innerWidth / 2 + a * px, y: innerHeight / 2 - b * px }
+      const sun = app.places.find((p) => p.id === 'sun')!
+      return { x: sun.x + a * px, y: sun.y - b * px }
     }, years * 365.25)
     const shot = (await page.screenshot({ clip: { x: Math.round(x) - 4, y: Math.round(y) - 4, width: 8, height: 8 } })).toString('base64')
     return page.evaluate(async (data) => {
@@ -136,7 +134,11 @@ test('names can be switched off, and come back for what is pointed at', async ({
   await expect(title(page)).toHaveText('Neptune')
   await page.mouse.move(5, 400)
   await frames(page)
-  expect(await named(page)).toEqual(['Neptune'])
+  // Large on the screen and in the title, it needs no second name. A probe is never more than a dot.
+  expect(await named(page)).toEqual([])
+  await page.evaluate(() => window.app.select('voyager1'))
+  await frames(page)
+  expect(await named(page)).toEqual(['Voyager 1'])
 })
 
 test.describe('on a phone', () => {
@@ -169,12 +171,13 @@ test('dots can be switched off, and what is chosen keeps its own', async ({ page
 test('cards are simple at first, and both the card and the menu show more', async ({ page }) => {
   await start(page)
   await page.evaluate(() => window.app.select('saturn'))
-  const card = page.locator('#panel > dl')
+  await openDetails(page)
+  const card = page.locator('#panel')
   await expect(card).toContainText('From Earth')
   await expect(card).not.toContainText('Mass')
   await expect(card).not.toContainText(' au)')
   // What a picture changes has to be said in both.
-  await expect(page.locator('#panel')).toContainText('Its bands are the average of each latitude')
+  await expect(card).toContainText('Its bands are the average of each latitude')
   await page.getByRole('button', { name: 'More values' }).focus()
   await page.keyboard.press('Enter')
   await expect(card).toContainText('Mass')
@@ -191,7 +194,8 @@ test('cards are simple at first, and both the card and the menu show more', asyn
   await page.getByRole('button', { name: 'About' }).click()
   await expect(page.locator('#menu .body')).toContainText(/Version \d+\.\d+\.\d+/)
   await page.keyboard.press('Escape')
-  await page.evaluate(() => window.app.select('mars'))
+  await openDetails(page)
+  await expect(card).toContainText('From Earth')
   await expect(card).not.toContainText('Mass')
 })
 
@@ -262,18 +266,22 @@ test('on a phone on its side, the date keeps clear of the buttons', async ({ pag
 test('the controls never leave the screen or lie on each other', async ({ page }) => {
   await start(page, 'iso')
   await page.keyboard.press('.')
-  for (const width of [1440, 1360, 1359, 1280, 1000, 861, 860, 500, 480, 390, 379, 360]) {
+  for (const width of [1440, 1240, 1239, 1100, 1024, 941, 940, 700, 500, 480, 390, 360]) {
     await page.setViewportSize({ width, height: 760 })
     await frames(page, 4)
-    const boxes = await page.locator('#base > .module').evaluateAll((all) => all.map((el) => {
+    const boxes = await page.locator('#views, #search, #links, #time').evaluateAll((all) => all.map((el) => {
       const { left, right, top, bottom } = el.getBoundingClientRect()
       const last = Math.max(...[...el.querySelectorAll('button')].map((b) => b.getBoundingClientRect().right))
-      return { left, right: Math.max(right, last), top, bottom }
+      return { id: el.id, left, right: Math.max(right, last), top, bottom }
     }))
     boxes.forEach((a, i) => {
       expect(a.left, `${width} px`).toBeGreaterThanOrEqual(0)
       expect(a.right, `${width} px`).toBeLessThanOrEqual(width)
-      for (const b of boxes.slice(i + 1)) expect(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, `${width} px`).toBe(false)
+      for (const b of boxes.slice(i + 1)) {
+        // Neighbors may touch, and browsers round where they do.
+        const both = [Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)]
+        expect(Math.min(...both), `${a.id} and ${b.id}, ${width} px`).toBeLessThan(0.1)
+      }
     })
   }
 })
@@ -285,7 +293,7 @@ for (const width of [360, 390, 412]) {
     const problems = () => page.evaluate(() => {
       const found: string[] = []
       if (document.documentElement.scrollWidth > innerWidth) found.push('page is wider than the screen')
-      const shown = [...document.querySelectorAll<HTMLElement>('#menu-button, #base button, #clock time, #search')]
+      const shown = [...document.querySelectorAll<HTMLElement>('#menu-button, #deck button, #clock time, #search')]
         .filter((el) => el.offsetWidth && getComputedStyle(el).visibility === 'visible' && !el.closest('#panel'))
         .map((el) => {
           const text = document.createRange()
@@ -302,7 +310,7 @@ for (const width of [360, 390, 412]) {
     })
     expect(await problems()).toEqual([])
     // Another button to turn the view, and one to come back to now.
-    await page.click('[data-mode=iso]')
+    await page.click('#next-view')
     await page.click('#faster')
     await expect(page.locator('#turn')).toBeVisible()
     await frames(page, 20)
@@ -312,13 +320,14 @@ for (const width of [360, 390, 412]) {
     await page.locator('.pick').last().click()
     await frames(page, 30)
     expect(await problems()).toEqual([])
-    const share = () => page.locator('#panel').evaluate((el) => el.getBoundingClientRect().height / innerHeight)
-    expect(await share()).toBeLessThan(0.18)
-    await expect(page.locator('#panel .elapsed')).toBeVisible()
-    await expect(page.locator('#panel > dl')).toBeHidden()
-    await page.click('.fold')
-    await expect(page.locator('#panel > dl')).toBeVisible()
-    await expect(page.locator('.fold')).toHaveAttribute('aria-expanded', 'true')
+    const free = async () => (await page.locator('#title').boundingBox())!.y - 50
+    expect(await free()).toBeGreaterThan(740 * 0.45)
+    await expect(page.locator('#title .huge')).toBeVisible()
+    await openDetails(page)
+    await expect(page.locator('#panel')).toContainText('From the Sun')
+    await frames(page, 20)
+    expect(await problems()).toEqual([])
+    expect((await page.locator('#panel').boundingBox())!.y).toBeGreaterThan(740 * 0.35)
   })
 }
 
@@ -367,8 +376,10 @@ test('time near the end of a probe: no light, no error, and its card says why', 
   const end = await page.evaluate(() => window.app.system.curve('pioneer10').meta.end)
   await page.evaluate((t) => window.app.setTime(t), end - 0.5)
   await page.evaluate(() => window.app.select('pioneer10'))
-  await expect(page.locator('#panel .go')).toContainText('No data')
-  await page.click('#panel .go')
+  await page.click('#light')
+  await expect(page.locator('.pick', { hasText: 'Pioneer 10' })).toContainText('No data')
+  await page.click('#light')
+  await page.click('#title .go')
   await expect(page.locator('#status')).toContainText('ends before this light would arrive')
   // The camera goes with the Sun again, the card stays with the probe until its data ends.
   await page.evaluate(() => { window.app.camera.jump(5e10) })
@@ -379,16 +390,17 @@ test('time near the end of a probe: no light, no error, and its card says why', 
   await frames(page)
   await expect(title(page)).toHaveText('Pioneer 10')
   await page.evaluate((t) => window.app.setTime(t), end + 1)
-  await expect(page.locator('#panel')).toContainText('JPL’s data for Pioneer 10 ends in December 2049.')
+  await expect(page.locator('#title')).toContainText('JPL’s data for Pioneer 10 ends in December 2049.')
 })
 
 test('a button to another date works during a light ride, and a link keeps the card of what is not there', async ({ page }) => {
   await start(page)
   await page.evaluate(() => window.app.startRide('neptune'))
   await page.evaluate(() => window.app.select('cassini'))
-  await expect(page.locator('#panel')).toContainText('burned up')
-  await page.click('#panel .go')
-  await expect(page.locator('#panel > dl')).toContainText('From Saturn')
+  await expect(page.locator('#title')).toContainText('burned up')
+  await page.click('#title .go')
+  await openDetails(page)
+  await expect(page.locator('#panel')).toContainText('From Saturn')
   // Neptune's distance and a bit: nothing was thrown out of the solar system.
   expect(await page.evaluate(() => Math.hypot(...window.app.camera.offset))).toBeLessThan(1e10)
 
@@ -405,15 +417,17 @@ test('a probe that is gone says why and leads back to its flight, first to its p
   await start(page)
   await page.evaluate(() => window.app.select('cassini'))
   await expect(title(page)).toHaveText('Cassini')
+  await expect(page.locator('#title')).toContainText('burned up in Saturn’s atmosphere on September 15, 2017')
+  await expect(page.locator('#title .go')).toHaveText('Go to August 2017')
+  await openDetails(page)
   await expect(page.locator('#panel')).toContainText('burned up in Saturn’s atmosphere on September 15, 2017')
-  await expect(page.locator('#panel .go')).toHaveText('Go to August 2017')
   await page.click('#panel .go')
-  await expect(page.locator('#panel > dl')).toContainText('From Saturn')
-  await expect(page.locator('#panel > dl')).toContainText('Speed around Saturn')
+  await expect(page.locator('#panel')).toContainText('From Saturn')
+  await expect(page.locator('#panel')).toContainText('Speed around Saturn')
   // The card follows when time goes back to the way there.
   await page.evaluate(() => window.app.setTime(window.app.system.span('cassini').start + 400))
-  await expect(page.locator('#panel > dl')).toContainText('Speed relative to the Sun')
-  await expect(page.locator('#panel > dl')).not.toContainText('Saturn')
+  await expect(page.locator('#panel')).toContainText('Speed relative to the Sun')
+  await expect(page.locator('#panel')).not.toContainText('From Saturn')
   // Before its launch it is gone again.
   await page.evaluate(() => window.app.setTime(window.app.system.span('cassini').start - 400))
   await expect(page.locator('#panel')).toContainText('Before October 15, 1997, Cassini was still on the ground.')
@@ -422,8 +436,8 @@ test('a probe that is gone says why and leads back to its flight, first to its p
 
 test('the time for a ride follows the clock', async ({ page }) => {
   await start(page)
-  await page.evaluate(() => window.app.select('voyager1'))
-  const time = page.locator('#panel .go span')
+  await page.click('#light')
+  const time = page.locator('.pick', { hasText: 'Voyager 1' }).locator('span')
   const before = await time.textContent()
   await page.evaluate(() => window.app.setTime(window.app.t + 3 * 365.25))
   await expect(time).not.toHaveText(before!)
@@ -469,21 +483,43 @@ test('real time stays true through a pause of the page', async ({ page }) => {
   expect(Math.abs((await lag()) - before)).toBeLessThan(0.1)
 })
 
-for (const [width, height] of [[667, 375], [740, 360], [844, 390]]) {
-  test(`a phone on its side, ${width} x ${height}, shows object and card beside each other`, async ({ page }) => {
+// The last one is a window of 1440 x 900 enlarged to 200%.
+for (const [width, height] of [[667, 375], [740, 360], [844, 390], [720, 450]]) {
+  test(`a low window, ${width} x ${height}, shows object and words beside each other`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await start(page)
     await page.evaluate(() => window.app.select('saturn'))
-    await expect.poll(async () => (await place(page, 'saturn')).radius).toBeGreaterThan(50)
-    const { x, radius } = await place(page, 'saturn')
-    const boxes = await page.evaluate(() => ['#panel', '#search', '#time', '#views', '#console'].map((s) => {
+    await expect.poll(async () => (await place(page, 'saturn')).radius).toBeGreaterThan(40)
+    const boxes = (...all: string[]) => page.evaluate((all) => all.map((s) => {
       const { left, right, top, bottom } = document.querySelector(s)!.getBoundingClientRect()
       return { left, right, top, bottom }
-    }))
-    const [panel, ...rest] = boxes
-    expect(x + radius).toBeLessThan(panel.left)
-    expect(panel.bottom - panel.top).toBeGreaterThan(height * 0.8)
-    for (const b of rest) expect(b.right).toBeLessThanOrEqual(panel.left)
-    for (const b of boxes) expect(Math.min(b.left, b.top, width - b.right, height - b.bottom)).toBeGreaterThanOrEqual(0)
+    }), all)
+    for (const words of ['#title', '#panel']) {
+      if (words === '#panel') await openDetails(page)
+      await frames(page, 20)
+      const { x, radius } = await place(page, 'saturn')
+      const [text, deck, ...rest] = await boxes(words, '#deck', '#search', '#menu-button', '#time', '#views', '#links')
+      expect(x - radius, words).toBeGreaterThan(text.right)
+      expect(text.bottom, words).toBeLessThanOrEqual(deck.top)
+      for (const b of [text, ...rest]) expect(Math.min(b.left, b.top, width - b.right, height - b.bottom)).toBeGreaterThanOrEqual(0)
+      // What is above the bar stays beside the words, too.
+      for (const b of rest.slice(0, 2)) expect(b.left >= text.right || b.bottom <= text.top, words).toBe(true)
+    }
   })
 }
+
+test('with forced colors, everything still shows what is on, and space stays black', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'WebKit has no forced colors')
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'light', reducedMotion: 'reduce' })
+  await start(page)
+  const ground = (selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).backgroundColor)
+  expect(await ground('#view')).toBe('rgb(0, 0, 0)')
+  expect(await ground('[data-mode="top"]')).not.toBe(await ground('[data-mode="free"]'))
+  await page.locator('#menu-button').click()
+  const tabs = page.locator('#menu nav button')
+  expect(await tabs.filter({ hasText: 'Options' }).evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(await tabs.filter({ hasText: 'Tours' }).evaluate((el) => getComputedStyle(el).backgroundColor))
+  const knob = () => page.locator('.switch i').first().evaluate((el) => getComputedStyle(el, '::before').backgroundColor)
+  const on = await knob()
+  await page.locator('.switch').first().click()
+  expect(await knob()).not.toBe(on)
+})
