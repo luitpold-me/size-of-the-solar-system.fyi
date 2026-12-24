@@ -19,6 +19,9 @@ test('a link brings back the view, finer than a pixel', () => {
     { ...view, at: 'earth', card: 'earthfield' },
     { ...view, mode: 'top', at: 'star-sirius', card: 'star-sirius', km: 2e14, offset: [0, 0, 0] },
     { ...view, at: 'earth', card: 'figure-leo', km: 80000, offset: [-76000, 1000, 9000] },
+    { ...view, at: 'sun', card: 'galaxy', km: 1.1e18, offset: [2e17, -1e17, 3e16] },
+    { ...view, mode: 'top', at: 'sun', card: 'stars', km: 2.4e16, offset: [0, 0, 0] },
+    { ...view, at: 'sgra-s2', card: 'sgra-s2', km: 7.3e11 },
     { ...view, at: 'sun', card: 'figure-ori', km: 5e16, offset: [2e16, 1e16, -3e15] },
     { ...view, card: null, light: { kind: 'flash', body: 'sun', after: 0, back: true } },
   ]

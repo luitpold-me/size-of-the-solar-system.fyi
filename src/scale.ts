@@ -157,6 +157,7 @@ export class Scale {
   measure() {
     this.flagHeight = this.flag.offsetHeight
     const height = this.track.offsetHeight
+    this.root.classList.toggle('short', height < this.flagHeight)
     if (height === this.height) return
     this.height = height
     this.arrange()

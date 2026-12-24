@@ -164,9 +164,11 @@ export class Galaxy {
   }
   private readonly glow: THREE.Mesh
   private corners = ''
-  private readonly lines = TRACES.map(({ points }) => {
+  private readonly lines = TRACES.map(({ points, over }) => {
     const path: Path = { count: points.length, points: Float64Array.from(points.flatMap((p) => scale(p, LY_KM))), days: new Float64Array(points.length), center: [0, 0, 0], back: 0 }
-    return { path, drawn: new PathLine('#aab4d6') }
+    const drawn = new PathLine(over ? '#ffffff' : '#aab4d6')
+    if (over) drawn.mesh.renderOrder = 1
+    return { path, drawn }
   })
   private dots: THREE.Points | null = null
   private loading = false
@@ -247,9 +249,11 @@ export class Galaxy {
     own.uHalfLy.value.set(half * f.aspect, half)
     own.uBendLy.value = f.k * LY_KM
     own.uLight.value = this.shown
+    // Between the stars, a line without anything around it would say nothing. They come when the arms can be seen as arms.
+    const strength = lines * Math.max(0, 2 * this.shown - 1)
     for (const { path, drawn } of this.lines) {
-      drawn.mesh.visible = lines > 0
-      if (lines) drawn.set(path, this.shown * lines, 0.8, true, f)
+      drawn.mesh.visible = strength > 0
+      if (strength) drawn.set(path, strength, 0.8, true, f)
     }
   }
 }

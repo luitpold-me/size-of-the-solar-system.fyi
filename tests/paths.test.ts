@@ -118,3 +118,15 @@ test('lines look smooth wherever the camera looks closely', () => {
   expect(worst).toBeLessThan(1e-3)
   expect(p.count).toBeLessThan(600)
 })
+
+test('the sharp end of a long orbit bends without corners', () => {
+  // S29 turns around within months, on an orbit of 88 years.
+  const c = system.position('sgra', 9850)
+  const p = pathOf('sgra-s29', system).at(9850, c, c, 7.3e11, true)
+  let most = 0
+  for (let i = 2; i < p.count; i++) {
+    const [a, b] = [sub(point(p, i - 1), point(p, i - 2)), sub(point(p, i), point(p, i - 1))]
+    most = Math.max(most, Math.acos(Math.min(1, dot(a, b) / length(a) / length(b))))
+  }
+  expect((most * 180) / Math.PI).toBeLessThan(20)
+})

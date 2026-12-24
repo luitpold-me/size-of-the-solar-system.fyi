@@ -206,7 +206,7 @@ export const GUIDES: Guide[] = [
       },
       {
         title: 'All the stars we see', about: 'stars', source: ['hyg', 'dr4', 'hipparcos'],
-        text: () => `Of the stars that the naked eye can see, about 97 in 100 are less than ${sig(SEEN_LY, 1)} light-years away. All constellations are made of them.`,
+        text: () => `All constellations are made of stars that the naked eye can see. About 97 in 100 of those are less than ${sig(SEEN_LY, 1)} light-years away.`,
       },
       {
         title: 'The galaxy around them', about: 'galaxy', source: ['milkyWay', 'centerOrbits', 'horizons'],

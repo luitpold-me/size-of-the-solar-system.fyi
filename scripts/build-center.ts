@@ -9,7 +9,7 @@ import { apart, ellipse, skyAt, type Entry } from './pairs.ts'
 /** GRAVITY collaboration 2024, https://arxiv.org/abs/2409.12261, table B.1. Solar masses. */
 const MASS = 4.2996e6
 const GM_SUN = 132712440041.279
-/** From there too: parsecs that its distance may be off by, and what the instrument adds, from GRAVITY 2022. */
+/** From there too: parsecs that its distance may be off by. The other 33 are what the instrument adds, from table 1 of Event Horizon Telescope 2022. */
 const OFF = Math.hypot(8.6, 33)
 /** Event Horizon Telescope 2022, https://arxiv.org/abs/2311.08680, table 1: a ring this many millionths of an arcsecond wide. How thick it is, as a share of that, is only known to be 0.3 to 0.5. */
 const RING = 51.8
@@ -43,13 +43,17 @@ const FOUR: Record<string, [newer: Orbit, older: Orbit, year: number]> = {
 const NAMES: Record<string, string> = { S2: 'S0-2', S38: 'S0-38', S55: 'S0-102' }
 const COLUMNS = ['a', 'e', 'i', 'Omega', 'w']
 const read = ([a, e, i, node, angle, years, closest]: string[]) => orbit(+a, +e, +i, +node, +angle, +closest, +years)
-/** von Fellenberg et al. 2022, https://arxiv.org/abs/2205.07595, whose table rounds the sizes so much that they are up to 6% off. The periods say them better. And Gillessen et al. 2017, https://arxiv.org/abs/1611.09144. */
+/** von Fellenberg et al. 2022, https://arxiv.org/abs/2205.07595, whose table rounds the sizes so much that they are up to 4% off. The periods say them better. And Gillessen et al. 2017, https://arxiv.org/abs/1611.09144. */
 const newer = new Map((await paper('J/ApJ/932/L6/table4', ['MPE', 'UCLA', ...COLUMNS, 'Per', 't0'])).map(([name, also, , ...row]) => [name, { also, orbit: read([String(sizeOf(+row[4])), ...row]) }]))
 const older = new Map((await paper('J/ApJ/837/30/table3', ['Star', ...COLUMNS, 'Per', 'Tp'])).filter((row) => row[6]).map(([name, ...row]) => [name, read(row)]))
 
 const sky = skyAt(...SKY)
-/** The farthest that two orbits put a star apart, as a share of half the length of the first. */
-const between = (a: Orbit, b: Orbit) => Math.max(...Array.from({ length: 301 }, (_, i) => length(sub(apart(a, 1950 + i / 2), apart(b, 1950 + i / 2))))) / a[1]
+/** The farthest that two orbits put a star apart, as a share of half the length of the first. Every other day, because S2 passes the black hole within weeks. */
+function between(a: Orbit, b: Orbit) {
+  let most = 0
+  for (let year = 1950; year <= 2100; year += 0.005) most = Math.max(most, length(sub(apart(a, year), apart(b, year))))
+  return most / a[1]
+}
 const all = [...Object.entries(FOUR).map(([name, [a, b, year]]) => ({ name, also: NAMES[name], a, b, year, from: ['centerOrbits', 'centerOrbits2022'] })),
   ...[...newer].filter(([name]) => !(name in FOUR) && older.has(name)).map(([name, { also, orbit: a }]) => ({ name, also, a, b: older.get(name)!, year: 2010, from: ['youngOrbits', 'olderOrbits'] }))]
 const good = all.filter(({ a, b }) => between(a, b) < AGREE).sort((p, q) => p.a[0] - q.a[0])

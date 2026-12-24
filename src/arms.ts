@@ -11,6 +11,8 @@ export interface Trace {
   points: Vec3[]
   /** Where its name stands. */
   at: Vec3
+  /** Drawn over the dots, which would hide so small a circle. */
+  over?: true
 }
 export type TraceId = `trace-${string}`
 
@@ -51,6 +53,6 @@ const arms = ARMS.map(([name, from, to, bend, kpc, before, after]): Trace => {
 export const SEEN_LY = 4000
 const round = (angle: number) => inPlane((SEEN_LY / 1000 / PARSEC_LY) * Math.cos(angle), (SEEN_LY / 1000 / PARSEC_LY) * Math.sin(angle))
 export const TRACES: Trace[] = [
-  ...arms, { id: 'trace-seen', name: 'Nearly all stars we see', rank: 3, at: round(-2), points: Array.from({ length: 121 }, (_, i) => round((i / 60) * Math.PI)) },
+  ...arms, { id: 'trace-seen', name: 'Nearly all stars we see', rank: 3, at: round(-2), over: true, points: Array.from({ length: 121 }, (_, i) => round((i / 60) * Math.PI)) },
 ]
 export const traceOf = (id: string) => TRACES.find((trace) => trace.id === id)

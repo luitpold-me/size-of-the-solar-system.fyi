@@ -171,13 +171,14 @@ export const SOURCES = {
   youngOrbits: { label: 'Orbits of young stars in the center, von Fellenberg 2022', url: 'https://arxiv.org/abs/2205.07595' },
   olderOrbits: { label: 'Orbits of stars in the center, Gillessen 2017', url: 'https://arxiv.org/abs/1611.09144' },
   centerImage: { label: 'Picture of Sagittarius A*, Event Horizon Telescope 2022', url: 'https://arxiv.org/abs/2311.08680' },
+  centerLight: { label: 'Light of stars in the center, Habibi 2017', url: 'https://arxiv.org/abs/1708.06353' },
   horizon: { label: 'Size of a black hole on Wikipedia', url: 'https://en.wikipedia.org/wiki/Schwarzschild_radius' },
   galaxyTurn: { label: 'Motion of Sagittarius A*, Reid & Brunthaler 2020', url: 'https://arxiv.org/abs/2001.04386' },
   arms: { label: 'Spiral arms and places where stars are born, Reid 2019', url: 'https://arxiv.org/abs/1910.03357' },
   cepheids: { label: 'Cepheids in the Milky Way, Skowron 2025', url: 'https://arxiv.org/abs/2406.09113' },
   openClusters: { label: 'Open star clusters, Hunt & Reffert 2024', url: 'https://arxiv.org/abs/2403.05143' },
   globulars: { label: 'Globular star clusters, Baumgardt & Vasiliev 2021', url: 'https://arxiv.org/abs/2105.09526' },
-  hipparcosGuide: { label: 'Directions of the Milky Way, Hipparcos catalog, section 1.5.3', url: 'https://www.cosmos.esa.int/web/hipparcos/catalogues' },
+  hipparcosGuide: { label: 'Directions of the Milky Way, Hipparcos catalog, section 1.5.3', url: 'https://www.cosmos.esa.int/documents/532822/552851/vol1_all.pdf' },
   milkyWay: { label: 'The Milky Way, NASA', url: 'https://imagine.gsfc.nasa.gov/science/objects/milkyway1.html' },
   joyce: { label: 'Betelgeuse in a model, Joyce 2020', url: 'https://arxiv.org/abs/2006.09837' },
   starNames: { label: 'Star names approved by the International Astronomical Union', url: 'https://exopla.net/star-names/modern-iau-star-names/' },
@@ -475,7 +476,7 @@ const HOLE_NOTES: Note[] = [
   { text: EARTH_DATES, source: ['centerOrbits', 'light'] },
 ]
 const closeNotes = ({ from }: CloseStar): Note[] => [
-  { text: 'Its size is not known, so only its position is shown.', source: ['wikipedia'] },
+  { text: 'Nobody has measured how large it is. For a few of these stars, their light gives an estimate. So only its position is shown.', source: ['centerLight'] },
   { text: 'The gravity of the black hole is so strong that the orbit itself slowly turns. That follows from the theory of relativity.', source: ['centerOrbits'] },
   { text: `Two studies of its orbit were compared, and the newer one is shown. ${EARTH_DATES}`, source: from },
 ]
@@ -689,9 +690,9 @@ function holeFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fa
     { label: 'Mass', value: `${sig(suns / 1e6, 2)} million Suns${all ? ` (${formatMass(HOLE.gm / G)})` : ''}`, source: all ? [measured, 'gravity'] : [measured], main: true },
     { label: 'Diameter of its horizon', value: `${sig((2 * horizonKm) / 1e6, 3)} million km, ${sig(horizonKm / radiusOf('sun'), 2)} times the Sun`, source: [measured, 'horizon'], main: true },
     { label: 'Diameter of the ring of light', value: `${sig((2 * ring.km) / 1e6, 2)} million km`, source: ['centerImage', measured], main: true },
-    ...(all ? [{ label: 'Give or take', value: `${sig((system.distance(id, 'earth', t) / LY_KM) * error, 2)} light-years`, source: [measured, 'centerOrbits2022'] } as Fact] : []),
+    ...(all ? [{ label: 'Give or take', value: `${sig((system.distance(id, 'earth', t) / LY_KM) * error, 2)} light-years`, source: [measured, 'centerImage'] } as Fact] : []),
     { label: 'Stars shown around it', value: String(CLOSE_STARS.length), source: ['centerOrbits', 'youngOrbits'] },
-    { label: 'Speed relative to the Sun', value: `${sig(kmPerSecond, 3)} km/s, mostly the Sun’s own way around it`, source: ['galaxyTurn', 'arms'] },
+    { label: 'Speed relative to the Sun', value: `${sig(kmPerSecond, 3)} km/s, mostly from the Sun’s own orbit around the center`, source: ['galaxyTurn', 'arms'] },
   ]
 }
 

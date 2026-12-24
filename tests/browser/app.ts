@@ -86,6 +86,20 @@ export async function brightness(page: Page, points: [number, number][]) {
   }, { shot, points })
 }
 
+/** How many pixels are clearly blue. The glow of the galaxy, its lines, and nearly all stars are not. */
+export async function blue(page: Page) {
+  const shot = (await page.screenshot()).toString('base64')
+  return page.evaluate(async (shot) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob())
+    const g = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+    g.drawImage(image, 0, 0)
+    const { data } = g.getImageData(0, 0, image.width, image.height)
+    let count = 0
+    for (let i = 0; i < data.length; i += 4) if (data[i + 2] > 90 && data[i + 2] > 1.6 * data[i]) count++
+    return count
+  }, shot)
+}
+
 /** The largest words on the screen. While something is open, they are at its top. */
 export const title = (page: Page) => page.locator('#title h1, #panel h1').filter({ visible: true })
 /** Opens the details of what the title names. They stay open for what is chosen next. */

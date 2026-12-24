@@ -26,7 +26,7 @@ function load(): Settings {
 interface Switch { key: keyof Settings; name: string; text: string }
 const VIEW: Switch[] = [
   { key: 'night', name: 'Brighten night sides', text: 'Shows the whole globe. Off, night sides are black.' },
-  { key: 'orbits', name: 'Orbits and flight paths', text: 'Off, you see space the way it is: without lines.' },
+  { key: 'orbits', name: 'Orbits and flight paths', text: 'Lines along the way of planets, moons, stars, and probes.' },
   { key: 'names', name: 'Names', text: 'Off, only what you choose or point at has a name.' },
   { key: 'dots', name: 'Dots', text: 'Mark what is too small to see. Off, only names and lines lead there.' },
   { key: 'belts', name: 'Small bodies', text: `${(GROUPS.reduce((sum, g) => sum + g.shown, 0) + BODIES.filter((b) => b.dot && b.parent).length).toLocaleString('en-US')} asteroids, icy bodies and small moons as dots. Hidden when you come close.` },

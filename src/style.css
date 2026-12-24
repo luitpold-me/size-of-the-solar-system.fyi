@@ -163,7 +163,7 @@ input { -webkit-user-select: text; user-select: text; }
 /* Darkens the lines behind the words without an edge. On a bright disk that would not do, so there it is a plate, with a step where the name is shorter than the sentence. */
 #title::before {
   content: ''; position: absolute; inset: -30px -40px -14px; z-index: -1; background: rgb(0 0 0 / 0.66);
-  -webkit-mask: linear-gradient(to top, #000 70%, transparent), linear-gradient(to right, #000 60%, transparent); -webkit-mask-composite: source-in; mask-composite: intersect;
+  -webkit-mask: linear-gradient(to top, #000 70%, transparent), linear-gradient(to right, #000 calc(100% - 64px), transparent); -webkit-mask-composite: source-in; mask-composite: intersect;
 }
 #title.disk::before {
   --pad: 40px; --top: 16px; inset: calc(-1 * var(--top)) auto -14px -18px; width: calc(var(--words) + var(--pad)); background: rgb(0 0 0 / 0.8); -webkit-mask: none; mask: none;
@@ -192,6 +192,8 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--cyan); text-decoration:
 #scale { --name: 28px; position: fixed; right: env(safe-area-inset-right); top: 48px; bottom: calc(var(--deck) + 40px); width: 0; pointer-events: none; }
 #scale .track, #scale .flag { pointer-events: auto; touch-action: none; cursor: ns-resize; }
 #scale .track { position: absolute; right: 0; width: 44px; height: 100%; }
+/* Shorter than its own flag, it would cover what is above. */
+#scale.short { visibility: hidden; }
 #scale .track:focus-visible { outline-offset: -3px; }
 .ticks i { position: absolute; right: 0; width: 9px; height: 1px; background: var(--dim); opacity: 0.45; }
 .ticks .long { width: 18px; opacity: 1; }
@@ -492,6 +494,7 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--cyan); text-decoration:
   #view { background: #000; forced-color-adjust: none; }
   /* What lies on black space keeps its colors. Elsewhere, shades and shadows are gone that say what is on. */
   #title, #scale, #labels, #messages, #tour { forced-color-adjust: none; }
+  .swatch::before { forced-color-adjust: none; }
   .switch i::before { forced-color-adjust: none; background: CanvasText; }
   .switch[aria-checked='true'] i::before { background: Highlight; }
   #views :is([aria-pressed='true'], .on), #links .on, #menu nav [aria-current='true'], #found [aria-selected='true'] { forced-color-adjust: none; background: Highlight; color: HighlightText; }

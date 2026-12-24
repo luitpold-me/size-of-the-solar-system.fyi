@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { BODIES } from '../src/bodies.ts'
 import { BORDERS } from '../src/borders.ts'
 import { FIGURES } from '../src/figures.ts'
+import { VISTAS } from '../src/vistas.ts'
 import { ORBITS } from '../src/orbits.ts'
 import { find } from '../src/search.ts'
 
@@ -69,6 +70,12 @@ test('stars and constellations are found by any of their names, the brighter sta
 test('the black hole and its stars are found by all their names, and the constellation keeps its own', () => {
   const all = (query: string) => find(query, [...BODIES, ...FIGURES]).map((b) => b.name)
   expect(all('sagittarius')[0]).toBe('Sagittarius')
-  for (const query of ['sagittarius a', 'black hole', 'center of the milky way']) expect(all(query)[0], query).toBe('Sagittarius A*')
+  for (const query of ['sagittarius a', 'sgr a*', 'black hole', 'center of the milky way']) expect(all(query)[0], query).toBe('Sagittarius A*')
   for (const query of ['s2', 's0-2']) expect(all(query)[0], query).toBe('S2')
+})
+
+test('what has its name or its dots in the galaxy leads to the galaxy', () => {
+  const all = (query: string) => find(query, [...BODIES, ...FIGURES, ...VISTAS]).map((b) => b.name)
+  for (const query of ['galaxy', 'spiral arm', 'perseus arm', 'cepheids', 'globular cluster', 'open clusters']) expect(all(query), query).toEqual(['Milky Way'])
+  expect(all('perseus')[0]).toBe('Perseus')
 })

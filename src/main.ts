@@ -15,7 +15,7 @@ import { SOURCES, absence, borderFacts, borderNotes, facts, formatAu, formatDura
 import { FIGURES, figureOf, meaning, shapeOf, sideOf, sunIn, type Figure, type FigureId } from './figures.ts'
 import { FAINT_RINGS } from './faint-rings.ts'
 import { closeStarOf } from './center.ts'
-import { CENTER_LY, GALACTIC, ROUND_YEARS } from './galactic.ts'
+import { CENTER, CENTER_LY, GALACTIC, ROUND_YEARS } from './galactic.ts'
 import { KINDS, countOf } from './galaxy.ts'
 import { GROUPS, groupOf, type GroupId } from './groups.ts'
 import { cross } from './elements.ts'
@@ -379,8 +379,11 @@ async function start() {
   /** Goes to whatever has a name. */
   function choose(id: LabelId | GroupId | FigureId | VistaId) {
     const card = cardOf(id)
-    // A line in the galaxy has no card of its own, and somebody who points at one is already there.
-    if (traceOf(id)) return tellOf(card)
+    // A line in the galaxy has no card of its own. Somebody who points at one is already there, and the card of the galaxy tells about it.
+    if (traceOf(id)) {
+      tellOf(card)
+      return showSheet('details')
+    }
     if (card.kind === 'vista') return overlook(vistaOf(card.id)!, card)
     if (card.kind === 'figure') return seeFigure(card.id)
     if (card.kind === 'group') return around(groupOf(card.id)!.viewKm, card)
@@ -799,7 +802,9 @@ async function start() {
       if (!system.exists(b.id, t)) continue
       const p = system.position(b.id, t)
       const closest = isPoint(b.id) ? 100 : radiusOf(b.id) * 1.05
-      if (length(sub(eye, p)) < closest) eye = add(p, scale(unit(sub(eye, p)), closest))
+      const out = sub(eye, p)
+      // Far from the Sun, the digits can run out so that the eye is exactly in the middle. From there, straight back.
+      if (length(out) < closest) eye = add(p, scale(length(out) ? unit(out) : unit(scale(camera.basis().forward, -1)), closest))
     }
     camera.setEye(sub(eye, targetPosition()))
     follow(ruler(eye))
@@ -1077,15 +1082,29 @@ async function start() {
   const amongStars = () => (camera.perspective ? 2 * TAN * length(eyeInSpace()) : camera.height) / LY_KM
   /** From here on the view shows the galaxy, and what is close to the Sun is one spot in it. */
   const GALAXY_LY = 10_000
-  /** What the title is about: what is chosen or running, or else what the camera is with. */
-  function topic(): Topic {
-    if (camera.mode === 'row') return { kind: 'row' }
+  /** Lets go of what is chosen or followed once somebody has zoomed out so far that it is lost in the galaxy. The galaxy and the stars themselves end where the title without them would be about something else. */
+  function outgrow() {
+    if (resting() || sheet || row || camera.travels || (!panel && target === 'sun')) return
+    if (panel?.kind === 'vista') {
+      const here = place()
+      if (panel.id === 'galaxy' ? here.kind !== 'vista' : here.kind !== 'near' && here.kind !== 'far') open(null, false)
+      return
+    }
+    const about = figure()
+    const far = about ? shapeOf(about, table).away.at(-1)! : system.distance(selected() ?? (target as BodyId), 'sun', t) / LY_KM
+    if (amongStars() < Math.max(GALAXY_LY, 6 * far)) return
+    follow('sun')
+    open(null, false)
+  }
+  /** What the camera is with. A map can show a small part of space that is far from the Sun. */
+  function place(): Topic {
     const near = inFocus()
-    const ly = amongStars()
-    if (panel) return panel
     if (near) return { kind: 'body', id: near }
+    const ly = Math.max(amongStars(), camera.perspective ? 0 : (2 * TAN * length(add(targetPosition(), camera.offset))) / LY_KM)
     return ly < GALAXY_LY ? { kind: ly < 3 ? 'system' : ly < 100 ? 'near' : 'far' } : { kind: 'vista', id: 'galaxy' }
   }
+  /** What the title is about: what is chosen or running comes first. */
+  const topic = (): Topic => (camera.mode === 'row' ? { kind: 'row' } : panel ?? place())
   const nameOf = (about: Topic) => about.kind + ('id' in about ? about.id : '')
 
   function renderTitle() {
@@ -1176,7 +1195,7 @@ async function start() {
           update() {
             const all = 'Our galaxy, with around 100 billion stars. '
             if (camera.perspective) return tell(far, `${all}The Sun is `, `${sig(length(eyeInSpace()) / LY_KM, 2)} light-years`, ' away, one of them.')
-            tell(far, `${all}One pixel is `, `${sig(camera.height / innerHeight / LY_KM, 2)} light-years`, ' wide.')
+            tell(far, `${all}One pixel is `, formatKm(Number((camera.height / innerHeight).toPrecision(2))), ' wide.')
           },
         }
       }
@@ -1187,7 +1206,7 @@ async function start() {
         const visit = isDeep(id) ? visitOf(id) : null
         const go = visit?.all ?? (id === 'sun' ? [] : [button('Ride the light', () => startRide(id), 'go')])
         return {
-          content: [heading(info(id).name, 'huge', ACCENTS[id]), far, act(...actions(...go))],
+          content: [heading(info(id).name, 'huge', ACCENTS[id]), far, act(...actions(...go), ...(isDeep(id) ? [text('Back to the planets', overview)] : []))],
           update() {
             const km = system.distance(earth ? 'moon' : id, 'earth', t)
             visit?.update()
@@ -1560,7 +1579,7 @@ async function start() {
         row('Shown here', count.format(starsAway.length), 'hyg'), row('Nearest', formatKm(starsAway[0] * LY_KM), 'dr4'),
         row('Half of them within', `${sig(starsAway[starsAway.length >> 1], 2)} light-years`, 'dr4', 'hipparcos')),
       node('p', 'note', 'Each star stands where it was measured, and moves as measured. Its dot is as bright as the star would look from here. The farther out, the fewer of them the eye would see, so more than 100 light-years away from the Sun all are brightened.', refs.cite(['hyg', 'dr4', 'hipparcos'])),
-      node('p', 'note', 'The band of the Milky Way behind them is the light of 1.7 billion fainter stars, brighter than the eye sees it. It is a picture of the sky here, so it fades out on the way to other stars.', refs.cite(['deepStars'])),
+      node('p', 'note', 'The band of the Milky Way behind them is the light of 1.7 billion stars that only telescopes see one by one, brighter than the eye sees it. It is a picture of the sky here, so it fades out on the way to other stars.', refs.cite(['deepStars'])),
       node('p', 'more', `The map views show a cube around the middle, as deep as it is high. ${count.format(table.count - starsAway.length)} stars are only in the sky near the Sun, because nobody has measured their distance to within 30%. Shown all the same are ${count.format(faintOnes(table))} stars within 33 light-years that are too faint for the eye. The nearest of all, Proxima Centauri, is one of them.`),
       refs.list(),
     ]
@@ -2183,7 +2202,7 @@ async function start() {
     // In the whole galaxy, all of them stand in one spot.
     if (settings.names && !tour && amongStars() < GALAXY_LY) places.push(...sky.brightest(t, f, atHome && !chart ? 5 : 30, wanted).filter(({ id }) => !hidden(id)).map(({ id, x, y }, i) => (
       { id, x: center.x + (x * innerHeight) / 2, y: center.y - (y * innerHeight) / 2, radius: 0, visible: true, rank: (spoken?.includes(id) ? 2 : 1) - i / 100, ...bare })))
-    labels.update([...places, ...drawLoops(), ...drawBorders(), ...nameFigures(), ...nameTraces()], selected() ?? orbit() ?? border(), screen, taken, dt)
+    labels.update([...places, ...drawLoops(), ...drawBorders(), ...nameSky(), ...nameTraces()], selected() ?? orbit() ?? border(), screen, taken, dt)
 
     /** Whether nothing is on the screen but the marker of what is in focus, or not even that. */
     function lost() {
@@ -2211,16 +2230,17 @@ async function start() {
       })
     }
 
-    /** Where the constellations have their lines, each has its name in the middle. */
-    function nameFigures(): Placement<LabelId>[] {
-      if (!settings.figures || !settings.names || chart || tour || row || !fromHome()) return []
-      return FIGURES.flatMap((of) => {
-        const { toward } = shapeOf(of, table)
+    /** Names in the sky as seen from here: the constellations where they have their lines, and the Milky Way where it is brightest, which leads to the view from outside. */
+    function nameSky(): Placement<LabelId>[] {
+      if (!settings.names || plain || !fromHome()) return []
+      const all: { id: LabelId; toward: Vec3; rank: number }[] = settings.figures ? FIGURES.map((of) => ({ id: of.id, toward: shapeOf(of, table).toward, rank: 1.2 })) : []
+      if (settings.band) all.push({ id: 'galaxy', toward: unit(CENTER), rank: 1.3 })
+      return all.flatMap(({ id, toward, rank }) => {
         const v = toView(toward, [0, 0, 0], basis)
         // Behind the edge of the screen, or behind a globe.
         if (v[2] < 0.2 || globeOn(toward, eye)) return []
         const px = innerHeight / (2 * camera.tan * v[2])
-        return { id: of.id, x: center.x + v[0] * px, y: center.y - v[1] * px, radius: 0, visible: true, bare: true, rank: 1.2 }
+        return { id, x: center.x + v[0] * px, y: center.y - v[1] * px, radius: 0, visible: true, bare: true, rank }
       })
     }
 
@@ -2470,6 +2490,7 @@ async function start() {
         nextView.dataset.name = VIEWS[seen]
       }
       nextView.classList.toggle('on', !row && !ride)
+      outgrow()
       nextView.ariaLabel = `${VIEWS[seen]} view${seen === viewAfter() ? '' : `, next: ${VIEWS[viewAfter()]}`}`
       $('#turn').hidden = camera.mode !== 'iso'
       $('#now').classList.toggle('off', isNow())

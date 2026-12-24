@@ -104,6 +104,22 @@ test('links to what cannot be shown leave a working page', async ({ page }) => {
   expect(await page.evaluate(() => Number.isFinite(window.app.camera.height))).toBe(true)
 })
 
+test('a link into the middle of a black hole steps back from it, and no view there is finer than the places', async ({ page }) => {
+  await start(page)
+  for (const [view, turn] of [['top', '0,90'], ['free', '0,0']]) {
+    await page.evaluate((hash) => (location.hash = hash), `at=sgra&view=${view}&km=1e-4&turn=${turn}`)
+    await frames(page, 20)
+    await expect(page.locator('#scale')).not.toContainText('NaN')
+  }
+  await page.evaluate(() => (location.hash = 'at=sgra-s2&view=top&km=1000&turn=0,90'))
+  await frames(page, 20)
+  // 26,990 light-years from the Sun, 64 bits are good to 32 km, and the scale of a pixel should be far above that.
+  expect(await page.evaluate(() => window.app.camera.height)).toBeGreaterThan(2e5)
+  await page.keyboard.press('h')
+  await expect(page.locator('#title h1')).toHaveText('Solar System')
+  await expect(page.locator('#words')).toContainText('One pixel is')
+})
+
 test('a paused view keeps its speed for later', async ({ page }) => {
   await page.goto('/#at=earth&view=top&km=1e9&turn=0,90&time=2026-12-23T12:00:00Z&speed=86400&paused')
   await page.waitForFunction(() => window.app?.places.length)
