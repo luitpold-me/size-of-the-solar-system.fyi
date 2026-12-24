@@ -163,6 +163,25 @@ test.describe('planets side by side, with motion', () => {
     for (const { away } of await watch(page, '4')) expect(away).toBeLessThan(1e6)
   })
 
+  for (const [name, link] of [['the overview', ''], ['the Oort cloud', '#at=sun&view=top&km=3.4e13&turn=0,90']] as const) {
+    test(`from ${name}, the row does not need seconds to come close`, async ({ page }) => {
+      await page.goto(`/${link}`)
+      await page.waitForFunction(() => window.app?.places.length)
+      await frames(page)
+      const heights = (await watch(page, '4')).map((s) => s.height)
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('4')
+      await expect.poll(async () => {
+        const before = await page.evaluate(() => window.app.camera.height)
+        await frames(page, 4)
+        return (await page.evaluate(() => window.app.camera.height)) / before
+      }).toBeCloseTo(1, 4)
+      const whole = await page.evaluate(() => window.app.camera.height)
+      expect(Math.max(...heights) / whole).toBeLessThan(4.5)
+      expect(heights[0] / whole).toBeGreaterThan(2)
+    })
+  }
+
   test('on the way back, the Sun does not sweep across the screen', async ({ page }) => {
     await start(page)
     await page.keyboard.press('4')
@@ -236,6 +255,10 @@ test.describe('first visit', () => {
     await page.goto('/#at=mars&view=top&km=20000&turn=0,90&card=mars')
     await expect(title(page)).toHaveText('Mars')
     await expect(flight(page)).toBeHidden()
+    const damaged = await page.context().newPage()
+    await damaged.goto('/#at=mars&view=top')
+    await expect(damaged.getByText('This link is damaged')).toBeVisible()
+    await expect(flight(damaged)).toBeHidden()
     const next = await page.context().newPage()
     await next.goto('/')
     await expect(flight(next)).toBeVisible()

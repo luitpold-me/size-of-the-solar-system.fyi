@@ -64,6 +64,14 @@ Opacity of Saturn's rings
   Occultations 3.0, CO-SR-UVIS-HSP-2/4-OCC-V3.0, NASA Planetary Data System, 2020
 
 
+Rings of Jupiter, Uranus and Neptune
+
+  Edges, shapes       de Pater et al. 2018 (Jupiter and Neptune), French et al. 2024, Showalter & Lissauer 2005
+  Densities           the same, NASA Ring-Moon Systems Node, NASA Space Science Data Coordinated Archive
+  Neptune's arcs      Souami et al. 2022 and 2026, Wikipedia
+  How dark they are   Gibbard et al. 2005
+
+
 Color of asteroids
 
   ESA Gaia DR3. License: CC BY-NC 3.0 IGO, https://creativecommons.org/licenses/by-nc/3.0/igo/

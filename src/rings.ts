@@ -17,6 +17,28 @@ export const MEASURED_PHASE = 0.0377
 export const returned = (depth: number, mu: number, mu0: number) =>
   ((2 * mu0) / (mu + mu0)) * (1 - Math.exp(-depth * (1 / mu + 1 / mu0)))
 
+/** For the rings of all planets. Needs the planet's radii and axes and the direction of the Sun. */
+export const RINGS_SHARED = /* glsl */ `
+// In the planet's own frame, stretched so that it is a ball.
+vec3 toBall(vec3 v) { return (v * uAxes) / uRadii * uRadii.x; }
+vec3 toSunBall() { return normalize((uSun * uAxes) / uRadii); }
+// Share of sunlight that gets past the planet to a point near it. The Sun is a disk, so shadows get softer with distance.
+float besidePlanet(vec3 p, float halfSun) {
+  vec3 s = toSunBall();
+  float way = dot(p, s);
+  float beside = length(p - s * way);
+  float soft = halfSun * abs(way) + 0.5 * fwidth(beside);
+  return way < 0.0 ? smoothstep(uRadii.x - soft, uRadii.x + soft, beside) : 1.0;
+}
+// How much is left of what lies behind. The screen adds up encoded light, and this makes the sum right for black and for
+// a planet behind the rings.
+float dimmed(vec3 color, float past) {
+  const float BEHIND = 0.4;
+  vec3 left = (encode(color + past * BEHIND) - encode(color)) / encode(vec3(BEHIND));
+  return clamp(dot(left, vec3(1.0 / 3.0)), 0.0, 1.0);
+}
+`
+
 export const RINGS_GLSL = /* glsl */ `
 uniform sampler2D uRings;
 const float RING_FROM = ${RINGS.from.toFixed(1)};
@@ -59,7 +81,7 @@ uniform vec3 uRadii;
 uniform mat3 uAxes;
 uniform vec3 uSun;
 uniform float uNight;
-
+${RINGS_SHARED}
 void main() {
   float r = length(vPlane);
   vec4 ring = texture(uRings, vec2((r - RING_FROM) / RING_KM, 0.5));
@@ -88,20 +110,9 @@ void main() {
   float phase = acos(clamp(-dot(ray, uSun), -1.0, 1.0));
   light *= pow((PI - phase) / (PI - ${MEASURED_PHASE}), 3.09);
 
-  // Shadow of the planet, in a frame stretched so that it is a sphere.
-  vec3 p = ((vView - uCenter) * uAxes) / uRadii * uRadii.x;
-  vec3 s = normalize((uSun * uAxes) / uRadii);
-  float way = dot(p, s);
-  float beside = length(p - s * way);
-  float soft = HALF_SUN * abs(way) + 0.5 * fwidth(beside);
-  float day = way < 0.0 ? smoothstep(uRadii.x - soft, uRadii.x + soft, beside) : 1.0;
+  float day = besidePlanet(toBall(vView - uCenter), HALF_SUN);
   vec3 color = ring.rgb * (light * day + uNight * (sunny ? 1.0 - day : 1.0) * (1.0 - past));
-
-  // The screen adds up encoded light. This factor makes the sum right for black and for a planet behind the rings.
-  const float BEHIND = 0.4;
-  vec3 seen = encode(color);
-  vec3 dimmed = (encode(color + past * BEHIND) - seen) / encode(vec3(BEHIND));
-  outColor = vec4(seen, clamp(dot(dimmed, vec3(1.0 / 3.0)), 0.0, 1.0));
+  outColor = vec4(encode(color), dimmed(color, past));
 #endif
 }`
 

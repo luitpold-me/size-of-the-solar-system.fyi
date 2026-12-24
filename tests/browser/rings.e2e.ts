@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs'
-import type { Page } from '@playwright/test'
 import sharp from 'sharp'
 import type { Vec3 } from '../../src/ephemeris.ts'
+import { COAL, FAINT_RINGS, LIFT, ringZero, turnedBy } from '../../src/faint-rings.ts'
 import { MEASURED_PHASE, RINGS, ringLevels } from '../../src/rings.ts'
-import { expect, frames, goTo, length, place, start, test } from './app.ts'
+import { bodyAxes } from '../../src/rotation.ts'
+import { expect, length, test } from './app.ts'
+import { encode, look } from './light.ts'
 
 // What is drawn, pixel by pixel, against the same physics calculated here in another way. Positions are in km from
-// Saturn's center: toward the Sun along the rings, sideways, and north.
+// the planet's center: toward the Sun along the rings, sideways, and north.
 
 const bytes = readFileSync('src/data/rings.bin')
 const [rings] = ringLevels(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer)
@@ -16,56 +18,6 @@ const DEG = Math.PI / 180
 
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const unit = (a: Vec3): Vec3 => a.map((x) => x / length(a)) as Vec3
-const encode = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.min(1, v) ** (1 / 2.4) - 0.055)
-
-/** Looks at Saturn from a height above the rings in degrees, turned away from the Sun by another angle. */
-async function look(page: Page, date: string, high: number, turned: number, heightKm: number) {
-  // The brightened shadows and the lines would mix with what is measured here.
-  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, night: false, orbits: false })))
-  await start(page, 'free')
-  await page.addStyleTag({ content: 'body > *:not(canvas) { opacity: 0 !important }' })
-  await page.evaluate((t) => window.app.setTime(t), (Date.parse(`${date}T00:00Z`) - Date.UTC(2000, 0, 1, 12)) / 864e5)
-  await goTo(page, 'saturn')
-  const view = await page.evaluate(async ({ high, turned, heightKm }) => {
-    type V = [number, number, number]
-    const { app } = window
-    const { bodyAxes } = await import('/src/rotation.ts' as string) as typeof import('../../src/rotation.ts')
-    const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-    const unit = (a: V) => a.map((x) => x / Math.hypot(...a)) as V
-    const north = bodyAxes('saturn', app.t)[2] as V
-    const sun = unit(app.system.position('saturn', app.t).map((x) => -x) as V)
-    const toward = unit(sun.map((x, i) => x - dot(sun, north) * north[i]) as V)
-    const side: V = [north[1] * toward[2] - north[2] * toward[1], north[2] * toward[0] - north[0] * toward[2], north[0] * toward[1] - north[1] * toward[0]]
-    const [h, a] = [(high * Math.PI) / 180, (turned * Math.PI) / 180]
-    const up = toward.map((x, i) => Math.cos(h) * (Math.cos(a) * x + Math.sin(a) * side[i]) + Math.sin(h) * north[i])
-    const { camera } = app
-    camera.yaw = Math.atan2(up[1], up[0])
-    camera.pitch = Math.asin(up[2])
-    camera.height = heightKm
-    const distance = heightKm / (2 * Math.tan(Math.PI / 8))
-    camera.setEye(up.map((x) => x * distance) as V)
-    const own = (v: readonly number[]) => [dot(v as V, toward), dot(v as V, side), dot(v as V, north)] as V
-    const { right, up: over, forward } = camera.basis()
-    return { sun: own(sun), eye: own(up.map((x) => x * distance)), right: own(right), over: own(over), forward: own(forward), scale: innerHeight / (2 * Math.tan(Math.PI / 8)) }
-  }, { high, turned, heightKm })
-  // The large map arrives a moment later.
-  await page.waitForLoadState('networkidle')
-  await frames(page, 20)
-  // The card moves the middle of the view aside.
-  const middle = await place(page, 'saturn')
-  const { data, info } = await sharp(await page.screenshot({ scale: 'css' })).removeAlpha().raw().toBuffer({ resolveWithObject: true })
-  /** Red, green and blue on the screen around a point, averaged over 3 × 3 pixels. */
-  const at = (p: Vec3) => {
-    const d = p.map((x, i) => x - view.eye[i]) as Vec3
-    const depth = dot(d, view.forward)
-    const [x, y] = [middle.x + (dot(d, view.right) / depth) * view.scale, middle.y - (dot(d, view.over) / depth) * view.scale].map(Math.floor)
-    expect(x > 1 && y > 1 && x < info.width - 1 && y < info.height - 1).toBe(true)
-    const sum = [0, 0, 0]
-    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (let c = 0; c < 3; c++) sum[c] += data[((y + j) * info.width + x + i) * 3 + c] / 9
-    return sum
-  }
-  return { ...view, at }
-}
 
 /** Light scattered once in a layer, added up in thin slices: sunlight on its way in, then on its way to the eye. */
 function scattered(depth: number, mu: number, mu0: number, sunny: boolean) {
@@ -81,7 +33,7 @@ function scattered(depth: number, mu: number, mu0: number, sunny: boolean) {
 const RINGS_AT = [['C ring', 82_000], ['B ring', 100_000], ['B ring', 108_000], ['A ring', 127_000]] as const
 for (const [side, high] of [['sunny', 40], ['unlit', -40]] as const) {
   test(`the ${side} side of the rings returns the light that single scattering gives`, async ({ page }) => {
-    const { at, sun, eye } = await look(page, '2017-05-24', high, 60, 300_000)
+    const { at, sun, eye } = await look(page, 'saturn', '2017-05-24', high, 60, 300_000)
     expect(sun[2] * eye[2] > 0).toBe(side === 'sunny')
     for (const [name, r] of RINGS_AT) {
       const p: Vec3 = [r * Math.cos(-0.6), r * Math.sin(-0.6), 0]
@@ -101,7 +53,7 @@ for (const [side, high] of [['sunny', 40], ['unlit', -40]] as const) {
 }
 
 test('the rings shade what lies behind them, and nothing else', async ({ page }) => {
-  const { at, sun, eye } = await look(page, '2026-12-23', 35, 20, 150_000)
+  const { at, sun, eye } = await look(page, 'saturn', '2026-12-23', 35, 20, 150_000)
   const picture = await sharp('src/textures/saturn-1024.webp').removeAlpha().raw().toBuffer({ resolveWithObject: true })
   let [clear, shaded] = [0, 0]
   for (let north = 5; north <= 80; north += 5) {
@@ -130,4 +82,141 @@ test('the rings shade what lies behind them, and nothing else', async ({ page })
   }
   expect(clear).toBeGreaterThan(20)
   expect(shaded).toBeGreaterThan(3)
+})
+
+/** What a faint ring looks like: how much light it returns, then brightened. */
+const lifted = (light: number) => encode(COAL * light ** (1 / LIFT))
+/** How long a ray is inside a flat ring, compared with going straight through. */
+const slant = (eye: Vec3, p: Vec3) => Math.abs(unit(eye.map((x, i) => x - p[i]) as Vec3)[2])
+
+test('Uranus’ wide rings are brightened by the same rule, but not in front of its clouds, and not in its shadow', async ({ page }) => {
+  const { at, sun, eye } = await look(page, 'uranus', '2015-06-01', 25, 60, 260_000)
+  expect(sun[2]).toBeGreaterThan(0)
+  for (const [name, r, depth] of [['Zeta', 39_600, 0.0045], ['Nu', 67_300, 6e-6], ['Mu', 97_700, 9e-6]] as const) {
+    for (const turned of [-0.9, 0.3]) {
+      const p: Vec3 = [r * Math.cos(turned), r * Math.sin(turned), 0]
+      expect(Math.abs(at(p)[1] - lifted(scattered(depth, slant(eye, p), sun[2], true))), name).toBeLessThan(3)
+    }
+  }
+  const front = [1, 2].map((i) => eye[i - 1] / Math.hypot(eye[0], eye[1]))
+  const beside = (r: number) => at([r * front[0], r * front[1], 0])[1]
+  // Nothing is drawn between Zeta and the planet, so a jump at its inner edge could only come from the ring.
+  expect(beside(36_500)).toBeGreaterThan(60)
+  expect(Math.abs(beside(36_800) - beside(38_900))).toBeLessThan(6)
+  expect(at([-39_600, 0, 0])[1]).toBeLessThan(2)
+})
+
+test('all ten narrow rings of Uranus are there, and Epsilon’s closest point is where it was measured to be', async ({ page }) => {
+  await page.setViewportSize({ width: 1900, height: 800 })
+  const { at, axes, over, t } = await look(page, 'uranus', '2026-12-24', 75, 0, 78_000)
+  const uranus = FAINT_RINGS.uranus!
+  const narrow = uranus.rings.filter(({ inner, name }) => typeof inner !== 'number' || name === 'Lambda')
+  expect(narrow).toHaveLength(10)
+  for (const side of [-1, 1]) {
+    // Along the rings, and level on the screen, where there is the most room.
+    const way = unit([over[1] * side, -over[0] * side, 0])
+    const spots = narrow.map((ring) => {
+      const [[a, da], [b, db]] = [ring.inner, ring.outer].map((e) => (typeof e === 'number' ? [e, 0] : e))
+      const [km, closer] = [(a + b) / 2, (da + db) / 2]
+      const angle = ringZero(bodyAxes('uranus', t), true) - (turnedBy(ring, t) ?? 0)
+      const e = closer / km
+      // The closest point is given along the planet's own axes, `way` along those that follow the Sun.
+      const cos = Math.cos(angle) * dot(way, axes[0]) + Math.sin(angle) * dot(way, axes[1])
+      return { name: ring.name, km, r: (km * (1 - e * e)) / (1 + e * cos) }
+    })
+    const light = (r: number) => at([way[0] * r, way[1] * r, 0], 0)[1]
+    spots.forEach(({ name, r }, i) => {
+      const next = spots[i + 1]
+      expect(light(r), name).toBeGreaterThan(6)
+      if (next) expect(light((r + next.r) / 2), `between ${name} and ${next.name}`).toBeLessThan(light(r) * 0.7)
+    })
+    const { km, r } = spots.at(-1)!
+    expect(Math.abs(r - km)).toBeGreaterThan(150)
+    expect(light(2 * km - r)).toBeLessThan(light(r) * 0.7)
+  }
+})
+
+for (const [date, seen] of [['2016-08-23', true], ['2026-12-24', false]] as const) test(`Neptune’s arcs ${seen ? 'are brighter than the ring they are in' : 'are gone after they were last seen'}`, async ({ page }) => {
+  const { at, axes, t } = await look(page, 'neptune', date, 60, 0, 160_000)
+  const arc = FAINT_RINGS.neptune!.rings.find(({ name }) => name === 'Fraternité')!
+  const start = ringZero(bodyAxes('neptune', t)) + turnedBy({ ...arc, seen: undefined }, t)!
+  const light = (degrees: number) => {
+    const a = start + degrees * DEG
+    return at(axes[0].map((x, i) => 62_933 * (Math.cos(a) * x + Math.sin(a) * axes[1][i])) as Vec3)[1]
+  }
+  // Averaged along the ring, because a line as wide as a pixel looks a little different wherever it falls between two.
+  const mean = (from: number, to: number) => {
+    const steps = Array.from({ length: (to - from) * 10 + 1 }, (_, i) => light(from + i / 10))
+    return steps.reduce((sum, x) => sum + x) / steps.length
+  }
+  // Fraternité goes from -4.8° to 4.8°, Egalité from 9.1° to 12.1° and from 13.1° to 14.1°.
+  const [fraternite, egalite, between, before, after] = [mean(-4, 4), mean(10, 11), mean(6, 8), mean(-14, -6), mean(16, 24)]
+  expect(before).toBeGreaterThan(3)
+  expect(between / before).toBeLessThan(1.1)
+  for (const share of [fraternite / before, egalite / after]) {
+    if (seen) expect(share).toBeGreaterThan(1.2)
+    else expect(share).toBeLessThan(1.1)
+  }
+})
+
+test('Jupiter’s rings are as bright as the way through their dust is long, and dark behind the planet', async ({ page }) => {
+  const { at, eye } = await look(page, 'jupiter', '2026-12-24', 35, 90, 560_000)
+  // Each ring lies within the thin ones that reach farther out.
+  for (const [name, r, depth] of [['Main', 126_000, 5.11e-6], ['Amalthea', 150_000, 1.1e-7], ['Thebe', 202_000, 1e-8]] as const) {
+    for (const turned of [-0.5, 0.5]) {
+      const p: Vec3 = [r * Math.cos(turned), r * Math.sin(turned), 0]
+      const expected = lifted((2 * depth) / slant(eye, p))
+      expect(Math.abs(at(p)[1] - expected), `${name}: ${at(p)[1].toFixed(1)}, expected ${expected.toFixed(1)}`).toBeLessThan(3)
+    }
+    expect(at([-r, 0, 0])[1], name).toBeLessThan(2)
+  }
+})
+
+test('the faintest rings have no holes, on their dark side either', async ({ page }) => {
+  const { at, sun, eye } = await look(page, 'uranus', '2026-12-24', -75, 20, 260_000)
+  expect(sun[2] * eye[2]).toBeLessThan(0)
+  for (const [name, r, depth] of [['Nu', 67_300, 6e-6], ['Mu', 97_700, 9e-6]] as const) {
+    for (let degrees = -60; degrees <= 60; degrees += 2) {
+      const p: Vec3 = [r * Math.cos(degrees * DEG), r * Math.sin(degrees * DEG), 0]
+      const share = at(p)[1] / lifted(scattered(depth, slant(eye, p), Math.abs(sun[2]), false))
+      // A star behind the ring may add light, but nothing takes any away.
+      expect(share, `${name}, ${degrees}°`).toBeGreaterThan(0.85)
+    }
+  }
+})
+
+test('Jupiter’s halo fades toward the planet as measured', async ({ page }) => {
+  const { at, eye } = await look(page, 'jupiter', '2026-12-24', 35, 90, 460_000)
+  const [inner, outer, thick] = [100_000, 122_400, 10_000]
+  /** Adds up what a ray passes in small steps, with everything the review says about how the dust is spread. */
+  const passed = (p: Vec3) => {
+    const ray = unit(eye.map((x, i) => x - p[i]) as Vec3)
+    const density = (z: number) => (z < 0.6 ? z ** -0.6 : 0.6 ** 0.9 * z ** -1.5)
+    const STEPS = 200_000
+    let [all, column] = [0, 0]
+    for (let i = 0; i < STEPS; i++) {
+      const up = (i + 0.5) / STEPS
+      column += density(up) / STEPS
+      for (const side of [-1, 1]) {
+        const way = (side * up * (thick / 2)) / ray[2]
+        const r = Math.hypot(p[0] + ray[0] * way, p[1] + ray[1] * way)
+        if (r > inner && r < outer) all += (density(up) * 2 * (r - inner)) / (outer - inner) / STEPS
+      }
+    }
+    return (1e-6 * all) / 2 / column / Math.abs(ray[2])
+  }
+  for (const r of [102_000, 110_000, 120_000]) {
+    for (const degrees of [10, 80]) {
+      const p: Vec3 = [r * Math.cos(degrees * DEG), r * Math.sin(degrees * DEG), 0]
+      const share = at(p)[1] / lifted(2 * passed(p))
+      expect(Math.abs(share - 1), `${r} km, ${degrees}°: ${share.toFixed(2)}`).toBeLessThan(0.1)
+    }
+  }
+})
+
+test('Jupiter’s rings pass in front of its night side', async ({ page }) => {
+  // From the side and a little behind, the near part of the main ring is still in sunlight, and the ground beyond is not.
+  const { at } = await look(page, 'jupiter', '2026-12-24', 12, 115, 300_000)
+  expect(at([126_000 * Math.cos(115 * DEG), 126_000 * Math.sin(115 * DEG), 0])[1]).toBeGreaterThan(8)
+  expect(at([0, 0, 50_000])[1]).toBeLessThan(2)
 })

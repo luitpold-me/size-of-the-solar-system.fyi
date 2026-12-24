@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test'
+import sharp from 'sharp'
 import type { BodyId } from '../../src/bodies.ts'
-import { frames, place } from './app.ts'
+import type { Vec3 } from '../../src/ephemeris.ts'
+import { expect, frames, goTo, place, start } from './app.ts'
 
 /** Looks straight down on a place of a body from where the whole globe fits the view, and measures how light it is there. */
 export async function lightAt(page: Page, id: BodyId, east: number, north: number) {
@@ -41,3 +43,60 @@ export const noonOf = (page: Page, id: BodyId) => page.evaluate(async (id) => {
   const p = app.system.position(id, app.t)
   return (Math.atan2(-(p[0] * y[0] + p[1] * y[1] + p[2] * y[2]), -(p[0] * x[0] + p[1] * x[1] + p[2] * x[2])) * 180) / Math.PI
 }, id)
+
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+/** What a share of full light becomes on the screen. */
+export const encode = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.min(1, v) ** (1 / 2.4) - 0.055)
+
+/**
+ * Looks at a planet from a height above its rings in degrees, turned away from the Sun by another angle, and measures
+ * places. These are in km from its center: toward the Sun along the rings, sideways, and north.
+ */
+export async function look(page: Page, planet: BodyId, date: string, high: number, turned: number, heightKm: number) {
+  // The brightened shadows and the lines would mix with what is measured here.
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, night: false, orbits: false })))
+  await start(page, 'free')
+  await page.addStyleTag({ content: 'body > *:not(canvas) { opacity: 0 !important }' })
+  await page.evaluate((t) => window.app.setTime(t), (Date.parse(`${date}T00:00Z`) - Date.UTC(2000, 0, 1, 12)) / 864e5)
+  await goTo(page, planet)
+  const view = await page.evaluate(async ({ planet, high, turned, heightKm }) => {
+    type V = [number, number, number]
+    const { app } = window
+    const { bodyAxes } = await import('/src/rotation.ts' as string) as typeof import('../../src/rotation.ts')
+    const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    const unit = (a: V) => a.map((x) => x / Math.hypot(...a)) as V
+    const [x0, y0, north] = bodyAxes(planet, app.t) as V[]
+    const sun = unit(app.system.position(planet, app.t).map((x) => -x) as V)
+    const toward = unit(sun.map((x, i) => x - dot(sun, north) * north[i]) as V)
+    const side: V = [north[1] * toward[2] - north[2] * toward[1], north[2] * toward[0] - north[0] * toward[2], north[0] * toward[1] - north[1] * toward[0]]
+    const [h, a] = [(high * Math.PI) / 180, (turned * Math.PI) / 180]
+    const up = toward.map((x, i) => Math.cos(h) * (Math.cos(a) * x + Math.sin(a) * side[i]) + Math.sin(h) * north[i])
+    const { camera } = app
+    camera.yaw = Math.atan2(up[1], up[0])
+    camera.pitch = Math.asin(up[2])
+    camera.height = heightKm
+    const distance = heightKm / (2 * Math.tan(Math.PI / 8))
+    camera.setEye(up.map((x) => x * distance) as V)
+    const own = (v: readonly number[]) => [dot(v as V, toward), dot(v as V, side), dot(v as V, north)] as V
+    const { right, up: over, forward } = camera.basis()
+    return { t: app.t, axes: [own(x0), own(y0), own(north)] as [V, V, V], sun: own(sun), eye: own(up.map((x) => x * distance)), right: own(right), over: own(over), forward: own(forward), scale: innerHeight / (2 * Math.tan(Math.PI / 8)) }
+  }, { planet, high, turned, heightKm })
+  // The large map arrives a moment later.
+  await page.waitForLoadState('networkidle')
+  await frames(page, 20)
+  // The card moves the middle of the view aside.
+  const middle = await place(page, planet)
+  const { data, info } = await sharp(await page.screenshot({ scale: 'css' })).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+  /** Red, green and blue on the screen around a point, averaged over it and some more on each side. */
+  const at = (p: Vec3, more = 1) => {
+    const d = p.map((x, i) => x - view.eye[i]) as Vec3
+    const depth = dot(d, view.forward)
+    const [x, y] = [middle.x + (dot(d, view.right) / depth) * view.scale, middle.y - (dot(d, view.over) / depth) * view.scale].map(Math.floor)
+    expect(x > 1 && y > 1 && x < info.width - 1 && y < info.height - 1).toBe(true)
+    const sum = [0, 0, 0]
+    for (let j = -more; j <= more; j++) for (let i = -more; i <= more; i++) for (let c = 0; c < 3; c++) sum[c] += data[((y + j) * info.width + x + i) * 3 + c] / (2 * more + 1) ** 2
+    return sum
+  }
+  return { ...view, at }
+}

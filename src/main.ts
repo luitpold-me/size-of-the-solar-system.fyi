@@ -10,6 +10,7 @@ import { BORDERS, borderOf, type BorderId } from './borders.ts'
 import { basisOf, Camera, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toView, type Mode } from './camera.ts'
 import { loadCurves, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
 import { SOURCES, absence, borderFacts, borderNotes, facts, formatAu, formatDuration, formatKm, lightTime, monthOf, noteOf, orbitAbsence, orbitFacts, orbitNotes, sig, type Fact } from './facts.ts'
+import { FAINT_RINGS } from './faint-rings.ts'
 import { GROUPS, groupOf, type GroupId } from './groups.ts'
 import { cross } from './elements.ts'
 import { flashFrom, radiusAt, type Flash } from './flash.ts'
@@ -20,7 +21,7 @@ import { ORBITS, orbitOf, ringOf, spanOf, type OrbitId } from './orbits.ts'
 import { Outlines } from './outlines.ts'
 import { circle, pathOf, type Line } from './paths.ts'
 import { axesOf } from './rotation.ts'
-import { rowOf, systemKm, type Row } from './row.ts'
+import { ROW, rowOf, systemKm, type Row } from './row.ts'
 import { PathLine, SolarScene, type Frame } from './scene.ts'
 import { Search } from './search.ts'
 import { readView, writeView, type View } from './share.ts'
@@ -160,7 +161,7 @@ async function start() {
   const viewKm = (id: BodyId) => {
     const planet = system.around(id, t)
     if (isProbe(id)) return planet ? system.distance(id, planet, t) * 2.5 : 4e7
-    return isPoint(id) ? orbitKm(id) * 2.5 : Math.max(radiusOf(id) * 3.75, (info(id).rings?.outer ?? 0) * 2.9)
+    return isPoint(id) ? orbitKm(id) * 2.5 : Math.max(radiusOf(id) * 3.75, (info(id).rings?.outer ?? 0) * 2.9, (FAINT_RINGS[id]?.main ?? 0) * 2.4)
   }
 
   /** From CSS pixels to those the canvas has. */
@@ -245,7 +246,7 @@ async function start() {
   function rowText(height: number, down: boolean) {
     const screen = (height * (down ? innerHeight : innerWidth)) / innerHeight
     const screens = (id: BodyId) => sig(system.distance(id, 'sun', t) / screen, 2)
-    return `Sizes and tilts are true. Distances and light are not: Earth would be ${screens('earth')} screens from the Sun, and Neptune ${screens('neptune')}.`
+    return `Sizes and tilts are true. Distances and light are not: Earth would be ${screens('earth')} screens from the Sun, and Neptune ${screens('neptune')}. Faint rings are left out.`
   }
 
   function lineUp() {
@@ -265,12 +266,16 @@ async function start() {
       caption.hidden = false
       open(null, false)
       row = rowOf(tall(), system, t)
-      // A planet on the screen stays in its place, and the others come to it. Without one, the whole row comes closer.
-      const at = seen ? row.places.get(from) : undefined
+      // Ahead of the first frame in which they are large enough to need one.
+      for (const { id } of ROW) scene.maps.need(id, 2)
+      // A planet on the screen stays in its place, and the others come to it. Without one, or from so far out that
+      // nothing would be seen for seconds, the whole row comes closer.
+      const far = rowHeight(row) * 4
+      const at = seen && height < far ? row.places.get(from) : undefined
       opening = { at: at ?? [0, 0, 0], yaw: shortest(yaw - POSES.row.yaw), pitch: pitch - POSES.row.pitch, left: calm() ? 0 : 1 }
       target = 'sun'
       if (at) camera.restore('row', 0, 0, height, add(at, add(scale(ROW_BASIS.right, x), scale(ROW_BASIS.up, y))))
-      else camera.restore('row', 0, 0, rowHeight(row) * 4, [0, 0, 0])
+      else camera.restore('row', 0, 0, far, [0, 0, 0])
     }
     fitted = 0
     fitRow()
@@ -1355,7 +1360,11 @@ async function start() {
         // Behind the eye nothing is drawn, except what is close enough to reach around it.
         globe.show(!inView(v, globe.reachKm) ? 0 : w > 0 ? pxPerKm / w : length(sub(p, eye)) < radiusOf(b.id) * 20 ? Infinity : 0)
         if (globe.mesh.visible) scene.maps.need(b.id, w > 0 ? screenPx((radiusOf(b.id) * pxPerKm) / w) : Infinity)
-        if (globe.mesh.visible) globe.place(v, axesOf(b.id, t, system), b.id === 'sun' ? [0, 0, 1] : scale(p, -1 / length(p)), basis)
+        if (globe.mesh.visible) {
+          const axes = axesOf(b.id, t, system)
+          globe.place(v, axes, b.id === 'sun' ? [0, 0, 1] : scale(p, -1 / length(p)), basis)
+          globe.faint?.turn(axes, t)
+        }
       }
       const radius = w > 0 ? (radiusOf(b.id) * pxPerKm) / w : 0
       const marked = target === b.id || selected() === b.id || (!blurred(b.id) && !early(b))
@@ -1485,6 +1494,8 @@ async function start() {
       globe.place(v, axesOf(id, t, system), id === 'sun' ? [0, 0, 1] : toSun, seen)
       // The corona and the thin red layer below it: around so large a Sun, their glow would cover all of the row.
       if (id === 'sun') globe.halo!.visible = false
+      // The faint rings of Jupiter and Neptune are so wide that they would cross their neighbors.
+      if (globe.faint) globe.faint.mesh.visible = false
       scene.maps.need(id, screenPx(radius))
       return { id, x: center.x + v[0] * px, y: center.y - v[1] * px, radius, visible: true }
     })
@@ -1632,7 +1643,7 @@ async function start() {
   addEventListener('hashchange', readAddress)
   // The first hint waits until somebody does something.
   if (!readAddress()) {
-    if (settings!.intro) startTour()
+    if (settings!.intro && location.hash.length < 2) startTour()
     else hint(WELCOME)
   }
   clearTimeout(hintTimer)

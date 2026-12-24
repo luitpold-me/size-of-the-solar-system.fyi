@@ -3,6 +3,7 @@ import { AIR, TABLE, sunlightTable } from './air.ts'
 import { BODIES, info, type BodyId } from './bodies.ts'
 import { FOV, type Basis } from './camera.ts'
 import type { Vec3 } from './ephemeris.ts'
+import { FAINT_RINGS, FLAT_FRAGMENT, HULL_VERTEX, THICK_FRAGMENT, outerOf, ringNumbers, ringZero, turnedBy, type FaintRings } from './faint-rings.ts'
 import { MAPS, MapLoader, type MapInfo } from './maps.ts'
 import type { Path } from './paths.ts'
 import { RINGS, RINGS_FRAGMENT, RINGS_GLSL, ringLevels } from './rings.ts'
@@ -327,6 +328,56 @@ void main() {
   gl_Position = toClip(vView);
 }`
 
+/** Faint rings reach a little beyond their edges where they are drawn as wide as a pixel. */
+const ROOM = 1.1
+/** Width of the whole system on the screen, in pixels from the center, where it begins to show and is there in full. */
+const FAINT_PX = [10, 30]
+
+/** The thin and dark rings of a planet, brightened. */
+class Faint {
+  readonly mesh: THREE.Mesh
+  readonly outer: number
+  private readonly of: FaintRings
+  private readonly looks: THREE.Vector4[]
+  private readonly fade = { value: 0 }
+
+  constructor(of: FaintRings, around: Record<string, THREE.IUniform>) {
+    this.of = of
+    this.outer = outerOf(of)
+    const { edges, looks, shapes } = ringNumbers(of)
+    const vectors = (rows: number[][]) => rows.map((row) => new THREE.Vector4(...row))
+    this.looks = vectors(looks)
+    const thick = Math.max(...shapes.map(([, km]) => km))
+    const reach = (this.outer * ROOM) / Math.cos(Math.PI / RING_SIDES)
+    const hull = thick ? new THREE.CylinderGeometry(reach, reach, thick, RING_SIDES).rotateX(Math.PI / 2)
+      : new THREE.RingGeometry(Math.min(...edges.map(([km]) => km)) * 0.9, reach, RING_SIDES)
+    this.mesh = new THREE.Mesh(hull, material(thick ? HULL_VERTEX : RING_VERTEX, `#define RINGS ${of.rings.length}\n${thick ? THICK_FRAGMENT : FLAT_FRAGMENT}`,
+      { ...around, uEdges: { value: vectors(edges) }, uLooks: { value: this.looks }, uShapes: { value: vectors(shapes) }, uFade: this.fade }, {
+        transparent: true, depthWrite: false, blending: THREE.CustomBlending, side: thick ? THREE.BackSide : THREE.DoubleSide,
+        blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor,
+      }))
+    this.mesh.frustumCulled = false
+    this.mesh.renderOrder = -1
+  }
+
+  show(pxPerKm: number) {
+    this.fade.value = Math.min(1, Math.max(0, (this.outer * pxPerKm - FAINT_PX[0]) / (FAINT_PX[1] - FAINT_PX[0])))
+    this.mesh.visible = this.fade.value > 0
+  }
+
+  turn(axes: Axes, t: number) {
+    const zero = ringZero(axes, this.of.backward)
+    this.of.rings.forEach((ring, i) => {
+      if (!ring.turns) return
+      const by = turnedBy(ring, t)
+      const angle = zero + (this.of.backward ? -1 : 1) * (by ?? 0)
+      // Without a direction, no place is within an arc.
+      this.looks[i].x = by === null ? 0 : Math.cos(angle)
+      this.looks[i].y = by === null ? 0 : Math.sin(angle)
+    })
+  }
+}
+
 const halfFloats = (values: Float32Array) => Uint16Array.from(values, THREE.DataUtils.toHalfFloat)
 
 function sunlightTexture(radius: number) {
@@ -345,11 +396,12 @@ export class Globe {
   /** Air or corona around the body, drawn only when it would cover at least a pixel. */
   readonly halo: THREE.Mesh | null = null
   readonly rings: THREE.Mesh[] = []
+  readonly faint: Faint | null = null
   readonly radii: Vec3
   private uniforms
   private haloKm = 0
 
-  constructor(radii: number[], options: { sun?: boolean; air?: boolean; rings?: boolean; color?: number[] }) {
+  constructor(radii: number[], options: { sun?: boolean; air?: boolean; rings?: boolean; faint?: FaintRings; color?: number[] }) {
     this.radii = radii as Vec3
     this.uniforms = {
       uCenter: { value: new THREE.Vector3() },
@@ -379,6 +431,7 @@ export class Globe {
         return mesh
       })
     }
+    if (options.faint) this.faint = new Faint(options.faint, this.uniforms)
     if (!options.sun && !options.air) return
     this.haloKm = options.sun ? radii[0] * (CORONA_RADII - 1) : AIR.topKm
     this.halo = new THREE.Mesh(GLOBE, material(HALO_VERTEX, options.sun ? CORONA_FRAGMENT : AIR_GLSL + AIR_FRAGMENT,
@@ -391,7 +444,7 @@ export class Globe {
 
   /** Radius with everything around it. */
   get reachKm() {
-    return this.rings.length ? RINGS.outer : this.radii[0] + this.haloKm
+    return this.faint?.outer ?? (this.rings.length ? RINGS.outer : this.radii[0] + this.haloKm)
   }
 
   /** Draws only what covers enough of a pixel to be seen. `pxPerKm` is measured at the body's own distance. */
@@ -402,6 +455,7 @@ export class Globe {
     // Only globes that are drawn get a place. From where the Sun is a point, its corona is far too faint to see.
     if (this.halo) this.halo.visible = this.mesh.visible && this.haloKm * pxPerKm > 0.5
     for (const mesh of this.rings) mesh.visible = this.mesh.visible && this.uniforms.uRings.value !== null
+    this.faint?.show(pxPerKm)
   }
 
   setMap(map: THREE.Texture, { light, geodetic }: MapInfo) {
@@ -898,11 +952,12 @@ export class SolarScene {
       // A matte ball looks 2/3 as bright as its surface when fully lit, hence 3/2. Nothing on a screen is brighter than white.
       const { albedo = 0, color = [albedo, albedo, albedo] } = b
       const share = Math.min(1.5, 1 / Math.max(...color))
-      const g = new Globe(b.radii, { sun: id === 'sun', air: id === 'earth', rings: Boolean(info(id).rings), color: color.map((c) => c * share) })
+      const g = new Globe(b.radii, { sun: id === 'sun', air: id === 'earth', rings: Boolean(info(id).rings), faint: FAINT_RINGS[id], color: color.map((c) => c * share) })
       this.globes.set(id, g)
       this.world.add(g.mesh)
       if (g.halo) this.world.add(g.halo)
       if (g.rings.length) this.world.add(...g.rings)
+      if (g.faint) this.world.add(g.faint.mesh)
     }
     this.world.add(this.guides)
     // Built ahead, so that the first globe does not stutter.

@@ -14,6 +14,9 @@ export type Axes = [Vec3, Vec3, Vec3]
 
 const toEcliptic = (x: number, y: number, z: number): Vec3 => [x, y * CE + z * SE, -y * SE + z * CE]
 
+/** Toward the celestial north pole of the year 2000. */
+export const EARTH_NORTH = toEcliptic(0, 0, 1)
+
 const PLAIN: Axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
 
 /**
