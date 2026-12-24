@@ -6,6 +6,8 @@ import { MAPS } from './maps.ts'
 import { heightOf, ringOf, spanOf, type Orbit } from './orbits.ts'
 import { axesOf } from './rotation.ts'
 import { AU_KM, C_KM_S, dot, isPoint, length, LY_KM, physical, radiusOf, unit, type SolarSystem } from './system.ts'
+import { PARSEC_LY } from './star-files.ts'
+import { pairOf, partnerOf } from './pairs.ts'
 import type { Straight } from './stars.ts'
 import { toUnix } from './time.ts'
 
@@ -105,8 +107,56 @@ export const SOURCES = {
   hyg: { label: 'HYG star catalog 4.4 (CC BY-SA 4.0)', url: 'https://codeberg.org/astronexus/hyg' },
   dr4: { label: 'Gaia data release 4, ESA/Gaia/DPAC (CC BY-NC 3.0 IGO)', url: 'https://www.cosmos.esa.int/web/gaia/dr4' },
   hipparcos: { label: 'Hipparcos, the new reduction, van Leeuwen 2007', url: 'https://arxiv.org/abs/0708.1752' },
-  akeson: { label: 'Distance of Alpha Centauri, Akeson 2021', url: 'https://arxiv.org/abs/2104.10086' },
+  exoplanets: { label: 'NASA Exoplanet Archive, December 2026', url: 'https://exoplanetarchive.ipac.caltech.edu/' },
+  akeson: { label: 'Distance and orbit of Alpha Centauri, Akeson 2021', url: 'https://arxiv.org/abs/2104.10086' },
+  neighbors: { label: 'Orbits of pairs near the Sun, Gaia Collaboration 2026 (CC BY 4.0)', url: 'https://arxiv.org/abs/2612.03619' },
+  benedict2016: { label: 'Orbits and masses of red dwarfs, Benedict 2016', url: 'https://arxiv.org/abs/1608.04775' },
+  mann2019: { label: 'Masses and orbits of red dwarfs, Mann 2019', url: 'https://arxiv.org/abs/1811.06938' },
+  mason2021: { label: 'Orbit of Porrima, Mason 2021', url: 'https://doi.org/10.3847/1538-3881/abfaa2' },
+  izmailov2019: { label: 'Orbits of 451 pairs of stars, Izmailov 2019', url: 'https://doi.org/10.1134/S106377371901002X' },
+  gontcharov: { label: 'Speeds of 35,495 stars, Gontcharov 2006', url: 'https://arxiv.org/abs/1606.08053' },
+  griffin1998: { label: 'Speeds of the stars of Alula Australis, Griffin 1998', url: 'https://adsabs.harvard.edu/full/1998Obs...118..273G' },
+  sunHeat: { label: 'Temperature of the Sun, International Astronomical Union 2015', url: 'https://arxiv.org/abs/1510.07674' },
+  sunMagnitude: { label: 'How bright the Sun is as a star, Willmer 2018', url: 'https://arxiv.org/abs/1804.07788' },
+  starlight: { label: 'Modeled spectra of stars, Castelli & Kurucz 2004', url: 'https://www.stsci.edu/hst/instrumentation/reference-data-for-calibration-and-tools/astronomical-catalogs/castelli-and-kurucz-atlas' },
+  coolStarlight: { label: 'Modeled spectra of cool stars, PHOENIX, Allard 2012', url: 'https://www.stsci.edu/hst/instrumentation/reference-data-for-calibration-and-tools/astronomical-catalogs/phoenix-models-available-in-synphot' },
+  starEdges: { label: 'Modeled edges of stars, Claret & Bloemen 2011', url: 'https://doi.org/10.1051/0004-6361/201116451' },
+  pastel: { label: 'Temperatures of stars from their spectra, PASTEL, Soubiran 2016', url: 'https://arxiv.org/abs/1605.07384' },
+  baines2025: { label: 'Sizes of 145 stars, Baines 2025', url: 'https://arxiv.org/abs/2506.02912' },
+  baines2021: { label: 'Sizes of 44 stars, Baines 2021', url: 'https://doi.org/10.3847/1538-3881/ac2431' },
+  baines2018: { label: 'Sizes of 87 stars, Baines 2018', url: 'https://arxiv.org/abs/1712.08109' },
+  boyajian2012a: { label: 'Sizes of stars like the Sun and hotter, Boyajian 2012', url: 'https://arxiv.org/abs/1112.3316' },
+  boyajian2012b: { label: 'Sizes of cooler stars, Boyajian 2012', url: 'https://arxiv.org/abs/1208.2431' },
+  boyajian2013: { label: 'Sizes of stars like the Sun and hotter, Boyajian 2013', url: 'https://arxiv.org/abs/1306.2974' },
+  rains2020: { label: 'Sizes of 16 southern stars, Rains 2020', url: 'https://arxiv.org/abs/2004.02343' },
+  rabus2019: { label: 'Sizes of red dwarfs, Rabus 2019', url: 'https://arxiv.org/abs/1901.08077' },
+  segransan2003: { label: 'Sizes of red dwarfs, Ségransan 2003', url: 'https://arxiv.org/abs/astro-ph/0211647' },
+  magic2024: { label: 'Sizes of 22 hot stars, MAGIC telescopes 2024', url: 'https://arxiv.org/abs/2402.04755' },
+  vogel2025: { label: 'Size of Mimosa, H.E.S.S. telescopes, Vogel 2025', url: 'https://arxiv.org/abs/2411.16471' },
+  code1976: { label: 'Temperatures of hot stars, Code 1976', url: 'https://doi.org/10.1086/154093' },
+  kervella2017: { label: 'Size of Alpha Centauri, Kervella 2017', url: 'https://arxiv.org/abs/1610.06185' },
+  kervella2008: { label: 'Size of 61 Cygni, Kervella 2008', url: 'https://arxiv.org/abs/0806.4049' },
+  kervella2016: { label: 'Size and orbit of Gliese 65, Kervella 2016', url: 'https://arxiv.org/abs/1607.04351' },
+  macdonald2018: { label: 'Temperature of Gliese 65, MacDonald 2018', url: 'https://arxiv.org/abs/1711.09434' },
+  davis2011: { label: 'Size of Sirius, Davis 2011', url: 'https://arxiv.org/abs/1010.3790' },
+  bond2017: { label: 'Sirius and its companion, Bond 2017', url: 'https://arxiv.org/abs/1703.10625' },
+  bond2015: { label: 'Procyon and its companion, Bond 2015', url: 'https://arxiv.org/abs/1510.00485' },
+  torres2022: { label: 'Sizes, distance and orbits of Castor, Torres 2022', url: 'https://arxiv.org/abs/2210.16322' },
+  mennesson2014: { label: 'Size of Fomalhaut, Mennesson 2014', url: 'https://doi.org/10.1088/0004-637X/797/2/119' },
+  ramirez2011: { label: 'Size of Arcturus, Ramírez 2011', url: 'https://arxiv.org/abs/1109.4425' },
+  richichi2005: { label: 'Size of Aldebaran, Richichi 2005', url: 'https://arxiv.org/abs/astro-ph/0502181' },
+  domiciano2021: { label: 'Size of Canopus, Domiciano de Souza 2021', url: 'https://arxiv.org/abs/2109.07153' },
+  montarges2014: { label: 'Size of Betelgeuse, Montargès 2014', url: 'https://arxiv.org/abs/1408.2994' },
+  perrin2004: { label: 'Temperature of Betelgeuse, Perrin 2004', url: 'https://arxiv.org/abs/astro-ph/0402099' },
+  ohnaka2013: { label: 'Size of Antares, Ohnaka 2013', url: 'https://arxiv.org/abs/1304.4800' },
+  schiller2008: { label: 'Temperature of Deneb, Schiller 2008', url: 'https://arxiv.org/abs/0712.0040' },
+  monnier2012: { label: 'Shape of Vega, Monnier 2012', url: 'https://arxiv.org/abs/1211.6055' },
+  monnier2007: { label: 'Shape of Altair, Monnier 2007', url: 'https://arxiv.org/abs/0706.0867' },
+  zhao2009: { label: 'Shapes of Alderamin and Rasalhague, Zhao 2009', url: 'https://arxiv.org/abs/0906.2241' },
+  che2011: { label: 'Shapes of Caph and Regulus, Che 2011', url: 'https://arxiv.org/abs/1105.0740' },
+  domiciano2014: { label: 'Shape of Achernar, Domiciano de Souza 2014', url: 'https://doi.org/10.1051/0004-6361/201424144' },
   harper: { label: 'Distance of Betelgeuse, Harper 2017', url: 'https://arxiv.org/abs/1706.06020' },
+  flybys: { label: 'Which stars the Voyagers and Pioneers will pass, Bailer-Jones & Farnocchia 2019', url: 'https://arxiv.org/abs/1912.03503' },
   constellationBorders: { label: 'Official borders of the constellations, from d3-celestial', url: 'https://github.com/ofrohn/d3-celestial' },
   ursaMajorGroup: { label: 'Ursa Major moving group on Wikipedia', url: 'https://en.wikipedia.org/wiki/Ursa_Major_moving_group' },
   ophiuchus: { label: 'Ophiuchus on Wikipedia', url: 'https://en.wikipedia.org/wiki/Ophiuchus' },
@@ -143,6 +193,8 @@ export interface Fact {
   source: SourceId[]
   /** What everybody asks first. */
   main?: boolean
+  /** Whom the label names. */
+  to?: BodyId
 }
 
 interface Note {
@@ -189,9 +241,17 @@ const SURFACES: Partial<Record<BodyId, Note & { page?: string }>> = {
 /** Spacecraft were there and maps exist, but retouched by hand or without places that show whether they are turned right. */
 const NO_MAP: Note = { text: 'No map of it is shown, because none could be checked.', source: ['smallMaps'] }
 
+const CLOSE_TWIN: Note = { text: 'A much fainter star circles it closely, within days. It is not shown.', source: ['torres2022'] }
+const CLOSE_TWIN_ALULA: Note = { text: 'A fainter star circles it closely, too. It is not shown.', source: ['griffin1998'] }
+
 /** Everything else worth knowing about a picture, or the lack of one. The brightened night side is added where it applies. */
 const NOTES: Partial<Record<BodyId, Note[]>> = {
   'star-betelgeuse': [{ text: 'Its distance is disputed. This one was measured with radio telescopes and the Hipparcos satellite. A model of how the star swells and shrinks puts it at about 550 light-years.', source: ['harper', 'joyce'] }],
+  'star-deneb': [{ text: 'Its distance is disputed. This one is from the Hipparcos satellite. Its spectrum says about 2,600 light-years, and then it would be 1.7 times as large.', source: ['schiller2008'] }],
+  'star-castor': [CLOSE_TWIN],
+  'star-castorb': [CLOSE_TWIN],
+  'star-alulaaustralis': [CLOSE_TWIN_ALULA],
+  'star-alulaaustralisb': [CLOSE_TWIN_ALULA],
   sun: [{ text: 'Shown as through a strong filter. The edge is darker and warmer, as measured. The red rim is the chromosphere, up to 5,000 km high. Around it glows the corona, after the average of ten eclipses. Both are far too faint to see beside the disk, so they are brightened and their contrast is reduced: even at the edge, the corona is about 250,000 times fainter than the disk. Sunspots and streamers are not shown.', source: ['limbDarkening', 'chromosphere', 'corona'] }],
   saturn: [
     { text: 'The rings are as dense as Cassini measured on December 8, 2008, and as bright as Hubble saw them on June 6, 2018. They are only about 5 to 30 m thick, so seen from the side they vanish. The faint D, F, G and E rings are not shown.', source: ['ringOpacity', 'opal', 'ringPhase', 'ringThickness'] },
@@ -366,11 +426,30 @@ const SHAPES: Partial<Record<BodyId, SourceId>> = { jupiter: 'jupiterShape', sat
 
 const WITH_DOTS = new Set(BODIES.filter((b) => b.dot).map((b) => b.parent))
 
-export function noteOf(id: BodyId, system: SolarSystem): Note[] {
-  if (isStar(id)) return [
-    { text: 'Its place is shown, but not its size. What you see is a dot, as bright as the star would look from here. More than 100 light-years away from the Sun, all stars are brightened so that you can see them.', source: ['hyg'] },
-    ...(NOTES[id] ?? []),
+function starNotes(id: BodyId, system: SolarSystem): Note[] {
+  const b = physical(id)
+  const { measured } = straightOf(id, system)
+  const dot = 'a dot, as bright as the star would look from there. More than 100 light-years away from the Sun, all stars are brightened so that you can see them.'
+  const pair = pairOf(id)
+  const twins: Note[] = pair ? [{
+    text: `${info(id).name} and ${info(partnerOf(id) as BodyId).name} circle their common center of mass on their measured orbit. They stand where we see them on the date shown, although that light is years old.${pair.either ? ' Which of them is nearer to us is not known for sure. So this is one of two possible orbits, and the other one is its mirror image in depth.' : ''}`,
+    source: pair.from,
+  }] : []
+  if (!b?.radii) return [{ text: `Its place is shown, but not its size. What you see is ${dot}`, source: ['hyg'] }, ...twins]
+  const { radii, light, from } = b
+  const small = radii[0] < 0.05 * radiusOf('sun')
+  return [
+    { text: `Its size is true. ${small ? 'It follows from its light, its temperature and its distance' : 'Telescopes that work together measured how wide it looks from Earth, and its distance gives the rest'}.`, source: [from.size!, measured] },
+    { text: 'Its color follows from its temperature, next to a white Sun. How its edge darkens comes from a model.', source: [light!.kelvin[0] < 3500 ? 'coolStarlight' : 'starlight', 'cie', 'starEdges'] },
+    ...(light!.belt ? [{ text: 'It turns so fast that it is flat, and brighter at its poles than at its equator. This and how it leans come from the same measurement.', source: [from.size!] } as Note] : []),
+    { text: 'All stars look equally bright up close here, which they are not. Spots are not shown.', source: ['wikipedia'] },
+    { text: `From farther away it is ${dot}`, source: ['hyg'] },
+    ...twins,
   ]
+}
+
+export function noteOf(id: BodyId, system: SolarSystem): Note[] {
+  if (isStar(id)) return [...starNotes(id, system), ...(NOTES[id] ?? [])]
   const more = NOTES[id] ?? []
   const notes: Note[] = []
   if (isProbe(id)) {
@@ -474,10 +553,16 @@ export function sourceUrl(source: SourceId, id: BodyId | null) {
   return SOURCES[source].url
 }
 
+/** The way of a star through the Milky Way. For a pair, that of its center of mass. */
+function straightOf(id: BodyId, system: SolarSystem) {
+  const curve = system.curve(id)
+  return (curve.meta.kind === 'swing' ? curve.meta.base : curve) as Straight
+}
+
 /** When light that arrives now left a star. As exact as the distance of the star. */
 export function yearLeft(id: BodyId, t: number, system: SolarSystem) {
   const years = system.distance(id, 'earth', t) / LY_KM
-  const off = years * (system.curve(id) as Straight).error
+  const off = years * straightOf(id, system).error
   const before = (x: number) => new Date(toUnix(t - x * 365.25) * 1000).getUTCFullYear()
   const year = before(years)
   if (year < 1000 || off > 100) return `about ${sig(years, 2)} years ago`
@@ -488,13 +573,49 @@ export function yearLeft(id: BodyId, t: number, system: SolarSystem) {
 
 /** A distance from or to a star, with as many digits as its error allows. */
 export function formatFar(km: number, id: BodyId, system: SolarSystem) {
-  const { error } = system.curve(id) as Straight
+  const { error } = straightOf(id, system)
   return km < LY_KM ? formatKm(km) : `${sig(km / LY_KM, Math.max(2, Math.min(4, 1 - Math.floor(Math.log10(error)))))} light-years`
+}
+
+/** Temperature of a surface. Only the Sun and stars have one here. */
+function heatOf(id: BodyId, all: boolean): Fact[] {
+  const { light, from } = physical(id) ?? {}
+  if (!light) return []
+  const { kelvin, kelvinOff } = light
+  const celsius = (k: number) => `${n0.format(Math.round((k - 273.15) / 10) * 10)} °C`
+  const exact = all ? ` (${kelvin.map((k) => n0.format(k)).join(' and ')} K${kelvinOff ? `, give or take ${kelvinOff}` : ''})` : ''
+  return [{ label: 'Surface temperature', value: `${kelvin.length > 1 ? `${celsius(kelvin[0])} at the equator, ${celsius(kelvin[1])} at the poles` : celsius(kelvin[0])}${exact}`, source: [from!.heat!], main: id !== 'sun' }]
+}
+
+/** Diameter of a star, next to one that people know. */
+function starSize(id: BodyId, all: boolean, measured: SourceId): Fact[] {
+  const { radii, light, from } = physical(id) ?? {}
+  if (!radii) return []
+  const off = light!.off!
+  const digits = Math.max(2, Math.min(4, 1 - Math.floor(Math.log10(off))))
+  const km = (radius: number) => formatKm(Number((2 * radius).toPrecision(digits)))
+  // White dwarfs are as small as planets.
+  const next = radii[0] < 0.05 * radiusOf('sun') ? 'earth' : 'sun'
+  const times = `${sig(radii[0] / radiusOf(next), digits)} times ${next === 'sun' ? 'the Sun' : 'Earth'}`
+  const flat = radii[2] < radii[0]
+  const source = [from!.size!, measured]
+  return [
+    { label: flat ? 'Diameter at the equator' : 'Diameter', value: `${km(radii[0])}, ${times}${all || off > 0.1 ? `, give or take ${sig(off * 100, 2)}%` : ''}`, source, main: true },
+    ...(flat ? [{ label: 'From pole to pole', value: km(radii[2]), source }] : []),
+  ]
+}
+
+/** How bright the Sun is as a star, 10 parsecs away. */
+const SUN_MAGNITUDE = 4.81
+function sunFrom(id: BodyId, t: number, system: SolarSystem) {
+  const magnitude = SUN_MAGNITUDE + 5 * Math.log10(system.distance(id, 'sun', t) / LY_KM / PARSEC_LY / 10)
+  return magnitude > 6.5 ? 'Too faint for the naked eye' : `A star of magnitude ${sig(magnitude, 2)}`
 }
 
 function starFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fact[] {
   const star = starOf(id)!
-  const { error, kmPerSecond, measured, older } = system.curve(id) as Straight
+  const { error, kmPerSecond, measured, older } = straightOf(id, system)
+  const [pair, partner] = [pairOf(id), partnerOf(id) as BodyId | undefined]
   const far = system.distance(id, 'earth', t)
   const off = (far / LY_KM) * error
   const out: Fact[] = [
@@ -502,13 +623,31 @@ function starFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fa
     { label: 'The light we see left it', value: yearLeft(id, t, system), source: [measured, 'light'], main: true },
     { label: 'Constellation', value: figureOf(`figure-${star.con.toLowerCase()}`)!.name, source: ['hyg'] },
     { label: 'Brightness from Earth', value: `Magnitude ${sig(star.mag, 3)}${star.varies ? ', but it varies' : ''}`, source: ['hyg'] },
-    { label: star.across ? 'Speed across the sky' : 'Speed relative to the Sun', value: `${sig(kmPerSecond, 3)} km/s`, source: older && !star.across ? [measured, 'hyg'] : [measured] },
+    ...heatOf(id, all),
+    { label: 'The Sun from there', value: sunFrom(id, t, system), source: [measured, 'sunMagnitude'] },
+    ...(physical(id)?.planets ? [{ label: 'Known planets', value: String(physical(id)!.planets), source: ['exoplanets'] } as Fact] : []),
+    ...(pair ? [
+      { label: `Its partner ${info(partner!).name}`, value: formatKm(Number(system.distance(id, partner!, t).toPrecision(3))), source: pair.from, main: true, to: partner },
+      { label: 'One orbit', value: `${sig(pair.days / 365.25, pair.days > 36525 ? 2 : 3)} years`, source: pair.from },
+    ] : []),
+    { label: star.across ? 'Speed across the sky' : pair ? 'Speed of both relative to the Sun' : 'Speed relative to the Sun', value: `${sig(kmPerSecond, 3)} km/s`, source: pair ? [measured, pair.speed] : older && !star.across ? [measured, 'hyg'] : [measured] },
   ]
   // What is known to one part in a hundred needs no warning on the simple card.
+  out.splice(2, 0, ...starSize(id, all, measured))
   if (all || error > 0.01) out.splice(1, 0, { label: 'Give or take', value: off < 0.01 ? 'less than 0.01 light-years' : `${sig(off, 2)} light-years`, source: [measured], main: true })
   if (all && star.type) out.push({ label: 'Spectral type', value: star.type, source: ['hyg'] })
   return out
 }
+
+/** The first star that a probe passes after it has left us, and the one it comes closest to in the next million years: thousands of years from now, and parsecs between them. */
+const PASSES: Partial<Record<BodyId, [first: Pass, closest: Pass]>> = {
+  voyager1: [['Proxima Centauri', 16.7, 1.072], ['TYC 3135-52-1', 302.7, 0.296]],
+  voyager2: [['Proxima Centauri', 20.3, 0.878], ['Ross 248', 42, 0.529]],
+  pioneer10: [['Ross 248', 33.8, 1.041], ['HIP 117795', 90, 0.231]],
+  pioneer11: [['Proxima Centauri', 18.3, 1.04], ['TYC 992-192-1', 928.3, 0.245]],
+}
+type Pass = [star: string, thousandYears: number, parsecs: number]
+const passOf = ([star, thousandYears, parsecs]: Pass) => `${star} in ${sig(thousandYears * 1000, 3)} years, ${sig(parsecs * PARSEC_LY, 2)} light-years away`
 
 /** What a card lists: what most people want to know, or `all` there is. */
 export function facts(id: BodyId, t: number, system: SolarSystem, all = true): Fact[] {
@@ -540,11 +679,17 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
   if (isProbe(id)) {
     const { launched, by } = FLIGHTS[id]!
     add('Launched', launched, by ?? 'horizons')
+    const pass = PASSES[id]
+    if (pass) {
+      add('First star it passes', passOf(pass[0]), 'flybys')
+      add('Closest star in the next million years', passOf(pass[1]), 'flybys')
+    }
     return out
   }
 
   const b = physical(id)!
   const { from } = b
+  out.push(...heatOf(id, all))
   const [x, y, z] = b.lengths ?? b.radii?.map((r) => r * 2) ?? []
   const size = (km: number) => (km < 1 ? `${sig(km * 1000, 3)} m` : `${sig(km, x > 1e3 ? 6 : 4)} km`)
   if (isPoint(id)) addMain('Diameter', 'Not measured yet', 'wikipedia')

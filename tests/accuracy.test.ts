@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { BODIES, STARS, info, isProbe, isStar, type BodyId } from '../src/bodies.ts'
 import { Fall, Track, Waves, type Curve, type CurveMeta } from '../src/ephemeris.ts'
@@ -244,9 +245,9 @@ describe('stars', () => {
   })
 
   test('damaged files are refused', () => {
-    const [sky, away] = [new ArrayBuffer(2 * SKY_BYTES), new ArrayBuffer(2 * AWAY_BYTES)]
-    expect(readStars(sky, away).count).toBe(2)
-    for (const [a, b] of [[sky.slice(1), away], [sky, away.slice(1)], [sky.slice(SKY_BYTES), away], [sky, new ArrayBuffer(0)]]) expect(() => readStars(a, b)).toThrow(LoadError)
+    const [sky, away] = ['stars', 'distances'].map((name) => new Uint8Array(readFileSync(`src/data/${name}.bin`)).buffer)
+    expect(readStars(sky, away).count).toBe(stars.count)
+    for (const [a, b] of [[sky.slice(1), away], [sky, away.slice(1)], [sky.slice(SKY_BYTES), away], [sky, new ArrayBuffer(0)], [sky.slice(0, 2 * SKY_BYTES), away.slice(0, 2 * AWAY_BYTES)]]) expect(() => readStars(a, b)).toThrow(LoadError)
   })
 
   test('hold nothing impossible, and every name leads to a place', () => {

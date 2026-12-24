@@ -3,8 +3,8 @@ import { STARS, type BodyId } from './bodies.ts'
 import { TAN } from './camera.ts'
 import { FIGURES, type FigureId } from './figures.ts'
 import { lineWidth, material, pixels, type Frame } from './scene.ts'
-import { UNMEASURED } from './star-files.ts'
-import { PARSEC_LY } from './star-files.ts'
+import { apart, pairOf, partOf } from './pairs.ts'
+import { PARSEC_LY, UNMEASURED } from './star-files.ts'
 import { NOWHERE, PACE, type StarTable } from './stars.ts'
 import { length, LY_KM, scale, sub } from './system.ts'
 
@@ -31,6 +31,7 @@ float shown(vec3 v, vec3 place) {
 const VERTEX = /* glsl */ `
 in vec3 place;
 in vec3 way;
+in vec3 swing;         // from the center of mass to a star of a pair, light-years
 in vec2 look;
 uniform float uUnit;   // like uBend, with full perspective
 uniform float uGain;
@@ -38,7 +39,7 @@ uniform float uLight;
 uniform float uWidth;
 out vec3 vColor;
 void main() {
-  vec3 v = seen(place, way);
+  vec3 v = seen(place, way) + uTurn * swing;
   gl_Position = project(v);
   float parsecs = length(vec3(v.xy * uBend, gl_Position.w)) / uUnit / ${PARSEC_LY.toFixed(7)};
   float magnitude = look.x * 1e-3 + 5.0 * log(max(parsecs, 1e-6) / 10.0) / log(10.0) - uGain;
@@ -51,7 +52,8 @@ void main() {
   float warm = clamp((6500.0 - kelvin) / 3500.0, 0.0, 1.0);
   float cool = clamp((kelvin - 6500.0) / 9000.0, 0.0, 1.0);
   vec3 tint = look.y > ${UNMEASURED - 1}.0 ? vec3(1.0) : mix(mix(vec3(1.0), vec3(1.0, 0.72, 0.45), warm), vec3(0.68, 0.79, 1.0), cool);
-  vColor = tint * light * uLight * shown(v, place);
+  // The star in focus and its partner stand at their places in every view, and never in the sky around them.
+  vColor = tint * light * (dot(v, v) < 1e-4 ? uFlat : uLight) * shown(v, place);
   // What is too faint to show costs nothing.
   if (max(vColor.r, vColor.b) < 0.004) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
 }`
@@ -132,6 +134,11 @@ function linesOf({ place, way }: StarTable) {
   return g
 }
 
+const TWINS = STARS.flatMap(({ id, at }) => {
+  const pair = pairOf(id)
+  return pair ? [{ at, pair, part: partOf(id, pair) }] : []
+})
+
 /** Farther than any star, light-years. */
 const DEEP = 1e9
 
@@ -144,12 +151,17 @@ export class Sky {
   private readonly table: StarTable
   private readonly places: Pass
   private readonly sky: Pass
+  /** How far the stars of pairs are from their center of mass, light-years, and when. */
+  private readonly swing: THREE.BufferAttribute
+  private swingTime = NaN
 
   constructor(table: StarTable) {
     this.table = table
     const g = new THREE.BufferGeometry()
     g.setAttribute('place', new THREE.BufferAttribute(table.place, 3))
     g.setAttribute('way', new THREE.BufferAttribute(table.way, 3))
+    this.swing = new THREE.BufferAttribute(new Float32Array(table.count * 3), 3)
+    g.setAttribute('swing', this.swing)
     g.setAttribute('look', new THREE.BufferAttribute(table.look, 2))
     g.setDrawRange(0, table.count)
     const lines = linesOf(table)
@@ -163,10 +175,10 @@ export class Sky {
     const unit = Math.max(f.k, (2 * TAN) / f.height)
     // How far the eye is from the Sun. In a map view, how far it would have to be to see as much.
     const eye = length(sub(f.focus, scale(f.basis.forward, 1 / unit)))
-    const out = Math.max(0, Math.min(1, Math.log10(eye / 1e12)))
+    const share = (km: number) => Math.max(0, Math.min(1, Math.log10(km / 1e12)))
     const perspective = Math.min(1, f.k / unit)
     return {
-      unit, out, real: Math.max(perspective ** 4, out), gain: Math.max(0, Math.log10(eye / LY_KM / 100)) * 4,
+      unit, out: share(eye), real: Math.max(perspective ** 4, share(1 / unit)), gain: Math.max(0, Math.log10(eye / LY_KM / 100)) * 4,
       // A map sees along parallel lines, and would put a star a thousand light-years below next to our neighbors. So it shows a cube.
       deep: f.height / 2 / LY_KM + DEEP * perspective ** 4,
     }
@@ -178,15 +190,16 @@ export class Sky {
     const found: { id: BodyId; x: number; y: number; magnitude: number }[] = []
     if (real < 0.5) return found
     const { place, way, look } = this.table
+    const swing = this.swing.array
     const { right, up, forward } = f.basis
     const [fx, fy, fz] = [f.focus[0] / LY_KM, f.focus[1] / LY_KM, f.focus[2] / LY_KM]
     const years = (t / 365.25) * PACE
     const [half, bend, whole] = [f.height / 2 / LY_KM, f.k * LY_KM, unit * LY_KM]
     for (const star of STARS) {
       const { at } = star
-      const x = place[at * 3] + way[at * 3] * years - fx
-      const y = place[at * 3 + 1] + way[at * 3 + 1] * years - fy
-      const z = place[at * 3 + 2] + way[at * 3 + 2] * years - fz
+      const x = place[at * 3] + way[at * 3] * years + swing[at * 3] - fx
+      const y = place[at * 3 + 1] + way[at * 3 + 1] * years + swing[at * 3 + 1] - fy
+      const z = place[at * 3 + 2] + way[at * 3 + 2] * years + swing[at * 3 + 2] - fz
       const depth = x * forward[0] + y * forward[1] + z * forward[2]
       const w = 1 + depth * bend
       if (w <= 0 || Math.abs(depth) > deep * 1.5) continue
@@ -204,13 +217,27 @@ export class Sky {
     return found
   }
 
+  /** Moves the stars of pairs along. In a minute they come about 1,000 km far, less than the shader can tell apart at light-years. */
+  private turnPairs(t: number) {
+    if (Math.abs(t - this.swingTime) < 1 / 1440) return
+    this.swingTime = t
+    this.swing.clearUpdateRanges()
+    for (const { at, pair, part } of TWINS) {
+      const [x, y, z] = apart(pair, t)
+      this.swing.setXYZ(at, (x * part) / LY_KM, (y * part) / LY_KM, (z * part) / LY_KM)
+      this.swing.addUpdateRange(at * 3, 3)
+    }
+    this.swing.needsUpdate = true
+  }
+
   /** `all` is the strength of the lines of all figures, `chosen` the one that stands out by `full`. */
   draw(t: number, f: Frame, all: number, chosen: FigureId | null, full: number) {
     const { unit, out, real, gain, deep } = this.look(f)
     const years = t / 365.25
+    this.turnPairs(t)
     const dots = lineDots()
-    this.places.set(f, years, 1, f.k * LY_KM, unit * LY_KM, [(f.height / 2 / LY_KM) * f.aspect, f.height / 2 / LY_KM], gain, real, 1 - out, deep, dots)
-    this.sky.set(f, years, 0, 1, 1, [TAN * f.aspect, TAN], 0, 0.4 * (1 - real), 1, DEEP, dots)
+    this.places.set(f, years, 1, f.k * LY_KM, unit * LY_KM, [(f.height / 2 / LY_KM) * f.aspect, f.height / 2 / LY_KM], gain, real, 1 - out, deep, dots, Math.max(real, out) > 0.004)
+    this.sky.set(f, years, 0, 1, 1, [TAN * f.aspect, TAN], 0, 0.4 * (1 - real), 1 - out, DEEP, dots)
     const one = FIGURES.findIndex((figure) => figure.id === chosen)
     // Seen from next to the Sun, they would only cross the picture.
     this.places.figures(all * real, one, full * real, out * 0.35)
@@ -245,9 +272,9 @@ class Pass {
     this.own.uSight.value = sight
   }
 
-  set({ focus, basis: { right, up, forward } }: Frame, years: number, flat: number, bend: number, unit: number, half: [number, number], gain: number, light: number, sure: number, deep: number, width: number) {
+  set({ focus, basis: { right, up, forward } }: Frame, years: number, flat: number, bend: number, unit: number, half: [number, number], gain: number, light: number, sure: number, deep: number, width: number, visible = light > 0.004) {
     const { own } = this
-    this.points.visible = light > 0.004
+    this.points.visible = visible
     if (!this.points.visible) return
     const [x, y, z] = [focus[0] / LY_KM, focus[1] / LY_KM, focus[2] / LY_KM]
     const [a, b, c] = [Math.fround(x), Math.fround(y), Math.fround(z)]

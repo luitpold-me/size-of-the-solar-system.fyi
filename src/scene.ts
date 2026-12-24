@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { AIR, TABLE, sunlightTable } from './air.ts'
-import { BODIES, info, type BodyId } from './bodies.ts'
+import { BODIES, info, isStar, type BodyId } from './bodies.ts'
 import type { Basis } from './camera.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { FAINT_RINGS, FLAT_FRAGMENT, HULL_VERTEX, THICK_FRAGMENT, outerOf, ringNumbers, ringZero, turnedBy, type FaintRings } from './faint-rings.ts'
@@ -8,7 +8,7 @@ import { MAPS, MapLoader, type MapInfo } from './maps.ts'
 import type { Path } from './paths.ts'
 import { RINGS, RINGS_FRAGMENT, RINGS_GLSL, ringLevels } from './rings.ts'
 import type { Axes } from './rotation.ts'
-import { AU_KM, dot, physical } from './system.ts'
+import { AU_KM, dot, physical, type Light } from './system.ts'
 
 export interface Frame {
   focus: Vec3
@@ -267,15 +267,21 @@ void main() {
   gl_FragDepth = depthOf(uCenter.z + closest(vView, ray, uCenter).z);
 }`
 
-// Limb darkening I(mu)/I(1) = mu^a with a = -0.023 + 0.292 / wavelength in micrometers
-// (see sources: limbDarkening), at the dominant wavelengths of the screen's red, green and blue.
-const SUN_FRAGMENT = /* glsl */ `
+// The Sun and all other stars, each as bright as a screen can be.
+const STAR_FRAGMENT = /* glsl */ `
 in vec3 vNormal;
 in vec3 vView;
 in vec2 vUv;
+uniform vec3 uCenter;
+uniform mat3 uAxes;
+uniform vec3 uColor;   // of the poles
+uniform vec3 uBelt;    // of the equator
+uniform float uRise;
+uniform vec3 uEdge;
 void main() {
   float mu = clamp(-dot(normalize(vNormal), normalize(rayThrough(vView))), 1.0e-3, 1.0);
-  vec3 light = pow(vec3(mu), -0.023 + 0.292 / vec3(0.6114, 0.5491, 0.4642));
+  float up = abs(dot(normalize(vView - uCenter), uAxes[2]));
+  vec3 light = mix(uBelt, uColor, pow(up, uRise)) * pow(vec3(mu), uEdge);
   outColor = vec4(encode(light), 1.0);
   gl_FragDepth = depthOf(vView.z);
 }`
@@ -401,7 +407,8 @@ export class Globe {
   private uniforms
   private haloKm = 0
 
-  constructor(radii: number[], options: { sun?: boolean; air?: boolean; rings?: boolean; faint?: FaintRings; color?: number[] }) {
+  constructor(radii: number[], options: { light?: Light; corona?: boolean; air?: boolean; rings?: boolean; faint?: FaintRings; color?: number[] }) {
+    const { light, corona } = options
     this.radii = radii as Vec3
     this.uniforms = {
       uCenter: { value: new THREE.Vector3() },
@@ -411,11 +418,12 @@ export class Globe {
       uMap: { value: WHITE as THREE.Texture },
       uGeodetic: { value: false },
       uNight: night,
-      uColor: { value: new THREE.Color().fromArray(options.color ?? [0, 0, 0]) },
+      uColor: { value: new THREE.Color().fromArray(light?.color ?? options.color ?? [0, 0, 0]) },
+      ...(light && { uBelt: { value: light.belt ?? light.color }, uRise: { value: light.rise ?? 1 }, uEdge: { value: light.edge } }),
       uSunlight: { value: options.air ? sunlightTexture(radii[0]) : null },
       uRings: { value: null as THREE.Texture | null },
     }
-    const surface = options.sun ? SUN_FRAGMENT : options.air ? `#define HAS_AIR\n${AIR_GLSL}${PLANET_FRAGMENT}`
+    const surface = light ? STAR_FRAGMENT : options.air ? `#define HAS_AIR\n${AIR_GLSL}${PLANET_FRAGMENT}`
       : options.rings ? `#define HAS_RINGS\n${RINGS_GLSL}${PLANET_FRAGMENT}` : PLANET_FRAGMENT
     this.mesh = new THREE.Mesh(GLOBE, material(GLOBE_VERTEX, surface, this.uniforms))
     this.mesh.frustumCulled = false
@@ -432,12 +440,12 @@ export class Globe {
       })
     }
     if (options.faint) this.faint = new Faint(options.faint, this.uniforms)
-    if (!options.sun && !options.air) return
-    this.haloKm = options.sun ? radii[0] * (CORONA_RADII - 1) : AIR.topKm
-    this.halo = new THREE.Mesh(GLOBE, material(HALO_VERTEX, options.sun ? CORONA_FRAGMENT : AIR_GLSL + AIR_FRAGMENT,
+    if (!corona && !options.air) return
+    this.haloKm = corona ? radii[0] * (CORONA_RADII - 1) : AIR.topKm
+    this.halo = new THREE.Mesh(GLOBE, material(HALO_VERTEX, corona ? CORONA_FRAGMENT : AIR_GLSL + AIR_FRAGMENT,
       { ...this.uniforms, uHalo: { value: 1 + this.haloKm / radii[0] } }, {
         transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
-        blendSrc: THREE.OneFactor, blendDst: options.sun ? THREE.OneFactor : THREE.SrcAlphaFactor,
+        blendSrc: THREE.OneFactor, blendDst: corona ? THREE.OneFactor : THREE.SrcAlphaFactor,
       }))
     this.halo.frustumCulled = false
   }
@@ -906,22 +914,26 @@ export class SolarScene {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' })
     this.renderer.autoClear = false
     this.maps = new MapLoader(this.renderer, (id, map) => this.globes.get(id)!.setMap(map, MAPS[id]!), mapFailed)
-    for (const { id } of BODIES) {
-      const b = physical(id)
-      if (!b?.radii) continue
-      // A matte ball looks 2/3 as bright as its surface when fully lit, hence 3/2. Nothing on a screen is brighter than white.
-      const { albedo = 0, color = [albedo, albedo, albedo] } = b
-      const share = Math.min(1.5, 1 / Math.max(...color))
-      const g = new Globe(b.radii, { sun: id === 'sun', air: id === 'earth', rings: Boolean(info(id).rings), faint: FAINT_RINGS[id], color: color.map((c) => c * share) })
-      this.globes.set(id, g)
-      this.world.add(g.mesh)
-      if (g.halo) this.world.add(g.halo)
-      if (g.rings.length) this.world.add(...g.rings)
-      if (g.faint) this.world.add(g.faint.mesh)
-    }
+    for (const { id } of BODIES) if (!isStar(id)) this.globe(id)
     this.world.add(this.guides)
     // Built ahead, so that the first globe does not stutter.
     this.renderer.compile(this.world, this.camera)
+  }
+
+  /** Other stars get theirs when somebody comes close to them. There are many, and all look like the Sun to the graphics chip. */
+  globe(id: BodyId) {
+    const b = physical(id)
+    if (this.globes.has(id) || !b?.radii) return this.globes.get(id)
+    // A matte ball looks 2/3 as bright as its surface when fully lit, hence 3/2. Nothing on a screen is brighter than white.
+    const { light, albedo = 0, color = [albedo, albedo, albedo] } = b
+    const share = Math.min(1.5, 1 / Math.max(...color))
+    const g = new Globe(b.radii, { light, corona: id === 'sun', air: id === 'earth', rings: Boolean(info(id).rings), faint: FAINT_RINGS[id], color: color.map((c) => c * share) })
+    this.globes.set(id, g)
+    this.world.add(g.mesh)
+    if (g.halo) this.world.add(g.halo)
+    if (g.rings.length) this.world.add(...g.rings)
+    if (g.faint) this.world.add(g.faint.mesh)
+    return g
   }
 
   set brightNights(on: boolean) {

@@ -2,10 +2,11 @@
 import { download } from './download.ts'
 
 const cie = (await download('https://files.cie.co.at/Publications-datasets/CIE_xyz_1931_2deg.csv')).toString()
-const observer = cie.trim().split('\n').map((l) => l.split(',').map(Number)).filter((r) => r.length >= 4 && !Number.isNaN(r[0]))
-const T_SUN = 5772 // IAU 2015 nominal solar effective temperature
+/** Wavelength in nm, then how much it adds to X, Y, and Z. */
+export const observer = cie.trim().split('\n').map((l) => l.split(',').map(Number)).filter((r) => r.length >= 4 && !Number.isNaN(r[0]))
+export const T_SUN = 5772 // IAU 2015 nominal solar effective temperature
 const planck = (nm: number) => 1 / (nm ** 5 * (Math.exp(1.438777e7 / (nm * T_SUN)) - 1))
-const toLinearSrgb = ([x, y, z]: number[]) => [
+export const toLinearSrgb = ([x, y, z]: number[]) => [
   3.2406 * x - 1.5372 * y - 0.4986 * z,
   -0.9689 * x + 1.8758 * y + 0.0415 * z,
   0.0557 * x - 0.204 * y + 1.057 * z,

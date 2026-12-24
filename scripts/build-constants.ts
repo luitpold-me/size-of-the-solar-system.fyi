@@ -1,7 +1,7 @@
 /** Collects size, mass, rotation and brightness of every body, each with its source, and calculates colors from spectra. */
 import { writeFile } from 'node:fs/promises'
 import manifest from '../src/data/ephemeris.json' with { type: 'json' }
-import { BODIES, isProbe, type BodyId } from '../src/bodies.ts'
+import { BODIES, isProbe, isStar, type BodyId } from '../src/bodies.ts'
 import type { EphemerisManifest } from '../src/ephemeris.ts'
 import type { SourceId } from '../src/facts.ts'
 import type { Physical } from '../src/system.ts'
@@ -315,7 +315,13 @@ async function physical(id: BodyId, parent?: BodyId): Promise<Physical> {
 }
 
 const bodies: Record<string, Physical> = {}
-for (const b of BODIES) if (!isProbe(b.id)) bodies[b.id] = await physical(b.id, b.parent)
+for (const b of BODIES) if (!isProbe(b.id) && !isStar(b.id)) bodies[b.id] = await physical(b.id, b.parent)
+/**
+ * Seen under an angle whose cosine is mu, the Sun shines as mu to the power of -0.023 + 0.292 / wavelength in micrometers
+ * (see sources: limbDarkening). These are the wavelengths that stand for the red, green and blue of a screen.
+ */
+bodies.sun.light = { color: [1, 1, 1], edge: [0.6114, 0.5491, 0.4642].map((um) => Number((-0.023 + 0.292 / um).toFixed(4))), kelvin: [5772] }
+bodies.sun.from.heat = 'sunHeat'
 
 const leapSeconds = [...dataOf(lsk).matchAll(/(\d+),\s*@(\d{4})-(JAN|JUL)-1/g)].map((m) => ({
   utc: `${m[2]}-${m[3] === 'JAN' ? '01' : '07'}-01`,

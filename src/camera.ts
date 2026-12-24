@@ -125,6 +125,10 @@ export class Camera {
   get usual() {
     return this.height * this.usually
   }
+  /** The same after the flight that is under way. */
+  get bound() {
+    return this.flight?.h1 ?? this.usual
+  }
   private get usually() {
     return this.perspective ? TAN / this.tan : 1
   }

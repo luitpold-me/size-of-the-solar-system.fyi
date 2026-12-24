@@ -2,13 +2,17 @@
  * The stars that the naked eye can see, and all within 10 parsecs that HYG lists.
  *
  * stars.bin, stars.json, and figures.json come from HYG and Stellarium (both CC BY-SA 4.0), distances.bin from ESA's Gaia and
- * Hipparcos (free for non-commercial use). They stay apart, because neither license allows to pass on a mixture. The
- * browser puts them together. The distances only decide which faint neighbors are in the other files, and which have a name.
+ * Hipparcos (free for non-commercial use), and so do suns.json with the sizes and pairs.json with the orbits. They stay apart, because
+ * neither license allows to pass on a mixture. The browser puts them together. The distances only decide which faint neighbors are
+ * in the other files, and which have a name.
  */
 import { writeFile } from 'node:fs/promises'
 import { gunzipSync } from 'node:zlib'
 import { AWAY_BYTES, PARSEC_LY, SKY_BYTES, SOURCES, STEP_ERROR, STEP_MOTION, UNMEASURED } from '../src/star-files.ts'
 import { download, downloadPage } from './download.ts'
+import { PAIRS, pairOf, type Far } from './pairs.ts'
+import { planetsOf } from './planets.ts'
+import { sunsOf } from './suns.ts'
 
 const OBLIQUITY = (84381.448 / 3600) * (Math.PI / 180)
 
@@ -48,8 +52,7 @@ const byHip = new Map(stars.flatMap((s, i) => (s.hip ? [[s.hip, i]] : [])))
 for (const [hip, hr] of Object.entries(FORGOTTEN)) byHip.set(hip, stars.findIndex((s) => s.hr === hr))
 
 // ---- how far, and where to ---------------------------------------------------------------
-/** Motion is in thousandths of an arcsecond per year, speed in km/s. HYG has motions too, but dozens are wrong: that of Barnard's Star is cut off at 9999.99. */
-interface Far { mas: number; error: number; east: number; north: number; away?: number; from: (typeof SOURCES)[number] }
+// HYG has motions too, but dozens are wrong: that of Barnard's Star is cut off at 9999.99.
 /** The speed toward us or away, if it is well measured, and not enough to leave the Milky Way: the table of neighbors has GJ 4274 at 1486 km/s. */
 const speedOf = (speed: string, error: string) => (speed && +error <= 2 && Math.abs(+speed) < 500 ? { away: +speed } : {})
 const BRIGHT = '(p.hp_mag < 7.5 OR p.plx > 90)'
@@ -77,15 +80,12 @@ for (const r of await gaia('SELECT hip, gliese, common_name, model_type, paralla
 for (const [key, mas] of curved) if (Math.max(...mas) > 1.1 * Math.min(...mas)) near.delete(key)
 const COMPANION: Record<string, string> = { 11767: '576402619921510144', 24436: '3206991473643150464' }
 const companions = await gaia(`SELECT source_id, parallax, parallax_error, tentative_parallax_bias AS bias FROM gaiadr4.gaia_source WHERE source_id IN (${Object.values(COMPANION)})`)
-/** Too bright for Gaia. For Sirius, Polaris, and Rigel it measured a faint companion that belongs to them. It is as far away, but circles them, so the motion is from Hipparcos. */
+/** Too bright for Gaia. For Polaris and Rigel it measured a faint companion that belongs to them. It is as far away, but circles them, so the motion is from Hipparcos. */
 const SPECIAL = new Map<string, Far>([
-  ['32349', { ...hipparcos.get('32349')!, mas: near.get('Sirius B')!.mas, error: near.get('Sirius B')!.error, from: 'dr4' }],
   ...Object.entries(COMPANION).map(([hip, id]): [string, Far] => {
     const r = companions.find((c) => c.source_id === id)!
     return [hip, { ...hipparcos.get(hip)!, mas: +r.parallax - +r.bias, error: +r.parallax_error, from: 'dr4' }]
   }),
-  // Akeson et al. 2021, https://arxiv.org/abs/2104.10086. The motion is that of the pair.
-  ...['71683', '71681'].map((hip): [string, Far] => [hip, { mas: 750.81, error: 0.38, east: -3639.95, north: 700.4, away: -22.38, from: 'akeson' }]),
   // Harper et al. 2017, radio telescopes and Hipparcos together, https://arxiv.org/abs/1706.06020
   ['27989', { mas: 4.51, error: 0.8, east: 26.42, north: 9.6, from: 'harper' }],
 ])
@@ -96,8 +96,10 @@ const first = new Map(stars.filter((s) => s.base && s.hip).sort((a, b) => +b.com
  * calls it trivial up to a fifth. This goes a little further for the sake of Alnilam in Orion, and the cards give the error.
  */
 const LIMIT = 0.3
+/** The number of a pair in the catalog of Gliese, for its two stars. */
+const pairNumber = (s: Row) => gliese(s.gl).match(/^(\d+)[AB]$/)?.[1] ?? ''
 function farOf(s: Row): Far | null {
-  const own = [SPECIAL.get(s.hip), near.get(`HIP ${s.hip}`), s.gl && near.get(gliese(s.gl)), near.get(s.proper)].find((x) => x)
+  const own = [PAIRS[pairNumber(s)]?.far, SPECIAL.get(s.hip), near.get(`HIP ${s.hip}`), s.gl && near.get(gliese(s.gl)), near.get(s.proper)].find((x) => x)
   if (own) return own
   // The newer measurement, or the older one where the newer is too rough.
   const good = [dr4.get(s.hip), hipparcos.get(s.hip)].find((x) => x && x.mas > 0 && x.error / x.mas <= LIMIT)
@@ -190,8 +192,10 @@ for (let nth = 0; nth < 6; nth++) {
 /** What has only a number here is better known by the title of its article, and a companion by the name of its star. */
 for (const star of named) {
   const title = articleOf(star)
-  if (!numbered(star.name)) continue
   const main = named.find((x) => x !== star && x.s.base === star.s.base && x.s.base && !numbered(x.name))
+  // Gamma Virginis is Porrima, so its companion needs another name, too.
+  const borrowed = main && main.name !== star.name && letter(star.s) !== 'A' && star.name === designation(star.s)
+  if (!numbered(star.name) && !borrowed) continue
   const better = main && letter(star.s) !== 'A' ? `${main.name.replace(/ [A-D]$/, '')} ${letter(star.s)}` : title
   if (better && !/^(Gliese|HD|HR) /.test(better)) [star.also, star.name] = [star.name, better]
 }
@@ -208,6 +212,21 @@ const list = named.map((star) => {
   return { id: slug(name), name, ...(also && { also }), at: i, con: s.con, mag: +s.mag, ...(varies(s) && { varies: true }), ...(s.spect && { type: s.spect }), ...(!+s.rv && star.far.away === undefined && { across: true }), article: (found ?? `List of stars in ${constellation[s.con]}`).replaceAll(' ', '_') }
 })
 if (new Set(list.map((x) => x.id)).size !== list.length) throw new Error('Two stars have the same name')
+
+// ---- sizes and planets --------------------------------------------------------------------
+const known = named.map(({ s, far, name }) => ({
+  id: slug(name), hip: s.hip, mas: far.mas, error: far.error, ra: +s.rarad, dec: +s.decrad, east: far.east, north: far.north,
+  // Close pairs share a number in the catalog of Henry Draper. It means the brighter one.
+  hd: named.some((x) => x.s.hd === s.hd && +x.s.mag < +s.mag) ? '' : s.hd,
+}))
+const pairs = Object.keys(PAIRS).map((number) => {
+  const both = named.filter(({ s }) => pairNumber(s) === number).sort((a, b) => a.s.gl.localeCompare(b.s.gl))
+  if (both.length !== 2) throw new Error(`Gliese ${number} is not a pair`)
+  return pairOf(number, both.map(({ name }) => `star-${slug(name)}`))
+})
+const suns = await sunsOf(known)
+const planets = await planetsOf(known)
+const nearby = Object.fromEntries(known.filter(({ id }) => suns[id] || planets[id]).map(({ id }) => [`star-${id}`, { ...suns[id], ...(planets[id] && { planets: planets[id] }) }]))
 
 // ---- constellations ----------------------------------------------------------------------
 /** Where the way of the Sun crosses the official borders, as longitude on the ecliptic of J2000 in degrees: where it comes in, and where it leaves. */
@@ -241,9 +260,10 @@ const figures = (await culture).map(({ id, lines, common_name: { native, english
 }))
 
 const rows = (items: object[]) => `[\n${items.map((x) => JSON.stringify(x)).join(',\n')}\n]\n`
-await Promise.all([writeFile('src/data/stars.bin', sky), writeFile('src/data/distances.bin', away), writeFile('src/data/stars.json', rows(list)), writeFile('src/data/figures.json', rows(figures))])
+await Promise.all([writeFile('src/data/stars.bin', sky), writeFile('src/data/distances.bin', away), writeFile('src/data/stars.json', rows(list)), writeFile('src/data/figures.json', rows(figures)), writeFile('src/data/pairs.json', rows(pairs)),
+  writeFile('src/data/suns.json', `{\n${Object.entries(nearby).map(([id, x]) => `${JSON.stringify(id)}:${JSON.stringify(x)}`).join(',\n')}\n}\n`)])
 const count = (test: (x: (typeof all)[number]) => unknown) => all.filter(test).length
-console.log(`${n} stars, ${count(({ s }) => +s.mag <= 6.5)} of them for the naked eye, ${list.length} with a name, ${figures.length} constellations`)
+console.log(`${n} stars, ${count(({ s }) => +s.mag <= 6.5)} of them for the naked eye, ${list.length} with a name, ${Object.keys(suns).length} with a size, ${Object.keys(planets).length} with planets, ${pairs.length} pairs, ${figures.length} constellations`)
 for (const from of SOURCES) console.log(from, count(({ far }) => far?.from === from))
 console.log('The Sun passes', figures.filter((f) => 'sun' in f).map((f) => `${f.name} ${(f as { sun?: number[] }).sun}`).join(', '))
 console.log('No distance:', count(({ far }) => !far), 'Error above a tenth:', count(({ far }) => far && far.error / far.mas > 0.1))

@@ -160,13 +160,17 @@ input { -webkit-user-select: text; user-select: text; }
 #title { position: fixed; left: max(36px, env(safe-area-inset-left)); bottom: calc(var(--deck) + 32px); max-width: calc(100vw - 280px); isolation: isolate; pointer-events: none; }
 #title :is(button, a) { pointer-events: auto; }
 #title > * { animation: open 0.25s ease-out; }
-/* Darkens the lines behind the words without an edge. On a bright disk that would not do, so there it is a plate. */
+/* Darkens the lines behind the words without an edge. On a bright disk that would not do, so there it is a plate, with a step where the name is shorter than the sentence. */
 #title::before {
   content: ''; position: absolute; inset: -30px -40px -14px; z-index: -1; background: rgb(0 0 0 / 0.66);
   -webkit-mask: linear-gradient(to top, #000 70%, transparent), linear-gradient(to right, #000 60%, transparent); -webkit-mask-composite: source-in; mask-composite: intersect;
 }
-#title.disk::before { inset: -16px -22px -14px -18px; background: rgb(0 0 0 / 0.8); -webkit-mask: none; mask: none; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
-.huge { --most: 100px; margin-left: -0.06em; font-size: min(var(--most), 13vh, (100vw - 320px) / (var(--chars) * 0.54)); font-weight: 250; letter-spacing: -0.012em; line-height: 0.95; }
+#title.disk::before {
+  --pad: 40px; --top: 16px; inset: calc(-1 * var(--top)) auto -14px -18px; width: calc(var(--words) + var(--pad)); background: rgb(0 0 0 / 0.8); -webkit-mask: none; mask: none;
+  --step: calc(var(--head) + var(--pad)); --down: calc(var(--foot) + var(--top) + 8px);
+  clip-path: polygon(0 0, calc(var(--step) - 16px) 0, var(--step) 16px, var(--step) var(--down), max(var(--step), 100% - 16px) var(--down), 100% calc(var(--down) + 16px), 100% 100%, 0 100%);
+}
+.huge { --most: 100px; text-wrap: balance; margin-left: -0.06em; font-size: min(var(--most), 13vh, (100vw - 320px) / (var(--chars) * 0.54)); font-weight: 250; letter-spacing: -0.012em; line-height: 0.95; }
 #title .to { margin-bottom: 14px; color: var(--light); font-size: 22px; font-weight: 400; line-height: 1.2; }
 #title .to + .huge { color: var(--light); }
 #title .far { max-width: 34em; margin-top: 20px; color: #b3bdd6; font-size: 20px; line-height: 1.4; text-wrap: balance; }
@@ -243,7 +247,7 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--cyan); text-decoration:
 #panel .close:hover { color: var(--ink); }
 /* What scrolls goes away below a strip, and not behind the cross. The strip has the color that the sheet has there. */
 #panel .close::before { content: ''; position: absolute; right: -10px; bottom: -8px; z-index: -1; width: 100vw; height: 100px; background: linear-gradient(#0c1534 80%, transparent); pointer-events: none; }
-#panel h1 { position: relative; z-index: 2; }
+#panel h1 { position: relative; z-index: 2; text-wrap: balance; }
 #panel h1 { margin-left: -0.05em; font-size: min(72px, (var(--side) - 116px) / (var(--chars) * 0.54)); font-weight: 250; letter-spacing: -0.012em; line-height: 0.98; }
 #panel h1.light { color: var(--light); }
 #panel .kind { margin-top: 12px; color: var(--dim); }
@@ -392,7 +396,7 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--cyan); text-decoration:
   #found li { min-height: 46px; }
 
   #title { left: max(18px, env(safe-area-inset-left)); bottom: calc(var(--deck) + 20px); max-width: min(100vw - 50px, 460px); }
-  #title.disk::before { inset: -12px -14px -10px -10px; }
+  #title.disk::before { --pad: 24px; --top: 12px; bottom: -10px; left: -10px; }
   .huge { --most: 56px; font-size: min(var(--most), 9vh, (100vw - 50px) / (var(--chars) * 0.54)); }
   .huge.long { --most: 44px; }
   #title .to { margin-bottom: 8px; font-size: 17px; }

@@ -9,7 +9,8 @@
    "from": {
     "mass": "gm",
     "spin": "pck",
-    "size": "pck"
+    "size": "pck",
+    "heat": "sunHeat"
    },
    "gm": 132712440041.27942,
    "spinDays": 25.379994924001014,
@@ -35,6 +36,21 @@
     "nutAngles": [],
     "nutDegree": [
      1
+    ]
+   },
+   "light": {
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "edge": [
+     0.4546,
+     0.5088,
+     0.606
+    ],
+    "kelvin": [
+     5772
     ]
    }
   },

@@ -85,6 +85,14 @@ export type CurveMeta = TrackMeta | WavesMeta | FallMeta
 interface StraightMeta extends Path {
   kind: 'straight'
 }
+/** For the stars of a pair. */
+interface SwingMeta extends Path {
+  kind: 'swing'
+  /** The way of the center of mass, which the curve is counted from. */
+  base: Curve
+  /** Half the length of the ellipse. */
+  reachKm: number
+}
 
 export interface EphemerisManifest {
   source: string
@@ -97,9 +105,9 @@ export interface EphemerisManifest {
 
 /** A path through space that is known between two dates and nowhere else. */
 export abstract class Curve {
-  readonly meta: CurveMeta | StraightMeta
+  readonly meta: CurveMeta | StraightMeta | SwingMeta
 
-  constructor(meta: CurveMeta | StraightMeta) {
+  constructor(meta: CurveMeta | StraightMeta | SwingMeta) {
     this.meta = meta
   }
 

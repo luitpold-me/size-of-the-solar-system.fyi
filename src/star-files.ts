@@ -13,4 +13,4 @@ export const UNMEASURED = 32767
 /** Light-years in a parsec. */
 export const PARSEC_LY = (149597870.7 * 648000) / Math.PI / (299792.458 * 86400 * 365.25)
 /** Who measured the distance and the motion. The place in this list is what the file holds. */
-export const SOURCES = ['dr4', 'hipparcos', 'akeson', 'harper'] as const
+export const SOURCES = ['dr4', 'hipparcos', 'akeson', 'harper', 'torres2022'] as const

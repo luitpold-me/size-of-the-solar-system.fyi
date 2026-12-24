@@ -3,9 +3,10 @@
 import { STARS } from './bodies.ts'
 import { cross } from './elements.ts'
 import { Curve, type Vec3 } from './ephemeris.ts'
+import { apart, pairOf, partOf, type Pair } from './pairs.ts'
 import { OBLIQUITY } from './rotation.ts'
 import { AWAY_BYTES, PARSEC_LY, SKY_BYTES, SOURCES, STEP_ERROR, STEP_MOTION, UNMEASURED } from './star-files.ts'
-import { C_KM_S, LY_KM, unit } from './system.ts'
+import { C_KM_S, LY_KM, length, scale, unit } from './system.ts'
 import { RANGE } from './time.ts'
 
 /** A file did not arrive, or not whole. Everything else that stops the start is a matter of the browser. */
@@ -13,7 +14,7 @@ export class LoadError extends Error {}
 
 export interface StarTable {
   count: number
-  /** Light-years from the Sun on ecliptic J2000 axes. */
+  /** Light-years from the Sun on ecliptic J2000 axes. For both stars of a pair, this and `way` are those of their center of mass. */
   place: Float32Array
   /** Speed in fiftieths of a km/s. */
   way: Int16Array
@@ -38,7 +39,7 @@ const POLE: Vec3 = [0, Math.sin(OBLIQUITY), Math.cos(OBLIQUITY)]
 /** One file says where in the sky each star is and how it looks, the other how far away it is and how it moves. */
 export function readStars(sky: ArrayBuffer, away: ArrayBuffer): StarTable {
   const n = sky.byteLength / SKY_BYTES
-  if (!Number.isInteger(n) || away.byteLength !== n * AWAY_BYTES) throw new LoadError('The files of the stars are damaged.')
+  if (!Number.isInteger(n) || away.byteLength !== n * AWAY_BYTES || STARS.some(({ at }) => at >= n)) throw new LoadError('The files of the stars are damaged.')
   const toward = new Float32Array(sky, 0, n * 3)
   const [known, magnitude, color] = [12, 14, 16].map((at) => new Int16Array(sky, n * at, n))
   const [far, off] = [new Float32Array(away, 0, n), new Uint16Array(away, n * 10, n)]
@@ -60,6 +61,12 @@ export function readStars(sky: ArrayBuffer, away: ArrayBuffer): StarTable {
     look[i * 2] = Math.round(magnitude[i] - 5000 * Math.log10(ly / PARSEC_LY / 10))
     look[i * 2 + 1] = color[i]
     error[i] = off[i] * STEP_ERROR
+  }
+  for (const { id, at } of STARS) {
+    const pair = pairOf(id)
+    if (!pair) continue
+    place.set(pair.place, at * 3)
+    way.set(pair.pace.map((x) => Math.round(x / 0.02)), at * 3)
   }
   return { count: n, place, way, look, error, source: new Uint8Array(away, n * 12, n), older }
 }
@@ -106,4 +113,26 @@ export class Straight extends Curve {
   }
 }
 
-export const straights = (table: StarTable) => new Map(STARS.map(({ id, at }) => [id, new Straight(id, table, at)]))
+/** A star of a pair, on its way around the center of mass. That repeats, so it is known for more than the years between 1950 and 2100. */
+class Swing extends Curve {
+  private readonly pair: Pair
+  private readonly part: number
+
+  constructor(id: string, pair: Pair, base: Straight) {
+    const part = partOf(id, pair)
+    const half = pair.days / 2
+    super({ id, target: id, center: pair.ids.join(' and '), start: RANGE.start - half, end: RANGE.end + half, kind: 'swing', base, reachKm: Math.abs(part) * length(pair.close as Vec3) })
+    this.pair = pair
+    this.part = part
+  }
+
+  protected read(t: number): Vec3 {
+    return scale(apart(this.pair, t), this.part)
+  }
+}
+
+export const starCurves = (table: StarTable) => new Map(STARS.map(({ id, at }): [string, Curve] => {
+  const straight = new Straight(id, table, at)
+  const pair = pairOf(id)
+  return [id, pair ? new Swing(id, pair, straight) : straight]
+}))

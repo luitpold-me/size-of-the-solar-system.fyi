@@ -56,7 +56,8 @@ export class References {
 
   cite(ids: readonly SourceId[]) {
     const el = node('sup')
-    for (const id of ids) {
+    // One source can give both parts of a value.
+    for (const id of new Set(ids)) {
       if (!this.used.includes(id)) this.used.push(id)
       const a = link(sourceUrl(id, this.about), String(this.used.indexOf(id) + 1))
       a.title = `Source: ${SOURCES[id].label}`

@@ -1,8 +1,10 @@
 import { info, isProbe, isStar, moonsOf, type BodyId } from './bodies.ts'
 import data from './data/constants.json' with { type: 'json' } // also read by the build scripts
+import suns from './data/suns.json' with { type: 'json' }
 import { cross } from './elements.ts'
 import type { Curve, Track, Vec3 } from './ephemeris.ts'
 import type { SourceId } from './facts.ts'
+import { PAIRS } from './pairs.ts'
 import { RANGE } from './time.ts'
 
 export type { BodyId }
@@ -61,9 +63,28 @@ export interface Physical {
     nutAngles: number[]
     nutDegree: number[]
   }
-  from: Partial<Record<'size' | 'mass' | 'spin' | 'orbit' | 'albedo' | 'color', SourceId>>
+  light?: Light
+  /** Known planets of a star. */
+  planets?: number
+  from: Partial<Record<'size' | 'mass' | 'spin' | 'orbit' | 'albedo' | 'color' | 'heat', SourceId>>
 }
-const PHYSICAL = data.bodies as unknown as Partial<Record<BodyId, Physical>>
+/** How a star shines. */
+export interface Light {
+  /** The middle of its disk as linear red, green and blue, where the Sun is white. The strongest of them is 1. */
+  color: number[]
+  /** Toward the edge, each of these fades with the cosine of the angle to this power. */
+  edge: number[]
+  /** Temperature of the surface. Of a star that turns so fast that it is flat: at the equator, and at the poles. */
+  kelvin: number[]
+  kelvinOff?: number
+  /** How far off its size may be, as a share of it. Most of that is the distance. */
+  off?: number
+  /** The equator of a flat star, compared with `color` at the poles. In between, the change follows the sine of the latitude to the power of `rise`. */
+  belt?: number[]
+  rise?: number
+}
+const PHYSICAL = { ...data.bodies, ...suns } as unknown as Partial<Record<BodyId, Physical>>
+for (const { ids, days, from } of PAIRS) for (const id of ids as BodyId[]) PHYSICAL[id] = { ...PHYSICAL[id], orbitDays: days, from: { ...PHYSICAL[id]?.from, orbit: from[0] } }
 export const physical = (id: BodyId): Physical | undefined => PHYSICAL[id]
 
 /** Largest radius, km. Probes and moons of unknown size are points. */
@@ -151,14 +172,17 @@ export class SolarSystem {
 
   /** Whether JPL has data for this moment. For probes and some small moons it begins or ends between 1950 and 2100. */
   exists(id: BodyId, t: number) {
-    return id === 'sun' || this.curve(id, t).covers(t)
+    if (id === 'sun') return true
+    const curve = this.curve(id, t)
+    return curve.covers(t) && (curve.meta.kind !== 'swing' || curve.meta.base.covers(t))
   }
 
-  /** Half the width of an orbit, km. For the way of a probe, its largest distance. Stars have none here. */
+  /** Half the width of an orbit, km. For the way of a probe, its largest distance. A star has one if it is part of a pair. */
   reachKm(id: BodyId, t: number) {
+    const leg = this.leg(id, t)
+    if (leg.curve.meta.kind === 'swing') return leg.curve.meta.reachKm
     if (isStar(id)) return 0
     if (!isProbe(id)) return orbitKm(id)
-    const leg = this.leg(id, t)
     return (leg.far ??= Math.max(...Array.from((leg.curve as Track).breaks, (at) => length(leg.curve.position(at)))))
   }
 
@@ -174,11 +198,8 @@ export class SolarSystem {
   }
 
   private find(id: BodyId, t: number): Vec3 {
-    const { curve, around } = this.leg(id, t)
-    const own = curve.position(t)
-    if (around) return add(this.anchor(id, t), own)
+    let p = add(this.anchor(id, t), this.leg(id, t).curve.position(t))
     // JPL gives the center of mass of a planet and its moons. The planet stands opposite them.
-    let p = own
     for (const { curve, share } of this.pulls.get(id) ?? []) p = sub(p, scale(curve.position(t), share))
     return p
   }
@@ -186,6 +207,7 @@ export class SolarSystem {
   /** The point that the curve of a body is measured from. */
   anchor(id: BodyId, t: number): Vec3 {
     const { curve, around } = this.leg(id, t)
+    if (curve.meta.kind === 'swing') return curve.meta.base.position(t)
     if (!around) return [0, 0, 0]
     return fromCenterOfMass(curve) ? this.curve(around).position(t) : this.position(around, t)
   }

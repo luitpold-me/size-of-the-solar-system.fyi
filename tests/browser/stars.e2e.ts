@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { brightness, copyLink, expect, eyeFrom, frames, length, listenToClipboard, openDetails, start, test, title } from './app.ts'
+import { atRest, brightness, copyLink, expect, eyeFrom, frames, length, listenToClipboard, openDetails, place, start, sub, test, title } from './app.ts'
 
 const label = (page: Page, name: string) => page.locator(`#labels .label:text-is("${name}")`)
 const words = (page: Page) => page.locator('#title')
@@ -49,6 +49,95 @@ test('a star is found by its names, and a link leads back to it', async ({ page 
   await page.goto(link)
   await expect(title(page)).toHaveText('Sirius')
   await expect(label(page, 'Sun')).toBeVisible()
+})
+
+test('a star with a measured size is a globe up close, and a button leads back to the Sun', async ({ page }) => {
+  await start(page)
+  await search(page, 'vega')
+  await expect(title(page)).toHaveText('Vega')
+  await expect(words(page).getByRole('button', { name: 'Show it with the Sun' })).toHaveCount(0)
+  // The keyboard stays on the button when its words change.
+  await words(page).getByRole('button', { name: 'See it up close' }).focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(async () => (await place(page, 'star-vega')).radius).toBeGreaterThan(50)
+  await expect(words(page).getByRole('button', { name: 'Show it with the Sun' })).toBeFocused()
+  await frames(page, 20)
+  // Other stars with a measured size are light-years away, so nothing has to be done for them.
+  expect(await page.evaluate(() => window.app.places.length)).toBeLessThan(10)
+  const { x, y, radius } = await place(page, 'star-vega')
+  // Lit all over, also next to the title, sharp at the edge, and dark beside it.
+  const [middle, left, right, low, beside] = await brightness(page, [[x, y], [x - radius * 0.8, y], [x + radius * 0.8, y], [x - radius * 0.3, y + radius * 0.85], [x + radius * 1.3, y]])
+  expect(Math.min(middle, left, right, low)).toBeGreaterThan(120)
+  expect(beside).toBeLessThan(60)
+  await words(page).getByRole('button', { name: 'Show it with the Sun' }).click()
+  await expect(label(page, 'Sun')).toBeVisible()
+  await expect(words(page).getByRole('button', { name: 'See it up close' })).toBeVisible()
+  // Nobody has measured how large this one is well enough.
+  await search(page, 'denebola')
+  await expect(title(page)).toHaveText('Denebola')
+  await expect(words(page).getByRole('button', { name: 'See it up close' })).toHaveCount(0)
+  await expect(words(page).getByRole('button', { name: 'See both stars' })).toHaveCount(0)
+})
+
+test('two stars of a pair circle each other, each with its name and card', async ({ page }) => {
+  await page.goto('/#at=star-sirius&view=top&km=1.6e10&turn=0,90&card=star-sirius')
+  await page.waitForFunction(() => window.app?.places.length)
+  await openDetails(page)
+  await expect(page.locator('#panel')).toContainText(/Its partner Sirius B[\d.]+ billion km/)
+  await expect(page.locator('#panel')).toContainText('50.1 years')
+  // From one to the other, both stay in sight.
+  await label(page, 'Sirius B').click()
+  await expect(title(page)).toHaveText('Sirius B')
+  await page.getByRole('button', { name: 'Its partner Sirius' }).click()
+  await expect(title(page)).toHaveText('Sirius')
+  await page.getByRole('button', { name: 'Its partner Sirius B' }).click()
+  await frames(page, 20)
+  await expect(label(page, 'Sirius')).toBeVisible()
+  // One button leads from the map over the pair to the star, and back.
+  const go = page.locator('#panel .act .go')
+  await expect(go).toHaveText('See it up close')
+  await go.click()
+  await expect.poll(async () => (await place(page, 'star-siriusb')).radius).toBeGreaterThan(50)
+  await expect(go).toHaveText('Show it with the Sun')
+  await go.click()
+  await expect(label(page, 'Sun')).toBeVisible()
+  await expect(go).toHaveText('See both stars')
+  await go.click()
+  await expect(label(page, 'Sirius')).toBeVisible()
+  // One orbit later it is back in the same direction, and in between it was elsewhere.
+  const [now, later, back] = await page.evaluate(() => [0, 25, 50.1284].map((years) => {
+    const [a, b] = (['star-sirius', 'star-siriusb'] as const).map((id) => window.app.system.position(id, 9854 + years * 365.25))
+    return b.map((x, i) => x - a[i]) as [number, number, number]
+  }))
+  expect(length(sub(back, now)) / length(now)).toBeLessThan(0.001)
+  expect(length(sub(later, now)) / length(now)).toBeGreaterThan(0.9)
+})
+
+for (const view of ['top', 'iso', 'free'] as const) {
+  test(`both stars of a pair shine where they are, seen from ${view}`, async ({ page }) => {
+    // Without the markers and the names, which would shine in the same places.
+    await page.addInitScript(() => localStorage.setItem('settings', '{"intro":false,"names":false,"dots":false,"orbits":false}'))
+    await page.goto(`/#at=star-alphacentauria&view=${view}&km=1.4e10&turn=${view === 'top' ? '0,90' : '45,35'}&card=star-alphacentauria`)
+    await page.waitForFunction(() => window.app?.places.length)
+    await frames(page, 20)
+    const [a, b] = [await place(page, 'star-alphacentauria'), await place(page, 'star-alphacentaurib')]
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(10)
+    const lights = await brightness(page, [[a.x, a.y], [b.x, b.y], [(a.x + b.x) / 2, (a.y + b.y) / 2]])
+    // The orange tint of B takes away a quarter.
+    expect(Math.min(lights[0], lights[1])).toBeGreaterThan(150)
+    expect(lights[2]).toBeLessThan(60)
+  })
+}
+
+test('the card of a star says how long it would take to get there', async ({ page }) => {
+  await start(page)
+  await search(page, 'proxima centauri')
+  await openDetails(page)
+  await page.getByText('How long to get there').click()
+  await atRest(page)
+  await expect(page.locator('#panel')).toContainText(/Light299,792 km\/s4\.2\d years/)
+  await expect(page.locator('#panel')).toContainText(/Voyager 116\.9 km\/s75,\d00 years/)
+  await expect(page.locator('#panel')).not.toContainText('Next good launch')
 })
 
 test('a constellation looks as from Earth, falls apart, and comes together again', async ({ page }) => {
