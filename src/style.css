@@ -92,6 +92,11 @@ input { -webkit-user-select: text; user-select: text; }
 /* As text, the color of an object is lightened: some of them are dark grays. */
 .label.selected, #panel h1, #search input { color: color-mix(in oklab, var(--c, var(--ink)) 70%, white); }
 .label:hover, .label:focus-visible { color: var(--cyan); }
+/* Points to the Sun or Earth, when neither is in view. */
+.sign { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 3px 8px; background: var(--shade); color: var(--dim); font-size: 14px; line-height: 20px; text-align: left; white-space: pre; pointer-events: auto; opacity: 0; transition: opacity 0.4s; }
+.sign.on { opacity: 1; }
+.sign:hover, .sign:focus-visible { color: var(--cyan); }
+.sign i { width: 0; border: solid transparent; border-width: 4px 0 4px 8px; border-left-color: currentColor; }
 .label.off { opacity: 0; pointer-events: none; }
 
 /* ---- controls ---- */
@@ -193,6 +198,8 @@ input { -webkit-user-select: text; user-select: text; }
 #panel dt small { margin-left: 8px; color: var(--dim); font-size: 13px; }
 #panel h2 { margin-top: 16px; font-size: 16px; font-weight: 600; }
 #panel details .plain { width: 100%; margin: 8px 0; }
+#panel .quiet { width: 100%; min-height: 40px; border-top: 1px solid var(--rule); color: var(--dim); text-align: left; }
+#panel .quiet:hover { color: var(--ink); }
 #panel sup { font-size: 11px; line-height: 0; }
 #panel sup a { margin-left: 3px; padding: 6px 1px; color: var(--cyan); text-decoration: none; }
 #panel .note { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 14px; }
@@ -263,6 +270,9 @@ input { -webkit-user-select: text; user-select: text; }
 #menu nav button[aria-current='true'] { border-color: var(--cyan) !important; color: var(--cyan) !important; }
 #menu .body { grid-area: body; overflow: auto; overscroll-behavior: contain; padding: 16px 24px 28px; }
 #menu .body p { max-width: 46ch; margin: 6px 0 14px; }
+#menu h2 { margin: 22px 0 4px; color: var(--cyan); font-size: 14px; font-weight: 600; }
+#menu h2:first-child { margin-top: 4px; }
+#menu .body .made { margin: 14px 0 0; color: var(--dim); }
 .tour { display: block; width: 100%; padding: 12px 0; text-align: left; }
 .tour + .tour { border-top: 1px solid var(--rule); }
 .tour:hover { color: var(--cyan); }

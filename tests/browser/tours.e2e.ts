@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { BodyId } from '../../src/bodies.ts'
-import { copyLink, expect, frames, listenToClipboard, place, start, test, title } from './app.ts'
+import { atRest, copyLink, expect, frames, listenToClipboard, place, start, test, title } from './app.ts'
 
 const clock = (page: Page) => page.locator('#clock')
 const moments = (page: Page) => page.getByText('Moments of its flight')
@@ -130,6 +130,7 @@ test.describe('with motion', () => {
     await start(page)
     await page.evaluate(() => window.app.select('voyager2'))
     await moments(page).click()
+    await atRest(page)
     await page.getByRole('button', { name: NEPTUNE }).click()
     await expect(clock(page)).toContainText('10 minutes per second')
     const first = await now(page)
@@ -152,6 +153,7 @@ test.describe('with motion', () => {
     await start(page)
     await page.evaluate(() => window.app.select('voyager2'))
     await moments(page).click()
+    await atRest(page)
     await page.getByRole('button', { name: NEPTUNE }).click()
     await expect(clock(page)).toContainText('10 minutes per second')
     const other = await context.newPage()
@@ -168,6 +170,7 @@ test.describe('with motion', () => {
     await page.evaluate(() => window.app.setTime(window.app.system.span('dart').end - 1))
     await page.evaluate(() => window.app.select('dart'))
     await moments(page).click()
+    await atRest(page)
     await page.getByRole('button', { name: /hits Dimorphos/ }).click()
     await expect(clock(page)).toContainText('Paused', { timeout: 60000 })
     await expect(title(page)).toHaveText('DART')

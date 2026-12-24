@@ -15,7 +15,7 @@ import { GROUPS, groupOf, type GroupId } from './groups.ts'
 import { cross } from './elements.ts'
 import { flashFrom, radiusAt, type Flash } from './flash.ts'
 import { listen, type InputHandlers } from './input.ts'
-import { Labels, type Box, type LabelId, type Placement } from './labels.ts'
+import { Labels, SEEN, type Box, type LabelId, type Placement } from './labels.ts'
 import { Menu, type Settings } from './menu.ts'
 import { momentsOf, stagingOf, type Moment } from './moments.ts'
 import type { Guide } from './guides.ts'
@@ -28,6 +28,7 @@ import { ROW, rowOf, systemKm, type Row } from './row.ts'
 import { PathLine, SolarScene, type Frame } from './scene.ts'
 import { Search } from './search.ts'
 import { readView, writeView, type View } from './share.ts'
+import { Signs } from './signs.ts'
 import { SmallMoons } from './small-moons.ts'
 import { Sound } from './sound.ts'
 import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, orbitKm, physical, radiusOf, scale, sub, unit } from './system.ts'
@@ -1019,10 +1020,12 @@ async function start() {
     const refs = new References(id)
     const moments = momentList(id, refs)
     const travel = id === 'earth' ? null : travelFold(id, refs)
-    const rows = rowsOf(facts(id, t, system), refs)
+    const list = (all = settings.details) => facts(id, t, system, all)
+    const more = list(true).length > list(false).length
+    const rows = rowsOf(list(), refs)
     const go = id === 'sun' ? null : goButton(id, 'Ride the light here')
     refresh = () => {
-      const now = facts(id, t, system)
+      const now = list()
       // A probe that arrives at a planet gets other rows.
       if (now.length !== rows.length || now.some((f, i) => f.label !== rows[i].label)) return renderPanel()
       now.forEach((f, i) => set(rows[i].value, f.value))
@@ -1036,7 +1039,9 @@ async function start() {
     return [
       ...headOf(b),
       ...(go ? [go.el] : []), sendButton, ...moments, ...(travel ? [travel.el] : []),
-      node('dl', '', ...rows.map((r) => r.el)), note, refs.list(link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
+      node('dl', '', ...rows.map((r) => r.el)),
+      ...(more ? [button(settings.details ? 'Fewer values' : 'More values', () => menu.set('details', !settings.details), 'quiet')] : []),
+      note, refs.list(link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
     ]
   }
 
@@ -1429,6 +1434,7 @@ async function start() {
       const { left, right, top, bottom } = el.getBoundingClientRect()
       return { l: left, r: right, t: top, b: bottom }
     })
+    signs.measure()
   }
   function moveCenter(dt: number) {
     const s = calm() ? 1 : 1 - Math.exp(-dt * 6)
@@ -1513,6 +1519,20 @@ async function start() {
   listen(canvas, hands)
 
   const labels = new Labels($('#labels'), choose, calm)
+  /** The two that everybody knows. A tap zooms out until both are in view, the one in focus and the one pointed at. */
+  const LANDMARKS: BodyId[] = ['sun', 'earth']
+  const signs = new Signs($('#labels'), LANDMARKS, (id, out) => {
+    letGo()
+    sound.play('go')
+    // The sign goes away now. The keyboard goes on where the chosen body is described.
+    if (document.activeElement?.matches('.sign')) (panel ? panelBox : $('#home')).focus({ preventScroll: true })
+    // In the free view, something else can lead the camera than what is chosen.
+    follow(selected() ?? (target === 'photon' ? 'sun' : target))
+    // The Sun can be in focus and out of view, when somebody dragged it away.
+    // Where the sign stood nothing covers the view, so no farther out than that.
+    const wide = Math.max(2.5 * tallness(), innerHeight / out)
+    camera.flyTo(Math.max(camera.height, wide * length(sub(system.position(id, t), targetPosition()))))
+  })
   const resize = () => {
     scene.resize(innerWidth, innerHeight)
     redraw = true
@@ -1608,8 +1628,26 @@ async function start() {
     }
     places = seen.map((p) => ({ ...p, visible: p.visible && !hidden(p.id) }))
     labels.names = settings.names
+    labels.dots = settings.dots
     const fade = calm() ? 1 : 1 - Math.exp(-dt * 10)
-    labels.update([...places, ...drawLoops(), ...drawBorders()], selected() ?? orbit() ?? border(), screen, blocked, dt)
+    const taken = signs.update(lost() ? LANDMARKS.map(wayTo) : [], center, screen, blocked)
+    labels.update([...places, ...drawLoops(), ...drawBorders()], selected() ?? orbit() ?? border(), screen, taken, dt)
+
+    /** Whether nothing is on the screen but the marker of what is in focus, or not even that. */
+    function lost() {
+      if (plain || ride || camera.travels) return false
+      const seen = ({ visible, x, y, radius: r }: Placement) => visible && x + r > 0 && x - r < innerWidth && y + r > 0 && y - r < innerHeight &&
+        (r > SEEN || !blocked.some((b) => x > b.l && x < b.r && y > b.t && y < b.b))
+      return !places.some((p) => seen(p) && (p.radius > SEEN || LANDMARKS.includes(p.id) || (p.id !== target && p.id !== selected())))
+    }
+    /** With the distance from what is chosen, as on its card. Without that, from where one is. */
+    function wayTo(id: BodyId) {
+      const p = system.position(id, t)
+      const [x, y] = toView(p, focus, basis)
+      const near = selected() ?? (camera.perspective || target === 'photon' ? id : target)
+      const from = near !== id ? system.position(near, t) : camera.perspective ? eye : focus
+      return { id, x, y: -y, lines: [`${info(id).name}, ${formatKm(length(sub(p, from)))}`] }
+    }
 
     /** Outlines of what nobody can see, each with its name on it. */
     function drawBorders() {
@@ -1744,6 +1782,7 @@ async function start() {
       const [x, y] = down ? [p.x + aside, p.y + along - 28] : [p.x + along, p.y - aside]
       return { id: p.id, x, y, radius: 0, visible: stands, bare: true }
     }), null, screen, blocked, dt)
+    signs.update([], center, screen, blocked)
     scene.render(f, 0.4, false)
   }
 

@@ -37,6 +37,9 @@ export const frames = (page: Page, count = 8) => page.evaluate(async (n) => {
   for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame)
 }, count)
 
+/** Waits until the card has stopped moving. While a part of it slides open, a button can move away between press and release. */
+export const atRest = (page: Page) => page.locator('#panel').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => {}))
+
 export async function goTo(page: Page, id: BodyId) {
   await page.evaluate((id) => window.app.select(id), id)
   await expect.poll(async () => {

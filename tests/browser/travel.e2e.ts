@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { BodyId } from '../../src/bodies.ts'
-import { expect, frames, start, test, title } from './app.ts'
+import { atRest, expect, frames, start, test, title } from './app.ts'
 
 const clock = (page: Page) => page.locator('#clock')
 const row = (page: Page, name: string) => page.locator('#panel details dl > div', { hasText: name }).locator('dd')
@@ -12,8 +12,7 @@ async function card(page: Page, id: BodyId) {
   const fold = page.locator('#panel summary', { hasText: 'How long to get there' })
   if (!(await row(page, 'On foot').isVisible())) await fold.click()
   await expect(row(page, 'On foot')).toContainText(/\d/)
-  // While it slides open, a button can move away between press and release.
-  await page.locator('#panel').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)))
+  await atRest(page)
 }
 const today = (page: Page) => page.evaluate(() => window.app.setTime(Date.UTC(2026, 11, 24) / 864e5 - 10957.5))
 

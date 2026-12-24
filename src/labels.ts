@@ -41,7 +41,10 @@ interface Item {
 const SPOTS = [20, 40, 64].flatMap((reach) => [[1, -1], [1, 1], [-1, -1], [-1, 1]].map(([x, y]) => ({ x, y, reach })))
 const ARM = 10
 /** From this radius on the body itself is easy to see, and its marker goes away. */
-const SEEN = 1.5
+export const SEEN = 1.5
+/** Planets always get a name if there is room. All others only as long as every name has this much of the screen, px²: about 11 on a phone. */
+const AIR = 30000
+const MAIN = 4
 /** Markers closer together than this, in px, say nothing yet: only the most important one is shown. */
 const CROWDED = 9
 
@@ -69,6 +72,8 @@ export class Labels {
   hovered: LabelId | null = null
   /** Off, only what is chosen, pointed at or in keyboard focus has a name. */
   names = true
+  /** Off, only names and lines lead to what is too small to see. */
+  dots = true
   /** Until when a body shows that light has just met it. */
   private lit = new Map<LabelId, number>()
   private items = new Map<LabelId, Item>()
@@ -134,6 +139,7 @@ export class Labels {
   }
 
   update(places: Placement<LabelId>[], selected: LabelId | null, screen: Box, blocked: Box[], dt: number) {
+    const most = ((screen.r - screen.l) * (screen.b - screen.t)) / AIR
     const focused = document.activeElement?.matches('.label:focus-visible') ? document.activeElement : null
     const active = (id: LabelId) => id === this.hovered || this.item(id).el === focused
     const ranked = places.map((p) => ({ p, rank: active(p.id) ? 200 : p.id === selected ? 100 : about(p.id).rank }))
@@ -180,11 +186,11 @@ export class Labels {
           !lines.some((o) => cross(reach, o) || through(o, box)) && !names.some((o) => through(reach, o))
         return { spot, x, y, box, reach, free }
       }
-      const named = this.names || isActive || p.id === selected
+      const named = isActive || p.id === selected || (this.names && (names.length < most || about(p.id).rank >= MAIN))
       let best: ReturnType<typeof place> | null = named ? place(item.spot) : null
       if (best && !best.free) best = SPOTS.map((_, i) => place(i)).find((s) => s.free) ?? null
 
-      dot.style.display = p.radius <= SEEN && !p.bare ? '' : 'none'
+      dot.style.display = p.radius <= SEEN && !p.bare && (this.dots || isActive || p.id === selected) ? '' : 'none'
       const outlined = !p.bare && (isActive || (p.id === selected && p.radius <= SEEN))
       const lit = (this.lit.get(p.id) ?? 0) > performance.now()
       ring.classList.toggle('lit', lit)

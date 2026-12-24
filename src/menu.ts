@@ -1,12 +1,13 @@
 import { BODIES, MARKED } from './bodies.ts'
 import { GROUPS } from './groups.ts'
 import { GUIDES, type Guide } from './guides.ts'
-import { button, icon, node, type IconName } from './ui.ts'
+import { version } from '../package.json'
+import { button, icon, link, node, type IconName } from './ui.ts'
 
 const touch = () => matchMedia('(pointer: coarse)').matches
 
 /** What people can switch, and whether the first flight is still to come. Kept in this browser only. */
-const DEFAULTS = { intro: true, night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, belts: true, borders: true }
+const DEFAULTS = { intro: true, night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, details: false }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 
@@ -22,19 +23,24 @@ function load(): Settings {
   return settings
 }
 
-const SWITCHES: { key: keyof Settings; name: string; text: string }[] = [
+interface Switch { key: keyof Settings; name: string; text: string }
+const VIEW: Switch[] = [
   { key: 'night', name: 'Brighten night sides', text: 'Shows the whole globe. Off, night sides are black.' },
   { key: 'orbits', name: 'Orbits and flight paths', text: 'Off, you see space the way it is: without lines.' },
   { key: 'names', name: 'Names', text: 'Off, only what you choose or point at has a name.' },
+  { key: 'dots', name: 'Dots', text: 'Mark what is too small to see. Off, only names and lines lead there.' },
   { key: 'belts', name: 'Small bodies', text: `${(GROUPS.reduce((sum, g) => sum + g.shown, 0) + BODIES.length - MARKED.length).toLocaleString('en-US')} asteroids, icy bodies and small moons as dots. Hidden when you come close.` },
   { key: 'borders', name: 'Invisible borders', text: 'Faint outlines of magnetic fields and the heliosphere, and a haze for the Oort cloud. Off, only the one you choose.' },
-  { key: 'sound', name: 'Sounds', text: 'For the controls and for light that arrives. Space is silent.' },
+  { key: 'details', name: 'Detailed cards', text: 'Also show mass, speed, and other values for those who know their way around.' },
+]
+const SOUND: Switch[] = [{ key: 'sound', name: 'Sounds', text: 'For the controls and for light that arrives. Space is silent.' }]
+const CONTROLS: Switch[] = [
   { key: 'reverseX', name: 'Reverse left and right', text: 'For dragging in the free view and on a ride.' },
   { key: 'reverseY', name: 'Reverse up and down', text: 'For dragging in the free view and on a ride.' },
 ]
 
 /** Only for a real keyboard. Those who control the computer by voice can switch the keys off. */
-const KEY_SWITCH: (typeof SWITCHES)[number] = { key: 'keys', name: 'Keyboard shortcuts', text: 'Off, letters, digits, and signs do nothing.' }
+const KEY_SWITCH: Switch = { key: 'keys', name: 'Keyboard shortcuts', text: 'Off, letters, digits, and signs do nothing.' }
 
 const KEYS: [string, string][] = [
   ['1 2 3', 'Top view, isometric view, free view'], ['4', 'Planets side by side'], ['Drag', 'Move the map, or turn the free view around what you hold'], ['Scroll', 'Zoom toward the pointer'],
@@ -62,6 +68,8 @@ export class Menu {
   private readonly settings = load()
   private readonly body = node('div', 'body')
   private readonly on: MenuActions
+  /** Fills the section that is open. */
+  private render = () => {}
   /** What to do once the menu has closed and everybody knows. */
   private then: (() => void) | null = null
 
@@ -76,7 +84,8 @@ export class Menu {
     const tabs = sections.map(([name, render]) => {
       const tab = button(name, () => {
         for (const t of tabs) t.ariaCurrent = String(t === tab)
-        this.body.replaceChildren(...render())
+        this.render = () => this.body.replaceChildren(...render())
+        this.render()
       })
       return tab
     })
@@ -104,6 +113,8 @@ export class Menu {
 
   show() {
     if (this.open) return
+    // A card can switch something, too.
+    this.render()
     this.dialog.showModal()
     this.on.opened()
   }
@@ -122,7 +133,7 @@ export class Menu {
   }
 
   private options() {
-    return [...SWITCHES, ...(touch() ? [] : [KEY_SWITCH])].map(({ key, name, text }) => {
+    const one = ({ key, name, text }: Switch) => {
       const el = button('', () => {
         this.set(key, !this.settings[key])
         el.ariaChecked = String(this.settings[key])
@@ -131,7 +142,9 @@ export class Menu {
       el.ariaChecked = String(this.settings[key])
       el.append(node('span', '', name, node('small', '', text)), node('i'))
       return el
-    })
+    }
+    const part = (title: string, list: Switch[]) => [node('h2', '', title), ...list.map(one)]
+    return [...part('View', VIEW), ...part('Sound', SOUND), ...part('Controls', [...CONTROLS, ...(touch() ? [] : [KEY_SWITCH])])]
   }
 
   private controls() {
@@ -165,8 +178,9 @@ export class Menu {
       node('p', '', 'The solar system at true scale, from 1950 to 2100. Nothing is enlarged and nothing is made up: every value, image, and motion has a linked source. Only the planets side by side leave out their distances.'),
       node('p', '', 'Dots, names, and lines are only guides. A line shows where an object has just been, and its whole path once you point at it or pick it. It has the measured color of the object, made stronger to tell them apart, or gray if nobody has measured it. The colors of the Sun and the probes are our choice. If a moon circles too fast to follow, an even ring stays.'),
       node('p', '', 'Some things cannot be shown as they are, like the glow around the Sun or a night side. Pick an object to read what was changed.'),
-      node('p', '', 'A personal, non-commercial project.'),
       sources,
+      node('p', 'made', 'The code was written by ', link('https://claude.com', 'Claude Opus 5.6'), ', an AI model by Anthropic. Idea, rules, and decisions by Luit. A personal, non-commercial project.'),
+      node('p', 'made', `Version ${version}`),
     ]
   }
 }

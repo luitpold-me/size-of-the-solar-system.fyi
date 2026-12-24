@@ -53,6 +53,9 @@ The Sun, eight planets, five dwarf planets, 460 moons, 12 asteroids, 22 spacecra
 - **Flash of light** (`src/flash.ts`): light leaves a body in all directions and stays centered on where the body was then. When it meets the others follows from their JPL positions at that later moment. The circle is the sphere of light cut by a plane parallel to Earth's orbit.
 - **Links** (`src/share.ts`): a view is written into the part of the address after `#`, which browsers never send to a server. Everything read from there is checked first.
 - **Sounds** (`src/sound.ts`): plain tones made by the browser, only after the first click or key, and off in the menu. They belong to the controls; space is silent.
+- **Signs** (`src/signs.ts`): where nothing but the marker of the chosen object is on the screen, signs at the edge give the direction of the Sun and Earth, and how far they are from it. A tap zooms out until both ends are in view.
+- **Names** (`src/labels.ts`): planets always get theirs if there is room, everything else by importance until the screen has enough, about 11 names on a phone. Dots can be switched off, then only names and lines lead to what is too small to see.
+- **Cards** show what most people want to know. Mass, speed, distances in au, and the rest come with "More values" or the option for detailed cards. Notes about what a picture changes are on both.
 - **Search** (`src/search.ts`) and **menu** (`src/menu.ts`): options, and whether the first flight was seen, are kept in the browser's local storage, nothing is sent anywhere.
 - **Facts** (`src/facts.ts`): the type requires a source for every value, and a test checks the links.
 

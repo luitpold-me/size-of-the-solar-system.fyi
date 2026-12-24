@@ -451,15 +451,15 @@ export function sourceUrl(source: SourceId, id: BodyId | null) {
   return SOURCES[source].url
 }
 
-export function facts(id: BodyId, t: number, system: SolarSystem): Fact[] {
+/** What a card lists: what most people want to know, or `all` there is. */
+export function facts(id: BodyId, t: number, system: SolarSystem, all = true): Fact[] {
   const out: Fact[] = []
   const add = (label: string, value: string, ...source: SourceId[]) => out.push({ label, value, source })
   const parent = system.around(id, t)
   if (parent) add(`From ${info(parent).name}`, formatKm(system.distance(id, parent, t)), 'horizons')
-  if (id !== 'sun') {
-    const d = system.distance(id, 'sun', t)
-    add('From the Sun', `${formatKm(d)} (${formatAu(d)})`, 'horizons', 'au')
-  }
+  /** Astronomers count in au, most others do not. */
+  const far = (label: string, km: number, au: boolean) => add(label, `${formatKm(km)}${all && au ? ` (${formatAu(km)})` : ''}`, 'horizons', ...(all ? ['au' as const] : []))
+  if (id !== 'sun' && (all || !parent || isProbe(id))) far('From the Sun', system.distance(id, 'sun', t), true)
   // The same way as on the light ride: from surface to surface.
   if (id === 'earth') {
     // Light that leaves in the last minutes of 2099 arrives after the data ends.
@@ -468,10 +468,10 @@ export function facts(id: BodyId, t: number, system: SolarSystem): Fact[] {
   }
   else {
     const d = system.distance(id, 'earth', t)
-    if (parent !== 'earth') add('From Earth', `${formatKm(d)}${d > 1e7 ? ` (${formatAu(d)})` : ''}`, 'horizons', 'au')
+    if (parent !== 'earth') far('From Earth', d, d > 1e7)
     add('Light to Earth takes', lightTime(d), 'horizons', 'light')
   }
-  const speed = id === 'sun' ? null : system.speed(id, t, parent)
+  const speed = id === 'sun' || !(all || isProbe(id)) ? null : system.speed(id, t, parent)
   if (speed !== null) add(parent ? `Speed around ${info(parent).name}` : isProbe(id) ? 'Speed relative to the Sun' : 'Speed around the Sun', `${sig(speed)} km/s`, 'horizons')
   if (isProbe(id)) {
     const { launched, by } = FLIGHTS[id]!
@@ -488,9 +488,12 @@ export function facts(id: BodyId, t: number, system: SolarSystem): Fact[] {
     const [unit, k] = x < 1 ? ['m', 1000] : ['km', 1]
     add('Length, width, height', `${[x, y, z].map((v) => sig(v * k, 4)).join(' × ')} ${unit}`, from.size!)
   } else add(x === z ? 'Diameter' : 'Diameter at the equator', size(x), from.size!)
-  if (b.kg) add(b.massLabel ?? 'Mass', formatMass(b.kg), from.mass!)
-  else if (b.kg === null || !b.gm) add('Mass', 'Not measured yet', from.mass ?? 'wikipedia')
-  else add('Mass', formatMass(b.gm / G), from.mass!, 'gravity')
+  // Nobody can picture 10²³ kg, so the simple card goes without.
+  if (all) {
+    if (b.kg) add(b.massLabel ?? 'Mass', formatMass(b.kg), from.mass!)
+    else if (b.kg === null || !b.gm) add('Mass', 'Not measured yet', from.mass ?? 'wikipedia')
+    else add('Mass', formatMass(b.gm / G), from.mass!, 'gravity')
+  }
   if (b.spinDays) {
     const locked = parent && b.orbitDays && Math.abs(Math.abs(b.spinDays) / b.orbitDays - 1) < 1e-3
     const how = locked ? `, always facing ${info(parent).name}` : b.spinDays < 0 && !parent ? ', backward' : ''
@@ -498,16 +501,16 @@ export function facts(id: BodyId, t: number, system: SolarSystem): Fact[] {
   }
   if (b.orbitDays) add(parent ? `One orbit of ${info(parent).name}` : 'One orbit', formatDuration(b.orbitDays * 86400), from.orbit!)
   // Some were lost and found again. Then each name comes with its own year.
-  if (b.found) add('Discovered', b.found.by.includes('(') ? b.found.by : `${b.found.year}, ${b.found.by}`, 'discovery')
+  if (all && b.found) add('Discovered', b.found.by.includes('(') ? b.found.by : `${b.found.year}, ${b.found.by}`, 'discovery')
   const moons = moonsOf(id).length
   if (moons > 2) add('Moons with a known orbit', String(moons), 'satellites')
   const faint = FAINT_RINGS[id]
   if (faint) {
     add('Rings', String(faint.rings.filter((r) => !r.arc).length), ...faint.sources)
-    add('Rings, edge to edge', `${sig(outerOf(faint) * 2)} km`, ...faint.sources)
+    if (all) add('Rings, edge to edge', `${sig(outerOf(faint) * 2)} km`, ...faint.sources)
   }
   const { rings } = info(id)
-  if (rings) {
+  if (all && rings) {
     add('Main rings, edge to edge', `${sig(rings.outer * 2)} km`, 'ringNames')
     const sun = -dot(axesOf(id, t, system)[2], unit(system.position(id, t)))
     add('Sunlight on the rings', `From the ${sun > 0 ? 'north' : 'south'}, ${sig((Math.asin(Math.abs(sun)) * 180) / Math.PI, 2)}° high`, 'pck', 'horizons')

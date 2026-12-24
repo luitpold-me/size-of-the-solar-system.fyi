@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { expect, frames, place, start, test, title } from './app.ts'
 import { lightAt, noonOf } from './light.ts'
 
@@ -116,24 +117,82 @@ test('a line shows where a planet has been, and its whole orbit while it is poin
   expect(await light(12)).toBeLessThan(12)
 })
 
+/** All names on the screen. Without its name, an object is still there for the keyboard. */
+const named = (page: Page) => page.locator('.label:not(.off)').evaluateAll((all) => all.filter((el) => getComputedStyle(el).visibility === 'visible').map((el) => el.textContent))
+
 test('names can be switched off, and come back for what is pointed at', async ({ page }) => {
   await start(page)
-  const named = () => page.locator('.label').evaluateAll((all) => all.filter((el) => getComputedStyle(el).visibility === 'visible' && getComputedStyle(el).opacity === '1').map((el) => el.textContent))
-  expect((await named()).length).toBeGreaterThan(4)
+  expect((await named(page)).length).toBeGreaterThan(4)
   await page.click('#menu-button')
-  await page.getByRole('switch', { name: 'Names' }).click()
+  await page.getByRole('switch', { name: /^Names/ }).click()
   await page.keyboard.press('Escape')
   await frames(page)
-  expect(await named()).toEqual([])
+  expect(await named(page)).toEqual([])
   const { x, y } = await place(page, 'neptune')
   await page.mouse.move(x, y)
   await frames(page)
-  expect(await named()).toEqual(['Neptune'])
+  expect(await named(page)).toEqual(['Neptune'])
   await page.mouse.click(x, y)
   await expect(title(page)).toHaveText('Neptune')
   await page.mouse.move(5, 400)
   await frames(page)
-  expect(await named()).toEqual(['Neptune'])
+  expect(await named(page)).toEqual(['Neptune'])
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+  test('the inner solar system names its planets first, and not everything at once', async ({ page }) => {
+    await start(page)
+    await page.evaluate(() => window.app.camera.jump(9e8))
+    await frames(page)
+    const all = await named(page)
+    for (const name of ['Sun', 'Mercury', 'Venus', 'Earth', 'Mars']) expect(all).toContain(name)
+    expect(all.length).toBeLessThanOrEqual(12)
+  })
+})
+
+test('dots can be switched off, and what is chosen keeps its own', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, dots: false })))
+  await start(page)
+  const dots = () => page.locator('.leaders .dot').evaluateAll((all) => all.filter((el) => getComputedStyle(el).display !== 'none').length)
+  expect(await dots()).toBe(0)
+  await page.evaluate(() => { window.app.select('voyager1'); window.app.camera.jump(1e11) })
+  await frames(page)
+  expect(await dots()).toBe(1)
+  await page.click('#menu-button')
+  await page.getByRole('switch', { name: /^Dots/ }).click()
+  await page.keyboard.press('Escape')
+  await frames(page)
+  expect(await dots()).toBeGreaterThan(4)
+})
+
+test('cards are simple at first, and both the card and the menu show more', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => window.app.select('saturn'))
+  const card = page.locator('#panel > dl')
+  await expect(card).toContainText('From Earth')
+  await expect(card).not.toContainText('Mass')
+  await expect(card).not.toContainText(' au)')
+  // What a picture changes has to be said in both.
+  await expect(page.locator('#panel')).toContainText('Its bands are the average of each latitude')
+  await page.getByRole('button', { name: 'More values' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(card).toContainText('Mass')
+  await expect(card).toContainText(' au)')
+  await expect(page.getByRole('button', { name: 'Fewer values' })).toBeFocused()
+  await page.evaluate(() => window.app.select('mars'))
+  await expect(card).toContainText('Mass')
+  await page.keyboard.press('Escape')
+  await page.click('#menu-button')
+  await expect(page.locator('#menu h2')).toHaveText(['View', 'Sound', 'Controls'])
+  const details = page.getByRole('switch', { name: 'Detailed cards' })
+  await expect(details).toHaveAttribute('aria-checked', 'true')
+  await details.click()
+  await page.getByRole('button', { name: 'About' }).click()
+  await expect(page.locator('#menu .body')).toContainText(/Version \d+\.\d+\.\d+/)
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => window.app.select('mars'))
+  await expect(card).not.toContainText('Mass')
 })
 
 test('without names, objects can still be reached by keyboard', async ({ page }) => {
@@ -153,7 +212,7 @@ test('names never overlap, and no line runs through another name', async ({ page
   await start(page, 'iso')
   const bad = await page.evaluate(async () => {
     const { camera } = window.app
-    const visible = () => [...document.querySelectorAll<HTMLElement>('.label')].filter((x) => getComputedStyle(x).visibility === 'visible')
+    const visible = () => [...document.querySelectorAll<HTMLElement>('.label:not(.off)')].filter((x) => getComputedStyle(x).visibility === 'visible')
     const found: string[] = []
     for (let i = 0; i < 80; i++) {
       camera.height = 1e6 * 10 ** (i / 16)
