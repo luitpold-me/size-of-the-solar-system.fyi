@@ -8,8 +8,10 @@ import { find } from '../src/search.ts'
 
 const names = (query: string) => find(query, BODIES).map((b) => b.name)
 
-test('an empty search lists the best known', () => {
-  expect(names('')).toEqual(['Sun', 'Earth', 'Jupiter', 'Saturn', 'Mars', 'Uranus', 'Neptune'])
+test('an empty search lists what everybody knows, in the order from the Sun', () => {
+  const known = ['Sun', 'Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'Moon']
+  expect(names('')).toEqual(known)
+  expect(find('', [...BODIES, ...ORBITS, ...BORDERS, ...VISTAS, ...FIGURES]).map((b) => b.name)).toEqual(known)
 })
 
 test('names match from the start, inside, and without spaces, capitals or accents', () => {
@@ -64,7 +66,6 @@ test('stars and constellations are found by any of their names, the brighter sta
   expect(all('alpha orionis')).toEqual(['Betelgeuse'])
   // Planets, moons, and probes do not drown in stars.
   for (const name of ['Mars', 'Titan', 'Europa', 'Pluto']) expect(all(name)[0]).toBe(name)
-  expect(all('')).toEqual(['Sun', 'Earth', 'Jupiter', 'Saturn', 'Mars', 'Uranus', 'Neptune'])
 })
 
 test('the black hole and its stars are found by all their names, and the constellation keeps its own', () => {

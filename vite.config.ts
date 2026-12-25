@@ -30,7 +30,7 @@ const pages: Plugin = {
       if (page.path) this.emitFile({ type: 'asset', fileName: `${page.path}index.html`, source: fill(index, page) })
       else html('index.html').source = fill(index, page)
     }
-    this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap([...all.map((p) => p.path), 'objects/']) })
+    this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap([...all, { path: 'objects/' }]) })
   },
 }
 

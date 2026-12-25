@@ -16,6 +16,12 @@ const PATIENCE = 180
  * nobody can see from there, so they fade out between these heights of the view, km.
  */
 const CLOSE = [2e7, 1e8]
+/**
+ * Each dot is far larger than what it stands for. Where all of them are in view, they would fill a space that is empty,
+ * so they get faint between these widths of the view, km: from the asteroid belt to the whole system.
+ */
+const WIDE = [2.5e9, 9e9]
+const FAINT = 0.3
 /** The most light that all dots together give to a crowded place. */
 const CROWD = 0.45
 /** The least light of a dot. With less, it would fall below the smallest of the 256 steps of a screen and vanish. */
@@ -72,14 +78,16 @@ export class Belts {
       if (step !== this.wanted) this.ask({ step })
       this.wanted = step
     }
-    const near = Math.max(0, Math.min(1, Math.log(height / CLOSE[0]) / Math.log(CLOSE[1] / CLOSE[0])))
+    const between = ([from, to]: number[], x: number) => Math.max(0, Math.min(1, Math.log(x / from) / Math.log(to / from)))
+    const near = between(CLOSE, height)
+    const quiet = 1 - (1 - FAINT) * between(WIDE, kmPerPx * Math.min(innerWidth, innerHeight))
     this.clouds.forEach((cloud, i) => {
       const { group, flatGapKm } = PARTS[i]
       const ready = Math.abs(t - cloud.at) < PATIENCE
       // Half of all dots spread by chance have a neighbor closer than the gap: this many lie on one spot of the screen.
       const share = (Math.LN2 / Math.PI) * ((DOT * kmPerPx) / flatGapKm) ** 2
       const crowd = Math.min(1, 1 - (1 - CROWD) ** (1 / share))
-      const light = !ready || !(on || chosen === group) ? 0 : strength * near * Math.max(LEAST, crowd * (chosen === group ? 1 : chosen ? 0.35 : 0.6))
+      const light = !ready || !(on || chosen === group) ? 0 : strength * near * Math.max(LEAST, crowd * (chosen === group ? 1 : (chosen ? 0.35 : 0.6) * quiet))
       cloud.draw(t, light, ready ? fade : 1, f)
     })
   }

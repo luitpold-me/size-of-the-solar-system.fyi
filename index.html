@@ -85,14 +85,8 @@
         requestAnimationFrame(count)
       })()
     </script>
-    <!-- Shown until the app has started, and wherever it cannot. -->
-    <article id="text" class="page" lang="en-US">
-      <!-- article -->
-      <footer><a href="objects/">All objects</a> <a href="imprint/">Imprint</a> <a href="privacy/">Privacy</a></footer>
-    </article>
     <noscript><style>#loading, #bar { display: none !important; }</style></noscript>
 
-    <canvas id="view" aria-label="Solar system at true scale"></canvas>
     <!-- Before the controls, so that Skip is the first one. -->
     <div id="tour" hidden>
       <p id="tour-line" aria-live="polite"></p>
@@ -105,7 +99,6 @@
       <div id="views" role="group" aria-label="View">
         <button id="menu-button" data-icon="menu" aria-label="Menu" data-key="Esc"><small>Menu</small></button>
         <button id="find-button" data-icon="find" aria-label="Find an object" data-key="/"><small>Find</small></button>
-        <i></i>
         <!-- On a phone, it opens the ways to look at space as a list. On a wide screen they stand beside each other. -->
         <button id="view-button" data-icon="top" aria-label="View" popovertarget="modes"><small>View</small></button>
         <div id="modes" popover>
@@ -114,12 +107,14 @@
           <button data-icon="free" data-mode="free" aria-describedby="about-free" aria-label="Free view" data-key="3"><small>Free</small><span id="about-free">Turn it, and fly through it</span></button>
           <button id="row-button" data-icon="row" data-mode="row" aria-describedby="about-row" aria-label="Sizes side by side" data-key="4"><small>Sizes</small><span id="about-row">The planets, without the distances</span></button>
           <button id="turn" data-icon="turn" aria-label="Turn by 90°" data-key="E"><small>Turn</small><span>By 90°</span></button>
+          <button id="hide" data-icon="hide" aria-describedby="about-hide" aria-label="Nothing but space" data-key="U"><small>Hide</small><span id="about-hide">No names, no words, no controls</span></button>
         </div>
       </div>
       <div class="end">
         <div id="links" role="group" aria-label="Music, light, and sharing">
           <button id="light" data-icon="light" aria-label="Ride the light" data-key="L"><small>Light</small></button>
           <button id="music" data-icon="music" aria-label="Music" aria-pressed="true" data-key="M"><small>Music</small></button>
+          <button id="playing" hidden></button>
           <button id="share" data-icon="share" aria-label="Share this view" data-key="C"><small>Share</small></button>
         </div>
         <div id="time" role="group" aria-label="Time">
@@ -131,19 +126,25 @@
         </div>
       </div>
     </div>
-    <div id="labels"></div>
-    <div id="pivot"></div>
-    <div id="craft"></div>
-
-    <!-- What nothing covers for long: which object this is, and how much space the screen shows. -->
-    <div id="panel" hidden></div>
-    <section id="title" tabindex="-1" aria-describedby="words"></section>
-    <div id="scale"></div>
-    <button id="center" data-icon="center" aria-label="Center the view" data-key="R" hidden><small>Center</small></button>
+    <main>
+      <!-- Shown until the app has started, and wherever it cannot. -->
+      <article id="text" class="page" lang="en-US">
+        <!-- article -->
+        <footer><a href="objects/">All objects</a> <a href="https://github.com/luitpold-me/size-of-the-solar-system.fyi#readme">How it works</a> <a href="imprint/">Imprint and contact</a> <a href="privacy/">Privacy</a></footer>
+      </article>
+      <canvas id="view" aria-label="Solar system at true scale"></canvas>
+      <!-- What nothing covers for long: which object this is, and how much space the screen shows. Before all the names, so that the keyboard gets to its buttons first. -->
+      <section id="title" tabindex="-1" aria-describedby="words"></section>
+      <div id="labels"></div>
+      <div id="pivot"></div>
+      <div id="craft"></div>
+      <div id="panel" hidden></div>
+      <div id="scale"></div>
+      <button id="center" data-icon="center" aria-label="Center the view" data-key="R" hidden><small>Center</small></button>
+    </main>
     <div id="messages">
       <p id="status" role="status" aria-live="polite"></p>
       <p id="hint"></p>
-      <button id="playing" hidden></button>
     </div>
 
     <div id="search" role="search" hidden></div>

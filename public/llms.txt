@@ -6,6 +6,7 @@ Every object has a page of its own that can be read without running the app. It 
 
 - [All objects](https://size-of-the-solar-system.fyi/objects/): links to every page
 - [Saturn](https://size-of-the-solar-system.fyi/saturn/), [Europa](https://size-of-the-solar-system.fyi/europa/), [Voyager 1](https://size-of-the-solar-system.fyi/voyager-1/), [Vega](https://size-of-the-solar-system.fyi/vega/), [Orion](https://size-of-the-solar-system.fyi/orion/): examples
+- [How it works, and known limits](https://raw.githubusercontent.com/luitpold-me/size-of-the-solar-system.fyi/main/README.md): how each part is calculated, how far it can be off, and what is missing
 - [Credits](https://size-of-the-solar-system.fyi/credits.txt): everyone whose data is used, with licenses
 - [Sitemap](https://size-of-the-solar-system.fyi/sitemap.xml)
 
@@ -27,3 +28,4 @@ For example, Voyager 1 at Saturn: https://size-of-the-solar-system.fyi/#at=satur
 - The app speaks American English and Vietnamese. The pages that can be read without it are in English.
 - Distances to stars come from Gaia and Hipparcos, places in the solar system from JPL Horizons.
 - Please cite the source named beside a value, not only this site.
+- To report a wrong value, write to hi@lui.vn or open an [issue](https://github.com/luitpold-me/size-of-the-solar-system.fyi/issues).

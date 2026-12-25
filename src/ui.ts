@@ -17,6 +17,8 @@ const ICONS = {
   iso: '<path fill-rule="evenodd" d="M12 4 24 12 12 20 0 12zM12 9l-4.5 3 4.5 3 4.5-3z"/>',
   free: '<g><path d="M21.5 2.5 2 10.2l7.7 2.6z"/><path d="M21.5 2.5 13.8 22l-2.6-7.7z"/></g>',
   turn: '<path d="M12 4.2a8.8 8.8 0 1 0 8.8 8.8h-3.2A5.6 5.6 0 1 1 12 7.4V11l6.5-5.2L12 .6z"/>',
+  // An eye with the angles of the other views, crossed out like the note below.
+  hide: '<path fill-rule="evenodd" d="M6.8 5h10.4L24 12l-6.8 7H6.8L0 12zM12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z"/><path stroke="#000" stroke-width="2.4" paint-order="stroke" d="M2.6 .6 23.4 21.4l-2 2L.6 2.6z"/>',
   light: '<path d="M1 10.5h2v3H1z"/><path d="M5 10.5h3v3H5z"/><path d="M10 10.5h3.5v3H10z"/><path d="M15 5l8 7-8 7z"/>',
   flash: '<circle cx="12" cy="12" r="3.6"/><path d="M4.6 4.6 6.7 6.7a7.5 7.5 0 0 0 0 10.6l-2.1 2.1a10.5 10.5 0 0 1 0-14.8zM19.4 4.6a10.5 10.5 0 0 1 0 14.8l-2.1-2.1a7.5 7.5 0 0 0 0-10.6z"/>',
   share: '<path d="M3 7h7v3H6v8h12v-4h3v7H3z"/><path d="M12.5 3H21v8.5l-3-3-5.8 5.8-2.5-2.5L15.5 6z"/>',
@@ -134,8 +136,9 @@ export class References {
   /** All sources used so far and the article about the object, if it is about one, folded away until asked for. */
   list(article?: HTMLAnchorElement) {
     const list = node('ol', 'refs')
-    for (const id of this.used) list.append(node('li', '', link(sourceUrl(id, this.about), SOURCES[id].label)))
-    if (article) list.append(node('li', '', article))
+    // Its values from Wikipedia come from the same article.
+    for (const id of this.used) list.append(node('li', '', article && id === 'wikipedia' ? article : link(sourceUrl(id, this.about), SOURCES[id].label)))
+    if (article && !list.contains(article)) list.append(node('li', '', article))
     const fold = node('details', '', node('summary', '', tr('Sources'), node('span', '', String(list.children.length))), list)
     // Opening happens at the lower edge of a card: keep the list in view while it unfolds.
     fold.addEventListener('toggle', () => {

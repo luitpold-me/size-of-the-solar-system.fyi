@@ -52,7 +52,7 @@ input { -webkit-user-select: text; user-select: text; }
 
 /* What the page is about, for those who read it without the app. It goes when the app has started. */
 #text { position: fixed; inset: 0; z-index: 8; overflow: auto; background: #000; }
-.words-only > :not(#text, #messages) { display: none; }
+.words-only > :not(main, #messages), .words-only main > :not(#text) { display: none; }
 .words-only { display: flex; flex-direction: column; }
 .words-only #messages { position: static; order: -1; padding: 24px 24px 8px; }
 .words-only #text { position: static; }
@@ -106,7 +106,7 @@ input { -webkit-user-select: text; user-select: text; }
 
 /* ---- the controls: white icons, and yellow for what is on ---- */
 [data-icon] { display: grid; flex: none; place-content: center; justify-items: center; gap: 4px; width: var(--touch); height: var(--touch); transition: background 0.12s, color 0.12s; }
-[data-icon] > small { color: var(--dim); font-size: 10px; line-height: 1; white-space: nowrap; transition: color 0.12s; }
+[data-icon] > small { color: var(--dim); font-size: 11px; line-height: 1; white-space: nowrap; transition: color 0.12s; }
 :is(#bar, header, #center) [data-icon] > svg, #panel .close > svg, #center > svg { width: 20px; height: 20px; }
 :is([aria-pressed='true'], [aria-expanded='true'], .on) > small { color: inherit; }
 @media (hover: hover) {
@@ -120,14 +120,13 @@ input { -webkit-user-select: text; user-select: text; }
 @media (hover: hover) { #music:hover, #music:hover > small { color: var(--signal); } }
 #modes { position: static; display: flex; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible; }
 /* Words of other languages can be wider than an icon. */
-#modes [data-icon] { width: auto; min-width: var(--touch); padding-inline: 5px; }
+:is(#modes, #links) [data-icon] { width: auto; min-width: var(--touch); padding-inline: 4px; }
 #modes span, #view-button { display: none; }
 /* Leads back once somebody has moved or turned the view. */
 #center { position: fixed; right: calc(12px + var(--right)); bottom: calc(var(--zone) + 14px); border: 1px solid var(--edge-line); background: var(--plate); backdrop-filter: var(--blur); }
 #bar { position: fixed; inset: calc(var(--edge) + var(--high)) 0 auto; z-index: 1; display: flex; justify-content: space-between; padding: 0 calc(var(--edge) + var(--right)) 0 calc(var(--edge) + var(--left)); pointer-events: none; }
 #views, .end > div { display: flex; align-items: center; background: #000; pointer-events: auto; }
 .end { display: flex; }
-#views i { width: 24px; }
 #clock { display: grid; justify-items: end; margin: 0 12px 0 24px; font-size: 15px; line-height: 1.2; white-space: nowrap; }
 #clock span { color: var(--signal); font-size: 13px; }
 #clock span:empty, #now.off { display: none; }
@@ -138,18 +137,20 @@ input { -webkit-user-select: text; user-select: text; }
 #search .close { display: none; }
 #search input::placeholder { color: var(--dim); opacity: 1; }
 #found { max-height: min(420px, 50dvh); overflow: auto; list-style: none; font-size: 16px; }
-#found li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 18px; cursor: pointer; }
+#found li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 18px; cursor: pointer; }
 #found li + li { border-top: 1px solid var(--rule); }
 #found small { color: var(--dim); font-size: 13px; text-align: right; }
 #found [aria-selected='true'] { background: var(--signal); color: #000; }
 #found [aria-selected='true'] small { color: inherit; }
-#found .none { color: var(--dim); cursor: default; }
+#found .none { cursor: default; }
+#search .more { padding: 10px 18px 14px; border-top: 1px solid var(--rule); color: var(--dim); font-size: 14px; }
+#search .more:empty { display: none; }
 @keyframes drop { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 
 /* ---- the title: what this is, and the way to it ---- */
 /* `--chars` is how many letters the longest line has, and no letter is much wider than half its height. */
 /* Its parts lie on plates that touch each other. Nobody sees those on black, so the buttons begin where the words do. */
-#title { position: fixed; left: calc(var(--text) + var(--left)); bottom: calc(var(--zone) + var(--above)); display: grid; justify-items: start; max-width: calc(100vw - 2 * var(--text)); pointer-events: none; }
+#title { position: fixed; z-index: 1; left: calc(var(--text) + var(--left)); bottom: calc(var(--zone) + var(--above)); display: grid; justify-items: start; max-width: calc(100vw - 2 * var(--text)); pointer-events: none; }
 #title :is(button, a) { pointer-events: auto; }
 #title > * { max-width: calc(100% + 16px); }
 #title > :not(.act) { margin-left: -8px; }
@@ -183,8 +184,9 @@ input { -webkit-user-select: text; user-select: text; }
 @media (hover: hover) { .text:hover { color: var(--signal); } }
 .text[aria-pressed='true'] { background: var(--signal); color: #000; }
 .text:disabled, [data-icon]:disabled { color: var(--olive); cursor: default; }
-sup { font-size: 11px; line-height: 0; }
-sup a { margin-left: 3px; padding: 6px 1px; color: var(--soft); text-decoration: none; }
+/* A small number, but wide enough to be hit. What it takes for that is not seen. */
+sup { margin: 0 -9px 0 -4px; font-size: 11px; line-height: 0; }
+sup a { padding: 9px; color: var(--soft); text-decoration: none; }
 @media (hover: hover) { sup a:hover { color: var(--signal); } }
 
 /* ---- the ruler: how much space the screen shows ---- */
@@ -214,7 +216,7 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--soft); text-decoration:
 .way { cursor: default; }
 
 /* ---- short messages ---- */
-#messages { position: fixed; inset: calc(var(--edge) + var(--high) + var(--touch) + 16px) 0 auto; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-inline: 24px; pointer-events: none; }
+#messages { position: fixed; inset: calc(var(--edge) + var(--high) + var(--touch) + 48px) 0 auto; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-inline: 24px; pointer-events: none; }
 #hint, #status { padding: 4px 12px; background: var(--plate); backdrop-filter: var(--blur); text-align: center; text-wrap: balance; }
 #hint { max-width: 720px; transition: opacity 0.6s; }
 #hint:empty { display: none; }
@@ -222,8 +224,17 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--soft); text-decoration:
 #status:empty { padding: 0; }
 #status.on { opacity: 1; }
 
-#playing { padding: 4px 12px; background: var(--plate); backdrop-filter: var(--blur); color: var(--dim); font-size: 14px; text-align: inherit; pointer-events: auto; }
+/* What is playing hangs from the icon of the music, like a name from its object. */
+#links { position: relative; }
+#playing { --half: calc(1.5 * var(--touch)); --drop: 14px; position: absolute; right: calc(var(--half) + 14px); top: calc(100% + var(--drop)); width: max-content; padding: 1px 8px; background: var(--plate); backdrop-filter: var(--blur); font-size: 14px; line-height: 22px; animation: hang 0.8s var(--snap); }
+#playing::after { content: ''; position: absolute; right: -14px; bottom: 50%; width: 14px; height: calc(50% + var(--drop)); border: solid var(--edge-line); border-width: 0 1px 1px 0; }
 @media (hover: hover) { #playing:hover { color: var(--signal); } }
+/* First the line comes down, and then the name out of it. */
+@keyframes hang { from { clip-path: inset(calc(-1 * var(--drop)) -14px 100% 100%); } 40% { clip-path: inset(calc(-1 * var(--drop)) -14px 0 100%); } to { clip-path: inset(calc(-1 * var(--drop)) -14px 0 0); } }
+
+/* Nothing but space. The names are hidden by their opacity alone, because each of them says itself whether it can be seen. */
+.clean :is(#bar, #title, #labels, #scale, #hint, #panel, #center, #pivot, #craft) { opacity: 0 !important; visibility: hidden; transition: opacity 0.4s, visibility 0.4s; }
+.clean #status { background: var(--plate); color: var(--ink); font-size: 15px; font-weight: 400; }
 
 /* The first flight has the screen for itself, except for what makes a noise. */
 .touring :is(#bar, #title, #scale, #messages, #panel, #center) { visibility: hidden; }
@@ -293,7 +304,8 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 #panel details dl > div { padding: 5px 0; }
 #panel details dl > div:first-child { border-top: 0; }
 #panel details .note { margin: 0; padding: 0 0 14px; border: 0; }
-#panel .refs { padding: 0 0 10px 20px; color: var(--dim); font-size: 13px; line-height: 1.6; }
+#panel .refs { padding: 0 0 10px 20px; color: var(--dim); font-size: 13px; line-height: 1.45; }
+#panel .refs li { padding: 4px 0; }
 #panel .report { padding: 12px 0; border-top: 1px solid var(--rule); font-size: 13px; }
 #panel a { text-underline-offset: 3px; text-decoration-color: var(--olive); }
 @media (hover: hover) { #panel a:hover { text-decoration-color: var(--signal); } }
@@ -348,7 +360,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 .switch, .choice summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; min-height: 60px; padding: 9px 0; text-align: left; }
 .choice + .choice, :is(.choice, .switch) + .switch { border-top: 1px solid var(--rule); }
 :is(.switch, .choice) small { display: block; color: var(--dim); font-size: 13px; }
-.switch i { flex: none; width: 44px; height: 22px; padding: 4px; background: var(--rule); }
+.switch i { flex: none; width: 44px; height: 22px; padding: 4px; background: var(--olive); }
 .switch i::before { content: ''; display: block; width: 14px; height: 14px; background: var(--dim); transition: translate 0.2s var(--snap); }
 .switch[aria-checked='true'] i { background: var(--signal); }
 .switch[aria-checked='true'] i::before { background: #000; translate: 22px; }
@@ -366,7 +378,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 .option:has(:checked) { color: var(--signal); }
 @media (hover: hover) { .option:hover { color: var(--signal); } }
 .volume { display: flex; align-items: center; gap: 20px; min-height: 60px; border-top: 1px solid var(--rule); }
-.volume input { flex: 1; min-width: 0; height: 44px; margin: 0; appearance: none; background: linear-gradient(var(--rule) 0 0) center / 100% 4px no-repeat; cursor: ew-resize; }
+.volume input { flex: 1; min-width: 0; height: 44px; margin: 0; appearance: none; background: linear-gradient(var(--olive) 0 0) center / 100% 4px no-repeat; cursor: ew-resize; }
 .volume input::-webkit-slider-thumb { appearance: none; width: 14px; height: 28px; border: 0; border-radius: 0; background: var(--signal); }
 .volume input::-moz-range-thumb { width: 14px; height: 28px; border: 0; border-radius: 0; background: var(--signal); }
 .tracks { margin: 0; padding: 0; list-style: none; color: var(--dim); font-size: 14px; line-height: 1.45; }
@@ -383,7 +395,6 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 }
 @media (min-width: 941px) and (max-width: 1100px) {
   :root { --touch: 44px; }
-  #views i { width: 10px; }
   #clock { margin-left: 12px; font-size: 14px; }
 }
 
@@ -397,7 +408,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #links { flex: 2; }
   :is(#views, #links) > [data-icon] { flex: 1; width: auto; height: 48px; }
   /* The menu has it, too. */
-  #views i, #share { display: none; }
+  #share { display: none; }
   #time { position: fixed; inset: 0 0 auto; padding: var(--high) calc(4px + var(--right)) 0 var(--left); }
   #clock { flex: 1; display: flex; flex-wrap: wrap; gap: 0 10px; justify-items: start; margin: 0 4px 0 16px; font-size: 13px; }
   #clock span { font-size: 12px; }
@@ -435,7 +446,6 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* In line with the buttons of the title, which leave it the room. */
   #title .act { padding-right: 52px; }
   #center { bottom: calc(var(--zone) + var(--above)); width: auto; min-width: 44px; height: 40px; padding: 0 5px; }
-  [data-icon] > small { font-size: 11px; }
 
   /* The ruler runs below the flag, which stays in the middle, under the thumb. */
   #scale { bottom: var(--bar); height: var(--ruler); background: var(--ground); --way: moves; }
@@ -450,7 +460,6 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .flag svg { width: 14px; height: 14px; margin: 0 5px 0 10px; }
   #messages { top: calc(var(--high) + 50px); align-items: flex-start; gap: 6px; padding-inline: 8px; }
   #hint, #status { padding-inline: 8px; font-size: 14px; text-align: left; }
-  #playing { padding-inline: 8px; font-size: 13px; }
 
   /* The details cover everything. */
   #panel { inset: 0; z-index: 3; width: auto; max-height: none; border: 0; background: var(--ground); backdrop-filter: none; animation-name: rise; }
@@ -483,6 +492,10 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* The end of the list has to come out from behind the keyboard. */
   #found { flex: 1; max-height: none; padding-bottom: 40dvh; }
 
+  /* The bar is below, so what is playing rises from it for a moment and lies on the end of the ruler, which sinks into the dark there. */
+  #playing { --aside: max(4px, (100vw - 560px) / 2); --in: calc((100vw - 2 * var(--aside)) / 10 + var(--aside)); inset: auto calc(-1 * var(--aside)) 100% auto; display: flex; align-items: center; min-height: max(var(--ruler), 20px); max-width: 100vw; padding: 0 calc(var(--in) + 22px) 0 64px; background: linear-gradient(90deg, transparent, var(--ground) 64px); backdrop-filter: none; font-size: 13px; line-height: 17px; text-align: right; text-wrap: balance; animation-name: stand; }
+  #playing::after { right: var(--in); bottom: 0; height: 50%; border-width: 1px 1px 0 0; }
+
   /* The ruler goes on beyond both edges, so it sinks into the dark there, and an arrow points that way. */
   .moves::before, .moves::after { content: ''; position: absolute; inset: 0 auto 0 0; z-index: 1; width: 80px; pointer-events: none; transition: opacity 0.2s;
     background: linear-gradient(to bottom right, transparent 50%, #fff 51%) 4px 19px / 6px 6px no-repeat, linear-gradient(to top right, transparent 50%, #fff 51%) 4px 25px / 6px 6px no-repeat, linear-gradient(90deg, #000 12px, transparent); }
@@ -492,6 +505,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* Outside of its box, so that whatever opens above the bar covers it. */
   .no-ruler #bar { box-shadow: 0 -1px #fff; }
 }
+@keyframes stand { from { clip-path: inset(100% 0 0 calc(100% - var(--in) - 14px)); } 40% { clip-path: inset(0 0 0 calc(100% - var(--in) - 14px)); } to { clip-path: inset(0); } }
 @keyframes rise { from { clip-path: inset(100% 0 0); } to { clip-path: inset(0); } }
 
 /* A window that is wide and low, like one enlarged to 200%: controls above, the ruler below, words on the left and the object on the right. */
@@ -503,9 +517,10 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .end { display: flex; }
   #views, #links { flex: 0 1 auto !important; }
   :is(#views, #links, .end) { min-width: 0; }
-  #playing { position: fixed; top: calc(var(--high) + var(--touch) + 4px); right: max(4px, var(--right)); }
-  :is(#views, #links) > [data-icon] { flex: 0 1 var(--touch); min-width: 36px; height: var(--touch); }
-  #time { position: static; padding: 0; }
+  /* Below the line that a message takes. */
+  #playing { --half: 20px; --drop: 48px; font-size: 13px; }
+  :is(#views, #links) > [data-icon] { flex: 0 0 auto; min-width: 40px; padding-inline: 4px; height: var(--touch); }
+  #time { position: static; min-width: 0; padding: 0; }
   #views, #links { background: #000; }
   #clock { flex: none; display: grid; justify-items: end; margin: 0 6px 0 4px; font-size: 13px; }
   #time [data-icon] { flex: 0 1 44px; min-width: 36px; }
@@ -556,7 +571,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .label { height: 44px; margin-top: -22px; line-height: 44px; }
   /* Smaller to the eye than to the finger. */
   #title .act > button::after, #center::after { content: ''; position: absolute; inset: -5px 0; }
-  sup a { margin: 0; padding: 14px 9px; }
+  sup a { padding-block: 14px; }
   .stop::after { content: ''; position: absolute; inset: -6px 0; }
   #menu .links a { display: inline-block; padding: 12px 0; }
 }

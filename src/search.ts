@@ -9,15 +9,15 @@ import { alsoCalled, tr } from './words.ts'
 
 type Goal = Body | Group | Orbit | Border | Vista | Figure
 
-/** An empty search shows only the best known. */
-const LIMIT = 7
+/** An empty search shows only what everybody knows, in the order from the Sun. */
+const KNOWN = 4
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd')
 const squeeze = (text: string) => plain(text).replace(/[^\p{L}\p{N}]/gu, '')
 
 /** Best matches first: the whole name, start of the name, start of a word, inside the name, kind of object or another name. In any language, the English words find it, too. */
-export function find<T extends Pick<Body, 'name' | 'key' | 'kind' | 'rank' | 'also'>>(query: string, bodies: readonly T[]): T[] {
+export function find<T extends Pick<Body, 'name' | 'key' | 'kind' | 'rank' | 'also' | 'deep'>>(query: string, bodies: readonly T[]): T[] {
   const q = squeeze(query)
-  const first = q ? bodies.length : LIMIT
+  if (!q) return bodies.filter((b) => b.rank >= KNOWN && !b.deep)
   const scoreOf = (name: string) => {
     if (squeeze(name) === q) return -1
     if (squeeze(name).startsWith(q)) return 0
@@ -33,7 +33,7 @@ export function find<T extends Pick<Body, 'name' | 'key' | 'kind' | 'rank' | 'al
   }
   const score = (b: T) => Math.min(scoreOf(b.name), scoreOf(b.key), [b.kind, tr(b.kind), b.also ?? '', alsoCalled(b.key)].some(isKind) ? 3 : Infinity)
   return bodies.map((b) => ({ b, s: score(b) })).filter((x) => x.s < Infinity)
-    .sort((x, y) => x.s - y.s || y.b.rank - x.b.rank).slice(0, first).map((x) => x.b)
+    .sort((x, y) => x.s - y.s || y.b.rank - x.b.rank).map((x) => x.b)
 }
 
 export interface SearchActions {
@@ -52,6 +52,8 @@ export class Search {
   private readonly list = node('ul')
   /** Tells screen readers how many were found. */
   private readonly count = node('p', 'unseen')
+  /** What else can be found, for who has not typed anything yet, or nothing that exists. */
+  private readonly more = node('p', 'more')
   private readonly root: HTMLElement
   private readonly opener: HTMLElement
   private readonly bodies: readonly Goal[]
@@ -75,7 +77,7 @@ export class Search {
     this.count.role = 'status'
     // On a phone, the keyboard covers the button that opened it.
     const shut = iconButton('close', tr('Close'), () => this.leave(), 'close')
-    root.append(input, shut, list, this.count)
+    root.append(input, shut, list, this.more, this.count)
     opener.ariaExpanded = 'false'
 
     // A press on the list or the button must not take the focus from the field, which would close it.
@@ -139,7 +141,9 @@ export class Search {
       return el
     }))
     const nothing = tr('Nothing by this name.')
+    const more = tr('Also here: moons, probes, asteroids, stars, and constellations.')
     if (!this.found.length) this.list.append(node('li', 'none', nothing))
+    this.more.textContent = this.found.length && this.input.value ? '' : more
     this.count.textContent = this.found.length ? tr`${this.found.length} found` : nothing
     this.mark(0)
   }

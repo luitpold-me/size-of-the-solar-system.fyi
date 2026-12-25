@@ -4,7 +4,7 @@ import { BODIES, info, isDeep, type BodyId } from './bodies.ts'
 import type { Basis } from './camera.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { FAINT_RINGS, FLAT_FRAGMENT, HULL_VERTEX, THICK_FRAGMENT, outerOf, ringNumbers, ringZero, turnedBy, type FaintRings } from './faint-rings.ts'
-import { MAPS, MapLoader, loadPicture, type MapInfo } from './maps.ts'
+import { MAPS, MapLoader, loadPicture, type MapInfo, type Worn } from './maps.ts'
 import type { Path } from './paths.ts'
 import { RINGS, RINGS_FRAGMENT, RINGS_GLSL, ringLevels } from './rings.ts'
 import type { Axes } from './rotation.ts'
@@ -65,6 +65,8 @@ const shared = { uHalf: { value: new THREE.Vector2() }, uK: { value: 0 }, uDepth
 /** Light added to the night side so that a whole globe can be seen, as a share of full sunlight. */
 const NIGHT = 0.045
 const night = { value: NIGHT }
+/** Light of the brightest cities, on the same scale. */
+const LAMPS = 1
 
 export const material = (vertex: string, fragment: string, uniforms: Record<string, THREE.IUniform>, extra: THREE.ShaderMaterialParameters = {}) =>
   new THREE.RawShaderMaterial({
@@ -211,7 +213,9 @@ in vec2 vUv;
 uniform sampler2D uMap;
 uniform vec3 uColor;     // of the whole surface, or what white in the map stands for
 uniform float uNight;
-#ifndef HAS_AIR
+#ifdef HAS_AIR
+uniform sampler2D uLights;
+#else
 uniform vec3 uSun;
 #endif
 #ifdef HAS_RINGS
@@ -236,7 +240,10 @@ void main() {
   vec3 glow = airlight(p, d, crossing(p, d, uRadii.x + TOP).x, ground.x < ground.y ? ground.x : 0.0, s, 4, true, through);
   // The night side gets the blue of the air as well, as seen from above at noon.
   dark += RAYLEIGH * AIR_KM * 0.375 * uNight * (1.0 - day);
-  light = expose(light * sunlightAt(normalize(p) * (uRadii.x + 0.01), s) * through + glow + dark);
+  // Lamps go on between sunset and the end of civil twilight, when the Sun is 6 degrees below the horizon. They are
+  // too faint to see beside a sunlit ground, so they only show, brightened, while the night side is brightened.
+  float lamps = texture(uLights, vUv).r * (1.0 - smoothstep(-0.1045, 0.0, dot(normalize(vNormal), uSun)));
+  light = expose((light * sunlightAt(normalize(p) * (uRadii.x + 0.01), s) + ${glsl(LAMPS / NIGHT)} * uNight * lamps) * through + glow + dark);
 #else
   light += dark;
 #endif
@@ -278,10 +285,14 @@ uniform vec3 uColor;   // of the poles
 uniform vec3 uBelt;    // of the equator
 uniform float uRise;
 uniform vec3 uEdge;
+uniform sampler2D uMap;
+uniform float uWhite;  // light that white in the map stands for
+// The map shows the light at 617.3 nm. By Planck's law, a cooler place loses more of the shorter waves.
+const vec3 COOLER = 617.3 / vec3(611.4, 549.1, 464.2);
 void main() {
   float mu = clamp(-dot(normalize(vNormal), normalize(rayThrough(vView))), 1.0e-3, 1.0);
   float up = abs(dot(normalize(vView - uCenter), uAxes[2]));
-  vec3 light = mix(uBelt, uColor, pow(up, uRise)) * pow(vec3(mu), uEdge);
+  vec3 light = mix(uBelt, uColor, pow(up, uRise)) * pow(vec3(mu), uEdge) * pow(vec3(uWhite * texture(uMap, vUv).r), COOLER);
   outColor = vec4(encode(light), 1.0);
   gl_FragDepth = depthOf(vView.z);
 }`
@@ -421,8 +432,12 @@ function sunlightTexture(radius: number) {
 }
 
 /** What a globe wears until its map arrives, or for good. */
-const WHITE = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
-WHITE.needsUpdate = true
+const plain = (value: number) => {
+  const map = new THREE.DataTexture(new Uint8Array([value, value, value, 255]), 1, 1)
+  map.needsUpdate = true
+  return map
+}
+const [WHITE, BLACK] = [plain(255), plain(0)]
 
 export class Globe {
   readonly mesh: THREE.Mesh
@@ -446,7 +461,8 @@ export class Globe {
       uGeodetic: { value: false },
       uNight: night,
       uColor: { value: new THREE.Color().fromArray(light?.color ?? options.color ?? [0, 0, 0]) },
-      ...(light && { uBelt: { value: light.belt ?? light.color }, uRise: { value: light.rise ?? 1 }, uEdge: { value: light.edge } }),
+      ...(light && { uBelt: { value: light.belt ?? light.color }, uRise: { value: light.rise ?? 1 }, uEdge: { value: light.edge }, uWhite: { value: 1 } }),
+      ...(options.air && { uLights: { value: BLACK as THREE.Texture } }),
       uSunlight: { value: options.air ? sunlightTexture(radii[0]) : null },
       uRings: { value: null as THREE.Texture | null },
     }
@@ -493,10 +509,14 @@ export class Globe {
     this.faint?.show(pxPerKm)
   }
 
-  setMap(map: THREE.Texture, { light, geodetic }: MapInfo) {
-    this.uniforms.uMap.value = map
-    this.uniforms.uColor.value.fromArray(light)
-    this.uniforms.uGeodetic.value = geodetic
+  setMap([map, lights]: Worn, { light, geodetic }: MapInfo) {
+    const { uMap, uLights, uWhite, uColor, uGeodetic } = this.uniforms
+    uMap.value = map
+    if (uLights && lights) uLights.value = lights
+    // A star has a color of its own.
+    if (uWhite) uWhite.value = light[0]
+    else uColor.value.fromArray(light)
+    uGeodetic.value = geodetic
   }
 
   setRings(file: ArrayBuffer) {

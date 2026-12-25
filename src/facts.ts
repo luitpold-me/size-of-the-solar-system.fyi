@@ -7,6 +7,7 @@ import type { Vec3 } from './ephemeris.ts'
 import { FAINT_RINGS, outerOf } from './faint-rings.ts'
 import { MAPS } from './maps.ts'
 import { heightOf, ringOf, spanOf, type Orbit } from './orbits.ts'
+import { CAR } from './paces.ts'
 import { axesOf } from './rotation.ts'
 import { AU_KM, C_KM_S, dot, isPoint, length, LY_KM, physical, radiusOf, sub, unit, type SolarSystem } from './system.ts'
 import { PARSEC_LY } from './star-files.ts'
@@ -44,6 +45,10 @@ export const SOURCES = {
   light: { label: 'BIPM, definition of the meter', url: 'https://www.bipm.org/en/si-base-units/metre' },
   au: { label: 'Astronomical unit', url: 'https://en.wikipedia.org/wiki/Astronomical_unit' },
   blueMarble: { label: 'NASA Earth Observatory, Blue Marble, December 2004', url: 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/' },
+  nightLights: { label: 'NASA, Black Marble, night lights of 2016', url: 'https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps' },
+  sunPictures: { label: 'Pictures of the Sun from May 2024. Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams', url: 'https://sdo.gsfc.nasa.gov/data/aiahmi/' },
+  sunspots: { label: 'Sunspots', url: 'https://en.wikipedia.org/wiki/Sunspot' },
+  solarStorm: { label: 'ESA, the group of sunspots behind the storm of May 2024', url: 'https://www.esa.int/Science_Exploration/Space_Science/Solar_Orbiter/Can_t_stop_won_t_stop_Solar_Orbiter_shows_the_Sun_raging_on' },
   moonKit: { label: 'NASA CGI Moon Kit (LRO)', url: 'https://svs.gsfc.nasa.gov/4720' },
   marsExpress: { label: 'Pictures by Mars Express: ESA/DLR/FU Berlin (CC BY-SA 3.0 IGO)', url: 'https://www.dlr.de/en/blog/archive/2014/simpler-usage-rights-as-of-today-mars-express-hrsc-images-licensed-under-creative-commons-licence' },
   usgs: { label: 'Maps from spacecraft pictures, USGS Astrogeology and NASA', url: 'https://astrogeology.usgs.gov/search' },
@@ -236,7 +241,8 @@ const NEW_HORIZONS: Note = { text: tr('Put together from New Horizons pictures o
 
 /** How the picture of each surface was made. `page` is where this very map comes from. */
 const SURFACES: Partial<Record<BodyId, Note & { page?: string }>> = {
-  earth: { text: tr('Cloud-free satellite composite for December. The blue haze is sunlight scattered in the air, calculated from measured values, at its true height. Exposed like a photo. Clouds, seasons, and city lights are not shown.'), source: ['blueMarble', 'air', 'ozone'] },
+  sun: { text: tr('Its spots are those of May 2024, put together from 28 daily pictures. They come and go within days to months, so on other dates there are others. The largest group brought Earth its biggest solar storm in over 20 years.'), source: ['sunPictures', 'sunspots', 'solarStorm'] },
+  earth: { text: tr('Cloud-free satellite composite for December. The blue haze is sunlight scattered in the air, calculated from measured values, at its true height. Exposed like a photo. Clouds and seasons are not shown.'), source: ['blueMarble', 'air', 'ozone'] },
   moon: { text: tr('Color map from Lunar Reconnaissance Orbiter pictures.'), source: ['moonKit'] },
   mercury: { text: tr('Put together from pictures by MESSENGER, which circled Mercury from 2011 to 2015, in near-infrared light. The Sun stood low in them, so shadows are part of the map.'), source: ['usgs', 'messenger'], page: `${USGS}/mercury_messenger_mdis_basemap_loi_global_mosaic_166m` },
   mars: { text: tr('Put together from three missions: detail from the Viking orbiters, 1976 to 1980, how light each region is from Mars Global Surveyor, and its tint from Tianwen-1. Dust and ice change with the seasons, and the thin air is not shown.'), source: ['usgs', 'marsAlbedo', 'marsTint'], page: `${USGS}/mars_viking_global_color_mosaic_925m` },
@@ -279,7 +285,7 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   'star-castorb': [CLOSE_TWIN],
   'star-alulaaustralis': [CLOSE_TWIN_ALULA],
   'star-alulaaustralisb': [CLOSE_TWIN_ALULA],
-  sun: [{ text: tr`Shown as through a strong filter. The edge is darker and warmer, as measured. The red rim is the chromosphere, up to ${formatKm(5000, 1)} high. Around it glows the corona, after the average of ten eclipses. Both are far too faint to see beside the disk, so they are brightened and their contrast is reduced: even at the edge, the corona is about 250,000 times fainter than the disk. Sunspots and streamers are not shown.`, source: ['limbDarkening', 'chromosphere', 'corona'] }],
+  sun: [{ text: tr`Shown as through a strong filter. The edge is darker and warmer, as measured. The red rim is the chromosphere, up to ${formatKm(5000, 1)} high. Around it glows the corona, after the average of ten eclipses. Both are far too faint to see beside the disk, so they are brightened and their contrast is reduced: even at the edge, the corona is about 250,000 times fainter than the disk. Its streamers are not shown.`, source: ['limbDarkening', 'chromosphere', 'corona'] }],
   saturn: [
     { text: tr`The rings are as dense as Cassini measured on December 8, 2008, and as bright as Hubble saw them on June 6, 2018. They are only about ${formatRange(0.005, 0.03, 2)} thick, so seen from the side they vanish. The faint D, F, G, and E rings are not shown.`, source: ['ringOpacity', 'opal', 'ringPhase', 'ringThickness'] },
   ],
@@ -532,10 +538,10 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
     const { text, source } = SURFACES[id]!
     notes.push({ text, source })
     if (map.unseen > 0.001) notes.push({ text: tr`The plain part, ${percent(map.unseen)} of the surface, is where no good picture exists.`, source: [source[0]] })
-    // Earth's picture holds true values already.
-    if (id !== 'earth') notes.push({ text: tr`Its average brightness ${b.color ? tr('and color are the measured ones') : tr('is the measured one. Its color is not known here, so it stays gray')}.`, source: measured })
+    // The pictures of Earth and the Sun hold true values already.
+    if (id !== 'earth' && id !== 'sun') notes.push({ text: tr`Its average brightness ${b.color ? tr('and color are the measured ones') : tr('is the measured one. Its color is not known here, so it stays gray')}.`, source: measured })
     if (map.dimmed < 0.99) notes.push({ text: tr`It is drawn at ${percent(map.dimmed)} of that, so that its lightest places do not turn plain white.`, source: [b.from.albedo!] })
-  } else if (id !== 'sun') {
+  } else {
     const share = b.albedos ? tr`${sig(b.albedos[0] * 100, 2)} to ${percent(b.albedos[1])}` : b.albedoBelow ? tr`less than ${percent(b.albedoBelow)}` : percent(b.albedo!)
     const why = b.albedoBelow ? tr('. Half of that is shown.') : b.albedosBy && { side: tr(', depending on the side. The middle is shown.'), study: tr(', depending on the study. The middle is shown.') }[b.albedosBy]
     notes.push({ text: tr`${b.color ? tr('Without a map, it is drawn in the measured average color of its disk') : tr('Its color is not known here, so it is plain gray')}. Fully lit, it looks ${share} as bright as a white disk of its size${why ?? '.'}`, source: measured })
@@ -551,6 +557,12 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   notes.push(...motion)
   return notes
 }
+
+/** What is added to a card while night sides are brightened. */
+export const nightNotes = (id: BodyId): Note[] => [
+  { text: info(id).rings ? tr('The night side, all shadows, and the unlit side of the rings are brightened to show the whole planet.') : tr('The night side is brightened to show the whole globe.'), source: [] },
+  ...(MAPS[id]?.lights ? [{ text: tr('Its lights are those of 2016, brightened far more. NASA’s map of them has no color.'), source: ['nightLights'] } as Note] : []),
+]
 
 export const formatAu = (km: number) => `${sig(km / AU_KM)} au`
 
@@ -752,6 +764,7 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
     const d = system.distance(id, 'earth', t)
     if (parent !== 'earth') far(tr('From Earth'), d, d > 1e7, true)
     addMain(tr('Light needs'), lightTime(d), 'horizons', 'light')
+    addMain(tr`By car at ${CAR.speed}`, roughly(d / CAR.kmS), 'horizons', CAR.source)
   }
   const speed = id === 'sun' || !(all || isProbe(id)) ? null : system.speed(id, t, parent)
   if (speed !== null) (isProbe(id) ? addMain : add)(parent ? tr`Speed around ${info(parent).name}` : isProbe(id) ? tr('Speed relative to the Sun') : tr('Speed around the Sun'), formatSpeed(speed), 'horizons')
@@ -772,7 +785,13 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
   const [x, y, z] = b.lengths ?? b.radii?.map((r) => r * 2) ?? []
   if (isPoint(id)) addMain(tr('Diameter'), tr('Not measured yet'), 'wikipedia')
   else if (y < x * 0.99) addMain(tr('Length, width, height'), formatSides([x, y, z]), from.size!)
-  else addMain(x === z ? tr('Diameter') : tr('Diameter at the equator'), formatSize(x, x > 1e3 ? 6 : 4), from.size!)
+  else {
+    addMain(x === z ? tr('Diameter') : tr('Diameter at the equator'), formatSize(x, x > 1e3 ? 6 : 4), from.size!)
+    const earth = physical('earth')!
+    const wide = x / (2 * earth.radii![0])
+    if (wide > 1) addMain(tr('As wide as'), tr`${sig(wide, wide < 100 ? 2 : 3)} Earths`, from.size!, earth.from.size!)
+    else if (wide < 1) addMain(tr('Fits across Earth'), tr`${sig(1 / wide, 2)} times`, from.size!, earth.from.size!)
+  }
   // Nobody can picture 10²³ kg, so the simple card goes without.
   if (all) {
     if (b.kg) add(tr(b.massLabel ?? 'Mass'), formatMass(b.kg), from.mass!)

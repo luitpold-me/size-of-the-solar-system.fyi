@@ -76,6 +76,21 @@ test('a tour goes from stop to stop by keyboard, and ends at the whole system', 
   await expect.poll(async () => (await place(page, 'neptune')).visible).toBe(true)
 })
 
+test('a stop shows only what its text is about', async ({ page }) => {
+  await start(page)
+  const shown = () => page.locator('.label.seen').allTextContents()
+  await tour(page, 'How big is it?')
+  await expect(title(page)).toHaveText('Earth and the Moon')
+  await frames(page, 20)
+  await expect.poll(async () => (await shown()).sort()).toEqual(['Earth', 'Moon'])
+  await next(page).click()
+  await expect(title(page)).toHaveText('The Sun')
+  await frames(page, 20)
+  const names = await shown()
+  expect(names).toEqual(expect.arrayContaining(['Mercury', 'Venus', 'Earth', 'Sun']))
+  for (const other of [/magnetosphere/i, /Solar Orbiter/, /Parker/, /Juice/, /Ulysses/]) expect(names.join()).not.toMatch(other)
+})
+
 test('the tour with Voyager 2 travels through time, and waits while another card is open', async ({ page }) => {
   await start(page)
   await tour(page, 'Four planets')

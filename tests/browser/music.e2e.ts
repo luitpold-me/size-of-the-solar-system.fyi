@@ -149,6 +149,33 @@ test('on a phone, the button in the bar and the switch in the menu above it say 
   await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('what is playing hangs from the button of the music', async ({ page }) => {
+  await listen(page)
+  await start(page)
+  await page.mouse.click(600, 200)
+  await expect(line(page)).toHaveText(SYSTEM)
+  const boxes = async () => {
+    const [name, at] = await Promise.all([line(page).boundingBox(), button(page).boundingBox()])
+    return { name: name!, at: at!, middle: at!.x + at!.width / 2 }
+  }
+  const wide = await boxes()
+  expect(wide.name.y).toBeGreaterThan(wide.at.y + wide.at.height)
+  expect(wide.name.y - wide.at.y - wide.at.height).toBeLessThan(24)
+  expect(wide.middle - wide.name.x - wide.name.width).toBeCloseTo(14, 0)
+  // On a phone the bar is below, so it stands above.
+  await page.setViewportSize({ width: 390, height: 780 })
+  await frames(page, 20)
+  const phone = await boxes()
+  expect(phone.name.y + phone.name.height).toBeLessThanOrEqual(phone.at.y + 1)
+  expect(phone.name.x).toBeGreaterThanOrEqual(0)
+  expect(phone.name.x + phone.name.width).toBeLessThanOrEqual(391)
+  // It lies on the ruler and makes room for who needs that.
+  await page.mouse.move(60, phone.name.y + 10)
+  await page.mouse.down()
+  await expect(line(page)).toBeHidden()
+  await page.mouse.up()
+})
+
 test('whoever saves data has to ask for it', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }))
   const asked = await listen(page)

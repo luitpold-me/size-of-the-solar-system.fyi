@@ -36,7 +36,7 @@ Parallel agents save time only when their work does not meet. Otherwise do it yo
 
 ## 4. Verify
 
-1. `npm run check`, then `npm run test:browser` if behavior changed.
+1. `npm run check`, then `npm run test:browser` if behavior changed, with the engines side by side to save time.
 2. Look at it: screenshots at 390 and 1440 px, more when layout changed. Console clean.
 3. Whatever moves or accepts input: keyboard, touch, reduced motion, in Chromium, Firefox and WebKit.
 4. Anything per frame: measure with the processor slowed down four times. 60 frames per second is the bar.
@@ -67,21 +67,126 @@ For normal and large tasks, after your own checks pass and before calling the wo
 ## 6. Ship
 
 - Commit and push after every iteration, on the working branch. The message says what changed and why.
-- Merging to `main`, making the repo or the site public, and changes to other repos need a yes from the user first.
+- A push to `main` puts the site online by itself, so every merge needs a yes from the user first. So do changes to
+  other repos and to lui.vn.
+- Before a merge: a new version in `package.json` and the complete browser run on the final code. Afterwards: look at
+  the live site, and create a release, because the version in the menu leads there.
 - Finds outside the task go into the report, not silently into the code.
 
 ## 7. Lessons
 
-One line each, only what is not obvious from the code. Propose new ones at the end of a session.
+Short, and only what is not obvious from the code. Propose new ones at the end of a session, and take out those that a
+test or the code has made needless.
+
+### Sources and data
 
 - JPL's Sun-centered and planet-centered answers for old probes disagree by thousands of km. Compare the distance to the
   planet as well, not only the position (`scripts/tracks.ts`).
-- NASA's kernel files write a single number with or without parentheses. A parser that expects them drops values
-  silently.
-- A test that fails only sometimes may be right: one of ours pointed to a freeze of 0.4 s, not to bad timing.
 - JPL's probe files are put together from several solutions. Look for jumps where they meet before correcting anything
   across such a date.
-- After a pause, the first animation frame can carry a time from before it. Two clocks for one gap count it twice.
+- Horizons says how uncertain a path is only when asked (`VEC_TABLE 2XA`). Read the sheet of the object, too, for words
+  like "rough" or "prediction".
+- NASA's kernel files write a single number with or without parentheses. A parser that expects them drops values
+  silently.
+- Check fits with moments they have not seen, and values against physics. Kepler's third law exposes impossible orbits
+  and typing errors in catalogs.
+- Cite the source that measured that very value. Look up every DOI and arXiv number by its title, and look for a newer
+  paper by the same authors and for an online supplement.
+- The newest paper is not always right, and a smaller stated error is not the better measurement. Catalogs that collect
+  values hold outdated ones. Recompute what a paper says it calculated.
+- Masses of small moons on Wikipedia can come from an assumed density. Published rotation models of small moons drift
+  within decades.
+- Event times of missions may be the time at which the signal reached Earth.
 - Read how a map was made before trusting its colors: the contrast of Viking's Mars was stretched until it looked blue.
+  Read what a picture leaves out, too.
+- "Farthest", "everything" and "always" need a point of view and a check against the known limits. The text of a card
+  must be true on every date from 1950 to 2100.
+- Licenses of two sources may not mix, and the license of a piece of music may not cover the samples in it. Listen for
+  voices.
+- Sites that limit requests get few, large ones. When `BODIES` grows, rerun every build script that loops over it.
+
+### Numbers and drawing
+
 - Test drawn pixels, not only formulas. A correct formula can still end up as a dark line across a moon.
-- Browser tests run on today's date. Never expect what only today's positions give, or set the date in the test.
+- Differences of numbers near 1 lose everything in 32-bit shaders. At the center of the galaxy, even 64 bits are only
+  good to about 32 km.
+- Light below 1/255 vanishes, and overlapping dots that add up fake brightness. Compare brightness as light, not as
+  pixel values.
+- The sign of a value that is 0 in theory is decided by rounding and flips from frame to frame. Round after converting
+  units, not before.
+- A sampled path must include its last moment. A search for a maximum needs steps shorter than the fastest event.
+- Turning by half a circle needs to be told the side. A state that may be 0 is compared with null.
+- After a pause, the first animation frame can carry a time from before it. Two clocks for one gap count it twice.
+- What glides in real time follows the time, never the number of frames, and has to be tested that way.
+- Count what is worked on per frame after adding many objects. Many new things in one frame freeze the page, so give
+  such work a time budget.
+- Compare frame times with the version before. If all of them have doubled, the computer is busy.
+
+### Interface
+
+- Look at new markers and controls in every view, up close to a planet, and while a flight is under way. What works from
+  the top can fail in the free view.
+- Look at every layout at 360 × 640 in Vietnamese, on a phone on its side, with a crowded date, and with forced colors.
+  A longer label pushes others out of room.
+- Where no frames run, as behind the menu, buttons do not refresh their state by themselves. An option must show at once
+  there, too.
+- Shared rules with an id beat rules for a state with a class. Search the whole stylesheet for a new class name first. A
+  raised `z-index` makes the whole box catch clicks.
+- The box that is tested for room must be the box that is drawn. Measure text only after its font has loaded.
+- A visually hidden button can still be reached by keyboard, and one that looks free can be covered.
+- Popovers stand above everything, so close them when the focus or a sheet changes. A dialog that is not modal needs its
+  own `inert`, Escape and way back.
+- Act on `click`, not on release. A tap that closes something must not reach what is below it. What slides under a
+  resting pointer was not pointed at.
+- Two fingers are reported one after the other. Judge a gesture only after both have been heard.
+- Before adding a mechanism, look for one that the browser or this code already has.
+- Write whole sentences in the code, so that they can be translated, and keep the English key apart from the name that
+  is shown.
+- After a change of look or behavior, search the cards, the list of controls and the README for sentences that describe
+  the old one.
+
+### Browsers
+
+- iOS sends no `click` for the bare background, and `:hover` stays after a tap. `beforetoggle` comes with the press, but
+  `toggle` much later in WebKit, and `close` of a dialog later, too.
+- `backdrop-filter` on hundreds of hidden elements stops Safari for seconds. A cache with room for fewer things than are
+  needed at once reloads forever.
+- Browsers freeze `history.state` before `pagehide`. Test an entry of the history by leaving it for the second time.
+- `\b` in regular expressions only knows ASCII letters, so it fails in Vietnamese.
+- `npm run dev` working does not mean that the build works. A running server keeps the old Vite config and the old
+  `scripts/pages.ts`. What a worker imports is bundled a second time.
+
+### Tests
+
+- Prove a new test by breaking the code on purpose. Aim it at the hard case, and take the expected value from outside
+  the code.
+- Browser tests run on today's date. Never expect what only today's positions give, or set the date in the test. Set the
+  time zone, and pick by name, not by place in a list.
+- A test that fails only sometimes may be right: one of ours pointed to a freeze of 0.4 s, not to bad timing. If it
+  fails alone as well, it is real. Then try it on the last commit before searching the new code.
+- `| tail`, `| grep` and `;` hide a failing exit code: chain with `&&` before a commit. A log that ends in the middle of
+  a line is a full disk or a dead process, and a result that looks too good may be a crash.
+- Things that last only a moment must be recorded in the page, not asked for from outside. To find flicker, film it and
+  look for frames that go A, B, A. Pictures of an animation wait for its end.
+- Playwright: `evaluate` counts as a gesture of the user, media in WebKit bypasses `route`, and its polling uses
+  `requestAnimationFrame` itself. `window.app` can be called with what no visitor can reach.
+- Two quick taps must neither wait for frames in between nor come with no gap at all.
+- Test the first visit with empty storage and read the address bar. Being offline is only honest with the server
+  stopped. Drawing without a graphics card can drop tiles, so compare with the canvas before hunting a fault.
+- Real files show what placeholders hide: the music came in 96 kHz.
+- Leave `src` alone while browser tests, reviewers or the user's phone are on the development server. Unit tests with
+  time limits do not run beside browser tests, and GitHub's machines are slower.
+
+### Reviews and release
+
+- A reviewer who plays a first-time visitor finds what readers of the code do not. Proofreaders do not know the code, so
+  check what they correct. Look for files that reviewers left behind.
+- The complete browser run comes once, after the last change of a round and before the push, not after every small fix.
+- A mistake in `public/.htaccess` takes the whole site down. Try it in a local Apache first, with a copy of `dist`.
+- Hostinger does not always answer GitHub's machines: run the job again. Its delivery network repacks JPG and PNG and
+  does not pass on `Accept`, so an address has one content only.
+- Compare the live files with the build, byte for byte. The first time, this showed pages that named a day but gave
+  values for a minute.
+- Deployment has its own key. Never use one of the user's.
+- A page made for the user is a single file that needs nothing else, looks right in Firefox and WebKit, too, and has its
+  facts checked against the repo.

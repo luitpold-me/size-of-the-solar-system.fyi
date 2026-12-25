@@ -24,7 +24,12 @@ Maps
   Mercury             NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington
                       (MESSENGER), via NASA Trek
   Venus               No map
+  Sun                 Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.
+                      Changed: put together from 28 pictures, without their false colors and the darker edge.
+                      Not for scientific analysis
   Earth               NASA Earth Observatory, Blue Marble Next Generation, R. Stockli
+                      Lights at night: NASA Earth Observatory, Black Marble 2016, Joshua Stevens, using Suomi NPP
+                      VIIRS data from Miguel Román, NASA GSFC
   Moon                NASA Scientific Visualization Studio, CGI Moon Kit, from Lunar Reconnaissance Orbiter data
   Mars                NASA/JPL/USGS (Viking orbiters)
                       Brightness of regions: Christensen et al. 2001 (Mars Global Surveyor, NASA/JPL/ASU), via USGS

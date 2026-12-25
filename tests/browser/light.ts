@@ -57,7 +57,7 @@ export async function look(page: Page, planet: BodyId, date: string, high: numbe
   // The brightened shadows, the lines, and the Milky Way would mix with what is measured here.
   await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, night: false, orbits: false, band: false })))
   await start(page, 'free')
-  await page.addStyleTag({ content: 'body > *:not(canvas) { opacity: 0 !important }' })
+  await page.addStyleTag({ content: 'body > :not(main), main > :not(canvas) { opacity: 0 !important }' })
   await page.evaluate((t) => window.app.setTime(t), (Date.parse(`${date}T00:00Z`) - Date.UTC(2000, 0, 1, 12)) / 864e5)
   await goTo(page, planet)
   const view = await page.evaluate(async ({ planet, high, turned, heightKm }) => {

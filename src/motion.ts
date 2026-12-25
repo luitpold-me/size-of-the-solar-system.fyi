@@ -87,6 +87,11 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [{ part: 0, ms: 520, easing: AWAY, around: '12px 13px', frames: round(360) }],
     voice: [{ air: [600, 1200, 700], start: 0, length: 0.8, loud: 0.09, pan: [-0.4, 0.4, 0] }, { knock: 1500, start: 0.8, loud: 0.09 }],
   },
+  // The eye blinks.
+  hide: {
+    moves: [{ part: 0, ms: 380, frames: bump((x) => `scaleY(${1 - 0.72 * x})`) }],
+    voice: [{ air: [1500, 700], start: 0, length: 0.4, loud: 0.07 }, { air: [700, 1500], start: 0.38, length: 0.36, loud: 0.05 }, [494, 0.62, 0.3, 0.04]],
+  },
   // It runs along the dashes, evenly.
   light: {
     moves: [0, 1, 2, 3].map((part) => ({ part, ms: 260, late: part * 60, frames: bump(right(part === 3 ? 2.6 : 1.8)) })),

@@ -2,8 +2,11 @@
 import { inflateRawSync } from 'node:zlib'
 import sharp from 'sharp'
 import type { NamedId } from '../src/bodies.ts'
+import { bodyAxes } from '../src/rotation.ts'
+import { C_KM_S, SolarSystem, dot, length, physical, sub, unit } from '../src/system.ts'
 import { colorOf, type Point } from './color.ts'
 import { COLORS } from './colors.ts'
+import { allCurves } from './curves.ts'
 import { download } from './download.ts'
 import { pixelsOf, readFits } from './fits.ts'
 
@@ -27,6 +30,10 @@ interface Source {
   geodetic?: boolean
   /** The map already holds true reflectance. */
   keepLight?: boolean
+  /** With it: the light that the largest value stands for. */
+  white?: number
+  /** What shines by itself at night. */
+  lights?: () => Promise<Picture>
 }
 
 sharp.cache(false)
@@ -344,10 +351,97 @@ const schenk = (id: string, torn?: number[]): Source => ({ load: image(photojour
 /** Voyager 2 passed Uranus when the south of all its moons was in sunlight. The north has never been seen. */
 const uranian = (n: number): Source => ({ load: image(`https://space.jpl.nasa.gov/tmaps/pix/ura${n}vuu2.tif`, 180) })
 
+/** Brighter than the average of the Sun are only its grains and the surroundings of its spots. */
+const SUN_WHITE = 1.2
+/**
+ * The visible surface of the Sun: 28 pictures of NASA's SDO, one for each day at noon from May 1, 2024, in the light at
+ * 617 nm. It turns once in 27.3 days as seen from Earth, and SDO circles Earth. Each place is taken from the day on which
+ * it stood closest to 25 degrees behind the middle of the disk: there, the group 13664 had grown to its full size.
+ */
+async function sun(): Promise<Picture> {
+  const [DAYS, BEHIND, BLEND] = [28, 25, 1]
+  const [width, height] = [4096, 2048]
+  const RAD = Math.PI / 180
+  const system = new SolarSystem(allCurves())
+  // As the app darkens the edge, see build-constants.ts.
+  const edge = -0.023 + 0.292 / 0.6173
+  const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length
+  const median = (list: number[]) => list.sort((a, b) => a - b)[list.length >> 1]
+  const around = Array.from({ length: 720 }, (_, i) => [Math.cos((i / 360) * Math.PI), Math.sin((i / 360) * Math.PI)])
+  const days = await Promise.all(Array.from({ length: DAYS }, async (_, day) => {
+    const date = new Date(Date.UTC(2024, 4, 1 + day, 12))
+    const [y, m, d] = date.toISOString().slice(0, 10).split('-')
+    const { data, info } = await sharp(await download(`https://sdo.gsfc.nasa.gov/assets/img/browse/${y}/${m}/${d}/${y}${m}${d}_120000_4096_HMIIC.jpg`)).extractChannel(1).raw().toBuffer({ resolveWithObject: true })
+    const middle = (info.width - 1) / 2
+    const at = (x: number, y: number) => data[Math.round(y) * info.width + Math.round(x)]
+    const radius = median(around.map(([c, s]) => { for (let r = middle; ; r -= 0.5) if (at(middle + c * r, middle + s * r) > 27) return r }))
+    return { date, at, middle, radius }
+  }))
+
+  // The surface without spots, from its middle to close to its edge. It looks the same on every day.
+  const [FIRST, STEP, STEPS] = [0.99, 0.01, 80]
+  const mus = Array.from({ length: STEPS }, (_, i) => FIRST - i * STEP)
+  const plain = mus.map((mu) => mean(days.map(({ at, middle, radius }) => {
+    const r = radius * Math.sqrt(1 - mu * mu)
+    return median(around.map(([c, s]) => at(middle + c * r, middle + s * r)))
+  })))
+  // The colors are painted on. Their green follows the light evenly: how, says the darkening toward the edge.
+  const known = mus.map((mu) => mu ** edge)
+  const [mg, ml] = [mean(plain), mean(known)]
+  const slope = mean(plain.map((g, i) => (g - mg) * (known[i] - ml))) / mean(plain.map((g) => (g - mg) ** 2))
+  const start = ml - slope * mg
+  console.log(`Sun: light ${start.toFixed(3)} + ${slope.toFixed(5)} × value, at most ${Math.max(...plain.map((g, i) => Math.abs(start + slope * g - known[i]))).toFixed(3)} off`)
+
+  const sum = new Float32Array(width * height)
+  const share = new Float32Array(width * height)
+  for (const { date, at, middle, radius } of days) {
+    // Where Earth stands above the Sun, by the light that arrives.
+    const t = date.getTime() / 864e5 - 10957.5
+    const way = sub(system.position('earth', t), system.position('sun', t))
+    const far = length(way) / physical('sun')!.radii![0]
+    const [ax, ay, az] = bodyAxes('sun', t - length(way) / C_KM_S / 86400)
+    const e = unit(way)
+    const lon0 = Math.atan2(dot(e, ay), dot(e, ax))
+    const lat0 = Math.asin(dot(e, az))
+    const scale = radius * Math.sqrt(far * far - 1)
+    for (let x = 0; x < width; x++) {
+      const lon = ((x + 0.5) / width) * 360 - 180
+      const off = ((lon - lon0 / RAD - BEHIND + 540) % 360 + 360) % 360 - 180
+      // One day is 13.2 degrees. Neighbors fade into each other.
+      const weight = Math.min(1, Math.max(0, (360 / 27.27 / 2 + BLEND - Math.abs(off)) / (2 * BLEND)))
+      if (!weight) continue
+      for (let y = 0; y < height; y++) {
+        let [light, seen] = [0, 0]
+        // The picture is three times as fine as the map.
+        for (let i = 0; i < 9; i++) {
+          const a = (lon + (((i % 3) - 1) * 120) / width) * RAD - lon0
+          const b = (90 - ((y + 0.5 + (Math.floor(i / 3) - 1) / 3) / height) * 180) * RAD
+          const mu = Math.sin(lat0) * Math.sin(b) + Math.cos(lat0) * Math.cos(b) * Math.cos(a)
+          const step = Math.max(0, (FIRST - mu) / STEP)
+          if (step >= STEPS - 1) continue
+          const quiet = plain[Math.floor(step)] + (step % 1) * (plain[Math.floor(step) + 1] - plain[Math.floor(step)])
+          const right = Math.cos(b) * Math.sin(a)
+          const up = Math.cos(lat0) * Math.sin(b) - Math.sin(lat0) * Math.cos(b) * Math.cos(a)
+          light += (start + slope * at(middle + (scale * right) / (far - mu), middle - (scale * up) / (far - mu))) / (start + slope * quiet)
+          seen++
+        }
+        if (seen < 9) continue
+        sum[y * width + x] += (weight * light) / 9
+        share[y * width + x] += weight
+      }
+    }
+  }
+  return { width, height, channels: 1, west: -180, values: (i) => sum[i] / share[i] / SUN_WHITE, empty: (i) => share[i] === 0, marked: true }
+}
+
 export const PICTURES: Partial<Record<NamedId, Source>> = {
+  sun: { load: sun, keepLight: true, white: SUN_WHITE },
   mercury: { load: trek('Mercury/EQ/Mercury_MESSENGER_MDIS_Basemap_LOI_Mosaic_Global_166m', 4, 'jpg') },
   // Without the painted-in sea floor.
-  earth: { load: image(`${NASA}/esd/eo/images/bmng/bmng-base/december/world.200412.3x5400x2700.jpg`, -180, { gamma: true, black: true }), geodetic: true, keepLight: true },
+  earth: {
+    load: image(`${NASA}/esd/eo/images/bmng/bmng-base/december/world.200412.3x5400x2700.jpg`, -180, { gamma: true, black: true }), geodetic: true, keepLight: true,
+    lights: image(`${NASA}/esd/eo/images/imagerecords/144000/144897/BlackMarble_2016_3km_gray_geo.tif`, -180, { gamma: true, black: true }),
+  },
   moon: { load: image(`${NASA}/cds/svs/a000000/a004700/a004720/lroc_color_16bit_srgb_4k.tif`, -180, { gamma: true, black: true }) },
   mars: { load: mars },
   phobos: { load: image(`${USGS}/Phobos_ME_SRC_Mosaic_Global_16ppd.tif`, -180, { shadow: 25 }) },

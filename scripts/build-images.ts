@@ -92,7 +92,7 @@ const file = 'src/data/maps.json'
 const made: Partial<Record<BodyId, MapInfo>> = {}
 await mkdir('src/textures', { recursive: true })
 
-for (const [name, { load, geodetic = false, keepLight = false }] of Object.entries(PICTURES)) {
+for (const [name, { load, geodetic = false, keepLight = false, white = 1, lights }] of Object.entries(PICTURES)) {
   const id = name as BodyId
   if (only.length && !only.includes(id)) continue
   const source = await load()
@@ -133,12 +133,14 @@ for (const [name, { load, geodetic = false, keepLight = false }] of Object.entri
   })
   const pixels = Buffer.alloc(width * height * 3)
   for (let i = 0; i < seen.length; i++) for (let c = 0; c < 3; c++) pixels[i * 3 + c] = encode((seen[i] ? light[i * 3 + c] : mean[c]) / peak[c])
-  const sizes = await Promise.all(widths.map(async (w) => {
-    const { size } = await sharp(pixels, { raw: { width, height, channels: 3 } }).resize(w, w / 2).webp({ quality: 88 }).toFile(`src/textures/${id}-${w}.webp`)
+  const write = (called: string, pixels: Buffer) => Promise.all(widths.map(async (w) => {
+    const { size } = await sharp(pixels, { raw: { width, height, channels: 3 } }).resize(w, w / 2).webp({ quality: 88 }).toFile(`src/textures/${called}-${w}.webp`)
     return `${w}: ${(size / 1024).toFixed(0)} KB`
   }))
+  const sizes = await write(id, pixels)
+  if (lights) sizes.push('lights', ...await write(`${id}lights`, Buffer.from(shrink(await lights(), width).light.map(encode))))
   const round = (x: number) => Number(x.toPrecision(4))
-  made[id] = { widths, light: real.map((r, c) => round(r * peak[c] * dimmed)), geodetic, unseen: Number((1 - area / all).toFixed(4)), dimmed: round(dimmed) }
+  made[id] = { widths, light: real.map((r, c) => round(r * peak[c] * dimmed * white)), geodetic, ...(lights && { lights: true }), unseen: Number((1 - area / all).toFixed(4)), dimmed: round(dimmed) }
   console.log(id.padEnd(10), `${source.width} × ${source.height}`.padEnd(15), JSON.stringify(made[id]), sizes.join(', '))
 }
 // Read only now: several of these may run side by side, each for other bodies.

@@ -15,7 +15,7 @@ import { Belts } from './belts.ts'
 import { borderOf, type BorderId } from './borders.ts'
 import { basisOf, Camera, FOV, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toView, type Mode } from './camera.ts'
 import { loadCurves, type Curve, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
-import { SOURCES, absence, facts, formatAu, formatDuration, formatFar, lightTime, monthOf, noteOf, orbitAbsence, orbitFacts, orbitNotes, roughly, shortDay, yearLeft, type Fact } from './facts.ts'
+import { SOURCES, absence, facts, formatAu, formatDuration, formatFar, lightTime, monthOf, nightNotes, noteOf, orbitAbsence, orbitFacts, orbitNotes, roughly, shortDay, yearLeft, type Fact } from './facts.ts'
 import { FIGURES, figureOf, meaning, shapeOf, sideOf, type Figure, type FigureId } from './figures.ts'
 import { FAINT_RINGS } from './faint-rings.ts'
 import { closeStarOf } from './center.ts'
@@ -78,7 +78,7 @@ const load = async (url: string, packed = false) => {
 
 async function start() {
   // What index.html says itself.
-  for (const el of document.querySelectorAll('body > [aria-label], #bar [aria-label]')) el.ariaLabel = tr(el.ariaLabel!)
+  for (const el of document.querySelectorAll('main > [aria-label], #bar [aria-label]')) el.ariaLabel = tr(el.ariaLabel!)
   for (const el of document.querySelectorAll('button small, #modes span, #skip, #sideways')) el.textContent = tr(el.textContent)
   const scene = new SolarScene(canvas, (id) => say(tr`The picture of ${called(id)} could not be loaded.`))
   const [ephemeris, stars, away, rings] = await Promise.all([load(firstFile, true), load(starsFile), load(distancesFile), load(ringsFile)])
@@ -750,8 +750,6 @@ async function start() {
   /** The bodies that matter in the current frame. Most moons are less than a few pixels away from their planet. */
   let cast: Body[] = MARKED
 
-  /** The planet of a moon, or the body itself. */
-  const outermost = (id: BodyId): BodyId => { const { parent } = info(id); return parent && parent !== 'sun' ? parent : id }
   const toSurface = (id: BodyId, eye: Vec3) => ({ id, km: Math.max(1e-3, length(sub(eye, system.position(id, t))) - radiusOf(id)) })
 
   /** The nearest surface, which sets the pace of flying. */
@@ -1243,15 +1241,42 @@ async function start() {
 
   /** On a phone, what opens covers everything. What the bar opens leaves the bar free. */
   const covered = () => layout === 'tall' && (sheet !== null || menu.open || search.open)
-  const behind = ['#labels', '#title', '#scale', '#center', '#messages', '#time'].map((s) => $(s))
+  const behind = ['#labels', '#title', '#scale', '#center', '#time'].map((s) => $(s))
   /** What cannot be seen is not there for the keyboard either. */
   function cover(on = covered()) {
-    for (const el of behind) el.inert = on
-    $('#bar').inert = on && (sheet === 'details' || sheet === 'sources')
+    for (const el of behind) el.inert = on || clean
+    // Says how to get everything back.
+    $('#messages').inert = on
+    $('#bar').inert = clean || (on && (sheet === 'details' || sheet === 'sources'))
+    panelBox.inert = clean
   }
+
+  /** Nothing but space: no names, no words, no controls. A tap, Escape, and all that opens something bring them back. */
+  let clean = false
+  /** Where the keyboard was before. */
+  let wasAt: HTMLElement | null = null
+  function setClean(on: boolean) {
+    if (on === clean) return
+    clean = on
+    const focused = document.activeElement
+    if (on) wasAt = focused instanceof HTMLElement && focused.matches(':focus-visible') ? focused : null
+    document.body.classList.toggle('clean', on)
+    hint()
+    if (on) say(coarse.matches ? tr('Tap to bring everything back.') : tr('Click or press Escape to bring everything back.'))
+    else status.classList.remove('on')
+    sound.play(on ? 'close' : 'open')
+    cover()
+    watchBack()
+    measure()
+    // On a phone, the button is in a list that has closed.
+    if (!on && wasAt) (wasAt.checkVisibility() ? wasAt : viewButton).focus()
+  }
+
   /** On a phone, one thing at a time lies above the bar. Elsewhere, only the list of views would cover what opens. */
   function makeRoom(from: 'menu' | 'search' | 'sheet' | 'views') {
     if (from !== 'views') modes.hidePopover()
+    wasAt = null
+    setClean(false)
     if (layout !== 'tall') return
     if (from !== 'menu' && menu.open) menu.close(() => {})
     if (from !== 'search') search.close()
@@ -1260,7 +1285,8 @@ async function start() {
 
   /** One step back. False if there is nothing to leave. */
   function goBack() {
-    if (menu.open) menu.close()
+    if (clean) setClean(false)
+    else if (menu.open) menu.close()
     else if (search.open) search.close()
     else if (sheet) showSheet(null)
     else if (panel) closePanel()
@@ -1278,7 +1304,7 @@ async function start() {
   /** Where the system has a gesture or a button to go back, as on Android, that closes what lies open before it leaves the place. */
   let back: CloseWatcher | null = null
   function watchBack() {
-    const wanted = (sheet !== null || covered()) && coarse.matches && 'CloseWatcher' in window
+    const wanted = (sheet !== null || covered() || clean) && coarse.matches && 'CloseWatcher' in window
     if (wanted === (back !== null)) return
     if (!wanted) {
       back!.destroy()
@@ -1287,7 +1313,7 @@ async function start() {
     back = new CloseWatcher()
     back.onclose = () => {
       back = null
-      if (sheet || covered()) goBack()
+      if (sheet || covered() || clean) goBack()
     }
   }
 
@@ -1496,8 +1522,10 @@ async function start() {
         content: [heading(tr('Solar System'), 'huge'), far, act(mainButton('tour', tr('Take a tour'), () => menu.show('Tours')))],
         update() {
           if (camera.perspective) {
-            // A planet says more about where this is than its closest little moon.
-            const { id, km } = toSurface(outermost(nearestSurface(eyeInSpace()).id), eyeInSpace())
+            // Everybody knows where a planet is, and from outside of all of them, where the Sun is. The closest thing can be a probe that nobody was looking for.
+            const eye = eyeInSpace()
+            const { id, km } = (length(eye) < orbitKm('neptune') ? BODIES.filter((b) => b.id === 'sun' || b.kind === 'Planet') : [info('sun')])
+              .map((b) => toSurface(b.id, eye)).reduce((a, b) => (b.km < a.km ? b : a))
             return tell(far, tr`${formatKm(km)} to ${called(id)}`, lightTime(km))
           }
           tell(far, `${pixel()}.${(2 * radiusOf('sun') * innerHeight) / camera.height < 1 ? tr(' Even the Sun is smaller.') : ''}`)
@@ -1600,7 +1628,7 @@ async function start() {
         const back = iconButton('back', tr('Back'), () => visit(step - 1))
         back.disabled = step === 0
         return {
-          content: [heading(stop.title, 'huge'), far, act(next, back, end(tr('End the tour')), node('p', '', tr`${step + 1} of ${of.stops.length}`))],
+          content: [heading(stop.title, 'huge'), far, act(end(tr('End the tour')), back, next, node('p', '', tr`${step + 1} of ${of.stops.length}`))],
           update: () => set(words, stop.text(system, t)),
         }
       }
@@ -1610,12 +1638,14 @@ async function start() {
         elapsed.style.setProperty('--chars', String(formatDuration(r.seconds).length))
         const looks = ([[tr('Look back'), true], [tr('Look ahead'), false]] as const).map(([label, back]) => ({ back, el: button(label, () => { r.back = back; lookAlong(); refreshTitle() }, 'text') }))
         return {
-          content: [heading(tr`Sunlight to ${called(r.to)}`, 'to'), elapsed, far, act(...looks.map((l) => l.el), ...actions(), end(tr('End the ride')))],
+          content: [heading(tr`Sunlight to ${called(r.to)}`, 'to'), elapsed, far, act(end(tr('End the ride')), ...looks.map((l) => l.el), ...actions())],
           update() {
             for (const { back, el } of looks) el.ariaPressed = String(r.back === back)
             const s = (t - r.t0) * DAY
             set(elapsed, s < 1 ? '0 s' : formatDuration(Math.floor(s)))
-            tell(far, tr`Arrives in ${formatDuration(Math.max(0, Math.ceil(r.seconds - s)))}`)
+            // At first, its surface is all there is to see.
+            const white = r.back && Math.asin(Math.min(1, radiusOf('sun') / (r.startKm + s * C_KM_S))) > Math.atan(camera.tan * Math.min(1, innerWidth / innerHeight))
+            tell(far, `${white ? `${tr('All this white is the Sun, which you have just left.')} ` : ''}${tr`Arrives in ${formatDuration(Math.max(0, Math.ceil(r.seconds - s)))}`}`)
           },
         }
       }
@@ -1624,7 +1654,7 @@ async function start() {
         const elapsed = node('p', 'huge')
         elapsed.style.setProperty('--chars', '10')
         return {
-          content: [heading(tr`Flash from ${called(f.from)}`, 'to'), elapsed, far, act(...actions(), end(tr('End the flash')))],
+          content: [heading(tr`Flash from ${called(f.from)}`, 'to'), elapsed, far, act(end(tr('End the flash')), ...actions())],
           update() {
             const s = (t - f.t0) * DAY
             const next = f.arrivals[met]
@@ -1812,7 +1842,7 @@ async function start() {
       travel?.update()
     }
     const night = settings.night && b.look !== 'star' && b.look !== 'hole' && !isPoint(id)
-    const note = node('p', 'note', ...noteOf(id, system).flatMap((n) => [n.text, refs.cite(n.source), ' ']), night ? (b.rings ? tr('The night side, all shadows, and the unlit side of the rings are brightened to show the whole planet.') : tr('The night side is brightened to show the whole globe.')) : '')
+    const note = node('p', 'note', ...[...noteOf(id, system), ...(night ? nightNotes(id) : [])].flatMap((n) => [n.text, refs.cite(n.source), ' ']))
     const part = (main: boolean) => rows.filter((r) => (r.main ?? false) === main).map((r) => r.el)
     const toggle = button(settings.details ? tr('Fewer values') : tr('More values'), () => menu.set('details', !settings.details), 'quiet')
     return [
@@ -2086,6 +2116,8 @@ async function start() {
     playingTimer = window.setTimeout(() => (playing.hidden = true), 8000)
   }
   playing.addEventListener('click', () => menu.show('Music'))
+  // On a phone it lies on the ruler, which somebody needs now.
+  $('#scale').addEventListener('pointerdown', () => { if (layout === 'tall') playing.hidden = true })
   function toggleMusic() {
     // It is on from the start, but silent until the first press. If this is the first one, somebody wants to hear it.
     if (settings.music && !music.playing) return music.start()
@@ -2190,6 +2222,10 @@ async function start() {
     passOn($('#center'), titleBox)
   })
   $('#share').addEventListener('click', share)
+  $('#hide').addEventListener('click', () => {
+    modes.hidePopover()
+    setClean(true)
+  })
 
   /** What the buttons show about the view and the time. */
   function showStates() {
@@ -2257,8 +2293,17 @@ async function start() {
   /** Shift changes what the plus and minus keys report, and may be let go before them. */
   const keyOf = (e: KeyboardEvent) => ({ '=': '+', '*': '+', _: '-' })[e.key] ?? e.key.toLowerCase()
   addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return
     const key = keyOf(e)
+    // As in many other apps. It works from everywhere, and also without the shortcuts below.
+    if (key === 'k' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+      e.preventDefault()
+      if (tour !== null) endTour()
+      if (search.open) search.close()
+      else if (menu.open) menu.close(() => search.show())
+      else search.show()
+      return
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return
     // On top of everything, the browser closes it.
     if (menu.open && layout === 'tall' && key === 'escape') return menu.close()
     if (menu.open || e.target instanceof HTMLInputElement) return
@@ -2266,6 +2311,13 @@ async function start() {
       if (key === 'tab' || key === 'shift') return
       e.preventDefault()
       return endTour()
+    }
+    // Somebody looks for the controls.
+    if (clean && key === 'tab') {
+      e.preventDefault()
+      setClean(false)
+      if (!wasAt) $('#menu-button').focus()
+      return
     }
     // Signs, letters and digits can be switched off: they get in the way of controlling a computer by voice.
     if (!settings.keys && key.length === 1 && key !== ' ') return
@@ -2281,7 +2333,7 @@ async function start() {
     const actions: Record<string, () => void> = {
       '1': () => setMode('top'), '2': () => setMode('iso'), '3': () => setMode('free'), '4': () => setMode('row'),
       q: () => camera.mode === 'iso' && camera.turn(-1), e: () => camera.mode === 'iso' && camera.turn(1),
-      ',': () => shift(-1), '.': () => shift(1), n: goNow, h: overview, g: toGalaxy, l: toggleLight, m: toggleMusic, c: share, r: () => strayed() && recenter(), f: () => startFlash(inFocus() ?? 'sun'),
+      ',': () => shift(-1), '.': () => shift(1), n: goNow, h: overview, g: toGalaxy, l: toggleLight, m: toggleMusic, c: share, r: () => strayed() && recenter(), u: () => setClean(!clean), f: () => startFlash(inFocus() ?? 'sun'),
       escape: () => {
         // The browser closes the list of views.
         if (modes.matches(':popover-open') || goBack()) return
@@ -2319,11 +2371,11 @@ async function start() {
   const center = { x: innerWidth / 2, y: innerHeight / 2 }
   /** The part of the screen that no words and no controls cover for long. */
   function freeArea() {
-    const part = (left: number, top: number, right: number, bottom: number) => ({ left, top, width: right - left, height: Math.max(80, bottom - top) })
-    if (tour !== null) return part(0, 0, innerWidth, innerHeight)
-    const box = (el: HTMLElement) => el.getBoundingClientRect()
     // The stylesheet decides where the title and the sheet go.
     layout = getComputedStyle(document.documentElement).getPropertyValue('--layout')
+    const part = (left: number, top: number, right: number, bottom: number) => ({ left, top, width: right - left, height: Math.max(80, bottom - top) })
+    if (tour !== null || clean) return part(0, 0, innerWidth, innerHeight)
+    const box = (el: HTMLElement) => el.getBoundingClientRect()
     const [title, floor] = [box(titleBox), box($('#scale')).top]
     // In the row every planet has to be seen, so nothing may cover it. A constellation is as wide as the screen, so it stands above the title, too.
     const inRow = camera.mode === 'row'
@@ -2410,8 +2462,8 @@ async function start() {
     }
     // An empty or faded hint takes no room.
     blocked = [...solid, ...titleBox.children, ...gauge.parts].filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map(boxOf)
-    // On a phone, a name beside the title would seem to belong to it.
-    if (layout === 'tall' && titleBox.checkVisibility({ visibilityProperty: true })) blocked.push({ ...boxOf(titleBox), l: 0, r: innerWidth })
+    // A name beside one of its lines would seem to belong to it. On a phone, so would one beside all of it.
+    if (titleBox.checkVisibility({ opacityProperty: true, visibilityProperty: true })) blocked.push({ ...boxOf(titleBox), ...(layout === 'tall' ? { l: 0, r: innerWidth } : {}) })
     const name = titleBox.querySelector('.huge')
     nameBox = name?.checkVisibility() ? boxOf(name) : null
     signs.measure()
@@ -2495,6 +2547,7 @@ async function start() {
       camera.zoom(factor, { x: px, y: py, body: id !== undefined && !row })
     },
     tap(x, y, finger) {
+      if (clean) return void setClean(false)
       // A finger may miss a name by more than a dot, of which there can be hundreds.
       const id = finger && row?.down ? planetAt(x, y) : nearest(x, y, 14) ?? (finger ? nearest(x, y, 24, (id) => labels.reads(id)) : undefined) ?? dotAt(x, y, 14)
       const chosen = panel
@@ -2609,8 +2662,11 @@ async function start() {
       return (radiusOf(id) * pxPerKm > 0.25 * k * length(sub(p, eye)) || orbitPx(id) > APART) && inView(toView(p, focus, basis), radiusOf(id) + 2 * system.reachKm(id, t))
     }
     cast = BODIES.filter((b) => (!plain || b.rank >= 4) && (chosen(b.id) || b.id === 'sun' || (b.deep ? far && isNear(b.id) : !far && !b.dot)) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || orbitPx(b.id) > APART))
+    /** A stop of a tour shows only what its text is about. */
+    const stop = panel?.kind === 'guide' ? guide!.of.stops[guide!.step] : null
     /** Asteroids and most probes wait until the camera is among them: seen from far out, their names would hide the planets. */
-    const early = ({ id, kind }: Body) => (kind === 'Asteroid' || isProbe(id)) && !system.around(id, t) && orbitPx(id) < 250
+    const early = ({ id, kind, leaving }: Body) => (kind === 'Asteroid' || isProbe(id)) &&
+      (stop && !leaving ? !chosen(id) && id !== guide!.of.probe : !system.around(id, t) && orbitPx(id) < 250)
     const casted = new Set(cast.map((b) => b.id))
     for (const [id, globe] of scene.globes) if (!casted.has(id)) globe.show(0)
     const seen = cast.map((b) => {
@@ -2656,7 +2712,7 @@ async function start() {
     // Neighbors are few and faint, so they are marked like planets. Farther out, the stars show themselves.
     const bare = atHome || amongStars() >= 100 ? { bare: true as const } : {}
     const wanted = (s: (typeof STARS)[number]) => !casted.has(s.id) && (!chart || chart.stars.includes(s.at))
-    const spoken = panel?.kind === 'guide' ? guide!.of.stops[guide!.step].stars : undefined
+    const spoken = stop?.stars
     // In the whole galaxy, all of them stand in one spot.
     if (settings.names && tour === null && amongStars() < GALAXY_LY) places.push(...sky.brightest(t, f, atHome && !chart ? 5 : 30, wanted).filter(({ id }) => !hidden(id)).map(({ id, x, y }, i) => (
       { id, x: center.x + (x * innerHeight) / 2, y: center.y - (y * innerHeight) / 2, radius: 0, visible: true, rank: (spoken?.includes(id) ? 2 : 1) - i / 100, ...bare })))
@@ -2709,7 +2765,8 @@ async function start() {
 
     /** Outlines of what nobody can see, each with its name on it. */
     function drawBorders() {
-      return outlines.draw(t, settings.borders && !plain, {
+      const wanted = !stop || [stop.about, stop.passes].some((id) => id && borderOf(id))
+      return outlines.draw(t, settings.borders && !plain && wanted, {
         eye, center, area, pxPerKm, inView, frame: f, fade: menu.open ? 1 : fade,
         strong: (id) => id === border() || id === labels.hovered,
         hasRoom: (id) => labels.hasRoom(id),

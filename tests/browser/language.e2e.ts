@@ -114,7 +114,9 @@ test.describe('in a browser set to Vietnamese', () => {
 
   test('everything fits on a small phone', async ({ page }) => {
     await start(page)
-    const wide = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#title, #title *, #panel, #panel *, #menu .body, #menu .body *, #labels > *, #messages *')]
+    // The room that a finger gets around the number of a source reaches past the edge, unseen.
+    await page.addStyleTag({ content: 'sup { margin-right: 0 !important } sup a:last-child { padding-right: 0 !important }' })
+    const wide = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#title, #title *, #panel, #panel *, #menu .body, #menu .body *, #labels > *, #messages *, #playing')]
       .filter((el) => !el.matches('.unseen') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0)
       .filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline' || el.getBoundingClientRect().right > innerWidth + 1)
       .map((el) => `${el.tagName} ${el.className} ${el.textContent!.slice(0, 40)}`))
@@ -174,7 +176,7 @@ test('another language of the browser gets English', async ({ browser, baseURL }
 test('every short word below an icon has room in Vietnamese', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ language: 'vi', intro: false })))
   await start(page)
-  for (const [width, height] of [[1280, 800], [360, 661]]) {
+  for (const [width, height] of [[1280, 800], [360, 661], [600, 400]]) {
     await page.setViewportSize({ width, height })
     await frames(page)
     const tight = await page.locator('#bar [data-icon]').filter({ visible: true }).evaluateAll((all) => all.filter((el) => {

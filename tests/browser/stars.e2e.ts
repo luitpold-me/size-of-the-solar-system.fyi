@@ -385,7 +385,7 @@ test('the Milky Way from outside has its glow, its dots, and a card, and the way
   await openMenu(page, 'Options')
   await page.getByRole('switch', { name: 'Invisible borders' }).click()
   await page.keyboard.press('Escape')
-  await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > *:not(canvas)')) el.style.opacity = '0' })
+  await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > :not(main), main > :not(canvas)')) el.style.opacity = '0' })
   // Straight down on the disc, from 200,000 light-years above its center.
   const up = 200_000
   const px = await page.evaluate(async (up) => {
@@ -422,7 +422,7 @@ test('the Milky Way from outside has its glow, its dots, and a card, and the way
   // The near end of the bar is on the side that the Sun is heading for.
   const [near, other] = [await light(3, [22, 25, 28, 31, 34]), await light(3, [-22, -25, -28, -31, -34])]
   expect(near).toBeGreaterThan(1.5 * other)
-  await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > *')) el.style.opacity = '' })
+  await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > *, main > *')) el.style.opacity = '' })
   await page.getByRole('button', { name: 'System' }).click()
   await expect(title(page)).toHaveText('Solar System')
   await expect(label(page, 'Neptune')).toBeVisible()
@@ -506,7 +506,7 @@ test('from the whole galaxy, the way leads to the black hole in its center, and 
   // In a black sky, one step further in: the dark globe with the ring around it, both at their true size.
   await page.getByRole('button', { name: 'Up close' }).click()
   await frames(page, 20)
-  await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > *:not(canvas)')) el.style.opacity = '0' })
+  await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > :not(main), main > :not(canvas)')) el.style.opacity = '0' })
   const middle = await place(page, 'sgra')
   const away = length(await eyeFrom(page, 'sgra'))
   const tan = await page.evaluate(() => window.app.camera.tan)
@@ -522,7 +522,7 @@ test('from the whole galaxy, the way leads to the black hole in its center, and 
   const ring = await linear(32.07e6)
   for (const km of [19.2e6, 44.9e6]) expect((await linear(km)) / ring).toBeCloseTo(0.5, 1)
   expect(await light(72e6)).toBeLessThan(3)
-  await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > *')) el.style.opacity = '' })
+  await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > *, main > *')) el.style.opacity = '' })
   // On to one of its stars, which goes around in 16 years.
   await search(page, 'S0-2')
   await expect(title(page)).toHaveText('S2')

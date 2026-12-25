@@ -9,9 +9,9 @@ import { physical } from '../src/system.ts'
 const ids = Object.keys(MAPS) as BodyId[]
 
 /** Light of the smallest map of a body, as drawn, and its average over the globe. */
-async function light(id: BodyId) {
+async function light(id: BodyId, name: string = id) {
   const { widths: [size], light: full } = MAPS[id]!
-  const { data, info: { width, height } } = await sharp(`src/textures/${id}-${size}.webp`).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+  const { data, info: { width, height } } = await sharp(`src/textures/${name}-${size}.webp`).removeAlpha().raw().toBuffer({ resolveWithObject: true })
   const decode = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
   const at = (i: number, c: number) => decode(data[i * 3 + c] / 255) * full[c]
   const mean = [0, 0, 0]
@@ -49,6 +49,8 @@ describe('maps of surfaces', () => {
     expect(card.includes('It is drawn at')).toBe(dimmed < 0.99)
     // Earth's picture shows it without clouds, its measured brightness includes them.
     if (id === 'earth') return
+    // Its color is that of a surface without spots.
+    if (id === 'sun') return expect(mean[1]).toBeCloseTo(1, 2)
     const { albedo, color = [albedo!, albedo!, albedo!] } = physical(id)!
     mean.forEach((m, c) => expect(m / (1.5 * color[c] * dimmed), `channel ${c}`).toBeCloseTo(1, 1))
   })
@@ -62,7 +64,9 @@ describe('maps of surfaces', () => {
 
   // Places that stand out, at their coordinates in the IAU Gazetteer (https://planetarynames.wr.usgs.gov), degrees east
   // and north. The number is the radius around them, in degrees.
+  // The group of sunspots is where NOAA saw it: 19° south, and 34° west of the middle of the disk when May 10, 2024 began.
   const PLACES: [BodyId, string, number, number, number, 'dark' | 'light'][] = [
+    ['sun', 'group 13664', 348, -19, 2.5, 'dark'],
     ['earth', 'Greenland', -40, 74, 3, 'light'], ['earth', 'Arabia', 47, 21, 4, 'light'],
     ['moon', 'Mare Crisium', 59.1, 17, 4, 'dark'], ['moon', 'Mare Moscoviense', 147.9, 27.3, 3, 'dark'], ['moon', 'Tycho', -11.4, -43.3, 2, 'light'],
     ['mercury', 'Debussy', 12.5, -34, 1.5, 'light'], ['mercury', 'Rachmaninoff', 57.4, 27.7, 3, 'dark'], ['mercury', 'Hokusai', 16.6, 57.8, 1.5, 'light'],
@@ -91,6 +95,13 @@ describe('maps of surfaces', () => {
     const share = (await light(id)).near(east, north, radius)
     if (look === 'dark') expect(share).toBeLessThan(0.81)
     else expect(share).toBeGreaterThan(1.2)
+  })
+
+  // The lamps are from the same maker as the ground, and lie as it does.
+  test('Earth’s lights are where people live', async () => {
+    const { near } = await light('earth', 'earthlights')
+    for (const [place, east, north] of [['Cairo', 31.2, 30.1], ['Chicago', -87.8, 41.9], ['São Paulo', -46.6, -23.6], ['Tokyo', 139.7, 35.7]] as const) expect(near(east, north, 0.7), place).toBeGreaterThan(50)
+    for (const [place, east, north] of [['the Sahara', 15, 23], ['the Pacific', -140, 0], ['Antarctica', 0, -80]] as const) expect(near(east, north, 4), place).toBeLessThan(0.3)
   })
 
   // Phobos and Enceladus have craters and cracks, but no spots that stand out. Named ones were compared by eye. Jupiter's

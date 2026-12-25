@@ -1,4 +1,6 @@
+# Part of the data belongs to others and is for non-commercial use only, see credits.txt.
 User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
 
 Sitemap: https://size-of-the-solar-system.fyi/sitemap.xml

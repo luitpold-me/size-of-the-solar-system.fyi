@@ -84,6 +84,24 @@ describe('pages', () => {
       expect(paths.has(path), path).toBe(true)
       if (hash) expect(readView(hash)).not.toBeNull()
     }
-    expect(sitemap(['', 'saturn/'])).toContain('<loc>https://size-of-the-solar-system.fyi/saturn/</loc>')
+  })
+
+  test('the sitemap names a date only where the page has values of now', () => {
+    const entries = new Map([...sitemap(all).matchAll(/<url><loc>https:\/\/size-of-the-solar-system\.fyi\/([^<]*)<\/loc>(?:<lastmod>(.*?)<\/lastmod>)?<\/url>/g)].map(([, path, date]) => [path, date]))
+    expect(entries.size).toBe(all.length)
+    const [day, minute] = entries.get('europa/')!.split('T')
+    const heading = `${new Date(day).toLocaleDateString('en-US', { timeZone: 'UTC', dateStyle: 'long' })}, at ${minute.replace('Z', '')} UTC`
+    expect(all.find((p) => p.path === 'europa/')!.article).toContain(`<h2>On ${heading}</h2>`)
+    // Its values are those of its last day, forever.
+    expect(entries.get('cassini/')).toBeUndefined()
+    expect(entries.get('orion/')).toBeUndefined()
+  })
+
+  test('the start page says what the site is called and who made it', () => {
+    const { '@graph': graph } = pageAt('/').data as { '@graph': Record<string, unknown>[] }
+    const ids = new Set(graph.map((node) => node['@id']))
+    for (const [, id] of JSON.stringify(graph).matchAll(/"(?:publisher|author|isPartOf)":\{"@id":"([^"]+)"\}/g)) expect(ids, id).toContain(id)
+    expect(graph.find((node) => node['@type'] === 'WebSite')).toMatchObject({ name: 'Size of the Solar System', url: 'https://size-of-the-solar-system.fyi/' })
+    expect(graph.map((node) => node['@type'])).toEqual(['WebSite', 'WebApplication', 'Person'])
   })
 })

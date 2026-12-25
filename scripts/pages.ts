@@ -19,6 +19,13 @@ import { RANGE, fromUnix, toUnix } from '../src/time.ts'
 import { allCurves } from './curves.ts'
 
 export const ORIGIN = 'https://size-of-the-solar-system.fyi/'
+/** The same as in the imprint. */
+const PERSON = {
+  '@type': 'Person', '@id': `${ORIGIN}#person`, name: 'Luitpold-Alexander Zollorsch', url: 'https://luitpold.me/', email: 'hi@lui.vn',
+  sameAs: ['https://lui.vn/', 'https://github.com/luitpold-me'],
+}
+/** Search engines show this name above their results. Every page belongs to it. */
+const WEBSITE = { '@type': 'WebSite', '@id': `${ORIGIN}#website`, name: SITE, url: ORIGIN }
 const TEXT = 'The solar system at true scale, in your browser. Nothing is enlarged, nothing is made up, and every value has a source.'
 
 const read = (path: string) => new Uint8Array(readFileSync(path)).buffer
@@ -61,6 +68,8 @@ interface Page {
   article: string
   image?: string
   data: object
+  /** The moment its values are for, if they are those of now. */
+  asOf?: number
 }
 
 const asBody = (id: Thing['id']) => BODIES.find((b) => b.id === id)?.id ?? null
@@ -145,9 +154,10 @@ function pageOf(thing: Thing, today: number): Page {
   const property = (f: Fact, on?: string) => ({ '@type': 'PropertyValue', name: f.label, value: f.value, ...(on ? { description: `On ${on}` } : {}) })
   return {
     path, title: `${about.name}${twins ? ` (${lower(thing.kind)})` : ''} | ${SITE}`, text: text + end, article: parts.join(''), ...(existsSync(`public/${image}`) ? { image } : {}),
+    ...(dated.length && momentOf(id, today) === today ? { asOf: t } : {}),
     data: {
       '@context': 'https://schema.org', '@type': 'WebPage', name: about.name, url: ORIGIN + path, description: text + end, inLanguage: 'en-US',
-      isPartOf: { '@type': 'WebSite', name: SITE, url: ORIGIN },
+      isPartOf: WEBSITE,
       about: { '@type': 'Thing', name: about.name, description: about.kind, ...(about.wikipedia ? { sameAs: about.wikipedia } : {}) },
       mainEntity: {
         '@type': 'Dataset', name: `Values of ${about.name}`, description: text + end, isAccessibleForFree: true,
@@ -177,7 +187,7 @@ function routePage({ address, name, guide }: Route, today: number): Page {
     path, title: `${name} | ${SITE}`, text,
     article: [`<h1>${esc(name)}</h1><p>${esc(text)}</p>`, ...parts, `<p>See it in <a href="./">the solar system at true scale</a>, or pick from <a href="objects/">everything there is to see</a>.</p>`,
       `<h2>Sources</h2><ol>${sources.list.map((s) => `<li><a href="${esc(s.url)}">${esc(s.label)}</a></li>`).join('')}</ol>`].join(''),
-    data: { '@context': 'https://schema.org', '@type': 'WebPage', name, url: ORIGIN + path, description: text, inLanguage: 'en-US', isPartOf: { '@type': 'WebSite', name: SITE, url: ORIGIN }, citation: sources.list.map((s) => s.url) },
+    data: { '@context': 'https://schema.org', '@type': 'WebPage', name, url: ORIGIN + path, description: text, inLanguage: 'en-US', isPartOf: WEBSITE, citation: sources.list.map((s) => s.url) },
   }
 }
 
@@ -204,8 +214,16 @@ function startPage(): Page {
     path: '', title: SITE, text: TEXT,
     article: `<h1>${SITE}</h1><p>${TEXT} It covers 1950 to 2100.</p><p><a href="objects/">All ${THINGS.length.toLocaleString('en-US')} objects</a></p><ul>${ROUTES.map(({ address, name }) => `<li><a href="${address}/">${esc(name)}</a></li>`).join('')}</ul>${few}`,
     data: {
-      '@context': 'https://schema.org', '@type': 'WebApplication', name: SITE, url: ORIGIN, description: TEXT, applicationCategory: 'EducationalApplication',
-      operatingSystem: 'Any', browserRequirements: 'WebGL 2', isAccessibleForFree: true, inLanguage: ['en-US', 'vi'], image: `${ORIGIN}preview.jpg`,
+      '@context': 'https://schema.org',
+      '@graph': [
+        { ...WEBSITE, description: TEXT, inLanguage: ['en-US', 'vi'], publisher: { '@id': PERSON['@id'] } },
+        {
+          '@type': 'WebApplication', name: SITE, url: ORIGIN, description: TEXT, applicationCategory: 'EducationalApplication', operatingSystem: 'Any',
+          browserRequirements: 'WebGL 2', isAccessibleForFree: true, inLanguage: ['en-US', 'vi'], image: `${ORIGIN}preview.jpg`,
+          isPartOf: { '@id': WEBSITE['@id'] }, author: { '@id': PERSON['@id'] },
+        },
+        PERSON,
+      ],
     },
   }
 }
@@ -242,8 +260,9 @@ export function fill(index: string, { path, title, text, article, image, data }:
   return html
 }
 
-export const sitemap = (paths: string[]) => `<?xml version="1.0" encoding="UTF-8"?>
+/** Only pages with values of now name a date. The others stay the same from one build to the next. */
+export const sitemap = (pages: Pick<Page, 'path' | 'asOf'>[]) => `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${paths.map((path) => `<url><loc>${ORIGIN}${path}</loc></url>`).join('\n')}
+${pages.map(({ path, asOf }) => `<url><loc>${ORIGIN}${path}</loc>${asOf === undefined ? '' : `<lastmod>${new Date(toUnix(asOf) * 1000).toISOString().slice(0, 16)}Z</lastmod>`}</url>`).join('\n')}
 </urlset>
 `

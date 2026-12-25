@@ -54,7 +54,10 @@ interface Item {
 }
 
 /** Where a label may sit: direction from the body, how far the line goes up or down, and how far to the side. */
-const SPOTS = [20, 40, 64, 88].flatMap((reach) => [[1, -1], [1, 1], [-1, -1], [-1, 1]].map(([x, y]) => ({ x, y, reach, aside: 14 + reach / 2 })))
+const around = (reach: number) => [[1, -1], [1, 1], [-1, -1], [-1, 1]].map(([x, y]) => ({ x, y, reach, aside: 14 + reach / 2 }))
+const SPOTS = [20, 40, 64, 88].flatMap(around)
+/** For planets also right beside them, and farther away. On a small phone, the four closest to the Sun leave no other room for Saturn. */
+const MORE_SPOTS = [...SPOTS, ...[1, -1].flatMap((x) => [16, 32, 64].map((aside) => ({ x, y: 0, reach: 0, aside }))), ...[120, 156].flatMap(around)]
 /** From this radius on the body itself is easy to see, and its marker goes away. */
 export const SEEN = 1.5
 /** Planets always get a name if there is room. All others only as long as every name has this much of the screen, px²: about 11 on a phone. */
@@ -212,7 +215,7 @@ export class Labels {
       // The line begins above or below the body, and not inside of it.
       const start = p.bare ? 0 : p.radius > SEEN ? p.radius + 3 : 4
       const place = (spot: number) => {
-        const s = SPOTS[spot]
+        const s = MORE_SPOTS[spot]
         const x = s.x * s.aside
         const y = s.y * (start + s.reach)
         const from = p.x + x
@@ -220,14 +223,16 @@ export class Labels {
         const fits = box.l > screen.l && box.r < screen.r && box.t > screen.t && box.b < screen.b
         const knee = { x: p.x, y: p.y + y }
         const parts: [Point, Point][] = [[{ x: p.x, y: p.y + s.y * start }, knee], [knee, { x: from, y: knee.y }]]
-        const free = fits && taken.every((o) => apart(box, o)) && bodies.every((o) => apart(box, o)) &&
+        // Straight to the side, the line would begin inside of a globe.
+        const free = fits && (s.y !== 0 || p.radius <= SEEN) && taken.every((o) => apart(box, o)) && bodies.every((o) => apart(box, o)) &&
           !lines.some((o) => parts.some((part) => cross(part, o)) || through(o, box)) && !names.some((o) => parts.some((part) => through(part, o)))
         return { spot, x, y, box, parts, free }
       }
       // A second name would only repeat the large one.
       const named = isActive || (p.id !== titled && this.names && (names.length < most || about(p.id).rank >= MAIN))
       let best: ReturnType<typeof place> | null = named && !p.name ? place(item.spot) : null
-      if (best && !best.free) best = SPOTS.map((_, i) => place(i)).find((s) => s.free) ?? null
+      const spots = about(p.id).rank >= MAIN ? MORE_SPOTS : SPOTS
+      if (best && !best.free) best = spots.map((_, i) => place(i)).find((s) => s.free) ?? null
 
       dot.style.display = p.radius <= SEEN && !p.bare && (this.dots || isActive || p.id === selected) ? '' : 'none'
       const outlined = !p.bare && isActive && p.id !== selected
@@ -274,7 +279,7 @@ export class Labels {
       const [px, kx, ky] = [p.x, p.x + x, p.y + y].map((v) => Math.round(v) + 0.5)
       const from = p.y + Math.sign(y) * (outlined ? (p.radius > SEEN ? p.radius + 6 : 9) : start)
       line.setAttribute('d', `M${px} ${from.toFixed(1)}V${ky}H${kx}`)
-      const left = SPOTS[best.spot].x > 0 ? kx : kx - item.width
+      const left = MORE_SPOTS[best.spot].x > 0 ? kx : kx - item.width
       el.style.transform = `translate(${left.toFixed(1)}px, ${ky}px)`
       item.left = left
       item.middle = ky

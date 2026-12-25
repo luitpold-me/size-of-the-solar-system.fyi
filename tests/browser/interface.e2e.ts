@@ -232,8 +232,8 @@ test('cards are simple at first, and both the card and the menu show more', asyn
 test('without names, objects can still be reached by keyboard', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, names: false })))
   await start(page)
-  // The names come after the buttons.
-  await page.locator('#faster').focus()
+  // The names come after the title and its button.
+  await page.locator('#title button').last().focus()
   await page.keyboard.press('Tab')
   await frames(page)
   const label = page.locator('.label:focus')
@@ -680,9 +680,9 @@ test('the list of views closes when the keyboard goes elsewhere or opens somethi
     await expect(list).toBeVisible()
   }
   await open()
-  // Along its four ways, and then out of it.
-  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab')
-  await expect(page.locator('#row-button')).toBeFocused()
+  // Along its four ways and the button that hides everything, and then out of it.
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Tab')
+  await expect(page.locator('#hide')).toBeFocused()
   await expect(list).toBeVisible()
   await page.keyboard.press('Tab')
   await expect(list).toBeHidden()

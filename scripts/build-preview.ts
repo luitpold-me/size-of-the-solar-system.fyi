@@ -20,7 +20,8 @@ const SATURN = '#at=saturn&view=free&km=362000&from=72748,53220,-19514&turn=125.
 
 // The only maps of the moons of Uranus show the side that the Sun lit when Voyager 2 was there. Today it lights the other one.
 const VOYAGER = '1986-01-24T18:00:00.000Z'
-const WHEN: Partial<Record<Thing['id'], string>> = { miranda: VOYAGER, ariel: VOYAGER, umbriel: VOYAGER, titania: VOYAGER, oberon: VOYAGER }
+// The Sun turns its largest group of spots this way.
+const WHEN: Partial<Record<Thing['id'], string>> = { sun: '2024-05-30T12:00:00.000Z', miranda: VOYAGER, ariel: VOYAGER, umbriel: VOYAGER, titania: VOYAGER, oberon: VOYAGER }
 
 const only = process.argv.slice(2)
 const browser = await chromium.launch({ args: ['--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] })
@@ -37,11 +38,11 @@ async function draw(page: Page, path: string, name: string, words: string, file:
   await page.waitForFunction(() => window.app?.complete)
   // Only the title stays, with its line to what it names. The controls keep their room, so that the view stays as it is.
   await page.addStyleTag({ content: `
-    #bar, #scale, #messages, #title .act { visibility: hidden !important; }
+    #bar, #scale, #messages, #center, #title .act { visibility: hidden !important; }
     #title { bottom: 0 !important; left: 64px !important; }
     #title h1 { font-size: 80px !important; }
     #title .far { font-size: 28px !important; }
-    #title .huge { background: none !important; box-shadow: none !important; }
+    #title .huge, #title .far { background: none !important; box-shadow: none !important; }
     #title .far > * { display: none; }
     #title .far::after { content: ${JSON.stringify(words)}; }
   ` })

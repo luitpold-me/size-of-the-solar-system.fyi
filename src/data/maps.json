@@ -1,6 +1,7 @@
 {
+ "sun": {"widths":[1024,2048,4096],"light":[1.2,1.2,1.2],"geodetic":false,"unseen":0.0257,"dimmed":1},
  "mercury": {"widths":[1024,2048,4096],"light":[0.5997,0.5275,0.4045],"geodetic":false,"unseen":0.0007,"dimmed":1},
- "earth": {"widths":[1024,2048,4096],"light":[1,1,1],"geodetic":true,"unseen":0,"dimmed":1},
+ "earth": {"widths":[1024,2048,4096],"light":[1,1,1],"geodetic":true,"lights":true,"unseen":0,"dimmed":1},
  "mars": {"widths":[1024,2048,4096],"light":[0.731,0.7691,0.8499],"geodetic":false,"unseen":0,"dimmed":1},
  "jupiter": {"widths":[1024,2048,4096],"light":[0.8924,0.9553,0.8828],"geodetic":true,"unseen":0.03501,"dimmed":1},
  "saturn": {"widths":[1024,2048],"light":[1.005,0.9007,0.6276],"geodetic":true,"unseen":0.002352,"dimmed":0.9625},
