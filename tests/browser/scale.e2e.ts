@@ -253,3 +253,20 @@ test('on a phone, the ways to the whole system and to the galaxy are always ther
     }
   }
 })
+
+test('the ruler lets go with the hand, also when that has left it at once', async ({ page }) => {
+  await start(page)
+  const at = (await flag(page).boundingBox())!
+  await page.mouse.move(at.x + 30, at.y + 3)
+  await page.mouse.down()
+  // Up and to the side in one step, off the flag.
+  await page.mouse.move(at.x + 90, at.y - 60)
+  await page.mouse.up()
+  await page.waitForTimeout(500)
+  const before = await height(page)
+  const { x, y, width } = await box(page)
+  await page.mouse.move(x + 100, y + LOW)
+  await page.mouse.move(x + width - 100, y + LOW, { steps: 5 })
+  await page.waitForTimeout(300)
+  expect(Math.abs(Math.log(await height(page)) - Math.log(before))).toBeLessThan(0.01)
+})

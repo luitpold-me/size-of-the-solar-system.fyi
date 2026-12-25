@@ -48,6 +48,8 @@ const IDLE_MS = 5000
 /** The way to the speaker: a soft echo, and a limit for when many tones meet. */
 export function room(ctx: BaseAudioContext) {
   const [input, echo, damp, again, limit] = [ctx.createGain(), ctx.createDelay(1), ctx.createBiquadFilter(), ctx.createGain(), ctx.createDynamicsCompressor()]
+  // Some sounds come from a side and some do not. A filter that changes between one and two channels can crackle.
+  for (const node of [input, damp]) Object.assign(node, { channelCount: 2, channelCountMode: 'explicit' })
   input.gain.value = VOLUME
   echo.delayTime.value = 0.13
   damp.frequency.value = 1800

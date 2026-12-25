@@ -43,6 +43,9 @@ interface Item {
   ring: SVGCircleElement
   /** Index into SPOTS, kept as long as it stays free so that labels do not hop around. */
   spot: number
+  /** Where the name stands on the screen: its left end and its middle line. */
+  left: number
+  middle: number
   /** Where the name begins relative to the body, eased. The line goes up or down to its height first, and then to the side. Null while hidden. */
   knee: { x: number; y: number } | null
 }
@@ -104,7 +107,7 @@ export class Labels {
     el.className = 'label'
     const { name, label = name } = about(id)
     el.textContent = label
-    el.addEventListener('click', () => this.onSelect(id))
+    el.addEventListener('click', (e) => this.onSelect(e.detail ? this.closest(id, e.clientX, e.clientY) : id))
     el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.hovered = id })
     el.addEventListener('pointerleave', () => { if (this.hovered === id) this.hovered = null })
     this.root.append(el)
@@ -113,9 +116,20 @@ export class Labels {
     const [line, dot, ring] = [svg('path', 'line'), svg('circle', 'dot'), svg('circle', 'ring')]
     group.append(line, dot, ring)
     this.sheet.append(group)
-    const item: Item = { el, line, dot, ring, width: 0, spot: 0, knee: null }
+    const item: Item = { el, line, dot, ring, width: 0, spot: 0, left: 0, middle: 0, knee: null }
     this.items.set(id, item)
     return item
+  }
+
+  /** For a finger, names are higher than their words, so two can lie over each other. The one whose words are closer is meant. */
+  private closest(pressed: LabelId, x: number, y: number) {
+    let [best, least] = [pressed, Infinity]
+    for (const [id, { el, left, middle, width }] of this.items) {
+      const off = Math.abs(y - middle)
+      if (el.style.visibility !== 'visible' || el.classList.contains('off') || x < left || x > left + width || off >= Math.min(22, least)) continue
+      ;[best, least] = [id, off]
+    }
+    return best
   }
 
   /** The hundreds of small moons get theirs when somebody first points at one. Only then its width is read, once. */
@@ -223,6 +237,8 @@ export class Labels {
       if (!best) {
         const { x, y } = (named && p.name) || p
         el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
+        item.left = x
+        item.middle = y
         item.knee = null
         continue
       }
@@ -240,6 +256,8 @@ export class Labels {
       line.setAttribute('d', `M${px} ${from.toFixed(1)}V${ky}H${kx}`)
       const left = SPOTS[best.spot].x > 0 ? kx : kx - item.width
       el.style.transform = `translate(${left.toFixed(1)}px, ${ky}px)`
+      item.left = left
+      item.middle = ky
       line.classList.toggle('on', isActive)
     }
   }

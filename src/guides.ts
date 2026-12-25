@@ -80,7 +80,7 @@ export const GUIDES: Guide[] = [
         source: ['horizons', 'pck', 'artemis'],
       },
       {
-        title: 'The Sun', about: 'earth', view: within('earth', 2.6),
+        title: 'The Sun', about: 'sun', view: within('earth', 2.6),
         text: (system, t) => {
           const km = system.distance('earth', 'sun', t)
           return `The Sun is ${sig(km / system.distance('earth', 'moon', t), 2)} times as far away as the Moon. Its light needs ${sunlight('earth', system, t)} to reach us. It is as wide as ${sig(radiusOf('sun') / radiusOf('earth'), 3)} Earths, and still only a dot from here.`

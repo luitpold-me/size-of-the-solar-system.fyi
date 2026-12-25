@@ -45,7 +45,7 @@ import { Sound } from './sound.ts'
 import { answers } from './answers.ts'
 import { Sky } from './sky.ts'
 import { LoadError, distances, readStars, starCurves } from './stars.ts'
-import { C_KM_S, SolarSystem, add, dot, isPoint, length, LY_KM, orbitKm, physical, radiusOf, scale, sub, unit } from './system.ts'
+import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, LY_KM, orbitKm, physical, radiusOf, scale, sub, unit } from './system.ts'
 import { RANGE, fromUnix, now, toUnix } from './time.ts'
 import { firstFlight } from './tour.ts'
 import { Voyage, isGoal, nextFlight, type Transfer } from './transfer.ts'
@@ -87,7 +87,7 @@ async function start() {
   const outlines = new Outlines(scene, system)
   const camera = new Camera(calm)
   const sound = new Sound()
-  const press = answers(sound, calm)
+  const { press, rests } = answers(sound, calm)
   /** Orbits and flights, made when first seen. */
   const lines = new Map<BodyId, { path: Line; drawn: PathLine; full: number }>()
   function lineOf(id: BodyId) {
@@ -277,7 +277,11 @@ async function start() {
   function select(id: BodyId, focus = true, size?: number) {
     if (!system.has(id)) return later(() => select(id, focus, size))
     const km = size ?? viewKm(id)
-    if (!system.exists(id, t)) return tellOf({ kind: 'absent', id }, focus)
+    if (!system.exists(id, t)) {
+      // To where it would be: its planet, or everything around the Sun.
+      const { parent } = info(id)
+      return around(parent && parent !== 'sun' ? (systemKm(parent) ?? viewKm(parent)) : OVERVIEW_KM, { kind: 'absent', id }, parent ?? 'sun')
+    }
     leaveRow(id)
     sound.play('go')
     const before = ride && ride.to !== id ? ride.before : null
@@ -679,7 +683,11 @@ async function start() {
     const flight = calm() ? null : firstFlight(system, t, innerWidth / innerHeight)
     const says = flight ? flightLines(flight) : stillLines()
     if (elapsed >= says.at(-1)![0]) return endTour(false)
-    set(tourLine, says.findLast(([from]) => elapsed >= from)![1])
+    const line = says.findLast(([from]) => elapsed >= from)![1]
+    if (tourLine.textContent !== line) {
+      tourLine.textContent = line
+      measure()
+    }
     if (!flight) return set(tourMore, '')
     if (Object.values(flight.times).some((at) => elapsed - dt < at - SWELLS && elapsed >= at - SWELLS)) sound.play('pass')
     const { eye, yaw, pitch, wide, speed } = flight.at(elapsed)
@@ -699,6 +707,8 @@ async function start() {
   /** The bodies that matter in the current frame. Most moons are less than a few pixels away from their planet. */
   let cast: Body[] = MARKED
 
+  /** The planet of a moon, or the body itself. */
+  const outermost = (id: BodyId): BodyId => { const { parent } = info(id); return parent && parent !== 'sun' ? parent : id }
   const toSurface = (id: BodyId, eye: Vec3) => ({ id, km: Math.max(1e-3, length(sub(eye, system.position(id, t))) - radiusOf(id)) })
 
   /** The nearest surface, which sets the pace of flying. */
@@ -906,10 +916,16 @@ async function start() {
   function endRide() {
     if (!ride) return
     const before = targetPosition()
+    const there = (t - ride.t0) * DAY > ride.seconds * 0.99
     ride = null
     gauge.follow(null)
     target = 'sun'
     camera.retarget(before, [0, 0, 0])
+    // So close to nothing, the way back would begin in the dark. It begins with the Sun and the light in one view instead.
+    if (!there) {
+      camera.jump(2.4 * Math.max(AU_KM, length(before)))
+      if (!calm()) canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350)
+    }
     gear = 1
   }
 
@@ -1241,7 +1257,8 @@ async function start() {
         content: [heading('Solar System', 'huge'), far, act(mainButton('tour', 'Take a tour', () => menu.show('Tours')))],
         update() {
           if (camera.perspective) {
-            const { id, km } = nearestSurface(eyeInSpace())
+            // A planet says more about where this is than its closest little moon.
+            const { id, km } = toSurface(outermost(nearestSurface(eyeInSpace()).id), eyeInSpace())
             return tell(far, `${formatKm(km)} to ${called(id)}`, lightTime(km))
           }
           tell(far, `${pixel()}.${(2 * radiusOf('sun') * innerHeight) / camera.height < 1 ? ' Even the Sun is smaller.' : ''}`)
@@ -1862,6 +1879,8 @@ async function start() {
   let pressed: string | null = null
   document.addEventListener('pointerover', (e) => {
     const b = e.pointerType === 'mouse' && !menu.open ? iconAt(e) : null
+    // A button that slides below a resting pointer was not pointed at.
+    if (rests(e)) return b ? undefined : hideTip()
     if (!b || wordsOf(b) !== pressed) pressed = null
     if (b && pressed === null) showTip(b)
     else hideTip()
@@ -2011,7 +2030,7 @@ async function start() {
   let screen: Box = { l: 0, r: 0, t: 0, b: 0 }
   let blocked: Box[] = []
   let area = freeArea()
-  const solid = ['#panel', '#views', '#links', '#time', '#search', '#status', '#hint'].map((s) => $(s))
+  const solid = ['#panel', '#views', '#links', '#time', '#search', '#status', '#hint', '#tour'].map((s) => $(s))
   /** Where the large name is, for the line that starts there. Null while there is none. */
   let nameBox: Box | null = null
   function measure() {
@@ -2428,6 +2447,20 @@ async function start() {
     scene.render(f)
   }
 
+  /** A drag ends where the row ends: some of it always stays in view. */
+  function keepRow({ down, long, wide }: Row) {
+    if (camera.travels) return
+    const [across, high] = [camera.height * (innerWidth / innerHeight), camera.height]
+    const within = (at: number, size: number, view: number) => {
+      const most = Math.max(0, (size - view) / 2) + view / 4
+      return Math.max(-most, Math.min(most, at))
+    }
+    const { right, up } = ROW_BASIS
+    const [x, y] = [dot(camera.offset, right), dot(camera.offset, up)]
+    const [nx, ny] = [within(x, down ? wide : long, across), within(y, down ? long : wide, high)]
+    if (nx !== x || ny !== y) camera.offset = add(scale(right, nx), scale(up, ny))
+  }
+
   /** The planets side by side, and nothing else. */
   function drawRow({ down, places: spots, light }: Row, f: Frame, dt: number) {
     craft.classList.remove('on')
@@ -2565,6 +2598,7 @@ async function start() {
     camera.maxHeight = row ? rowHeight(row) * 6 : MAX_HEIGHT
     if (tour === null) camera.fovTo = figure() && fromHome() ? wide : FOV
     camera.update(dt)
+    if (row) keepRow(row)
     moveCenter(dt)
     const f: Frame = { focus: add(targetPosition(), camera.offset), basis: camera.basis(), height: camera.height, k: camera.k, aspect: innerWidth / innerHeight,
       shift: [(center.x / innerWidth) * 2 - 1, 1 - (center.y / innerHeight) * 2] }

@@ -166,7 +166,7 @@ button.stop:hover { background: var(--signal); color: #000; }
 .awake .flag p > span { display: flex; align-items: center; }
 .flag svg { width: 17px; height: 17px; margin: 0 6px 0 14px; fill: currentColor; }
 .flag small { margin-left: 12px; font-size: 14px; }
-.quiet :is(.flag, .stop:not(.waits)) { visibility: hidden; }
+:is(.quiet .flag, .quiet.moves .stop:not(.waits)) { visibility: hidden; }
 .way { cursor: default; }
 
 /* ---- short messages ---- */
@@ -371,7 +371,7 @@ button.stop:hover { background: var(--signal); color: #000; }
 }
 
 /* A phone on its side, or a window enlarged to 200%: controls above, the ruler below, words on the left and the object on the right. */
-@media (max-width: 940px) and (max-height: 500px) and (orientation: landscape) {
+@media (min-width: 540px) and (max-width: 940px) and (max-height: 500px) and (orientation: landscape) {
   :root { --zone: calc(48px + var(--low)); --side: clamp(280px, 42vw, 360px); --layout: flat; }
   #bar { inset: var(--high) 0 auto; padding: 0 max(4px, var(--right)) 0 max(4px, var(--left)); }
   .end { display: flex; }
@@ -379,7 +379,7 @@ button.stop:hover { background: var(--signal); color: #000; }
   :is(#views, #links) [data-icon] { flex: none; width: var(--touch); height: var(--touch); }
   #time { position: static; }
   #clock { flex: none; display: grid; justify-items: end; margin: 0 6px 0 4px; font-size: 13px; }
-  #time [data-icon] { width: 38px; }
+  #time [data-icon] { flex: 0 1 44px; min-width: 36px; }
   #search { left: max(4px, var(--left)); top: calc(var(--high) + var(--touch)); width: min(340px, 60vw); padding-top: 0; }
   #search input { height: 48px; }
   #title { bottom: calc(var(--zone) + 48px); max-width: calc(var(--side) - 20px); }
@@ -387,6 +387,9 @@ button.stop:hover { background: var(--signal); color: #000; }
   #title.read .huge { font-size: min(28px, (var(--side) - 40px) / (var(--chars) * 0.55)); }
   #title :is(.far, .read .far) { font-size: 14px; line-height: 1.45; }
   .act { margin-top: 6px; }
+  /* The text of a stop can be higher than the screen, and what leads on stays in view. */
+  #title.read { max-height: calc(100dvh - var(--zone) - var(--high) - var(--touch) - 56px); margin-left: -8px; padding-left: 8px; overflow: auto; overscroll-behavior: contain; pointer-events: auto; }
+  #title.read .act { position: sticky; bottom: 0; }
   #scale { background: #000; }
   .stop { top: 12px; }
   #scale .track { height: 100%; }
@@ -410,7 +413,9 @@ button.stop:hover { background: var(--signal); color: #000; }
 }
 @media (pointer: coarse) {
   .label { height: 44px; margin-top: -22px; line-height: 44px; }
-  sup a { margin: 0; padding: 12px 7px; }
+  sup a { margin: 0; padding: 14px 9px; }
+  .stop::after { content: ''; position: absolute; inset: -6px 0; }
+  #menu .links a { display: inline-block; padding: 12px 0; }
 }
 @media (forced-colors: active) {
   /* The rings let through what is behind the canvas, and that has to stay black. */
@@ -418,6 +423,7 @@ button.stop:hover { background: var(--signal); color: #000; }
   /* What lies on black space keeps its colors. Elsewhere, plates are gone that say what is on. */
   #title, #scale, #labels, #messages, #tour, #bar { forced-color-adjust: none; }
   .swatch::before { forced-color-adjust: none; }
+  #panel summary::after { forced-color-adjust: none; color: CanvasText; }
   .switch i { border: 1px solid; }
   .switch i::before { forced-color-adjust: none; background: CanvasText; }
   .switch[aria-checked='true'] i::before { background: Highlight; }

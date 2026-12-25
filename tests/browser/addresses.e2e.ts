@@ -39,21 +39,19 @@ test('what needs data that is still on its way waits for it', async ({ page }) =
   await expect(page.locator('#panel')).toContainText('Voyager 1 reaches the inner edge')
 })
 
-for (const [width, height] of [[360, 640], [390, 844], [844, 390], [1200, 800]]) {
-  test(`nothing lies on top of the button that closes the details, ${width} × ${height}`, async ({ page }) => {
+// The longest name fills its line up to the button. A page of its own for each, because WebKit complains about pictures that it still unpacks when a page is left.
+for (const [width, height] of [[360, 640], [390, 844], [844, 390], [1200, 800]]) for (const path of ['/europa/', '/gamma-trianguli-australis/', '/orion/']) {
+  test(`nothing lies on top of the button that closes the details, ${width} × ${height}, ${path}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
-    // The longest name fills its line up to the button.
-    for (const path of ['/europa/', '/gamma-trianguli-australis/', '/orion/']) {
-      await page.goto(path)
-      await ready(page)
-      await openDetails(page)
-      const covered = await page.locator('#panel .close').evaluate((button) => {
-        const { x, y, width, height } = button.getBoundingClientRect()
-        const spots = [0.1, 0.3, 0.5, 0.7, 0.9].flatMap((u) => [0.1, 0.3, 0.5, 0.7, 0.9].map((v) => [x + u * width, y + v * height]))
-        return spots.filter(([a, b]) => !button.contains(document.elementFromPoint(a, b))).length
-      })
-      expect(covered, path).toBe(0)
-    }
+    await page.goto(path)
+    await ready(page)
+    await openDetails(page)
+    const covered = await page.locator('#panel .close').evaluate((button) => {
+      const { x, y, width, height } = button.getBoundingClientRect()
+      const spots = [0.1, 0.3, 0.5, 0.7, 0.9].flatMap((u) => [0.1, 0.3, 0.5, 0.7, 0.9].map((v) => [x + u * width, y + v * height]))
+      return spots.filter(([a, b]) => !button.contains(document.elementFromPoint(a, b))).length
+    })
+    expect(covered).toBe(0)
   })
 }
 
@@ -94,8 +92,9 @@ test('links from before still work', async ({ page }) => {
   await ready(page)
   await expect(title(page)).toHaveText('Voyager 1')
   await expect(page).toHaveURL(`/voyager-1/${hash}`)
-  // The short form that the site uses without a connection.
-  await page.goto('about:blank')
+})
+
+test('the short links that the site uses without a connection lead to the object', async ({ page }) => {
   await page.goto('/#io')
   await ready(page)
   await expect(title(page)).toHaveText('Io')

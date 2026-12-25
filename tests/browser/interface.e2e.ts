@@ -209,6 +209,8 @@ test('cards are simple at first, and both the card and the menu show more', asyn
 test('without names, objects can still be reached by keyboard', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, names: false })))
   await start(page)
+  // The names come after the buttons.
+  await page.locator('#faster').focus()
   await page.keyboard.press('Tab')
   await frames(page)
   const label = page.locator('.label:focus')

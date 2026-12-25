@@ -17,7 +17,7 @@ function answerOf(control: Element): SoundName {
 
 /**
  * Lets every control answer when somebody points at it or presses it: with a sound, and with a motion of its icon that has
- * a sound of its own. One place for all of them, so that new controls need nothing. Returns the answer to a press, for keys.
+ * a sound of its own. One place for all of them, so that new controls need nothing. `press` is the answer to a press, for keys.
  */
 export function answers(sound: Sound, calm: () => boolean) {
   const move = (control: Element, loud: number, again: boolean) => {
@@ -34,10 +34,11 @@ export function answers(sound: Sound, calm: () => boolean) {
 
   /** Where the mouse was last. What comes to a resting pointer by itself, like the name of a planet, was not pointed at. */
   let [x, y] = [NaN, NaN]
+  const rests = (e: PointerEvent) => e.clientX === x && e.clientY === y
   addEventListener('pointermove', (e) => { [x, y] = [e.clientX, e.clientY] }, { capture: true, passive: true })
   addEventListener('pointerover', (e) => {
     const control = controlOf(e)
-    if (!control || e.pointerType !== 'mouse' || e.buttons || control.matches(':disabled') || (e.clientX === x && e.clientY === y)) return
+    if (!control || e.pointerType !== 'mouse' || e.buttons || control.matches(':disabled') || rests(e)) return
     if (e.relatedTarget instanceof Node && control.contains(e.relatedTarget)) return
     sound.play('hover')
     move(control, POINTED, false)
@@ -51,5 +52,5 @@ export function answers(sound: Sound, calm: () => boolean) {
     const control = controlOf(e)
     if (control) press(control)
   })
-  return press
+  return { press, rests }
 }
