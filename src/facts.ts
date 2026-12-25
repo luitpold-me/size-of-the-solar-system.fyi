@@ -42,6 +42,7 @@ export const SOURCES = {
   au: { label: 'Astronomical unit', url: 'https://en.wikipedia.org/wiki/Astronomical_unit' },
   blueMarble: { label: 'NASA Earth Observatory, Blue Marble, December 2004', url: 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/' },
   moonKit: { label: 'NASA CGI Moon Kit (LRO)', url: 'https://svs.gsfc.nasa.gov/4720' },
+  marsExpress: { label: 'Pictures by Mars Express: ESA/DLR/FU Berlin (CC BY-SA 3.0 IGO)', url: 'https://www.dlr.de/en/blog/archive/2014/simpler-usage-rights-as-of-today-mars-express-hrsc-images-licensed-under-creative-commons-licence' },
   usgs: { label: 'Maps from spacecraft pictures, USGS Astrogeology and NASA', url: 'https://astrogeology.usgs.gov/search' },
   marsAlbedo: { label: 'How light Mars is, Mars Global Surveyor, USGS and Christensen et al. 2001', url: 'https://astrogeology.usgs.gov/search/map/mars_mgs_tes_global_bolometric_albedo_map_7410m' },
   marsTint: { label: 'Tint of Mars, Tianwen-1, Liu et al. 2024 (CC BY 4.0)', url: 'https://doi.org/10.1016/j.scib.2024.04.045' },
@@ -236,7 +237,7 @@ const SURFACES: Partial<Record<BodyId, Note & { page?: string }>> = {
   moon: { text: 'Color map from Lunar Reconnaissance Orbiter pictures.', source: ['moonKit'] },
   mercury: { text: 'Put together from pictures by MESSENGER, which circled Mercury from 2011 to 2015, in near-infrared light. The Sun stood low in them, so shadows are part of the map.', source: ['usgs', 'messenger'], page: `${USGS}/mercury_messenger_mdis_basemap_loi_global_mosaic_166m` },
   mars: { text: 'Put together from three missions: detail from the Viking orbiters, 1976 to 1980, how light each region is from Mars Global Surveyor, and its tint from Tianwen-1. Dust and ice change with the seasons, and the thin air is not shown.', source: ['usgs', 'marsAlbedo', 'marsTint'], page: `${USGS}/mars_viking_global_color_mosaic_925m` },
-  phobos: { text: 'Put together from 26 Mars Express and 8 Viking pictures. Shadows are part of the map, and some areas are much sharper than others.', source: ['usgs'], page: `${USGS}/phobos_mars_express_src_global_mosaic_12m` },
+  phobos: { text: 'Put together from 26 Mars Express and 8 Viking pictures. Shadows are part of the map, and some areas are much sharper than others.', source: ['usgs', 'marsExpress'], page: `${USGS}/phobos_mars_express_src_global_mosaic_12m` },
   jupiter: { text: 'Its clouds as Hubble saw them on December 11, 2025, in color calculated from four filters. They never stand still, so they look different on other dates.', source: ['opal', 'cie'] },
   io: { text: 'Put together from pictures by Voyager, 1979, and Galileo, 1995 to 2003. The color for the eye is calculated from three filters, one of them infrared. Volcanoes have changed the ground since.', source: ['usgs', 'voyagerFlybys', 'galileo', 'cie'], page: `${USGS}/io_galileo_ssi_voyager_color_merged_global_mosaic_1km` },
   europa: { ...VOYAGER_GALILEO, page: `${USGS}/europa_voyager_galileo_ssi_global_mosaic_500m` },
@@ -269,6 +270,8 @@ const CLOSE_TWIN_ALULA: Note = { text: 'A fainter star circles it closely, too. 
 const NOTES: Partial<Record<BodyId, Note[]>> = {
   'star-betelgeuse': [{ text: 'Its distance is disputed. This one was measured with radio telescopes and the Hipparcos satellite. A model of how the star swells and shrinks puts it at about 550 light-years.', source: ['harper', 'joyce'] }],
   'star-deneb': [{ text: 'Its distance is disputed. This one is from the Hipparcos satellite. Its spectrum says about 2,600 light-years, and then it would be 1.7 times as large.', source: ['schiller2008'] }],
+  'star-rigel': [{ text: 'It is too bright for the Gaia satellite, so this is the distance of its faint companion. The older Hipparcos satellite measured Rigel itself, less exactly, at 790 to 950 light-years.', source: ['dr4', 'hipparcos'] }],
+  'star-polaris': [{ text: 'It is too bright for the Gaia satellite, so this is the distance of its faint companion. The older Hipparcos satellite measured Polaris itself, at 426 to 439 light-years.', source: ['dr4', 'hipparcos'] }],
   'star-castor': [CLOSE_TWIN],
   'star-castorb': [CLOSE_TWIN],
   'star-alulaaustralis': [CLOSE_TWIN_ALULA],
@@ -280,7 +283,11 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   jupiter: [{ text: 'Its four rings are clouds of dust so thin that of 200,000 rays of light from above, at most about one hits a grain. They are taken to be as dark as those of Uranus and brightened a lot, the faintest ones most, except in front of sunlit clouds. Their places are true.', source: ['jupiterRings', 'jupiterRingTable', 'jupiterRingSheet', 'darkRings'] }],
   venus: [{ text: 'Its clouds hide the ground and are mostly white. Their well-known patterns come from pictures that include ultraviolet light.', source: ['venusClouds'] }],
   deimos: [NO_MAP],
-  ida: [NO_MAP],
+  ida: [NO_MAP, { text: 'Its small moon Dactyl is not shown.', source: ['wikipedia'] }],
+  didymos: [{ text: 'Its small moon Dimorphos is not shown.', source: ['wikipedia'] }],
+  eris: [{ text: 'Its moon Dysnomia is not shown.', source: ['wikipedia'] }],
+  haumea: [{ text: 'Its moons Hiʻiaka and Namaka are not shown, nor is its ring.', source: ['wikipedia'] }],
+  makemake: [{ text: 'Its small moon is not shown.', source: ['wikipedia'] }],
   itokawa: [NO_MAP],
   titan: [{ text: 'An orange haze hides its ground.', source: ['wikipedia'] }],
   uranus: [
@@ -526,7 +533,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   notes.push(...more)
   if (WITH_DOTS.has(id)) notes.push({ text: 'Moons whose size nobody has measured are dots. These appear from farther away, unless small bodies are switched off in the menu, and mark places, not sizes or brightnesses.', source: ['horizons'] })
   // The color of the Sun's name is a choice, and the menu says so.
-  if (b.color) notes.push({ text: 'Its line and name have its measured color, made stronger to tell them apart.', source: [b.from.color!] })
+  if (b.color) notes.push({ text: 'Its line and name have its measured color, made stronger to tell objects apart.', source: [b.from.color!] })
   if (b.faces) notes.push({ text: `The published model of its rotation is too rough for 150 years. So its axis is from there, and the side that faces ${info(parent!).name} follows from its position.`, source: [b.from.spin!, 'horizons'] })
   if (b.lengths) notes.push({ text: 'Its real shape is not round. Which way it points at a given time is not known here, so it is shown as a ball of the same volume.', source: [b.from.size!] })
   // Only larger ones are made round by their own weight.
@@ -556,11 +563,13 @@ export const formatAu = (km: number) => `${sig(km / AU_KM)} au`
 export function formatDuration(seconds: number) {
   if (seconds < 1) return `${sig(seconds * 1000, 3)} ms`
   if (seconds < 60) return `${sig(seconds, 3)} s`
-  const s = Math.round(seconds)
+  // Where it says no seconds, the minutes are rounded.
+  const s = seconds < 3599.5 ? Math.round(seconds) : Math.round(seconds / 60) * 60
   const [d, h, m] = [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60]
   if (seconds > 1000 * 86400) return `${sig(seconds / 86400 / 365.25)} years`
   if (d > 9) return `${sig(seconds / 86400, 5)} days`
-  if (d) return `${d} d ${h} h ${m} min`
+  if (d > 1) return `${d} d ${h} h ${m} min`
+  if (d) return `${24 + h} h ${m} min`
   if (h) return `${h} h ${m} min`
   return `${m} min ${s % 60} s`
 }
@@ -671,7 +680,7 @@ function starFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fa
   // What is known to one part in a hundred needs no warning on the simple card.
   out.splice(2, 0, ...starSize(id, all, measured))
   if (all || error > 0.01) out.splice(1, 0, { label: 'Give or take', value: off < 0.01 ? 'less than 0.01 light-years' : `${sig(off, 2)} light-years`, source: [measured], main: true })
-  if (all && star.type) out.push({ label: 'Spectral type', value: star.type, source: ['hyg'] })
+  if (all && star.type) out.push({ label: 'Spectral type', value: star.type.replace(/\+?\.+$/, ''), source: ['hyg'] })
   return out
 }
 
@@ -749,7 +758,7 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
   if (id === 'earth') {
     // Light that leaves in the last minutes of 2099 arrives after the data ends.
     const aim = system.aimLight(id, t, radiusOf(id))
-    addMain('Sunlight needs', aim ? formatDuration(aim.seconds) : 'No data', 'horizons', 'light')
+    addMain('Sunlight needs', aim ? `${formatDuration(aim.seconds)}, from surface to surface` : 'No data', 'horizons', 'light')
   }
   else {
     const d = system.distance(id, 'earth', t)

@@ -117,7 +117,8 @@ async function start() {
     coming = null
     say('The small moons, asteroids, and probes could not be loaded.')
   }))
-  const LATE = new Set(manifest.curves.rest.map(({ id }) => id.split('@')[0]))
+  // The card of the Oort cloud says when Voyager 1 gets there.
+  const LATE = new Set([...manifest.curves.rest.map(({ id }) => id.split('@')[0]), 'oort'])
   /** Light meets everything on its way. */
   const needsRest = (v: View) => v.light !== null || LATE.has(v.at) || LATE.has(v.card ?? '')
   /** Tries again if they could not be loaded. */
@@ -421,6 +422,7 @@ async function start() {
     if (card.kind === 'figure') return seeFigure(card.id)
     if (card.kind === 'group') return around(groupOf(card.id)!.viewKm, card)
     if (card.kind === 'border') {
+      if (!smallMoons && LATE.has(card.id)) return later(() => choose(id))
       const { unit, view, planet } = borderOf(card.id)!
       return around(unit * view, card, planet)
     }
@@ -649,6 +651,12 @@ async function start() {
 
   // It gives way to whatever somebody does. A press alone is not enough: the controls would come back under the finger, and one of them would get the tap.
   for (const type of ['click', 'wheel']) addEventListener(type, () => tour !== null && endTour(), { capture: true, passive: true })
+  // Safari makes no click of a tap on the sky. Without its default, no other browser makes one either, so nothing below gets the tap.
+  addEventListener('touchend', (e) => {
+    if (tour === null) return
+    e.preventDefault()
+    endTour()
+  }, { capture: true, passive: false })
 
   function speedLine(speed: number, km: number) {
     const gone = `${formatKm(Number(km.toPrecision(3)))} from Earth`
@@ -1168,7 +1176,7 @@ async function start() {
   /** The address goes along with the title, so that it can be copied or kept at any time. */
   function tellAddress(id: Thing['id'] | null) {
     // The first flight passes by everything and is about nothing.
-    if (addressed === undefined || tour || id === addressed) return
+    if (addressed === undefined || tour !== null || id === addressed) return
     addressed = id
     const thing = THINGS.find((x) => x.id === id)
     history.replaceState(null, '', thing ? `${home}${addressOf(thing.id)}/` : home)
@@ -2179,7 +2187,7 @@ async function start() {
     const wanted = (s: (typeof STARS)[number]) => !casted.has(s.id) && (!chart || chart.stars.includes(s.at))
     const spoken = panel?.kind === 'guide' ? guide!.of.stops[guide!.step].stars : undefined
     // In the whole galaxy, all of them stand in one spot.
-    if (settings.names && !tour && amongStars() < GALAXY_LY) places.push(...sky.brightest(t, f, atHome && !chart ? 5 : 30, wanted).filter(({ id }) => !hidden(id)).map(({ id, x, y }, i) => (
+    if (settings.names && tour === null && amongStars() < GALAXY_LY) places.push(...sky.brightest(t, f, atHome && !chart ? 5 : 30, wanted).filter(({ id }) => !hidden(id)).map(({ id, x, y }, i) => (
       { id, x: center.x + (x * innerHeight) / 2, y: center.y - (y * innerHeight) / 2, radius: 0, visible: true, rank: (spoken?.includes(id) ? 2 : 1) - i / 100, ...bare })))
     labels.update([...places, ...drawLoops(), ...drawBorders(), ...nameSky(), ...nameTraces()], selected() ?? orbit() ?? border(), screen, taken, dt)
 
@@ -2321,7 +2329,7 @@ async function start() {
     front.mesh.visible = flash !== null
     if (flash) front.set(circle(flash.center, radiusAt(flash, t), focus, camera.height), 1, 0, false, f)
 
-    sky.draw(t, f, settings.figures && !tour ? 1 : 0, chart?.id ?? null, line, settings.band, !plain, traced())
+    sky.draw(t, f, settings.figures && tour === null ? 1 : 0, chart?.id ?? null, line, settings.band, !plain, traced())
     scene.render(f)
   }
 
@@ -2501,8 +2509,11 @@ async function start() {
       show(view)
       // Loading the page again leads back here.
       history.replaceState(null, '', location.pathname + hash)
-    } else if (thing) choose(thing.id)
-    else if (hash.length > 1) say('This link is damaged, so here is the whole system.')
+    } else {
+      if (tour !== null) endTour()
+      if (thing) choose(thing.id)
+      else if (hash.length > 1) say('This link is damaged, so here is the whole system.')
+    }
     return view !== null || thing !== undefined
   }
   // By now, the address may have gone along with the title already.
@@ -2539,6 +2550,6 @@ start().catch((error: unknown) => {
   const status = $('#status')
   status.textContent = error instanceof LoadError
     ? 'The data could not be loaded. Please check your connection and reload the page.'
-    : 'The 3D view needs WebGL 2 and could not start here. Below is what it shows, as text.'
+    : 'The 3D view needs WebGL 2 and could not start here. Below is what it shows, as text.'
   status.classList.add('on')
 })

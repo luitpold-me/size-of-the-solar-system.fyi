@@ -238,7 +238,8 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--cyan); text-decoration:
 #panel .close:hover { color: var(--ink); }
 /* What scrolls goes away below a strip, and not behind the cross. The strip has the color that the sheet has there. */
 #panel .close::before { content: ''; position: absolute; right: -10px; bottom: -8px; z-index: -1; width: 100vw; height: 100px; background: linear-gradient(#0c1534 80%, transparent); pointer-events: none; }
-#panel h1 { position: relative; z-index: 2; text-wrap: balance; }
+/* Its box reaches below the button that closes the panel, which has to get every tap. */
+#panel h1 { position: relative; z-index: 2; text-wrap: balance; pointer-events: none; }
 #panel h1 { margin-left: -0.05em; font-size: min(72px, (var(--side) - 116px) / (var(--chars) * 0.54)); font-weight: 250; letter-spacing: -0.012em; line-height: 0.98; }
 #panel h1.light { color: var(--light); }
 #panel .kind { margin-top: 12px; color: var(--dim); }

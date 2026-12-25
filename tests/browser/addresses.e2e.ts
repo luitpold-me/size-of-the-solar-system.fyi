@@ -27,6 +27,36 @@ test('the address of an object opens it, and then goes along with what is chosen
   await expect(page).toHaveTitle('Size of the Solar System')
 })
 
+test('what needs data that is still on its way waits for it', async ({ page }) => {
+  let arrive = () => {}
+  const wait = new Promise<void>((go) => { arrive = go })
+  await page.route(/ephemeris-rest\.bin$/, async (route) => { await wait; await route.continue() })
+  await page.goto('/oort-cloud/')
+  await expect(page.getByText('Loading the small moons')).toBeVisible()
+  arrive()
+  await expect(title(page)).toHaveText('Oort cloud')
+  await openDetails(page)
+  await expect(page.locator('#panel')).toContainText('Voyager 1 reaches the inner edge')
+})
+
+for (const [width, height] of [[360, 640], [390, 844], [844, 390], [1200, 800]]) {
+  test(`nothing lies on top of the button that closes the details, ${width} × ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    // The longest name fills its line up to the button.
+    for (const path of ['/europa/', '/gamma-trianguli-australis/', '/orion/']) {
+      await page.goto(path)
+      await ready(page)
+      await openDetails(page)
+      const covered = await page.locator('#panel .close').evaluate((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect()
+        const spots = [0.1, 0.3, 0.5, 0.7, 0.9].flatMap((u) => [0.1, 0.3, 0.5, 0.7, 0.9].map((v) => [x + u * width, y + v * height]))
+        return spots.filter(([a, b]) => !button.contains(document.elementFromPoint(a, b))).length
+      })
+      expect(covered, path).toBe(0)
+    }
+  })
+}
+
 test('files are found from every address', async ({ page }) => {
   await page.goto('/jupiter/')
   await ready(page)

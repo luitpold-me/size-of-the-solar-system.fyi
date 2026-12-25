@@ -22,6 +22,8 @@ test('starts without a connection after the first visit', async ({ page, quiet }
     const kept = () => page.evaluate(async () => (await (await caches.open('files')).keys()).map(({ url }) => url.slice(location.origin.length)))
     await expect.poll(kept).not.toContain('/assets/from-an-old-version.bin')
     expect(await kept()).toContain('/')
+    // A newer version is brought here while the old one still runs.
+    await page.evaluate(() => caches.open('files').then((c) => c.put('./assets/from-a-newer-version.js', new Response('new'))))
 
     // First a connection that never answers, as on a train, then none at all.
     await site.close()
@@ -43,6 +45,7 @@ test('starts without a connection after the first visit', async ({ page, quiet }
       await page.goto(`${address}saturn/`, { waitUntil: 'commit' })
       await expect(title(page), connection).toHaveText('Saturn', { timeout: 15_000 })
       await expect(page).toHaveURL(`${address}saturn/`)
+      expect(await page.evaluate(() => fetch('/assets/from-a-newer-version.js').then((r) => r.text()))).toBe('new')
       await quietly()
     }
   } finally {

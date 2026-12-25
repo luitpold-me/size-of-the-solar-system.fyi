@@ -34,6 +34,9 @@ Maps
                       differences in tint are used, and their strength is adjusted.
   Phobos              ESA/DLR/FU Berlin (Mars Express) and NASA (Viking), Willner et al. 2008,
                       https://doi.org/10.1051/0004-6361:200809787, via USGS
+                      ESA, DLR, and FU Berlin share the pictures of this camera under CC BY-SA 3.0 IGO,
+                      https://creativecommons.org/licenses/by-sa/3.0/igo/. Changed: size, file format, and brightness.
+                      phobos-*.webp and the preview picture of Phobos are shared under the same license
   Ceres               NASA/JPL-Caltech/UCLA/MPS/DLR/IDA (Dawn), via USGS
   Vesta               NASA/JPL-Caltech/UCLA/MPS/DLR/IDA (Dawn), via NASA Trek
   Eros                Golish et al. 2023, from NASA NEAR Shoemaker data, via USGS
@@ -91,7 +94,7 @@ Color of asteroids
 Other colors and brightnesses
 
   Planets and Titan   Karkoschka 1994 via NMSU, Mallama et al. 2017
-  Moons               Kieffer & Stone 2005 with coefficients from rimopy (Roman et al. 2020,
+  Moons               Kieffer & Stone 2005 with coefficients from rimopy (LGPL-3.0, Roman et al. 2020,
                       https://doi.org/10.5194/amt-13-6293-2020), Fornasier et al. 2024, Mayorga et al. 2020,
                       Filacchione et al. 2022, Pena et al. 2022, Grav et al. 2003 and 2004, DeColibus et al. 2026,
                       Hicks et al. 2022

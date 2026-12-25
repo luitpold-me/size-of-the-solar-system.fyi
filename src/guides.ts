@@ -169,7 +169,7 @@ export const GUIDES: Guide[] = [
     id: 'moons', name: 'Moons worth a visit', about: 'Volcanoes, hidden oceans, and lakes that are not water', mode: 'free',
     stops: [
       moon('phobos', 'Phobos, moon of Mars', () => `Phobos is only ${wide('phobos')} long. It circles Mars faster than Mars turns, so from the ground it rises in the west. Every hundred years, it comes about 2 m closer. In some 30 to 50 million years, Mars will probably tear it apart.`),
-      moon('io', 'Io, moon of Jupiter', 'With more than 400 active volcanoes, no other place in the solar system is as restless as Io. Jupiter and two of its other large moons knead it, and the friction keeps it hot inside.'),
+      moon('io', 'Io, moon of Jupiter', 'Io has more than 400 active volcanoes. No other place in the solar system is as restless. Jupiter and two of its other large moons knead it, and the friction keeps it hot inside.'),
       moon('europa', 'Europa, moon of Jupiter', (t) => `Under its ice, there is probably an ocean with two to three times as much water as all oceans on Earth.${since(t, '2024-10-15', 'In 2024, the probe Europa Clipper was launched to fly past it 49 times from 2031 on, and to find out whether life could exist there.')}`, 'clipper'),
       moon('ganymede', 'Ganymede, moon of Jupiter', () => `Ganymede is the largest moon of all. At ${wide('ganymede')}, it is wider than the planet Mercury. It is also the only moon known to make its own magnetic field.`),
       moon('enceladus', 'Enceladus, moon of Saturn', (t) => `Enceladus is just ${wide('enceladus')} wide and covered in fresh snow. Near its south pole, more than 100 geysers blow water vapor and ice into space.${since(t, '2008-03-13', 'Cassini flew right through them.')}`, 'cassini'),

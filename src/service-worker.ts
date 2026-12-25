@@ -71,5 +71,6 @@ worker.addEventListener('fetch', (e) => {
   const about = url.startsWith(PAGE) && /^([a-z0-9-]+)\/$/.exec(url.slice(PAGE.length))?.[1]
   if (url === PAGE) e.respondWith(page(e.request))
   else if (about && !TEXTS.includes(about)) e.respondWith(page(e.request, about))
-  else if (known.has(url)) e.respondWith(file(e))
+  // Also the files of a newer version: its page is here as soon as it is ready, although this worker is still the old one.
+  else if (url.startsWith(`${PAGE}assets/`)) e.respondWith(file(e))
 })

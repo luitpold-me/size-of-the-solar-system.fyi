@@ -43,7 +43,8 @@ describe('pages', () => {
     for (const { path, article } of [...all, { path: 'objects/', article: everything() }]) {
       expect(article, path).not.toMatch(/undefined|NaN/)
       for (const [, href] of article.matchAll(/href="([^"]+)"/g)) expect(href.startsWith('https://') || paths.has(href), `${path}: ${href}`).toBe(true)
-      for (const [, value] of article.matchAll(/<dd>(.*?)<\/dd>/g)) if (!article.includes('Moments of its flight')) expect(value, path).toContain('<sup>')
+      // The moments of a flight name their sources together, below them.
+      for (const [, value] of article.replace(/<h2>Moments of its flight<\/h2><dl>.*?<\/dl>/, '').matchAll(/<dd>(.*?)<\/dd>/g)) expect(value, path).toContain('<sup>')
     }
   })
 
@@ -53,6 +54,10 @@ describe('pages', () => {
     expect(lasting).toContain('120,536 km')
     expect(lasting).not.toContain('From Earth')
     expect(dated).toContain('From Earth')
+    // These look the same for years, and are different all the same.
+    for (const [path, label] of [['voyager-1', 'Speed relative to the Sun'], ['eris', 'Speed around the Sun'], ['daphnis', 'From Saturn'], ['r34', 'From Sagittarius A*']]) {
+      expect(pageAt(`/${path}/`).article.split(/<h2>On /)[1], path).toContain(label)
+    }
     // A mission that is over has the values of its last day, and says how it ended.
     const cassini = pageAt('/cassini/').article
     expect(cassini).toContain('<h2>On September 15, 2017</h2>')

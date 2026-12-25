@@ -207,6 +207,10 @@ test.describe('first visit', () => {
     await expect(page.locator('#menu-button')).toBeHidden()
     await expect(page.locator('#deck')).toBeHidden()
     expect(await seen(page)).toBeUndefined()
+    // It passes Earth, but is not about Earth: loading the page again starts it again.
+    await frames(page, 30)
+    expect(new URL(page.url()).pathname).toBe('/')
+    await expect(page).toHaveTitle('Size of the Solar System')
     await page.getByRole('button', { name: 'Skip' }).click()
     await expect(flight(page)).toBeHidden()
     await expect(page.locator('#menu-button')).toBeVisible()
@@ -220,6 +224,8 @@ test.describe('first visit', () => {
   const ways: [string, (page: Page) => Promise<unknown>][] = [
     ['a key', (page) => page.keyboard.press('Escape')], ['the wheel', (page) => page.mouse.wheel(0, 100)], ['a click', (page) => page.mouse.click(300, 300)],
     ['a link', (page) => page.evaluate(() => { location.hash = 'at=mars&view=top&km=20000&turn=0,90&card=mars' })],
+    ['a link to an object', (page) => page.evaluate(() => { location.hash = 'mars' })],
+    ['a damaged link', (page) => page.evaluate(() => { location.hash = 'at=mars&view=top' })],
   ]
   for (const [name, act] of ways) {
     test(`gives way to ${name}`, async ({ page }) => {
@@ -229,9 +235,21 @@ test.describe('first visit', () => {
       await expect(flight(page)).toBeHidden()
       expect(await mode(page)).toBe('top')
       await expect(page.locator('#menu')).toBeHidden()
-      if (name === 'a link') await expect(title(page)).toHaveText('Mars')
+      if (name.startsWith('a link')) await expect(title(page)).toHaveText('Mars')
     })
   }
+
+  test.describe('with a finger', () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+    test('gives way to a tap anywhere', async ({ page }) => {
+      await page.goto('/')
+      await expect(flight(page)).toBeVisible()
+      await frames(page, 10)
+      await page.touchscreen.tap(195, 300)
+      await expect(flight(page)).toBeHidden()
+      expect(await mode(page)).toBe('top')
+    })
+  })
 
   test('a tap on Skip does nothing else, whatever lies below it', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Only Chromium lets a test place real fingers.')
@@ -287,7 +305,7 @@ test.describe('first visit', () => {
     }
     expect(lines).toHaveLength(4)
     expect(lines[0]).toBe('Earth, at its true size. Let’s fly to Pluto.')
-    expect(lines[3]).toBe('Pluto. Sunlight needs 4 h 56 min to get here.')
+    expect(lines[3]).toBe('Pluto. Sunlight needs 4 h 57 min to get here.')
     expect(speeds[0]).toMatch(/^[\d,]+ km\/s, [\d,]+ km from Earth$/)
     expect(speeds[9]).toMatch(/^2,100 times the speed of light, [\d.]+ billion km from Earth$/)
     // It stands still at Pluto for a while, and says no speed there.

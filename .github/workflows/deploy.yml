@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
@@ -53,4 +54,4 @@ jobs:
           to="$NAME@$HOST:domains/size-of-the-solar-system.fyi/public_html/"
           ssh="ssh -p $PORT -i $HOME/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=20"
           rsync -rlvzc $DRY -e "$ssh" dist/assets "$to"
-          rsync -rlvzc $DRY -e "$ssh" --exclude /assets dist/ "$to"
+          rsync -rlvzc $DRY -e "$ssh" --delay-updates --exclude /assets dist/ "$to"

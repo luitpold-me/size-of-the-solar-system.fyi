@@ -1,6 +1,6 @@
 # Size of the Solar System
 
-> The solar system at true scale, in the browser. Nothing is enlarged, nothing is made up, and every value has a source. It shows the Sun, planets, dwarf planets, all moons with a known orbit, asteroids, spacecraft, the stars that the naked eye sees, the constellations, and the Milky Way, from 1950 to 2100.
+> The solar system at true scale, in the browser. Nothing is enlarged, nothing is made up, and every value has a source. It shows the Sun, planets, dwarf planets, every moon of a planet or Pluto whose orbit is known, asteroids, spacecraft, the stars that the naked eye sees, the constellations, and the Milky Way, from 1950 to 2100.
 
 Every object has a page of its own that can be read without running the app. It holds the values, what they come from, and what was changed for the picture. The same values are in the page as JSON-LD, under `mainEntity.variableMeasured`. Values that change with time name their date.
 

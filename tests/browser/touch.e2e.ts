@@ -81,15 +81,16 @@ test('one finger turns the free view, a pinch comes closer, two fingers slide an
 
 test('a drag that starts on a name moves the map and selects nothing', async ({ page }) => {
   await start(page)
-  // Which names find room depends on where the planets are today.
-  const names = (await page.locator('.label:visible').allTextContents()).filter((name) => /^(Jupiter|Saturn|Uranus|Neptune|Pluto)$/.test(name))
-  expect(names.length).toBeGreaterThan(1)
-  const box = (await page.locator('.label:visible', { hasText: names[0] }).boundingBox())!
+  // Which names find room depends on where the planets are today, and changes with the drag.
+  const planet = page.locator('.label:visible', { hasText: /^(Jupiter|Saturn|Uranus|Neptune|Pluto)$/ }).first()
+  const box = (await planet.boundingBox())!
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
   const sun = await place(page, 'sun')
   await fingers(page, [[x, y]], [[x - 80, y + 40]])
   expect((await place(page, 'sun')).x - sun.x).toBeLessThan(-50)
   await expect(title(page)).toHaveText('Solar System')
-  await page.locator('.label:visible', { hasText: names[1] }).tap()
-  await expect(title(page)).toHaveText(names[1])
+  await page.waitForTimeout(400)
+  const name = (await planet.textContent())!
+  await planet.tap()
+  await expect(title(page)).toHaveText(name)
 })

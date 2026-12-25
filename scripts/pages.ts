@@ -8,12 +8,12 @@ import { SITE, THINGS, addressOf, thingAt, type Thing } from '../src/addresses.t
 import { BODIES, info, isProbe, moonsOf, starOf, type BodyId } from '../src/bodies.ts'
 import manifest from '../src/data/ephemeris.json' with { type: 'json' }
 import type { Curve } from '../src/ephemeris.ts'
-import { SOURCES, absence, formatKm, sourceUrl, type Fact, type Note, type SourceId } from '../src/facts.ts'
+import { SOURCES, absence, formatKm, sig, sourceUrl, type Fact, type Note, type SourceId } from '../src/facts.ts'
 import { momentsOf } from '../src/moments.ts'
-import { orbitOf } from '../src/orbits.ts'
+import { orbitOf, spanOf } from '../src/orbits.ts'
 import { readStars, starCurves } from '../src/stars.ts'
-import { SolarSystem } from '../src/system.ts'
-import { fromUnix, toUnix } from '../src/time.ts'
+import { LY_KM, SolarSystem } from '../src/system.ts'
+import { RANGE, fromUnix, toUnix } from '../src/time.ts'
 import { allCurves } from './curves.ts'
 
 export const ORIGIN = 'https://size-of-the-solar-system.fyi/'
@@ -28,7 +28,7 @@ const known = fromUnix(Date.parse(manifest.retrieved) / 1000)
 
 const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 /** For the middle of a sentence. Names and months keep their capital letter. */
-const lower = (text: string) => (/^[A-Z][a-z]+( [A-Z]| \d|$)/.test(text) && text.includes(' ') && !text.startsWith('About') ? text : text.replace(/^[A-Z](?=[a-z ])/, (c) => c.toLowerCase()))
+const lower = (text: string) => (/^[A-Z][a-z]+( [A-Z]| \d|$)/.test(text) && text.includes(' ') && !/^(About|Beyond|Between|From) /.test(text) ? text : text.replace(/^[A-Z](?=[a-z ])/, (c) => c.toLowerCase()))
 const day = (t: number) => new Date(toUnix(t) * 1000).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' })
 const to = (id: Thing['id'], name: string) => `<a href="${addressOf(id)}/">${esc(name)}</a>`
 const listOf = (all: { id: Thing['id']; name: string }[]) => `<ul>${all.map(({ id, name }) => `<li>${to(id, name)}</li>`).join('')}</ul>`
@@ -71,18 +71,31 @@ function momentOf(id: Thing['id'], today: number) {
   return today > end ? end - 0.01 : start + 0.01
 }
 
+/** Some moments from the whole time it is there. */
+function momentsIn(id: Thing['id']) {
+  const [orbit, body] = [orbitOf(id), asBody(id)]
+  const span = orbit ? spanOf(orbit) : body ? system.span(body) : RANGE
+  const [start, end] = [Math.max(span.start, RANGE.start), Math.min(span.end, RANGE.end)]
+  return [0.01, 0.21, 0.47, 0.76, 0.99].map((share) => start + share * (end - start)).filter((t) => !body || system.exists(body, t))
+}
+
 function pageOf(thing: Thing, today: number): Page {
   const { id } = thing
   const body = asBody(id)
   const t = momentOf(id, today)
   const about: About = aboutOf(id, t, system, table)
-  // What is the same three years earlier or later holds at any time.
-  const other = body && !system.exists(body, t - 1000) ? t + 1000 : t - 1000
-  const then = body && !system.exists(body, other) ? [] : orbitOf(id) ? about.facts : aboutOf(id, other, system, table).facts
-  const lasting = about.facts.filter((f) => then.some((g) => g.label === f.label && g.value === f.value))
+  // Only what is the same all along goes without a date.
+  const others = momentsIn(id).map((when) => aboutOf(id, when, system, table).facts)
+  const stays = (f: Fact, i: number): boolean => {
+    // This one belongs to the value before it.
+    if (f.label === 'Give or take') return stays(about.facts[i - 1], i - 1)
+    return others.every((then) => then.some((g) => g.label === f.label && g.value === f.value))
+  }
+  const lasting = about.facts.filter(stays)
   const dated = about.facts.filter((f) => !lasting.includes(f))
 
   const sources = new Sources(body)
+  const article = `${about.name} on Wikipedia`
   const rows = (facts: Fact[]) => facts.length ? `<dl>${facts.map((f) => `<div><dt>${f.to ? to(f.to, f.label) : esc(f.label)}</dt><dd>${esc(f.value)}${sources.cite(f.source)}</dd></div>`).join('')}</dl>` : ''
   const part = (title: string, content: string) => (content ? `<h2>${title}</h2>${content}` : '')
   const paragraph = (notes: Note[]) => `<p>${notes.map((n) => esc(n.text) + sources.cite(n.source)).join(' ')}</p>`
@@ -109,14 +122,15 @@ function pageOf(thing: Thing, today: number): Page {
     body ? part(body === 'sgra' ? 'Stars around it' : 'Moons', moonsOf(body).length ? listOf(moonsOf(body).map(info)) : '') : '',
     `<p>${around.join(' ')}</p>`,
   ]
-  const all = [...sources.list, ...(about.wikipedia ? [{ url: about.wikipedia, label: `${about.name} on Wikipedia` }] : [])]
+  const all = [...sources.list.map((s) => (s.url === about.wikipedia ? { ...s, label: article } : s)), ...(about.wikipedia && !sources.list.some((s) => s.url === about.wikipedia) ? [{ url: about.wikipedia, label: article }] : [])]
   parts.push(part('Sources', `<ol>${all.map((s) => `<li><a href="${esc(s.url)}">${esc(s.label)}</a></li>`).join('')}</ol>`))
 
   // As many values as search engines show.
-  let text = `${about.name}, ${lower(about.kind)}`
+  const far = body && starOf(body) ? ` about ${sig(system.distance(body, 'earth', t) / LY_KM, 2)} light-years from Earth` : ''
+  let text = `${about.name}, ${lower(about.kind.split(': ')[0])}${far}${lasting.length ? '' : `, on ${day(t)}`}`
   const end = '. At true scale, with sources.'
-  for (const [i, f] of (lasting.length ? lasting : dated).filter((f) => f.value !== 'Not measured yet').entries()) {
-    const more = `${i ? ', ' : ': '}${lower(f.label)} ${lower(f.value)}`
+  for (const [i, f] of (lasting.length ? lasting : dated).filter((f) => f.value !== 'Not measured yet' && !(far && ['From Earth', 'Give or take'].includes(f.label))).entries()) {
+    const more = `${i ? ', ' : ': '}${lower(f.label)}${/\d$/.test(f.label) ? ':' : ''} ${f.value.replace(/^(A|About|After|Between|From|In|Less|Magnitude|Too|Up) /, (word) => word.toLowerCase())}`
     if (text.length + more.length + end.length > 158) break
     text += more
   }

@@ -190,17 +190,17 @@ export class Menu {
       node('p', '', 'Have fun getting lost out there! Luit'),
       node('h2', '', 'What you see'),
       node('p', '', 'The years from 1950 to 2100. Only the view with the planets side by side leaves out the distances.'),
-      node('p', '', 'Dots, names, and lines are only guides. A line shows where an object has just been, and its whole path once you point at it or pick it. It has the measured color of the object, made stronger to tell them apart, or gray if nobody has measured it. The colors of the Sun and the probes are our choice. If a moon circles too fast to follow, an even ring stays.'),
+      node('p', '', 'Dots, names, and lines are only guides. A line shows where an object has just been, and its whole path once you point at it or pick it. It has the measured color of the object, made stronger to tell one from another, or gray if nobody has measured it. The colors of the Sun and the probes are our choice. If a moon circles too fast to follow, an even ring stays.'),
       node('p', '', 'Some things cannot be shown as they are, like the glow around the Sun or a night side. Pick an object to read what was changed.'),
       node('h2', '', 'Take it along'),
-      node('p', '', 'After the first visit, everything also works without a connection. The menu of most browsers can put it on your home screen or among your apps.'),
+      node('p', '', 'After the first visit, this also works without a connection, with less detailed maps of places you have not been to. The menu of most browsers can put it on your home screen or among your apps.'),
       sources,
       node('p', 'maker', link('https://claude.com', 'Claude Opus 5.6')),
       node('p', '', 'An AI model by Anthropic. It wrote all of the code, designed what you see, searched the papers for the values, and tested the result against NASA’s data.'),
       node('p', 'maker', link('https://luitpold.me', 'Luit')),
       node('p', '', 'The idea, the rules, and the decisions.'),
       node('p', 'made', 'A personal, non-commercial project.'),
-      node('p', 'made links', link(`${REPOSITORY}/releases`, `Version ${version}`), link(REPOSITORY, 'Code'), link(`${BASE}credits.txt`, 'Credits'), link(`${BASE}imprint/`, 'Imprint'), link(`${BASE}privacy/`, 'Privacy')),
+      node('p', 'made links', link(`${REPOSITORY}/releases`, `Version ${version}`), link(REPOSITORY, 'Code'), link(`${BASE}objects/`, 'All objects'), link(`${BASE}credits.txt`, 'Credits'), link(`${BASE}imprint/`, 'Imprint'), link(`${BASE}privacy/`, 'Privacy')),
     ]
   }
 
