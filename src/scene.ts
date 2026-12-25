@@ -574,7 +574,7 @@ export class PathLine {
   private buffer!: THREE.InstancedInterleavedBuffer
   private readonly geometry = new THREE.InstancedBufferGeometry()
 
-  constructor(color: string) {
+  constructor(color: string, width = lineWidth) {
     this.geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3))
     this.geometry.setIndex([0, 1, 2, 0, 2, 3])
     this.mesh = new THREE.Mesh(
@@ -583,7 +583,7 @@ export class PathLine {
         uColor: { value: new THREE.Color().setStyle(color, THREE.LinearSRGBColorSpace) },
         uStrength: this.strength,
         uFull: this.full,
-        uWidth: lineWidth,
+        uWidth: width,
         uPixels: pixels,
       }, { transparent: true, depthWrite: false }),
     )

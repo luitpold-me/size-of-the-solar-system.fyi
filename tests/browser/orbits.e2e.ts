@@ -26,7 +26,7 @@ test('the ISS is found, and shows its orbit without a place on it', async ({ pag
 test('from the planets side by side, what is missing on a date says so', async ({ page }) => {
   await start(page)
   await page.evaluate(() => window.app.setTime(Date.UTC(1960, 0, 1) / 864e5 - 10957.5))
-  for (const [name, why] of [['ISS', 'still on the ground'], ['Cassini', 'still on the ground']]) {
+  for (const [name, why] of [['ISS', 'still on the ground'], ['James Webb', 'still on the ground'], ['Cassini', 'still on the ground']]) {
     await page.keyboard.press('4')
     await expect(title(page)).toHaveText('Sizes')
     await page.keyboard.press('/')

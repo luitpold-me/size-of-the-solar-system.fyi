@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, frames, openMenu, search, start, test, title } from './app.ts'
+import { expect, frames, openMenu, place, search, start, test, title } from './app.ts'
 
 /** The families of all typefaces that were loaded. */
 const typefaces = (page: Page) => page.evaluate(async () => {
@@ -49,6 +49,11 @@ test.describe('in a browser set to Vietnamese', () => {
     await expect(title(page)).toHaveText('Trái Đất')
     await search(page, 'jupiter')
     await expect(title(page)).toHaveText('Sao Mộc')
+    // Also by the names they have in stories and horoscopes.
+    for (const [says, name] of [['dải ngân hà', 'Ngân Hà'], ['sao hôm', 'Sao Kim'], ['hoa tinh', 'Sao Hỏa'], ['bắc đẩu', 'Đại Hùng'], ['jupiter', 'Sao Mộc']]) {
+      await search(page, says)
+      await expect(title(page), says).toHaveText(name)
+    }
     // Links are the same in every language.
     expect(new URL(page.url()).pathname).toBe('/jupiter/')
   })
@@ -74,9 +79,23 @@ test.describe('in a browser set to Vietnamese', () => {
       expect(await wide(), section).toEqual([])
       await page.keyboard.press('Escape')
     }
-    await page.setViewportSize({ width: 390, height: 844 })
+    // The longest that the clock can say, with a way back to now.
+    for (let i = 0; i < 4; i++) await page.locator('#time button').nth(1).click()
+    await expect(page.locator('#clock')).toContainText('Chạy ngược')
+    await expect(page.locator('#time button').filter({ visible: true })).toHaveCount(4)
+    const buttons = await page.locator('#time button').evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map(({ width, right }) => [width, right]))
+    expect(Math.min(...buttons.map(([width]) => width))).toBeGreaterThan(35.9)
+    expect(Math.max(...buttons.map(([, right]) => right))).toBeLessThan(360.1)
+    // In the row, each name is at the height of its planet, so that nobody has to guess.
     await page.keyboard.press('4')
     await expect(title(page)).toHaveText('Kích thước')
+    for (const id of ['mercury', 'venus', 'earth', 'mars', 'neptune'] as const) {
+      const name = page.locator('#labels').getByText({ mercury: 'Sao Thủy', venus: 'Sao Kim', earth: 'Trái Đất', mars: 'Sao Hỏa', neptune: 'Sao Hải Vương' }[id], { exact: true })
+      await expect(name).toBeVisible()
+      const box = (await name.boundingBox())!
+      expect(Math.abs(box.y + box.height / 2 - (await place(page, id)).y), id).toBeLessThan(6)
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
     await expect.poll(() => page.locator('#labels').getByText('Sao Hải Vương', { exact: true }).evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(390)
   })
 })

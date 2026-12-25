@@ -219,6 +219,8 @@ test.describe('first visit', () => {
     await expect(page).toHaveTitle('Size of the Solar System')
     await page.getByRole('button', { name: 'Skip' }).click()
     await expect(flight(page)).toBeHidden()
+    // Whoever goes on by keyboard is not sent back to the start of the page.
+    await expect(page.locator('#title')).toBeFocused()
     await expect(page.locator('#menu-button')).toBeVisible()
     expect(await mode(page)).toBe('top')
     expect(await seen(page)).toBe(false)

@@ -212,7 +212,8 @@ export class Menu {
     const icons = [...document.querySelectorAll<HTMLButtonElement>('#bar button[data-icon]')].filter((b) => b.offsetWidth).map((b) => {
       const key = node('span')
       key.innerHTML = icon(b.dataset.icon as IconName)
-      return row(key, b.ariaLabel ?? '')
+      // The name of this one says what is on now.
+      return row(key, b.id === 'next-view' ? tr('Changes the view: top, tilted, or free') : b.ariaLabel ?? '')
     })
     return [node('dl', '', ...GESTURES.map(([key, text]) => row(key, text)), ...icons)]
   }
@@ -239,7 +240,7 @@ export class Menu {
       node('p', '', tr('Have fun getting lost out there! Luit')),
       node('h2', '', tr('What you see')),
       node('p', '', tr('The years from 1950 to 2100. Only “Sizes” leaves out the distances.')),
-      node('p', '', tr('Dots, names, and lines are only guides. A line shows where an object has just been, and its whole path once you point at it or pick it. They are white, and yellow for what people built. The objects themselves have their true colors. If a moon circles too fast to follow, an even ring stays.')),
+      node('p', '', tr('Dots, names, and lines are only guides. A line shows where an object has just been, and its whole path once you point at it or pick it. They are white, and yellow for what people built; the dots of the Milky Way are explained in its details. The objects themselves have their true colors. If a moon circles too fast to follow, an even ring stays.')),
       node('p', '', tr('Some things cannot be shown as they are, like the glow around the Sun or a night side. Pick an object to read what was changed.')),
       node('h2', '', tr('Take it along')),
       node('p', '', tr('After the first visit, this also works without a connection, with less detailed maps of places you have not been to. The menu of most browsers can put it on your home screen or among your apps.')),

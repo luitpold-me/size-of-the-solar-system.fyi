@@ -5,7 +5,7 @@ import type { Group } from './groups.ts'
 import type { Orbit } from './orbits.ts'
 import { node } from './ui.ts'
 import type { Vista } from './vistas.ts'
-import { tr } from './words.ts'
+import { alsoCalled, tr } from './words.ts'
 
 type Goal = Body | Group | Orbit | Border | Vista | Figure
 
@@ -14,7 +14,7 @@ const LIMIT = 7
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd')
 const squeeze = (text: string) => plain(text).replace(/[^\p{L}\p{N}]/gu, '')
 
-/** Best matches first: the whole name, start of the name, start of a word, inside the name, kind of object. In any language, the English words find it, too. */
+/** Best matches first: the whole name, start of the name, start of a word, inside the name, kind of object or another name. In any language, the English words find it, too. */
 export function find<T extends Pick<Body, 'name' | 'key' | 'kind' | 'rank' | 'also'>>(query: string, bodies: readonly T[]): T[] {
   const q = squeeze(query)
   const first = q ? bodies.length : LIMIT
@@ -31,7 +31,7 @@ export function find<T extends Pick<Body, 'name' | 'key' | 'kind' | 'rank' | 'al
       return rest.startsWith(q) || [w, rest].includes(q.replace(/s$/, ''))
     })
   }
-  const score = (b: T) => Math.min(scoreOf(b.name), scoreOf(b.key), [b.kind, tr(b.kind), b.also ?? ''].some(isKind) ? 3 : Infinity)
+  const score = (b: T) => Math.min(scoreOf(b.name), scoreOf(b.key), [b.kind, tr(b.kind), b.also ?? '', alsoCalled(b.key)].some(isKind) ? 3 : Infinity)
   return bodies.map((b) => ({ b, s: score(b) })).filter((x) => x.s < Infinity)
     .sort((x, y) => x.s - y.s || y.b.rank - x.b.rank).slice(0, first).map((x) => x.b)
 }

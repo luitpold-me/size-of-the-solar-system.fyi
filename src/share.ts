@@ -51,6 +51,12 @@ export function writeView(v: View) {
   return parts.join('&')
 }
 
+/** Whether a link asks for a date for which there is no data. */
+export function outOfRange(hash: string) {
+  const t = fromUnix(Date.parse(new URLSearchParams(hash.replace(/^#/, '')).get('time') ?? '') / 1000)
+  return t < RANGE.start || t > RANGE.end
+}
+
 /** Anybody can write a link, so nothing in it is taken on trust. Null: this is not one of ours. */
 export function readView(hash: string): View | null {
   const q = new URLSearchParams(hash.replace(/^#/, ''))

@@ -39,7 +39,7 @@ import { ROW, rowOf, systemKm, type Row } from './row.ts'
 import { Scale, type Stop } from './scale.ts'
 import { PathLine, SolarScene, type Frame } from './scene.ts'
 import { Search } from './search.ts'
-import { readView, writeView, type View } from './share.ts'
+import { outOfRange, readView, writeView, type View } from './share.ts'
 import { Signs } from './signs.ts'
 import { SmallMoons } from './small-moons.ts'
 import { Music } from './music.ts'
@@ -292,12 +292,12 @@ async function start() {
 
   function select(id: BodyId, focus = true, size?: number) {
     if (!system.has(id)) return later(() => select(id, focus, size))
-    const km = size ?? viewKm(id)
     if (!system.exists(id, t)) {
       // To where it would be: its planet, or everything around the Sun.
       const { parent } = info(id)
       return around(parent && parent !== 'sun' ? (systemKm(parent) ?? viewKm(parent)) : OVERVIEW_KM, { kind: 'absent', id }, parent ?? 'sun')
     }
+    const km = size ?? viewKm(id)
     leave()
     leaveRow(id)
     sound.play('go')
@@ -542,7 +542,8 @@ async function start() {
   const [LATER, BRAKES] = [0.075, 1]
   /** How somebody looked at space before, to go back to that. */
   let usual: Mode = 'top'
-  const tall = () => area.height > area.width
+  /** On a small phone the row stands upright a little earlier, because the names of the small planets need the room beside it. */
+  const tall = () => area.height > area.width * (area.width < 500 ? 0.6 : 1)
   /** From a planet of the row to its name, and how high a line of names is, px. */
   const [NAME_GAP, NAME_ROOM] = [8, 22]
   const rowHeight = ({ down, long, wide }: Row) => {
@@ -556,7 +557,7 @@ async function start() {
     const height = row ? (fitted ?? camera.height) : 4e5
     const screen = (height * (row?.down ?? tall() ? innerHeight : innerWidth)) / innerHeight
     const screens = (id: BodyId) => sig(system.distance(id, 'sun', t) / screen, 2)
-    return tr`True sizes and tilts. Not true: distances and light. Earth belongs ${screens('earth')} screens from the Sun, Neptune ${screens('neptune')}.`
+    return tr`True sizes and tilts. Not true: distances and light. Earth would be ${screens('earth')} screens from the Sun, Neptune ${screens('neptune')}.`
   }
 
   function lineUp() {
@@ -683,7 +684,10 @@ async function start() {
     tour = null
     document.body.classList.remove('touring')
     $('#labels').inert = false
+    const inside = tourBox.contains(document.activeElement)
     tourBox.hidden = true
+    // Its button is gone, and the keyboard goes on from the title.
+    if (inside) titleBox.focus({ preventScroll: true })
     menu.set('intro', false)
   }
 
@@ -2845,7 +2849,7 @@ async function start() {
       if (tour !== null) endTour()
       if (thing) choose(thing.id)
       else if (route) route.guide ? startGuide(route.guide) : lineUp()
-      else if (hash.length > 1) say(tr('Damaged link. Here is the whole system.'))
+      else if (hash.length > 1) say(outOfRange(hash) ? tr('The date in this link is outside the years 1950 to 2100. Here is the whole system today.') : tr('Damaged link. Here is the whole system.'))
     })
     return Boolean(view || thing || route)
   }

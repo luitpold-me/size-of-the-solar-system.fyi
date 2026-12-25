@@ -75,6 +75,8 @@ test('a link into a ride rides on, and a damaged one says so', async ({ page }) 
   // Another link in the same tab.
   await page.evaluate(() => { location.hash = '#at=planet9&view=top' })
   await expect(page.locator('#status')).toContainText('Damaged link')
+  await page.evaluate(() => { location.hash = '#at=mars&view=top&km=20000&turn=0,90&time=1900-01-01T00:00:00Z' })
+  await expect(page.locator('#status')).toContainText('outside the years 1950 to 2100')
 })
 
 test('links to what cannot be shown leave a working page', async ({ page }) => {

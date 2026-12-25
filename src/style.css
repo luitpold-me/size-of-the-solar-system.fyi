@@ -203,6 +203,9 @@ button.stop:hover { background: var(--signal); color: #000; }
 /* ---- the details ---- */
 #panel { position: fixed; right: var(--right); top: calc(var(--edge) + var(--high) + var(--touch) + 12px); z-index: 1; width: var(--side); max-height: calc(100dvh - var(--zone) - var(--high) - 144px); overflow: auto; overscroll-behavior: contain; padding: 20px 26px 8px; border-top: 1px solid #fff; background: var(--ground); animation: drop 0.45s var(--snap); }
 #panel .close { position: sticky; top: -20px; z-index: 1; float: right; width: 44px; height: 44px; margin: -14px -18px 0 8px; background: var(--ground); }
+/* What is scrolled passes below it, or it would hide the ends of the values. Only the title starts out on the same line. */
+#panel .close::before { content: ''; position: absolute; inset: 0 0 0 -100vw; z-index: -1; background: inherit; pointer-events: none; }
+#panel :is(h1, .key > div:first-child) { position: relative; z-index: 2; }
 #panel h1 { font-size: min(48px, (var(--side) - 100px) / (var(--chars) * 0.55)); font-weight: 200; letter-spacing: -0.01em; line-height: 1; text-wrap: balance; }
 #panel h1 + .kind { margin-top: 8px; }
 #panel .kind { color: var(--dim); }
@@ -219,7 +222,7 @@ button.stop:hover { background: var(--signal); color: #000; }
 #panel .key > div:first-child { display: grid; padding: 0 0 12px; border: 0; }
 #panel .key > div:first-child dd { grid-row: 1; margin: 0; font-size: 32px; font-weight: 200; line-height: 1.1; text-align: left; }
 #panel .act { gap: 8px; margin: 14px 0; }
-#panel .act > * { flex: 1; justify-content: center; }
+#panel .act > * { flex: 1 0 auto; justify-content: center; white-space: nowrap; }
 #panel h2, #menu h2 { color: var(--soft); font-size: 15px; font-weight: 500; }
 #panel h2 { margin-top: 16px; }
 #panel .swatch::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 9px; border: 2px solid var(--c); background: var(--c); }
@@ -343,6 +346,8 @@ button.stop:hover { background: var(--signal); color: #000; }
   :is(#views, #links) [data-icon] { flex: 1; width: auto; height: 52px; }
   #time { position: fixed; inset: var(--high) var(--right) auto var(--left); }
   #clock { flex: 1; display: flex; flex-wrap: wrap; gap: 0 10px; justify-items: start; margin: 0 4px 0 20px; font-size: 14px; }
+  /* All four, next to the longest date. */
+  #time [data-icon] { flex: 0 1 44px; min-width: 36px; }
 
   #search { left: 0; top: 0; width: 100vw; padding-top: var(--high); }
   #found { max-height: 50dvh; }
@@ -443,7 +448,7 @@ button.stop:hover { background: var(--signal); color: #000; }
   .switch i { border: 1px solid; }
   .switch i::before { forced-color-adjust: none; background: CanvasText; }
   .switch[aria-checked='true'] i::before { background: Highlight; }
-  #found [aria-selected='true'] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  #found [aria-selected='true'], .text[aria-pressed='true'] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }

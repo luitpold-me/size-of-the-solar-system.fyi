@@ -4,7 +4,10 @@
 export const language = globalThis.document?.documentElement.lang.startsWith('vi') ? 'vi' : 'en'
 /** For numbers and dates. */
 export const locale = { en: 'en-US', vi: 'vi-VN' }[language]
-const words: Record<string, string> | null = language === 'vi' ? (await import('./vi.ts')).default : null
+const translation = language === 'vi' ? await import('./vi.ts') : null
+const words: Record<string, string> | null = translation?.default ?? null
+/** What else people call something in the language of the page, for the search. `key` is its English name. */
+export const alsoCalled = (key: string) => (translation?.others as Record<string, string> | undefined)?.[key] ?? ''
 
 /**
  * In the language of the page: tr('Planet'), or tr`${far} from Earth`, whose key is '{0} from Earth'. Spaces around a text

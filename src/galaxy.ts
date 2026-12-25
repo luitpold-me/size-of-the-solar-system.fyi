@@ -165,6 +165,8 @@ const PLACES = [2000, 12_000] as const
 /** From within, the glow is a haze in front of everything, so it comes last. It also goes on the way to the center. */
 const GLOW = [6000, 40_000] as const
 const RETRY_MS = 10_000
+/** Width of the dark line below a bright one, px. */
+const EDGE = { value: 5 }
 
 export class Galaxy {
   readonly mesh = new THREE.Group()
@@ -177,11 +179,14 @@ export class Galaxy {
   }
   private readonly glow: THREE.Mesh
   private corners = ''
-  private readonly lines = TRACES.map(({ points, over }) => {
+  private readonly lines = TRACES.flatMap(({ points, over }) => {
     const path: Path = { count: points.length, points: Float64Array.from(points.flatMap((p) => scale(p, LY_KM))), days: new Float64Array(points.length), center: [0, 0, 0], back: 0 }
-    const drawn = new PathLine(PLAIN)
-    if (over) drawn.mesh.renderOrder = 1
-    return { path, drawn }
+    if (!over) return [{ path, over: false, drawn: new PathLine(PLAIN) }]
+    // Among so many bright dots, a line can only be seen on a dark one.
+    return [new PathLine('#000', EDGE), new PathLine(PLAIN)].map((drawn, i) => {
+      drawn.mesh.renderOrder = 1 + i
+      return { path, over: true, drawn }
+    })
   })
   private dots: THREE.Points | null = null
   private loading = false
@@ -262,9 +267,10 @@ export class Galaxy {
     own.uLight.value = this.shown
     // Between the stars, a line without anything around it would say nothing. They come when the arms can be seen as arms.
     const strength = lines * Math.max(0, 2 * this.shown - 1)
-    for (const { path, drawn } of this.lines) {
+    for (const { path, over, drawn } of this.lines) {
       drawn.mesh.visible = strength > 0
-      if (strength) drawn.set(path, strength, 0.8, true, f)
+      // An even line has 0.3 of its color, so three times that is nearly all of it.
+      if (strength) over ? drawn.set(path, 3 * strength, 0, true, f) : drawn.set(path, strength, 0.8, true, f)
     }
   }
 }
