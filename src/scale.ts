@@ -156,6 +156,8 @@ export class Scale {
     this.marks = way ? way.map(markOf) : this.stops.map(stopOf)
     // On the page they stand from small to large, which is the order for the keyboard.
     this.root.append(...[...this.marks].sort((a, b) => a.mark.km - b.mark.km).map((m) => m.el))
+    // Those that can wait at an end get their room first, from the outside in.
+    this.marks.sort((a, b) => Number(b.waits) - Number(a.waits) || (a.waits ? b.mark.km - a.mark.km : 0))
     this.low = NaN
     this.width = 0
     this.measure()
@@ -224,15 +226,16 @@ export class Scale {
     this.flag.classList.toggle('left', !moves && x > width * 0.6)
 
     const taken: [number, number][] = []
-    // Those that wait at an end come from the outside in.
-    const ends = [0, 0]
-    for (const m of [...this.marks].sort((a, b) => Number(b.waits) - Number(a.waits) || (a.waits ? b.mark.km - a.mark.km : 0))) {
+    /** How far in the next one can wait on either side, px. */
+    const ends = [4, 4]
+    for (const m of this.marks) {
       let at = this.at(m.mark.km)
       let half = m.width / 2
-      const waits = m.waits && moves && (at < half || at > width - half - ends[1] * 2 * WAITS)
+      const waits = m.waits && moves && (at < half + ends[0] - 4 || at > width - half - ends[1] + 4)
       if (waits) {
         const end = at > width / 2 ? 1 : 0
-        at = end ? width - WAITS * (1 + 2 * ends[1]++) - 4 : WAITS * (1 + 2 * ends[0]++) + 4
+        at = end ? width - ends[1] - WAITS : ends[0] + WAITS
+        ends[end] += 2 * WAITS + AIR + 1
         half = WAITS
       } else if (this.way || !moves) at = Math.max(half, Math.min(width - half, at))
       const shown = at - half > -1 && at + half < width + 1 && taken.every(([l, r]) => at + half + AIR < l || at - half - AIR > r)

@@ -1236,7 +1236,7 @@ async function start() {
             const { id, km } = nearestSurface(eyeInSpace())
             return tell(far, `${formatKm(km)} to ${called(id)}`, lightTime(km))
           }
-          tell(far, `${pixel()}.${(radiusOf('sun') * innerHeight) / camera.height > SEEN ? '' : ' Even the Sun is smaller.'}`)
+          tell(far, `${pixel()}.${(2 * radiusOf('sun') * innerHeight) / camera.height < 1 ? ' Even the Sun is smaller.' : ''}`)
         },
       }
       case 'near':
@@ -1817,15 +1817,16 @@ async function start() {
     tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(above > 0 ? above : r.bottom + 8)}px)`
   }
   const hideTip = () => { tip.hidden = true }
+  const wordsOf = (b: HTMLElement) => b.ariaLabel ?? b.textContent
   /** Pressed just now. Its name stays away until the pointer has been somewhere else, also when the button is made anew. */
   let pressed: string | null = null
   document.addEventListener('pointerover', (e) => {
     const b = e.pointerType === 'mouse' && !menu.open ? iconAt(e) : null
-    if (!b || b.ariaLabel !== pressed) pressed = null
+    if (!b || wordsOf(b) !== pressed) pressed = null
     if (b && pressed === null) showTip(b)
     else hideTip()
   })
-  document.addEventListener('click', (e) => { pressed = iconAt(e)?.ariaLabel ?? null })
+  document.addEventListener('click', (e) => { const b = iconAt(e); pressed = b && wordsOf(b) })
   document.addEventListener('focusin', (e) => {
     const b = iconAt(e)
     if (b?.matches(':focus-visible') && !menu.open) showTip(b)
@@ -2220,7 +2221,8 @@ async function start() {
     /** The body that the title names. Borders and orbits have no line from there, so they keep their small names. */
     function titled() {
       const about = topic()
-      return about.kind === 'body' ? about.id : null
+      // The first flight goes without the title.
+      return tour === null && about.kind === 'body' ? about.id : null
     }
 
     function pointOut() {
@@ -2426,9 +2428,10 @@ async function start() {
   /** The names of the planets stand in a line of their own, each next to its planet, as soon as that has arrived. */
   function nameRow(down: boolean, all: number): Placement[] {
     const half = ((row!.wide / 2) * innerHeight) / camera.height
-    /** Where the last name of each line ends. If there is no room next to it, the next line is for the next one. */
-    const lines = down ? 2 : Math.max(1, Math.min(3, Math.round((area.top + area.height - center.y - half) / NAME_ROOM)))
-    const ends = Array<number>(lines).fill(-Infinity)
+    /** Where the last name of each line ends. If there is no room next to it, the next line is for the next one: first below the row, and then above. */
+    const linesIn = (px: number, most: number) => Math.max(0, Math.min(most, Math.round(px / NAME_ROOM)))
+    const below = down ? 2 : Math.max(1, linesIn(area.top + area.height - center.y - half, 3))
+    const ends = Array<number>(below + (down ? 0 : linesIn(center.y - half - area.top, 2))).fill(-Infinity)
     const stands = camera.height < 1.02 * (fitted ?? Infinity)
     const first = ROW.findIndex(({ id }) => id === opening.from)
     return places.map((p, i) => {
@@ -2439,6 +2442,8 @@ async function start() {
         const aside = -half - (down ? NAME_GAP + width : NAME_ROOM / 2)
         const edge = Math.sqrt(Math.max(0, p.radius ** 2 - aside ** 2))
         const [x, y] = down ? [p.x + aside, Math.max(area.top + NAME_ROOM / 2, p.y + edge)] : [p.x + edge + NAME_GAP, p.y + aside]
+        // Its line is the first one above the row.
+        if (ends.length > below) ends[below] = x + width + 3
         return { id: p.id, x, y, radius: 0, visible, bare: true, name: { x, y } }
       }
       const x = Math.max(6, Math.min(innerWidth - 6 - width, p.x - width / 2))
@@ -2446,7 +2451,8 @@ async function start() {
       const line = ends.findIndex((end) => from >= end)
       if (line < 0) return { ...p, visible: false }
       ends[line] = to
-      const name = down ? { x: line ? p.x - half - NAME_GAP - width : p.x + half + NAME_GAP, y: p.y } : { x, y: center.y + half + (line + 0.5) * NAME_ROOM }
+      const y = line < below ? center.y + half + (line + 0.5) * NAME_ROOM : center.y - half - (line - below + 0.5) * NAME_ROOM
+      const name = down ? { x: line ? p.x - half - NAME_GAP - width : p.x + half + NAME_GAP, y: p.y } : { x, y }
       return { ...p, name, visible }
     })
   }

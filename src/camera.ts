@@ -426,10 +426,14 @@ export class Camera {
     }
     if (!this.flight && this.mode !== 'free') this.height = Math.max(this.minHeight, Math.min(this.maxHeight, this.height))
     if (this.mode === 'top') {
+      const before = this.basis()
       if (!this.pose) Object.assign(this, topPose(this.height))
-      // How deep the focus lies cannot be seen, but the stars are shown around it. So it stays level with what is followed while the view turns.
-      const { forward } = this.basis()
-      if (!this.persp) this.offset = sub(this.offset, scale(forward, dot(this.offset, forward)))
+      // What is followed keeps its place on the screen while the view turns, so the way out and back ends where it began.
+      // How deep the focus lies cannot be seen, but the stars are shown around it, so it stays level with what is followed.
+      if (!this.persp) {
+        const { right, up } = this.basis()
+        this.offset = add(scale(right, dot(this.offset, before.right)), scale(up, dot(this.offset, before.up)))
+      }
     }
   }
 

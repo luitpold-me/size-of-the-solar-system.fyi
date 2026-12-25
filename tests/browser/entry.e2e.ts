@@ -9,7 +9,7 @@ const caption = (page: Page) => page.locator('.row #title .far')
 const mode = (page: Page) => page.evaluate(() => window.app.camera.mode)
 
 test.describe('planets side by side', () => {
-  for (const [name, width, height] of [['a desktop', 1200, 800], ['a phone', 360, 740], ['a phone on its side', 740, 360]] as const) {
+  for (const [name, width, height] of [['a desktop', 1200, 800], ['a phone', 360, 740], ['a small phone', 360, 640], ['a short phone', 390, 664], ['a phone on its side', 740, 360], ['a small phone on its side', 640, 360]] as const) {
     test(`all planets fit on ${name}, at true size, with nothing in front of them`, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await start(page)
@@ -32,6 +32,10 @@ test.describe('planets side by side', () => {
       expect(px('mercury') / px('earth')).toBeCloseTo(2440.5 / 6378.1, 1)
       // Every name is there, and every small planet can be told apart.
       for (const id of PLANETS) await expect(page.locator('.label', { hasText: new RegExp(`^${id}$`, 'i') })).toBeVisible()
+      const names = await page.locator('.label').evaluateAll((all) => all.filter((el) => el.checkVisibility({ visibilityProperty: true })).map((el) => { const { x, y, width, height } = el.getBoundingClientRect(); return { name: el.textContent, x, y, width, height } }))
+      for (const [i, a] of names.entries()) for (const b of names.slice(i + 1)) {
+        expect(a.x + a.width <= b.x + 9 || b.x + b.width <= a.x + 9 || a.y + a.height <= b.y + 9 || b.y + b.height <= a.y + 9, `${a.name} and ${b.name}`).toBe(true)
+      }
     })
   }
 

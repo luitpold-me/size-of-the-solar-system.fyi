@@ -48,7 +48,7 @@
       #loading rect { fill: #f2e205; animation: light 1.2822s linear infinite; }
       @keyframes loading { from { opacity: 0; } }
       @keyframes light { from { transform: translateX(0); } to { transform: translateX(300px); } }
-      @media (prefers-reduced-motion: reduce) { #loading rect { display: none; } }
+      @media (prefers-reduced-motion: reduce) { #loading rect { animation: none; transform: translateX(150px); } }
     </style>
   </head>
   <body>

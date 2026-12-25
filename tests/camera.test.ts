@@ -165,3 +165,16 @@ test('a view from above that a link holds is the one it was made in, at any size
     expect(length(sub(there.basis().forward, back.basis().forward))).toBeLessThan(1e-9)
   }
 })
+
+test('out to the whole galaxy and back, a view from above that was moved aside ends where it began', () => {
+  const c = new Camera()
+  const place: Vec3 = [4.5e9, -1.2e9, 0]
+  c.restore('top', 0, 0, 1.27e10, place)
+  c.update(0.016)
+  for (const up of [true, false]) for (let i = 0; i <= 300; i++) {
+    const share = up ? i / 300 : 1 - i / 300
+    c.height = 1.27e10 * (4e18 / 1.27e10) ** share
+    c.update(0.016)
+  }
+  expect(length(sub(c.offset, place)) / length(place)).toBeLessThan(1e-6)
+})

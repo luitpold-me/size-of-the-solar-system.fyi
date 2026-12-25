@@ -241,3 +241,15 @@ for (const [width, tall] of [[1200, 800], [360, 640], [844, 390]]) {
     }
   })
 }
+
+test('on a phone, the ways to the whole system and to the galaxy are always there', async ({ page }) => {
+  for (const [width, height] of [[360, 740], [390, 664], [430, 932]] as const) {
+    await page.setViewportSize({ width, height })
+    await start(page)
+    for (const id of ['earth', 'jupiter', 'sgra'] as const) {
+      await page.evaluate((id) => window.app.select(id), id)
+      await frames(page, 20)
+      for (const key of ['H', 'G']) await expect(page.locator(`#scale .stop[data-key="${key}"]`), `${key} at ${id}, ${width} px`).not.toHaveClass(/\bout\b/)
+    }
+  }
+})
