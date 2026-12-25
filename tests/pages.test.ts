@@ -52,7 +52,7 @@ describe('pages', () => {
 
   test('what changes with time names its date, and what does not stands above it', () => {
     const { article } = pageAt('/saturn/')
-    const [lasting, dated] = article.split(/<h2>On [A-Z][a-z]+ \d+, \d{4}<\/h2>/)
+    const [lasting, dated] = article.split(/<h2>On [A-Z][a-z]+ \d+, \d{4}, at \d\d:\d\d UTC<\/h2>/)
     expect(lasting).toContain('120,536 km')
     expect(lasting).not.toContain('From Earth')
     expect(dated).toContain('From Earth')
@@ -62,7 +62,7 @@ describe('pages', () => {
     }
     // A mission that is over has the values of its last day, and says how it ended.
     const cassini = pageAt('/cassini/').article
-    expect(cassini).toContain('<h2>On September 15, 2017</h2>')
+    expect(cassini).toMatch(/<h2>On September 15, 2017, at \d\d:\d\d UTC<\/h2>/)
     expect(cassini).toContain('burned up in Saturn’s atmosphere')
   })
 

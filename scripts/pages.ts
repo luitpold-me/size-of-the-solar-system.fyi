@@ -32,6 +32,8 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').
 /** For the middle of a sentence. Names and months keep their capital letter. */
 const lower = (text: string) => (/^[A-Z][a-z]+( [A-Z]| \d|$)/.test(text) && text.includes(' ') && !/^(About|Beyond|Between|From) /.test(text) ? text : text.replace(/^[A-Z](?=[a-z ])/, (c) => c.toLowerCase()))
 const day = (t: number) => new Date(toUnix(t) * 1000).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' })
+/** Quick moons are elsewhere an hour later, so a day alone would not say enough. */
+const minute = (t: number) => `${day(t)}, at ${new Date(toUnix(t) * 1000).toISOString().slice(11, 16)} UTC`
 const to = (id: Thing['id'], name: string) => `<a href="${addressOf(id)}/">${esc(name)}</a>`
 const listOf = (all: { id: Thing['id']; name: string }[]) => `<ul>${all.map(({ id, name }) => `<li>${to(id, name)}</li>`).join('')}</ul>`
 
@@ -84,7 +86,8 @@ function momentsIn(id: Thing['id']) {
 function pageOf(thing: Thing, today: number): Page {
   const { id } = thing
   const body = asBody(id)
-  const t = momentOf(id, today)
+  // For exactly the minute that the page names.
+  const t = fromUnix(Math.floor(toUnix(momentOf(id, today)) / 60) * 60)
   const about: About = aboutOf(id, t, system, table)
   // Only what is the same all along goes without a date.
   const others = momentsIn(id).map((when) => aboutOf(id, when, system, table).facts)
@@ -114,7 +117,7 @@ function pageOf(thing: Thing, today: number): Page {
   const parts = [
     `<h1>${esc(about.name)}</h1><p>${esc(about.kind)}</p>`,
     rows(lasting),
-    part(`On ${day(t)}`, rows(dated)),
+    part(`On ${minute(t)}`, rows(dated)),
     about.more ? part(about.more.title, rows(about.more.facts)) : '',
     part('Moments of its flight', moments.length ? `<dl>${moments.map((m) => {
       const more = [...(m.t > known ? ['planned'] : []), ...(m.within ? [`within ${formatKm(m.within)}`] : [])].join(', ')
@@ -129,7 +132,7 @@ function pageOf(thing: Thing, today: number): Page {
 
   // As many values as search engines show.
   const far = body && starOf(body) ? ` about ${sig(system.distance(body, 'earth', t) / LY_KM, 2)} light-years from Earth` : ''
-  let text = `${about.name}, ${lower(about.kind.split(': ')[0])}${far}${lasting.length ? '' : `, on ${day(t)}`}`
+  let text = `${about.name}, ${lower(about.kind.split(': ')[0])}${far}${lasting.length ? '' : `, on ${minute(t)}`}`
   const end = '. At true scale, with sources.'
   for (const [i, f] of (lasting.length ? lasting : dated).filter((f) => f.value !== 'Not measured yet' && !(far && ['From Earth', 'Give or take'].includes(f.label))).entries()) {
     const more = `${i ? ', ' : ': '}${lower(f.label)}${/\d$/.test(f.label) ? ':' : ''} ${f.value.replace(/^(A|About|After|Between|From|In|Less|Magnitude|Too|Up) /, (word) => word.toLowerCase())}`
@@ -148,7 +151,7 @@ function pageOf(thing: Thing, today: number): Page {
       about: { '@type': 'Thing', name: about.name, description: about.kind, ...(about.wikipedia ? { sameAs: about.wikipedia } : {}) },
       mainEntity: {
         '@type': 'Dataset', name: `Values of ${about.name}`, description: text + end, isAccessibleForFree: true,
-        variableMeasured: [...lasting.map((f) => property(f)), ...dated.map((f) => property(f, day(t))), ...(about.more?.facts ?? []).map((f) => property(f))],
+        variableMeasured: [...lasting.map((f) => property(f)), ...dated.map((f) => property(f, minute(t))), ...(about.more?.facts ?? []).map((f) => property(f))],
         citation: all.map((s) => s.url),
       },
     },

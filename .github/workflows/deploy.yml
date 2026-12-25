@@ -52,6 +52,7 @@ jobs:
         run: |
           [ "$DRY" = " " ] || echo "::warning::Nothing is copied. To deploy, set the repository variable DEPLOY_DRY_RUN to false."
           to="$NAME@$HOST:domains/size-of-the-solar-system.fyi/public_html/"
-          ssh="ssh -p $PORT -i $HOME/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=20"
+          # The server does not always answer the machines of GitHub at the first try.
+          ssh="ssh -p $PORT -i $HOME/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=20 -o ConnectionAttempts=5"
           rsync -rlvzc $DRY -e "$ssh" dist/assets "$to"
           rsync -rlvzc $DRY -e "$ssh" --delay-updates --exclude /assets dist/ "$to"
