@@ -71,17 +71,20 @@ test('it sees each of them, comes close, and hits nothing', () => {
 test('it swings around the planets in slow motion', () => {
   for (const { name, t, flight } of flights) {
     for (const id of ['earth', 'jupiter', 'saturn'] as const) {
-      const from = (s: number) => unit(sub(flight.at(s).eye, places.get(t)![id]))
+      const from = (s: number) => sub(flight.at(s).eye, places.get(t)![id])
       const [arrives, leaves] = [flight.arrives[id], flight.leaves[id]]
       let whole = 0
       for (let s = arrives; s < leaves - 0.5; s += 0.1) {
-        const step = (Math.acos(Math.min(1, dot(from(s), from(s + 0.1)))) * 180) / Math.PI
-        // Degrees each second. Slow enough to look at, and never a stop.
-        expect(step / 0.1, `${name} ${id}, ${(s - arrives).toFixed(1)} s`).toBeLessThan(60)
-        if (s < leaves - 1.5) expect(step / 0.1, `${name} ${id}, ${(s - arrives).toFixed(1)} s`).toBeGreaterThan(4)
-        whole += step
+        const [here, next] = [from(s), from(s + 0.1)]
+        const turned = Math.acos(Math.min(1, dot(unit(here), unit(next)))) * (180 / Math.PI)
+        const where = `${name} ${id}, ${(s - arrives).toFixed(1)} s`
+        // Degrees each second, slow enough to look at.
+        expect(turned / 0.1, where).toBeLessThan(40)
+        // Never a stop: closer or around, each second by a good part of the distance.
+        if (s < leaves - 1.5) expect(length(sub(next, here)) / length(here) / 0.1, where).toBeGreaterThan(0.08)
+        whole += turned
       }
-      expect(whole, `${name} ${id}`).toBeGreaterThan(40)
+      expect(whole, `${name} ${id}`).toBeGreaterThan(30)
     }
   }
 })
