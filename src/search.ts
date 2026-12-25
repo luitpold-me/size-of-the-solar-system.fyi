@@ -3,7 +3,7 @@ import type { Border } from './borders.ts'
 import type { Figure } from './figures.ts'
 import type { Group } from './groups.ts'
 import type { Orbit } from './orbits.ts'
-import { node } from './ui.ts'
+import { iconButton, node } from './ui.ts'
 import type { Vista } from './vistas.ts'
 import { alsoCalled, tr } from './words.ts'
 
@@ -73,7 +73,9 @@ export class Search {
     Object.assign(input, { type: 'text', placeholder: tr('Find'), autocomplete: 'off', spellcheck: false, enterKeyHint: 'go', role: 'combobox', ariaLabel: tr('Find an object'), ariaExpanded: 'false', ariaAutoComplete: 'list' })
     input.setAttribute('aria-controls', list.id)
     this.count.role = 'status'
-    root.append(input, list, this.count)
+    // On a phone, the keyboard covers the button that opened it.
+    const shut = iconButton('close', tr('Close'), () => this.leave(), 'close')
+    root.append(input, shut, list, this.count)
     opener.ariaExpanded = 'false'
 
     // A press on the list or the button must not take the focus from the field, which would close it.
@@ -87,10 +89,7 @@ export class Search {
         e.preventDefault()
         this.go((this.active + step + this.found.length) % this.found.length)
       } else if (e.key === 'Enter' && !e.isComposing && this.found[this.active]) this.choose(this.found[this.active].id)
-      else if (e.key === 'Escape') {
-        this.close()
-        if (this.pressed) opener.focus()
-      }
+      else if (e.key === 'Escape') this.leave()
     })
   }
 
@@ -110,6 +109,11 @@ export class Search {
     if (!this.open) return
     this.toggle(false)
     this.input.blur()
+  }
+
+  private leave() {
+    this.close()
+    if (this.pressed) this.opener.focus()
   }
 
   private choose(id: Goal['id']) {

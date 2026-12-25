@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, eyeFrom, frames, goTo, length, look, openDetails, place, start, sub, test, title } from './app.ts'
+import { expect, eyeFrom, frames, goTo, length, look, openDetails, place, search, start, sub, test, title } from './app.ts'
 
 // Only Chromium lets a test place real fingers.
 test.skip(({ browserName }) => browserName !== 'chromium')
@@ -18,6 +18,16 @@ async function fingers(page: Page, from: Point[], to: Point[], steps = 10) {
     await frames(page, 1)
   }
   await send('touchEnd', [])
+  await frames(page)
+}
+
+/** Does not wait for frames in between: on a busy computer, a few of them can take longer than there is time for the second tap. */
+async function tapTwice(page: Page, [x, y]: Point) {
+  const cdp = await page.context().newCDPSession(page)
+  for (let i = 0; i < 2; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 0 }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
   await frames(page)
 }
 
@@ -138,10 +148,6 @@ for (const mode of ['top', 'free'] as const) {
     await start(page, mode === 'free' ? 'free' : undefined)
     await visit(page, 'saturn')
     const { x, y, radius } = await place(page, 'saturn')
-    // A tap on nothing.
-    const beside = await emptyPoint(page)
-    await fingers(page, [beside], [beside], 0)
-    await expect(title(page)).toHaveText('Saturn')
     // Two fingers that come apart far from it.
     await fingers(page, [[60, y + 150], [110, y + 150]], [[20, y + 150], [180, y + 150]])
     await expect(title(page)).toHaveText('Saturn')
@@ -151,21 +157,64 @@ for (const mode of ['top', 'free'] as const) {
   })
 }
 
-test('two quick taps come closer, and a tap much later does not', async ({ page }) => {
+for (const mode of ['top', 'free'] as const) {
+  test(`a tap beside the chosen object, or on it, lets go of it in the ${mode} view`, async ({ page }) => {
+    await start(page, mode === 'free' ? 'free' : undefined)
+    const tap = async (at: [number, number]) => fingers(page, [at], [at], 0)
+    for (const where of ['beside', 'on it']) {
+      await visit(page, 'saturn')
+      const { x, y, radius } = await place(page, 'saturn')
+      await tap(where === 'beside' ? await emptyPoint(page) : [x, y])
+      await expect(title(page), where).toHaveText('Solar System')
+      // The view stays where it is.
+      const after = await place(page, 'saturn')
+      expect(Math.hypot(after.x - x, after.y - y, after.radius - radius), where).toBeLessThan(2)
+    }
+    // Another tap chooses it again, and one on something else goes there.
+    const { x, y } = await place(page, 'saturn')
+    await tap([x, y])
+    await expect(title(page)).toHaveText('Saturn')
+    // A constellation is no object that could be tapped again.
+    await search(page, 'orion')
+    await expect(title(page)).toHaveText('Orion')
+    await frames(page, 60)
+    await tap(await emptyPoint(page))
+    await expect(title(page)).not.toHaveText('Orion')
+  })
+}
+
+test('a tap beside a ride does not end it', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => window.app.startRide('mars'))
+  await expect(title(page)).toHaveText('Sunlight to Mars')
+  // Until the Sun is no longer all around.
+  for (let i = 0; i < 4; i++) await page.locator('#faster').tap()
+  let beside: Point = [0, 0]
+  await expect(async () => { beside = await emptyPoint(page) }).toPass()
+  await fingers(page, [beside], [beside], 0)
+  await page.waitForTimeout(500)
+  await expect(title(page)).toHaveText('Sunlight to Mars')
+})
+
+test('two quick taps come closer, and a single one does not', async ({ page }) => {
   await start(page)
   await visit(page, 'saturn')
   const { radius } = await place(page, 'saturn')
   const beside = await emptyPoint(page)
-  const tap = () => fingers(page, [beside], [beside], 0)
-  await tap()
-  await page.waitForTimeout(400)
-  await tap()
-  expect((await place(page, 'saturn')).radius / radius).toBeCloseTo(1, 2)
-  await page.waitForTimeout(400)
-  await tap()
-  await tap()
+  await tapTwice(page, beside)
   await expect.poll(async () => (await place(page, 'saturn')).radius / radius).toBeGreaterThan(1.5)
+  // Nothing was let go of, on the object itself neither.
+  await page.waitForTimeout(400)
   await expect(title(page)).toHaveText('Saturn')
+  const { x, y, radius: closer } = await place(page, 'saturn')
+  await tapTwice(page, [x, y])
+  await expect.poll(async () => (await place(page, 'saturn')).radius / closer).toBeGreaterThan(1.5)
+  await page.waitForTimeout(400)
+  await expect(title(page)).toHaveText('Saturn')
+  const { radius: now } = await place(page, 'saturn')
+  await fingers(page, [beside], [beside], 0)
+  await expect(title(page)).toHaveText('Solar System')
+  expect((await place(page, 'saturn')).radius / now).toBeCloseTo(1, 2)
 })
 
 test('a button leads back to what somebody has lost', async ({ page }) => {

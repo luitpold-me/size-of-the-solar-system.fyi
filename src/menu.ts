@@ -58,7 +58,7 @@ const KEYS: [string, string][] = [
   ['H', tr('Whole system')], ['G', tr('Whole galaxy')], ['/', tr('Find an object')], ['L', tr('Ride the light')], ['F', tr('Flash of light from what is in focus')], ['M', tr('Music on and off')], ['C', tr('Share this view')], [tr('Space'), tr('Pause')], [', .', tr('Slower, faster')], ['N', tr('Back to now')], ['R', tr('Center the view')], ['Esc', tr('Close, or open this menu')],
 ]
 const GESTURES: [string, string][] = [
-  [tr('Tap a name'), tr('Go there')], [tr('One finger'), tr('Move the map, or turn the free view around the object')], [tr('Pinch'), tr('Zoom to the object, or to the closest one')], [tr('Double tap'), tr('Zoom in')],
+  [tr('Tap a name'), tr('Go there')], [tr('Tap beside it, or it again'), tr('Let go of it')], [tr('One finger'), tr('Move the map, or turn the free view around the object')], [tr('Pinch'), tr('Zoom to the object, or to the closest one')], [tr('Double tap'), tr('Zoom in')],
   [tr('Two fingers'), tr('Slide or turn in the free view')], [tr('Ruler'), tr('Drag it to zoom')], [tr('Center'), tr('Back to the object, upright')],
 ]
 

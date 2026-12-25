@@ -254,6 +254,8 @@ const words: Record<string, string> = {
   'Slide or turn in the free view': 'Trượt hoặc xoay trong góc nhìn tự do',
   'Tap a name': 'Chạm vào một cái tên',
   'Go there': 'Đi đến đó',
+  'Tap beside it, or it again': 'Chạm bên cạnh, hoặc chạm lại vào nó',
+  'Let go of it': 'Bỏ chọn',
   'Ruler': 'Thước đo',
   'Drag it to zoom': 'Kéo nó để thu phóng',
   'Back to the menu': 'Quay lại menu',

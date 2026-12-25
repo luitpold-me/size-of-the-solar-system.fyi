@@ -10,7 +10,8 @@ export interface InputHandlers {
   /** Two fingers turn around their middle. Clockwise is positive. */
   twist(angle: number): void
   zoom(logFactor: number, x: number, y: number): void
-  tap(x: number, y: number, finger: boolean): void
+  /** May return what has to wait until it is clear that no second tap of a finger follows. */
+  tap(x: number, y: number, finger: boolean): (() => void) | undefined
   /** Two quick taps of a finger in the same place. The first one has come as a tap, too. */
   again(x: number, y: number): void
   /** Mouse moving without a button. Null when it leaves. */
@@ -34,6 +35,8 @@ export function listen(canvas: HTMLCanvasElement, on: InputHandlers) {
   /** Where a press without a drag ended. */
   let tapped: { x: number; y: number; finger: boolean } | null = null
   let lastTap = { at: -Infinity, x: 0, y: 0 }
+  /** The timer of what a tap still has to do. */
+  let waits: ReturnType<typeof setTimeout> | undefined
   /** What two fingers do: one thing at a time until one of them is lifted. All at once, nobody could zoom without turning and moving the view as well. */
   let both: { from: ReturnType<typeof middle>; does: 'zoom' | 'twist' | 'slide' | null; moved: Set<number> } | null = null
 
@@ -51,6 +54,7 @@ export function listen(canvas: HTMLCanvasElement, on: InputHandlers) {
 
   // Names lie above the canvas. A drag may start on one, and a second finger may land anywhere.
   addEventListener('pointerdown', (e) => {
+    clearTimeout(waits)
     const name = (e.target as Element).closest('.label') !== null
     if (e.target !== canvas && !name && !pointers.size) return
     if (!pointers.size) {
@@ -133,8 +137,10 @@ export function listen(canvas: HTMLCanvasElement, on: InputHandlers) {
     tapped = null
     const twice = finger && at - lastTap.at < AGAIN_MS && Math.hypot(x - lastTap.x, y - lastTap.y) < AGAIN_PX
     lastTap = { at: twice ? -Infinity : at, x, y }
-    if (twice) on.again(x, y)
-    else on.tap(x, y, finger)
+    if (twice) return on.again(x, y)
+    const then = on.tap(x, y, finger)
+    if (finger) waits = then && setTimeout(then, AGAIN_MS)
+    else then?.()
   })
   canvas.addEventListener('pointerleave', () => on.hover(null, 0))
   addEventListener('contextmenu', (e) => { if (e.target === canvas || (e.target as Element).closest('.label')) e.preventDefault() })

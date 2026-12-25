@@ -2497,9 +2497,11 @@ async function start() {
     tap(x, y, finger) {
       // A finger may miss a name by more than a dot, of which there can be hundreds.
       const id = finger && row?.down ? planetAt(x, y) : nearest(x, y, 14) ?? (finger ? nearest(x, y, 24, (id) => labels.reads(id)) : undefined) ?? dotAt(x, y, 14)
-      if (id) enter(id)
-      // Beside everything, a click lets go of what is chosen. What runs goes on. A finger often only misses.
-      else if (!finger && (sheet || (panel && 'id' in panel))) goBack()
+      const chosen = panel
+      const again = finger && !row && chosen?.kind === 'body' && chosen.id === id
+      if (id && !again) enter(id)
+      // Beside everything, a tap lets go of what is chosen. A finger can also tap the object again. What runs goes on.
+      else if (sheet || (chosen && 'id' in chosen)) return () => { if (panel === chosen) goBack() }
     },
     again(x, y) {
       // The first tap has started a trip if there was something below it.

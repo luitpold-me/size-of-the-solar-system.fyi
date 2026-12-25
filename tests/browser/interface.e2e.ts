@@ -802,6 +802,11 @@ test.describe('what the bar of a phone opens', () => {
     await page.locator('#found li').first().click()
     await expect(title(page)).toHaveText('Mars')
     await expect(page.locator('#search')).toBeHidden()
+    // The keyboard of a phone covers the bar, so there is another way out.
+    await page.locator(find).click()
+    await page.locator('#search .close').click()
+    await expect(page.locator('#search')).toBeHidden()
+    await expect(title(page)).toHaveText('Mars')
     // The way back of the browser leads out of it, too.
     await page.locator(find).click()
     await page.goBack()
