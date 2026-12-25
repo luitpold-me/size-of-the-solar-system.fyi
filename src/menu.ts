@@ -188,7 +188,7 @@ export class Menu {
       return el
     }
     return [
-      row('From the Sun to Pluto', 'The first flight again, in less than 20 seconds', () => this.on.flight()),
+      row('From the Sun to Pluto', 'The first flight again, in half a minute', () => this.on.flight()),
       ...GUIDES.map((g) => row(g.name, `${g.about}. ${g.stops.length} stops`, () => this.on.guide(g))),
     ]
   }

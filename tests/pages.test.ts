@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { everything, fill, pageAt, pages, sitemap } from '../scripts/pages.ts'
-import { THINGS, addressOf, thingAt } from '../src/addresses.ts'
+import { ROUTES, THINGS, addressOf, thingAt } from '../src/addresses.ts'
 import { readView } from '../src/share.ts'
 
 const index = readFileSync('index.html', 'utf8')
@@ -17,6 +17,8 @@ describe('addresses', () => {
     expect(['saturn', 'voyager1', 'star-atlas', 'atlas', 'figure-hya', 'sgra', 'galaxy', 'iss'].map((id) => addressOf(id as 'saturn')))
       .toEqual(['saturn', 'voyager-1', 'atlas-star', 'atlas', 'hydra-constellation', 'sagittarius-a', 'milky-way', 'iss'])
     // Files and pages of the site.
+    for (const { address } of ROUTES) expect(thingAt(address)).toBeUndefined()
+    expect(ROUTES.map(({ address }) => address)).toEqual(['sizes', 'how-big-is-it', 'four-planets-in-twelve-years', 'moons-worth-a-visit', 'what-constellations-really-are'])
     for (const taken of ['assets', 'objects', 'previews', 'imprint', 'privacy', '', '/']) expect(thingAt(taken)).toBeUndefined()
   })
 
@@ -29,7 +31,7 @@ describe('addresses', () => {
 
 describe('pages', () => {
   test('each has its own title and words of a fitting length', () => {
-    expect(all).toHaveLength(THINGS.length + 1)
+    expect(all).toHaveLength(THINGS.length + ROUTES.length + 1)
     expect(new Set(all.map((p) => p.title)).size).toBe(all.length)
     for (const { path, text } of all) {
       expect(text.length, path).toBeGreaterThan(50)

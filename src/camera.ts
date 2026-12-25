@@ -143,6 +143,11 @@ export class Camera {
   get bound() {
     return this.flight?.h1 ?? this.usual
   }
+  /** The view after the trip that is under way, or as it is. */
+  get goal(): { yaw: number; pitch: number; height: number; offset: Vec3 } {
+    const { yaw, pitch }: { yaw: number; pitch: number } = this.pose?.to ?? this
+    return { yaw, pitch, height: this.flight ? this.flight.h1 : this.mode === 'free' ? this.usual : this.height, offset: this.flight?.to ?? this.offset }
+  }
   private get usually() {
     return this.perspective ? TAN / this.tan : 1
   }

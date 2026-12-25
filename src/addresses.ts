@@ -1,8 +1,9 @@
-/** The address of everything that has a card: /saturn/, /voyager-1/, /orion/. */
+/** The address of everything that has a card: /saturn/, /voyager-1/, /orion/. And of the row of sizes and the tours. */
 import { BODIES } from './bodies.ts'
 import { BORDERS } from './borders.ts'
 import { FIGURES } from './figures.ts'
 import { GROUPS } from './groups.ts'
+import { GUIDES, type Guide } from './guides.ts'
 import { ORBITS } from './orbits.ts'
 import { VISTAS } from './vistas.ts'
 
@@ -22,5 +23,11 @@ for (const thing of THINGS) {
 }
 
 export const addressOf = (id: Thing['id']) => ADDRESSES.get(id)!
+const lastOf = (path: string) => path.split('/').findLast((part) => part) ?? ''
 /** What a path like /saturn/ is about. */
-export const thingAt = (path: string) => BY_ADDRESS.get(path.split('/').findLast((part) => part) ?? '')
+export const thingAt = (path: string) => BY_ADDRESS.get(lastOf(path))
+
+/** The planets side by side, or a tour. */
+export type Route = { address: string; name: string; guide: Guide | null }
+export const ROUTES: Route[] = [{ address: 'sizes', name: 'Sizes of the planets', guide: null }, ...GUIDES.map((guide) => ({ address: plain(guide.name), name: guide.name, guide }))]
+export const routeAt = (path: string) => ROUTES.find(({ address }) => address === lastOf(path))

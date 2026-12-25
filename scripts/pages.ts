@@ -4,12 +4,13 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { aboutOf, type About } from '../src/about.ts'
-import { SITE, THINGS, addressOf, thingAt, type Thing } from '../src/addresses.ts'
+import { ROUTES, SITE, THINGS, addressOf, routeAt, thingAt, type Route, type Thing } from '../src/addresses.ts'
 import { BODIES, info, isProbe, moonsOf, starOf, type BodyId } from '../src/bodies.ts'
 import manifest from '../src/data/ephemeris.json' with { type: 'json' }
 import type { Curve } from '../src/ephemeris.ts'
 import { SOURCES, absence, formatKm, sig, sourceUrl, type Fact, type Note, type SourceId } from '../src/facts.ts'
 import { momentsOf } from '../src/moments.ts'
+import { ROW } from '../src/row.ts'
 import { orbitOf, spanOf } from '../src/orbits.ts'
 import { readStars, starCurves } from '../src/stars.ts'
 import { LY_KM, SolarSystem } from '../src/system.ts'
@@ -153,6 +154,29 @@ function pageOf(thing: Thing, today: number): Page {
   }
 }
 
+/** The planets side by side, and the tours: the text of each stop, for today. */
+function routePage({ address, name, guide }: Route, today: number): Page {
+  const sources = new Sources(null)
+  const path = `${address}/`
+  const parts = guide
+    ? guide.stops.map((stop) => {
+      const probe = guide.probe && stop.passes ? momentsOf(guide.probe, system).find((m) => m.near === stop.passes)!.t : today
+      const about = THINGS.find((x) => x.id === stop.about)
+      return `<h2>${esc(stop.title)}</h2><p>${esc(stop.text(system, probe))}${sources.cite(stop.source)}</p>${about ? `<p>${to(about.id, about.name)}</p>` : ''}`
+    })
+    : [`<dl>${ROW.map(({ id }) => {
+      const size = aboutOf(id, today, system, table).facts.find((f) => f.label.startsWith('Diameter'))!
+      return `<div><dt>${to(id, info(id).name)}</dt><dd>${esc(size.value)}${sources.cite(size.source)}</dd></div>`
+    }).join('')}</dl>`]
+  const text = guide ? `${guide.about}. A tour with ${guide.stops.length} stops through the solar system at true scale, with sources.` : 'The Sun and the planets side by side, at their true sizes and tilts. Only the distances between them are left out.'
+  return {
+    path, title: `${name} | ${SITE}`, text,
+    article: [`<h1>${esc(name)}</h1><p>${esc(text)}</p>`, ...parts, `<p>See it in <a href="./">the solar system at true scale</a>, or pick from <a href="objects/">everything there is to see</a>.</p>`,
+      `<h2>Sources</h2><ol>${sources.list.map((s) => `<li><a href="${esc(s.url)}">${esc(s.label)}</a></li>`).join('')}</ol>`].join(''),
+    data: { '@context': 'https://schema.org', '@type': 'WebPage', name, url: ORIGIN + path, description: text, inLanguage: 'en-US', isPartOf: { '@type': 'WebSite', name: SITE, url: ORIGIN }, citation: sources.list.map((s) => s.url) },
+  }
+}
+
 /** Everything by its kind, best known first. */
 function kinds() {
   const groups = new Map<string, Thing[]>()
@@ -174,7 +198,7 @@ function startPage(): Page {
   const few = kinds().map(({ name, all }) => `<h2>${esc(name)}</h2>${listOf(all.slice(0, FEW))}`).join('')
   return {
     path: '', title: SITE, text: TEXT,
-    article: `<h1>${SITE}</h1><p>${TEXT} It covers 1950 to 2100.</p><p><a href="objects/">All ${THINGS.length.toLocaleString('en-US')} objects</a></p>${few}`,
+    article: `<h1>${SITE}</h1><p>${TEXT} It covers 1950 to 2100.</p><p><a href="objects/">All ${THINGS.length.toLocaleString('en-US')} objects</a></p><ul>${ROUTES.map(({ address, name }) => `<li><a href="${address}/">${esc(name)}</a></li>`).join('')}</ul>${few}`,
     data: {
       '@context': 'https://schema.org', '@type': 'WebApplication', name: SITE, url: ORIGIN, description: TEXT, applicationCategory: 'EducationalApplication',
       operatingSystem: 'Any', browserRequirements: 'WebGL 2', isAccessibleForFree: true, inLanguage: 'en-US', image: `${ORIGIN}preview.jpg`,
@@ -183,10 +207,10 @@ function startPage(): Page {
 }
 
 const now = () => fromUnix(Date.now() / 1000)
-export const pages = () => [startPage(), ...THINGS.map((thing) => pageOf(thing, now()))]
+export const pages = () => [startPage(), ...ROUTES.map((route) => routePage(route, now())), ...THINGS.map((thing) => pageOf(thing, now()))]
 export function pageAt(path: string) {
-  const thing = thingAt(path)
-  return thing ? pageOf(thing, now()) : startPage()
+  const [thing, route] = [thingAt(path), routeAt(path)]
+  return thing ? pageOf(thing, now()) : route ? routePage(route, now()) : startPage()
 }
 /** The list for the page about all objects. */
 export const everything = () => kinds().map(({ name, all }) => `<h2>${esc(name)}</h2>${listOf(all)}`).join('')

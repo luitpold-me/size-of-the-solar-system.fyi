@@ -1,7 +1,7 @@
 import './style.css'
 import { SIGNAL, accentOf } from './accents.ts'
 import { aboutOf } from './about.ts'
-import { SITE, THINGS, addressOf, thingAt, type Thing } from './addresses.ts'
+import { ROUTES, SITE, THINGS, addressOf, routeAt, thingAt, type Thing } from './addresses.ts'
 import { TRACES, traceOf } from './arms.ts'
 import { BODIES, MARKED, STARS, called, info, isDeep, isProbe, isStar, moonsOf, type Body, type BodyId } from './bodies.ts'
 import paths from './data/ephemeris.json'
@@ -27,7 +27,7 @@ import { Labels, SEEN, type Box, type LabelId, type Placement } from './labels.t
 import { Lead } from './lead.ts'
 import { Menu, type Settings } from './menu.ts'
 import { momentsOf, stagingOf, type Moment } from './moments.ts'
-import type { Guide } from './guides.ts'
+import { GUIDES, type Guide } from './guides.ts'
 import { ORBITS, orbitOf, ringOf, spanOf, type Orbit, type OrbitId } from './orbits.ts'
 import { Outlines } from './outlines.ts'
 import { PACES } from './paces.ts'
@@ -128,10 +128,12 @@ async function start() {
   function later(go: () => void) {
     say('Loading small moons, asteroids, and probes')
     wish = go
+    const how = quiet
     loadRest().then(() => {
       if (!smallMoons || wish !== go) return
       status.classList.remove('on')
-      go()
+      if (how) quietly(go)
+      else go()
     })
   }
 
@@ -282,6 +284,7 @@ async function start() {
       const { parent } = info(id)
       return around(parent && parent !== 'sun' ? (systemKm(parent) ?? viewKm(parent)) : OVERVIEW_KM, { kind: 'absent', id }, parent ?? 'sun')
     }
+    leave()
     leaveRow(id)
     sound.play('go')
     const before = ride && ride.to !== id ? ride.before : null
@@ -299,12 +302,14 @@ async function start() {
   /** For what is not there on this date. The view stays, except that the row says nothing about anything else. */
   function tellOf(card: Subject, focus = true) {
     if (row) return around(OVERVIEW_KM, card)
+    leave()
     sound.play('go')
     open(card, focus)
   }
 
   /** Looks at everything around the Sun or a planet up to a distance, or around a point `aside` from there. */
   function around(km: number, card: Subject | null = null, center: BodyId = 'sun', aside?: Vec3) {
+    leave()
     leaveRow(center === 'sun' ? null : center)
     const mode = ride?.before ?? camera.mode
     const riding = ride !== null
@@ -372,19 +377,27 @@ async function start() {
   // ---- guided tours -----------------------------------------------------------------------
   function startGuide(of: Guide) {
     if (!smallMoons) return later(() => startGuide(of))
-    guide = { of, step: 0, body: null, border: null, figure: null, vista: null }
+    leave()
+    guide = stopOf(of, 0)
     leaveRow(null)
     goNow()
     camera.setMode(of.mode)
     visit(0)
   }
 
+  function stopOf(of: Guide, step: number): NonNullable<typeof guide> {
+    const { about } = of.stops[step]
+    const [edge, chart, whole] = [borderOf(about), figureOf(about), vistaOf(about)]
+    return { of, step, body: edge || chart || whole ? null : (about as BodyId), border: edge?.id ?? null, figure: chart?.id ?? null, vista: whole?.id ?? null }
+  }
+
   /** Goes to a stop, and back to it when a card that was open in between is closed. */
   function visit(step: number) {
     const { of } = guide!
     const { about, view, passes, apart } = of.stops[step]
-    const [edge, chart, whole] = [borderOf(about), figureOf(about), vistaOf(about)]
-    guide = { of, step, body: edge || chart || whole ? null : (about as BodyId), border: edge?.id ?? null, figure: chart?.id ?? null, vista: whole?.id ?? null }
+    const [chart, whole] = [figureOf(about), vistaOf(about)]
+    leave()
+    guide = stopOf(of, step)
     endFlash()
     if (chart) return apart ? pullApart(chart.id, { kind: 'guide' }) : seeFigure(chart.id, { kind: 'guide' })
     if (whole) return overlook(whole, { kind: 'guide' })
@@ -395,6 +408,7 @@ async function start() {
   }
 
   function endGuide() {
+    leave()
     guide = null
     goNow()
     camera.setMode('top')
@@ -465,6 +479,7 @@ async function start() {
   }
 
   function toFigure(card: Subject, look: Look) {
+    leave()
     leaveRow(null)
     sound.play('go')
     endRide()
@@ -531,6 +546,7 @@ async function start() {
   }
 
   function lineUp() {
+    leave()
     if (ride) overview()
     if (!row) {
       sound.play('go', 5)
@@ -631,6 +647,7 @@ async function start() {
   const [SWELLS, LIFTS] = [0.9, 0.25]
 
   function startTour() {
+    leave()
     // The date stays, but in faster time the planets would run away from the flight.
     gear = 1
     slowdown = null
@@ -888,6 +905,7 @@ async function start() {
     if (!system.exists(to, t0)) return refuse(absence(to, t0, system).text)
     const aim = system.aimLight(to, t0, radiusOf(to))
     if (!aim) return refuse(`The data for ${called(to)} ends before this light would arrive.`)
+    leave()
     sound.play('ride')
     flash = null
     ride = { to, t0, ...aim, speed: 1, back: true, before: ride?.before ?? (row ? usual : camera.mode) }
@@ -934,7 +952,8 @@ async function start() {
     const { to, seconds } = ride!
     say(`After ${formatDuration(seconds)}, this light reaches ${called(to)}.`)
     sound.play('arrive')
-    select(to, false)
+    // Nobody asked for that, and going back into the light would only lead here again.
+    quietly(() => select(to, false))
   }
 
   // ---- a flash of light in all directions ---------------------------------------------------
@@ -951,6 +970,7 @@ async function start() {
     if (!smallMoons) return later(() => startFlash(from))
     const next = flashFrom(from, t, system)
     if (!next?.arrivals.length) return refuse('The data ends before this light would arrive anywhere.')
+    leave()
     sound.play('flash')
     flash = next
     met = 0
@@ -993,10 +1013,12 @@ async function start() {
   function viewNow(): View {
     const light = ride ? { kind: 'ride' as const, body: ride.to, after: (t - ride.t0) * DAY, back: ride.back }
       : flash ? { kind: 'flash' as const, body: flash.from, after: (t - flash.t0) * DAY, back: true } : null
+    // On the way somewhere, that is what counts, not a point on the way.
+    const goal = camera.goal
     return {
       mode: camera.mode, at: target === 'photon' ? ride!.to : target, card: selected() ?? absent() ?? group() ?? orbit() ?? border() ?? figure()?.id ?? vista(), light,
-      km: camera.mode === 'free' ? camera.usual : camera.height / tallness(),
-      offset: camera.offset, yaw: camera.yaw, pitch: camera.pitch,
+      km: camera.mode === 'free' ? goal.height : goal.height / tallness(),
+      offset: goal.offset, yaw: goal.yaw, pitch: goal.pitch,
       t: isNow() && !flash ? null : t, speed: ride?.speed ?? Math.sign(gear) * SPEEDS[Math.abs(gear) - 1][0], paused,
       // Whoever opens a link in the middle of a moment gets to where time slows down, or it would run on and on.
       ...(slowdown && { t: slowdown.t, speed: 1, paused: slowdown.pause }),
@@ -1049,7 +1071,7 @@ async function start() {
   }
 
   async function share() {
-    history.replaceState(null, '', viewLink())
+    history.replaceState(history.state, '', viewLink())
     try {
       if (coarse.matches && navigator.share) await navigator.share({ title: document.title, url: location.href })
       else {
@@ -1139,6 +1161,23 @@ async function start() {
   function render() {
     renderTitle()
     renderSheet()
+    watchBack()
+  }
+
+  /** Where the system has a gesture or a button to go back, as on Android, that closes what lies open before it leaves the place. */
+  let back: CloseWatcher | null = null
+  function watchBack() {
+    const wanted = sheet !== null && coarse.matches && 'CloseWatcher' in window
+    if (wanted === (back !== null)) return
+    if (!wanted) {
+      back!.destroy()
+      return void (back = null)
+    }
+    back = new CloseWatcher()
+    back.onclose = () => {
+      back = null
+      if (sheet) showSheet(null)
+    }
   }
 
   /** New content for one of them. The keyboard stays where it was. */
@@ -1202,21 +1241,94 @@ async function start() {
     titleBox.ariaLabel = titleBox.querySelector('h1')!.textContent
     refreshTitle = () => (nameOf(topic()) === nameOf(about) ? update() : renderTitle())
     update()
-    tellAddress('id' in about ? about.id : null)
+    tellAddress(about)
   }
 
   // Taken now, because later the address is another one.
   const home = new URL('./', document.baseURI).pathname
-  /** What the address names. Undefined until the one somebody came with has been read. */
-  let addressed: Thing['id'] | null | undefined
+  /** What the address stands for. Undefined until the one somebody came with has been read. */
+  let addressed: string | undefined
   /** The address goes along with the title, so that it can be copied or kept at any time. */
-  function tellAddress(id: Thing['id'] | null) {
+  function tellAddress(about: Topic) {
     // The first flight passes by everything and is about nothing.
-    if (addressed === undefined || tour !== null || id === addressed) return
-    addressed = id
-    const thing = THINGS.find((x) => x.id === id)
-    history.replaceState(null, '', thing ? `${home}${addressOf(thing.id)}/` : home)
-    document.title = thing ? `${thing.name} | ${SITE}` : SITE
+    if (addressed === undefined || tour !== null) return
+    const thing = 'id' in about ? THINGS.find((x) => x.id === about.id) : null
+    const route = about.kind === 'row' ? ROUTES[0] : about.kind === 'guide' ? ROUTES.find((r) => r.guide === guide!.of) : null
+    const name = thing?.name ?? route?.name
+    // A ride and each stop of a tour are places too, although they have no address of their own.
+    const now = `${thing?.id ?? route?.address ?? (['ride', 'flash'].includes(about.kind) ? about.kind : '')}${about.kind === 'guide' ? ` ${guide!.step}` : ''}`
+    if (now === addressed) return
+    addressed = now
+    const address = thing ? `${home}${addressOf(thing.id)}/` : route ? `${home}${route.address}/` : home
+    if (left) {
+      history.replaceState(left, '')
+      history.pushState({ entry: ++entry }, '', address)
+      kept.delete(entry)
+      left = null
+    } else history.replaceState(history.state, '', address)
+    document.title = name ? `${name} | ${SITE}` : SITE
+  }
+
+  // ---- back and forward -------------------------------------------------------------------
+  /** One place in the browser's history. All of it stays in the browser. */
+  interface Entry { entry: number; view?: string; guide?: { id: string; step: number; open: boolean } | null }
+  let { entry = 0 } = (history.state ?? {}) as Partial<Entry>
+  /** Places that somebody left by going back or ahead. By then, the browser no longer lets us write to them. */
+  const kept = new Map<number, Entry>()
+  const entryNow = (): Entry => ({ entry, view: writeView(viewNow()), guide: guide && { id: guide.of.id, step: guide.step, open: panel?.kind === 'guide' } })
+  /** What the place that somebody is about to leave looks like, until the next one has its address. */
+  let left: Entry | null = null
+  /** While something happens that is no step of its own. */
+  let quiet = false
+
+  /** Before somebody goes to another place. Moving and zooming are no steps, or the way back would be endless. */
+  function leave() {
+    if (left || quiet || tour !== null || addressed === undefined) return
+    left = entryNow()
+    // Whoever goes to where they are already has left nothing.
+    queueMicrotask(() => (left = null))
+  }
+
+  function quietly(go: () => void) {
+    const before = quiet
+    quiet = true
+    try { go() } finally { quiet = before }
+  }
+
+  /** Exactly the view that somebody left there. */
+  function goTo({ view, guide: at }: Entry) {
+    const [seen, of] = [readView(view ?? ''), GUIDES.find(({ id }) => id === at?.id)]
+    if (menu.open) menu.close()
+    quietly(() => {
+      if (!seen) return void (readAddress({ hash: '', pathname: location.pathname }) || overview())
+      if (!smallMoons && (of || needsRest(seen))) return later(() => goTo({ entry, view, guide: at }))
+      sound.play('go', -5)
+      show(seen)
+      if (!calm()) canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350)
+      if (!of?.stops[at!.step]) return
+      guide = stopOf(of, at!.step)
+      if (at!.open) open({ kind: 'guide' }, false)
+      else render()
+    })
+  }
+
+  addEventListener('popstate', ({ state }: { state: Partial<Entry> | null }) => {
+    // Somebody typed another address. That has no place of ours yet.
+    if (typeof state?.entry !== 'number') return
+    if (tour === null) kept.set(entry, entryNow())
+    entry = state.entry
+    goTo(kept.get(entry) ?? { ...state, entry })
+  })
+  /** After another page or a new start of this one, everything is as it was. When somebody leaves, it is too late to write that down. */
+  let unsaved = 0
+  function save(dt: number) {
+    unsaved += dt
+    // Safari allows 100 changes in 30 seconds.
+    if (unsaved < 1 || tour !== null || camera.travels) return
+    unsaved = 0
+    const now = entryNow()
+    const old = history.state as Entry | null
+    if (now.view !== old?.view || now.guide?.step !== old?.guide?.step || now.guide?.open !== old?.guide?.open) history.replaceState(now, '')
   }
 
   /** Writes what is below a name, and how long light needs for that way. */
@@ -2625,9 +2737,11 @@ async function start() {
       measure()
       fitRow()
     }
+    save(dt)
   }
 
-  const asked = readView(location.hash)
+  const before = history.state as Entry | null
+  const asked = readView(before?.view ?? location.hash)
   if (asked && needsRest(asked)) await loadRest()
   render()
   measure()
@@ -2636,28 +2750,40 @@ async function start() {
   /** Whether the address asked for a view of its own. */
   function readAddress({ hash, pathname }: { hash: string; pathname: string }) {
     const view = readView(hash)
-    const thing = thingAt(hash.length > 1 ? hash.slice(1) : pathname)
-    addressed = null
-    if (view) {
-      show(view)
-      // Loading the page again leads back here.
-      history.replaceState(null, '', location.pathname + hash)
-    } else {
+    const path = hash.length > 1 ? hash.slice(1) : pathname
+    const [thing, route] = [thingAt(path), routeAt(path)]
+    addressed = ''
+    quietly(() => {
+      if (view) {
+        show(view)
+        // Loading the page again leads back here.
+        return history.replaceState(history.state, '', location.pathname + hash)
+      }
       if (tour !== null) endTour()
       if (thing) choose(thing.id)
+      else if (route) route.guide ? startGuide(route.guide) : lineUp()
       else if (hash.length > 1) say('Damaged link. Here is the whole system.')
-    }
-    return view !== null || thing !== undefined
+    })
+    return Boolean(view || thing || route)
   }
-  // By now, the address may have gone along with the title already.
-  addEventListener('hashchange', (e) => readAddress(new URL(e.newURL)))
+  addEventListener('hashchange', (e) => {
+    // Going back can change this part of the address, too.
+    if (history.state) return
+    kept.set(entry, entryNow())
+    history.replaceState({ entry: ++entry }, '')
+    // By now, the address may have gone along with the title already.
+    readAddress(new URL(e.newURL))
+  })
   loadRest().then(() => {
     // Keeps the site on the device, unless somebody asked their browser to save data.
     const { connection } = navigator as { connection?: { saveData: boolean } }
     if (import.meta.env.PROD && !connection?.saveData) navigator.serviceWorker?.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {})
   })
   // The first hint waits until somebody does something.
-  if (!readAddress(location)) {
+  if (before?.view) {
+    addressed = ''
+    goTo(before)
+  } else if (!readAddress(location)) {
     if (settings!.intro && location.hash.length < 2) startTour()
     else hint(WELCOME)
   }
