@@ -11,10 +11,11 @@ import { dot, orbitKm, radiusOf, scale, type SolarSystem } from './system.ts'
 export const ROW = BODIES.filter((b) => b.id === 'sun' || b.kind === 'Planet')
 /** Side by side on a wide screen, below each other on a tall one, all in km. */
 const LAYOUT = {
-  /** `gap` lies between two of them, and the small ones get at least `least`, so that their names fit. `peek` is how much
-   * of the Sun can be seen: whole, it would be ten times as wide as Jupiter. */
+  /** `gap` lies between two of them, and the small ones get at least `least`: beside each other, so that their names fit,
+   * and below each other, so that a finger finds them. `peek` is how much of the Sun can be seen: whole, it would be ten
+   * times as wide as Jupiter. */
   across: { gap: 24000, least: 46000, peek: 40000 },
-  down: { gap: 11000, least: 33000, peek: 30000 },
+  down: { gap: 11000, least: 46000, peek: 30000 },
 }
 /** Free on both sides, as a share of the whole. */
 const MARGIN = 0.03

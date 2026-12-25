@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, eyeFrom, frames, goTo, length, openDetails, place, start, sub, test, title } from './app.ts'
+import { expect, eyeFrom, frames, goTo, length, look, openDetails, place, start, sub, test, title } from './app.ts'
 
 // Only Chromium lets a test place real fingers.
 test.skip(({ browserName }) => browserName !== 'chromium')
@@ -21,6 +21,28 @@ async function fingers(page: Page, from: Point[], to: Point[], steps = 10) {
   await frames(page)
 }
 
+/** Goes to a planet and waits until it stands still, in any view. */
+async function visit(page: Page, id: 'saturn') {
+  await page.evaluate((id) => window.app.select(id), id)
+  await expect.poll(async () => {
+    const before = await place(page, id)
+    await frames(page, 4)
+    const after = await place(page, id)
+    return after.radius > 20 && Math.hypot(after.x - before.x, after.y - before.y, after.radius - before.radius) < 0.01
+  }).toBe(true)
+}
+
+/** A point far from every dot and name. Where that is depends on the date. */
+const emptyPoint = (page: Page) => page.evaluate(() => {
+  const names = [...document.querySelectorAll('.label.seen')].map((el) => el.getBoundingClientRect())
+  const free = (x: number, y: number) =>
+    document.elementFromPoint(x, y)?.id === 'view' &&
+    window.app.places.every((p) => !p.visible || Math.hypot(p.x - x, p.y - y) > p.radius + 45) &&
+    names.every((b) => x < b.left - 40 || x > b.right + 40 || y < b.top - 25 || y > b.bottom + 25)
+  for (let y = 80; y < innerHeight - 200; y += 10) for (let x = 20; x < innerWidth - 20; x += 10) if (free(x, y)) return [x, y] as [number, number]
+  throw new Error('There is something everywhere')
+})
+
 test('a pinch on the controls never enlarges the page', async ({ page }) => {
   await start(page)
   const zoomed = () => page.evaluate(() => visualViewport!.scale)
@@ -35,6 +57,7 @@ test('a pinch on the controls never enlarges the page', async ({ page }) => {
   await openDetails(page)
   await frames(page, 20)
   await pinchOn('#panel h1')
+  await page.locator('#panel .close').tap()
   await page.locator('#menu-button').tap()
   await pinchOn('#menu header')
   await pinchOn('#menu .body')
@@ -45,7 +68,7 @@ test('a tap on a planet presses nothing that appears below the finger', async ({
   await start(page)
   await page.evaluate(() => addEventListener('click', (e) => { document.body.dataset.hit = (e.target as Element).id }, true))
   for (const id of ['saturn', 'uranus', 'neptune'] as const) {
-    await page.locator('#row-button').tap()
+    await look(page, 'row')
     await frames(page, 20)
     const { x, y } = await place(page, id)
     await fingers(page, [[x, y]], [[x, y]], 0)
@@ -71,7 +94,8 @@ test('one finger turns the free view, a pinch comes closer, two fingers slide an
 
   const before = await place(page, 'earth')
   await fingers(page, [[x - 40, y], [x + 40, y]], [[x - 40, y + 60], [x + 40, y + 60]])
-  expect((await place(page, 'earth')).y - before.y).toBeGreaterThan(40)
+  // The first 14 px only tell what the fingers want.
+  expect((await place(page, 'earth')).y - before.y).toBeGreaterThan(30)
 
   const yaw = () => page.evaluate(() => window.app.camera.yaw)
   const [yaw1, p] = [await yaw(), await place(page, 'earth')]
@@ -93,4 +117,284 @@ test('a drag that starts on a name moves the map and selects nothing', async ({ 
   const name = (await planet.textContent())!
   await planet.tap()
   await expect(title(page)).toHaveText(name)
+})
+
+test('two fingers do one thing at a time', async ({ page }) => {
+  await start(page, 'free')
+  await goTo(page, 'earth')
+  const now = () => page.evaluate(() => { const { yaw, pitch } = window.app.camera; return { yaw, pitch } })
+  const [before, eye, { x, y }] = [await now(), await eyeFrom(page, 'earth'), await place(page, 'earth')]
+  // Nobody's fingers come apart without turning a little and moving to one side.
+  await fingers(page, [[x - 40, y], [x + 40, y]], [[x - 70, y + 24], [x + 100, y - 10]])
+  expect(length(await eyeFrom(page, 'earth')) / length(eye)).toBeLessThan(0.8)
+  expect((await now()).yaw).toBeCloseTo(before.yaw, 6)
+  expect((await now()).pitch).toBeCloseTo(before.pitch, 6)
+  const after = await place(page, 'earth')
+  expect(Math.hypot(after.x - x, after.y - y)).toBeLessThan(1)
+})
+
+for (const mode of ['top', 'free'] as const) {
+  test(`fingers beside the chosen object keep it, in the ${mode} view`, async ({ page }) => {
+    await start(page, mode === 'free' ? 'free' : undefined)
+    await visit(page, 'saturn')
+    const { x, y, radius } = await place(page, 'saturn')
+    // A tap on nothing.
+    const beside = await emptyPoint(page)
+    await fingers(page, [beside], [beside], 0)
+    await expect(title(page)).toHaveText('Saturn')
+    // Two fingers that come apart far from it.
+    await fingers(page, [[60, y + 150], [110, y + 150]], [[20, y + 150], [180, y + 150]])
+    await expect(title(page)).toHaveText('Saturn')
+    const after = await place(page, 'saturn')
+    expect(after.radius / radius).toBeGreaterThan(1.5)
+    expect(Math.hypot(after.x - x, after.y - y)).toBeLessThan(2)
+  })
+}
+
+test('two quick taps come closer, and a tap much later does not', async ({ page }) => {
+  await start(page)
+  await visit(page, 'saturn')
+  const { radius } = await place(page, 'saturn')
+  const beside = await emptyPoint(page)
+  const tap = () => fingers(page, [beside], [beside], 0)
+  await tap()
+  await page.waitForTimeout(400)
+  await tap()
+  expect((await place(page, 'saturn')).radius / radius).toBeCloseTo(1, 2)
+  await page.waitForTimeout(400)
+  await tap()
+  await tap()
+  await expect.poll(async () => (await place(page, 'saturn')).radius / radius).toBeGreaterThan(1.5)
+  await expect(title(page)).toHaveText('Saturn')
+})
+
+test('a button leads back to what somebody has lost', async ({ page }) => {
+  const center = page.locator('#center')
+  await start(page, 'free')
+  await goTo(page, 'saturn')
+  await expect(center).toBeHidden()
+  const [there, eye] = [await place(page, 'saturn'), await eyeFrom(page, 'saturn')]
+  await fingers(page, [[80, 250]], [[300, 420]])
+  await fingers(page, [[100, 300], [200, 300]], [[180, 460], [280, 460]])
+  await expect(center).toBeVisible()
+  expect(Math.hypot((await place(page, 'saturn')).x - there.x, (await place(page, 'saturn')).y - there.y)).toBeGreaterThan(80)
+  await center.tap()
+  await expect(center).toBeHidden()
+  const [back, eyeNow] = [await place(page, 'saturn'), await eyeFrom(page, 'saturn')]
+  expect(Math.hypot(back.x - there.x, back.y - there.y)).toBeLessThan(2)
+  expect(length(sub(eyeNow, eye)) / length(eye)).toBeLessThan(0.05)
+  // The map has the same way back, and keeps how far somebody has zoomed in.
+  await page.keyboard.press('1')
+  await visit(page, 'saturn')
+  const km = () => page.evaluate(() => window.app.camera.height)
+  await fingers(page, [[200, 300]], [[60, 500]])
+  await expect(center).toBeVisible()
+  const height = await km()
+  await center.tap()
+  await expect(center).toBeHidden()
+  expect((await km()) / height).toBeCloseTo(1, 2)
+})
+
+test('beside the planets, every point of the row belongs to the planet at its height', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 661 })
+  await start(page)
+  const names = ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune']
+  for (const name of names) {
+    await look(page, 'row')
+    await expect(title(page)).toHaveText('Sizes')
+    await frames(page, 20)
+    const box = (await page.locator('.label', { hasText: new RegExp(`^${name}$`) }).boundingBox())!
+    // Not on the word, but well below its middle, as thumbs do.
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2 + 13)
+    await expect(title(page)).toHaveText(name)
+  }
+  // And the small ones on their own, without hitting their three pixels.
+  await look(page, 'row')
+  await frames(page, 20)
+  const { x, y } = await place(page, 'mars')
+  await page.touchscreen.tap(x + 6, y + 6)
+  await expect(title(page)).toHaveText('Mars')
+})
+
+test('a phone on its side asks to be turned, and a wide window does not', async ({ page }) => {
+  await start(page)
+  await expect(page.locator('#sideways')).toBeHidden()
+  await page.setViewportSize({ width: 800, height: 390 })
+  await expect(page.locator('#sideways')).toBeVisible()
+  await page.setViewportSize({ width: 1100, height: 800 })
+  await expect(page.locator('#sideways')).toBeHidden()
+})
+
+test('on a phone, whatever leads somewhere closes the details, which cover everything', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => window.app.select('saturn'))
+  await openDetails(page)
+  await page.locator('#panel').getByRole('button', { name: 'Send a flash' }).tap()
+  await expect(page.locator('#panel')).toBeHidden()
+  await expect(title(page)).toHaveText('Flash from Saturn')
+})
+
+test('a quick slide with two fingers is no pinch', async ({ page }) => {
+  await start(page)
+  await visit(page, 'saturn')
+  const height = () => page.evaluate(() => window.app.camera.height)
+  // Side by side and sideways, the first finger to be told about seems to go away from the other.
+  for (const [from, to] of [[[[100, 300], [180, 300]], [[220, 300], [300, 300]]], [[[200, 180], [200, 260]], [[200, 300], [200, 380]]]] as [Point[], Point[]][]) {
+    const [before, km] = [await place(page, 'saturn'), await height()]
+    await fingers(page, from, to, 3)
+    const after = await place(page, 'saturn')
+    expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeGreaterThan(60)
+    expect((await height()) / km).toBeCloseTo(1, 6)
+  }
+})
+
+test('fingers that turn first can still zoom a map, and a third one does not end that', async ({ page }) => {
+  await start(page)
+  await visit(page, 'saturn')
+  const height = () => page.evaluate(() => window.app.camera.height)
+  const cdp = await page.context().newCDPSession(page)
+  const send = async (type: 'touchStart' | 'touchMove' | 'touchEnd', points: Point[], first = 0) => {
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], i) => ({ x, y, id: first + i })) })
+    await frames(page, 1)
+  }
+  let km = await height()
+  await send('touchStart', [[150, 300], [250, 300]])
+  for (const y of [290, 280, 268]) await send('touchMove', [[150, 300], [250, y]])
+  for (const by of [25, 50, 75, 100]) await send('touchMove', [[150 - by, 300], [250 + by, 268]])
+  await send('touchEnd', [])
+  await frames(page)
+  expect((await height()) / km).toBeLessThan(0.8)
+
+  km = await height()
+  await send('touchStart', [[150, 300], [250, 300]])
+  await send('touchStart', [[150, 300], [250, 300], [350, 500]])
+  // Only the third one is lifted.
+  await send('touchEnd', [[350, 500]], 2)
+  for (const by of [25, 50, 75]) await send('touchMove', [[150 - by, 300], [250 + by, 300]])
+  await send('touchEnd', [])
+  await frames(page)
+  expect((await height()) / km).toBeLessThan(0.8)
+})
+
+test('a pinch on a dot without a name leads to something with a name', async ({ page }) => {
+  await start(page)
+  // Around the inner planets there are always small ones that find no room for their names.
+  await page.evaluate(() => window.app.camera.jump(8e8))
+  await frames(page, 20)
+  const named = await page.locator('.label.seen').allTextContents()
+  const [x, y] = await page.evaluate((named) => {
+    const all = window.app.places.filter((p) => p.visible && p.x > 30 && p.x < innerWidth - 30 && p.y > 80 && p.y < innerHeight - 260)
+    const isNamed = (id: string) => named.some((name) => name.toLowerCase() === id)
+    const bare = all.filter((p) => ['eros', 'itokawa', 'ryugu', 'bennu', 'didymos', 'apophis'].includes(p.id) && !isNamed(p.id))
+    // The one farthest from all that have a name.
+    const alone = (p: { x: number; y: number }) => Math.min(...all.filter(({ id }) => isNamed(id)).map((o) => Math.hypot(o.x - p.x, o.y - p.y)))
+    const [best] = bare.sort((a, b) => alone(b) - alone(a))
+    return [best.x, best.y]
+  }, named)
+  await fingers(page, [[x - 20, y], [x + 20, y]], [[x - 60, y], [x + 60, y]])
+  expect(['Solar System', ...named]).toContain(await title(page).textContent())
+})
+
+test('a tap beside the list of views closes it and chooses nothing', async ({ page }) => {
+  await start(page)
+  await expect(title(page)).toHaveText('Solar System')
+  const { x, y } = await place(page, 'sun')
+  await page.locator('#view-button').tap()
+  await expect(page.locator('#modes')).toBeVisible()
+  await page.touchscreen.tap(x, y)
+  await expect(page.locator('#modes')).toBeHidden()
+  await expect(title(page)).toHaveText('Solar System')
+  // The next one counts.
+  await page.waitForTimeout(400)
+  await page.touchscreen.tap(x, y)
+  await expect(title(page)).not.toHaveText('Solar System')
+})
+
+test('a line between a planet and its name belongs to that planet', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 661 })
+  await start(page)
+  for (const name of ['Mercury', 'Earth', 'Mars', 'Saturn', 'Neptune']) {
+    await look(page, 'row')
+    await expect(title(page)).toHaveText('Sizes')
+    await frames(page, 20)
+    const label = (await page.locator('.label', { hasText: new RegExp(`^${name}$`) }).boundingBox())!
+    // The last piece of the line is level with the name.
+    await page.touchscreen.tap(label.x - 16, label.y + label.height / 2)
+    await expect(title(page)).toHaveText(name)
+  }
+})
+
+test('from a moon, a button leads to its planet', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 661 })
+  await start(page)
+  await visit(page, 'saturn')
+  await expect(page.locator('#title .up')).toHaveCount(0)
+  await page.evaluate(() => window.app.select('enceladus'))
+  await expect(title(page)).toHaveText('Enceladus')
+  const up = page.locator('#title').getByRole('button', { name: 'Go to Saturn' })
+  await expect(up).toHaveText('Saturn')
+  await up.tap()
+  await expect(title(page)).toHaveText('Saturn')
+})
+
+test('details on a phone close on the way back, and stay when light arrives', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => window.app.select('earth'))
+  await frames(page)
+  await page.evaluate(() => window.app.select('saturn'))
+  await openDetails(page)
+  await page.goBack()
+  await expect(page.locator('#panel')).toBeHidden()
+  await expect(title(page)).toHaveText('Earth')
+
+  await page.evaluate(() => window.app.startRide('moon'))
+  await expect(title(page)).toHaveText('Sunlight to the Moon')
+  await openDetails(page)
+  await page.evaluate(() => window.app.setTime(window.app.t + 530 / 86400))
+  await expect(title(page)).toHaveText('Moon')
+  await expect(page.locator('#panel')).toBeVisible()
+})
+
+test('the way back to the middle keeps clear of the ruler and of the other buttons', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ language: 'vi', intro: false })))
+  await page.setViewportSize({ width: 360, height: 661 })
+  await start(page, 'free')
+  const center = page.locator('#center')
+  for (const id of ['saturn', 'enceladus'] as const) {
+    await goTo(page, id)
+    await fingers(page, [[80, 200]], [[300, 320]])
+    await expect(center).toBeVisible()
+    const box = (await center.boundingBox())!
+    for (const other of await page.locator('#title .act > *, #scale .flag p').all()) {
+      const b = (await other.boundingBox())!
+      expect(b.x + b.width <= box.x || b.y + b.height <= box.y || b.y >= box.y + box.height, `${id}: ${await other.textContent()}`).toBe(true)
+    }
+    expect(await center.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+    await center.tap()
+    await expect(center).toBeHidden()
+  }
+})
+
+test('fingers between the chosen object and a closer one keep the chosen one', async ({ page }) => {
+  await start(page)
+  await visit(page, 'saturn')
+  const { x, y, radius } = await place(page, 'saturn')
+  // A moon with a name, and a point that is closer to it than to the planet.
+  const between = await page.evaluate(({ x, y, radius }) => {
+    const names = new Set([...document.querySelectorAll('.label.seen')].map((el) => el.textContent!.toLowerCase()))
+    for (const p of window.app.places) {
+      const [dx, dy] = [p.x - x, p.y - y]
+      const beyond = Math.hypot(dx, dy) - radius
+      if (!names.has(p.id) || beyond < 50 || p.x < 40 || p.x > innerWidth - 40 || p.y < 60 || p.y > innerHeight - 260) continue
+      const share = 1 - (0.4 * beyond) / Math.hypot(dx, dy)
+      return [x + dx * share, y + dy * share]
+    }
+    throw new Error('No moon has a name')
+  }, { x, y, radius })
+  const [px, py] = between
+  await fingers(page, [[px - 20, py], [px + 20, py]], [[px - 50, py], [px + 50, py]])
+  await expect(title(page)).toHaveText('Saturn')
+  const after = await place(page, 'saturn')
+  expect(after.radius / radius).toBeGreaterThan(1.5)
+  expect(Math.hypot(after.x - x, after.y - y)).toBeLessThan(2)
 })

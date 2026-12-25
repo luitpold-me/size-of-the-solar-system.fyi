@@ -189,7 +189,7 @@ test('a place that somebody visits twice is remembered as it was the last time',
   await expect(title(page)).toHaveText('Venus')
 })
 
-test('a step is written down before the camera has arrived', async ({ page }) => {
+test('a step is written down before the camera has arrived', async ({ page, quiet }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/moons-worth-a-visit/')
   await page.waitForFunction(() => window.app?.complete)
@@ -200,7 +200,10 @@ test('a step is written down before the camera has arrived', async ({ page }) =>
   await frames(page, 2)
   const written = await page.evaluate(() => ({ on: window.app.camera.travels, ...history.state }))
   expect(written).toMatchObject({ on: true, guide: { step: 1 } })
-  await page.reload()
+  expect(quiet).toEqual([])
+  await page.reload({ waitUntil: 'commit' })
+  // Firefox reports maps that were still on their way when the page was left.
+  quiet.length = 0
   await page.waitForFunction(() => window.app?.complete)
   await expect(title(page)).toHaveText(second!)
 })

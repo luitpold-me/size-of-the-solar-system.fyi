@@ -107,6 +107,11 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [{ part: 0, ms: 360, frames: bump((x) => `translateY(${-2.4 * x}px) rotate(${-5 * x}deg)`) }],
     voice: [{ air: [1000, 2400], start: 0, length: 0.42, loud: 0.09 }, { air: [1900, 1000], start: 0.38, length: 0.34, loud: 0.05 }, { knock: 1300, start: 0.7, loud: 0.09 }],
   },
+  // The brackets close around the middle.
+  center: {
+    moves: [{ part: 0, ms: 420, frames: bump(grow(-0.2)) }, { part: 1, ms: 300, late: 120, frames: bump(grow(0.3)) }],
+    voice: [[587, 0, 0.3, 0.05, 784, -0.4], [988, 0, 0.3, 0.04, 784, 0.4], [784, 0.36, 0.45, 0.07], { knock: 1500, start: 0.36, loud: 0.08 }],
+  },
   // A quarter turn that runs past its stop and drops back into it.
   close: {
     moves: [{ part: 0, ms: 420, frames: [at((x) => `rotate(${90 * x}deg)`, 0, 0, AWAY), at((x) => `rotate(${90 * x}deg)`, 1.15, 0.6, 'ease-in-out'), at((x) => `rotate(${90 * x}deg)`, 0.97, 0.82, 'ease-in-out'), at((x) => `rotate(${90 * x}deg)`, 1, 1)] }],

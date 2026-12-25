@@ -4,7 +4,7 @@ import { GROUPS } from './groups.ts'
 import { GUIDES, type Guide } from './guides.ts'
 import { version } from '../package.json'
 import { REPOSITORY } from './feedback.ts'
-import { button, feedbackLink, icon, iconButton, link, node, type IconName } from './ui.ts'
+import { barButton, button, feedbackLink, icon, link, node, type IconName } from './ui.ts'
 import { language, locale, tr } from './words.ts'
 
 const touch = () => matchMedia('(pointer: coarse)').matches
@@ -52,10 +52,11 @@ const KEYS: [string, string][] = [
   ['1 2 3', tr('Top, tilted, and free view')], ['4', tr('Sizes side by side')], [tr('Drag'), tr('Move the map, or turn the free view around what you hold')], [tr('Scroll'), tr('Zoom toward the pointer')],
   [tr('Right drag'), tr('Slide in the free view, also Shift and drag')], [tr('Ctrl drag'), tr('Look around in place in the free view')],
   ['W A S D', tr('Fly in the free view, with Shift for more speed')], ['Q E', tr('Fly down and up, or turn the tilted view')], [tr('Arrows'), tr('Move or turn')], ['+ −', tr('Zoom, like the ruler at the bottom')],
-  ['H', tr('Whole system')], ['G', tr('Whole galaxy')], ['/', tr('Find an object')], ['L', tr('Ride the light')], ['F', tr('Flash of light from what is in focus')], ['M', tr('Music on and off')], ['C', tr('Share this view')], [tr('Space'), tr('Pause')], [', .', tr('Slower, faster')], ['N', tr('Back to now')], ['Esc', tr('Close, or open this menu')],
+  ['H', tr('Whole system')], ['G', tr('Whole galaxy')], ['/', tr('Find an object')], ['L', tr('Ride the light')], ['F', tr('Flash of light from what is in focus')], ['M', tr('Music on and off')], ['C', tr('Share this view')], [tr('Space'), tr('Pause')], [', .', tr('Slower, faster')], ['N', tr('Back to now')], ['R', tr('Center the view')], ['Esc', tr('Close, or open this menu')],
 ]
 const GESTURES: [string, string][] = [
-  [tr('One finger'), tr('Move the map, or turn the free view around what you hold')], [tr('Pinch'), tr('Zoom')], [tr('Two fingers'), tr('Slide or turn in the free view')], [tr('Tap a name'), tr('Go there')], [tr('Ruler'), tr('Drag it to zoom')],
+  [tr('Tap a name'), tr('Go there')], [tr('One finger'), tr('Move the map, or turn the free view around the object')], [tr('Pinch'), tr('Zoom to the object, or to the closest one')], [tr('Double tap'), tr('Zoom in')],
+  [tr('Two fingers'), tr('Slide or turn in the free view')], [tr('Ruler'), tr('Drag it to zoom')], [tr('Center'), tr('Back to the object, upright')],
 ]
 
 export interface MenuActions {
@@ -66,6 +67,7 @@ export interface MenuActions {
   guide(of: Guide): void
   /** The link to what is on the screen. */
   view(): string
+  share(): void
   opened(): void
   /** Whether something else begins now. */
   closed(more: boolean): void
@@ -78,7 +80,7 @@ export class Menu {
   private readonly dialog = document.createElement('dialog')
   private readonly settings = load()
   private readonly body = node('div', 'body')
-  private readonly back = iconButton('back', tr('Back to the menu'), () => this.go(null))
+  private readonly back = barButton('back', tr('Back'), tr('Back to the menu'), () => this.go(null))
   private readonly on: MenuActions
   private readonly sections: Record<Section, { icon: IconName; content: () => Node[] }> = {
     Tours: { icon: 'tour', content: () => this.tours() },
@@ -95,7 +97,7 @@ export class Menu {
     this.on = on
     this.dialog.id = 'menu'
     this.dialog.ariaLabel = tr('Menu')
-    const close = iconButton('close', tr('Close'), () => this.close())
+    const close = barButton('close', tr('Close'), tr('Close'), () => this.close())
     close.autofocus = true
     this.dialog.append(node('div', 'sheet', node('header', '', close, this.back), this.body))
     document.body.append(this.dialog)
@@ -138,7 +140,11 @@ export class Menu {
         el.append(tr(name))
         return el
       })
-      this.body.replaceChildren(node('nav', '', ...list))
+      // On a wide screen, it has a place in the bar.
+      const share = button('', () => this.close(() => this.on.share()), 'narrow')
+      share.innerHTML = icon('share')
+      share.append(tr('Share this view'))
+      this.body.replaceChildren(node('nav', '', share, ...list))
       if (focus) list.find((el) => el.textContent === from)?.focus()
     }
     this.body.scrollTop = 0
@@ -208,14 +214,7 @@ export class Menu {
   private controls() {
     const row = (key: Node | string, text: string) => node('div', '', node('dt', '', key), node('dd', '', text))
     if (!touch()) return [node('dl', '', ...KEYS.map(([key, text]) => row(key, text)))]
-    // A finger cannot hover, so this is where the icons get their names.
-    const icons = [...document.querySelectorAll<HTMLButtonElement>('#bar button[data-icon]')].filter((b) => b.offsetWidth).map((b) => {
-      const key = node('span')
-      key.innerHTML = icon(b.dataset.icon as IconName)
-      // The name of this one says what is on now.
-      return row(key, b.id === 'next-view' ? tr('Changes the view: top, tilted, or free') : b.ariaLabel ?? '')
-    })
-    return [node('dl', '', ...GESTURES.map(([key, text]) => row(key, text)), ...icons)]
+    return [node('dl', '', ...GESTURES.map(([key, text]) => row(key, text)))]
   }
 
   private tours() {

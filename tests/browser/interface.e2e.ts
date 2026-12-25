@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, frames, openDetails, openMenu, place, search, start, test, title } from './app.ts'
+import { drag, expect, frames, look, openDetails, openMenu, place, search, start, test, title } from './app.ts'
 import { lightAt, noonOf } from './light.ts'
 
 /** The data itself, not the module of the development server that knows its address. */
@@ -342,11 +342,13 @@ for (const width of [360, 390, 412]) {
     })
     expect(await problems()).toEqual([])
     // Another button to turn the view, and one to come back to now.
-    await page.click('#next-view')
+    await look(page, 'iso')
     await page.click('#faster')
+    await page.click('#view-button')
     await expect(page.locator('#turn')).toBeVisible()
     await frames(page, 20)
     expect(await problems()).toEqual([])
+    await page.keyboard.press('Escape')
     await page.keyboard.press('h')
     await page.click('#light')
     await page.locator('.pick').last().click()
@@ -357,9 +359,11 @@ for (const width of [360, 390, 412]) {
     await expect(page.locator('#title .huge')).toBeVisible()
     await openDetails(page)
     await expect(page.locator('#panel')).toContainText('From the Sun')
-    await frames(page, 20)
-    expect(await problems()).toEqual([])
-    expect((await page.locator('#panel').boundingBox())!.y).toBeGreaterThan(740 * 0.35)
+    // The details cover everything, and nothing below them can be reached.
+    expect(await page.locator('#panel').boundingBox()).toEqual({ x: 0, y: 0, width, height: 740 })
+    expect(await page.locator('#bar, #title, #scale, #labels').evaluateAll((all) => all.map((el) => (el as HTMLElement).inert))).toEqual([true, true, true, true])
+    await page.locator('#panel .close').press('Enter')
+    await expect(page.locator('#title .details')).toBeFocused()
   })
 }
 
@@ -548,7 +552,7 @@ test('the keyboard gets into a panel and back to where it came from', async ({ p
   await start(page)
   await page.focus('#light')
   await page.keyboard.press('Enter')
-  await expect(page.locator('#panel')).toBeFocused()
+  await expect(page.locator('#panel .body')).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(page.locator('#panel :focus')).toHaveCount(1)
   await page.keyboard.press('Escape')
@@ -626,4 +630,110 @@ test('with forced colors, everything still shows what is on, and space stays bla
   const on = await knob()
   await page.locator('.switch').first().click()
   expect(await knob()).not.toBe(on)
+})
+
+test('the Sun and the center of the galaxy stand out among stars that are only points', async ({ page }) => {
+  await start(page)
+  const nameOf = (name: string) => page.locator('.label', { hasText: new RegExp(`^${name}$`) }).evaluate((el) => {
+    const [r, g, b] = getComputedStyle(el).color.match(/[\d.]+/g)!.map(Number)
+    return { light: (r + g + b) / 3, weight: Number(getComputedStyle(el).fontWeight) }
+  })
+  await page.keyboard.press('g')
+  await frames(page, 30)
+  const [center, sun] = [await nameOf('Sagittarius A\\*'), await nameOf('Sun')]
+  for (const main of [center, sun]) expect(main).toEqual({ light: 255, weight: 600 })
+  await page.evaluate(() => window.app.select('star-polaris'))
+  await expect(title(page)).toHaveText('Polaris')
+  await frames(page, 30)
+  const faint = await page.locator('.label.faint').filter({ visible: true }).evaluateAll((all) => all.map((el) => getComputedStyle(el)).map(({ color, fontWeight }) => ({ color, fontWeight })))
+  expect(faint.length).toBeGreaterThan(3)
+  // Muted, but still 4.5 to 1 against black.
+  for (const { color, fontWeight } of faint) {
+    const [r, , , alpha = 1] = color.match(/[\d.]+/g)!.map(Number)
+    expect(r * alpha).toBeGreaterThan(125)
+    expect(r * alpha).toBeLessThan(190)
+    expect(Number(fontWeight)).toBeLessThan(600)
+  }
+})
+
+test('only names that are drawn get a blur, because Safari takes seconds for hundreds', async ({ page }) => {
+  await page.goto('/#at=voyager1&view=top&km=4e7&turn=0,90&card=voyager1')
+  await expect(title(page)).toHaveText('Voyager 1')
+  await page.keyboard.press('h')
+  await frames(page, 30)
+  const [blurred, drawn, all] = await page.locator('.label').evaluateAll((all) => {
+    const blurs = (el: Element) => getComputedStyle(el, '::before').backdropFilter.startsWith('blur')
+    return [all.filter(blurs), all.filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })), all].map((some) => some.length)
+  })
+  expect(blurred).toBe(drawn)
+  expect(drawn).toBeGreaterThan(4)
+  expect(all).toBeGreaterThan(100)
+})
+
+test('the list of views closes when the keyboard goes elsewhere or opens something', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 })
+  await start(page)
+  const list = page.locator('#modes')
+  const open = async () => {
+    await page.locator('#view-button').focus()
+    await page.keyboard.press('Enter')
+    await expect(list).toBeVisible()
+  }
+  await open()
+  // Along its four ways, and then out of it.
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab')
+  await expect(page.locator('#row-button')).toBeFocused()
+  await expect(list).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(list).toBeHidden()
+  await expect(page.locator('#light')).toBeFocused()
+
+  await open()
+  await page.keyboard.press('l')
+  await expect(list).toBeHidden()
+  await expect(title(page)).toHaveText('Ride the light')
+  await page.keyboard.press('Escape')
+  await open()
+  await page.keyboard.press('Escape')
+  await expect(list).toBeHidden()
+  await expect(page.locator('#view-button')).toBeFocused()
+})
+
+test('a button that goes away hands the keyboard on', async ({ page }) => {
+  await start(page, 'free')
+  await page.evaluate(() => window.app.select('saturn'))
+  await expect.poll(async () => (await place(page, 'saturn')).radius).toBeGreaterThan(40)
+  await drag(page, [900, 200], [600, 500])
+  await page.locator('#center').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#center')).toBeHidden()
+  await expect(page.locator('#title')).toBeFocused()
+
+  await page.evaluate(() => window.app.setTime(window.app.t + 100))
+  await expect(page.locator('#now')).toBeVisible()
+  await page.locator('#now').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#play')).toBeFocused()
+})
+
+test('buttons begin where the words above them do, and show what is pressed', async ({ page }) => {
+  await start(page)
+  for (const [width, height] of [[1280, 800], [390, 780]]) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate(() => window.app.select('saturn'))
+    await expect(title(page)).toHaveText('Saturn')
+    const [words, button] = await page.evaluate(() => {
+      const range = document.createRange()
+      range.selectNodeContents(document.querySelector('#title .far')!)
+      return [range.getBoundingClientRect().left, document.querySelector('#title .act > *')!.getBoundingClientRect().left]
+    })
+    expect(Math.abs(words - button)).toBeLessThan(1)
+    // What is not white has an outline, because space is black, too.
+    expect(await page.locator('#title .details').evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('1px')
+    await page.evaluate(() => window.app.startRide('moon'))
+    const looks = await page.locator('#title .text').evaluateAll((all) => all.map((el) => [el.ariaPressed, getComputedStyle(el).backgroundColor]))
+    expect(looks.find(([on]) => on === 'true')![1]).toBe('rgb(242, 226, 5)')
+    expect(looks.find(([on]) => on === 'false')![1]).not.toBe('rgb(242, 226, 5)')
+    await page.keyboard.press('Escape')
+  }
 })

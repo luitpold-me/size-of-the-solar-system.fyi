@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, openMenu, start, test } from './app.ts'
+import { expect, look, openMenu, start, test } from './app.ts'
 
 /** Notes what is played, by name, and how many icons move. */
 const listen = (page: Page) => page.addInitScript(() => {
@@ -62,6 +62,32 @@ test('with reduced motion, a control answers without a motion', async ({ page })
   await pause(page)
   await page.keyboard.press('Escape')
   await expect.poll(() => heard(page)).toContain('587,392')
+})
+
+test('on a phone, the list of views is heard when it opens and closes, once each', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await listen(page)
+  await start(page)
+  await page.focus('#view-button')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => heard(page)).toBe('392,587')
+  await expect(page.locator('#view-button')).toHaveAttribute('aria-expanded', 'true')
+  await pause(page)
+  await hush(page)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#modes')).toBeHidden()
+  await expect.poll(() => heard(page)).toMatch(/587,392$/)
+  await expect(page.locator('#view-button')).toBeFocused()
+  // Escape closed the list and nothing else.
+  await expect(page.locator('#menu')).toBeHidden()
+  await look(page, 'free')
+  await expect(page.locator('#modes')).toBeHidden()
+  await expect(page.locator('#view-button')).toHaveAttribute('aria-label', 'View: Free')
+  // The list does not stay behind when the window becomes wide.
+  await page.click('#view-button')
+  await page.setViewportSize({ width: 1200, height: 800 })
+  await expect.poll(() => page.locator('#modes').evaluate((el) => el.matches(':popover-open'))).toBe(false)
+  await expect(page.locator('[data-mode="top"]')).toBeVisible()
 })
 
 test('switches, folds, lists, and the ruler are heard', async ({ page }) => {

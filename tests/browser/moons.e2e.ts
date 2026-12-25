@@ -34,7 +34,7 @@ test('small moons are dots at their true places, and open their card', async ({ 
   await page.mouse.click(lone.x + 3, lone.y - 3)
   await expect(title(page)).toHaveText(moons.find((m) => m.id === lone.id)!.name)
   await openDetails(page)
-  await expect(page.locator('#panel > dl')).toContainText('Not measured yet')
+  await expect(page.locator('#panel .body > dl')).toContainText('Not measured yet')
 })
 
 test('a moon is only shown for the years JPL has data for', async ({ page }) => {

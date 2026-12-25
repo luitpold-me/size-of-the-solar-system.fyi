@@ -61,7 +61,7 @@ test.describe('in a browser set to Vietnamese', () => {
   test('everything fits on a small phone', async ({ page }) => {
     await start(page)
     const wide = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#title, #title *, #panel, #panel *, #menu .body, #menu .body *, #labels > *, #messages *')]
-      .filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0)
+      .filter((el) => !el.matches('.unseen') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0)
       .filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline' || el.getBoundingClientRect().right > innerWidth + 1)
       .map((el) => `${el.tagName} ${el.className} ${el.textContent!.slice(0, 40)}`))
     for (const id of ['earth', 'uranus', 'star-arcturus', 'voyager1'] as const) {
@@ -86,15 +86,24 @@ test.describe('in a browser set to Vietnamese', () => {
     const buttons = await page.locator('#time button').evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map(({ width, right }) => [width, right]))
     expect(Math.min(...buttons.map(([width]) => width))).toBeGreaterThan(35.9)
     expect(Math.max(...buttons.map(([, right]) => right))).toBeLessThan(360.1)
-    // In the row, each name is at the height of its planet, so that nobody has to guess.
+    // In the row, the names stand in a column with room for a finger, in the order of the planets, and lines lead there.
     await page.keyboard.press('4')
     await expect(title(page)).toHaveText('Kích thước')
-    for (const id of ['mercury', 'venus', 'earth', 'mars', 'neptune'] as const) {
-      const name = page.locator('#labels').getByText({ mercury: 'Sao Thủy', venus: 'Sao Kim', earth: 'Trái Đất', mars: 'Sao Hỏa', neptune: 'Sao Hải Vương' }[id], { exact: true })
-      await expect(name).toBeVisible()
-      const box = (await name.boundingBox())!
-      expect(Math.abs(box.y + box.height / 2 - (await place(page, id)).y), id).toBeLessThan(6)
+    const boxes = []
+    for (const name of ['Mặt Trời', 'Sao Thủy', 'Sao Kim', 'Trái Đất', 'Sao Hỏa', 'Sao Mộc', 'Sao Thổ', 'Sao Thiên Vương', 'Sao Hải Vương']) {
+      const label = page.locator('#labels').getByText(name, { exact: true })
+      await expect(label).toBeVisible()
+      boxes.push((await label.boundingBox())!)
     }
+    for (const [i, box] of boxes.entries()) {
+      expect(box.x + box.width).toBeLessThanOrEqual(360)
+      if (i) expect(box.x).toBeCloseTo(boxes[0].x, 0)
+      if (i) expect(box.y - boxes[i - 1].y).toBeGreaterThan(32)
+    }
+    const { x, y, radius } = await place(page, 'earth')
+    const from = await page.locator('.leaders .line').evaluateAll((all) => all.filter((el) => (el as SVGElement).style.display === '').map((el) => el.getAttribute('d')!.match(/^M([\d.]+) ([\d.]+)/)!.slice(1).map(Number)))
+    expect(from.length).toBe(9)
+    expect(Math.min(...from.map(([fx, fy]) => Math.hypot(fx - x - radius, fy - y)))).toBeLessThan(8)
     await page.setViewportSize({ width: 390, height: 844 })
     await expect.poll(() => page.locator('#labels').getByText('Sao Hải Vương', { exact: true }).evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(390)
   })
@@ -106,4 +115,18 @@ test('another language of the browser gets English', async ({ browser, baseURL }
   await start(page)
   await expect(title(page)).toHaveText('Solar System')
   await context.close()
+})
+
+test('every short word below an icon has room in Vietnamese', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ language: 'vi', intro: false })))
+  await start(page)
+  for (const [width, height] of [[1280, 800], [360, 661]]) {
+    await page.setViewportSize({ width, height })
+    await frames(page)
+    const tight = await page.locator('#bar [data-icon]').filter({ visible: true }).evaluateAll((all) => all.filter((el) => {
+      const [box, word] = [el.getBoundingClientRect(), el.querySelector('small')!.getBoundingClientRect()]
+      return word.left < box.left || word.right > box.right || word.left < 0 || word.right > innerWidth
+    }).map((el) => el.textContent))
+    expect(tight).toEqual([])
+  }
 })

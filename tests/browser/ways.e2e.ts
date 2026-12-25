@@ -1,4 +1,4 @@
-import { drag, expect, frames, search, start, test, title } from './app.ts'
+import { drag, expect, frames, look, search, start, test, title } from './app.ts'
 
 // Ways through the app on which visitors got lost.
 
@@ -7,7 +7,7 @@ const height = 'window.app.camera.height'
 test('the row of sizes cannot be dragged out of view', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await start(page)
-  await page.click('#row-button')
+  await look(page, 'row')
   await frames(page, 10)
   for (const [from, to] of [[[380, 300], [10, 300]], [[380, 300], [10, 300]], [[200, 500], [200, 60]], [[200, 500], [200, 60]]] as [[number, number], [number, number]][]) await drag(page, from, to)
   await frames(page, 4)

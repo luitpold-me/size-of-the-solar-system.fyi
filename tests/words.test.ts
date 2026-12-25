@@ -27,8 +27,8 @@ function written() {
 describe('Vietnamese', () => {
   test('nothing that the code or the page says is missing', () => {
     const page = read('../index.html')
-    const labels = [...page.matchAll(/<(?:canvas|div|button)[^>]*aria-label="([^"]+)"/g)].map(([, label]) => label)
-    expect(labels.length).toBeGreaterThan(15)
+    const labels = [...page.matchAll(/<(?:canvas|div|button)[^>]*aria-label="([^"]+)"/g), ...page.matchAll(/<(?:small|span)(?: id="[^"]+")?>([^<]+)</g), ...page.matchAll(/id="sideways">([^<]+)</g)].map(([, label]) => label)
+    expect(labels.length).toBeGreaterThan(35)
     const keys = written()
     expect(keys.size).toBeGreaterThan(700)
     expect([...keys, ...labels].filter((key) => !words[key])).toEqual([])

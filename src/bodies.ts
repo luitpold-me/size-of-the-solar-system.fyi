@@ -173,7 +173,7 @@ const TABLE = {
   juice: probe('Juice', { article: 'Jupiter_Icy_Moons_Explorer' }),
   ulysses: probe('Ulysses', { article: 'Ulysses_(spacecraft)' }),
   cassini: probe('Cassini', { article: 'Cassini%E2%80%93Huygens' }),
-  sgra: { name: 'Sagittarius A*', kind: 'Black hole', also: 'Sgr A* Center of the Milky Way', look: 'hole' as Look, rank: 3.5, deep: true, article: 'Sagittarius_A*' },
+  sgra: { name: 'Sagittarius A*', kind: 'Black hole', also: 'Sgr A* Center of the Milky Way', look: 'hole' as Look, rank: 4, deep: true, article: 'Sagittarius_A*' },
 } satisfies Record<string, Entry>
 
 export type NamedId = keyof typeof TABLE

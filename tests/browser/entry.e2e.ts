@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { brightness, expect, frames, place, start, test, title } from './app.ts'
+import { brightness, expect, frames, look, place, start, test, title } from './app.ts'
 
 // How somebody gets in: the planets side by side, and the flight on the first visit.
 
@@ -13,7 +13,7 @@ test.describe('planets side by side', () => {
     test(`all planets fit on ${name}, at true size, with nothing in front of them`, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await start(page)
-      await page.locator('#row-button').click()
+      await look(page, 'row')
       await expect(caption(page)).toContainText('True sizes and tilts. Not true: distances and light.')
       await frames(page, 20)
       const spots = await Promise.all(PLANETS.map((id) => place(page, id)))
@@ -70,7 +70,7 @@ test.describe('planets side by side', () => {
     expect(Math.max(...await brightness(page, [[between, mercury.y], [between, 150], [mercury.x, 150], [700, 150]]))).toBeLessThan(5)
   })
 
-  for (const [name, width, height] of [['a desktop', 1440, 900], ['a small window', 900, 700], ['a phone on its side', 780, 360]] as const) {
+  for (const [name, width, height] of [['a desktop', 1440, 900], ['a low window', 780, 360]] as const) {
     test(`a panel on ${name} leaves room for the row and its caption`, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await start(page)
@@ -86,12 +86,12 @@ test.describe('planets side by side', () => {
         await expect(title(page)).toHaveText(what === 'light' ? 'Ride the light' : 'Sources')
         await frames(page, 40)
         const [panel, text] = [(await page.locator('#panel').boundingBox())!, (await caption(page).boundingBox())!]
-        // On the right, on the left, or below, depending on the window.
+        // On the right or on the left, depending on the window.
         const beside = (left: number, right: number) => left >= panel.x + panel.width || right <= panel.x
-        expect(beside(text.x, text.x + text.width) || text.y + text.height <= panel.y, what).toBe(true)
+        expect(beside(text.x, text.x + text.width), what).toBe(true)
         for (const id of PLANETS) {
           const { x, y, radius, visible } = await place(page, id)
-          expect(visible && (beside(x - radius, x + radius) || y + radius < panel.y) && y + radius < text.y, `${what} ${id}`).toBe(true)
+          expect(visible && beside(x - radius, x + radius) && y + radius < text.y, `${what} ${id}`).toBe(true)
         }
       }
     })

@@ -123,6 +123,12 @@ export async function openMenu(page: Page, part: 'Tours' | 'Music' | 'Options' |
 
 /** The largest words on the screen. While something is open, they are at its top. */
 export const title = (page: Page) => page.locator('#title h1, #panel h1').filter({ visible: true }).first()
+/** Picks a way to look at space. On a phone they are a list that has to be opened. */
+export async function look(page: Page, way: 'top' | 'iso' | 'free' | 'row') {
+  const list = page.locator('#view-button')
+  if (await list.isVisible()) await list.click()
+  await page.locator(`#modes [data-mode="${way}"]`).click()
+}
 /** Opens the details of what the title names. They stay open for what is chosen next. */
 export async function openDetails(page: Page) {
   await page.locator('#title .details').click()

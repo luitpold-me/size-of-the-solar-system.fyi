@@ -416,6 +416,7 @@ export class Camera {
     const persp = this.mode === 'free' ? 1 : 0
     const change = this.calm() ? 1 : dt / 0.9
     this.persp = persp > this.persp ? Math.min(persp, this.persp + change) : Math.max(persp, this.persp - change)
+    const flown = this.flight !== null
     if (this.flight) {
       const f = this.flight
       f.elapsed += dt
@@ -431,8 +432,10 @@ export class Camera {
     }
     if (!this.flight && this.mode !== 'free') this.height = Math.max(this.minHeight, Math.min(this.maxHeight, this.height))
     if (this.mode === 'top') {
-      const before = this.basis()
+      let before = this.basis()
       if (!this.pose) Object.assign(this, topPose(this.height))
+      // A trip has put it in its place already, which can be far from where it was with reduced motion.
+      if (flown) before = this.basis()
       // What is followed keeps its place on the screen while the view turns, so the way out and back ends where it began.
       // How deep the focus lies cannot be seen, but the stars are shown around it, so it stays level with what is followed.
       if (!this.persp) {

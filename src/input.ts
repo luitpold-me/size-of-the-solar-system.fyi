@@ -2,19 +2,29 @@
 export type Drag = 'turn' | 'slide' | 'look'
 
 export interface InputHandlers {
-  /** A drag, a pinch or a series of wheel steps begins at this point. */
-  grab(x: number, y: number): void
+  /** A drag, a pinch or a series of wheel steps begins at this point. A finger is far less exact than a mouse. */
+  grab(x: number, y: number, finger: boolean): void
   drag(dx: number, dy: number, how: Drag): void
+  /** Whether two fingers can turn the view now. */
+  twists(): boolean
   /** Two fingers turn around their middle. Clockwise is positive. */
   twist(angle: number): void
   zoom(logFactor: number, x: number, y: number): void
-  tap(x: number, y: number): void
+  tap(x: number, y: number, finger: boolean): void
+  /** Two quick taps of a finger in the same place. The first one has come as a tap, too. */
+  again(x: number, y: number): void
   /** Mouse moving without a button. Null when it leaves. */
   hover(x: number | null, y: number): void
 }
 
 const CLICK_PX = 4
 const WHEEL_PAUSE_MS = 250
+/** Two taps belong together within this time and distance. */
+const [AGAIN_MS, AGAIN_PX] = [320, 30]
+/** Two fingers have to move this far, px, and turn this far, radians, before it is clear what they want. */
+const [CLEAR_PX, CLEAR_TURN] = [14, 0.2]
+/** Fingers that slide and then come this much closer or further apart, px, want to zoom after all. */
+const LATE_PX = 40
 
 export function listen(canvas: HTMLCanvasElement, on: InputHandlers) {
   const pointers = new Map<number, { x: number; y: number }>()
@@ -22,11 +32,21 @@ export function listen(canvas: HTMLCanvasElement, on: InputHandlers) {
   let multi = false
   let onName = false
   /** Where a press without a drag ended. */
-  let tapped: { x: number; y: number } | null = null
+  let tapped: { x: number; y: number; finger: boolean } | null = null
+  let lastTap = { at: -Infinity, x: 0, y: 0 }
+  /** What two fingers do: one thing at a time until one of them is lifted. All at once, nobody could zoom without turning and moving the view as well. */
+  let both: { from: ReturnType<typeof middle>; does: 'zoom' | 'twist' | 'slide' | null; moved: Set<number> } | null = null
 
   const middle = () => {
     const [a, b] = [...pointers.values()]
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), angle: Math.atan2(b.y - a.y, b.x - a.x) }
+  }
+
+  /** Two fingers begin something, also once a third one has gone away. */
+  function pair(finger: boolean) {
+    const from = middle()
+    both = pointers.size === 2 ? { from, does: null, moved: new Set() } : null
+    on.grab(from.x, from.y, finger)
   }
 
   // Names lie above the canvas. A drag may start on one, and a second finger may land anywhere.
@@ -42,10 +62,27 @@ export function listen(canvas: HTMLCanvasElement, on: InputHandlers) {
     if (e.target === canvas) canvas.setPointerCapture(e.pointerId)
     if (pointers.size > 1) {
       multi = true
-      const { x, y } = middle()
-      on.grab(x, y)
+      pair(e.pointerType !== 'mouse')
     }
   })
+  const angleFrom = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
+  /** What the fingers have done most since they came down, px. Against each other they move twice as far as their middle. */
+  function meant(from: ReturnType<typeof middle>, now: ReturnType<typeof middle>) {
+    const angle = Math.abs(angleFrom(from.angle, now.angle))
+    const [apart, around, along] = [Math.abs(now.d - from.d), angle * from.d, Math.hypot(now.x - from.x, now.y - from.y)]
+    if (Math.max(apart, around, along) < CLEAR_PX) return null
+    if (on.twists() && around > apart && around > along) return angle > CLEAR_TURN ? 'twist' : null
+    return apart > along ? 'zoom' : 'slide'
+  }
+  /** One finger is told after the other. In between, two that slide seem to come apart, so this is only for whole steps. */
+  function decide(now: ReturnType<typeof middle>, finger: boolean) {
+    both!.moved.clear()
+    if (!both!.does) both!.does = meant(both!.from, now)
+    else if (both!.does === 'slide' && Math.abs(now.d - both!.from.d) > LATE_PX) {
+      both!.does = 'zoom'
+      on.grab(now.x, now.y, finger)
+    }
+  }
 
   addEventListener('pointermove', (e) => {
     // A menu of the system can swallow the release of a button.
@@ -55,13 +92,17 @@ export function listen(canvas: HTMLCanvasElement, on: InputHandlers) {
       if (e.pointerType === 'mouse' && e.target === canvas) on.hover(e.clientX, e.clientY)
       return
     }
-    if (pointers.size === 2) {
+    if (pointers.size === 2 && both) {
       const before = middle()
+      const finger = e.pointerType !== 'mouse'
+      if (both.moved.has(e.pointerId)) decide(before, finger)
+      both.moved.add(e.pointerId)
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
       const after = middle()
-      on.drag(after.x - before.x, after.y - before.y, 'slide')
-      if (before.d > 0 && after.d > 0) on.zoom(Math.log(before.d / after.d), after.x, after.y)
-      on.twist(Math.atan2(Math.sin(after.angle - before.angle), Math.cos(after.angle - before.angle)))
+      if (both.moved.size > 1) decide(after, finger)
+      if (both.does === 'slide') on.drag(after.x - before.x, after.y - before.y, 'slide')
+      else if (both.does === 'twist') on.twist(angleFrom(before.angle, after.angle))
+      else if (both.does === 'zoom' && before.d > 0 && after.d > 0) on.zoom(Math.log(before.d / after.d), after.x, after.y)
       return
     }
     const [dx, dy] = [e.clientX - last.x, e.clientY - last.y]
@@ -72,21 +113,28 @@ export function listen(canvas: HTMLCanvasElement, on: InputHandlers) {
     if (still) {
       // From here on it is a drag. Taking the pointer keeps a name from being clicked at the end.
       if (onName) canvas.setPointerCapture(e.pointerId)
-      on.grab(last.x, last.y)
+      on.grab(last.x, last.y, e.pointerType !== 'mouse')
     }
     on.drag(dx, dy, e.ctrlKey || e.metaKey ? 'look' : e.shiftKey || e.buttons & 2 ? 'slide' : 'turn')
   })
 
   const end = (e: PointerEvent) => {
     if (!pointers.delete(e.pointerId)) return
-    tapped = e.type === 'pointerup' && !pointers.size && !multi && !onName && moved <= CLICK_PX && e.button === 0 ? { x: e.clientX, y: e.clientY } : null
+    both = null
+    if (pointers.size === 2) pair(e.pointerType !== 'mouse')
+    tapped = e.type === 'pointerup' && !pointers.size && !multi && !onName && moved <= CLICK_PX && e.button === 0 ? { x: e.clientX, y: e.clientY, finger: e.pointerType !== 'mouse' } : null
   }
   addEventListener('pointerup', end)
   addEventListener('pointercancel', end)
   // Only now, because the click comes after the release: a panel that opened before would be under the finger and get it.
-  canvas.addEventListener('click', () => {
-    if (tapped) on.tap(tapped.x, tapped.y)
+  canvas.addEventListener('click', ({ timeStamp: at }) => {
+    if (!tapped) return
+    const { x, y, finger } = tapped
     tapped = null
+    const twice = finger && at - lastTap.at < AGAIN_MS && Math.hypot(x - lastTap.x, y - lastTap.y) < AGAIN_PX
+    lastTap = { at: twice ? -Infinity : at, x, y }
+    if (twice) on.again(x, y)
+    else on.tap(x, y, finger)
   })
   canvas.addEventListener('pointerleave', () => on.hover(null, 0))
   addEventListener('contextmenu', (e) => { if (e.target === canvas || (e.target as Element).closest('.label')) e.preventDefault() })
@@ -100,7 +148,7 @@ export function listen(canvas: HTMLCanvasElement, on: InputHandlers) {
     e.preventDefault()
     if ((e.target as Element).closest('dialog')) return
     const elsewhere = Math.hypot(e.clientX - wheel.x, e.clientY - wheel.y) > CLICK_PX
-    if (!pointers.size && (elsewhere || e.timeStamp - wheel.at > WHEEL_PAUSE_MS)) on.grab(e.clientX, e.clientY)
+    if (!pointers.size && (elsewhere || e.timeStamp - wheel.at > WHEEL_PAUSE_MS)) on.grab(e.clientX, e.clientY, false)
     wheel = { at: e.timeStamp, x: e.clientX, y: e.clientY }
     const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
     on.zoom(Math.max(-0.9, Math.min(0.9, px * (e.ctrlKey ? 0.012 : 0.0022))), e.clientX, e.clientY)
@@ -115,7 +163,7 @@ export function listen(canvas: HTMLCanvasElement, on: InputHandlers) {
   }, { passive: false })
   pinch('gesturestart', (e) => {
     size = 1
-    on.grab(e.clientX, e.clientY)
+    on.grab(e.clientX, e.clientY, false)
   })
   pinch('gesturechange', (e) => {
     on.zoom(Math.log(size / e.scale), e.clientX, e.clientY)

@@ -4,6 +4,7 @@ import { MARKED, info, type BodyId } from './bodies.ts'
 import { BORDERS, borderOf, type BorderId } from './borders.ts'
 import { figureOf, type FigureId } from './figures.ts'
 import { ORBITS, orbitOf, type OrbitId } from './orbits.ts'
+import { isPoint } from './system.ts'
 import { vistaOf, type VistaId } from './vistas.ts'
 
 /** What can have a name on the screen. */
@@ -24,8 +25,10 @@ export interface Placement<Id = BodyId> {
   visible: boolean
   /** The name belongs to a line and not to a place, so nothing marks the point. */
   bare?: true
-  /** Where the left end of the name goes, instead of the closest free place. No line leads there. */
+  /** Where the left end of the name goes, instead of the closest free place. */
   name?: Point
+  /** Where a line to that place begins. Without it, none leads there. */
+  from?: Point
 }
 
 export interface Box {
@@ -111,7 +114,9 @@ export class Labels {
     el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.hovered = id })
     el.addEventListener('pointerleave', () => { if (this.hovered === id) this.hovered = null })
     this.root.append(el)
-    const group = svg('g', '')
+    const kind = about(id).rank >= MAIN ? 'main' : isPoint(id as BodyId) ? 'faint' : ''
+    if (kind) el.classList.add(kind)
+    const group = svg('g', kind)
     for (const part of [el, group]) part.style.setProperty('--c', accentOf(id))
     const [line, dot, ring] = [svg('path', 'line'), svg('circle', 'dot'), svg('circle', 'ring')]
     group.append(line, dot, ring)
@@ -145,6 +150,11 @@ export class Labels {
   /** Whether the body has a marker right now, or can be seen itself. */
   shows(id: BodyId) {
     return this.shown.has(id)
+  }
+
+  /** Whether its name can be read now. */
+  reads(id: BodyId) {
+    return this.items.get(id)?.el.classList.contains('seen') ?? false
   }
 
   /** Whether there was room for its name in the last picture. */
@@ -191,6 +201,7 @@ export class Labels {
     for (const [id, item] of this.items) {
       if (this.shown.has(id)) continue
       item.el.style.visibility = 'hidden'
+      item.el.classList.remove('seen')
       for (const part of [item.line, item.dot, item.ring]) part.style.display = 'none'
       item.knee = null
     }
@@ -232,10 +243,19 @@ export class Labels {
       // Without its name, an object can still be reached by keyboard and screen reader.
       el.classList.toggle('off', !named)
       el.style.visibility = best || p.name || !named ? 'visible' : 'hidden'
+      // Only these get a blur. Safari would stop for seconds to prepare one for each of the hundreds that nobody sees.
+      el.classList.toggle('seen', named && (best !== null || p.name !== undefined))
       el.classList.toggle('on', isActive)
       line.style.display = best ? '' : 'none'
       if (!best) {
         const { x, y } = (named && p.name) || p
+        if (named && p.name && p.from) {
+          // Level at both ends, so that lines from places next to each other never cross.
+          const { x: fx, y: fy } = p.from
+          line.setAttribute('d', `M${fx.toFixed(1)} ${fy.toFixed(1)}h6L${(x - 14).toFixed(1)} ${y.toFixed(1)}h12`)
+          line.style.display = ''
+          line.classList.toggle('on', isActive)
+        }
         el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
         item.left = x
         item.middle = y

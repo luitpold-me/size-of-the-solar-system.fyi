@@ -20,7 +20,7 @@ test('the search leads to a border, and its name opens its card', async ({ page 
   await page.locator(label('Heliosphere')).click()
   await expect(title(page)).toHaveText('Heliosphere')
   await openDetails(page)
-  await expect(page.locator('#panel > dl')).toContainText('August 25, 2012, at 122 au')
+  await expect(page.locator('#panel .body > dl')).toContainText('August 25, 2012, at 122 au')
   await page.keyboard.press('Escape')
   await expect(title(page)).toHaveText('Heliosphere')
   await page.keyboard.press('Escape')

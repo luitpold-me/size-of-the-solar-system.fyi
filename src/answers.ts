@@ -11,6 +11,9 @@ const [POINTED, PRESSED] = [0.7, 1.5]
 function answerOf(control: Element): SoundName {
   if (control.role === 'switch') return control.ariaChecked === 'true' ? 'on' : 'off'
   if (control.matches('summary')) return (control.parentElement as HTMLDetailsElement).open ? 'close' : 'open'
+  // The browser opens a list only after this.
+  const list = control instanceof HTMLButtonElement && control.popoverTargetElement
+  if (list) return list.matches(':popover-open') ? 'close' : 'open'
   if (control.ariaExpanded) return control.ariaExpanded === 'true' ? 'open' : 'close'
   return 'tap'
 }
