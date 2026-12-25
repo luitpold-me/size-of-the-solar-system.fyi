@@ -203,9 +203,10 @@ button.stop:hover { background: var(--signal); color: #000; }
 /* ---- the details ---- */
 #panel { position: fixed; right: var(--right); top: calc(var(--edge) + var(--high) + var(--touch) + 12px); z-index: 1; width: var(--side); max-height: calc(100dvh - var(--zone) - var(--high) - 144px); overflow: auto; overscroll-behavior: contain; padding: 20px 26px 8px; border-top: 1px solid #fff; background: var(--ground); animation: drop 0.45s var(--snap); }
 #panel .close { position: sticky; top: -20px; z-index: 1; float: right; width: 44px; height: 44px; margin: -14px -18px 0 8px; background: var(--ground); }
-/* What is scrolled passes below it, or it would hide the ends of the values. Only the title starts out on the same line. */
+/* What is scrolled passes below it, or it would hide the ends of the values. Only the title starts out on the same line, and leaves the button its clicks. */
 #panel .close::before { content: ''; position: absolute; inset: 0 0 0 -100vw; z-index: -1; background: inherit; pointer-events: none; }
-#panel :is(h1, .key > div:first-child) { position: relative; z-index: 2; }
+#panel :is(h1, .key > div:first-child) { position: relative; z-index: 2; pointer-events: none; }
+#panel .key > div:first-child a { pointer-events: auto; }
 #panel h1 { font-size: min(48px, (var(--side) - 100px) / (var(--chars) * 0.55)); font-weight: 200; letter-spacing: -0.01em; line-height: 1; text-wrap: balance; }
 #panel h1 + .kind { margin-top: 8px; }
 #panel .kind { color: var(--dim); }

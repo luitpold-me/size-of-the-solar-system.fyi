@@ -67,6 +67,29 @@ test('the light button opens the list, starts a ride and ends it', async ({ page
   await expect(light).toHaveAttribute('aria-pressed', 'false')
 })
 
+test('names stay on the screen and clear of each other while the moons move', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await start(page)
+  await page.evaluate(() => window.app.select('uranus'))
+  await openDetails(page)
+  const faults = await page.evaluate(async () => {
+    const found: string[] = []
+    for (let minute = 0; minute < 40; minute++) {
+      window.app.setTime((Date.UTC(2026, 11, 25, 10, 10) + minute * 60_000) / 864e5 - 10957.5)
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+      const names = [...document.querySelectorAll('.label')].filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+        .map((el) => ({ name: el.textContent, box: el.getBoundingClientRect() }))
+      names.forEach(({ name, box }, i) => {
+        if (box.left < -1 || box.right > innerWidth + 1) found.push(`${minute}: ${name} from ${box.left} to ${box.right}`)
+        // Their plates are 22 px high, and the rest is for fingers.
+        for (const o of names.slice(i + 1)) if (box.left < o.box.right - 1 && box.right > o.box.left + 1 && Math.abs(box.top - o.box.top) < 21) found.push(`${minute}: ${name} on ${o.name}`)
+      })
+    }
+    return found
+  })
+  expect(faults).toEqual([])
+})
+
 test('dates without data are refused', async ({ page }) => {
   await start(page)
   await page.evaluate(() => window.app.select('voyager1'))

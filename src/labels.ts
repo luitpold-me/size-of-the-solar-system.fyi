@@ -205,7 +205,7 @@ export class Labels {
         const x = s.x * s.aside
         const y = s.y * (start + s.reach)
         const from = p.x + x
-        const box: Box = { l: s.x > 0 ? from - 4 : from - item.width + 4, r: s.x > 0 ? from + item.width - 4 : from + 4, t: p.y + y - 11, b: p.y + y + 11 }
+        const box: Box = { l: s.x > 0 ? from : from - item.width, r: s.x > 0 ? from + item.width : from, t: p.y + y - 11, b: p.y + y + 11 }
         const fits = box.l > screen.l && box.r < screen.r && box.t > screen.t && box.b < screen.b
         const knee = { x: p.x, y: p.y + y }
         const parts: [Point, Point][] = [[{ x: p.x, y: p.y + s.y * start }, knee], [knee, { x: from, y: knee.y }]]
