@@ -107,8 +107,9 @@ export class References {
     // One source can give both parts of a value.
     for (const id of new Set(ids)) {
       if (!this.used.includes(id)) this.used.push(id)
-      const a = link(sourceUrl(id, this.about), String(this.used.indexOf(id) + 1))
-      a.title = tr`Source: ${SOURCES[id].label}`
+      const number = this.used.indexOf(id) + 1
+      const a = link(sourceUrl(id, this.about), String(number))
+      a.title = tr`Source ${number}: ${SOURCES[id].label}`
       a.ariaLabel = a.title
       el.append(a)
     }

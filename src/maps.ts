@@ -19,6 +19,8 @@ export const MAPS = maps as Partial<Record<BodyId, MapInfo>>
 
 /** A large map takes up to 43 MB of graphics memory, a small one 3 MB. The small ones stay. */
 const LARGE_KEPT = 3
+/** More of them stay while they are needed. Otherwise they would push each other out and be loaded again without end. */
+const STILL_NEEDED_MS = 1000
 const RETRY_MS = 10_000
 /** Addresses of the pictures. The build gives each a name after its content, so a new one never meets old numbers in maps.json. */
 const FILES = import.meta.glob<string>('./textures/*.webp', { eager: true, query: '?url', import: 'default' })
@@ -44,6 +46,8 @@ export class MapLoader {
   /** The large map that was needed last comes last. */
   private readonly small = new Map<BodyId, THREE.Texture>()
   private readonly large = new Map<BodyId, THREE.Texture>()
+  /** When a large map was needed last. */
+  private readonly needed = new Map<BodyId, number>()
   private readonly waiting = new Set<string>()
   /** Maps that did not arrive so far. */
   private readonly missing = new Set<string>()
@@ -71,6 +75,7 @@ export class MapLoader {
     }
     // At this size one pixel of the small map covers more than one on the screen.
     if (most === least || radius * 2 * Math.PI < least) return
+    this.needed.set(id, performance.now())
     const map = this.large.get(id)
     if (!map) this.load(id, most, this.large)
     else if ([...this.large.keys()].at(-1) !== id) {
@@ -89,7 +94,9 @@ export class MapLoader {
       this.wear(id, map)
       this.waiting.delete(name)
       this.missing.delete(name)
-      if (this.large.size > LARGE_KEPT) this.drop([...this.large.keys()][0])
+      for (const old of [...this.large.keys()].slice(0, -LARGE_KEPT)) {
+        if (performance.now() - this.needed.get(old)! > STILL_NEEDED_MS) this.drop(old)
+      }
     } catch (error) {
       console.error(error)
       // Said once, and only if there is nothing to see. It is tried again without a word.

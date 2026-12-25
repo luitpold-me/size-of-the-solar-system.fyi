@@ -723,7 +723,7 @@ const words: Record<string, string> = {
   'Nothing by this name.': 'Không có tên này.',
   '{0} found': '{0} kết quả',
   'Zoom out until in view:': 'Thu nhỏ cho đến khi thấy:',
-  'Source: {0}': 'Nguồn: {0}',
+  'Source {0}: {1}': 'Nguồn {0}: {1}',
   'Milky Way': 'Ngân Hà',
 
   // Names and kinds

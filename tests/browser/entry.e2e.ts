@@ -294,6 +294,8 @@ test.describe('first visit', () => {
   })
 
   test('leads from the Sun to Pluto and up to the top view', async ({ page }) => {
+    const maps: string[] = []
+    page.on('request', (r) => { if (r.resourceType() === 'fetch' && r.url().includes('.webp')) maps.push(r.url().split('/').pop()!) })
     // WebKit draws without a graphics card here.
     test.slow()
     await page.clock.install({ time: new Date('2026-12-24T12:00:00Z') })
@@ -328,6 +330,9 @@ test.describe('first visit', () => {
     // Pluto is small, so even the slow swing around it is a true speed.
     expect(speeds.at(-1)).toMatch(/^[\d,]+ km\/s, 5\.46 billion km from Earth$/)
     for (const [id, radius] of Object.entries(most)) expect(radius, id).toBeGreaterThan(150)
+    // It needs more large maps at once than are kept otherwise. They must not push each other out.
+    expect(maps.filter((map, i) => maps.indexOf(map) !== i)).toEqual([])
+    expect(maps.length).toBeGreaterThan(8)
     await page.clock.runFor(7000)
     expect(await mode(page)).toBe('top')
     for (const id of ['sun', 'neptune', 'pluto'] as const) expect((await place(page, id)).visible).toBe(true)
