@@ -24,5 +24,6 @@ For example, Voyager 1 at Saturn: https://size-of-the-solar-system.fyi/#at=satur
 
 ## Good to know
 
+- The app speaks American English and Vietnamese. The pages that can be read without it are in English.
 - Distances to stars come from Gaia and Hipparcos, places in the solar system from JPL Horizons.
 - Please cite the source named beside a value, not only this site.

@@ -446,7 +446,8 @@ test('far out, the galaxy takes the place of what was chosen, and from here, its
   await expect(name).toBeVisible()
   await name.click()
   await expect(title(page)).toHaveText('Milky Way')
-  await expect(label(page, 'Perseus Arm')).toBeVisible()
+  // Which of them have room depends on the way there.
+  await expect.poll(() => page.locator('#labels .label').filter({ hasText: / Arm$/, visible: true }).count()).toBeGreaterThan(2)
 })
 
 test('in the galaxy, a hand holds its plane, a small map of a far place is not the Solar System, and zooming in ends at the black hole', async ({ page }) => {

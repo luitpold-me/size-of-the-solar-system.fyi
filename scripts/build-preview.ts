@@ -96,12 +96,8 @@ await Promise.all(Array.from({ length: 4 }, async () => {
 }))
 
 if (!only.length) {
-  const page = await open()
-  await page.goto('http://localhost:5173/')
-  const mark = (await page.locator('link[rel=icon]').getAttribute('href'))!.replace(/^data:image\/svg\+xml,/, '')
-  const svg = decodeURIComponent(mark)
   for (const [size, name] of [[180, 'icon'], [192, 'icon-192'], [512, 'icon-512']] as const) {
-    await sharp(Buffer.from(svg), { density: 1200 }).resize(size, size).png({ palette: true }).toFile(`public/${name}.png`)
+    await sharp('public/icon.svg', { density: 1200 }).resize(size, size).png({ palette: true }).toFile(`public/${name}.png`)
   }
 }
 await browser.close()

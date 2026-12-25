@@ -201,7 +201,7 @@ function startPage(): Page {
     article: `<h1>${SITE}</h1><p>${TEXT} It covers 1950 to 2100.</p><p><a href="objects/">All ${THINGS.length.toLocaleString('en-US')} objects</a></p><ul>${ROUTES.map(({ address, name }) => `<li><a href="${address}/">${esc(name)}</a></li>`).join('')}</ul>${few}`,
     data: {
       '@context': 'https://schema.org', '@type': 'WebApplication', name: SITE, url: ORIGIN, description: TEXT, applicationCategory: 'EducationalApplication',
-      operatingSystem: 'Any', browserRequirements: 'WebGL 2', isAccessibleForFree: true, inLanguage: 'en-US', image: `${ORIGIN}preview.jpg`,
+      operatingSystem: 'Any', browserRequirements: 'WebGL 2', isAccessibleForFree: true, inLanguage: ['en-US', 'vi'], image: `${ORIGIN}preview.jpg`,
     },
   }
 }

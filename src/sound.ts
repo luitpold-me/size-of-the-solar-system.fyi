@@ -68,12 +68,18 @@ export function room(ctx: BaseAudioContext) {
   return input
 }
 
+/**
+ * Where the row of random numbers begins. A knock is so short that by chance, one would be three times as loud as the
+ * next. So all of them are the same piece of noise, and this one is equally loud at every pitch in use.
+ */
+const SEED = 9098931
 let noise: AudioBuffer | null = null
 function noiseOf(ctx: BaseAudioContext) {
   if (noise?.sampleRate !== ctx.sampleRate) {
     noise = ctx.createBuffer(1, ctx.sampleRate * 0.25, ctx.sampleRate)
     const samples = noise.getChannelData(0)
-    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+    let next = SEED
+    for (let i = 0; i < samples.length; i++) samples[i] = ((next = (next * 16807) % 2147483647) / 2147483647) * 2 - 1
   }
   const source = ctx.createBufferSource()
   source.buffer = noise
@@ -122,7 +128,7 @@ export function strike(ctx: BaseAudioContext, out: AudioNode, parts: readonly Pa
       filter.Q.value = 1.6
       filter.frequency.value = part.knock * pitch
       source.connect(filter).connect(fade(at, 0.001, 0.016, part.loud * KNOCK)).connect(from(part.pan))
-      source.start(at, Math.random() * 0.1)
+      source.start(at)
       source.stop(at + 0.02)
       continue
     }

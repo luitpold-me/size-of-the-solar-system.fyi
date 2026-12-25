@@ -15,7 +15,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run --test-timeout=30000",
     "test:browser": "playwright test",
     "check": "npm test && npm run build",
     "data:borders": "node scripts/build-borders.ts",

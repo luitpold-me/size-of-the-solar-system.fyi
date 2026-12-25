@@ -192,7 +192,7 @@ test('cards are simple at first, and both the card and the menu show more', asyn
   await page.keyboard.press('Escape')
   await openMenu(page, 'Options')
   await expect(page.locator('#menu h1')).toHaveText('Options')
-  await expect(page.locator('#menu h2')).toHaveText(['View', 'Sound', 'Controls'])
+  await expect(page.locator('#menu h2')).toHaveText(['Language', 'View', 'Sound', 'Controls'])
   const details = page.getByRole('switch', { name: 'Detailed cards' })
   await expect(details).toHaveAttribute('aria-checked', 'true')
   await details.click()
