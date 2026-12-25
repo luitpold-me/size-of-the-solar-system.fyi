@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { BodyId } from '../../src/bodies.ts'
-import { atRest, copyLink, expect, frames, listenToClipboard, openDetails, place, start, test, title } from './app.ts'
+import { atRest, copyLink, expect, frames, listenToClipboard, openDetails, openMenu, place, start, test, title } from './app.ts'
 
 const clock = (page: Page) => page.locator('#clock')
 const moments = (page: Page) => page.getByText('Moments of its flight')
@@ -9,8 +9,7 @@ const distance = (page: Page, a: BodyId, b: BodyId) => page.evaluate(([a, b]) =>
 const NEPTUNE = /Passes Neptune/
 
 async function tour(page: Page, name: string) {
-  await page.click('#menu-button')
-  await page.getByRole('button', { name: 'Tours' }).click()
+  await openMenu(page, 'Tours')
   await page.getByRole('button', { name }).click()
 }
 const goTo = async (page: Page, id: BodyId) => {
@@ -59,7 +58,7 @@ test('a tour goes from stop to stop by keyboard, and ends at the whole system', 
   await start(page)
   await tour(page, 'How big is it?')
   await expect(title(page)).toHaveText('Earth and the Moon')
-  await expect(stop(page)).toHaveText('Stop 1 of 7')
+  await expect(stop(page)).toHaveText('1 of 7')
   await expect(page.locator('#title')).toBeFocused()
   await expect(back(page)).toBeDisabled()
   // Safari only stops at buttons with Option, or after a change of its settings.
@@ -108,7 +107,7 @@ test('a tour survives what somebody does in between', async ({ page }) => {
   await expect(title(page)).toHaveText('Voyager 1')
   await expect(page.locator('#title')).toContainText('Go to')
   await toTour(page).click()
-  await expect(stop(page)).toHaveText('Stop 5 of 7')
+  await expect(stop(page)).toHaveText('5 of 7')
   expect(await now(page)).toBeGreaterThan(9000)
   // A flash of light and a ride come first, then the tour is back.
   await page.keyboard.press('f')
@@ -118,10 +117,10 @@ test('a tour survives what somebody does in between', async ({ page }) => {
   await page.getByRole('button', { name: 'Back to the flash' }).click()
   await expect(title(page)).toContainText('Flash from')
   await page.getByRole('button', { name: 'End the flash' }).click()
-  await expect(stop(page)).toHaveText('Stop 5 of 7')
+  await expect(stop(page)).toHaveText('5 of 7')
   // The planets side by side end it.
   await page.keyboard.press('4')
-  await expect(title(page)).toHaveText('Side by side')
+  await expect(title(page)).toHaveText('Sizes')
   await page.keyboard.press('h')
   await expect(title(page)).toHaveText('Solar System')
 })
@@ -143,8 +142,8 @@ test.describe('with motion', () => {
     const passed: number[] = []
     await expect.poll(async () => {
       passed.push(await distance(page, 'voyager2', 'neptune'))
-      return clock(page).innerText()
-    }, { timeout: 60000, intervals: [100] }).toContain('Real time')
+      return page.locator('#clock span').textContent()
+    }, { timeout: 60000, intervals: [100] }).toBe('')
     // First closer, then away again.
     const least = Math.min(...passed)
     expect(passed[0]).toBeGreaterThan(least * 1.3)
@@ -164,7 +163,7 @@ test.describe('with motion', () => {
     const other = await context.newPage()
     await other.goto(await copyLink(page))
     await expect(title(other)).toHaveText('Voyager 2')
-    await expect(clock(other)).toContainText('Real time')
+    await expect(other.locator('#clock span')).toBeEmpty()
     await expect(clock(other)).toContainText('Aug 25, 1989, 04:')
   })
 
@@ -188,14 +187,14 @@ test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true })
   test('text and buttons of every stop fit, and leave room for what they are about', async ({ page }) => {
     await start(page)
-    const { y: bar } = (await page.locator('#deck').boundingBox())!
+    const { y: bar } = (await page.locator('#scale').boundingBox())!
     for (const [name, stops] of [['How big is it?', 7], ['Four planets', 7], ['Moons worth', 8]] as const) {
       await tour(page, name)
       for (let i = 0; i < stops; i++) {
         await frames(page, 3)
         const box = (await page.locator('#title').boundingBox())!
         expect(box.y + box.height, `${name}, stop ${i + 1}`).toBeLessThanOrEqual(bar)
-        expect(box.y, `${name}, stop ${i + 1}`).toBeGreaterThan(640 * 0.36)
+        expect(box.y, `${name}, stop ${i + 1}`).toBeGreaterThan(640 * 0.29)
         await page.locator('#title .go').tap()
       }
       await expect(title(page)).toHaveText('Solar System')

@@ -156,7 +156,7 @@ button.stop:hover { background: var(--signal); color: #000; }
 .stop[aria-current='true'] { color: var(--signal); }
 .flag { position: absolute; left: 0; bottom: 100%; width: 0; pointer-events: none; }
 .flag::before { content: ''; position: absolute; left: -1px; bottom: 0; width: 2px; height: 14px; background: var(--signal); }
-.flag p { position: absolute; left: -1px; bottom: 13px; display: flex; align-items: center; height: 32px; padding: 0 11px; background: var(--signal); color: #000; white-space: nowrap; }
+.flag p { position: absolute; left: -1px; bottom: 13px; pointer-events: auto; display: flex; align-items: center; height: 32px; padding: 0 11px; background: var(--signal); color: #000; white-space: nowrap; }
 .flag.left p { left: auto; right: -1px; }
 .flag b { font-size: 17px; font-weight: 600; }
 .flag p > span { display: none; }
@@ -303,8 +303,9 @@ button.stop:hover { background: var(--signal); color: #000; }
 #menu dt svg { display: block; width: 20px; height: 20px; fill: currentColor; }
 
 @media (min-width: 941px) {
-  /* The name stands in space, beside its line, so the details do without. */
-  #panel .same { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* The name and what to do next stand in space, so the details do without. For screen readers they keep their heading. */
+  #panel .same { display: none; }
+  #panel h1.same { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (min-width: 941px) and (max-width: 1100px) {
   :root { --touch: 44px; }
@@ -342,13 +343,13 @@ button.stop:hover { background: var(--signal); color: #000; }
   /* The ruler runs below the flag, which stays in the middle, under the thumb. */
   #scale { background: var(--ground); --ruler: moves; }
   .moves .flag p { left: 0; translate: -50%; }
-  #scale .track { bottom: auto; height: 60px; }
+  #scale .track { bottom: auto; height: 58px; }
   #messages { top: calc(var(--high) + 52px); align-items: flex-start; padding-inline: 12px; }
   #hint, #status { text-align: left; }
   #hint, #status { font-size: 15px; }
 
   /* The details rise from the ruler. */
-  #panel { inset: auto 0 calc(var(--zone) + 46px); width: auto; max-height: min(50dvh, 100dvh - var(--zone) - 180px); padding: 18px 20px 12px; border-bottom: 1px solid var(--rule); }
+  #panel { inset: auto 0 calc(var(--zone) + 46px); width: auto; max-height: min(42dvh, 100dvh - var(--zone) - 180px); padding: 18px 20px 12px; border-bottom: 1px solid var(--rule); }
   #panel .close { top: -18px; margin: -12px -12px 0 8px; }
   #panel h1 { font-size: min(44px, (100vw - 96px) / (var(--chars) * 0.55)); }
 
@@ -363,6 +364,7 @@ button.stop:hover { background: var(--signal); color: #000; }
   /* What is open takes the place of the title, except for the sentence that says what is not true. */
   .open #title > :not(.far), .open:not(.row) #title { display: none; }
   .open #title { bottom: calc(var(--zone) + var(--sheet, 0px) + 52px); }
+  .row #title .far { max-width: none; }
 }
 
 /* A phone on its side, or a window enlarged to 200%: controls above, the ruler below, words on the left and the object on the right. */

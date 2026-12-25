@@ -88,7 +88,7 @@ test.describe('with motion', () => {
     await expect(clock(page)).toContainText('Dec 12, 2028')
     await expect(clock(page)).toContainText('10 days per second')
     await expect(page.locator('#craft')).toBeVisible()
-    await expect(clock(page)).toContainText('Real time', { timeout: 60000 })
+    await expect(page.locator('#clock span')).toBeEmpty({ timeout: 60000 })
     await expect(clock(page)).toContainText('Jul 14, 2029')
     await expect(page.locator('#craft')).toBeHidden()
   })

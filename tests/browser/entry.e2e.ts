@@ -14,11 +14,11 @@ test.describe('planets side by side', () => {
       await page.setViewportSize({ width, height })
       await start(page)
       await page.locator('#row-button').click()
-      await expect(caption(page)).toContainText('Sizes and tilts are true. Distances and light are not')
+      await expect(caption(page)).toContainText('True sizes and tilts. Not true: distances and light.')
       await frames(page, 20)
       const spots = await Promise.all(PLANETS.map((id) => place(page, id)))
       const box = async (selector: string) => (await page.locator(selector).isVisible() ? page.locator(selector).boundingBox() : null)
-      const boxes = (await Promise.all(['#menu-button', '#title', '#deck', '#rise', '#search', '#scale .ticks .long:first-child', '#scale .flag'].map(box))).filter((b) => b !== null)
+      const boxes = (await Promise.all(['#title', '#views', '#links', '#time', '#scale', '#scale .flag p'].map(box))).filter((b) => b !== null)
       for (const [i, { x, y, radius }] of spots.entries()) {
         expect(x - radius, PLANETS[i]).toBeGreaterThan(0)
         expect(x + radius, PLANETS[i]).toBeLessThan(width)
@@ -52,7 +52,7 @@ test.describe('planets side by side', () => {
     await start(page)
     await page.keyboard.press('4')
     await frames(page, 20)
-    await page.mouse.click(12, 300)
+    await page.mouse.click(8, 300)
     await expect(title(page)).toHaveText('Sun')
     expect(await mode(page)).toBe('top')
   })
@@ -82,10 +82,12 @@ test.describe('planets side by side', () => {
         await expect(title(page)).toHaveText(what === 'light' ? 'Ride the light' : 'Sources')
         await frames(page, 40)
         const [panel, text] = [(await page.locator('#panel').boundingBox())!, (await caption(page).boundingBox())!]
-        expect(text.x >= panel.x + panel.width || text.y + text.height <= panel.y, what).toBe(true)
+        // On the right, on the left, or below, depending on the window.
+        const beside = (left: number, right: number) => left >= panel.x + panel.width || right <= panel.x
+        expect(beside(text.x, text.x + text.width) || text.y + text.height <= panel.y, what).toBe(true)
         for (const id of PLANETS) {
           const { x, y, radius, visible } = await place(page, id)
-          expect(visible && (x - radius > panel.x + panel.width || y + radius < panel.y) && y + radius < text.y, `${what} ${id}`).toBe(true)
+          expect(visible && (beside(x - radius, x + radius) || y + radius < panel.y) && y + radius < text.y, `${what} ${id}`).toBe(true)
         }
       }
     })
@@ -203,11 +205,11 @@ test.describe('first visit', () => {
 
   test('starts with the flight, once', async ({ page }) => {
     await page.goto('/')
-    await expect(flight(page)).toContainText('Earth, at its true size')
+    await expect(flight(page)).toContainText('The Sun. Its light starts here')
     await expect(page.locator('#menu-button')).toBeHidden()
-    await expect(page.locator('#deck')).toBeHidden()
+    await expect(page.locator('#scale')).toBeHidden()
     expect(await seen(page)).toBeUndefined()
-    // It passes Earth, but is not about Earth: loading the page again starts it again.
+    // It passes planets, but is not about them: loading the page again starts it again.
     await frames(page, 30)
     expect(new URL(page.url()).pathname).toBe('/')
     await expect(page).toHaveTitle('Size of the Solar System')
@@ -280,46 +282,50 @@ test.describe('first visit', () => {
     await expect(flight(page)).toBeHidden()
     const damaged = await page.context().newPage()
     await damaged.goto('/#at=mars&view=top')
-    await expect(damaged.getByText('This link is damaged')).toBeVisible()
+    await expect(damaged.getByText('Damaged link')).toBeVisible()
     await expect(flight(damaged)).toBeHidden()
     const next = await page.context().newPage()
     await next.goto('/')
     await expect(flight(next)).toBeVisible()
   })
 
-  test('leads from Earth to Pluto and up to the top view', async ({ page }) => {
+  test('leads from the Sun to Pluto and up to the top view', async ({ page }) => {
+    // WebKit draws the 1,500 frames without a graphics card here.
+    test.slow()
     await page.clock.install({ time: new Date('2026-12-24T12:00:00Z') })
     await page.goto('/')
     await expect(flight(page)).toBeVisible()
-    await page.clock.runFor(100)
-    expect((await place(page, 'earth')).radius).toBeGreaterThan(200)
+    // Otherwise time also runs by itself, and a slow browser misses the start.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 600))
+    expect((await place(page, 'sun')).radius).toBeGreaterThan(200)
     const lines: string[] = []
     const speeds: string[] = []
-    let pluto = 0
-    for (let s = 0; s < 40 && await flight(page).isVisible(); s++) {
+    /** How large each of them became, px. */
+    const most = { earth: 0, jupiter: 0, saturn: 0, pluto: 0 }
+    for (let s = 0; s < 120 && await flight(page).isVisible(); s++) {
       const line = (await page.locator('#tour-line').textContent())!
       if (line !== lines.at(-1)) lines.push(line)
-      if (line.startsWith('Pluto')) pluto = Math.max(pluto, (await place(page, 'pluto')).radius)
+      for (const id of ['earth', 'jupiter', 'saturn', 'pluto'] as const) {
+        const { radius, visible } = await place(page, id)
+        if (visible) most[id] = Math.max(most[id], radius)
+      }
       speeds.push((await page.locator('#tour-more').textContent())!)
-      await page.clock.runFor(1000)
+      await page.clock.runFor(200)
     }
-    expect(lines).toHaveLength(4)
-    expect(lines[0]).toBe('Earth, at its true size. Let’s fly to Pluto.')
-    expect(lines[3]).toBe('Pluto. Sunlight needs 4 h 57 min to get here.')
-    expect(speeds[0]).toMatch(/^[\d,]+ km\/s, [\d,]+ km from Earth$/)
-    expect(speeds[9]).toMatch(/^2,100 times the speed of light, [\d.]+ billion km from Earth$/)
+    expect(lines).toEqual([
+      'The Sun. Its light starts here, and so do we.', 'Faster than light. Nothing real can do that.', 'Earth. Sunlight needs 8 min 11 s to get here.',
+      'Names, lines, and dots are only markers.', 'Jupiter. Sunlight needs 44 min 21 s.', 'Saturn. Sunlight needs 1 h 18 min.',
+      'And then almost nothing, for billions of kilometers.', 'Pluto. Sunlight needs 4 h 57 min to get here.',
+    ])
+    // It begins slower than light.
+    expect(speeds.slice(0, 5)).toContainEqual(expect.stringMatching(/^[\d,]+ km\/s, 14\d million km from Earth$/))
+    expect(speeds.filter((s) => /^\d\d,000 times the speed of light, [\d.]+ billion km from Earth$/.test(s)).length).toBeGreaterThan(1)
     // It stands still at Pluto for a while, and says no speed there.
     expect(speeds.at(-1)).toBe('5.46 billion km from Earth')
-    expect(pluto).toBeGreaterThan(100)
+    for (const [id, radius] of Object.entries(most)) expect(radius, id).toBeGreaterThan(150)
     await page.clock.runFor(7000)
     expect(await mode(page)).toBe('top')
     for (const id of ['sun', 'neptune', 'pluto'] as const) expect((await place(page, id)).visible).toBe(true)
-  })
-
-  test('says so when Earth shows its night side', async ({ page }) => {
-    await page.clock.install({ time: new Date('2027-07-15T12:00:00Z') })
-    await page.goto('/')
-    await expect(flight(page)).toContainText('Earth’s night side, at its true size')
   })
 
   test('Skip is the first thing the keyboard reaches', async ({ page, browserName }) => {
@@ -339,8 +345,8 @@ test.describe('first visit', () => {
     await page.evaluate(() => window.app.setTime(20000))
     await page.locator('#menu-button').click()
     await page.getByRole('button', { name: 'Tours' }).click()
-    await page.getByRole('button', { name: 'From Earth to Pluto' }).click()
-    await expect(flight(page)).toContainText('at its true size')
+    await page.getByRole('button', { name: 'From the Sun to Pluto' }).click()
+    await expect(flight(page)).toContainText('The Sun. Its light starts here')
     expect(await page.evaluate(() => window.app.t)).toBeCloseTo(20000, 2)
   })
 })

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { Camera, FOV, toView } from '../src/camera.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
-import { length, sub, unit } from '../src/system.ts'
+import { length, LY_KM, scale, sub, unit } from '../src/system.ts'
 
 const flying = () => {
   const c = new Camera()
@@ -132,4 +132,36 @@ test('a new size during a trip keeps the goal, and a new trip ends the turn of t
   for (let i = 0; i < 600; i++) c.update(1 / 60)
   expect(c.yaw).toBe(yaw)
   expect(length(c.offset)).toBeLessThan(1)
+})
+
+test('from above, the view looks down on the orbit of Earth, and far out on the disk of the Milky Way', () => {
+  // The north pole of the galaxy as the IAU defines it, moved to J2000: right ascension 192.85948°, declination 27.12825°.
+  const [ra, dec, tilt] = [192.85948, 27.12825, 23.4392911].map((deg) => (deg * Math.PI) / 180)
+  const [x, y, z] = [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)]
+  const pole: Vec3 = [x, y * Math.cos(tilt) + z * Math.sin(tilt), z * Math.cos(tilt) - y * Math.sin(tilt)]
+  const down = (km: number) => {
+    const c = new Camera()
+    c.restore('top', 0, 0, km, [0, 0, 0])
+    return scale(c.basis().forward, -1)
+  }
+  for (const ly of [1e-6, 1, 3999]) expect(length(sub(down(ly * LY_KM), [0, 0, 1]))).toBeLessThan(1e-9)
+  for (const ly of [25_000, 200_000]) expect(length(sub(down(ly * LY_KM), pole))).toBeLessThan(1e-5)
+  // In between it turns one way, and never by a jump.
+  const angles = Array.from({ length: 101 }, (_, i) => Math.acos(Math.min(1, down(4000 * (25 / 4) ** (i / 100) * LY_KM)[2])))
+  const steps = angles.slice(1).map((a, i) => a - angles[i])
+  expect(Math.min(...steps)).toBeGreaterThanOrEqual(0)
+  // A hundredth of the way takes less than a twentieth of the turn.
+  expect(Math.max(...steps)).toBeLessThan(angles[100] / 20)
+})
+
+test('a view from above that a link holds is the one it was made in, at any size', () => {
+  for (const ly of [1e-5, 9000, 100_000]) {
+    const [there, back] = [new Camera(), new Camera()]
+    there.restore('iso', 0, 0, ly * LY_KM, [0, 0, 0])
+    there.setMode('top')
+    for (let i = 0; i < 200; i++) there.update(0.05)
+    back.restore('top', there.yaw, there.pitch, there.height, [0, 0, 0])
+    expect(length(sub(there.basis().up, back.basis().up))).toBeLessThan(1e-9)
+    expect(length(sub(there.basis().forward, back.basis().forward))).toBeLessThan(1e-9)
+  }
 })

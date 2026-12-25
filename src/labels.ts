@@ -148,7 +148,8 @@ export class Labels {
     this.lit.set(id, performance.now() + 1600)
   }
 
-  update(places: Placement<LabelId>[], selected: LabelId | null, screen: Box, blocked: Box[], dt: number) {
+  /** `titled` is what the large name leads to. */
+  update(places: Placement<LabelId>[], selected: LabelId | null, titled: LabelId | null, screen: Box, blocked: Box[], dt: number) {
     const most = ((screen.r - screen.l) * (screen.b - screen.t)) / AIR
     const focused = document.activeElement?.matches('.label:focus-visible') ? document.activeElement : null
     const active = (id: LabelId) => id === this.hovered || this.item(id).el === focused
@@ -198,8 +199,8 @@ export class Labels {
           !lines.some((o) => parts.some((part) => cross(part, o)) || through(o, box)) && !names.some((o) => parts.some((part) => through(part, o)))
         return { spot, x, y, box, parts, free }
       }
-      // The large name leads to what is chosen, so a second one would only repeat it.
-      const named = isActive || (p.id !== selected && this.names && (names.length < most || about(p.id).rank >= MAIN))
+      // A second name would only repeat the large one.
+      const named = isActive || (p.id !== titled && this.names && (names.length < most || about(p.id).rank >= MAIN))
       let best: ReturnType<typeof place> | null = named && !p.name ? place(item.spot) : null
       if (best && !best.free) best = SPOTS.map((_, i) => place(i)).find((s) => s.free) ?? null
 

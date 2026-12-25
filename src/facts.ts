@@ -533,8 +533,6 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   }
   notes.push(...more)
   if (WITH_DOTS.has(id)) notes.push({ text: 'Moons whose size nobody has measured are dots. These appear from farther away, unless small bodies are switched off in the menu, and mark places, not sizes or brightnesses.', source: ['horizons'] })
-  // The color of the Sun's name is a choice, and the menu says so.
-  if (b.color) notes.push({ text: 'Its line and name have its measured color, made stronger to tell objects apart.', source: [b.from.color!] })
   if (b.faces) notes.push({ text: `The published model of its rotation is too rough for 150 years. So its axis is from there, and the side that faces ${info(parent!).name} follows from its position.`, source: [b.from.spin!, 'horizons'] })
   if (b.lengths) notes.push({ text: 'Its real shape is not round. Which way it points at a given time is not known here, so it is shown as a ball of the same volume.', source: [b.from.size!] })
   // Only larger ones are made round by their own weight.

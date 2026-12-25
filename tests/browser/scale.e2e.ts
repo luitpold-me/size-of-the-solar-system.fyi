@@ -1,35 +1,76 @@
 import type { Page } from '@playwright/test'
 import { TAN } from '../../src/camera.ts'
-import { drag, expect, eyeFrom, frames, goTo, length, place, start, test } from './app.ts'
+import { drag, expect, eyeFrom, frames, goTo, length, place, start, test, title } from './app.ts'
 
-// The scale at the right edge: how much space the screen shows, and a way to change it.
+// The ruler at the lower edge: how much space the screen shows, and a way to change it.
 
 const track = (page: Page) => page.locator('#scale .track')
-const flag = (page: Page) => page.locator('#scale .flag')
+const flag = (page: Page) => page.locator('#scale .flag p')
+/** Free of names, below the lines. */
+const LOW = 40
 const height = (page: Page) => page.evaluate(() => window.app.camera.height)
 const box = async (page: Page) => (await track(page).boundingBox())!
 /** The whole length stands for 100 to 10^19 km. */
 const DECADES = 17
 
-test('dragging the scale zooms by the same share everywhere, and the middle stays', async ({ page }) => {
+test('dragging the ruler zooms by the same share everywhere, and the middle stays', async ({ page }) => {
   await start(page)
-  const { x, y, height: long } = await box(page)
+  const { x, y, width } = await box(page)
   const [before, sun] = [await height(page), await place(page, 'sun')]
   await expect(flag(page)).toContainText('km')
   const at = (await flag(page).boundingBox())!
-  // On the flag, one seventeenth up is ten times as much space. It is not the place that counts, but the way.
-  // Whole pixels, because some browsers round what the mouse does.
-  const [from, way] = [Math.round(at.y + 20), Math.round(long / DECADES)]
-  await drag(page, [at.x + 20, from], [at.x + 20, from - way])
-  await expect.poll(async () => Math.log10((await height(page)) / before)).toBeCloseTo((way * DECADES) / long, 2)
+  // One seventeenth to the right is ten times as much space, wherever the hand began, also on the flag.
+  const [from, way] = [Math.round(at.x + 20), Math.round(width / DECADES)]
+  await drag(page, [from, at.y + 10], [from + way, at.y + 10])
+  await expect.poll(async () => Math.log10((await height(page)) / before)).toBeCloseTo((way * DECADES) / width, 2)
   const after = await place(page, 'sun')
   expect(Math.hypot(after.x - sun.x, after.y - sun.y)).toBeLessThan(1)
-  // A tap goes to that size: here a quarter of the way up, 10^6 km.
-  await page.mouse.click(x + 30, y + long * (1 - 4 / DECADES))
+  // A tap goes to that size: here 10^6 km.
+  await page.mouse.click(x + (width * 4) / DECADES, y + 8)
   await expect.poll(async () => Math.log10(await height(page))).toBeCloseTo(6, 1)
   // Below the smallest and above the largest view nothing happens.
-  await drag(page, [x + 30, y + long / 2], [x + 30, 799])
+  await drag(page, [x + width / 2, y + 8], [x + 1, y + 8])
   await expect.poll(() => page.evaluate(() => window.app.camera.height / window.app.camera.minHeight)).toBeCloseTo(1, 3)
+})
+
+test('the stops on the ruler lead to where they belong, and say which one it is', async ({ page }) => {
+  await start(page)
+  const stop = (name: string) => page.locator('#scale button', { hasText: name })
+  await expect(stop('System')).toHaveAttribute('aria-current', 'true')
+  await stop('Galaxy').click()
+  await expect(title(page)).toHaveText('Milky Way')
+  await expect(stop('Galaxy')).toHaveAttribute('aria-current', 'true')
+  await expect(stop('System')).not.toHaveAttribute('aria-current', 'true')
+  await stop('Earth').first().click()
+  await expect(title(page)).toHaveText('Earth')
+  await page.keyboard.press('h')
+  await expect(title(page)).toHaveText('Solar System')
+  await page.keyboard.press('g')
+  await expect(title(page)).toHaveText('Milky Way')
+  // A drag that ends on a stop is no tap on it.
+  const [from, to] = [(await flag(page).boundingBox())!, (await stop('System').boundingBox())!]
+  await drag(page, [from.x + 10, from.y + 10], [to.x + 10, to.y + 5])
+  // The view still has the center of the galaxy in its middle.
+  await expect(title(page)).not.toHaveText('Solar System')
+  expect(await height(page)).toBeGreaterThan(1e11)
+})
+
+test('on a phone the ruler moves below the flag, and the system and the galaxy are never far', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await start(page)
+  const middle = async () => { const f = (await flag(page).boundingBox())!; return f.x + f.width / 2 }
+  expect(await middle()).toBeCloseTo(195, 0)
+  const { y } = await box(page)
+  const before = await height(page)
+  // Pulling the ruler to the right brings the small sizes to the flag.
+  await drag(page, [150, y + LOW], [238, y + LOW])
+  await expect.poll(async () => Math.log10((await height(page)) / before)).toBeCloseTo(-2, 1)
+  expect(await middle()).toBeCloseTo(195, 0)
+  for (const [name, says] of [['Galaxy', 'Milky Way'], ['System', 'Solar System']]) {
+    await page.locator('#scale button', { hasText: name }).click()
+    await expect(title(page)).toHaveText(says)
+    await frames(page, 20)
+  }
 })
 
 test('the scale is a slider for the keyboard and for screen readers', async ({ page }) => {
@@ -61,7 +102,8 @@ test('the scale is a slider for the keyboard and for screen readers', async ({ p
 test('in the free view the scale goes to the ground and no further', async ({ page }) => {
   await start(page, 'free')
   await goTo(page, 'mars')
-  await expect(flag(page)).toContainText('at Mars, top to bottom')
+  await expect(flag(page)).toContainText('at Mars')
+  await expect(track(page)).toHaveAttribute('aria-valuetext', /at Mars, top to bottom$/)
   const before = length(await eyeFrom(page, 'mars'))
   await track(page).focus()
   await page.keyboard.press('ArrowUp')
@@ -70,7 +112,7 @@ test('in the free view the scale goes to the ground and no further', async ({ pa
   await expect.poll(async () => length(await eyeFrom(page, 'mars')) / 3389.5).toBeLessThan(1.08)
   expect(length(await eyeFrom(page, 'mars')) / 3389.5).toBeGreaterThan(1.04)
   const { x, y } = await box(page)
-  await page.mouse.move(x + 30, y + 100)
+  await page.mouse.move(x + 300, y + 8)
   await page.mouse.wheel(0, 400)
   await expect.poll(async () => length(await eyeFrom(page, 'mars')) / 3389.5).toBeGreaterThan(1.2)
 })
@@ -84,15 +126,16 @@ test.describe('with motion', () => {
       await page.evaluate(() => window.app.select('mars'))
       await page.waitForTimeout(900)
       expect(await page.evaluate(() => window.app.camera.trip)).toBe(true)
-      const { x, y, height: long } = await box(page)
-      await page.mouse.click(x + 30, Math.round(y + long * (1 - 2.5 / DECADES)))
+      const { x, y, width } = await box(page)
+      const at = Math.round((width * 2.5) / DECADES)
+      await page.mouse.click(x + at, y + 8)
       await expect.poll(() => page.evaluate(() => window.app.camera.trip)).toBe(false)
       // In the free view, the height that the camera keeps belongs to whatever is nearest, and that can be Phobos.
       const shown = async () => (mode === 'free' ? 2 * TAN * length(await eyeFrom(page, 'mars')) : await height(page))
-      await expect.poll(async () => Math.log10(await shown())).toBeCloseTo(4.5, 2)
-      // In the middle of what the words and the bar leave free.
+      await expect.poll(async () => Math.log10(await shown())).toBeCloseTo(2 + (at * DECADES) / width, 2)
+      // In the middle above the ruler, a bit to the right because of the words.
       await expect.poll(async () => (await place(page, 'mars')).x).toBeCloseTo(660, 0)
-      expect((await place(page, 'mars')).y).toBeCloseTo(370, 0)
+      expect((await place(page, 'mars')).y).toBeCloseTo((await page.locator('#scale').boundingBox())!.y / 2, 0)
     })
   }
 })
@@ -101,10 +144,10 @@ test('a second finger on the scale changes nothing', async ({ page }) => {
   await start(page)
   const before = await height(page)
   await track(page).evaluate((el) => {
-    const { left, top, height } = el.getBoundingClientRect()
+    const { left, top, width } = el.getBoundingClientRect()
     // The browser only captures pointers that it knows itself.
     el.parentElement!.setPointerCapture = () => {}
-    const finger = (type: string, id: number, share: number) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id, isPrimary: id === 1, pointerType: 'touch', clientX: left + 20, clientY: top + height * share }))
+    const finger = (type: string, id: number, share: number) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id, isPrimary: id === 1, pointerType: 'touch', clientX: left + width * share, clientY: top + 8 }))
     finger('pointerdown', 1, 0.7)
     finger('pointerdown', 2, 0.1)
     finger('pointermove', 2, 0.2)
@@ -114,7 +157,7 @@ test('a second finger on the scale changes nothing', async ({ page }) => {
   expect(await height(page)).toBe(before)
 })
 
-test('names in space keep clear of the names on the scale, also after a ride', async ({ page }) => {
+test('names in space keep clear of the flag and the ruler, also after a ride', async ({ page }) => {
   await start(page)
   await page.evaluate(() => window.app.startRide('mars'))
   await frames(page)
@@ -122,17 +165,17 @@ test('names in space keep clear of the names on the scale, also after a ride', a
   await expect(track(page)).toHaveRole('slider')
   await page.evaluate(() => window.app.camera.jump(1.25e10))
   await frames(page)
-  const mark = page.locator('#scale > p').filter({ visible: true }).first()
-  const [{ x, y, height: high }, sun] = [(await mark.boundingBox())!, await place(page, 'sun')]
-  // Here the name of the Sun would like to be where that of the scale is.
-  await drag(page, [600, 300], [600 + x - 25 - sun.x, 300 + y + high + 22 - sun.y])
+  const [f, sun] = [(await flag(page).boundingBox())!, await place(page, 'sun')]
+  // Here the names around the Sun would like to be where the flag is.
+  await drag(page, [600, 300], [600 + f.x + 40 - sun.x, 300 + f.y - 16 - sun.y])
   await frames(page, 20)
-  expect(Math.abs((await place(page, 'sun')).x - x + 25)).toBeLessThan(2)
-  const over = await mark.evaluate((el) => {
-    const a = el.getBoundingClientRect()
+  expect(Math.abs((await place(page, 'sun')).x - f.x - 40)).toBeLessThan(2)
+  const over = await page.evaluate(() => {
+    const solid = [...document.querySelectorAll('#scale, #scale .flag p, #title > *')].map((el) => el.getBoundingClientRect())
     return [...document.querySelectorAll<HTMLElement>('.label:not(.off)')].filter((l) => l.style.visibility === 'visible').filter((l) => {
       const b = l.getBoundingClientRect()
-      return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+      const middle = (b.top + b.bottom) / 2
+      return solid.some((a) => a.left < b.right - 5 && b.left + 5 < a.right && a.top < middle + 7 && middle - 7 < a.bottom)
     }).map((l) => l.textContent)
   })
   expect(over).toEqual([])
@@ -156,14 +199,15 @@ test('during a ride it is the way from the Sun, with what lies on it at its true
   await start(page)
   await page.evaluate(() => window.app.startRide('jupiter'))
   await expect(track(page)).toHaveRole('progressbar')
-  await expect(flag(page)).toContainText('from the Sun')
-  const { y, height: long } = await box(page)
-  const names = await page.locator('#scale > p').evaluateAll((all) => all.filter((el) => el.checkVisibility()).map((el) => {
-    const { top, bottom } = el.getBoundingClientRect()
-    return { name: el.textContent!, y: (top + bottom) / 2 }
+  await expect(track(page)).toHaveAttribute('aria-valuetext', /km from the Sun$/)
+  const { x, width } = await box(page)
+  const names = await page.locator('#scale > p:not(.out)').evaluateAll((all) => all.map((el) => {
+    const { left, right } = el.getBoundingClientRect()
+    return { name: el.textContent!, x: (left + right) / 2 }
   }))
-  const share = (name: string) => 1 - (names.find((n) => n.name === name)!.y - y) / long
-  expect(share('Jupiter')).toBeCloseTo(1, 2)
+  const share = (name: string) => (names.find((n) => n.name === name)!.x - x) / width
+  // The last name ends where the way does.
+  expect(share('Jupiter')).toBeGreaterThan(0.96)
   // Jupiter is 4.95 to 5.46 au from the Sun, Mars 1.38 to 1.67, and Earth 0.98 to 1.02.
   expect(share('Orbit of Earth')).toBeGreaterThan(0.98 / 5.46 - 0.005)
   expect(share('Orbit of Earth')).toBeLessThan(1.02 / 4.95 + 0.005)
@@ -185,13 +229,13 @@ for (const [width, tall] of [[1200, 800], [360, 640], [844, 390]]) {
       await page.evaluate((km) => window.app.camera.jump(km), km)
       await frames(page, 8)
       const bad = await page.evaluate(() => {
-        const all = [...document.querySelectorAll<HTMLElement>('#scale .flag, #scale > p, #deck, #search, #title .act')].filter((el) => el.checkVisibility({ visibilityProperty: true }))
+        const all = [...document.querySelectorAll<HTMLElement>('#scale .flag p, #scale .stop:not(.out), #views, #links, #time, #title > *')].filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
           .map((el) => ({ name: el.className || el.id || el.textContent, r: el.getBoundingClientRect() }))
         const found = all.filter(({ r }) => r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5).map(({ name }) => `${name} is cut off`)
         all.forEach((a, i) => all.slice(i + 1).forEach((b) => {
           if (a.r.left < b.r.right - 0.5 && b.r.left < a.r.right - 0.5 && a.r.top < b.r.bottom - 0.5 && b.r.top < a.r.bottom - 0.5) found.push(`${a.name} on ${b.name}`)
         }))
-        return found.filter((f) => f !== 'deck on search')
+        return found
       })
       expect(bad, `${km} km`).toEqual([])
     }

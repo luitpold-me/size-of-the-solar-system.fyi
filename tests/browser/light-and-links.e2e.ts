@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { copyLink, expect, eyeFrom, frames, goTo, length, listenToClipboard, openDetails, start, sub, test, title } from './app.ts'
+import { copyLink, expect, eyeFrom, frames, goTo, length, listenToClipboard, openDetails, openMenu, start, sub, test, title } from './app.ts'
 
 const pose = (page: Page) => page.evaluate(() => {
   const { mode, yaw, pitch, height } = window.app.camera
@@ -51,8 +51,7 @@ test('a link to the present stays in the present, on a screen of another shape',
   expect(url).not.toContain('time=')
   const width = (p: Page) => p.evaluate(() => {
     const box = (s: string) => document.querySelector(s)!.getBoundingClientRect()
-    // On a phone, the flag of the scale gets some room beside the planet.
-    const [w, h] = innerWidth > 940 ? [innerWidth * 0.9, box('#deck').top] : [innerWidth - 80, box('#title').top - box('#search').bottom]
+    const [w, h] = innerWidth > 940 ? [innerWidth * 0.9, box('#scale').top] : [innerWidth, box('#title').top - box('#time').bottom]
     return (window.app.camera.height / innerHeight) * Math.min(w, h)
   })
   const other = await context.newPage()
@@ -75,7 +74,7 @@ test('a link into a ride rides on, and a damaged one says so', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Look ahead' })).toHaveAttribute('aria-pressed', 'true')
   // Another link in the same tab.
   await page.evaluate(() => { location.hash = '#at=planet9&view=top' })
-  await expect(page.locator('#status')).toContainText('damaged')
+  await expect(page.locator('#status')).toContainText('Damaged link')
 })
 
 test('links to what cannot be shown leave a working page', async ({ page }) => {
@@ -117,7 +116,7 @@ test('a link into the middle of a black hole steps back from it, and no view the
   expect(await page.evaluate(() => window.app.camera.height)).toBeGreaterThan(2e5)
   await page.keyboard.press('h')
   await expect(page.locator('#title h1')).toHaveText('Solar System')
-  await expect(page.locator('#words')).toContainText('One pixel is')
+  await expect(page.locator('#words')).toContainText('1 pixel is')
 })
 
 test('a paused view keeps its speed for later', async ({ page }) => {
@@ -132,7 +131,7 @@ test('a flash of light meets the Moon, goes on and ends', async ({ page }) => {
   await start(page)
   await flashFrom(page, 'earth')
   await later(page, 1.5)
-  await expect(page.locator('#title .far')).toContainText(/Next: .* in \d/)
+  await expect(page.locator('#title .far')).toContainText(/Reaches .* in \d/)
   await openDetails(page)
   await expect(page.locator('#panel > dl')).toContainText('Moon, 1 of ')
   // Another object can be chosen meanwhile. Leaving it leads back to the light.
@@ -190,11 +189,12 @@ test('sounds are short, quiet and can be switched off', async ({ page }) => {
   expect(await made()).toBe(0)
   await page.click('#menu-button')
   expect(await made()).toBe(1)
+  await openMenu(page, 'Options')
   await page.getByRole('switch', { name: 'Sounds' }).click()
   await page.reload()
   await page.waitForFunction(() => window.app?.places.length)
   await page.click('#menu-button')
-  await page.getByRole('button', { name: 'Resume' }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
   await page.keyboard.press('Space')
   expect(await made()).toBe(0)
 

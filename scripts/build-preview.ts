@@ -35,21 +35,20 @@ async function draw(page: Page, path: string, name: string, words: string, file:
   await page.goto('about:blank')
   await page.goto(`http://localhost:5173/${path}`)
   await page.waitForFunction(() => window.app?.complete)
+  // Only the title stays, with its line to what it names. The controls keep their room, so that the view stays as it is.
   await page.addStyleTag({ content: `
-    #scale, #messages, #menu-button, #search { display: none !important; }
-    /* The app centers what it shows in the room above these two, so they go below the picture. */
-    #title, #deck { inset: 100% auto auto 0 !important; }
-    /* The name needs a calm ground. */
-    #poster { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: end; padding: 0 64px 56px; background: radial-gradient(ellipse 760px 330px at 0 100%, #000 30%, transparent); color: var(--ink); }
-    #poster b { margin-left: -4px; font-size: 70px; font-weight: 250; letter-spacing: -0.012em; line-height: 1.15; }
-    #poster span { color: var(--light); font-size: 28px; }
+    #bar, #scale, #messages, #title .act { visibility: hidden !important; }
+    #title { bottom: 0 !important; left: 64px !important; }
+    #title h1 { font-size: 80px !important; }
+    #title .far { font-size: 28px !important; }
+    #title .huge { background: none !important; box-shadow: none !important; }
+    #title .far > * { display: none; }
+    #title .far::after { content: ${JSON.stringify(words)}; }
   ` })
-  await page.evaluate(([name, words]) => {
-    const poster = document.createElement('p')
-    poster.id = 'poster'
-    for (const [tag, text] of [['b', name], ['span', words]]) poster.appendChild(document.createElement(tag)).textContent = text
-    document.body.append(poster)
-  }, [name, words])
+  await page.evaluate((name) => {
+    document.querySelector('#title h1')!.textContent = name
+    dispatchEvent(new Event('resize'))
+  }, name)
   // Maps arrive after the first picture.
   await page.waitForLoadState('networkidle')
   await page.waitForTimeout(1200)
@@ -99,9 +98,8 @@ await Promise.all(Array.from({ length: 4 }, async () => {
 if (!only.length) {
   const page = await open()
   await page.goto('http://localhost:5173/')
-  // Phones round the corners themselves, so the icon fills its square.
   const mark = (await page.locator('link[rel=icon]').getAttribute('href'))!.replace(/^data:image\/svg\+xml,/, '')
-  const svg = decodeURIComponent(mark).replace(/<path[^>]*\/>/, "<rect width='32' height='32'/>")
+  const svg = decodeURIComponent(mark)
   for (const [size, name] of [[180, 'icon'], [192, 'icon-192'], [512, 'icon-512']] as const) {
     await sharp(Buffer.from(svg), { density: 1200 }).resize(size, size).png({ palette: true }).toFile(`public/${name}.png`)
   }

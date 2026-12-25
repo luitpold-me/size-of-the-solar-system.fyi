@@ -56,7 +56,7 @@ const uranian = (rv: number, vb: number) => at([450, 550, 650])([1 / vb, 1, rv])
 export const COLORS: Partial<Record<NamedId, { source: SourceId; points: Point[] | (() => Promise<Point[]>) }>> = {
   mercury: { source: 'mallama', points: mallama([0.105, 0.142, 0.158, 0.18]) },
   venus: { source: 'mallama', points: mallama([0.658, 0.689, 0.658, 0.64]) },
-  // With its air and clouds. The map holds its own colors, so this one is only for guides.
+  // With its air and clouds. The map holds its own colors, so this one only shows until the map is there.
   earth: { source: 'mallama', points: mallama([0.512, 0.434, 0.392, 0.396]) },
   mars: { source: 'mallama', points: mallama([0.088, 0.17, 0.25, 0.285]) },
   moon: { source: 'rolo', points: moon },

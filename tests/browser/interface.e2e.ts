@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, frames, openDetails, place, search, start, test, title } from './app.ts'
+import { expect, frames, openDetails, openMenu, place, search, start, test, title } from './app.ts'
 import { lightAt, noonOf } from './light.ts'
 
 /** The data itself, not the module of the development server that knows its address. */
@@ -34,13 +34,14 @@ test('the menu stops time, keeps the options and gives time back', async ({ page
   await page.keyboard.press('3') // the page behind does not listen
   await page.waitForTimeout(300)
   expect(await t()).toBe(stopped)
+  await page.getByRole('button', { name: 'Options' }).click()
   await page.getByRole('switch', { name: 'Brighten night sides' }).click()
   await page.keyboard.press('Escape')
   await expect.poll(t).toBeGreaterThan(stopped)
   expect(await page.evaluate(() => window.app.camera.mode)).toBe('top')
   await page.reload()
   await page.waitForFunction(() => window.app?.places.length)
-  await page.click('#menu-button')
+  await openMenu(page, 'Options')
   await expect(page.getByRole('switch', { name: 'Brighten night sides' })).toHaveAttribute('aria-checked', 'false')
 })
 
@@ -122,7 +123,7 @@ const named = (page: Page) => page.locator('.label:not(.off)').evaluateAll((all)
 test('names can be switched off, and come back for what is pointed at', async ({ page }) => {
   await start(page)
   expect((await named(page)).length).toBeGreaterThan(4)
-  await page.click('#menu-button')
+  await openMenu(page, 'Options')
   await page.getByRole('switch', { name: /^Names/ }).click()
   await page.keyboard.press('Escape')
   await frames(page)
@@ -135,11 +136,13 @@ test('names can be switched off, and come back for what is pointed at', async ({
   await expect(title(page)).toHaveText('Neptune')
   await page.mouse.move(5, 400)
   await frames(page)
-  // Large on the screen and in the title, it needs no second name. A probe is never more than a dot.
+  // The title leads to what is chosen, so it needs no second name.
   expect(await named(page)).toEqual([])
   await page.evaluate(() => window.app.select('voyager1'))
   await frames(page)
-  expect(await named(page)).toEqual(['Voyager 1'])
+  expect(await named(page)).toEqual([])
+  await expect(page.locator('.leaders .brackets')).toBeVisible()
+  await expect(page.locator('.leaders .lead')).toBeVisible()
 })
 
 test.describe('on a phone', () => {
@@ -162,7 +165,7 @@ test('dots can be switched off, and what is chosen keeps its own', async ({ page
   await page.evaluate(() => { window.app.select('voyager1'); window.app.camera.jump(1e11) })
   await frames(page)
   expect(await dots()).toBe(1)
-  await page.click('#menu-button')
+  await openMenu(page, 'Options')
   await page.getByRole('switch', { name: /^Dots/ }).click()
   await page.keyboard.press('Escape')
   await frames(page)
@@ -187,11 +190,14 @@ test('cards are simple at first, and both the card and the menu show more', asyn
   await page.evaluate(() => window.app.select('mars'))
   await expect(card).toContainText('Mass')
   await page.keyboard.press('Escape')
-  await page.click('#menu-button')
+  await openMenu(page, 'Options')
+  await expect(page.locator('#menu h1')).toHaveText('Options')
   await expect(page.locator('#menu h2')).toHaveText(['View', 'Sound', 'Controls'])
   const details = page.getByRole('switch', { name: 'Detailed cards' })
   await expect(details).toHaveAttribute('aria-checked', 'true')
   await details.click()
+  await page.getByRole('button', { name: 'Back to the menu' }).click()
+  await expect(page.locator('#menu nav').getByRole('button', { name: 'Options' })).toBeFocused()
   await page.getByRole('button', { name: 'About' }).click()
   await expect(page.locator('#menu .body')).toContainText(/Version \d+\.\d+\.\d+/)
   await page.keyboard.press('Escape')
@@ -257,7 +263,7 @@ test('on a phone on its side, the date keeps clear of the buttons', async ({ pag
     await frames(page, 4)
     const gap = await page.evaluate(() => {
       const text = document.createRange()
-      text.selectNodeContents(document.querySelector('#clock time')!)
+      text.selectNodeContents(document.querySelector('#clock')!)
       return document.querySelector('#now svg')!.getBoundingClientRect().left - text.getBoundingClientRect().right
     })
     expect(gap, `${width} px`).toBeGreaterThan(0)
@@ -270,7 +276,7 @@ test('the controls never leave the screen or lie on each other', async ({ page }
   for (const width of [1440, 1240, 1239, 1100, 1024, 941, 940, 700, 500, 480, 390, 360]) {
     await page.setViewportSize({ width, height: 760 })
     await frames(page, 4)
-    const boxes = await page.locator('#views, #search, #links, #time').evaluateAll((all) => all.map((el) => {
+    const boxes = await page.locator('#views, #links, #time, #scale .track').evaluateAll((all) => all.map((el) => {
       const { left, right, top, bottom } = el.getBoundingClientRect()
       const last = Math.max(...[...el.querySelectorAll('button')].map((b) => b.getBoundingClientRect().right))
       return { id: el.id, left, right: Math.max(right, last), top, bottom }
@@ -294,7 +300,7 @@ for (const width of [360, 390, 412]) {
     const problems = () => page.evaluate(() => {
       const found: string[] = []
       if (document.documentElement.scrollWidth > innerWidth) found.push('page is wider than the screen')
-      const shown = [...document.querySelectorAll<HTMLElement>('#menu-button, #deck button, #clock time, #search')]
+      const shown = [...document.querySelectorAll<HTMLElement>('#bar button, #clock time')]
         .filter((el) => el.offsetWidth && getComputedStyle(el).visibility === 'visible' && !el.closest('#panel'))
         .map((el) => {
           const text = document.createRange()
@@ -316,7 +322,7 @@ for (const width of [360, 390, 412]) {
     await expect(page.locator('#turn')).toBeVisible()
     await frames(page, 20)
     expect(await problems()).toEqual([])
-    await page.click('#home')
+    await page.keyboard.press('h')
     await page.click('#light')
     await page.locator('.pick').last().click()
     await frames(page, 30)
@@ -379,7 +385,7 @@ test('the planets do not wait for the small moons and probes, and a wish for one
   await page.keyboard.press('.')
   await frames(page, 20)
   await search(page, 'voyager 1')
-  await expect(page.locator('#status')).toContainText('Loading the small moons, asteroids, and probes')
+  await expect(page.locator('#status')).toContainText('Loading small moons, asteroids, and probes')
   await expect(title(page)).toHaveText('Solar System')
   // The last wish counts.
   await search(page, 'cassini')
@@ -472,7 +478,6 @@ test('a button to another date works during a light ride, and a link keeps the c
   await page.goto('/#at=sun&view=top&km=1.16e10&turn=0,90&time=2026-12-23T00:00:00Z&card=cassini')
   await page.waitForFunction(() => window.app?.places.length)
   await expect(title(page)).toHaveText('Cassini')
-  await expect(page.locator('#search input')).toHaveValue('Cassini')
   await page.keyboard.press('c')
   await expect.poll(() => page.url()).toContain('card=cassini')
 })
@@ -525,9 +530,21 @@ test('the keyboard gets into a panel and back to where it came from', async ({ p
   await expect(page.locator('#light')).toBeFocused()
 })
 
+test('beside open details, no button is hidden from the eye and still there for the keyboard', async ({ page }) => {
+  await start(page)
+  for (const id of ['mars', 'star-siriusb'] as const) {
+    await page.evaluate((id) => window.app.select(id), id)
+    if (await page.locator('#panel').isHidden()) await openDetails(page)
+    await frames(page, 20)
+    const tiny = await page.locator('#panel :is(button, a, summary)').evaluateAll((all) => all.filter((el) => el.checkVisibility() && el.closest('.same')).map((el) => el.textContent))
+    expect(tiny, id).toEqual([])
+    await expect(page.locator('#panel h1')).toHaveCount(1)
+  }
+})
+
 test('shortcuts can be switched off', async ({ page }) => {
   await start(page)
-  await page.click('#menu-button')
+  await openMenu(page, 'Options')
   await page.getByRole('switch', { name: 'Keyboard shortcuts' }).click()
   await page.keyboard.press('Escape')
   await page.keyboard.press('3')
@@ -562,12 +579,12 @@ for (const [width, height] of [[667, 375], [740, 360], [844, 390], [720, 450]]) 
       if (words === '#panel') await openDetails(page)
       await frames(page, 20)
       const { x, radius } = await place(page, 'saturn')
-      const [text, deck, ...rest] = await boxes(words, '#deck', '#search', '#menu-button', '#time', '#views', '#links')
+      const [text, ruler, ...rest] = await boxes(words, '#scale', '#views', '#links', '#time')
       expect(x - radius, words).toBeGreaterThan(text.right)
-      expect(text.bottom, words).toBeLessThanOrEqual(deck.top)
+      expect(text.bottom, words).toBeLessThanOrEqual(ruler.top + 0.5)
       for (const b of [text, ...rest]) expect(Math.min(b.left, b.top, width - b.right, height - b.bottom)).toBeGreaterThanOrEqual(0)
-      // What is above the bar stays beside the words, too.
-      for (const b of rest.slice(0, 2)) expect(b.left >= text.right || b.bottom <= text.top, words).toBe(true)
+      // Nor do the controls at the top lie on the words.
+      for (const b of rest) expect(b.left >= text.right || b.bottom <= text.top + 0.5, words).toBe(true)
     }
   })
 }
@@ -579,9 +596,7 @@ test('with forced colors, everything still shows what is on, and space stays bla
   const ground = (selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).backgroundColor)
   expect(await ground('#view')).toBe('rgb(0, 0, 0)')
   expect(await ground('[data-mode="top"]')).not.toBe(await ground('[data-mode="free"]'))
-  await page.locator('#menu-button').click()
-  const tabs = page.locator('#menu nav button')
-  expect(await tabs.filter({ hasText: 'Options' }).evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(await tabs.filter({ hasText: 'Tours' }).evaluate((el) => getComputedStyle(el).backgroundColor))
+  await openMenu(page, 'Options')
   const knob = () => page.locator('.switch i').first().evaluate((el) => getComputedStyle(el, '::before').backgroundColor)
   const on = await knob()
   await page.locator('.switch').first().click()

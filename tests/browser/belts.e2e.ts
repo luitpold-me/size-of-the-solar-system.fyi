@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import manifest from '../../src/data/swarm.json' with { type: 'json' }
 import { EPOCH, advance, drift } from '../../src/swarm.ts'
 import { AU_KM } from '../../src/system.ts'
-import { brightness, expect, frames, openDetails, place, start, test, title } from './app.ts'
+import { brightness, expect, frames, openDetails, openMenu, place, start, test, title } from './app.ts'
 
 /** Until the worker has sent all parts for the moment that is shown. */
 const ready = async (page: Page) => {
@@ -52,7 +52,6 @@ test('a link opens the asteroid belt, and the menu hides the dots', async ({ pag
   await expect(title(page)).toHaveText('Asteroid belt')
   await openDetails(page)
   await expect(page.locator('#panel > dl')).toContainText('1,500,983')
-  await expect(page.locator('#search input')).toHaveValue('Asteroid belt')
   await ready(page)
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
@@ -66,7 +65,7 @@ test('a link opens the asteroid belt, and the menu hides the dots', async ({ pag
   }
   const full = await ring()
   expect(full).toBeGreaterThan(80)
-  await page.click('#menu-button')
+  await openMenu(page, 'Options')
   await page.getByRole('switch', { name: 'Small bodies' }).click()
   await page.keyboard.press('Escape')
   await frames(page)

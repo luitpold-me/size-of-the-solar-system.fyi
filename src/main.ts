@@ -684,8 +684,8 @@ async function start() {
     camera.setReach(nearestSurface(eye).km)
     // They come into view within a second, and have to be there by then.
     for (const id of Object.keys(flight.times) as BodyId[]) scene.maps.need(id, innerHeight / 4)
-    // The first look at a path takes a while. All at once, they would hold up the arrival, so each gets a frame of the way.
-    const next = elapsed > 5 && MARKED.find(({ id }) => id !== 'sun' && !lines.has(id) && system.exists(id, t))
+    // The first look at a path takes a while. All at once, they would hold up the arrival, so each gets a frame of the empty way after Saturn.
+    const next = elapsed > flight.times.saturn + 1 && MARKED.find(({ id }) => id !== 'sun' && !lines.has(id) && system.exists(id, t))
     if (next) lineOf(next.id).path.at(t, system.anchor(next.id, t), [0, 0, 0], OVERVIEW_KM, false)
   }
 
@@ -749,7 +749,7 @@ async function start() {
   const alive = (g: Grip | null) => (g && system.exists(g.base, t) ? g : null)
 
   /**
-   * What lies under a point of the screen. A body, if there is one. Otherwise the point is as deep
+   * What lies under a point of the screen. A body, if there is one, or if its brackets hold the point. Otherwise the point is as deep
    * as the body in focus, and far from everything the plane of Earth's orbit gives empty space its
    * depth. Null for turning when the body in focus is out of sight.
    */
@@ -765,6 +765,9 @@ async function start() {
     const under = nearest(x, y, 24)
     // What is a thousand times farther away belongs to the sky: one step back from a star would already lose the planet.
     if (under) return back && length(sub(system.position(under, t), eye)) > 1000 * length(focus) ? { ...body(under), back } : body(under)
+
+    const box = lead.boxes[0]
+    if (use === 'turn' && framed && box && x > box.l && x < box.r && y > box.t && y < box.b) return body(framed)
 
     const near = selected() ?? (target === 'sun' || target === 'photon' ? null : target)
     let km: number | null
@@ -882,11 +885,11 @@ async function start() {
     hint('Drag to look around. ', glyph('faster', 'Faster'), ' speeds it up.')
   }
 
-  /** Where a light comes past: the Sun, the orbits of the planets, and its goal. */
+  /** Its goal, and where a light comes past on the way there: the Sun and the orbits of the planets. Those first that most people look for. */
   function wayOf({ to, direction, startKm, seconds, t0 }: Ride) {
     const goal = { name: info(to).name, km: startKm + seconds * C_KM_S }
     const orbits = BODIES.filter((b) => b.kind === 'Planet' && b.id !== to).map((b) => ({ name: `Orbit of ${b.name}`, km: system.orbitToward(b.id, direction, t0) }))
-    return [{ name: 'Sun', km: 0 }, ...orbits.filter((o) => o.km < goal.km * 0.98), goal]
+    return [goal, { name: 'Sun', km: 0 }, ...orbits.filter((o) => o.km < goal.km * 0.98).sort((a, b) => Number(b.name.endsWith('Earth')) - Number(a.name.endsWith('Earth')))]
   }
 
   function lookAlong() {
@@ -2077,6 +2080,8 @@ async function start() {
 
   const labels = new Labels($('#labels'), choose, calm)
   const lead = new Lead($('#labels'), calm)
+  /** What its brackets are around. */
+  let framed: BodyId | null = null
   /** The two that everybody knows. A tap zooms out until both are in view, the one in focus and the one pointed at. */
   const LANDMARKS: BodyId[] = ['sun', 'earth']
   const signs = new Signs($('#labels'), LANDMARKS, (id, out) => {
@@ -2209,15 +2214,22 @@ async function start() {
     if (settings.names && tour === null && amongStars() < GALAXY_LY) places.push(...sky.brightest(t, f, atHome && !chart ? 5 : 30, wanted).filter(({ id }) => !hidden(id)).map(({ id, x, y }, i) => (
       { id, x: center.x + (x * innerHeight) / 2, y: center.y - (y * innerHeight) / 2, radius: 0, visible: true, rank: (spoken?.includes(id) ? 2 : 1) - i / 100, ...bare })))
     pointOut()
-    labels.update([...places, ...drawLoops(), ...drawBorders(), ...nameSky(), ...nameTraces()], selected() ?? orbit() ?? border(), screen, [...taken, ...lead.boxes], dt)
+    labels.update([...places, ...drawLoops(), ...drawBorders(), ...nameSky(), ...nameTraces()], selected() ?? orbit() ?? border(), titled(), screen, [...taken, ...lead.boxes], dt)
 
     /** Marks what the title is about, and leads from its name to there. The whole system and the stars have the Sun, the galaxy has its center. */
+    /** The body that the title names. Borders and orbits have no line from there, so they keep their small names. */
+    function titled() {
+      const about = topic()
+      return about.kind === 'body' ? about.id : null
+    }
+
     function pointOut() {
       const about = topic()
       const id = about.kind === 'body' ? about.id : about.kind === 'vista' && about.id === 'galaxy' ? 'sgra' : about.kind === 'flash' ? flash!.from
         : ['system', 'near', 'far', 'vista'].includes(about.kind) ? 'sun' : selected()
       const v = id && !ride && tour === null ? toView(system.position(id, t), focus, basis) : null
       const w = v ? 1 + v[2] * camera.k : 0
+      framed = null
       if (!id || !v || w < 1e-6) return lead.draw('', null, null, false, 1, 0, dt)
       const [x, y] = [center.x + (v[0] * pxPerKm) / w, center.y - (v[1] * pxPerKm) / w]
       const { rings } = info(id)
@@ -2226,6 +2238,7 @@ async function start() {
       const reach = (way: Vec3) => (Math.max(radiusOf(id), pole ? rings.outer * Math.sqrt(1 - dot(pole, way) ** 2) : 0) * pxPerKm) / w
       const spot = { x, y, w: reach(basis.right), h: reach(basis.up) }
       const seen = x - spot.w > 0 && x + spot.w < innerWidth && y - spot.h > 0 && y + spot.h < innerHeight && !blocked.some((b) => x > b.l && x < b.r && y > b.t && y < b.b)
+      if (seen) framed = id
       lead.draw(nameOf(about), seen ? spot : null, nameBox, tall(), w / pxPerKm, pace, dt)
     }
 
@@ -2403,7 +2416,7 @@ async function start() {
       return { id, x: center.x + v[0] * px, y: center.y - v[1] * px, radius, visible: true }
     })
     labels.names = settings.names
-    labels.update(nameRow(down, spots.size), null, screen, blocked, dt)
+    labels.update(nameRow(down, spots.size), null, null, screen, blocked, dt)
     signs.update([], center, screen, blocked)
     lead.draw('', null, null, false, 1, 0, dt)
     sky.draw(t, f, 0, null, 0, false, false, false)
@@ -2414,7 +2427,8 @@ async function start() {
   function nameRow(down: boolean, all: number): Placement[] {
     const half = ((row!.wide / 2) * innerHeight) / camera.height
     /** Where the last name of each line ends. If there is no room next to it, the next line is for the next one. */
-    const ends = down ? [-Infinity, -Infinity] : [-Infinity, -Infinity, -Infinity]
+    const lines = down ? 2 : Math.max(1, Math.min(3, Math.round((area.top + area.height - center.y - half) / NAME_ROOM)))
+    const ends = Array<number>(lines).fill(-Infinity)
     const stands = camera.height < 1.02 * (fitted ?? Infinity)
     const first = ROW.findIndex(({ id }) => id === opening.from)
     return places.map((p, i) => {
@@ -2429,7 +2443,8 @@ async function start() {
       }
       const x = Math.max(6, Math.min(innerWidth - 6 - width, p.x - width / 2))
       const [from, to] = down ? [p.y - 11, p.y + 11] : [x - 3, x + width + 3]
-      const line = Math.max(0, ends.findIndex((end) => from >= end))
+      const line = ends.findIndex((end) => from >= end)
+      if (line < 0) return { ...p, visible: false }
       ends[line] = to
       const name = down ? { x: line ? p.x - half - NAME_GAP - width : p.x + half + NAME_GAP, y: p.y } : { x, y: center.y + half + (line + 0.5) * NAME_ROOM }
       return { ...p, name, visible }

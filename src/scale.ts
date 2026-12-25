@@ -129,9 +129,9 @@ export class Scale {
     this.rest = window.setTimeout(() => (this.wanted = null), 400)
   }
 
-  /** Shows places on the way of a light, the last one being its goal, or sizes again. */
+  /** Shows places on the way of a light, or sizes again. Its goal comes first, and then whatever gets room first. */
   follow(way: Mark[] | null, name = 'Zoom') {
-    this.way = way ? way.at(-1)!.km : null
+    this.way = way ? way[0].km : null
     this.held = this.wanted = null
     this.root.classList.toggle('way', way !== null)
     const { track } = this
@@ -153,8 +153,7 @@ export class Scale {
       el.ariaHidden = 'true'
       return { mark, el, waits: false, width: 0 }
     }
-    // The two ends of the way come first.
-    this.marks = way ? [way.at(-1)!, ...way.slice(0, -1)].map(markOf) : this.stops.map(stopOf)
+    this.marks = way ? way.map(markOf) : this.stops.map(stopOf)
     // On the page they stand from small to large, which is the order for the keyboard.
     this.root.append(...[...this.marks].sort((a, b) => a.mark.km - b.mark.km).map((m) => m.el))
     this.low = NaN

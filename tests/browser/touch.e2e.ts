@@ -30,7 +30,7 @@ test('a pinch on the controls never enlarges the page', async ({ page }) => {
     await fingers(page, [[x - 15, y], [x + 15, y]], [[x - 120, y], [x + 120, y]])
     expect(await zoomed(), selector).toBe(1)
   }
-  for (const s of ['.label:visible', '#time', '#views', '#menu-button', '#search', '#scale .track', '#title h1']) await pinchOn(s)
+  for (const s of ['.label:visible', '#time', '#views', '#links', '#scale .track', '#scale .stop:not(.out)', '#title h1']) await pinchOn(s)
   await page.evaluate(() => window.app.select('earth'))
   await openDetails(page)
   await frames(page, 20)

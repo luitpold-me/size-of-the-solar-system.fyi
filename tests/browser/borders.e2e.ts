@@ -1,4 +1,4 @@
-import { brightness, expect, frames, openDetails, start, test, title } from './app.ts'
+import { brightness, expect, frames, openDetails, openMenu, start, test, title } from './app.ts'
 
 const label = (name: string) => `#labels .label:text-is("${name}")`
 const EARTH = '/#at=earth&view=top&km=1.05e6&turn=0,90&time=2026-12-24T00:00:00Z'
@@ -9,7 +9,6 @@ test('the search leads to a border, and its name opens its card', async ({ page 
   await page.keyboard.type('oort')
   await page.keyboard.press('Enter')
   await expect(title(page)).toHaveText('Oort cloud')
-  await expect(page.locator('#search input')).toHaveValue('Oort cloud')
   await openDetails(page)
   await expect(page.locator('#panel')).toContainText('nobody has ever seen an object there')
   await expect(page.locator(label('Oort cloud'))).toBeVisible()
@@ -33,6 +32,7 @@ test('an outline is drawn where the model has it, and goes with its option', asy
   await page.waitForFunction(() => window.app?.places.length)
   await expect(page.locator(label('Earth’s magnetosphere'))).toBeVisible()
   await frames(page, 20)
+  await page.addStyleTag({ content: '.leaders .lead, .leaders .brackets { display: none; }' })
   // Along a line from Earth toward the Sun: dark inside, a bright rim ten radii out, dark outside.
   const rim = () => page.evaluate(() => {
     const { app } = window
@@ -47,7 +47,7 @@ test('an outline is drawn where the model has it, and goes with its option', asy
   expect(edge).toBeGreaterThan(inside + 25)
   expect(edge).toBeGreaterThan(outside + 25)
 
-  await page.keyboard.press('Escape')
+  await openMenu(page, 'Options')
   await page.getByRole('switch', { name: 'Invisible borders' }).click()
   await page.keyboard.press('Escape')
   await expect(page.locator(label('Earth’s magnetosphere'))).toBeHidden()
@@ -115,7 +115,7 @@ test.describe('with motion', () => {
     const steps = await page.evaluate(async () => {
       const i = [...document.querySelectorAll('#labels .label')].findIndex((e) => e.textContent === 'Heliosphere')
       const line = document.querySelectorAll<SVGPathElement>('.leaders g .line')[i]
-      const point = () => line.style.display === 'none' ? null : line.getAttribute('d')!.match(/^M(\S+) ([^L]+)/)!.slice(1).map(Number)
+      const point = () => line.style.display === 'none' ? null : line.getAttribute('d')!.match(/^M(\S+) ([^V]+)V/)!.slice(1).map(Number)
       const steps: number[] = []
       window.app.camera.yaw -= Math.PI / 2
       let before: number[] | null = null

@@ -95,8 +95,8 @@ export async function brightness(page: Page, points: [number, number][]) {
   }, { shot, points })
 }
 
-/** How many pixels are clearly blue. The glow of the galaxy, its lines, and nearly all stars are not. */
-export async function blue(page: Page) {
+/** How many pixels are clearly yellow. The glow of the galaxy, its lines, and nearly all stars are not. */
+export async function yellow(page: Page) {
   const shot = (await page.screenshot()).toString('base64')
   return page.evaluate(async (shot) => {
     const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob())
@@ -104,13 +104,19 @@ export async function blue(page: Page) {
     g.drawImage(image, 0, 0)
     const { data } = g.getImageData(0, 0, image.width, image.height)
     let count = 0
-    for (let i = 0; i < data.length; i += 4) if (data[i + 2] > 90 && data[i + 2] > 1.6 * data[i]) count++
+    for (let i = 0; i < data.length; i += 4) if (data[i + 1] > 90 && data[i + 1] > 1.7 * data[i + 2]) count++
     return count
   }, shot)
 }
 
+/** Opens a part of the menu, whether or not the menu is there. */
+export async function openMenu(page: Page, part: 'Tours' | 'Options' | 'About') {
+  if (!(await page.locator('#menu').isVisible())) await page.click('#menu-button')
+  await page.locator('#menu nav').getByRole('button', { name: part }).click()
+}
+
 /** The largest words on the screen. While something is open, they are at its top. */
-export const title = (page: Page) => page.locator('#title h1, #panel h1').filter({ visible: true })
+export const title = (page: Page) => page.locator('#title h1, #panel h1').filter({ visible: true }).first()
 /** Opens the details of what the title names. They stay open for what is chosen next. */
 export async function openDetails(page: Page) {
   await page.locator('#title .details').click()

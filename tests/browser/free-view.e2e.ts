@@ -1,19 +1,54 @@
+import type { Page } from '@playwright/test'
 import { MAX_HEIGHT } from '../../src/camera.ts'
-import { drag, expect, eyeFrom, frames, goTo, length, place, start, sub, test, title } from './app.ts'
+import { drag, expect, eyeFrom, frames, goTo, length, openDetails, openMenu, place, start, sub, test, title } from './app.ts'
 
 const EARTH = 6378
-/** The middle of what the words on the left and the bar below leave free, px. */
-const MIDDLE = [1200 * 0.55, (800 - 60) / 2]
+/** The middle above the ruler, a bit to the right because of the words, px. */
+const middle = async (page: Page) => [1200 * 0.55, (await page.locator('#scale').boundingBox())!.y / 2]
 
-test('dragging turns around the body in focus and keeps the distance', async ({ page }) => {
+test('dragging within the brackets turns around what they mark and keeps the distance', async ({ page }) => {
   await start(page, 'free')
   await goTo(page, 'earth')
   const [eye, spot] = [await eyeFrom(page, 'earth'), await place(page, 'earth')]
-  await drag(page, [200, 200], [320, 200])
+  // In a corner of them, beside the globe.
+  const [x, y] = [spot.x - spot.radius * 0.95, spot.y - spot.radius * 0.95]
+  await drag(page, [x, y], [x + 120, y])
   const [eye2, spot2] = [await eyeFrom(page, 'earth'), await place(page, 'earth')]
   expect(length(eye2) / length(eye)).toBeCloseTo(1, 3)
   expect(length(sub(eye2, eye)) / length(eye)).toBeGreaterThan(0.2)
   expect(Math.hypot(spot2.x - spot.x, spot2.y - spot.y)).toBeLessThan(1)
+})
+
+test('dragging beside what is chosen turns around that spot, and a click there lets go of it', async ({ page }) => {
+  await start(page, 'free')
+  await goTo(page, 'earth')
+  const eye = await eyeFrom(page, 'earth')
+  await drag(page, [200, 300], [320, 300])
+  const moved = await place(page, 'earth')
+  // Earth moves around the spot, so it leaves its place and its distance changes.
+  expect(Math.abs(moved.x - 660)).toBeGreaterThan(15)
+  expect(Math.abs(length(await eyeFrom(page, 'earth')) / length(eye) - 1)).toBeGreaterThan(0.01)
+  await expect(title(page)).toHaveText('Earth')
+  await openDetails(page)
+
+  const before = await eyeFrom(page, 'earth')
+  // The first click closes the details, the next one lets go.
+  await page.mouse.click(200, 300)
+  await expect(page.locator('#panel')).toBeHidden()
+  await expect(title(page)).toHaveText('Earth')
+  await page.mouse.click(200, 300)
+  await expect(title(page)).toHaveText('Solar System')
+  await frames(page, 20)
+  // The view stays where it is, and stays without a name while somebody looks around.
+  expect(length(sub(await eyeFrom(page, 'earth'), before)) / length(before)).toBeLessThan(1e-3)
+  await drag(page, [200, 300], [230, 300])
+  await expect(title(page)).toHaveText('Solar System')
+  // Escape does the same.
+  await goTo(page, 'mars')
+  await expect(title(page)).toHaveText('Mars')
+  await page.keyboard.press('Escape')
+  await expect(title(page)).toHaveText('Solar System')
+  await expect(page.locator('#menu')).toBeHidden()
 })
 
 test('dragging the whole system turns it around the point under the pointer', async ({ page }) => {
@@ -49,7 +84,7 @@ test('the options reverse the direction of a drag, each axis on its own', async 
     return [Math.sign(yaw2 - yaw), Math.sign(pitch2 - pitch)]
   }
   const reverse = async (name: string) => {
-    await page.click('#menu-button')
+    await openMenu(page, 'Options')
     await page.getByRole('switch', { name }).click()
     await page.keyboard.press('Escape')
     await frames(page)
@@ -147,7 +182,7 @@ test('flying away ends at a limit, and home brings the Sun back to the middle', 
   expect(km).toBeGreaterThan(1e10)
   expect(km / MAX_HEIGHT).toBeLessThan(1.0001)
   await page.keyboard.press('h')
-  await expect.poll(async () => { const { x, y } = await place(page, 'sun'); return Math.hypot(x - MIDDLE[0], y - MIDDLE[1]) }).toBeLessThan(3)
+  await expect.poll(async () => { const { x, y } = await place(page, 'sun'); const [mx, my] = await middle(page); return Math.hypot(x - mx, y - my) }).toBeLessThan(3)
 })
 
 test('leaving the free view lands on the body it was with', async ({ page }) => {
@@ -190,7 +225,7 @@ test('a key held while the view goes elsewhere has no say in it, nor later', asy
   await frames(page, 30)
   await page.keyboard.up('+')
   const far = length(await eyeFrom(page, 'sun'))
-  await drag(page, [600, 700], [612, 700])
+  await drag(page, [600, 600], [612, 600])
   await frames(page, 20)
   expect(length(await eyeFrom(page, 'sun')) / far).toBeCloseTo(1, 2)
 })
@@ -203,11 +238,11 @@ test.describe('with motion', () => {
     await goTo(page, 'earth')
     await page.evaluate(() => window.app.select('neptune'))
     await expect(title(page)).toHaveText('Neptune')
-    const distance = page.locator('#scale .flag')
+    const distance = page.locator('#scale .flag p')
     const first = await distance.textContent()
     await expect.poll(() => distance.textContent(), { timeout: 3000 }).not.toBe(first)
     await expect(distance).toContainText('Neptune', { timeout: 8000 })
-    await expect.poll(async () => { const { x, y } = await place(page, 'neptune'); return Math.hypot(x - MIDDLE[0], y - MIDDLE[1]) }, { timeout: 8000 }).toBeLessThan(5)
+    await expect.poll(async () => { const { x, y } = await place(page, 'neptune'); const [mx, my] = await middle(page); return Math.hypot(x - mx, y - my) }, { timeout: 8000 }).toBeLessThan(5)
     await expect.poll(() => page.evaluate(() => window.app.camera.flying)).toBe(true)
   })
 

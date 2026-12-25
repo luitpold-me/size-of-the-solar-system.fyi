@@ -275,11 +275,14 @@ function measured(track: Track): Stretch {
     const [a, b] = [all[kept.at(-1)!].p, all[i + 1].p]
     const way = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
     const square = way[0] ** 2 + way[1] ** 2 + way[2] ** 2
-    const misses = all.slice(kept.at(-1)! + 1, i + 1).some(({ p }) => {
-      const d = [p[0] - a[0], p[1] - a[1], p[2] - a[2]]
-      const s = Math.max(0, Math.min(1, (d[0] * way[0] + d[1] * way[1] + d[2] * way[2]) / square))
-      return Math.hypot(d[0] - s * way[0], d[1] - s * way[1], d[2] - s * way[2]) > 1e-3 * Math.hypot(...p)
-    })
+    // Hundreds of thousands of points come through here within a frame, so nothing is allocated for them.
+    let misses = false
+    for (let j = i; j > kept.at(-1)! && !misses; j--) {
+      const { p } = all[j]
+      const [x, y, z] = [p[0] - a[0], p[1] - a[1], p[2] - a[2]]
+      const s = Math.max(0, Math.min(1, (x * way[0] + y * way[1] + z * way[2]) / square))
+      misses = (x - s * way[0]) ** 2 + (y - s * way[1]) ** 2 + (z - s * way[2]) ** 2 > 1e-6 * (p[0] ** 2 + p[1] ** 2 + p[2] ** 2)
+    }
     if (misses) kept.push(i)
   }
   kept.push(all.length - 1)

@@ -93,9 +93,9 @@ test.describe('on a phone', () => {
       expect(x + width).toBeLessThanOrEqual(360)
       expect(y).toBeGreaterThan(48)
       expect(y + height).toBeLessThan((await page.locator('#title').boundingBox())!.y)
-      // The name of the probe keeps clear of it.
-      const name = (await page.locator('.label.selected:visible').boundingBox())!
-      expect(name.x > x + width || name.x + name.width < x || name.y + name.height / 2 - 11 > y + height || name.y + name.height / 2 + 11 < y, id).toBe(true)
+      // It does not lie on the marks around the probe.
+      const marks = (await page.locator('.leaders .brackets').boundingBox())!
+      expect(marks.x > x + width || marks.x + marks.width < x || marks.y > y + height || marks.y + marks.height < y, id).toBe(true)
     }
   })
 
