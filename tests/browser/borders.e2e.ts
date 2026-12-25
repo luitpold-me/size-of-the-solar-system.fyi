@@ -119,12 +119,15 @@ test.describe('with motion', () => {
       const steps: number[] = []
       window.app.camera.yaw -= Math.PI / 2
       let before: number[] | null = null
+      let last = 0
       for (let n = 0; n < 240; n++) {
         window.app.camera.yaw += Math.PI / 240
-        await new Promise(requestAnimationFrame)
+        const time = await new Promise<number>(requestAnimationFrame)
         const now = point()
-        if (now && before) steps.push(Math.hypot(now[0] - before[0], now[1] - before[1]))
+        // It glides in real time, so it may go further in a frame that took longer on a busy computer.
+        if (now && before) steps.push(Math.hypot(now[0] - before[0], now[1] - before[1]) / Math.max(1, (time - last) / (1000 / 60)))
         before = now
+        last = time
       }
       return steps
     })
