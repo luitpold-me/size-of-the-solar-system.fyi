@@ -19,10 +19,10 @@ const APART = 2
 
 const files = readdirSync(SOURCE, { recursive: true, encoding: 'utf8' }).filter((name) => /\.flac$/i.test(name)).map((name) => join(SOURCE, name))
 const known = await Promise.all(files.map(async (file) => {
-  const { stdout } = await run('ffprobe', ['-v', 'error', '-of', 'json', '-show_entries', 'format=duration:format_tags', file])
-  const { duration, tags = {} } = (JSON.parse(stdout) as { format: { duration: string; tags?: Record<string, string> } }).format
+  const { stdout } = await run('ffprobe', ['-v', 'error', '-of', 'json', '-select_streams', 'a:0', '-show_entries', 'stream=sample_rate:format=duration:format_tags', file])
+  const { format: { duration, tags = {} }, streams } = JSON.parse(stdout) as { format: { duration: string; tags?: Record<string, string> }; streams: { sample_rate: string }[] }
   const tag = (name: string) => Object.entries(tags).find(([key]) => key.toLowerCase() === name)?.[1] ?? ''
-  return { file, seconds: Number(duration), album: tag('album'), no: parseInt(tag('track')) }
+  return { file, rate: Number(streams[0].sample_rate), seconds: Number(duration), album: tag('album'), no: parseInt(tag('track')) }
 }))
 
 for (const { title, by, year, tracks } of Object.values(ALBUMS)) {
@@ -30,9 +30,9 @@ for (const { title, by, year, tracks } of Object.values(ALBUMS)) {
     const found = known.find(({ album, no }) => album.toLowerCase() === title.toLowerCase() && no === track.no)
     if (!found) throw new Error(`${SOURCE} has no track ${track.no} of “${title}”, ${track.title}.`)
     if (Math.abs(found.seconds - track.seconds) > APART) throw new Error(`${found.file} takes ${found.seconds} s, and “${track.title}” takes ${track.seconds} s.`)
-    return found.file
+    return found
   })
-  const { stderr } = await run('ffmpeg', ['-hide_banner', '-nostats', ...from.flatMap((file) => ['-i', file]),
+  const { stderr } = await run('ffmpeg', ['-hide_banner', '-nostats', ...from.flatMap(({ file }) => ['-i', file]),
     '-filter_complex', `${from.map((_, i) => `[${i}:a]aresample=48000,aformat=channel_layouts=stereo[a${i}];`).join('')}${from.map((_, i) => `[a${i}]`).join('')}concat=n=${from.length}:v=0:a=1,ebur128=peak=true:framelog=quiet`, '-f', 'null', '-'], { maxBuffer: 1e8 })
   const last = (pattern: RegExp) => Number([...stderr.matchAll(pattern)].at(-1)![1])
   const [loud, peak] = [last(/I:\s+(-?[\d.]+) LUFS/g), last(/Peak:\s+(-?[\d.]+) dBFS/g)]
@@ -43,8 +43,9 @@ for (const { title, by, year, tracks } of Object.values(ALBUMS)) {
     const file = join(OUT, track.file)
     mkdirSync(dirname(file), { recursive: true })
     const words = { title: track.title, artist: by, album: title, date: String(year), track: String(track.no), copyright: `${by}, ${MUSIC_LICENSE.name}, ${MUSIC_LICENSE.url}` }
+    // Studio files with 96,000 samples per second would spend these few bits on what nobody hears, and not every phone plays them.
     // This encoder is the better one at this rate, but not part of every ffmpeg.
-    await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', from[i], '-map', '0:a', '-map_metadata', '-1', '-af', `volume=${gain}dB`, '-ac', '2', '-c:a', 'libfdk_aac', '-profile:a', 'aac_low', '-b:a', '128k',
+    await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', from[i].file, '-map', '0:a', '-map_metadata', '-1', '-af', `volume=${gain}dB`, '-ac', '2', '-ar', String(Math.min(from[i].rate, 48000)), '-c:a', 'libfdk_aac', '-profile:a', 'aac_low', '-b:a', '128k',
       '-movflags', '+faststart', ...Object.entries(words).flatMap(([key, value]) => ['-metadata', `${key}=${value}`]), file])
     console.log(`  ${file}, ${(statSync(file).size / 1e6).toFixed(1)} MB`)
   }))

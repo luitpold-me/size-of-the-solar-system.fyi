@@ -28,7 +28,11 @@ const track = (zone: Zone) => (no: number, title: string, length: string, name: 
 }
 const [inside, outside] = [track('system'), track('beyond')]
 
-/** Each begins with the track that gave it its name, goes on in the order of the album, and starts over. */
+/**
+ * Each begins with the track that gave it its name, goes on in the order of the album, and starts over. Numbers 3 and 9 of
+ * the first one, “Eternity” and its reprise, are left out: a voice in them reads from “Pale Blue Dot” by Carl Sagan, all
+ * rights reserved, and the license of the music cannot cover that.
+ */
 export const ALBUMS: Record<Zone, Album> = {
   system: {
     title: 'Light Years', by: 'Stellardrone', year: 2013, url: 'https://stellardrone.bandcamp.com/album/light-years', site: 'https://stellardrone.bandcamp.com/album/light-years',
@@ -38,11 +42,9 @@ export const ALBUMS: Record<Zone, Album> = {
       inside(6, 'Cepheid', '4:32', 'cepheid'),
       inside(7, 'Comet Halley', '3:42', 'comet-halley'),
       inside(8, 'Ultra Deep Field', '5:44', 'ultra-deep-field'),
-      inside(9, 'Eternity (Reprise)', '3:33', 'eternity-reprise'),
       inside(10, 'Messier 45', '2:26', 'messier-45'),
       inside(1, 'Red Giant', '3:15', 'red-giant'),
       inside(2, 'Airglow', '5:16', 'airglow'),
-      inside(3, 'Eternity', '6:20', 'eternity'),
     ],
   },
   beyond: {

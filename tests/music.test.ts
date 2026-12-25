@@ -107,15 +107,15 @@ describe('fading', () => {
 })
 
 describe('the albums', () => {
-  test('are complete, and begin with the track that gave them their name', () => {
-    expect(albums.map(({ tracks }) => tracks.length)).toEqual([10, 7])
+  test('begin with the track that gave them their name, and leave out only the two with the text of a book', () => {
+    expect(albums.map(({ tracks }) => tracks.map(({ no }) => no).sort((a, b) => a - b))).toEqual([[1, 2, 4, 5, 6, 7, 8, 10], [1, 2, 3, 4, 5, 6, 7]])
     for (const { title, tracks } of albums) {
       expect(tracks[0].title).toBe(title)
       // From there in the order of the album, and around.
-      tracks.forEach(({ no }, i) => expect(tracks[(i + 1) % tracks.length].no).toBe((no % tracks.length) + 1))
+      expect(tracks.filter(({ no }, i) => tracks[(i + 1) % tracks.length].no < no)).toHaveLength(1)
     }
     const minutes = albums.map(({ tracks }) => tracks.reduce((sum, { seconds }) => sum + seconds, 0) / 60)
-    expect(minutes[0]).toBeCloseTo(44 + 38 / 60, 5)
+    expect(minutes[0]).toBeCloseTo(34 + 45 / 60, 5)
     expect(minutes[1]).toBeCloseTo(52 + 34 / 60, 5)
   })
 

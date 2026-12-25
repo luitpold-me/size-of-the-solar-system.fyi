@@ -15,11 +15,9 @@ https://creativecommons.org/licenses/by/4.0/
 - Cepheid
 - Comet Halley
 - Ultra Deep Field
-- Eternity (Reprise)
 - Messier 45
 - Red Giant
 - Airglow
-- Eternity
 
 ## I Want You to Think About Me
 
