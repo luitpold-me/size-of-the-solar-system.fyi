@@ -11,6 +11,8 @@ test('starts without a connection after the first visit', async ({ page, quiet }
   const site = await preview({ logLevel: 'error', build: { outDir }, preview: { port: 5200 + info.workerIndex, strictPort: false } })
   const address = `http://localhost:${(site.httpServer.address() as AddressInfo).port}/`
   let silent: Server | undefined
+  /** Leaving while a map is on its way makes browsers report that, too. */
+  const quietly = () => page.waitForTimeout(1500)
   try {
     await page.addInitScript(() => localStorage.setItem('settings', '{"intro":false}'))
     await page.goto(`${address}credits.txt`)
@@ -29,7 +31,7 @@ test('starts without a connection after the first visit', async ({ page, quiet }
         silent.closeAllConnections()
         await new Promise((done) => silent!.close(done))
       }
-      await page.reload({ waitUntil: 'commit' })
+      await page.goto(address, { waitUntil: 'commit' })
       await expect(title(page), connection).toHaveText('Solar System', { timeout: 15_000 })
       await search(page, 'voyager 1')
       await expect(title(page)).toHaveText('Voyager 1')
@@ -37,8 +39,11 @@ test('starts without a connection after the first visit', async ({ page, quiet }
       await expect(title(page)).toHaveText('Io')
       await frames(page, 60)
       await expect(page.locator('#status')).not.toHaveClass('on')
-      await page.keyboard.press('Escape')
-      await page.keyboard.press('h')
+      await quietly()
+      await page.goto(`${address}saturn/`, { waitUntil: 'commit' })
+      await expect(title(page), connection).toHaveText('Saturn', { timeout: 15_000 })
+      await expect(page).toHaveURL(`${address}saturn/`)
+      await quietly()
     }
   } finally {
     silent?.closeAllConnections()

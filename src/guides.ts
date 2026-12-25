@@ -119,7 +119,7 @@ export const GUIDES: Guide[] = [
           const at = Math.min(Math.max(t, day('2012-08-25')), RANGE.end - 400)
           const [now, later] = [at, at + 365.25].map((when) => length(system.position('voyager1', when)) / AU_KM)
           const wait = `Voyager 1 needs at least ${Math.floor((OORT[0] - now) / (later - now) / 100) * 100} more years to reach its inner edge. `
-          return `Far outside, there may be a shell of icy bodies, the Oort cloud. Nobody has ever seen one of them there. ${wait}Even light may need more than a year to its outer edge.`
+          return `Far outside, there may be a shell of icy bodies, the Oort cloud. Nobody has ever seen one of them there. ${wait}Even light may need more than a year to get to its outer edge.`
         },
         source: ['oort', 'horizons', 'light'],
       },

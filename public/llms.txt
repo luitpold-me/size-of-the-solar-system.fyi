@@ -1,0 +1,28 @@
+# Size of the Solar System
+
+> The solar system at true scale, in the browser. Nothing is enlarged, nothing is made up, and every value has a source. It shows the Sun, planets, dwarf planets, all moons with a known orbit, asteroids, spacecraft, the stars that the naked eye sees, the constellations, and the Milky Way, from 1950 to 2100.
+
+Every object has a page of its own that can be read without running the app. It holds the values, what they come from, and what was changed for the picture. The same values are in the page as JSON-LD, under `mainEntity.variableMeasured`. Values that change with time name their date.
+
+- [All objects](https://size-of-the-solar-system.fyi/objects/): links to every page
+- [Saturn](https://size-of-the-solar-system.fyi/saturn/), [Europa](https://size-of-the-solar-system.fyi/europa/), [Voyager 1](https://size-of-the-solar-system.fyi/voyager-1/), [Vega](https://size-of-the-solar-system.fyi/vega/), [Orion](https://size-of-the-solar-system.fyi/orion/): examples
+- [Credits](https://size-of-the-solar-system.fyi/credits.txt): everyone whose data is used, with licenses
+- [Sitemap](https://size-of-the-solar-system.fyi/sitemap.xml)
+
+## Links to a view
+
+The address of an object opens it. For an exact view, the part after `#` can hold these, joined by `&`:
+
+- `at`: what the camera travels with, by the name in its address, like `saturn` or `voyager-1`. Required, with `view`, `km` and `turn`.
+- `view`: `top`, `iso` or `free`
+- `km`: how much space the shorter side of the screen shows, in km
+- `turn`: two angles in degrees. `0,90` looks down from the north.
+- `time`: a moment in UTC like `1980-11-12T23:45:00Z`. Without it, the view shows the present.
+- `card`: whose values are shown
+
+For example, Voyager 1 at Saturn: https://size-of-the-solar-system.fyi/#at=saturn&view=top&km=4000000&turn=0,90&time=1980-11-12T23:45:00Z&card=voyager-1
+
+## Good to know
+
+- Distances to stars come from Gaia and Hipparcos, places in the solar system from JPL Horizons.
+- Please cite the source named beside a value, not only this site.

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://size-of-the-solar-system.fyi/sitemap.xml

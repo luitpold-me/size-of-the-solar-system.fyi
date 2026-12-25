@@ -1,0 +1,30 @@
+# The app fills in `view` and `version` through the address, see src/feedback.ts.
+name: Something does not work
+description: The site does not start, stutters, looks broken, or does not do what you expect.
+title: "Problem: "
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+      description: If you can, say how to get there. Screenshots are welcome.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: iPhone 17, Safari 27
+    validations:
+      required: true
+  - type: input
+    id: view
+    attributes:
+      label: Link to the view
+      description: From "Share this view".
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: It is in the menu, under About.

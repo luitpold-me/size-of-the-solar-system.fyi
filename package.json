@@ -2,6 +2,11 @@
   "name": "size-of-the-solar-system",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
+  "repository": "github:luitpold-me/size-of-the-solar-system.fyi",
+  "bugs": {
+    "url": "https://github.com/luitpold-me/size-of-the-solar-system.fyi/issues"
+  },
   "type": "module",
   "engines": {
     "node": ">=24"

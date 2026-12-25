@@ -1,5 +1,6 @@
 import type { BodyId } from './bodies.ts'
 import { SOURCES, sourceUrl, type SourceId } from './facts.ts'
+import { feedback } from './feedback.ts'
 
 /** Icons on a 24 px grid, drawn with straight ends to match the type. */
 const ICONS = {
@@ -42,6 +43,13 @@ export function button(content: string, onClick: () => void, className = '') {
 export function link(href: string, ...children: (Node | string)[]) {
   const el = node('a', '', ...children)
   Object.assign(el, { href, target: '_blank', rel: 'noopener' })
+  return el
+}
+
+/** A link to a form for feedback. It takes along what is in view when somebody follows it. */
+export function feedbackLink(text: string, form: Parameters<typeof feedback>[0], view: () => string) {
+  const el = link(feedback(form), text)
+  for (const type of ['click', 'auxclick', 'contextmenu']) el.addEventListener(type, () => { el.href = feedback(form, view()) })
   return el
 }
 

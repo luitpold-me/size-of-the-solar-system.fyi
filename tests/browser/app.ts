@@ -8,7 +8,7 @@ import type { SolarSystem } from '../../src/system.ts'
 declare global {
   interface Window {
     /** Only in development, see the end of `start` in main.ts. */
-    app: { camera: Camera; system: SolarSystem; /** Days since J2000. */ t: number; places: Placement[]; /** Whether the paths of the small moons, asteroids and probes are there too. */ complete: boolean; belts: { clouds: { at: number }[] }; select(id: BodyId): void; startRide(id: BodyId): void; setTime(t: number): void; eye(): Vec3 }
+    app: { camera: Camera; system: SolarSystem; /** Days since J2000. */ t: number; places: Placement[]; /** Whether the paths of the small moons, asteroids and probes are there too. */ complete: boolean; belts: { clouds: { at: number }[] }; radius(id: BodyId): number; select(id: BodyId): void; startRide(id: BodyId): void; setTime(t: number): void; eye(): Vec3 }
   }
 }
 

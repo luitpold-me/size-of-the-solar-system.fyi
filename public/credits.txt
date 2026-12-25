@@ -5,6 +5,11 @@ endorse it. The page of each object links to the sources of its values. Maps and
 site: resized, turned to a common longitude, and scaled to the measured average brightness and color of each body.
 
 
+The code of this site is under the MIT license. That does not cover anything named here: maps, measurements, star data,
+the pictures made from them, and the typeface stay under the terms of those who made them. Some are for non-commercial
+use only.
+
+
 Positions, sizes, masses, rotation
 
   NASA/JPL Horizons, JPL Small-Body Database, JPL Solar System Dynamics (also the elements and the discovery of moons)
@@ -102,7 +107,8 @@ Invisible borders
 
   Heliosphere         Reisenfeld et al. 2021, A Three-dimensional Map of the Heliosphere from IBEX, ApJS 254, 40,
                       https://doi.org/10.3847/1538-4365/abf658: 56 distances from its supplemental table, joined by a
-                      smooth surface
+                      smooth surface. (c) 2021 The American Astronomical Society. All rights reserved. The table and
+                      borders.json, which holds its values, are not free to use under the license of this site
   Magnetic fields     Formulas and sizes of Korth et al. 2015, Shue et al. 1998, Rutala et al. 2025, Pilkington et al.
                       2015, Masters 2014, Ness et al. 1986 and 1989
   Oort cloud          Range of distances from NASA

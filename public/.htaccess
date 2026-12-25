@@ -1,0 +1,20 @@
+# Settings for Hostinger's web server. They only apply there, not while developing.
+ErrorDocument 404 /404.html
+Options -Indexes -MultiViews
+AddType application/manifest+json .webmanifest
+AddDefaultCharset utf-8
+
+RewriteEngine On
+RewriteCond %{REQUEST_URI} !^/\.well-known/
+RewriteCond %{HTTPS} !=on [OR]
+RewriteCond %{HTTP_HOST} ^www\. [NC]
+RewriteRule ^ https://size-of-the-solar-system.fyi%{REQUEST_URI} [R=301,L]
+
+<IfModule mod_headers.c>
+  # Always ask whether there is a newer version. Files in assets/ have their own rule.
+  Header set Cache-Control "no-cache"
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+  # The browser itself makes sure that nothing is ever loaded from another server.
+  Header set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; frame-ancestors 'self'; form-action 'none'"
+</IfModule>

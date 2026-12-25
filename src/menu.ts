@@ -2,7 +2,8 @@ import { BODIES } from './bodies.ts'
 import { GROUPS } from './groups.ts'
 import { GUIDES, type Guide } from './guides.ts'
 import { version } from '../package.json'
-import { button, icon, link, node, type IconName } from './ui.ts'
+import { REPOSITORY } from './feedback.ts'
+import { button, feedbackLink, icon, link, node, type IconName } from './ui.ts'
 
 const touch = () => matchMedia('(pointer: coarse)').matches
 
@@ -10,6 +11,7 @@ const touch = () => matchMedia('(pointer: coarse)').matches
 const DEFAULTS = { intro: true, night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, figures: false, details: false }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
+const BASE = import.meta.env.BASE_URL
 
 function load(): Settings {
   const settings = { ...DEFAULTS }
@@ -29,7 +31,7 @@ const VIEW: Switch[] = [
   { key: 'orbits', name: 'Orbits and flight paths', text: 'Lines along the way of planets, moons, stars, and probes.' },
   { key: 'names', name: 'Names', text: 'Off, only what you choose or point at has a name.' },
   { key: 'dots', name: 'Dots', text: 'Mark what is too small to see. Off, only names and lines lead there.' },
-  { key: 'belts', name: 'Small bodies', text: `${(GROUPS.reduce((sum, g) => sum + g.shown, 0) + BODIES.filter((b) => b.dot && b.parent).length).toLocaleString('en-US')} asteroids, icy bodies and small moons as dots. Hidden when you come close.` },
+  { key: 'belts', name: 'Small bodies', text: `${(GROUPS.reduce((sum, g) => sum + g.shown, 0) + BODIES.filter((b) => b.dot && b.parent).length).toLocaleString('en-US')} asteroids, icy bodies, and small moons as dots. Hidden when you come close.` },
   { key: 'borders', name: 'Invisible borders', text: 'Faint outlines of magnetic fields and the heliosphere, a haze for the Oort cloud, and lines for the arms of the galaxy. Off, only the one you choose.' },
   { key: 'band', name: 'Milky Way in the sky', text: 'In the free view, the light of 1.7 billion faint stars, brighter than the eye sees it. Only near the Sun, because it looks different from elsewhere.' },
   { key: 'figures', name: 'Constellations', text: 'Lines between the stars, as star charts show them. They only look like this from near the Sun.' },
@@ -60,6 +62,8 @@ export interface MenuActions {
   sources(): void
   flight(): void
   guide(of: Guide): void
+  /** The link to what is on the screen. */
+  view(): string
   opened(): void
   closed(): void
 }
@@ -83,7 +87,7 @@ export class Menu {
     title.id = 'menu-title'
     this.dialog.setAttribute('aria-labelledby', title.id)
 
-    const sections: [string, () => Node[]][] = [['Options', () => this.options()], ['Controls', () => this.controls()], ['Tours', () => this.tours()], ['About', () => this.about()]]
+    const sections: [string, () => Node[]][] = [['Options', () => this.options()], ['Controls', () => this.controls()], ['Tours', () => this.tours()], ['Feedback', () => this.feedback()], ['About', () => this.about()]]
     const tabs = (this.tabs = sections.map(([name, render]) => {
       const tab = button(name, () => {
         for (const t of tabs) t.ariaCurrent = String(t === tab)
@@ -180,13 +184,41 @@ export class Menu {
     const sources = button('All sources', () => this.close(() => this.on.sources()), 'plain')
     sources.insertAdjacentHTML('afterbegin', icon('sources'))
     return [
-      node('p', '', 'The solar system at true scale, from 1950 to 2100. Nothing is enlarged and nothing is made up: every value, image, and motion has a linked source. Only the planets side by side leave out their distances.'),
+      // In Luit's own voice.
+      node('p', '', 'It started with The Expanse. I’d seen the series before and read all of the books, and watching it again, I noticed how hard it is to get a sense of how vast and empty our solar system is. So I wanted something that lets you feel it. Nothing special - just our entire solar system, its neighborhood, and our galaxy, at true scale.'),
+      node('p', '', 'There are two rules: true scale, always, and we don’t make anything up; every value, image, and motion has a source you can open. That’s also why you see next to nothing when you zoom out. The planets are all there, they’re just tiny, and space is mostly, well, space.'),
+      node('p', '', 'Have fun getting lost out there! Luit'),
+      node('h2', '', 'What you see'),
+      node('p', '', 'The years from 1950 to 2100. Only the view with the planets side by side leaves out the distances.'),
       node('p', '', 'Dots, names, and lines are only guides. A line shows where an object has just been, and its whole path once you point at it or pick it. It has the measured color of the object, made stronger to tell them apart, or gray if nobody has measured it. The colors of the Sun and the probes are our choice. If a moon circles too fast to follow, an even ring stays.'),
       node('p', '', 'Some things cannot be shown as they are, like the glow around the Sun or a night side. Pick an object to read what was changed.'),
+      node('h2', '', 'Take it along'),
       node('p', '', 'After the first visit, everything also works without a connection. The menu of most browsers can put it on your home screen or among your apps.'),
       sources,
-      node('p', 'made', 'The code was written by ', link('https://claude.com', 'Claude Opus 5.6'), ', an AI model by Anthropic. Idea, rules, and decisions by Luit. A personal, non-commercial project.'),
-      node('p', 'made', `Version ${version}`),
+      node('p', 'maker', link('https://claude.com', 'Claude Opus 5.6')),
+      node('p', '', 'An AI model by Anthropic. It wrote all of the code, designed what you see, searched the papers for the values, and tested the result against NASA’s data.'),
+      node('p', 'maker', link('https://luitpold.me', 'Luit')),
+      node('p', '', 'The idea, the rules, and the decisions.'),
+      node('p', 'made', 'A personal, non-commercial project.'),
+      node('p', 'made links', link(`${REPOSITORY}/releases`, `Version ${version}`), link(REPOSITORY, 'Code'), link(`${BASE}credits.txt`, 'Credits'), link(`${BASE}imprint/`, 'Imprint'), link(`${BASE}privacy/`, 'Privacy')),
+    ]
+  }
+
+  private feedback() {
+    const row = (name: string, text: string, form: Parameters<typeof feedbackLink>[1]) => {
+      const el = feedbackLink(name, form, () => this.on.view())
+      el.className = 'tour'
+      el.append(node('small', '', text))
+      return el
+    }
+    const mail = link('mailto:hi@lui.vn', 'hi@lui.vn')
+    mail.target = ''
+    return [
+      node('p', '', 'The forms are on GitHub and need an account there. Your view and the version of the site are filled in.'),
+      row('Something is wrong', 'A value, a name, a picture, or a motion', 'wrong-data'),
+      row('Something does not work', 'It stutters, looks broken, or does not react', 'problem'),
+      row('Idea', 'Something you would like to see', 'idea'),
+      node('p', 'made', 'Or write to ', mail, '.'),
     ]
   }
 }

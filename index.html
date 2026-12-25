@@ -2,14 +2,21 @@
 <html lang="en-US">
   <head>
     <meta charset="utf-8" />
+    <!-- The address changes with what is shown. All files stay where they are. -->
+    <base href="./" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#000000" />
-    <meta name="description" content="The solar system at true scale. Nothing enlarged, nothing made up." />
+    <!-- These words, the data and the article below come from scripts/pages.ts, for each object its own. -->
+    <meta name="description" content="" />
     <title>Size of the Solar System</title>
+    <link rel="canonical" href="" />
+    <!-- data -->
     <!-- For previews of links. They need whole addresses. Both pictures come from scripts/build-preview.ts. -->
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Size of the Solar System" />
-    <meta property="og:description" content="The solar system at true scale. Nothing enlarged, nothing made up." />
+    <meta property="og:url" content="" />
+    <meta property="og:title" content="" />
+    <meta property="og:description" content="" />
+    <meta property="og:site_name" content="Size of the Solar System" />
     <meta property="og:image" content="https://size-of-the-solar-system.fyi/preview.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -64,7 +71,12 @@
         requestAnimationFrame(count)
       })()
     </script>
-    <noscript><style>#loading { display: none; }</style><p>This page needs JavaScript.</p></noscript>
+    <!-- Shown until the app has started, and wherever it cannot. -->
+    <article id="text" class="page">
+      <!-- article -->
+      <footer><a href="objects/">All objects</a> <a href="imprint/">Imprint</a> <a href="privacy/">Privacy</a></footer>
+    </article>
+    <noscript><style>#loading, #deck { display: none !important; }</style></noscript>
 
     <canvas id="view" aria-label="Solar system at true scale"></canvas>
     <div id="labels"></div>

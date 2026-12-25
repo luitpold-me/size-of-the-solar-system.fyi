@@ -1,0 +1,82 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, test } from 'vitest'
+import { everything, fill, pageAt, pages, sitemap } from '../scripts/pages.ts'
+import { THINGS, addressOf, thingAt } from '../src/addresses.ts'
+import { readView } from '../src/share.ts'
+
+const index = readFileSync('index.html', 'utf8')
+const all = pages()
+
+describe('addresses', () => {
+  test('everything has one of its own that leads back to it', () => {
+    for (const { id } of THINGS) {
+      expect(addressOf(id)).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+      expect(thingAt(`/${addressOf(id)}/`)?.id).toBe(id)
+    }
+    // Links to them are out there, so they must not change.
+    expect(['saturn', 'voyager1', 'star-atlas', 'atlas', 'figure-hya', 'sgra', 'galaxy', 'iss'].map((id) => addressOf(id as 'saturn')))
+      .toEqual(['saturn', 'voyager-1', 'atlas-star', 'atlas', 'hydra-constellation', 'sagittarius-a', 'milky-way', 'iss'])
+    // Files and pages of the site.
+    for (const taken of ['assets', 'objects', 'previews', 'imprint', 'privacy', '', '/']) expect(thingAt(taken)).toBeUndefined()
+  })
+
+  test('a link can name things by their address', () => {
+    expect(readView('#at=voyager-1&view=top&km=4e7&turn=0,90&card=hydra-constellation')).toMatchObject({ at: 'voyager1', card: 'figure-hya' })
+    // A constellation is no place to travel with.
+    expect(readView('#at=orion&view=top&km=4e7&turn=0,90')).toBeNull()
+  })
+})
+
+describe('pages', () => {
+  test('each has its own title and words of a fitting length', () => {
+    expect(all).toHaveLength(THINGS.length + 1)
+    expect(new Set(all.map((p) => p.title)).size).toBe(all.length)
+    for (const { path, text } of all) {
+      expect(text.length, path).toBeGreaterThan(50)
+      expect(text.length, path).toBeLessThanOrEqual(160)
+      expect(text, path).not.toMatch(/undefined|NaN|null|\bseptember|\bjuly/)
+    }
+  })
+
+  test('every value names a source, and every link leads somewhere', () => {
+    const paths = new Set(['./', 'objects/', ...all.map((p) => p.path)])
+    for (const { path, article } of [...all, { path: 'objects/', article: everything() }]) {
+      expect(article, path).not.toMatch(/undefined|NaN/)
+      for (const [, href] of article.matchAll(/href="([^"]+)"/g)) expect(href.startsWith('https://') || paths.has(href), `${path}: ${href}`).toBe(true)
+      for (const [, value] of article.matchAll(/<dd>(.*?)<\/dd>/g)) if (!article.includes('Moments of its flight')) expect(value, path).toContain('<sup>')
+    }
+  })
+
+  test('what changes with time names its date, and what does not stands above it', () => {
+    const { article } = pageAt('/saturn/')
+    const [lasting, dated] = article.split(/<h2>On [A-Z][a-z]+ \d+, \d{4}<\/h2>/)
+    expect(lasting).toContain('120,536 km')
+    expect(lasting).not.toContain('From Earth')
+    expect(dated).toContain('From Earth')
+    // A mission that is over has the values of its last day, and says how it ended.
+    const cassini = pageAt('/cassini/').article
+    expect(cassini).toContain('<h2>On September 15, 2017</h2>')
+    expect(cassini).toContain('burned up in Saturn’s atmosphere')
+  })
+
+  test('the page of the app takes in the words', () => {
+    const page = pageAt('/europa/')
+    const html = fill(index, page)
+    expect(html).toContain('<base href="../"')
+    expect(html).toContain('<title>Europa | Size of the Solar System</title>')
+    expect(html).toContain('<link rel="canonical" href="https://size-of-the-solar-system.fyi/europa/"')
+    const data = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/.exec(html)![1])
+    expect(data.mainEntity.variableMeasured).toContainEqual({ '@type': 'PropertyValue', name: 'Diameter at the equator', value: '3,125.2 km' })
+    expect(fill(index, pageAt('/'))).toContain('<base href="./"')
+  })
+
+  test('the examples in llms.txt work', () => {
+    const text = readFileSync('public/llms.txt', 'utf8')
+    const paths = new Set(['', 'objects/', 'credits.txt', 'sitemap.xml', ...all.map((p) => p.path)])
+    for (const [, path, hash] of text.matchAll(/https:\/\/size-of-the-solar-system\.fyi\/([^\s)#]*)(#[^\s)]+)?/g)) {
+      expect(paths.has(path), path).toBe(true)
+      if (hash) expect(readView(hash)).not.toBeNull()
+    }
+    expect(sitemap(['', 'saturn/'])).toContain('<loc>https://size-of-the-solar-system.fyi/saturn/</loc>')
+  })
+})

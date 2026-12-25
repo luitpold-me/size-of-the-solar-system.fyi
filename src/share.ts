@@ -1,19 +1,15 @@
+import { THINGS, thingAt, type Thing } from './addresses.ts'
 import { BODIES, isDeep, type BodyId } from './bodies.ts'
-import { borderOf, type BorderId } from './borders.ts'
 import { MAX_HEIGHT, type Mode } from './camera.ts'
 import type { Vec3 } from './ephemeris.ts'
-import { figureOf, type FigureId } from './figures.ts'
-import { groupOf, type GroupId } from './groups.ts'
-import { orbitOf, type OrbitId } from './orbits.ts'
 import { RANGE, fromUnix, toUnix } from './time.ts'
-import { vistaOf, type VistaId } from './vistas.ts'
 
 /** Everything a link has to say so that somebody else sees the same. */
 export interface View {
   mode: Mode
   /** The body that the camera travels with, and the one whose card is open. */
   at: BodyId
-  card: BodyId | GroupId | OrbitId | BorderId | VistaId | FigureId | null
+  card: Thing['id'] | null
   /** Shown km on the shorter side of the free part of the screen, or the height for the free view. */
   km: number
   /** Middle of the view relative to the body, km. */
@@ -32,8 +28,8 @@ export interface View {
 
 const DEG = 180 / Math.PI
 const CLOSEST_KM = 1e-4 // no view is closer than a few decimeters
-const IDS = new Set<string>(BODIES.map((b) => b.id))
-const named = (id: string) => groupOf(id) ?? orbitOf(id) ?? borderOf(id) ?? figureOf(id) ?? vistaOf(id)
+const KNOWN = new Map(THINGS.map(({ id }) => [id as string, id]))
+const PLACES = new Set<string>(BODIES.map((b) => b.id))
 const MODES: Record<Mode, true> = { top: true, iso: true, free: true, row: true }
 
 /** The part of a link after #. Browsers keep it to themselves: no server gets to see it. */
@@ -58,9 +54,11 @@ export function writeView(v: View) {
 /** Anybody can write a link, so nothing in it is taken on trust. Null: this is not one of ours. */
 export function readView(hash: string): View | null {
   const q = new URLSearchParams(hash.replace(/^#/, ''))
+  /** By its short name in our own links, or by its address, for those who write one by hand. */
+  const named = (key: string) => KNOWN.get(q.get(key) ?? '') ?? thingAt(q.get(key) ?? '')?.id ?? null
   const body = (key: string) => {
-    const id = q.get(key)
-    return id !== null && IDS.has(id) ? (id as BodyId) : null
+    const id = named(key)
+    return id !== null && PLACES.has(id) ? (id as BodyId) : null
   }
   const numbers = (key: string, count: number, most: number) => {
     const list = (q.get(key) ?? '').split(',').map((x) => (x.trim() ? Number(x) : NaN))
@@ -83,7 +81,7 @@ export function readView(hash: string): View | null {
   // A ride starts at the Sun and needs a goal nearer than another star. Neither works without the moment it left, within our dates.
   const light = lit && left && !isDeep(lit) && !(kind === 'ride' && lit === 'sun') ? { kind, body: lit, after, back: !q.has('ahead') } as const : null
   return {
-    at, mode: mode as Mode, km, t, light, card: body('card') ?? named(q.get('card') ?? '')?.id ?? null, speed: numbers('speed', 1, 4e7)?.[0] || 1, paused: q.has('paused'),
+    at, mode: mode as Mode, km, t, light, card: named('card'), speed: numbers('speed', 1, 4e7)?.[0] || 1, paused: q.has('paused'),
     offset: (numbers('from', 3, MAX_HEIGHT * 4) ?? [0, 0, 0]) as Vec3, yaw: turn[0] / DEG, pitch: turn[1] / DEG,
   }
 }

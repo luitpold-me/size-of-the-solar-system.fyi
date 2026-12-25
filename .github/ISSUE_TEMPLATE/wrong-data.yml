@@ -1,0 +1,31 @@
+# The app fills in `view` and `version` through the address, see src/feedback.ts.
+name: Something is wrong
+description: A value, a name, a picture, or a motion does not match reality or its source.
+title: "Wrong: "
+labels: [data]
+body:
+  - type: input
+    id: view
+    attributes:
+      label: Where is it?
+      description: The link from "Share this view", or the name of the object.
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What does the site say, and what should it say?
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: How do you know?
+      description: Every value here needs a source. A link to a paper, a catalog, or a page of a space agency helps the most.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: It is in the menu, under About.

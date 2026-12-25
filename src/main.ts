@@ -1,6 +1,8 @@
 import './style.css'
 import { ACCENTS } from './accents.ts'
-import { SEEN_LY, TRACES, traceOf } from './arms.ts'
+import { aboutOf } from './about.ts'
+import { SITE, THINGS, addressOf, thingAt, type Thing } from './addresses.ts'
+import { TRACES, traceOf } from './arms.ts'
 import { BODIES, MARKED, STARS, called, info, isDeep, isProbe, isStar, moonsOf, type Body, type BodyId } from './bodies.ts'
 import paths from './data/ephemeris.json'
 import firstFile from './data/ephemeris-first.bin?url'
@@ -9,16 +11,15 @@ import ringsFile from './data/rings.bin?url'
 import starsFile from './data/stars.bin?url'
 import distancesFile from './data/distances.bin?url'
 import { Belts } from './belts.ts'
-import { BORDERS, OORT, borderOf, type BorderId } from './borders.ts'
+import { OORT, borderOf, type BorderId } from './borders.ts'
 import { basisOf, Camera, FOV, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toView, type Mode } from './camera.ts'
 import { loadCurves, type Curve, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
-import { SOURCES, absence, borderFacts, borderNotes, facts, formatAu, formatDuration, formatFar, formatKm, lightTime, monthDay, monthOf, noteOf, orbitAbsence, orbitFacts, orbitNotes, roughly, shortDay, sig, trillions, yearLeft, type Fact } from './facts.ts'
-import { FIGURES, figureOf, meaning, shapeOf, sideOf, sunIn, type Figure, type FigureId } from './figures.ts'
+import { SOURCES, absence, facts, formatAu, formatDuration, formatFar, formatKm, lightTime, monthOf, noteOf, orbitAbsence, orbitFacts, orbitNotes, roughly, shortDay, sig, trillions, yearLeft, type Fact } from './facts.ts'
+import { FIGURES, figureOf, meaning, shapeOf, sideOf, type Figure, type FigureId } from './figures.ts'
 import { FAINT_RINGS } from './faint-rings.ts'
 import { closeStarOf } from './center.ts'
-import { CENTER, CENTER_LY, GALACTIC, ROUND_YEARS } from './galactic.ts'
-import { KINDS, countOf } from './galaxy.ts'
-import { GROUPS, groupOf, type GroupId } from './groups.ts'
+import { CENTER, GALACTIC } from './galactic.ts'
+import { groupOf, type GroupId } from './groups.ts'
 import { cross } from './elements.ts'
 import { flashFrom, radiusAt, type Flash } from './flash.ts'
 import { listen, type InputHandlers } from './input.ts'
@@ -41,14 +42,13 @@ import { Signs } from './signs.ts'
 import { SmallMoons } from './small-moons.ts'
 import { Sound } from './sound.ts'
 import { Sky } from './sky.ts'
-import { SOURCES as SURVEYS } from './star-files.ts'
-import { LoadError, distances, faintOnes, readStars, starCurves } from './stars.ts'
+import { LoadError, distances, readStars, starCurves } from './stars.ts'
 import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, LY_KM, orbitKm, physical, radiusOf, scale, sub, unit } from './system.ts'
 import { RANGE, fromUnix, now, toUnix } from './time.ts'
 import { firstFlight } from './tour.ts'
 import { Voyage, isGoal, nextFlight, type Transfer } from './transfer.ts'
-import { References, button, icon, link, node, type IconName } from './ui.ts'
-import { VISTAS, vistaOf, type Vista, type VistaId } from './vistas.ts'
+import { References, button, feedbackLink, icon, link, node, type IconName } from './ui.ts'
+import { vistaOf, type Vista, type VistaId } from './vistas.ts'
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 const canvas = $<HTMLCanvasElement>('#view')
@@ -1009,8 +1009,7 @@ async function start() {
   }
 
   async function share() {
-    const hash = `#${writeView(viewNow())}`
-    history.replaceState(null, '', hash)
+    history.replaceState(null, '', viewLink())
     try {
       if (coarse.matches && navigator.share) await navigator.share({ title: document.title, url: location.href })
       else {
@@ -1159,6 +1158,21 @@ async function start() {
     titleBox.ariaLabel = titleBox.querySelector('h1')!.textContent
     refreshTitle = () => (nameOf(topic()) === nameOf(about) ? update() : renderTitle())
     update()
+    tellAddress('id' in about ? about.id : null)
+  }
+
+  // Taken now, because later the address is another one.
+  const home = new URL('./', document.baseURI).pathname
+  /** What the address names. Undefined until the one somebody came with has been read. */
+  let addressed: Thing['id'] | null | undefined
+  /** The address goes along with the title, so that it can be copied or kept at any time. */
+  function tellAddress(id: Thing['id'] | null) {
+    // The first flight passes by everything and is about nothing.
+    if (addressed === undefined || tour || id === addressed) return
+    addressed = id
+    const thing = THINGS.find((x) => x.id === id)
+    history.replaceState(null, '', thing ? `${home}${addressOf(thing.id)}/` : home)
+    document.title = thing ? `${thing.name} | ${SITE}` : SITE
   }
 
   /** Writes a sentence. Every second part is a value, which stands out. */
@@ -1347,11 +1361,8 @@ async function start() {
     switch (about.kind) {
       case 'body': return bodyPanel(about.id)
       case 'absent': return absentPanel(about.id)
-      case 'group': return groupPanel(about.id)
       case 'orbit': return orbitPanel(about.id)
-      case 'border': return borderPanel(about.id)
-      case 'vista': return { stars: starsPanel, galaxy: galaxyPanel }[about.id]()
-      case 'figure': return figurePanel(about.id)
+      case 'group': case 'border': case 'vista': case 'figure': return plainPanel(about.id)
       case 'ride': return ridePanel()
       case 'flash': return flashPanel()
       // A tour says everything in its title.
@@ -1373,9 +1384,14 @@ async function start() {
   const titleOf = ({ wikipedia }: { wikipedia: string }) => decodeURIComponent(wikipedia.split('/wiki/')[1]).replace(/_\(.*/, '').replace(/_/g, ' ')
 
   const headOf = ({ id, name, kind }: { id: BodyId | OrbitId; name: string; kind: string }) => [heading(name, '', ACCENTS[id]), node('p', 'kind', kind)]
+  const labelOf = ({ label, color }: Fact) => {
+    const el = node('span', color ? 'swatch' : '', label)
+    if (color) el.style.setProperty('--c', color)
+    return el
+  }
   const rowsOf = (list: Fact[], refs: References) => list.map((f) => {
     const value = node('span', '', f.value)
-    return { label: f.label, main: f.main, value, el: node('div', '', node('dt', '', f.to ? button(f.label, () => choose(f.to!)) : f.label), node('dd', '', value, refs.cite(f.source))) }
+    return { label: f.label, main: f.main, value, el: node('div', '', node('dt', '', f.to ? button(f.label, () => choose(f.to!)) : labelOf(f)), node('dd', '', value, refs.cite(f.source))) }
   })
 
   /** Parts of the details that can be folded away. Once open, they are open for everything. On a phone there is no room for them at first. */
@@ -1496,7 +1512,7 @@ async function start() {
       travel?.update()
     }
     const night = settings.night && b.look !== 'star' && b.look !== 'hole' && !isPoint(id)
-    const note = node('p', 'note', ...noteOf(id, system).flatMap((n) => [n.text, refs.cite(n.source), ' ']), night ? `The night side${b.rings ? ', all shadows and the unlit side of the rings are' : ' is'} brightened to show the whole ${b.rings ? 'planet' : 'globe'}.` : '')
+    const note = node('p', 'note', ...noteOf(id, system).flatMap((n) => [n.text, refs.cite(n.source), ' ']), night ? `The night side${b.rings ? ', all shadows, and the unlit side of the rings are' : ' is'} brightened to show the whole ${b.rings ? 'planet' : 'globe'}.` : '')
     const part = (main: boolean) => rows.filter((r) => (r.main ?? false) === main).map((r) => r.el)
     const toggle = button(settings.details ? 'Fewer values' : 'More values', () => menu.set('details', !settings.details), 'quiet')
     return [
@@ -1505,7 +1521,7 @@ async function start() {
       ...moments, ...(travel ? [travel.el] : []),
       foldOf('values', [isStar(id) ? 'Brightness and speed' : isDeep(id) ? 'Place and motion' : isProbe(id) ? 'Distances and launch' : 'Orbit and rotation'], node('dl', '', ...part(false)), ...(more ? [toggle] : [])),
       foldOf('notes', ['What you see here'], note),
-      refs.list(link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
+      ...endOf(refs, link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
     ]
   }
 
@@ -1528,7 +1544,7 @@ async function start() {
     refreshSheet = () => { if (absence(id, t, system).text !== why.text) renderSheet() }
     return [
       ...headOf(b), backButton(system.span(id), id), node('p', 'note', why.text, refs.cite(why.source)),
-      refs.list(link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
+      ...endOf(refs, link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
     ]
   }
 
@@ -1548,107 +1564,28 @@ async function start() {
       ...headOf(o),
       ...(there ? [node('dl', '', ...rows.map((r) => r.el))] : [backToOrbit(o)]),
       node('p', 'note', ...notes.flatMap((n) => [n.text, refs.cite(n.source), ' '])),
-      refs.list(link(o.wikipedia, `${titleOf(o)} on Wikipedia`)),
+      ...endOf(refs, link(o.wikipedia, `${titleOf(o)} on Wikipedia`)),
     ]
   }
 
-  function borderPanel(id: BorderId) {
-    const b = borderOf(id)!
-    const refs = new References()
-    return [
-      heading(b.name), node('p', 'kind', b.where),
-      node('dl', '', ...rowsOf(borderFacts(b, system), refs).map((r) => r.el)),
-      node('p', 'note', ...borderNotes(b).flatMap((n) => [n.text, refs.cite(n.source), ' '])),
-      refs.list(link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
-    ]
-  }
-
-  const count = new Intl.NumberFormat('en-US')
-  /** Makes the lines of a card, each with its sources. */
-  const rowsWith = (refs: References) => (label: string | HTMLElement, value: string, ...source: Parameters<typeof refs.cite>[0]) => node('div', '', node('dt', '', label), node('dd', '', value, refs.cite(source)))
-
-  function groupPanel(id: GroupId) {
-    const g = groupOf(id)!
-    const refs = new References()
-    const row = rowsWith(refs)
-    const [near, far] = g.au.map((x) => formatKm(Number((x * AU_KM).toPrecision(3))))
-    const unit = far.replace(/^\S+/, '')
-    const asked = new Date(g.asOf).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' })
-    return [
-      heading(g.name), node('p', 'kind', g.where),
-      node('dl', '',
-        row('Shown here', count.format(g.shown), 'sbdbQuery'), row(`Known in ${asked}`, count.format(g.known), 'sbdbQuery'),
-        row('From the Sun', `${near.endsWith(unit) ? near.slice(0, -unit.length) : near} to ${far}`, 'sbdbQuery'), row('One orbit', `${count.format(g.years[0])} to ${count.format(g.years[1])} years`, 'sbdbQuery'),
-        row('From dot to dot', `About ${formatKm(g.gapKm)}`, 'sbdbQuery')),
-      node('p', 'note', `Each dot marks a real object, but not its size or brightness. At true size, you would see nothing here. ${g.choice}`,
-        refs.cite(['sbdbQuery', ...(g.cites ?? [])]), ' Ranges hold for nine in ten of those shown.'),
-      node('p', 'more', 'Their motion is calculated here from JPL’s orbits, with the pull of the Sun and all planets.', refs.cite(['wisdom']),
-        ` From 1950 to 2100 it stays within ${formatKm(g.missKm)} of a finer calculation.`),
-      refs.list(link(g.wikipedia, `${g.name} on Wikipedia`)),
-    ]
-  }
-
-  function figurePanel(id: FigureId) {
-    const f = figureOf(id)!
-    const { away, order } = shapeOf(f, table)
-    const pass = sunIn(f, t, system)
-    const refs = new References()
-    const row = rowsWith(refs)
-    const far = (i: number) => [`${sig(away[i], 2)} light-years`, SURVEYS[table.source[order[i]]]] as const
-    const unknown = f.stars.length - away.length
-    const named = order.flatMap((at, i) => {
-      const star = STARS.find((s) => s.at === at)
-      return star ? [row(button(star.name, () => choose(star.id), 'name'), ...far(i))] : []
-    })
-    return [
-      heading(f.name, '', ACCENTS[id]), node('p', 'kind', ['Constellation', meaning(f).replace('The', 'the')].filter((x) => x).join(', ')),
-      node('dl', '', row('Stars in the figure', String(f.stars.length), 'figures'), row('Nearest', ...far(0)), row('Farthest', ...far(away.length - 1)),
-        ...(unknown ? [row('Distance not well known', `${unknown} star${unknown > 1 ? 's' : ''}`, 'hipparcos')] : []),
-        ...(pass ? [row('The Sun is in front of it', `${monthDay(pass[0])} to ${monthDay(pass[1])}`, 'constellationBorders', 'horizons')] : [])),
-      node('p', 'note', 'The lines are a custom of star charts, and other peoples have drawn other figures.', refs.cite(['figures'])),
-      node('h2', '', 'Its stars with a name'), node('dl', '', ...named),
-      refs.list(link(f.wikipedia, `${f.name} on Wikipedia`)),
-    ]
-  }
-
-  function starsPanel() {
-    const refs = new References()
-    const row = rowsWith(refs)
-    return [
-      heading(vistaOf('stars')!.name), node('p', 'kind', vistaOf('stars')!.kind),
-      node('dl', '',
-        row('Shown here', count.format(starsAway.length), 'hyg'), row('Nearest', formatKm(starsAway[0] * LY_KM), 'dr4'),
-        row('Half of them within', `${sig(starsAway[starsAway.length >> 1], 2)} light-years`, 'dr4', 'hipparcos')),
-      node('p', 'note', 'Each star stands where it was measured, and moves as measured. Its dot is as bright as the star would look from here. The farther out, the fewer of them the eye would see, so more than 100 light-years away from the Sun all are brightened.', refs.cite(['hyg', 'dr4', 'hipparcos'])),
-      node('p', 'note', 'The band of the Milky Way behind them is the light of 1.7 billion stars that only telescopes see one by one, brighter than the eye sees it. It is a picture of the sky here, so it fades out on the way to other stars.', refs.cite(['deepStars'])),
-      node('p', 'more', `The map views show a cube around the middle, as deep as it is high. ${count.format(table.count - starsAway.length)} stars are only in the sky near the Sun, because nobody has measured their distance to within 30%. Shown all the same are ${count.format(faintOnes(table))} stars within 33 light-years that are too faint for the eye. The nearest of all, Proxima Centauri, is one of them.`),
-      refs.list(),
-    ]
-  }
+  /** The link to the view on the screen. */
+  const viewLink = () => `${location.origin}${location.pathname}#${writeView(viewNow())}`
+  /** How every card ends. */
+  const endOf = (refs: References, article?: HTMLAnchorElement) => [refs.list(article), node('p', 'report', feedbackLink('Report an error', 'wrong-data', viewLink))]
 
   const toCenter = () => button('Go to its center', () => select('sgra'), 'go')
 
-  function galaxyPanel() {
+  /** For everything that needs nothing special. */
+  function plainPanel(id: Thing['id']) {
+    const { name, kind, facts, more, notes, wikipedia } = aboutOf(id, t, system, table)
     const refs = new References()
-    const row = rowsWith(refs)
-    const { name, kind } = vistaOf('galaxy')!
-    const sizes = node('dl', '',
-      row('Stars', 'About 100 billion', 'milkyWay'), row('Width of its disc', 'About 100,000 light-years', 'milkyWay'),
-      row('From the Sun to its center', `${sig(CENTER_LY, 2)} light-years`, 'centerOrbits'),
-      row('One round of the Sun', `About ${sig(ROUND_YEARS / 1e6, 1)} million years`, 'galaxyTurn'))
-    const legend = KINDS.map(({ id, name, color, source }) => {
-      const label = node('span', 'swatch', name)
-      label.style.setProperty('--c', color)
-      return row(label, count.format(countOf(id)), source)
-    })
+    const list = (all: Fact[]) => node('dl', '', ...rowsOf(all, refs).map((r) => r.el))
     return [
-      heading(name), node('p', 'kind', kind), sizes, node('div', 'act', toCenter()),
-      node('h2', '', 'Measured one by one'), node('dl', '', ...legend),
-      node('p', 'note', 'Each of these dots stands where it was measured. The colors only tell them apart. Most are on our side, because beyond the center, dust and distance hide almost everything.', refs.cite(['cepheids'])),
-      node('p', 'note', 'Nobody has seen the Milky Way from outside. The glow is a model of where the mass of its stars is, made from star counts and from how stars and gas move. Dust and spiral arms are not in it.', refs.cite(['galaxyModel', 'galaxyBar']),
-        ' It is far brighter than an eye would see it, and has the color of the galaxy as a whole everywhere.', refs.cite(['galaxyColor'])),
-      node('p', 'note', 'The lines are spiral arms, drawn only as far as they were traced.', refs.cite(['arms']), ' Other studies draw them differently. ', `The circle around the Sun is ${count.format(2 * SEEN_LY)} light-years wide. Of the stars that the naked eye sees from Earth, 97 in 100 are inside.`, refs.cite(['hyg', 'dr4', 'hipparcos'])),
-      refs.list(link('https://en.wikipedia.org/wiki/Milky_Way', 'Milky Way on Wikipedia')),
+      heading(name, '', ACCENTS[id]), node('p', 'kind', kind), list(facts),
+      ...(id === 'galaxy' ? [node('div', 'act', toCenter())] : []),
+      ...(more ? [node('h2', '', more.title), list(more.facts)] : []),
+      ...notes.map((parts, i) => node('p', i ? 'more' : 'note', ...parts.flatMap((n) => [n.text, ...(n.source.length ? [refs.cite(n.source)] : []), ' ']))),
+      ...endOf(refs, wikipedia ? link(wikipedia, `${titleOf({ wikipedia })} on Wikipedia`) : undefined),
     ]
   }
 
@@ -1660,7 +1597,7 @@ async function start() {
       node('p', 'note', 'Star data adapted from the HYG catalog by astronexus and shared under ', link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0'),
         '. Everyone whose data is used here, with licenses and what was changed: ', link(`${import.meta.env.BASE_URL}credits.txt`, 'credits'),
         '. Drawn with ', link(`${import.meta.env.BASE_URL}licenses.txt`, 'three.js'), ', set in ', link(`${import.meta.env.BASE_URL}oxanium-license.txt`, 'Oxanium by Severin Meyer'),
-        '. NASA, JPL and ESA do not endorse this site.'),
+        '. NASA, JPL, and ESA do not endorse this site.'),
     ]
   }
 
@@ -1789,6 +1726,7 @@ async function start() {
     sources: () => showSheet('sources'),
     flight: startTour,
     guide: startGuide,
+    view: viewLink,
     opened() {
       present = isNow()
       held.clear()
@@ -1798,7 +1736,7 @@ async function start() {
   })
   $('#menu-button').addEventListener('click', () => menu.show())
 
-  const search = new Search($('#search'), [...BODIES, ...GROUPS, ...ORBITS, ...BORDERS, ...VISTAS, ...FIGURES], choose)
+  const search = new Search($('#search'), THINGS, choose)
   /** Whether a globe can be on the screen, or its edge. */
   function facing(id: BodyId) {
     const away = sub(system.position(id, t), eyeInSpace())
@@ -1955,7 +1893,7 @@ async function start() {
     { name: 'Oort cloud (theory)', km: 2 * OORT[3] * AU_KM },
     { name: 'To the nearest star', km: starsAway[0] * LY_KM },
     { name: 'Half the stars we see', km: 2 * starsAway[starsAway.length >> 1] * LY_KM },
-    { name: 'Disc of the Milky Way', km: 100_000 * LY_KM },
+    { name: 'Disk of the Milky Way', km: 100_000 * LY_KM },
   ]
   /** In perspective, sizes only hold at one distance. */
   const measured = () => selected() ?? (target as BodyId)
@@ -2555,20 +2493,27 @@ async function start() {
   Object.assign(center, middle())
   camera.jump(OVERVIEW_KM * tallness())
   /** Whether the address asked for a view of its own. */
-  function readAddress() {
-    const view = readView(location.hash)
-    if (view) show(view)
-    else if (location.hash.length > 1) say('This link is damaged, so here is the whole system.')
-    return view !== null
+  function readAddress({ hash, pathname }: { hash: string; pathname: string }) {
+    const view = readView(hash)
+    const thing = thingAt(hash.length > 1 ? hash.slice(1) : pathname)
+    addressed = null
+    if (view) {
+      show(view)
+      // Loading the page again leads back here.
+      history.replaceState(null, '', location.pathname + hash)
+    } else if (thing) choose(thing.id)
+    else if (hash.length > 1) say('This link is damaged, so here is the whole system.')
+    return view !== null || thing !== undefined
   }
-  addEventListener('hashchange', readAddress)
+  // By now, the address may have gone along with the title already.
+  addEventListener('hashchange', (e) => readAddress(new URL(e.newURL)))
   loadRest().then(() => {
     // Keeps the site on the device, unless somebody asked their browser to save data.
     const { connection } = navigator as { connection?: { saveData: boolean } }
     if (import.meta.env.PROD && !connection?.saveData) navigator.serviceWorker?.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {})
   })
   // The first hint waits until somebody does something.
-  if (!readAddress()) {
+  if (!readAddress(location)) {
     if (settings!.intro && location.hash.length < 2) startTour()
     else hint(WELCOME)
   }
@@ -2576,6 +2521,7 @@ async function start() {
   for (const type of ['pointerdown', 'keydown', 'wheel']) addEventListener(type, fadeHint, { once: true })
   requestAnimationFrame((ms) => {
     tick(ms)
+    $('#text').remove()
     const loading = $('#loading')
     loading.classList.add('done')
     setTimeout(() => loading.remove(), 700)
@@ -2589,9 +2535,10 @@ async function start() {
 start().catch((error: unknown) => {
   console.error(error)
   document.querySelector('#loading')?.remove()
+  document.body.classList.add('words-only')
   const status = $('#status')
   status.textContent = error instanceof LoadError
     ? 'The data could not be loaded. Please check your connection and reload the page.'
-    : 'This page needs WebGL 2 and could not start. Please try a current browser.'
+    : 'The 3D view needs WebGL 2 and could not start here. Below is what it shows, as text.'
   status.classList.add('on')
 })

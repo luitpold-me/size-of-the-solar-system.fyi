@@ -20,6 +20,8 @@ const worker = self as unknown as {
 const PATIENCE_MS = 4000
 const whole = (file: string) => new URL(file, location.href).href
 const PAGE = whole('./')
+/** Pages without the app. */
+const TEXTS = ['objects', 'imprint', 'privacy']
 const needed = NEEDED.map(whole)
 const known = new Set([...needed, ...LARGE.map(whole)])
 const store = () => caches.open('files')
@@ -42,11 +44,12 @@ async function clean() {
   await worker.clients.claim()
 }
 
-/** The page itself is always asked for, so that nobody stays on an old version. */
-async function page(request: Request) {
+/** The page itself is always asked for, so that nobody stays on an old version. That of an object is the same app, so only one is kept. */
+async function page(request: Request, about?: string) {
   const fresh = fetch(request)
-  const kept = await (await store()).match(PAGE)
-  if (!kept) return fresh
+  const start = await (await store()).match(PAGE)
+  if (!start) return fresh
+  const kept = about ? Response.redirect(`${PAGE}#${about}`) : start
   return Promise.race([fresh, new Promise<Response>((go) => setTimeout(() => go(kept), PATIENCE_MS))]).catch(() => kept)
 }
 
@@ -65,6 +68,8 @@ worker.addEventListener('activate', (e) => e.waitUntil(clean()))
 worker.addEventListener('fetch', (e) => {
   const url = e.request.url.split(/[?#]/)[0]
   if (e.request.method !== 'GET') return
+  const about = url.startsWith(PAGE) && /^([a-z0-9-]+)\/$/.exec(url.slice(PAGE.length))?.[1]
   if (url === PAGE) e.respondWith(page(e.request))
+  else if (about && !TEXTS.includes(about)) e.respondWith(page(e.request, about))
   else if (known.has(url)) e.respondWith(file(e))
 })

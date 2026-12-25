@@ -43,14 +43,14 @@ test('a pinch on the controls never enlarges the page', async ({ page }) => {
 test('a tap on a planet presses nothing that appears below the finger', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 })
   await start(page)
-  await page.evaluate(() => addEventListener('click', (e) => { document.title = (e.target as Element).id }, true))
+  await page.evaluate(() => addEventListener('click', (e) => { document.body.dataset.hit = (e.target as Element).id }, true))
   for (const id of ['saturn', 'uranus', 'neptune'] as const) {
     await page.locator('#row-button').tap()
     await frames(page, 20)
     const { x, y } = await place(page, id)
     await fingers(page, [[x, y]], [[x, y]], 0)
     await expect(title(page)).toHaveText(id, { ignoreCase: true })
-    await expect(page).toHaveTitle('view')
+    await expect(page.locator('body')).toHaveAttribute('data-hit', 'view')
     await page.keyboard.press('h')
     await frames(page)
   }

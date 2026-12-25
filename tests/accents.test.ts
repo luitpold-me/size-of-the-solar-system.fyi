@@ -29,5 +29,5 @@ test('all guides are about equally light, so that none shouts', () => {
 })
 
 test('light has one color, on the page and on the canvas', () => {
-  expect(readFileSync('src/style.css', 'utf8')).toContain(`--light: ${ACCENTS.sun};`)
+  expect(readFileSync('src/base.css', 'utf8')).toContain(`--light: ${ACCENTS.sun};`)
 })

@@ -15,7 +15,7 @@ import { RANGE, toUnix } from './time.ts'
 
 /** Every value on screen names its source. The type makes `source` mandatory. */
 export const SOURCES = {
-  horizons: { label: 'JPL Horizons. Distances, speeds, light times and orbits are calculated from its positions, some brightnesses are from its data sheets', url: 'https://ssd.jpl.nasa.gov/horizons/' },
+  horizons: { label: 'JPL Horizons. Distances, speeds, light times, and orbits are calculated from its positions, some brightnesses are from its data sheets', url: 'https://ssd.jpl.nasa.gov/horizons/' },
   pck: { label: 'NASA NAIF pck00011', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc' },
   dawn: { label: 'Rotation of Ceres and Vesta, NASA NAIF, Dawn mission', url: 'https://naif.jpl.nasa.gov/pub/naif/DAWN/kernels/pck/' },
   gm: { label: 'JPL DE440 masses', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc' },
@@ -68,7 +68,7 @@ export const SOURCES = {
   uranusMoons: { label: 'Maps of the moons of Uranus, Caltech/JPL/USGS', url: 'https://space.jpl.nasa.gov/tmaps/uranus.html' },
   opal: { label: 'Hubble OPAL program, clouds of Jupiter and Saturn, light of the rings: NASA, ESA, A. Simon, M. Wong (CC BY 4.0)', url: 'https://doi.org/10.17909/T9G593' },
   spectra: { label: 'Spectra of the giant planets and Titan, Karkoschka 1994, via NMSU', url: 'https://atmos.nmsu.edu/planetary_datasets/indexinfrared.html' },
-  mallama: { label: 'Color of Mercury, Venus, Earth and Mars, Mallama 2017', url: 'https://arxiv.org/abs/1609.05048' },
+  mallama: { label: 'Color of Mercury, Venus, Earth, and Mars, Mallama 2017', url: 'https://arxiv.org/abs/1609.05048' },
   rolo: { label: 'Color of the Moon’s near side, ROLO model, Kieffer & Stone 2005', url: 'https://doi.org/10.1086/430185' },
   apollo: { label: 'Adjustment of that model to samples from Apollo, rimopy', url: 'https://github.com/goa-uva/rimopy' },
   fornasier: { label: 'Color of Phobos, Fornasier 2024', url: 'https://arxiv.org/abs/2403.12156' },
@@ -78,7 +78,7 @@ export const SOURCES = {
   grav2003: { label: 'Color of small moons of Jupiter and Saturn, Grav 2003', url: 'https://arxiv.org/abs/astro-ph/0301016' },
   decolibus: { label: 'Color of Uranus’ moons, DeColibus 2026', url: 'https://doi.org/10.3847/PSJ/ae4a1b' },
   hicks: { label: 'Color of Triton, Hicks 2022', url: 'https://doi.org/10.3847/PSJ/ac5689' },
-  grav2004: { label: 'Color of Nereid, Sycorax and Caliban, Grav 2004', url: 'https://doi.org/10.1086/424997' },
+  grav2004: { label: 'Color of Nereid, Sycorax, and Caliban, Grav 2004', url: 'https://doi.org/10.1086/424997' },
   mboss: { label: 'Color of distant dwarf planets and Charon, Hainaut 2012', url: 'https://doi.org/10.26093/cds/vizier.35460115' },
   gaia: { label: 'Color of asteroids, ESA Gaia DR3', url: 'https://doi.org/10.1051/0004-6361/202243791' },
   hergenrother: { label: 'Color of Bennu, Hergenrother 2013, as quoted here', url: 'https://arxiv.org/abs/1409.4704' },
@@ -143,7 +143,7 @@ export const SOURCES = {
   davis2011: { label: 'Size of Sirius, Davis 2011', url: 'https://arxiv.org/abs/1010.3790' },
   bond2017: { label: 'Sirius and its companion, Bond 2017', url: 'https://arxiv.org/abs/1703.10625' },
   bond2015: { label: 'Procyon and its companion, Bond 2015', url: 'https://arxiv.org/abs/1510.00485' },
-  torres2022: { label: 'Sizes, distance and orbits of Castor, Torres 2022', url: 'https://arxiv.org/abs/2210.16322' },
+  torres2022: { label: 'Sizes, distance, and orbits of Castor, Torres 2022', url: 'https://arxiv.org/abs/2210.16322' },
   mennesson2014: { label: 'Size of Fomalhaut, Mennesson 2014', url: 'https://doi.org/10.1088/0004-637X/797/2/119' },
   ramirez2011: { label: 'Size of Arcturus, Ramírez 2011', url: 'https://arxiv.org/abs/1109.4425' },
   richichi2005: { label: 'Size of Aldebaran, Richichi 2005', url: 'https://arxiv.org/abs/astro-ph/0502181' },
@@ -214,9 +214,11 @@ export interface Fact {
   main?: boolean
   /** Whom the label names. */
   to?: BodyId
+  /** Of the dots that the label stands for. */
+  color?: string
 }
 
-interface Note {
+export interface Note {
   text: string
   source: SourceId[]
 }
@@ -230,7 +232,7 @@ const NEW_HORIZONS: Note = { text: 'Put together from New Horizons pictures of J
 
 /** How the picture of each surface was made. `page` is where this very map comes from. */
 const SURFACES: Partial<Record<BodyId, Note & { page?: string }>> = {
-  earth: { text: 'Cloud-free satellite composite for December. The blue haze is sunlight scattered in the air, calculated from measured values, at its true height. Exposed like a photo. Clouds, seasons and city lights are not shown.', source: ['blueMarble', 'air', 'ozone'] },
+  earth: { text: 'Cloud-free satellite composite for December. The blue haze is sunlight scattered in the air, calculated from measured values, at its true height. Exposed like a photo. Clouds, seasons, and city lights are not shown.', source: ['blueMarble', 'air', 'ozone'] },
   moon: { text: 'Color map from Lunar Reconnaissance Orbiter pictures.', source: ['moonKit'] },
   mercury: { text: 'Put together from pictures by MESSENGER, which circled Mercury from 2011 to 2015, in near-infrared light. The Sun stood low in them, so shadows are part of the map.', source: ['usgs', 'messenger'], page: `${USGS}/mercury_messenger_mdis_basemap_loi_global_mosaic_166m` },
   mars: { text: 'Put together from three missions: detail from the Viking orbiters, 1976 to 1980, how light each region is from Mars Global Surveyor, and its tint from Tianwen-1. Dust and ice change with the seasons, and the thin air is not shown.', source: ['usgs', 'marsAlbedo', 'marsTint'], page: `${USGS}/mars_viking_global_color_mosaic_925m` },
@@ -247,7 +249,7 @@ const SURFACES: Partial<Record<BodyId, Note & { page?: string }>> = {
   dione: { ...CASSINI_GREEN, page: `${PHOTOJOURNAL}/PIA18434` },
   rhea: { ...CASSINI_GREEN, page: `${PHOTOJOURNAL}/PIA18438` },
   iapetus: { text: `${CASSINI_GREEN.text} The dark half is real: it returns 4% of the light, the bright half up to 45%.`, source: ['photojournal', 'wikipedia'], page: `${PHOTOJOURNAL}/PIA18436` },
-  phoebe: { text: 'Put together from Cassini pictures of June 2004. Some areas are only coarsely seen.', source: ['photojournal'], page: `${PHOTOJOURNAL}/PIA07775` },
+  phoebe: { text: 'Put together from Cassini pictures of June 2004. Some areas were only seen coarsely.', source: ['photojournal'], page: `${PHOTOJOURNAL}/PIA07775` },
   miranda: VOYAGER_URANUS, ariel: VOYAGER_URANUS, umbriel: VOYAGER_URANUS, titania: VOYAGER_URANUS, oberon: VOYAGER_URANUS,
   triton: { text: 'Put together from Voyager 2 pictures of August 1989, the only visit so far. The map has more contrast than the eye would see.', source: ['photojournal', 'voyagerFlybys'], page: `${PHOTOJOURNAL}/PIA18668` },
   pluto: { ...NEW_HORIZONS, page: `${USGS}/pluto_new_horizons_lorri_mvic_global_mosaic_300m` },
@@ -273,7 +275,7 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   'star-alulaaustralisb': [CLOSE_TWIN_ALULA],
   sun: [{ text: 'Shown as through a strong filter. The edge is darker and warmer, as measured. The red rim is the chromosphere, up to 5,000 km high. Around it glows the corona, after the average of ten eclipses. Both are far too faint to see beside the disk, so they are brightened and their contrast is reduced: even at the edge, the corona is about 250,000 times fainter than the disk. Sunspots and streamers are not shown.', source: ['limbDarkening', 'chromosphere', 'corona'] }],
   saturn: [
-    { text: 'The rings are as dense as Cassini measured on December 8, 2008, and as bright as Hubble saw them on June 6, 2018. They are only about 5 to 30 m thick, so seen from the side they vanish. The faint D, F, G and E rings are not shown.', source: ['ringOpacity', 'opal', 'ringPhase', 'ringThickness'] },
+    { text: 'The rings are as dense as Cassini measured on December 8, 2008, and as bright as Hubble saw them on June 6, 2018. They are only about 5 to 30 m thick, so seen from the side they vanish. The faint D, F, G, and E rings are not shown.', source: ['ringOpacity', 'opal', 'ringPhase', 'ringThickness'] },
   ],
   jupiter: [{ text: 'Its four rings are clouds of dust so thin that of 200,000 rays of light from above, at most about one hits a grain. They are taken to be as dark as those of Uranus and brightened a lot, the faintest ones most, except in front of sunlit clouds. Their places are true.', source: ['jupiterRings', 'jupiterRingTable', 'jupiterRingSheet', 'darkRings'] }],
   venus: [{ text: 'Its clouds hide the ground and are mostly white. Their well-known patterns come from pictures that include ultraviolet light.', source: ['venusClouds'] }],
@@ -458,25 +460,25 @@ function starNotes(id: BodyId, system: SolarSystem): Note[] {
   const { radii, light, from } = b
   const small = radii[0] < 0.05 * radiusOf('sun')
   return [
-    { text: `Its size is true. ${small ? 'It follows from its light, its temperature and its distance' : 'Telescopes that work together measured how wide it looks from Earth, and its distance gives the rest'}.`, source: [from.size!, measured] },
+    { text: `Its size is true. ${small ? 'It follows from its light, its temperature, and its distance' : 'Telescopes that work together measured how wide it looks from Earth, and its distance gives the rest'}.`, source: [from.size!, measured] },
     { text: 'Its color follows from its temperature, next to a white Sun. How its edge darkens comes from a model.', source: [light!.kelvin[0] < 3500 ? 'coolStarlight' : 'starlight', 'cie', 'starEdges'] },
     ...(light!.belt ? [{ text: 'It turns so fast that it is flat, and brighter at its poles than at its equator. This and how it leans come from the same measurement.', source: [from.size!] } as Note] : []),
-    { text: 'All stars look equally bright up close here, which they are not. Spots are not shown.', source: ['wikipedia'] },
+    { text: 'Up close, all stars look equally bright here, although they are not. Spots are not shown.', source: ['wikipedia'] },
     { text: `From farther away it is ${dot}`, source: ['hyg'] },
     ...twins,
   ]
 }
 
-const EARTH_DATES = 'It is where we see it from Earth on the date shown. The light for that left about 27,000 years earlier.'
+const EARTH_DATES = 'It is where we see it from Earth on the date shown. That light left about 27,000 years earlier.'
 const HOLE_NOTES: Note[] = [
   { text: 'The black globe is as large as the horizon of a black hole of this mass that does not spin. Nothing comes back from in there. How fast it really spins is not known.', source: ['horizon', 'centerOrbits'] },
-  { text: 'The ring is what the Event Horizon Telescope saw in 2017 with radio waves 1.3 mm long. No eye sees those, so it has no color here, and its brightness means nothing. Its width is measured, but its thickness only roughly. Some parts of it were brighter than others, but not where for sure, so it is even here.', source: ['centerImage'] },
-  { text: 'Nobody has seen it from another side than ours. Here it looks the same from everywhere. That its gravity bends the light of whatever is behind it is not shown.', source: ['centerImage'] },
+  { text: 'The ring is what the Event Horizon Telescope saw in 2017 with radio waves 1.3 mm long. No eye sees those, so it has no color here, and its brightness means nothing. Its width is measured, but its thickness only roughly. Some parts of it were brighter than others, but nobody knows for sure which, so here it is even.', source: ['centerImage'] },
+  { text: 'Nobody has seen it from any side but ours. Here it looks the same from everywhere. Its gravity also bends the light of whatever is behind it. That is not shown.', source: ['centerImage'] },
   { text: `Many more stars are around it. Shown are the ${CLOSE_STARS.length} whose orbits two studies agree on, to within a quarter of half their length at any time from 1950 to 2100.`, source: ['centerOrbits', 'centerOrbits2022', 'youngOrbits', 'olderOrbits'] },
   { text: EARTH_DATES, source: ['centerOrbits', 'light'] },
 ]
 const closeNotes = ({ from }: CloseStar): Note[] => [
-  { text: 'Nobody has measured how large it is. For a few of these stars, their light gives an estimate. So only its position is shown.', source: ['centerLight'] },
+  { text: 'Nobody has measured how large it is, so only its position is shown. For a few of these stars, their light gives an estimate.', source: ['centerLight'] },
   { text: 'The gravity of the black hole is so strong that the orbit itself slowly turns. That follows from the theory of relativity.', source: ['centerOrbits'] },
   { text: `Two studies of its orbit were compared, and the newer one is shown. ${EARTH_DATES}`, source: from },
 ]
@@ -498,7 +500,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   const b = physical(id)!
   const parent = info(id).parent
   const motion: Note[] = b.falls ? [{
-    text: `Between positions from JPL that lie years apart, its motion is calculated here, with the pull of ${info(parent!).name} and its large moons, the Sun and the other giant planets.`,
+    text: `Between positions from JPL that lie years apart, its motion is calculated here, with the pull of ${info(parent!).name} and its large moons, the Sun, and the other giant planets.`,
     source: ['horizons', 'laskar', SHAPES[parent!]!],
   }] : []
   if (!b.radii) return [
@@ -529,7 +531,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   if (b.lengths) notes.push({ text: 'Its real shape is not round. Which way it points at a given time is not known here, so it is shown as a ball of the same volume.', source: [b.from.size!] })
   // Only larger ones are made round by their own weight.
   else if (parent && !b.model && b.radii[0] === b.radii[2] && b.radii[0] < 200) notes.push({ text: 'Only its average size is known well, not its shape. It is shown as a ball.', source: [b.from.size!] })
-  else if (b.model && b.radii[1] < b.radii[0] * 0.95) notes.push({ text: 'Its real shape is irregular. It is shown as a smooth body with the same length, width and height.', source: [b.from.size!] })
+  else if (b.model && b.radii[1] < b.radii[0] * 0.95) notes.push({ text: 'Its real shape is irregular. It is shown as a smooth body with the same length, width, and height.', source: [b.from.size!] })
   notes.push(...motion)
   return notes
 }

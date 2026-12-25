@@ -1,4 +1,38 @@
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, runnerImport, type Plugin } from 'vite'
+
+/** Gives every object its page, see scripts/pages.ts. It needs the modules of the app, so Vite has to load it. */
+const load = () => runnerImport<typeof import('./scripts/pages.ts')>('./scripts/pages.ts', { logLevel: 'error' }).then(({ module }) => module)
+let loaded: ReturnType<typeof load> | undefined
+const pages: Plugin = {
+  name: 'pages',
+  enforce: 'post',
+  /** While developing, only the page somebody asks for. */
+  transformIndexHtml: {
+    order: 'pre',
+    async handler(html, { server, originalUrl }) {
+      if (!server) return
+      const { everything, fill, pageAt } = await (loaded ??= load())
+      return html.includes('<!-- article -->') ? fill(html, pageAt(originalUrl?.split(/[?#]/)[0] ?? '')) : html.replace('<!-- list -->', everything)
+    },
+  },
+  async generateBundle(_, bundle) {
+    const { everything, fill, pages, sitemap } = await load()
+    const html = (name: string) => {
+      const file = bundle[name]
+      if (file?.type !== 'asset') throw new Error(`${name} is missing.`)
+      return file
+    }
+    const list = html('objects/index.html')
+    list.source = String(list.source).replace('<!-- list -->', everything)
+    const index = String(html('index.html').source)
+    const all = pages()
+    for (const page of all) {
+      if (page.path) this.emitFile({ type: 'asset', fileName: `${page.path}index.html`, source: fill(index, page) })
+      else html('index.html').source = fill(index, page)
+    }
+    this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap([...all.map((p) => p.path), 'objects/']) })
+  },
+}
 
 /** Tells the service worker which files there are. */
 const offline: Plugin = {
@@ -6,8 +40,8 @@ const offline: Plugin = {
   enforce: 'post',
   generateBundle(_, bundle) {
     const files = Object.keys(bundle).filter((name) => name.startsWith('assets/'))
-    const smallest = new Map<string, number>()
     const mapOf = (name: string) => /^assets\/(.+)-(\d+)-[^/]+\.webp$/.exec(name)
+    const smallest = new Map<string, number>()
     for (const map of files.map(mapOf)) if (map) smallest.set(map[1], Math.min(smallest.get(map[1]) ?? Infinity, Number(map[2])))
     const isLarge = (name: string) => {
       const map = mapOf(name)
@@ -24,12 +58,12 @@ const offline: Plugin = {
 export default defineConfig({
   // Works at any address, also in a folder.
   base: './',
-  plugins: [offline],
+  plugins: [pages, offline],
   build: {
     // The licenses of three.js and others ask that their text comes along with every copy.
     license: { fileName: 'licenses.txt' },
     rolldownOptions: {
-      input: { index: 'index.html', sw: 'src/service-worker.ts' },
+      input: { index: 'index.html', objects: 'objects/index.html', imprint: 'imprint/index.html', privacy: 'privacy/index.html', missing: '404.html', sw: 'src/service-worker.ts' },
       // A service worker needs an address that never changes, above everything it looks after.
       output: { entryFileNames: ({ name }) => (name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js') },
     },
