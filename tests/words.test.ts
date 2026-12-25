@@ -1,0 +1,84 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { parseAst } from 'vite'
+import { describe, expect, test, vi } from 'vitest'
+import type { BodyId } from '../src/bodies.ts'
+import words from '../src/vi.ts'
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
+
+/** Every text that the code asks for as it is written there, as tr('text') or tr`text with ${values}`. */
+function written() {
+  const keys = new Set<string>()
+  type Node = { type?: string; [key: string]: unknown }
+  const visit = (n: unknown): void => {
+    if (!n || typeof n !== 'object') return
+    if (Array.isArray(n)) return n.forEach(visit)
+    const { type, tag, quasi, callee, arguments: given } = n as Node & { tag: Node; quasi: { quasis: { value: { cooked: string } }[] }; callee: Node; arguments: Node[] }
+    if (type === 'TaggedTemplateExpression' && tag.name === 'tr') keys.add(quasi.quasis.map((q) => q.value.cooked).reduce((all, part, i) => `${all}{${i - 1}}${part}`).trim())
+    if (type === 'CallExpression' && callee.name === 'tr' && given[0].type === 'Literal') keys.add((given[0].value as string).trim())
+    Object.values(n).forEach(visit)
+  }
+  for (const file of readdirSync(new URL('../src', import.meta.url))) {
+    if (file.endsWith('.ts') && !['words.ts', 'vi.ts'].includes(file)) visit(parseAst(read(`../src/${file}`), { lang: 'ts' }))
+  }
+  return keys
+}
+
+describe('Vietnamese', () => {
+  test('nothing that the code or the page says is missing', () => {
+    const page = read('../index.html')
+    const labels = [...page.matchAll(/<(?:canvas|div|button)[^>]*aria-label="([^"]+)"/g)].map(([, label]) => label)
+    expect(labels.length).toBeGreaterThan(15)
+    const keys = written()
+    expect(keys.size).toBeGreaterThan(700)
+    expect([...keys, ...labels].filter((key) => !words[key])).toEqual([])
+  })
+
+  test('values and numbers are the same in both languages', () => {
+    const values = (text: string) => (text.match(/\{\d\}/g) ?? []).sort().join()
+    const months = 'January|February|March|April|May|June|July|August|September|October|November|December'.split('|')
+    /** As numbers, because 1,234.5 is 1.234,5 in Vietnamese. */
+    const numbers = (text: string, thousands: string, decimal: string) => (text.replace(/\{\d\}/g, '').match(/\d+(?:[.,]\d+)*/g) ?? []).map((n) => {
+      expect(n, text).toMatch(new RegExp(`^(\\d+|\\d{1,3}(\\${thousands}\\d{3})+)(\\${decimal}\\d+)?$`))
+      return Number(n.replaceAll(thousands, '').replace(decimal, '.'))
+    })
+    const inOrder = (list: number[]) => list.sort((x, y) => x - y)
+    for (const [english, vietnamese] of Object.entries(words)) {
+      // Only English has a plural.
+      if (!/^\{0\} (star|light-year)\{1\}$/.test(english)) expect(values(vietnamese), english).toBe(values(english))
+      // Months have names in English, and numbers in Vietnamese.
+      const dates = english.split(/\W+/).filter((word) => months.includes(word)).map((month) => months.indexOf(month) + 1)
+      expect(inOrder(numbers(vietnamese, '.', ',')), english).toEqual(inOrder([...numbers(english, ',', '.'), ...dates]))
+    }
+  })
+
+  test('no English is left on the cards, in the tours, and in the search', async () => {
+    // As in a browser that is set to Vietnamese.
+    vi.resetModules()
+    vi.stubGlobal('document', { documentElement: { lang: 'vi' } })
+    const [{ language }, { THINGS, addressOf }, { GUIDES }, { aboutOf }, { find }, { momentsOf }, { BODIES }, { system, stars }] = await Promise.all([
+      import('../src/words.ts'), import('../src/addresses.ts'), import('../src/guides.ts'), import('../src/about.ts'), import('../src/search.ts'), import('../src/moments.ts'), import('../src/bodies.ts'), import('./data.ts'),
+    ])
+    vi.unstubAllGlobals()
+    expect(language).toBe('vi')
+    const t = Date.UTC(2026, 11, 25) / 864e5 - 10957.5
+    const said = new Map<string, string>()
+    const say = (where: string, ...texts: (string | undefined)[]) => texts.forEach((text, i) => text && said.set(`${where} ${i}`, text))
+    for (const { id } of THINGS) {
+      if (BODIES.some((b) => b.id === id) && !system.exists(id as BodyId, t)) continue
+      const { name, kind, facts, more, notes } = aboutOf(id, t, system, stars)
+      say(id, name, kind, more?.title, ...[...facts, ...(more?.facts ?? [])].flatMap((f) => [f.label, f.value]), ...notes.flat().map((n) => n.text))
+    }
+    for (const { id, name, about, stops } of GUIDES) say(id, name, about, ...stops.flatMap((s) => [s.title, s.text(system, t)]))
+    for (const { id } of BODIES) say(`${id} passes`, ...momentsOf(id, system).map((m) => m.text))
+    // Words that no name has.
+    const english = /(?<!\p{L})(the|of|and|from|to|is|are|its|in|at|by|with|years?|days?|moon|sun|earth|light|about|around|million|not|mercury|jupiter|saturn|neptune|uranus|pluto)(?!\p{L})/iu
+    expect([...said].filter(([, text]) => english.test(text))).toEqual([])
+
+    expect(addressOf('earth')).toBe('earth')
+    expect(find('trai dat', BODIES)[0].id).toBe('earth')
+    expect(find('Đại Giác', BODIES)[0].id).toBe('star-arcturus')
+    expect(find('earth', BODIES)[0].id).toBe('earth')
+    // It loads all of the app once more, beside the other test files.
+  }, 30_000)
+})

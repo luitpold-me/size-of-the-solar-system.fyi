@@ -5,6 +5,7 @@ import type { SourceId } from './facts.ts'
 import { bodyAxes } from './rotation.ts'
 import { dot, length, physical, scale, sub, type SolarSystem } from './system.ts'
 import { fromUnix } from './time.ts'
+import { tr } from './words.ts'
 
 interface Entry {
   /** What it comes close to. The Sun also stands for places in the solar system where nothing else is shown. */
@@ -45,7 +46,7 @@ const TABLE: Partial<Record<BodyId, Entry[]>> = {
     pass('io', '1979-03-05T15:13'),
     pass('titan', '1980-11-12T05:40'),
     pass('saturn', '1980-11-12T23:45'),
-    event('heliosphere', '2012-08-25', 'Leaves the heliosphere'),
+    event('heliosphere', '2012-08-25', tr('Leaves the heliosphere')),
   ],
   voyager2: [
     pass('jupiter', '1979-07-09T22:29'),
@@ -54,7 +55,7 @@ const TABLE: Partial<Record<BodyId, Entry[]>> = {
     pass('uranus', '1986-01-24T17:58'),
     pass('neptune', '1989-08-25T03:55'),
     pass('triton', '1989-08-25T09:10'),
-    event('heliosphere', '2018-11-05', 'Leaves the heliosphere'),
+    event('heliosphere', '2018-11-05', tr('Leaves the heliosphere')),
   ],
   pioneer10: [pass('jupiter', '1973-12-04T02:25')],
   pioneer11: [
@@ -65,9 +66,9 @@ const TABLE: Partial<Record<BodyId, Entry[]>> = {
     pass('jupiter', '2007-02-28T05:43'),
     pass('pluto', '2015-07-14T11:48'),
     pass('charon', '2015-07-14T12:02'),
-    event('sun', '2019-01-01T05:33', 'Passes the icy body Arrokoth'),
+    event('sun', '2019-01-01T05:33', tr('Passes the icy body Arrokoth')),
   ],
-  webb: [event('earth', '2022-01-24T19:00', 'Arrives in its orbit')],
+  webb: [event('earth', '2022-01-24T19:00', tr('Arrives in its orbit'))],
   parker: [
     pass('venus', '2018-10-03T08:44'),
     pass('venus', '2019-12-26T18:14'),
@@ -76,7 +77,7 @@ const TABLE: Partial<Record<BodyId, Entry[]>> = {
     pass('venus', '2021-10-16T09:30'),
     pass('venus', '2023-08-21T12:02'),
     pass('venus', '2024-11-06T18:43'),
-    pass('sun', '2024-12-24T11:40', 'Closest to the Sun'),
+    pass('sun', '2024-12-24T11:40', tr('Closest to the Sun')),
   ],
   solarorbiter: [
     pass('venus', '2020-12-27T12:39'),
@@ -99,7 +100,7 @@ const TABLE: Partial<Record<BodyId, Entry[]>> = {
     pass('mercury', '2024-09-04T21:48'),
     pass('mercury', '2024-12-01T14:23'),
     pass('mercury', '2025-01-08T05:58'),
-    event('mercury', '2026-11-21T18:24', 'Arrives at Mercury'),
+    event('mercury', '2026-11-21T18:24', tr('Arrives at Mercury')),
   ],
   messenger: [
     pass('earth', '2005-08-02T19:13'),
@@ -108,44 +109,44 @@ const TABLE: Partial<Record<BodyId, Entry[]>> = {
     pass('mercury', '2008-01-14T19:04'),
     pass('mercury', '2008-10-06T08:40'),
     pass('mercury', '2009-09-29T21:54'),
-    event('mercury', '2011-03-17T19:55', 'Five hours before its orbit around Mercury'),
+    event('mercury', '2011-03-17T19:55', tr('Five hours before its orbit around Mercury')),
   ],
   mariner2: [pass('venus', '1962-12-14T19:54')],
   roadster: [pass('mars', '2020-10-07T06:25')],
   hera: [
     pass('mars', '2025-03-12T12:50'),
     // The article only says November. This is when JPL's path first comes within 50 km.
-    event('didymos', '2026-11-01T12:54', 'Arrives at Didymos'),
+    event('didymos', '2026-11-01T12:54', tr('Arrives at Didymos')),
   ],
-  dart: [event('didymos', '2022-09-26T23:12', 'Two minutes before it hits Dimorphos')],
+  dart: [event('didymos', '2022-09-26T23:12', tr('Two minutes before it hits Dimorphos'))],
   psychecraft: [pass('mars', '2026-05-15T19:28')],
   lucy: [
     pass('earth', '2022-10-16T11:04'),
-    event('sun', '2023-11-01T16:54', 'Passes the asteroid Dinkinesh'),
+    event('sun', '2023-11-01T16:54', tr('Passes the asteroid Dinkinesh')),
     pass('earth', '2024-12-13T04:15'),
-    event('sun', '2025-04-20T17:51', 'Passes the asteroid Donaldjohanson'),
-    event('sun', '2027-08-12', 'Passes the trojan Eurybates'),
-    event('sun', '2027-09-15', 'Passes the trojan Polymele'),
-    event('sun', '2028-04-18', 'Passes the trojan Leucus'),
-    event('sun', '2028-11-11', 'Passes the trojan Orus'),
+    event('sun', '2025-04-20T17:51', tr('Passes the asteroid Donaldjohanson')),
+    event('sun', '2027-08-12', tr('Passes the trojan Eurybates')),
+    event('sun', '2027-09-15', tr('Passes the trojan Polymele')),
+    event('sun', '2028-04-18', tr('Passes the trojan Leucus')),
+    event('sun', '2028-11-11', tr('Passes the trojan Orus')),
     pass('earth', '2030-12-26T07:43'),
-    event('sun', '2033-03-02', 'Passes the trojan Patroclus'),
+    event('sun', '2033-03-02', tr('Passes the trojan Patroclus')),
   ],
   galileo: [
     pass('venus', '1990-02-10T05:58'),
     pass('earth', '1990-12-08T20:34'),
     pass('earth', '1992-12-08T15:09'),
-    { near: 'ida', at: '1993-08-28T16:52', text: 'Passes the asteroid Ida' },
-    pass('jupiter', '1995-12-07T21:53', 'Arrives at Jupiter'),
-    pass('ganymede', '1996-09-06T18:59', 'Closest to Ganymede'),
-    pass('europa', '1997-12-16T12:03', 'Closest to Europa'),
-    pass('callisto', '2001-05-25T11:23', 'Closest to Callisto'),
-    pass('io', '2002-01-17T14:08', 'Closest to Io'),
-    event('jupiter', '2003-09-21T17:55', 'An hour before it falls into Jupiter'),
+    { near: 'ida', at: '1993-08-28T16:52', text: tr('Passes the asteroid Ida') },
+    pass('jupiter', '1995-12-07T21:53', tr('Arrives at Jupiter')),
+    pass('ganymede', '1996-09-06T18:59', tr('Closest to Ganymede')),
+    pass('europa', '1997-12-16T12:03', tr('Closest to Europa')),
+    pass('callisto', '2001-05-25T11:23', tr('Closest to Callisto')),
+    pass('io', '2002-01-17T14:08', tr('Closest to Io')),
+    event('jupiter', '2003-09-21T17:55', tr('An hour before it falls into Jupiter')),
   ],
   junocraft: [
     pass('earth', '2013-10-09T19:21'),
-    pass('jupiter', '2016-07-05T02:47', 'Arrives at Jupiter'),
+    pass('jupiter', '2016-07-05T02:47', tr('Arrives at Jupiter')),
     pass('ganymede', '2021-06-07T16:56'),
     pass('europa', '2022-09-29T09:36'),
     pass('io', '2023-12-30T08:36'),
@@ -155,8 +156,8 @@ const TABLE: Partial<Record<BodyId, Entry[]>> = {
     pass('mars', '2025-03-01T17:56'),
     pass('earth', '2026-12-03T20:14'),
     pass('ganymede', '2030-04-10T17:11'),
-    pass('jupiter', '2030-04-11T08:23', 'Arrives at Jupiter'),
-    pass('europa', '2031-03-07T02:39', 'First close pass of Europa'),
+    pass('jupiter', '2030-04-11T08:23', tr('Arrives at Jupiter')),
+    pass('europa', '2031-03-07T02:39', tr('First close pass of Europa')),
   ],
   juice: [
     pass('moon', '2024-08-19T21:14'),
@@ -167,25 +168,25 @@ const TABLE: Partial<Record<BodyId, Entry[]>> = {
   ],
   ulysses: [
     pass('jupiter', '1992-02-08T12:01'),
-    event('sun', '1994-09-13T02:23', 'Reaches 80° south over the Sun'),
-    event('sun', '1995-07-31T07:11', 'Reaches 80° north over the Sun'),
+    event('sun', '1994-09-13T02:23', tr('Reaches 80° south over the Sun')),
+    event('sun', '1995-07-31T07:11', tr('Reaches 80° north over the Sun')),
   ],
   cassini: [
     pass('venus', '1998-04-26T13:44'),
     pass('venus', '1999-06-24T20:29'),
     pass('earth', '1999-08-18T03:28'),
     pass('jupiter', '2000-12-30T10:04'),
-    pass('saturn', '2004-07-01T02:38', 'Arrives at Saturn'),
-    event('titan', '2005-01-14T11:30', 'Huygens lands on Titan', 'huygens'),
-    pass('titan', '2010-06-21T01:27', 'Closest to Titan'),
-    pass('rhea', '2011-01-11T04:53', 'Closest to Rhea'),
-    pass('dione', '2015-08-17T18:33', 'Last pass of Dione'),
-    pass('enceladus', '2015-10-28T15:22', 'Through the plume of Enceladus'),
-    event('saturn', '2017-09-15T10:28', 'Falls into Saturn'),
+    pass('saturn', '2004-07-01T02:38', tr('Arrives at Saturn')),
+    event('titan', '2005-01-14T11:30', tr('Huygens lands on Titan'), 'huygens'),
+    pass('titan', '2010-06-21T01:27', tr('Closest to Titan')),
+    pass('rhea', '2011-01-11T04:53', tr('Closest to Rhea')),
+    pass('dione', '2015-08-17T18:33', tr('Last pass of Dione')),
+    pass('enceladus', '2015-10-28T15:22', tr('Through the plume of Enceladus')),
+    event('saturn', '2017-09-15T10:28', tr('Falls into Saturn')),
   ],
 }
 
-const AGAIN = ['', ' again', ' a third time', ' a fourth time', ' a fifth time', ' a sixth time', ' a seventh time', ' an eighth time']
+const AGAIN = ['', tr(' again'), tr(' a third time'), tr(' a fourth time'), tr(' a fifth time'), tr(' a sixth time'), tr(' a seventh time'), tr(' an eighth time')]
 const HOUR = 1 / 24
 /** At launch, Earth and the first hour or two of the way fit into this. */
 const LAUNCH_KM = 1e5
@@ -234,9 +235,9 @@ export function momentsOf(id: BodyId, system: SolarSystem): Moment[] {
     const way = sub(system.position(id, best), system.position(body, best))
     const surface = surfaceKm(body, way, best)
     const times = (seen[near] = (seen[near] ?? 0) + 1)
-    return { text: text ?? `Passes ${called(body)}${AGAIN[times - 1]}`, near, t: best, within: roundUp(length(way) - surface, surface) }
+    return { text: text ?? tr`Passes ${called(body)}${AGAIN[times - 1]}`, near, t: best, within: roundUp(length(way) - surface, surface) }
   })
-  return [{ text: 'Leaves Earth', near: 'earth', t: system.span(id).start }, ...list]
+  return [{ text: tr('Leaves Earth'), near: 'earth', t: system.span(id).start }, ...list]
 }
 
 /** How to watch a moment: around what, how many km the view shows, and how many seconds should pass in one. */

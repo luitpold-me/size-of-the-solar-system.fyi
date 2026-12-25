@@ -2,6 +2,7 @@
 
 import manifest from './data/swarm.json'
 import type { SourceId } from './facts.ts'
+import { tr } from './words.ts'
 
 const TABLE = {
   belt: { name: 'Asteroid belt', called: 'the asteroid belt', kind: 'Asteroids', where: 'Between Mars and Jupiter', rank: 2.4, viewKm: 1.15e9, article: 'Asteroid_belt',
@@ -18,6 +19,8 @@ export type GroupId = keyof typeof TABLE
 export interface Group {
   id: GroupId
   name: string
+  /** The name in English. */
+  key: string
   /** The name inside a sentence. */
   called: string
   kind: string
@@ -48,12 +51,7 @@ export interface Group {
 /** In the order of the data. */
 export const GROUPS: Group[] = manifest.groups.map((g) => {
   const { article, ...more } = TABLE[g.id as GroupId]
-  return { ...g, ...more, id: g.id as GroupId, wikipedia: `https://en.wikipedia.org/wiki/${article}` }
+  return { ...g, ...more, key: more.name, name: tr(more.name), called: tr(more.called), where: tr(more.where), choice: tr(more.choice), id: g.id as GroupId, wikipedia: `https://en.wikipedia.org/wiki/${article}` }
 })
 const BY_ID = new Map(GROUPS.map((g) => [g.id as string, g]))
 export const groupOf = (id: string) => BY_ID.get(id)
-
-/** Bodies are calculated and drawn in parts, so that some are there early and none has to wait for all. */
-const PART = 2048
-export const PARTS = GROUPS.flatMap(({ id, shown, flatGapKm }) =>
-  Array.from({ length: Math.ceil(shown / PART) }, (_, i) => ({ group: id, flatGapKm, count: Math.min(PART, shown - i * PART) })))

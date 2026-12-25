@@ -205,3 +205,4 @@ Software and typeface
 
   three.js, MIT license: see licenses.txt
   Oxanium by Severin Meyer, SIL Open Font License: see oxanium-license.txt
+  Saira by the Saira Project Authors, for Vietnamese, SIL Open Font License: see saira-license.txt

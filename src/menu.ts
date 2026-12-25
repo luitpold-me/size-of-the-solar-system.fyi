@@ -5,11 +5,12 @@ import { GUIDES, type Guide } from './guides.ts'
 import { version } from '../package.json'
 import { REPOSITORY } from './feedback.ts'
 import { button, feedbackLink, icon, iconButton, link, node, type IconName } from './ui.ts'
+import { language, locale, tr } from './words.ts'
 
 const touch = () => matchMedia('(pointer: coarse)').matches
 
-/** What people can switch, how loud the music is, and whether the first flight is still to come. Kept in this browser only. */
-const DEFAULTS = { volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, figures: false, details: false }
+/** What people can switch, the language if they picked one, how loud the music is, and whether the first flight is still to come. Kept in this browser only. */
+const DEFAULTS = { language: '' as '' | 'en' | 'vi', volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, figures: false, details: false }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 const BASE = import.meta.env.BASE_URL
@@ -25,36 +26,36 @@ function load(): Settings {
   return settings
 }
 
-interface Switch { key: Exclude<keyof Settings, 'volume'>; name: string; text: string }
+interface Switch { key: Exclude<keyof Settings, 'volume' | 'language'>; name: string; text: string }
 const VIEW: Switch[] = [
-  { key: 'night', name: 'Brighten night sides', text: 'Off, they are black.' },
-  { key: 'orbits', name: 'Orbits and flight paths', text: 'Of planets, moons, stars, and probes.' },
-  { key: 'names', name: 'Names', text: 'Off, only what you point at has one.' },
-  { key: 'dots', name: 'Dots', text: 'Mark what is too small to see.' },
-  { key: 'belts', name: 'Small bodies', text: `${(GROUPS.reduce((sum, g) => sum + g.shown, 0) + BODIES.filter((b) => b.dot && b.parent).length).toLocaleString('en-US')} asteroids, icy bodies, and small moons. Hidden when you come close.` },
-  { key: 'borders', name: 'Invisible borders', text: 'Magnetic fields, the heliosphere, the Oort cloud, and the arms of the galaxy. Off, only the one you pick.' },
-  { key: 'band', name: 'Milky Way in the sky', text: 'The light of 1.7 billion faint stars, brighter than the eye sees it. In the free view, near the Sun.' },
-  { key: 'figures', name: 'Constellations', text: 'As star charts show them. They only look like this from near the Sun.' },
-  { key: 'details', name: 'Detailed cards', text: 'With mass, speed, and more.' },
+  { key: 'night', name: tr('Brighten night sides'), text: tr('Off, they are black.') },
+  { key: 'orbits', name: tr('Orbits and flight paths'), text: tr('Of planets, moons, stars, and probes.') },
+  { key: 'names', name: tr('Names'), text: tr('Off, only what you point at has one.') },
+  { key: 'dots', name: tr('Dots'), text: tr('Mark what is too small to see.') },
+  { key: 'belts', name: tr('Small bodies'), text: tr`${(GROUPS.reduce((sum, g) => sum + g.shown, 0) + BODIES.filter((b) => b.dot && b.parent).length).toLocaleString(locale)} asteroids, icy bodies, and small moons. Hidden when you come close.` },
+  { key: 'borders', name: tr('Invisible borders'), text: tr('Magnetic fields, the heliosphere, the Oort cloud, and the arms of the galaxy. Off, only the one you pick.') },
+  { key: 'band', name: tr('Milky Way in the sky'), text: tr('The light of 1.7 billion faint stars, brighter than the eye sees it. In the free view, near the Sun.') },
+  { key: 'figures', name: tr('Constellations'), text: tr('As star charts show them. They only look like this from near the Sun.') },
+  { key: 'details', name: tr('Detailed cards'), text: tr('With mass, speed, and more.') },
 ]
-const SOUND: Switch[] = [{ key: 'sound', name: 'Sounds', text: 'For controls, light that arrives, and the first flight. Space is silent.' }]
-const MUSIC: Switch = { key: 'music', name: 'Music', text: 'One album for the solar system, and another for everything beyond.' }
+const SOUND: Switch[] = [{ key: 'sound', name: tr('Sounds'), text: tr('For controls, light that arrives, and the first flight. Space is silent.') }]
+const MUSIC: Switch = { key: 'music', name: tr('Music'), text: tr('One album for the solar system, and another for everything beyond.') }
 const CONTROLS: Switch[] = [
-  { key: 'reverseX', name: 'Reverse left and right', text: 'When you drag in the free view or on a ride.' },
-  { key: 'reverseY', name: 'Reverse up and down', text: 'When you drag in the free view or on a ride.' },
+  { key: 'reverseX', name: tr('Reverse left and right'), text: tr('When you drag in the free view or on a ride.') },
+  { key: 'reverseY', name: tr('Reverse up and down'), text: tr('When you drag in the free view or on a ride.') },
 ]
 
 /** Only for a real keyboard. Those who control the computer by voice can switch the keys off. */
-const KEY_SWITCH: Switch = { key: 'keys', name: 'Keyboard shortcuts', text: 'Off, letters, digits, and signs do nothing.' }
+const KEY_SWITCH: Switch = { key: 'keys', name: tr('Keyboard shortcuts'), text: tr('Off, letters, digits, and signs do nothing.') }
 
 const KEYS: [string, string][] = [
-  ['1 2 3', 'Top, tilted, and free view'], ['4', 'Sizes side by side'], ['Drag', 'Move the map, or turn the free view around what you hold'], ['Scroll', 'Zoom toward the pointer'],
-  ['Right drag', 'Slide in the free view, also Shift and drag'], ['Ctrl drag', 'Look around in place in the free view'],
-  ['W A S D', 'Fly in the free view, with Shift for more speed'], ['Q E', 'Fly down and up, or turn the tilted view'], ['Arrows', 'Move or turn'], ['+ −', 'Zoom, like the ruler at the bottom'],
-  ['H', 'Whole system'], ['G', 'Whole galaxy'], ['/', 'Find an object'], ['L', 'Ride the light'], ['F', 'Flash of light from what is in focus'], ['M', 'Music on and off'], ['C', 'Share this view'], ['Space', 'Pause'], [', .', 'Slower, faster'], ['N', 'Back to now'], ['Esc', 'Close, or open this menu'],
+  ['1 2 3', tr('Top, tilted, and free view')], ['4', tr('Sizes side by side')], [tr('Drag'), tr('Move the map, or turn the free view around what you hold')], [tr('Scroll'), tr('Zoom toward the pointer')],
+  [tr('Right drag'), tr('Slide in the free view, also Shift and drag')], [tr('Ctrl drag'), tr('Look around in place in the free view')],
+  ['W A S D', tr('Fly in the free view, with Shift for more speed')], ['Q E', tr('Fly down and up, or turn the tilted view')], [tr('Arrows'), tr('Move or turn')], ['+ −', tr('Zoom, like the ruler at the bottom')],
+  ['H', tr('Whole system')], ['G', tr('Whole galaxy')], ['/', tr('Find an object')], ['L', tr('Ride the light')], ['F', tr('Flash of light from what is in focus')], ['M', tr('Music on and off')], ['C', tr('Share this view')], [tr('Space'), tr('Pause')], [', .', tr('Slower, faster')], ['N', tr('Back to now')], ['Esc', tr('Close, or open this menu')],
 ]
 const GESTURES: [string, string][] = [
-  ['One finger', 'Move the map, or turn the free view around what you hold'], ['Pinch', 'Zoom'], ['Two fingers', 'Slide or turn in the free view'], ['Tap a name', 'Go there'], ['Ruler', 'Drag it to zoom'],
+  [tr('One finger'), tr('Move the map, or turn the free view around what you hold')], [tr('Pinch'), tr('Zoom')], [tr('Two fingers'), tr('Slide or turn in the free view')], [tr('Tap a name'), tr('Go there')], [tr('Ruler'), tr('Drag it to zoom')],
 ]
 
 export interface MenuActions {
@@ -77,7 +78,7 @@ export class Menu {
   private readonly dialog = document.createElement('dialog')
   private readonly settings = load()
   private readonly body = node('div', 'body')
-  private readonly back = iconButton('back', 'Back to the menu', () => this.go(null))
+  private readonly back = iconButton('back', tr('Back to the menu'), () => this.go(null))
   private readonly on: MenuActions
   private readonly sections: Record<Section, { icon: IconName; content: () => Node[] }> = {
     Tours: { icon: 'tour', content: () => this.tours() },
@@ -93,8 +94,8 @@ export class Menu {
   constructor(on: MenuActions) {
     this.on = on
     this.dialog.id = 'menu'
-    this.dialog.ariaLabel = 'Menu'
-    const close = iconButton('close', 'Close', () => this.close())
+    this.dialog.ariaLabel = tr('Menu')
+    const close = iconButton('close', tr('Close'), () => this.close())
     close.autofocus = true
     this.dialog.append(node('div', 'sheet', node('header', '', close, this.back), this.body))
     document.body.append(this.dialog)
@@ -126,7 +127,7 @@ export class Menu {
     const from = this.body.querySelector('h1')?.textContent
     this.back.hidden = section === null
     if (section) {
-      const title = node('h1', '', section)
+      const title = node('h1', '', tr(section))
       title.tabIndex = -1
       this.body.replaceChildren(title, ...this.sections[section].content())
       if (focus) title.focus({ preventScroll: true })
@@ -134,7 +135,7 @@ export class Menu {
       const list = (Object.keys(this.sections) as Section[]).map((name) => {
         const el = button('', () => this.go(name))
         el.innerHTML = icon(this.sections[name].icon)
-        el.append(name)
+        el.append(tr(name))
         return el
       })
       this.body.replaceChildren(node('nav', '', ...list))
@@ -174,22 +175,34 @@ export class Menu {
     const album = ({ title, by, year, url, site, tracks }: Album, where: string) => [
       node('h2', '', where),
       node('p', 'maker', link(url, title)),
-      node('p', '', `From the album “${title}” by ${by}, ${year}`),
-      node('ol', 'tracks', ...tracks.map((t) => node('li', '', `“${t.title}” by ${by}`))),
-      node('p', 'made', 'Licensed under ', link(MUSIC_LICENSE.url, MUSIC_LICENSE.name), node('br'), link(site, new URL(site).hostname)),
+      node('p', '', tr`From the album “${title}” by ${by}, ${year}`),
+      node('ol', 'tracks', ...tracks.map((t) => node('li', '', tr`“${t.title}” by ${by}`))),
+      node('p', 'made', tr('Licensed under '), link(MUSIC_LICENSE.url, MUSIC_LICENSE.name), node('br'), link(site, new URL(site).hostname)),
     ]
     return [
       this.switch(MUSIC),
-      node('label', 'volume', 'Volume', slider),
-      ...album(ALBUMS.system, 'In the solar system'),
-      ...album(ALBUMS.beyond, 'Beyond it'),
-      node('p', 'made', 'Changed for this site: the file format, the volume, and one track fades into the next. The artists do not endorse this site.'),
+      node('label', 'volume', tr('Volume'), slider),
+      ...album(ALBUMS.system, tr('In the solar system')),
+      ...album(ALBUMS.beyond, tr('Beyond it')),
+      node('p', 'made', tr('Changed for this site: the file format, the volume, and one track fades into the next. The artists do not endorse this site.')),
     ]
   }
 
   private options() {
     const part = (title: string, list: Switch[]) => [node('h2', '', title), ...list.map((s) => this.switch(s))]
-    return [...part('View', VIEW), ...part('Sound', SOUND), ...part('Controls', [...CONTROLS, ...(touch() ? [] : [KEY_SWITCH])])]
+    const speak = (id: 'en' | 'vi', name: string) => {
+      const el = button(name, () => {
+        if (id === language) return
+        this.set('language', id)
+        location.reload()
+      }, 'text')
+      Object.assign(el, { lang: id, ariaPressed: String(id === language) })
+      return el
+    }
+    const languages = node('div', 'choice', speak('en', 'English'), speak('vi', 'Tiếng Việt'))
+    languages.role = 'group'
+    languages.ariaLabel = tr('Language')
+    return [node('h2', '', tr('Language')), languages, ...part(tr('View'), VIEW), ...part(tr('Sound'), SOUND), ...part(tr('Controls'), [...CONTROLS, ...(touch() ? [] : [KEY_SWITCH])])]
   }
 
   private controls() {
@@ -211,32 +224,32 @@ export class Menu {
       return el
     }
     return [
-      row('From the Sun to Pluto', 'The first flight again, in half a minute', () => this.on.flight()),
-      ...GUIDES.map((g) => row(g.name, `${g.about}. ${g.stops.length} stops`, () => this.on.guide(g))),
+      row(tr('From the Sun to Pluto'), tr('The first flight again, in half a minute'), () => this.on.flight()),
+      ...GUIDES.map((g) => row(g.name, tr`${g.about}. ${g.stops.length} stops`, () => this.on.guide(g))),
     ]
   }
 
   private about() {
-    const sources = button('All sources', () => this.close(() => this.on.sources()), 'plain')
+    const sources = button(tr('All sources'), () => this.close(() => this.on.sources()), 'plain')
     sources.insertAdjacentHTML('afterbegin', icon('sources'))
     return [
       // In Luit's own voice.
-      node('p', '', 'It started with The Expanse. I’d seen the series before and read all of the books, and watching it again, I noticed how hard it is to get a sense of how vast and empty our solar system is. So I wanted something that lets you feel it. Nothing special - just our entire solar system, its neighborhood, and our galaxy, at true scale.'),
-      node('p', '', 'There are two rules: true scale, always, and we don’t make anything up; every value, image, and motion has a source you can open. That’s also why you see next to nothing when you zoom out. The planets are all there, they’re just tiny, and space is mostly, well, space.'),
-      node('p', '', 'Have fun getting lost out there! Luit'),
-      node('h2', '', 'What you see'),
-      node('p', '', 'The years from 1950 to 2100. Only “Sizes” leaves out the distances.'),
-      node('p', '', 'Dots, names, and lines are only guides. A line shows where an object has just been, and its whole path once you point at it or pick it. They are white, and yellow for what people built. The objects themselves have their true colors. If a moon circles too fast to follow, an even ring stays.'),
-      node('p', '', 'Some things cannot be shown as they are, like the glow around the Sun or a night side. Pick an object to read what was changed.'),
-      node('h2', '', 'Take it along'),
-      node('p', '', 'After the first visit, this also works without a connection, with less detailed maps of places you have not been to. The menu of most browsers can put it on your home screen or among your apps.'),
+      node('p', '', tr('It started with The Expanse. I’d seen the series before and read all of the books, and watching it again, I noticed how hard it is to get a sense of how vast and empty our solar system is. So I wanted something that lets you feel it. Nothing special - just our entire solar system, its neighborhood, and our galaxy, at true scale.')),
+      node('p', '', tr('There are two rules: true scale, always, and we don’t make anything up; every value, image, and motion has a source you can open. That’s also why you see next to nothing when you zoom out. The planets are all there, they’re just tiny, and space is mostly, well, space.')),
+      node('p', '', tr('Have fun getting lost out there! Luit')),
+      node('h2', '', tr('What you see')),
+      node('p', '', tr('The years from 1950 to 2100. Only “Sizes” leaves out the distances.')),
+      node('p', '', tr('Dots, names, and lines are only guides. A line shows where an object has just been, and its whole path once you point at it or pick it. They are white, and yellow for what people built. The objects themselves have their true colors. If a moon circles too fast to follow, an even ring stays.')),
+      node('p', '', tr('Some things cannot be shown as they are, like the glow around the Sun or a night side. Pick an object to read what was changed.')),
+      node('h2', '', tr('Take it along')),
+      node('p', '', tr('After the first visit, this also works without a connection, with less detailed maps of places you have not been to. The menu of most browsers can put it on your home screen or among your apps.')),
       sources,
       node('p', 'maker', link('https://claude.com', 'Claude Opus 5.6')),
-      node('p', '', 'An AI model by Anthropic. It wrote all of the code, designed what you see, searched the papers for the values, and tested the result against NASA’s data.'),
+      node('p', '', tr('An AI model by Anthropic. It wrote all of the code, designed what you see, searched the papers for the values, and tested the result against NASA’s data.')),
       node('p', 'maker', link('https://luitpold.me', 'Luit')),
-      node('p', '', 'The idea, the rules, and the decisions.'),
-      node('p', 'made', 'A personal, non-commercial project.'),
-      node('p', 'made links', link(`${REPOSITORY}/releases`, `Version ${version}`), link(REPOSITORY, 'Code'), link(`${BASE}objects/`, 'All objects'), link(`${BASE}credits.txt`, 'Credits'), link(`${BASE}imprint/`, 'Imprint'), link(`${BASE}privacy/`, 'Privacy')),
+      node('p', '', tr('The idea, the rules, and the decisions.')),
+      node('p', 'made', tr('A personal, non-commercial project.')),
+      node('p', 'made links', link(`${REPOSITORY}/releases`, tr`Version ${version}`), link(REPOSITORY, tr('Code')), link(`${BASE}objects/`, tr('All objects')), link(`${BASE}credits.txt`, tr('Credits')), link(`${BASE}imprint/`, tr('Imprint')), link(`${BASE}privacy/`, tr('Privacy'))),
     ]
   }
 
@@ -250,11 +263,11 @@ export class Menu {
     const mail = link('mailto:hi@lui.vn', 'hi@lui.vn')
     mail.target = ''
     return [
-      node('p', '', 'The forms are on GitHub and need an account there. Your view and the version of the site are filled in.'),
-      row('Something is wrong', 'A value, a name, a picture, or a motion', 'wrong-data'),
-      row('Something does not work', 'It stutters, looks broken, or does not react', 'problem'),
-      row('Idea', 'Something you would like to see', 'idea'),
-      node('p', 'made', 'Or write to ', mail, '.'),
+      node('p', '', tr('The forms are on GitHub and need an account there. Your view and the version of the site are filled in.')),
+      row(tr('Something is wrong'), tr('A value, a name, a picture, or a motion'), 'wrong-data'),
+      row(tr('Something does not work'), tr('It stutters, looks broken, or does not react'), 'problem'),
+      row(tr('Idea'), tr('Something you would like to see'), 'idea'),
+      node('p', 'made', tr('Or write to '), mail, '.'),
     ]
   }
 }

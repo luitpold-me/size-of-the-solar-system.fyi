@@ -3,10 +3,13 @@ import { TRACES } from './arms.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { CENTER, GALACTIC } from './galactic.ts'
 import { LY_KM, add, scale } from './system.ts'
+import { tr } from './words.ts'
 
 export interface Vista {
   id: VistaId
   name: string
+  /** The name in English. */
+  key: string
   kind: string
   /** Other words for it, for the search. */
   also: string
@@ -21,9 +24,9 @@ export interface Vista {
 export type VistaId = 'stars' | 'galaxy'
 
 export const VISTAS: Vista[] = [
-  { id: 'stars', name: 'Stars we can see', kind: 'With the naked eye, from Earth', also: 'Stars', rank: 2.35, viewKm: 2500 * LY_KM, middle: [0, 0, 0] },
+  { id: 'stars', name: tr('Stars we can see'), key: 'Stars we can see', kind: 'With the naked eye, from Earth', also: 'Stars', rank: 2.35, viewKm: 2500 * LY_KM, middle: [0, 0, 0] },
   {
-    id: 'galaxy', name: 'Milky Way', kind: 'Our galaxy', rank: 2.36,
+    id: 'galaxy', name: tr('Milky Way'), key: 'Milky Way', kind: 'Our galaxy', rank: 2.36,
     also: ['Galaxy', 'Spiral arms', 'Cepheids', 'Open clusters', 'Globular clusters', ...TRACES.map(({ name }) => name)].join(' '),
     viewKm: 110_000 * LY_KM, middle: scale(CENTER, LY_KM),
     // From the north, so that the disc lies level on the screen. The Sun stands to the left of the center and moves away from us.

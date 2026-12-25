@@ -9,6 +9,11 @@
     <!-- These words, the data and the article below come from scripts/pages.ts, for each object its own. -->
     <meta name="description" content="" />
     <title>Size of the Solar System</title>
+    <script>
+      // The language picked in the options, or else the one of the browser, before anything is drawn. All words are in src/vi.ts.
+      try { var picked = JSON.parse(localStorage.getItem('settings') || '{}').language } catch (e) {}
+      if ((picked || navigator.language).slice(0, 2) === 'vi') document.documentElement.lang = 'vi'
+    </script>
     <link rel="canonical" href="" />
     <!-- data -->
     <!-- For previews of links. They need whole addresses. Both pictures come from scripts/build-preview.ts. -->
@@ -32,13 +37,16 @@
         var loading = document.getElementById('loading')
         if (!loading) return
         loading.querySelectorAll('svg, [aria-hidden]').forEach(function (el) { el.remove() })
-        loading.querySelector('[role=status]').textContent = 'The page could not start. Please reload it, or try a current browser.'
+        loading.querySelector('[role=status]').textContent = document.documentElement.lang === 'vi'
+          ? 'Trang này không khởi động được. Hãy tải lại, hoặc thử một trình duyệt mới hơn.'
+          : 'The page could not start. Please reload it, or try a current browser.'
       }, true)
     </script>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23000' d='M0 0h24v24H0z'/><g fill='%23fff' transform='translate(3.4 3.4) scale(.72)'><circle cx='12' cy='12' r='3.6'/><path d='M12 1.5v3A7.5 7.5 0 1 0 19.5 12h3A10.5 10.5 0 1 1 12 1.5z'/><circle cx='18.2' cy='5.8' r='3.2' fill='%23f2e205'/></g></svg>" />
     <style>
       /* Here and not in the stylesheet, because it has to work before anything else has arrived. */
       #loading { position: fixed; inset: 0; padding: 0 24px; z-index: 9; display: grid; place-content: center; justify-items: center; background: #000; color: rgb(255 255 255 / 0.68); font: 400 15px/1.4 Oxanium, system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: center; transition: opacity 0.6s; }
+      :lang(vi) #loading { font-family: Saira, system-ui, sans-serif; }
       #loading.done { opacity: 0; pointer-events: none; }
       /* On a fast connection it never shows. */
       #loading > * { animation: loading 0.4s 0.25s backwards; }
@@ -53,26 +61,27 @@
   </head>
   <body>
     <div id="loading">
-      <p role="status">Loading the solar system</p>
-      <p aria-hidden="true">Light has already traveled <b id="traveled"></b></p>
+      <p role="status" data-vi="Đang tải Hệ Mặt Trời">Loading the solar system</p>
+      <p aria-hidden="true"><span data-vi="Ánh sáng đã đi được">Light has already traveled</span> <b id="traveled"></b></p>
       <svg viewBox="0 0 320 24" aria-hidden="true">
         <circle cx="10" cy="12" r="4.98" />
         <circle cx="310" cy="12" r="1.36" />
         <rect x="8" y="10" width="4" height="4" />
       </svg>
-      <p aria-hidden="true">Earth, the Moon, and light on its way between them, at true scale</p>
+      <p aria-hidden="true" data-vi="Trái Đất, Mặt Trăng và ánh sáng đang đi giữa hai nơi, ở tỷ lệ thật">Earth, the Moon, and light on its way between them, at true scale</p>
     </div>
     <script>
+      if (document.documentElement.lang === 'vi') document.querySelectorAll('[data-vi]').forEach(function (el) { el.textContent = el.dataset.vi })
       // True to the kilometer as far as the browser's clock goes: it starts when the page is opened.
       ;(function count() {
         const el = document.getElementById('traveled')
         if (!el) return
-        el.textContent = Math.round(performance.now() * 299.792458).toLocaleString('en-US') + ' km'
+        el.textContent = Math.round(performance.now() * 299.792458).toLocaleString(document.documentElement.lang) + ' km'
         requestAnimationFrame(count)
       })()
     </script>
     <!-- Shown until the app has started, and wherever it cannot. -->
-    <article id="text" class="page">
+    <article id="text" class="page" lang="en-US">
       <!-- article -->
       <footer><a href="objects/">All objects</a> <a href="imprint/">Imprint</a> <a href="privacy/">Privacy</a></footer>
     </article>

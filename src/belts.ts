@@ -1,6 +1,7 @@
 import manifest from './data/swarm.json'
 import swarmFile from './data/swarm.bin?url'
-import { PARTS, type GroupId } from './groups.ts'
+import type { GroupId } from './groups.ts'
+import { PARTS } from './parts.ts'
 import { Cloud, DOT, type Frame, type SolarScene } from './scene.ts'
 import { EPOCH, stepAt } from './swarm.ts'
 import type { Answer, Order } from './swarm-worker.ts'

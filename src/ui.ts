@@ -1,6 +1,7 @@
 import type { BodyId } from './bodies.ts'
 import { SOURCES, sourceUrl, type SourceId } from './facts.ts'
 import { feedback } from './feedback.ts'
+import { tr } from './words.ts'
 
 /**
  * Icons on a 24 px grid: filled, with right angles and full circles. Top and tilted are the same square, seen from above
@@ -107,7 +108,7 @@ export class References {
     for (const id of new Set(ids)) {
       if (!this.used.includes(id)) this.used.push(id)
       const a = link(sourceUrl(id, this.about), String(this.used.indexOf(id) + 1))
-      a.title = `Source: ${SOURCES[id].label}`
+      a.title = tr`Source: ${SOURCES[id].label}`
       a.ariaLabel = a.title
       el.append(a)
     }
@@ -119,7 +120,7 @@ export class References {
     const list = node('ol', 'refs')
     for (const id of this.used) list.append(node('li', '', link(sourceUrl(id, this.about), SOURCES[id].label)))
     if (article) list.append(node('li', '', article))
-    const fold = node('details', '', node('summary', '', 'Sources', node('span', '', String(list.children.length))), list)
+    const fold = node('details', '', node('summary', '', tr('Sources'), node('span', '', String(list.children.length))), list)
     // Opening happens at the lower edge of a card: keep the list in view while it unfolds.
     fold.addEventListener('toggle', () => {
       const end = performance.now() + 300

@@ -1,5 +1,6 @@
 import { formatKm } from './facts.ts'
 import { icon, node, type IconName } from './ui.ts'
+import { tr } from './words.ts'
 
 /** A size that many people know, or a place on the way of a light. */
 export interface Mark {
@@ -137,7 +138,7 @@ export class Scale {
   }
 
   /** Shows places on the way of a light, or sizes again. Its goal comes first, and then whatever gets room first. */
-  follow(way: Mark[] | null, name = 'Zoom') {
+  follow(way: Mark[] | null, name = tr('Zoom')) {
     this.way = way ? way[0].km : null
     this.held = this.wanted = null
     this.root.classList.toggle('way', way !== null)

@@ -6,6 +6,7 @@ import data from './data/orbits.json' with { type: 'json' } // also read by the 
 import type { Vec3 } from './ephemeris.ts'
 import { equatorOf } from './rotation.ts'
 import { add, physical, scale } from './system.ts'
+import { tr } from './words.ts'
 
 const TABLE = {
   iss: { name: 'ISS', label: 'ISS orbit', called: 'the ISS', kind: 'International Space Station', rank: 1.6, launched: 'November 20, 1998', article: 'International_Space_Station' },
@@ -16,6 +17,8 @@ export type OrbitId = keyof typeof TABLE
 export interface Orbit {
   id: OrbitId
   name: string
+  /** The name in English. */
+  key: string
   /** On the screen, where the name alone would claim to mark a place. */
   label: string
   /** The name inside a sentence. */
@@ -38,7 +41,7 @@ export interface Orbit {
 
 export const ORBITS: Orbit[] = data.map((d) => {
   const { article, ...more } = TABLE[d.id as OrbitId]
-  return { ...d, ...more, also: 'Spacecraft', id: d.id as OrbitId, wikipedia: `https://en.wikipedia.org/wiki/${article}` }
+  return { ...d, ...more, key: more.name, label: tr(more.label), called: tr(more.called), also: 'Spacecraft', id: d.id as OrbitId, wikipedia: `https://en.wikipedia.org/wiki/${article}` }
 })
 const BY_ID = new Map(ORBITS.map((o) => [o.id as string, o]))
 export const orbitOf = (id: string) => BY_ID.get(id)

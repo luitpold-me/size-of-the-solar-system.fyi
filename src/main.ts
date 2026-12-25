@@ -53,6 +53,7 @@ import { firstFlight } from './tour.ts'
 import { Voyage, isGoal, nextFlight, type Transfer } from './transfer.ts'
 import { References, button, feedbackLink, glyph, icon, iconButton, link, mainButton, node, type IconName } from './ui.ts'
 import { vistaOf, type Vista, type VistaId } from './vistas.ts'
+import { language, locale, tr } from './words.ts'
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 const canvas = $<HTMLCanvasElement>('#view')
@@ -75,7 +76,12 @@ const load = async (url: string, packed = false) => {
 }
 
 async function start() {
-  const scene = new SolarScene(canvas, (id) => say(`The picture of ${called(id)} could not be loaded.`))
+  // What index.html says itself.
+  for (const el of document.querySelectorAll<HTMLElement>('body > [aria-label], #bar [aria-label], #skip')) {
+    if (el.ariaLabel) el.ariaLabel = tr(el.ariaLabel)
+    else el.textContent = tr(el.textContent)
+  }
+  const scene = new SolarScene(canvas, (id) => say(tr`The picture of ${called(id)} could not be loaded.`))
   const [ephemeris, stars, away, rings] = await Promise.all([load(firstFile, true), load(starsFile), load(distancesFile), load(ringsFile)])
   const table = readStars(stars, away)
   const starsAway = distances(table)
@@ -85,7 +91,7 @@ async function start() {
   scene.addSky(sky)
   scene.globes.get('saturn')!.setRings(rings)
 
-  const belts = new Belts(scene, () => say('The asteroids and icy bodies could not be loaded.'))
+  const belts = new Belts(scene, () => say(tr('The asteroids and icy bodies could not be loaded.')))
   const outlines = new Outlines(scene, system)
   const camera = new Camera(calm)
   const sound = new Sound()
@@ -126,7 +132,7 @@ async function start() {
     smallMoons = new SmallMoons(scene, system)
   }).catch(() => {
     coming = null
-    say('The small moons, asteroids, and probes could not be loaded.')
+    say(tr('The small moons, asteroids, and probes could not be loaded.'))
   }))
   // The card of the Oort cloud says when Voyager 1 gets there.
   const LATE = new Set([...manifest.curves.rest.map(({ id }) => id.split('@')[0]), 'oort'])
@@ -134,7 +140,7 @@ async function start() {
   const needsRest = (v: View) => v.light !== null || LATE.has(v.at) || LATE.has(v.card ?? '')
   /** Tries again if they could not be loaded. */
   function later(go: () => void) {
-    say('Loading small moons, asteroids, and probes')
+    say(tr('Loading small moons, asteroids, and probes'))
     wish = go
     const how = quiet
     loadRest().then(() => {
@@ -148,8 +154,8 @@ async function start() {
   // ---- time -------------------------------------------------------------------------------
   const DAY = 86400
   const SPEEDS: [number, string][] = [
-    [1, 'Real time'], [60, '1 minute per second'], [600, '10 minutes per second'], [3600, '1 hour per second'], [DAY, '1 day per second'],
-    [10 * DAY, '10 days per second'], [30 * DAY, '30 days per second'], [365.25 * DAY, '1 year per second'],
+    [1, tr('Real time')], [60, tr('1 minute per second')], [600, tr('10 minutes per second')], [3600, tr('1 hour per second')], [DAY, tr('1 day per second')],
+    [10 * DAY, tr('10 days per second')], [30 * DAY, tr('30 days per second')], [365.25 * DAY, tr('1 year per second')],
   ]
   let t = now()
   /** Position in SPEEDS, starting at 1. Negative runs backward. */
@@ -421,7 +427,7 @@ async function start() {
     goNow()
     camera.setMode('top')
     overview()
-    hint('More tours are in the menu.')
+    hint(tr('More tours are in the menu.'))
   }
 
   /** The card of whatever has a name. */
@@ -550,7 +556,7 @@ async function start() {
     const height = row ? (fitted ?? camera.height) : 4e5
     const screen = (height * (row?.down ?? tall() ? innerHeight : innerWidth)) / innerHeight
     const screens = (id: BodyId) => sig(system.distance(id, 'sun', t) / screen, 2)
-    return `True sizes and tilts. Not true: distances and light. Earth belongs ${screens('earth')} screens from the Sun, Neptune ${screens('neptune')}.`
+    return tr`True sizes and tilts. Not true: distances and light. Earth belongs ${screens('earth')} screens from the Sun, Neptune ${screens('neptune')}.`
   }
 
   function lineUp() {
@@ -633,21 +639,21 @@ async function start() {
   const sunlightTo = (id: BodyId) => formatDuration(system.distance('sun', id, t) / C_KM_S)
   /** What it says from which second on. */
   const flightLines = ({ arrives, leaves, seconds }: ReturnType<typeof firstFlight>): [number, string][] => [
-    [0, 'The Sun. Its light starts here, and so do we.'],
-    [leaves.sun, 'Faster than light. Nothing real can do that.'],
-    [arrives.earth - 0.8, `Earth. Sunlight needs ${sunlightTo('earth')} to get here.`],
-    [leaves.earth, 'Names, lines, and dots are only markers.'],
-    [arrives.jupiter - 0.8, `Jupiter. Sunlight needs ${sunlightTo('jupiter')}.`],
-    [arrives.saturn - 0.8, `Saturn. Sunlight needs ${sunlightTo('saturn')}.`],
-    [leaves.saturn, 'And then almost nothing, for billions of kilometers.'],
-    [arrives.pluto - 0.8, `Pluto. Sunlight needs ${sunlightTo('pluto')} to get here.`],
+    [0, tr('The Sun. Its light starts here, and so do we.')],
+    [leaves.sun, tr('Faster than light. Nothing real can do that.')],
+    [arrives.earth - 0.8, tr`Earth. Sunlight needs ${sunlightTo('earth')} to get here.`],
+    [leaves.earth, tr('Names, lines, and dots are only markers.')],
+    [arrives.jupiter - 0.8, tr`Jupiter. Sunlight needs ${sunlightTo('jupiter')}.`],
+    [arrives.saturn - 0.8, tr`Saturn. Sunlight needs ${sunlightTo('saturn')}.`],
+    [leaves.saturn, tr('And then almost nothing, for billions of kilometers.')],
+    [arrives.pluto - 0.8, tr`Pluto. Sunlight needs ${sunlightTo('pluto')} to get here.`],
     [seconds, ''],
   ]
   /** The same without any motion, over the view of the whole system. */
   const stillLines = (): [number, string][] => [
-    [0, 'The solar system, at its true size.'],
-    [5, 'The Sun, the planets, and hundreds of moons are here. They are only too small to see.'],
-    [11, `Sunlight reaches Earth in ${formatDuration(system.distance('sun', 'earth', t) / C_KM_S)}, and Pluto in ${formatDuration(system.distance('sun', 'pluto', t) / C_KM_S)}.`],
+    [0, tr('The solar system, at its true size.')],
+    [5, tr('The Sun, the planets, and hundreds of moons are here. They are only too small to see.')],
+    [11, tr`Sunlight reaches Earth in ${formatDuration(system.distance('sun', 'earth', t) / C_KM_S)}, and Pluto in ${formatDuration(system.distance('sun', 'pluto', t) / C_KM_S)}.`],
     [17, ''],
   ]
 
@@ -698,8 +704,8 @@ async function start() {
   }, { capture: true, passive: false })
 
   function speedLine(speed: number, km: number) {
-    const gone = `${formatKm(Number(km.toPrecision(3)))} from Earth`
-    return `${speed < C_KM_S ? `${sig(speed, 2)} km/s` : `${sig(speed / C_KM_S, 2)} times the speed of light`}, ${gone}`
+    const gone = tr`${formatKm(Number(km.toPrecision(3)))} from Earth`
+    return `${speed < C_KM_S ? `${sig(speed, 2)} km/s` : tr`${sig(speed / C_KM_S, 2)} times the speed of light`}, ${gone}`
   }
 
   function fly(dt: number) {
@@ -912,7 +918,7 @@ async function start() {
     if (!system.has(to)) return later(() => startRide(to))
     if (!system.exists(to, t0)) return refuse(absence(to, t0, system).text)
     const aim = system.aimLight(to, t0, radiusOf(to))
-    if (!aim) return refuse(`The data for ${called(to)} ends before this light would arrive.`)
+    if (!aim) return refuse(tr`The data for ${called(to)} ends before this light would arrive.`)
     leave()
     sound.play('ride')
     flash = null
@@ -921,18 +927,18 @@ async function start() {
     paused = false
     letGo()
     target = 'photon'
-    gauge.follow(wayOf(ride), `Way to ${called(to)}`)
+    gauge.follow(wayOf(ride), tr`Way to ${called(to)}`)
     camera.jump(10)
     lookAlong()
     open({ kind: 'ride' })
-    hint('Drag to look around. ', glyph('faster', 'Faster'), ' speeds it up.')
+    hint(tr('Drag to look around. '), glyph('faster', tr('Faster')), tr(' speeds it up.'))
   }
 
   /** Its goal, and where a light comes past on the way there: the Sun and the orbits of the planets. Those first that most people look for. */
   function wayOf({ to, direction, startKm, seconds, t0 }: Ride) {
     const goal = { name: info(to).name, km: startKm + seconds * C_KM_S }
-    const orbits = BODIES.filter((b) => b.kind === 'Planet' && b.id !== to).map((b) => ({ name: `Orbit of ${b.name}`, km: system.orbitToward(b.id, direction, t0) }))
-    return [goal, { name: 'Sun', km: 0 }, ...orbits.filter((o) => o.km < goal.km * 0.98).sort((a, b) => Number(b.name.endsWith('Earth')) - Number(a.name.endsWith('Earth')))]
+    const orbits = BODIES.filter((b) => b.kind === 'Planet' && b.id !== to).map((b) => ({ id: b.id, name: tr`Orbit of ${b.name}`, km: system.orbitToward(b.id, direction, t0) }))
+    return [goal, { name: tr('Sun'), km: 0 }, ...orbits.filter((o) => o.km < goal.km * 0.98).sort((a, b) => Number(b.id === 'earth') - Number(a.id === 'earth'))]
   }
 
   function lookAlong() {
@@ -958,7 +964,7 @@ async function start() {
 
   function arrive() {
     const { to, seconds } = ride!
-    say(`After ${formatDuration(seconds)}, this light reaches ${called(to)}.`)
+    say(tr`After ${formatDuration(seconds)}, this light reaches ${called(to)}.`)
     sound.play('arrive')
     // Nobody asked for that, and going back into the light would only lead here again.
     quietly(() => select(to, false))
@@ -977,7 +983,7 @@ async function start() {
     if (ride || isDeep(from)) return
     if (!smallMoons) return later(() => startFlash(from))
     const next = flashFrom(from, t, system)
-    if (!next?.arrivals.length) return refuse('The data ends before this light would arrive anywhere.')
+    if (!next?.arrivals.length) return refuse(tr('The data ends before this light would arrive anywhere.'))
     leave()
     sound.play('flash')
     flash = next
@@ -990,7 +996,7 @@ async function start() {
     open({ kind: 'flash' })
     const height = FLASH_KM * tallness()
     if (camera.height < height) camera.flyTo(height)
-    hint('Zoom out to follow the light. ', glyph('faster', 'Faster'), ' speeds it up.')
+    hint(tr('Zoom out to follow the light. '), glyph('faster', tr('Faster')), tr(' speeds it up.'))
   }
 
   function endFlash() {
@@ -1003,7 +1009,7 @@ async function start() {
     // Time ran back, or jumped to the present.
     if (t < flash.t0) {
       endFlash()
-      return say('At this moment, the light has not left yet.')
+      return say(tr('At this moment, the light has not left yet.'))
     }
     const before = met
     met = metBy(flash)
@@ -1012,7 +1018,7 @@ async function start() {
       if (met > before) sound.play('reach', [0, 3, 5, 7, 10][met % 5])
       return
     }
-    say(`After ${formatDuration(flash.arrivals[met - 1].seconds)}, this light has met every object with a marker here${flash.partial ? ', as far as the data goes' : ''}.`)
+    say(tr`After ${formatDuration(flash.arrivals[met - 1].seconds)}, this light has met every object with a marker here${flash.partial ? tr(', as far as the data goes') : ''}.`)
     sound.play('arrive')
     endFlash()
   }
@@ -1046,7 +1052,7 @@ async function start() {
     waiting = false
     if (!system.exists(v.at, t)) {
       overview()
-      return say(`There is no data for ${called(v.at)} on the date in this link.`)
+      return say(tr`There is no data for ${called(v.at)} on the date in this link.`)
     }
     paused = v.paused
     const known = SPEEDS.findIndex(([s]) => s === Math.abs(v.speed)) + 1
@@ -1084,12 +1090,12 @@ async function start() {
       if (coarse.matches && navigator.share) await navigator.share({ title: document.title, url: location.href })
       else {
         await navigator.clipboard.writeText(location.href)
-        say('Link copied')
+        say(tr('Link copied'))
         sound.play('done')
       }
     } catch (error) {
       // Closing the list of apps is no failure.
-      if (!(error instanceof DOMException && error.name === 'AbortError')) say('The address of this page now leads to this view. Copy it from there.')
+      if (!(error instanceof DOMException && error.name === 'AbortError')) say(tr('The address of this page now leads to this view. Copy it from there.'))
     }
   }
 
@@ -1345,8 +1351,9 @@ async function start() {
     el.dataset.says = text + light
     const words = node('span', '', text)
     if (light) {
-      const time = node('span', 'time', glyph('light', 'Light needs'), light)
-      words.append(' ', time)
+      const time = node('span', 'time', glyph('light', tr('Light needs')), light)
+      // Wide, but nothing at the start of a new line.
+      words.append('\u2003', time)
     }
     el.replaceChildren(words)
   }
@@ -1357,72 +1364,72 @@ async function start() {
     const waits = resting()
     const act = (...all: HTMLElement[]) => node('div', 'act', ...all)
     const actions = (...first: HTMLElement[]) => {
-      const more = iconButton('details', 'Details', () => {
+      const more = iconButton('details', tr('Details'), () => {
         if (sheet === 'details') return showSheet(null)
         if (!panel) open(about as Card, false)
         showSheet('details')
       }, 'details')
       more.ariaExpanded = String(sheet === 'details')
-      const runs = waits && panel && waits.kind !== panel.kind ? ({ ride: 'ride', flash: 'flash', guide: 'tour' } as Record<string, string>)[waits.kind] : null
-      return [...first, more, ...(runs ? [iconButton('back', `Back to the ${runs}`, closePanel)] : [])]
+      const runs = waits && panel && waits.kind !== panel.kind ? ({ ride: tr('ride'), flash: tr('flash'), guide: tr('tour') } as Record<string, string>)[waits.kind] : null
+      return [...first, more, ...(runs ? [iconButton('back', tr`Back to the ${runs}`, closePanel)] : [])]
     }
     const end = (name: string) => iconButton('close', name, closePanel)
     const plain = (name: string, says: string) => ({ content: [heading(name, 'huge'), far, act(...actions())], update: () => tell(far, says) })
     const pixel = () => {
       const km = camera.height / innerHeight
-      return `1 pixel is ${km < LY_KM ? formatKm(Number(km.toPrecision(3))) : `${sig(km / LY_KM, 3)} light-years`}`
+      return tr`1 pixel is ${km < LY_KM ? formatKm(Number(km.toPrecision(3))) : tr`${sig(km / LY_KM, 3)} light-years`}`
     }
 
     switch (about.kind) {
       case 'system': return {
-        content: [heading('Solar System', 'huge'), far, act(mainButton('tour', 'Take a tour', () => menu.show('Tours')))],
+        content: [heading(tr('Solar System'), 'huge'), far, act(mainButton('tour', tr('Take a tour'), () => menu.show('Tours')))],
         update() {
           if (camera.perspective) {
             // A planet says more about where this is than its closest little moon.
             const { id, km } = toSurface(outermost(nearestSurface(eyeInSpace()).id), eyeInSpace())
-            return tell(far, `${formatKm(km)} to ${called(id)}`, lightTime(km))
+            return tell(far, tr`${formatKm(km)} to ${called(id)}`, lightTime(km))
           }
-          tell(far, `${pixel()}.${(2 * radiusOf('sun') * innerHeight) / camera.height < 1 ? ' Even the Sun is smaller.' : ''}`)
+          tell(far, `${pixel()}.${(2 * radiusOf('sun') * innerHeight) / camera.height < 1 ? tr(' Even the Sun is smaller.') : ''}`)
         },
       }
       case 'near':
       case 'far': return {
-        content: [heading(about.kind === 'near' ? 'Nearest stars' : 'Stars we can see', 'huge'), far, act(
-          iconButton('details', 'Details', () => { open({ kind: 'vista', id: 'stars' }, false); showSheet('details') }, 'details'))],
+        content: [heading(about.kind === 'near' ? tr('Nearest stars') : tr('Stars we can see'), 'huge'), far, act(
+          iconButton('details', tr('Details'), () => { open({ kind: 'vista', id: 'stars' }, false); showSheet('details') }, 'details'))],
         update() {
-          const all = about.kind === 'near' ? '' : 'What the naked eye sees from Earth. '
-          if (camera.perspective) return tell(far, `${all}The Sun is one of the dots, ${formatKm(length(eyeInSpace()))} away.`)
+          const all = about.kind === 'near' ? '' : tr('What the naked eye sees from Earth. ')
+          if (camera.perspective) return tell(far, tr`${all}The Sun is one of the dots, ${formatKm(length(eyeInSpace()))} away.`)
           const times = camera.height / innerHeight / (2 * orbitKm('neptune'))
-          tell(far, `${all}${pixel()}${times < 1.5 ? '' : `, ${sig(times, 2)} times the orbit of Neptune`}.`)
+          tell(far, `${all}${pixel()}${times < 1.5 ? '' : tr`, ${sig(times, 2)} times the orbit of Neptune`}.`)
         },
       }
       case 'figure': {
         const f = figureOf(about.id)!
         const { away } = shapeOf(f, table)
-        const pull = button('Pull it apart', () => pullApart(f.id), 'go')
-        const back = button('See it from Earth', () => seeFigure(f.id), 'go')
+        const pull = button(tr('Pull it apart'), () => pullApart(f.id), 'go')
+        const back = button(tr('See it from Earth'), () => seeFigure(f.id), 'go')
         return {
           content: [heading(f.name, 'huge'), far, act(...actions(pull, back))],
           update() {
             const look = lookAt(f)
             pull.hidden = !(back.hidden = look === 'home')
-            const span = `${sig(away[0], 2)} to ${sig(away.at(-1)!, 2)} light-years`
+            const span = tr`${sig(away[0], 2)} to ${sig(away.at(-1)!, 2)} light-years`
             const unknown = f.stars.length > away.length
-            if (look === 'apart') return tell(far, `The same stars from elsewhere. The lines from the Sun to them are ${span} long.${unknown ? ' One star is left out, because its distance is not well known.' : ''}`)
-            const start = look === 'home' ? `${meaning(f) ? `${meaning(f)}, seen` : 'Seen'} from Earth. It looks flat, but its stars are ` : `${meaning(f) ? `${meaning(f)}. ` : ''}Its stars are `
-            tell(far, `${start}${span} away.${unknown ? ' The distance of one more is not well known.' : ''}`)
+            if (look === 'apart') return tell(far, tr`The same stars from elsewhere. The lines from the Sun to them are ${span} long.${unknown ? tr(' One star is left out, because its distance is not well known.') : ''}`)
+            const start = look === 'home' ? tr`${meaning(f) ? tr`${meaning(f)}, seen` : tr('Seen')} from Earth. It looks flat, but its stars are ${span} away.` : `${meaning(f) ? `${meaning(f)}. ` : ''}${tr`Its stars are ${span} away.`}`
+            tell(far, `${start}${unknown ? tr(' The distance of one more is not well known.') : ''}`)
           },
         }
       }
       case 'vista': {
         const { name } = vistaOf(about.id)!
-        if (about.id === 'stars') return plain(name, 'What the naked eye sees from Earth, at true distances.')
+        if (about.id === 'stars') return plain(name, tr('What the naked eye sees from Earth, at true distances.'))
         return {
           content: [heading(name, 'huge'), far, act(...actions(toCenter()))],
-          update: () => tell(far, `About 100 billion stars. ${camera.perspective ? `The Sun is one of them, ${sig(length(eyeInSpace()) / LY_KM, 2)} light-years away` : pixel()}.`),
+          update: () => tell(far, tr`About 100 billion stars. ${camera.perspective ? tr`The Sun is one of them, ${sig(length(eyeInSpace()) / LY_KM, 2)} light-years away` : pixel()}.`),
         }
       }
-      case 'row': return { content: [heading('Sizes', 'huge'), far], update: () => tell(far, rowText()) }
+      case 'row': return { content: [heading(tr('Sizes'), 'huge'), far], update: () => tell(far, rowText()) }
       case 'body': {
         const { id } = about
         const visit = isDeep(id) ? visitOf(id) : null
@@ -1431,8 +1438,8 @@ async function start() {
           update() {
             const km = system.distance(id === 'earth' ? 'moon' : id, 'earth', t)
             visit?.update()
-            if (isDeep(id)) return tell(far, `${formatFar(km, id, system)} from Earth. The light we see left it ${yearLeft(id, t, system)}.`)
-            tell(far, `${formatKm(km)} ${id === 'earth' ? 'to the Moon' : 'from Earth'}`, lightTime(km))
+            if (isDeep(id)) return tell(far, tr`${formatFar(km, id, system)} from Earth. The light we see left it ${yearLeft(id, t, system)}.`)
+            tell(far, `${formatKm(km)} ${id === 'earth' ? tr('to the Moon') : tr('from Earth')}`, lightTime(km))
           },
         }
       }
@@ -1455,7 +1462,7 @@ async function start() {
             if ((ringOf(o, t) ? '' : orbitAbsence(o, t).text) !== why) return renderTitle()
             if (!there) return tell(far, why)
             const [height, , takes] = orbitFacts(o, t)
-            tell(far, `${height.value} above the ground. One orbit takes ${takes.value}.`)
+            tell(far, tr`${height.value} above the ground. One orbit takes ${takes.value}.`)
           },
         }
       }
@@ -1468,13 +1475,13 @@ async function start() {
         const words = node('span')
         const cite = new References(guide!.body).cite(stop.source)
         far.append(node('span', '', words, cite))
-        const next = button(last ? 'Finish' : 'Next', () => (last ? endGuide() : visit(step + 1)), 'go')
+        const next = button(last ? tr('Finish') : tr('Next'), () => (last ? endGuide() : visit(step + 1)), 'go')
         // Read out along with the button that keeps the focus.
         next.setAttribute('aria-describedby', far.id)
-        const back = iconButton('back', 'Back', () => visit(step - 1))
+        const back = iconButton('back', tr('Back'), () => visit(step - 1))
         back.disabled = step === 0
         return {
-          content: [heading(stop.title, 'huge'), far, act(next, back, end('End the tour'), node('p', '', `${step + 1} of ${of.stops.length}`))],
+          content: [heading(stop.title, 'huge'), far, act(next, back, end(tr('End the tour')), node('p', '', tr`${step + 1} of ${of.stops.length}`))],
           update: () => set(words, stop.text(system, t)),
         }
       }
@@ -1482,14 +1489,14 @@ async function start() {
         const r = ride!
         const elapsed = node('p', 'huge')
         elapsed.style.setProperty('--chars', String(formatDuration(r.seconds).length))
-        const looks = ([['Look back', true], ['Look ahead', false]] as const).map(([label, back]) => ({ back, el: button(label, () => { r.back = back; lookAlong(); refreshTitle() }, 'text') }))
+        const looks = ([[tr('Look back'), true], [tr('Look ahead'), false]] as const).map(([label, back]) => ({ back, el: button(label, () => { r.back = back; lookAlong(); refreshTitle() }, 'text') }))
         return {
-          content: [heading(`Sunlight to ${called(r.to)}`, 'to'), elapsed, far, act(...looks.map((l) => l.el), ...actions(), end('End the ride'))],
+          content: [heading(tr`Sunlight to ${called(r.to)}`, 'to'), elapsed, far, act(...looks.map((l) => l.el), ...actions(), end(tr('End the ride')))],
           update() {
             for (const { back, el } of looks) el.ariaPressed = String(r.back === back)
             const s = (t - r.t0) * DAY
             set(elapsed, s < 1 ? '0 s' : formatDuration(Math.floor(s)))
-            tell(far, `Arrives in ${formatDuration(Math.max(0, Math.ceil(r.seconds - s)))}`)
+            tell(far, tr`Arrives in ${formatDuration(Math.max(0, Math.ceil(r.seconds - s)))}`)
           },
         }
       }
@@ -1498,12 +1505,12 @@ async function start() {
         const elapsed = node('p', 'huge')
         elapsed.style.setProperty('--chars', '10')
         return {
-          content: [heading(`Flash from ${called(f.from)}`, 'to'), elapsed, far, act(...actions(), end('End the flash'))],
+          content: [heading(tr`Flash from ${called(f.from)}`, 'to'), elapsed, far, act(...actions(), end(tr('End the flash')))],
           update() {
             const s = (t - f.t0) * DAY
             const next = f.arrivals[met]
             set(elapsed, s < 1 ? '0 s' : formatDuration(Math.floor(s)))
-            if (next) tell(far, `Reaches ${called(next.id)} in ${formatDuration(Math.max(0, Math.ceil(next.seconds - s)))}`)
+            if (next) tell(far, tr`Reaches ${called(next.id)} in ${formatDuration(Math.max(0, Math.ceil(next.seconds - s)))}`)
           },
         }
       }
@@ -1517,7 +1524,7 @@ async function start() {
     if (!sheet) return panelBox.replaceChildren()
     const content = sheet === 'details' ? detailsOf(panel!) : { sources: sourcesPanel, light: lightPanel }[sheet]()
     panelBox.ariaLabel = content[0].textContent
-    fill(panelBox, [iconButton('close', 'Close', () => showSheet(null), 'close'), ...content])
+    fill(panelBox, [iconButton('close', tr('Close'), () => showSheet(null), 'close'), ...content])
     refreshSheet()
   }
 
@@ -1534,14 +1541,14 @@ async function start() {
     }
   }
 
-  const rideButton = (id: BodyId) => mainButton('light', 'Ride the light', () => startRide(id))
+  const rideButton = (id: BodyId) => mainButton('light', tr('Ride the light'), () => startRide(id))
   const goButton = (id: BodyId, text: string) => {
     const el = button(text, () => startRide(id), 'pick')
     const time = node('span')
     el.append(time)
     const update = () => {
       const aim = system.aimLight(id, t, radiusOf(id))
-      set(time, aim ? formatDuration(aim.seconds) : 'No data')
+      set(time, aim ? formatDuration(aim.seconds) : tr('No data'))
     }
     return { el, update }
   }
@@ -1549,7 +1556,7 @@ async function start() {
   const titleOf = ({ wikipedia }: { wikipedia: string }) => decodeURIComponent(wikipedia.split('/wiki/')[1]).replace(/_\(.*/, '').replace(/_/g, ' ')
 
   /** Where the name stands beside the sheet, the stylesheet leaves it out here. */
-  const headOf = ({ name, kind }: { name: string; kind: string }) => [heading(name, 'same'), node('p', 'kind', kind)]
+  const headOf = ({ name, kind }: { name: string; kind: string }) => [heading(name, 'same'), node('p', 'kind', tr(kind))]
   const labelOf = ({ label, mark }: Fact) => {
     const el = node('span', mark ? `swatch ${mark.shape}` : '', label)
     if (mark) el.style.setProperty('--c', mark.color)
@@ -1581,14 +1588,14 @@ async function start() {
     const list = flightOf(id)
     if (!list.length) return []
     const rows = list.map((m) => {
-      const more = [...(m.t > DATA_FROM ? ['planned'] : []), ...(m.within ? [`within ${formatKm(m.within)}`] : [])].join(', ')
+      const more = [...(m.t > DATA_FROM ? [tr('planned')] : []), ...(m.within ? [tr`within ${formatKm(m.within)}`] : [])].join(', ')
       const el = button('', () => watch(id, m, panel), 'pick')
       el.append(node('b', '', m.text, ...(more ? [node('small', '', more)] : [])), node('time', '', shortDay(m.t)))
       return el
     })
-    const note = node('p', 'more', 'Distances count from the surface or the clouds.', refs.cite(['horizons', 'pck', 'wikipedia', ...list.flatMap((m) => m.source ?? [])]),
-      list.some((m) => m.dayOnly) ? ' Where only the day is known, the view goes to noon.' : '')
-    return [foldOf('moments', ['Moments of its flight', node('span', '', String(list.length))], ...rows, note)]
+    const note = node('p', 'more', tr('Distances count from the surface or the clouds.'), refs.cite(['horizons', 'pck', 'wikipedia', ...list.flatMap((m) => m.source ?? [])]),
+      list.some((m) => m.dayOnly) ? tr(' Where only the day is known, the view goes to noon.') : '')
+    return [foldOf('moments', [tr('Moments of its flight'), node('span', '', String(list.length))], ...rows, note)]
   }
 
   /** How long the way from Earth takes: at speeds that people know, and as a real probe would go. */
@@ -1600,7 +1607,7 @@ async function start() {
     const paces = PACES.map((p) => ({ ...p, ...row(p.name, p.speed, refs.cite([p.source])) }))
     const straight = [
       node('dl', '', ...paces.map((p) => p.el)),
-      node('p', 'more', 'In a straight line, at the distance on this date. Only light really travels like that.'),
+      node('p', 'more', tr('In a straight line, at the distance on this date. Only light really travels like that.')),
     ]
     const update = () => {
       const km = system.distance(id, 'earth', t)
@@ -1609,15 +1616,15 @@ async function start() {
     if (!isGoal(id)) return { straight, real: [], update }
 
     const flightNow = () => voyage?.flight ?? nextFlight(id, t, system)
-    const [leaves, arrives, takes, speed] = [row('Next good launch', ''), row('Arrives', ''), row('Flight', ''), row('Leaves Earth at', '')]
+    const [leaves, arrives, takes, speed] = [row(tr('Next good launch'), ''), row(tr('Arrives'), ''), row(tr('Flight'), ''), row(tr('Leaves Earth at'), '')]
     const list = node('dl', '', ...[leaves, arrives, takes, speed].map((r) => r.el))
-    const none = node('p', 'more', 'After this date, no good launch arrives before 2100, where the data ends.')
-    const watchButton = button('Watch this flight', () => depart(flightNow()!), 'plain')
+    const none = node('p', 'more', tr('After this date, no good launch arrives before 2100, where the data ends.'))
+    const watchButton = button(tr('Watch this flight'), () => depart(flightNow()!), 'plain')
     const real = [
-      node('h2', '', 'As a probe would fly'),
-      node('p', 'more', `One push at Earth, then around the Sun without engines, to where ${called(id)} will be. Unless it brakes there, it flies past.`),
+      node('h2', '', tr('As a probe would fly')),
+      node('p', 'more', tr`One push at Earth, then around the Sun without engines, to where ${called(id)} will be. Unless it brakes there, it flies past.`),
       list, none, watchButton,
-      node('p', 'more', 'Our own calculation, from JPL’s positions and the pull of the Sun alone.', refs.cite(['horizons', 'lambert']), ' Many real missions swing past other planets to save fuel.'),
+      node('p', 'more', tr('Our own calculation, from JPL’s positions and the pull of the Sun alone.'), refs.cite(['horizons', 'lambert']), tr(' Many real missions swing past other planets to save fuel.')),
     ]
     return {
       straight, real,
@@ -1629,10 +1636,10 @@ async function start() {
         if (!flight) return
         const { leave, arrive, away } = flight
         const under = voyage && t > leave && t < arrive
-        set(leaves.label, voyage ? 'Launch' : 'Next good launch')
+        set(leaves.label, voyage ? tr('Launch') : tr('Next good launch'))
         set(leaves.value, shortDay(leave))
         set(arrives.value, shortDay(arrive))
-        set(takes.value, under ? `Day ${Math.ceil(t - leave).toLocaleString('en-US')} of ${(arrive - leave).toLocaleString('en-US')}` : roughly((arrive - leave) * DAY))
+        set(takes.value, under ? tr`Day ${Math.ceil(t - leave).toLocaleString(locale)} of ${(arrive - leave).toLocaleString(locale)}` : roughly((arrive - leave) * DAY))
         set(speed.value, `${away.toFixed(1)} km/s`)
       },
     }
@@ -1640,7 +1647,7 @@ async function start() {
 
   function travelFold(id: BodyId, refs: References) {
     const { straight, real, update } = travelPart(id, refs)
-    const el = foldOf('travel', ['How long to get there'], ...straight, ...real)
+    const el = foldOf('travel', [tr('How long to get there')], ...straight, ...real)
     const now = () => { if (el.open) update() }
     el.addEventListener('toggle', now)
     return { el, update: now }
@@ -1649,9 +1656,9 @@ async function start() {
   /** One button for what is out among the stars, which leads one step further in, and from the last one back out. The keyboard stays on it. */
   function visitOf(id: BodyId) {
     const steps = [
-      { text: 'With the Sun', go: () => select(id, false, mapKm(id)) },
-      ...(groupKm(id) ? [{ text: pairOf(id) ? 'Both stars' : info(id).parent ? 'Its orbit' : 'The stars around it', go: () => select(id, false, groupKm(id)) }] : []),
-      ...(isPoint(id) ? [] : [{ text: 'Up close', go: () => select(id, false, closeKm(id)) }]),
+      { text: tr('With the Sun'), go: () => select(id, false, mapKm(id)) },
+      ...(groupKm(id) ? [{ text: pairOf(id) ? tr('Both stars') : info(id).parent ? tr('Its orbit') : tr('The stars around it'), go: () => select(id, false, groupKm(id)) }] : []),
+      ...(isPoint(id) ? [] : [{ text: tr('Up close'), go: () => select(id, false, closeKm(id)) }]),
     ]
     const next = () => steps[(Math.min(stageOf(id), steps.length - 1) + 1) % steps.length]
     const el = button(next().text, () => next().go(), 'go')
@@ -1668,7 +1675,7 @@ async function start() {
     const travel = id === 'earth' ? null : travelFold(id, refs)
     const visit = isDeep(id) ? visitOf(id) : null
     // The first of them stands below the name, too.
-    const flashes = mainButton('flash', 'Send a flash', () => startFlash(id))
+    const flashes = mainButton('flash', tr('Send a flash'), () => startFlash(id))
     flashes.className = 'plain'
     const [first] = visit?.all ?? (id === 'sun' ? [] : [rideButton(id)])
     first?.classList.add('same')
@@ -1682,16 +1689,16 @@ async function start() {
       travel?.update()
     }
     const night = settings.night && b.look !== 'star' && b.look !== 'hole' && !isPoint(id)
-    const note = node('p', 'note', ...noteOf(id, system).flatMap((n) => [n.text, refs.cite(n.source), ' ']), night ? `The night side${b.rings ? ', all shadows, and the unlit side of the rings are' : ' is'} brightened to show the whole ${b.rings ? 'planet' : 'globe'}.` : '')
+    const note = node('p', 'note', ...noteOf(id, system).flatMap((n) => [n.text, refs.cite(n.source), ' ']), night ? (b.rings ? tr('The night side, all shadows, and the unlit side of the rings are brightened to show the whole planet.') : tr('The night side is brightened to show the whole globe.')) : '')
     const part = (main: boolean) => rows.filter((r) => (r.main ?? false) === main).map((r) => r.el)
-    const toggle = button(settings.details ? 'Fewer values' : 'More values', () => menu.set('details', !settings.details), 'quiet')
+    const toggle = button(settings.details ? tr('Fewer values') : tr('More values'), () => menu.set('details', !settings.details), 'quiet')
     return [
       ...headOf(b), node('dl', 'key', ...part(true)),
       ...(buttons.length ? [node('div', visit ? 'act same' : 'act', ...buttons)] : []),
       ...moments, ...(travel ? [travel.el] : []),
-      foldOf('values', [isStar(id) ? 'Brightness and speed' : isDeep(id) ? 'Place and motion' : isProbe(id) ? 'Distances and launch' : 'Orbit and rotation'], node('dl', '', ...part(false)), ...(more ? [toggle] : [])),
-      foldOf('notes', ['What you see here'], note),
-      ...endOf(refs, link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
+      foldOf('values', [isStar(id) ? tr('Brightness and speed') : isDeep(id) ? tr('Place and motion') : isProbe(id) ? tr('Distances and launch') : tr('Orbit and rotation')], node('dl', '', ...part(false)), ...(more ? [toggle] : [])),
+      foldOf('notes', [tr('What you see here')], note),
+      ...endOf(refs, link(b.wikipedia, tr`${titleOf(b)} on Wikipedia`)),
     ]
   }
 
@@ -1699,7 +1706,7 @@ async function start() {
   function backButton({ start, end }: { start: number; end: number }, id: LabelId, most = 30) {
     const margin = Math.min(most, (end - start) / 2)
     const when = t < start ? start + margin : end - margin
-    return button(`Go to ${monthOf(when)}`, () => {
+    return button(tr`Go to ${monthOf(when)}`, () => {
       jumpTo(when)
       choose(id)
     }, 'go')
@@ -1714,7 +1721,7 @@ async function start() {
     refreshSheet = () => { if (absence(id, t, system).text !== why.text) renderSheet() }
     return [
       ...headOf(b), backButton(system.span(id), id), node('p', 'note', why.text, refs.cite(why.source)),
-      ...endOf(refs, link(b.wikipedia, `${titleOf(b)} on Wikipedia`)),
+      ...endOf(refs, link(b.wikipedia, tr`${titleOf(b)} on Wikipedia`)),
     ]
   }
 
@@ -1734,16 +1741,16 @@ async function start() {
       ...headOf(o),
       ...(there ? [node('dl', '', ...rows.map((r) => r.el))] : [backToOrbit(o)]),
       node('p', 'note', ...notes.flatMap((n) => [n.text, refs.cite(n.source), ' '])),
-      ...endOf(refs, link(o.wikipedia, `${titleOf(o)} on Wikipedia`)),
+      ...endOf(refs, link(o.wikipedia, tr`${titleOf(o)} on Wikipedia`)),
     ]
   }
 
   /** The link to the view on the screen. */
   const viewLink = () => `${location.origin}${location.pathname}#${writeView(viewNow())}`
   /** How every card ends. */
-  const endOf = (refs: References, article?: HTMLAnchorElement) => [refs.list(article), node('p', 'report', feedbackLink('Report an error', 'wrong-data', viewLink))]
+  const endOf = (refs: References, article?: HTMLAnchorElement) => [refs.list(article), node('p', 'report', feedbackLink(tr('Report an error'), 'wrong-data', viewLink))]
 
-  const toCenter = () => mainButton('free', 'To the center', () => select('sgra'))
+  const toCenter = () => mainButton('free', tr('To the center'), () => select('sgra'))
 
   /** For everything that needs nothing special. */
   function plainPanel(id: Thing['id']) {
@@ -1755,7 +1762,7 @@ async function start() {
       ...(id === 'galaxy' ? [node('div', 'act same', toCenter())] : []),
       ...(more ? [node('h2', '', more.title), list(more.facts)] : []),
       ...notes.map((parts, i) => node('p', i ? 'more' : 'note', ...parts.flatMap((n) => [n.text, ...(n.source.length ? [refs.cite(n.source)] : []), ' ']))),
-      ...endOf(refs, wikipedia ? link(wikipedia, `${titleOf({ wikipedia })} on Wikipedia`) : undefined),
+      ...endOf(refs, wikipedia ? link(wikipedia, tr`${titleOf({ wikipedia })} on Wikipedia`) : undefined),
     ]
   }
 
@@ -1763,11 +1770,11 @@ async function start() {
     const list = node('ol', 'refs')
     for (const s of Object.values(SOURCES)) list.append(node('li', '', link(s.url, s.label)))
     return [
-      heading('Sources'), node('p', 'kind', 'Every number and image here comes from one of these.'), list,
-      node('p', 'note', 'Star data adapted from the HYG catalog by astronexus and shared under ', link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0'),
-        '. Everyone whose data is used here, with licenses and what was changed: ', link(`${import.meta.env.BASE_URL}credits.txt`, 'credits'),
-        '. Drawn with ', link(`${import.meta.env.BASE_URL}licenses.txt`, 'three.js'), ', set in ', link(`${import.meta.env.BASE_URL}oxanium-license.txt`, 'Oxanium by Severin Meyer'),
-        '. NASA, JPL, and ESA do not endorse this site.'),
+      heading(tr('Sources')), node('p', 'kind', tr('Every number and image here comes from one of these.')), list,
+      node('p', 'note', tr('Star data adapted from the HYG catalog by astronexus and shared under '), link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0'),
+        tr('. Everyone whose data is used here, with licenses and what was changed: '), link(`${import.meta.env.BASE_URL}credits.txt`, tr('credits')),
+        tr('. Drawn with '), link(`${import.meta.env.BASE_URL}licenses.txt`, 'three.js'), tr(', set in '), language === 'vi' ? link(`${import.meta.env.BASE_URL}saira-license.txt`, 'Saira của Omnibus-Type') : link(`${import.meta.env.BASE_URL}oxanium-license.txt`, 'Oxanium by Severin Meyer'),
+        tr('. NASA, JPL, and ESA do not endorse this site.')),
     ]
   }
 
@@ -1776,8 +1783,8 @@ async function start() {
     const goals = BODIES.filter((b) => (b.kind === 'Planet' || b.leaving) && system.exists(b.id, t)).map((b) => goButton(b.id, b.name))
     refreshSheet = () => goals.forEach((g) => g.update())
     return [
-      heading('Ride the light'),
-      node('p', 'kind', 'Leave the Sun’s surface at 299,792.458 km every second.', refs.cite(['light']), ' Where to?'),
+      heading(tr('Ride the light')),
+      node('p', 'kind', tr('Leave the Sun’s surface at 299,792.458 km every second.'), refs.cite(['light']), tr(' Where to?')),
       ...goals.map((g) => g.el),
     ]
   }
@@ -1785,11 +1792,11 @@ async function start() {
   function ridePanel() {
     const r = ride!
     const elapsed = node('span')
-    const whole = node('small', '', `of ${formatDuration(r.seconds)}`)
+    const whole = node('small', '', tr`of ${formatDuration(r.seconds)}`)
     const [distance, left] = [node('dd'), node('dd')]
     const bar = node('progress')
     bar.max = 1
-    bar.ariaLabel = 'Share of the way'
+    bar.ariaLabel = tr('Share of the way')
     refreshSheet = () => {
       const s = (t - r.t0) * DAY
       const km = r.startKm + s * C_KM_S
@@ -1799,9 +1806,9 @@ async function start() {
       bar.value = s / r.seconds
     }
     return [
-      heading(`Sunlight to ${called(r.to)}`, 'same'), node('p', 'kind', 'Time since leaving the Sun'), node('p', 'elapsed', elapsed, ' ', whole), bar,
-      node('dl', '', node('div', '', node('dt', '', 'From the Sun'), distance), node('div', '', node('dt', '', `Reaches ${called(r.to)} in`), left)),
-      node('p', 'note', 'A camera moving with the light, without the distortions relativity would add.'),
+      heading(tr`Sunlight to ${called(r.to)}`, 'same'), node('p', 'kind', tr('Time since leaving the Sun')), node('p', 'elapsed', elapsed, ' ', whole), bar,
+      node('dl', '', node('div', '', node('dt', '', tr('From the Sun')), distance), node('div', '', node('dt', '', tr`Reaches ${called(r.to)} in`), left)),
+      node('p', 'note', tr('A camera moving with the light, without the distortions relativity would add.')),
     ]
   }
 
@@ -1816,14 +1823,14 @@ async function start() {
       const [before, after] = [f.arrivals[met - 1], f.arrivals[met]]
       set(elapsed, s < 1 ? '0 s' : formatDuration(Math.floor(s)))
       set(distance, km < 1e7 ? formatKm(km) : `${formatKm(km)} (${formatAu(km)})`)
-      set(last, before ? `${info(before.id).name}, ${met} of ${f.arrivals.length}` : 'Nothing yet')
-      set(next, after ? `${info(after.id).name} in ${formatDuration(Math.max(0, Math.ceil(after.seconds - s)))}` : '')
+      set(last, before ? tr`${info(before.id).name}, ${met} of ${f.arrivals.length}` : tr('Nothing yet'))
+      set(next, after ? tr`${info(after.id).name} in ${formatDuration(Math.max(0, Math.ceil(after.seconds - s)))}` : '')
     }
     const row = (label: string, value: HTMLElement, cite?: HTMLElement) => node('div', '', node('dt', '', label, ...(cite ? [cite] : [])), value)
     return [
-      heading(`Flash from ${called(f.from)}`, 'same'), node('p', 'kind', 'Time since the light left'), node('p', 'elapsed', elapsed),
-      node('dl', '', row('Radius', distance, refs.cite(['light'])), row('Last met', last), row('Next', next, refs.cite(['horizons']))),
-      node('p', 'note', 'Light spreads as a sphere, and nobody could see it from the side. The circle marks where it is in the plane of Earth’s orbit, or in one parallel to it. Objects above or below that plane are met after the circle has passed them, far out by minutes or even hours. What stands in the way of the light is ignored.'),
+      heading(tr`Flash from ${called(f.from)}`, 'same'), node('p', 'kind', tr('Time since the light left')), node('p', 'elapsed', elapsed),
+      node('dl', '', row(tr('Radius'), distance, refs.cite(['light'])), row(tr('Last met'), last), row(tr('Next'), next, refs.cite(['horizons']))),
+      node('p', 'note', tr('Light spreads as a sphere, and nobody could see it from the side. The circle marks where it is in the plane of Earth’s orbit, or in one parallel to it. Objects above or below that plane are met after the circle has passed them, far out by minutes or even hours. What stands in the way of the light is ignored.')),
     ]
   }
 
@@ -1843,9 +1850,9 @@ async function start() {
 
   // ---- controls ---------------------------------------------------------------------------
   const HINTS: Record<Exclude<Mode, 'row'>, [string, string]> = {
-    top: ['Drag to move, scroll to zoom.', 'Drag to move, pinch to zoom.'],
-    iso: ['Drag to move, scroll to zoom, Q and E to turn.', 'Drag to move, pinch to zoom.'],
-    free: ['Drag to turn around what you hold, scroll to zoom, right button to slide, W A S D to fly.', 'Drag to turn around what you hold, pinch to zoom, two fingers to slide.'],
+    top: [tr('Drag to move, scroll to zoom.'), tr('Drag to move, pinch to zoom.')],
+    iso: [tr('Drag to move, scroll to zoom, Q and E to turn.'), tr('Drag to move, pinch to zoom.')],
+    free: [tr('Drag to turn around what you hold, scroll to zoom, right button to slide, W A S D to fly.'), tr('Drag to turn around what you hold, pinch to zoom, two fingers to slide.')],
   }
   function setMode(mode: Mode) {
     // Pressed again, the button leads back. After zooming or moving, it first shows the whole row again.
@@ -1865,7 +1872,7 @@ async function start() {
     hint(HINTS[mode][coarse.matches ? 1 : 0])
   }
   const coarse = matchMedia('(pointer: coarse)')
-  const WELCOME = `Pick a name. Drag to move, ${coarse.matches ? 'pinch' : 'scroll'} to zoom.`
+  const WELCOME = coarse.matches ? tr('Pick a name. Drag to move, pinch to zoom.') : tr('Pick a name. Drag to move, scroll to zoom.')
   const hintBox = $('#hint')
   let hintTimer = 0
   function hint(...parts: (string | Node)[]) {
@@ -1922,7 +1929,7 @@ async function start() {
     playing.hidden = !track
     if (!track) return void delete playing.dataset.file
     playing.dataset.file = track.file
-    playing.textContent = `${track.title} by ${ALBUMS[zone].by}`
+    playing.textContent = tr`${track.title} by ${ALBUMS[zone].by}`
     playingTimer = window.setTimeout(() => (playing.hidden = true), 8000)
   }
   playing.addEventListener('click', () => menu.show('Music'))
@@ -1983,7 +1990,7 @@ async function start() {
     showStates()
   }
   /** Phones have one button for all three ways to look at space. */
-  const VIEWS = { top: 'Top', iso: 'Tilted', free: 'Free' } as const
+  const VIEWS = { top: tr('Top'), iso: tr('Tilted'), free: tr('Free') } as const
   const nextView = $('#next-view')
   const viewAfter = () => (row ? usual : ({ top: 'iso', iso: 'free', free: 'top' } as const)[camera.mode as keyof typeof VIEWS]) as keyof typeof VIEWS
   nextView.addEventListener('click', () => {
@@ -2005,14 +2012,14 @@ async function start() {
     if (play.dataset.icon !== state) {
       play.dataset.icon = state
       play.innerHTML = icon(state)
-      play.ariaLabel = paused ? 'Play' : 'Pause'
+      play.ariaLabel = paused ? tr('Play') : tr('Pause')
     }
     for (const b of modeButtons) b.ariaPressed = String(!ride && b.dataset.mode === camera.mode)
     const light = $('#light')
     // During a ride the name says what the button does, so it has no state of its own.
     light.ariaPressed = ride ? null : String(sheet === 'light')
     light.classList.toggle('on', ride !== null || sheet === 'light')
-    light.ariaLabel = ride ? 'Light: leave the ride' : 'Ride the light'
+    light.ariaLabel = ride ? tr('Light: leave the ride') : tr('Ride the light')
     const seen = (row ? usual : ride ? 'free' : camera.mode) as keyof typeof VIEWS
     if (nextView.dataset.icon !== seen) {
       nextView.dataset.icon = seen
@@ -2026,7 +2033,7 @@ async function start() {
       note.ariaPressed = String(settings.music)
     }
     nextView.classList.toggle('on', !row && !ride)
-    nextView.ariaLabel = `${VIEWS[seen]} view${seen === viewAfter() ? '' : `, next: ${VIEWS[viewAfter()]}`}`
+    nextView.ariaLabel = tr`${VIEWS[seen]} view${seen === viewAfter() ? '' : tr`, next: ${VIEWS[viewAfter()]}`}`
   }
 
   // The name and key of an icon, on hover and on keyboard focus.
@@ -2036,7 +2043,7 @@ async function start() {
   document.body.append(tip)
   const iconAt = (e: Event) => (e.target as Element).closest<HTMLElement>('[data-icon], .stop[data-key]')
   const showTip = (b: HTMLElement) => {
-    tip.replaceChildren(b.ariaLabel ?? b.textContent, ...(b.dataset.key && settings.keys ? [node('kbd', '', b.dataset.key)] : []))
+    tip.replaceChildren(b.ariaLabel ?? b.textContent, ...(b.dataset.key && settings.keys ? [node('kbd', '', tr(b.dataset.key))] : []))
     tip.hidden = false
     hint()
     const r = b.getBoundingClientRect()
@@ -2150,22 +2157,22 @@ async function start() {
   // ---- the ruler --------------------------------------------------------------------------
   /** What fits into the height of the screen. All but the way to a star are diameters. The first ones get their place first. */
   const STOPS: Stop[] = [
-    { name: 'System', km: 2 * orbitKm('neptune'), icon: 'overview', key: 'H', go: overview },
-    { name: 'Galaxy', km: 100_000 * LY_KM, icon: 'galaxy', key: 'G', go: toGalaxy },
-    { name: 'Earth', km: 2 * radiusOf('earth'), go: () => select('earth') },
-    { name: 'Moon’s orbit', km: 2 * orbitKm('moon'), go: () => around(2.6 * orbitKm('moon'), { kind: 'body', id: 'earth' }, 'earth') },
-    { name: 'Nearest star', km: starsAway[0] * LY_KM, go: () => around(2.6 * starsAway[0] * LY_KM) },
-    { name: 'Stars we see', km: 2 * starsAway[starsAway.length >> 1] * LY_KM, go: () => overlook(vistaOf('stars')!, { kind: 'vista', id: 'stars' }) },
-    { name: 'Earth’s orbit', km: 2 * orbitKm('earth'), go: () => around(2.6 * orbitKm('earth')) },
+    { name: tr('System'), km: 2 * orbitKm('neptune'), icon: 'overview', key: 'H', go: overview },
+    { name: tr('Galaxy'), km: 100_000 * LY_KM, icon: 'galaxy', key: 'G', go: toGalaxy },
+    { name: tr('Earth'), km: 2 * radiusOf('earth'), go: () => select('earth') },
+    { name: tr('Moon’s orbit'), km: 2 * orbitKm('moon'), go: () => around(2.6 * orbitKm('moon'), { kind: 'body', id: 'earth' }, 'earth') },
+    { name: tr('Nearest star'), km: starsAway[0] * LY_KM, go: () => around(2.6 * starsAway[0] * LY_KM) },
+    { name: tr('Stars we see'), km: 2 * starsAway[starsAway.length >> 1] * LY_KM, go: () => overlook(vistaOf('stars')!, { kind: 'vista', id: 'stars' }) },
+    { name: tr('Earth’s orbit'), km: 2 * orbitKm('earth'), go: () => around(2.6 * orbitKm('earth')) },
   ]
   /** Which of them the view is at. */
   function stopNow() {
     const about = topic()
-    if (about.kind === 'near') return 'Nearest star'
-    if (about.kind === 'far') return 'Stars we see'
-    if (about.kind === 'vista') return about.id === 'galaxy' ? 'Galaxy' : 'Stars we see'
-    if (about.kind === 'body') return about.id === 'earth' ? 'Earth' : ''
-    return about.kind === 'system' && Math.abs(Math.log(gauge.km / (OVERVIEW_KM * tallness()))) < 1 ? 'System' : ''
+    if (about.kind === 'near') return tr('Nearest star')
+    if (about.kind === 'far') return tr('Stars we see')
+    if (about.kind === 'vista') return about.id === 'galaxy' ? tr('Galaxy') : tr('Stars we see')
+    if (about.kind === 'body') return about.id === 'earth' ? tr('Earth') : ''
+    return about.kind === 'system' && Math.abs(Math.log(gauge.km / (OVERVIEW_KM * tallness()))) < 1 ? tr('System') : ''
   }
   /** In perspective, sizes only hold at one distance. */
   const measured = () => selected() ?? (target as BodyId)
@@ -2189,12 +2196,12 @@ async function start() {
     gauge.update(2 * camera.tan * awayFrom(id), 2 * camera.tan * (isPoint(id) ? 100 : radiusOf(id) * 1.05), 2 * camera.tan * MAX_HEIGHT)
   }
   function tellScale() {
-    if (ride) return gauge.say('', 'from the Sun', '')
+    if (ride) return gauge.say('', tr('from the Sun'), '')
     // Who looks at a constellation from Earth would take the width at Earth for a width in the sky.
     gauge.quiet = figure() !== null && fromHome()
-    const away = camera.perspective ? `at ${called(measured())}` : ''
+    const away = camera.perspective ? tr`at ${called(measured())}` : ''
     // Light-years already say how long light needs.
-    gauge.say(away, away ? 'top to bottom' : 'from top to bottom', gauge.km < LY_KM ? lightTime(gauge.km) : '', stopNow())
+    gauge.say(away, away ? tr('top to bottom') : tr('from top to bottom'), gauge.km < LY_KM ? lightTime(gauge.km) : '', stopNow())
   }
 
   /** What labels keep clear of: the screen edge, all words and all controls. */
@@ -2350,7 +2357,7 @@ async function start() {
   // ---- every frame ------------------------------------------------------------------------
   const clockTime = $('#clock time')
   const clockSpeed = $('#clock span')
-  const date = new Intl.DateTimeFormat('en-US', {
+  const date = new Intl.DateTimeFormat(locale, {
     timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   })
   const pivot = $('#pivot')
@@ -2698,7 +2705,7 @@ async function start() {
       if (line < 0) return { ...p, visible: false }
       ends[line] = to
       const y = line < below ? center.y + half + (line + 0.5) * NAME_ROOM : center.y - half - (line - below + 0.5) * NAME_ROOM
-      const name = down ? { x: line ? p.x - half - NAME_GAP - width : p.x + half + NAME_GAP, y: p.y } : { x, y }
+      const name = down ? { x: line ? Math.max(6, p.x - half - NAME_GAP - width) : Math.min(innerWidth - 6 - width, p.x + half + NAME_GAP), y: p.y } : { x, y }
       return { ...p, name, visible }
     })
   }
@@ -2734,7 +2741,7 @@ async function start() {
     }
     if (t < RANGE.start || t > RANGE.end) {
       t = Math.max(RANGE.start, Math.min(RANGE.end, t))
-      if (!paused) say(t === RANGE.start ? 'The simulation starts in 1950.' : 'The simulation ends in 2100.')
+      if (!paused) say(t === RANGE.start ? tr('The simulation starts in 1950.') : tr('The simulation ends in 2100.'))
       paused = true
     }
     if (ride && (t - ride.t0) * DAY >= ride.seconds) {
@@ -2784,7 +2791,7 @@ async function start() {
       sinceText = 0
       set(clockTime, `${date.format(new Date(toUnix(t) * 1000))} UTC`)
       const speed = SPEEDS[Math.abs(gear) - 1][1]
-      set(clockSpeed, paused ? 'Paused' : ride ? (ride.speed === 1 ? '' : `${ride.speed}× real time`) : gear < 0 ? `Backward: ${speed.toLowerCase()}` : gear > 1 ? speed : '')
+      set(clockSpeed, paused ? tr('Paused') : ride ? (ride.speed === 1 ? '' : tr`${ride.speed}× real time`) : gear < 0 ? tr`Backward: ${speed.toLowerCase()}` : gear > 1 ? speed : '')
       showStates()
       outgrow()
       $('#turn').hidden = camera.mode !== 'iso'
@@ -2821,7 +2828,7 @@ async function start() {
       if (tour !== null) endTour()
       if (thing) choose(thing.id)
       else if (route) route.guide ? startGuide(route.guide) : lineUp()
-      else if (hash.length > 1) say('Damaged link. Here is the whole system.')
+      else if (hash.length > 1) say(tr('Damaged link. Here is the whole system.'))
     })
     return Boolean(view || thing || route)
   }
@@ -2867,7 +2874,7 @@ start().catch((error: unknown) => {
   document.body.classList.add('words-only')
   const status = $('#status')
   status.textContent = error instanceof LoadError
-    ? 'The data could not be loaded. Please check your connection and reload the page.'
-    : 'The 3D view needs WebGL 2 and could not start here. Below is what it shows, as text.'
+    ? tr('The data could not be loaded. Please check your connection and reload the page.')
+    : tr('The 3D view needs WebGL 2 and could not start here. Below is what it shows, as text.')
   status.classList.add('on')
 })

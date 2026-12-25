@@ -12,6 +12,7 @@ import { axesOf, type Axes } from './rotation.ts'
 import { surface, toward } from './sphere.ts'
 import { AU_KM, add, radiusOf, scale, sub, unit, type SolarSystem } from './system.ts'
 import { RANGE } from './time.ts'
+import { tr } from './words.ts'
 
 /** Distances in a direction, both in the border's own axes and units. */
 type Reach = (u: Vec3) => number
@@ -94,28 +95,28 @@ const saturn = flattened((u) => flared(SATURN, 0.688 - (0.024 * u[1]) / (Math.hy
 
 const FIELDS: Partial<Record<BodyId, Field>> = {
   mercury: {
-    nose: 1.42, shape: flared(1.42, 0.5), ends: [2, 3], view: 9, north: 479, by: 'MESSENGER, 2011 and 2012', source: ['mercuryField'],
-    text: 'Mercury’s field is weak, so its edge lies close above the ground. Its center is 479 km north of Mercury’s own. The outline fades out three radii behind the planet, where the data it rests on ends.',
+    nose: 1.42, shape: flared(1.42, 0.5), ends: [2, 3], view: 9, north: 479, by: tr('MESSENGER, 2011 and 2012'), source: ['mercuryField'],
+    text: tr('Mercury’s field is weak, so its edge lies close above the ground. Its center is 479 km north of Mercury’s own. The outline fades out three radii behind the planet, where the data it rests on ends.'),
   },
   earth: {
-    nose: EARTH.nose, shape: flared(EARTH.nose, EARTH.flare), ends: [62, 80], view: 200, range: ['In strong or weak solar wind', '8 or 13 radii'], by: 'Four satellites', source: ['earthField', 'earthWind'],
-    text: 'The Moon passes through the tail for four or five days around every full moon. The outline ends a little behind the Moon’s orbit, but the real tail is more than 6.3 million km long.',
+    nose: EARTH.nose, shape: flared(EARTH.nose, EARTH.flare), ends: [62, 80], view: 200, range: [tr('In strong or weak solar wind'), tr('8 or 13 radii')], by: tr('Four satellites'), source: ['earthField', 'earthWind'],
+    text: tr('The Moon passes through the tail for four or five days around every full moon. The outline ends a little behind the Moon’s orbit, but the real tail is more than 6.3 million km long.'),
   },
   jupiter: {
-    nose: JUPITER.nose, shape: jupiter, ends: [60, 90], view: 350, range: ['In strong or weak solar wind', '51 or 89 radii'], by: 'Four spacecraft, 1992 to 2018', source: ['jupiterField', 'jupiterLargest'],
-    text: 'No other planet’s field is larger: ten Suns would fit in it side by side. In usual solar wind, its edge lies at 65 to 71 radii, depending on how it is calculated. The smaller value is drawn. The outline fades out 90 radii behind Jupiter, where too few spacecraft have crossed the edge. The real tail goes on far beyond.',
+    nose: JUPITER.nose, shape: jupiter, ends: [60, 90], view: 350, range: [tr('In strong or weak solar wind'), tr('51 or 89 radii')], by: tr('Four spacecraft, 1992 to 2018'), source: ['jupiterField', 'jupiterLargest'],
+    text: tr('No other planet’s field is larger: ten Suns would fit in it side by side. In usual solar wind, its edge lies at 65 to 71 radii, depending on how it is calculated. The smaller value is drawn. The outline fades out 90 radii behind Jupiter, where too few spacecraft have crossed the edge. The real tail goes on far beyond.'),
   },
   saturn: {
-    nose: SATURN, shape: saturn, ends: [20, 38], view: 170, range: ['Its two usual sizes', '21 and 27 radii'], by: 'Cassini, 2004 to 2013', source: ['saturnField', 'saturnDawn'],
-    text: 'At Saturn, hot gas inside the field can decide its size almost alone, whatever the solar wind does. The outline shows the more common of two usual sizes. It is 14% flatter from pole to pole than a round one, and reaches a little farther on the morning side. It fades out behind Saturn, where Cassini’s crossings end.',
+    nose: SATURN, shape: saturn, ends: [20, 38], view: 170, range: [tr('Its two usual sizes'), tr('21 and 27 radii')], by: tr('Cassini, 2004 to 2013'), source: ['saturnField', 'saturnDawn'],
+    text: tr('At Saturn, hot gas inside the field can decide its size almost alone, whatever the solar wind does. The outline shows the more common of two usual sizes. It is 14% flatter from pole to pole than a round one, and reaches a little farther on the morning side. It fades out behind Saturn, where Cassini’s crossings end.'),
   },
   uranus: {
-    nose: 18, shape: parabola(18), ends: [-6, 0], view: 75, by: 'Voyager 2, January 1986', source: ['uranusField', 'uranusVisit'],
-    text: 'Only one spacecraft ever crossed it, so this is its size on that day, with a simple curve as its shape. Only the side toward the Sun is drawn.',
+    nose: 18, shape: parabola(18), ends: [-6, 0], view: 75, by: tr('Voyager 2, January 1986'), source: ['uranusField', 'uranusVisit'],
+    text: tr('Only one spacecraft ever crossed it, so this is its size on that day, with a simple curve as its shape. Only the side toward the Sun is drawn.'),
   },
   neptune: {
-    nose: 26.5, shape: parabola(26.5), ends: [-9, 0], view: 110, by: 'Voyager 2, August 1989', source: ['neptuneField', 'uranusField'],
-    text: 'Only one spacecraft ever crossed it, and even that place is uncertain. So this is its size on that day, with the shape used for Uranus. Only the side toward the Sun is drawn.',
+    nose: 26.5, shape: parabola(26.5), ends: [-9, 0], view: 110, by: tr('Voyager 2, August 1989'), source: ['neptuneField', 'uranusField'],
+    text: tr('Only one spacecraft ever crossed it, and even that place is uncertain. So this is its size on that day, with the shape used for Uranus. Only the side toward the Sun is drawn.'),
   },
 }
 export const fieldOf = (id: BodyId) => FIELDS[id]
@@ -167,13 +168,15 @@ export type BorderId = keyof typeof TABLE
 
 export interface Border extends Omit<Entry, 'article'> {
   id: BorderId
+  /** The name in English. */
+  key: string
   /** Another word for this kind, for the search. */
   also: string
   wikipedia: string
 }
 
 export const BORDERS: Border[] = Object.entries(TABLE).map(([id, { article, ...more }]) =>
-  ({ ...more, id: id as BorderId, also: 'Border', wikipedia: `https://en.wikipedia.org/wiki/${article}` }))
+  ({ ...more, key: more.name, name: tr(more.name), called: tr(more.called), where: tr(more.where), id: id as BorderId, also: 'Border', wikipedia: `https://en.wikipedia.org/wiki/${article}` }))
 const BY_ID = new Map(BORDERS.map((b) => [b.id as string, b]))
 export const borderOf = (id: string) => BY_ID.get(id)
 

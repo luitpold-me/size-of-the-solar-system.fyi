@@ -13,6 +13,7 @@ import { PARSEC_LY } from './star-files.ts'
 import { pairOf, partnerOf } from './pairs.ts'
 import type { Straight } from './stars.ts'
 import { RANGE, toUnix } from './time.ts'
+import { dateIn, locale, tr } from './words.ts'
 
 /** Every value on screen names its source. The type makes `source` mandatory. */
 export const SOURCES = {
@@ -227,84 +228,84 @@ export interface Note {
 
 const USGS = 'https://astrogeology.usgs.gov/search/map'
 const PHOTOJOURNAL = 'https://photojournal.jpl.nasa.gov/catalog'
-const VOYAGER_GALILEO: Note = { text: 'Put together from pictures by Voyager, 1979, and Galileo, 1995 to 2003. Some places are much sharper than others.', source: ['usgs', 'voyagerFlybys', 'galileo'] }
-const CASSINI_GREEN: Note = { text: 'Put together from pictures of Cassini’s first ten years at Saturn, in green light.', source: ['photojournal'] }
-const VOYAGER_URANUS: Note = { text: 'Put together from Voyager 2 pictures of January 1986, the only visit so far. Only the south was in sunlight, so nobody has photographed the north.', source: ['uranusMoons', 'wikipedia', 'voyagerFlybys'] }
-const NEW_HORIZONS: Note = { text: 'Put together from New Horizons pictures of July 2015, the only visit so far. Some places are much sharper than others.', source: ['usgs', 'plutoFlyby'] }
+const VOYAGER_GALILEO: Note = { text: tr('Put together from pictures by Voyager, 1979, and Galileo, 1995 to 2003. Some places are much sharper than others.'), source: ['usgs', 'voyagerFlybys', 'galileo'] }
+const CASSINI_GREEN: Note = { text: tr('Put together from pictures of Cassini’s first ten years at Saturn, in green light.'), source: ['photojournal'] }
+const VOYAGER_URANUS: Note = { text: tr('Put together from Voyager 2 pictures of January 1986, the only visit so far. Only the south was in sunlight, so nobody has photographed the north.'), source: ['uranusMoons', 'wikipedia', 'voyagerFlybys'] }
+const NEW_HORIZONS: Note = { text: tr('Put together from New Horizons pictures of July 2015, the only visit so far. Some places are much sharper than others.'), source: ['usgs', 'plutoFlyby'] }
 
 /** How the picture of each surface was made. `page` is where this very map comes from. */
 const SURFACES: Partial<Record<BodyId, Note & { page?: string }>> = {
-  earth: { text: 'Cloud-free satellite composite for December. The blue haze is sunlight scattered in the air, calculated from measured values, at its true height. Exposed like a photo. Clouds, seasons, and city lights are not shown.', source: ['blueMarble', 'air', 'ozone'] },
-  moon: { text: 'Color map from Lunar Reconnaissance Orbiter pictures.', source: ['moonKit'] },
-  mercury: { text: 'Put together from pictures by MESSENGER, which circled Mercury from 2011 to 2015, in near-infrared light. The Sun stood low in them, so shadows are part of the map.', source: ['usgs', 'messenger'], page: `${USGS}/mercury_messenger_mdis_basemap_loi_global_mosaic_166m` },
-  mars: { text: 'Put together from three missions: detail from the Viking orbiters, 1976 to 1980, how light each region is from Mars Global Surveyor, and its tint from Tianwen-1. Dust and ice change with the seasons, and the thin air is not shown.', source: ['usgs', 'marsAlbedo', 'marsTint'], page: `${USGS}/mars_viking_global_color_mosaic_925m` },
-  phobos: { text: 'Put together from 26 Mars Express and 8 Viking pictures. Shadows are part of the map, and some areas are much sharper than others.', source: ['usgs', 'marsExpress'], page: `${USGS}/phobos_mars_express_src_global_mosaic_12m` },
-  jupiter: { text: 'Its clouds as Hubble saw them on December 11, 2025, in color calculated from four filters. They never stand still, so they look different on other dates.', source: ['opal', 'cie'] },
-  io: { text: 'Put together from pictures by Voyager, 1979, and Galileo, 1995 to 2003. The color for the eye is calculated from three filters, one of them infrared. Volcanoes have changed the ground since.', source: ['usgs', 'voyagerFlybys', 'galileo', 'cie'], page: `${USGS}/io_galileo_ssi_voyager_color_merged_global_mosaic_1km` },
+  earth: { text: tr('Cloud-free satellite composite for December. The blue haze is sunlight scattered in the air, calculated from measured values, at its true height. Exposed like a photo. Clouds, seasons, and city lights are not shown.'), source: ['blueMarble', 'air', 'ozone'] },
+  moon: { text: tr('Color map from Lunar Reconnaissance Orbiter pictures.'), source: ['moonKit'] },
+  mercury: { text: tr('Put together from pictures by MESSENGER, which circled Mercury from 2011 to 2015, in near-infrared light. The Sun stood low in them, so shadows are part of the map.'), source: ['usgs', 'messenger'], page: `${USGS}/mercury_messenger_mdis_basemap_loi_global_mosaic_166m` },
+  mars: { text: tr('Put together from three missions: detail from the Viking orbiters, 1976 to 1980, how light each region is from Mars Global Surveyor, and its tint from Tianwen-1. Dust and ice change with the seasons, and the thin air is not shown.'), source: ['usgs', 'marsAlbedo', 'marsTint'], page: `${USGS}/mars_viking_global_color_mosaic_925m` },
+  phobos: { text: tr('Put together from 26 Mars Express and 8 Viking pictures. Shadows are part of the map, and some areas are much sharper than others.'), source: ['usgs', 'marsExpress'], page: `${USGS}/phobos_mars_express_src_global_mosaic_12m` },
+  jupiter: { text: tr('Its clouds as Hubble saw them on December 11, 2025, in color calculated from four filters. They never stand still, so they look different on other dates.'), source: ['opal', 'cie'] },
+  io: { text: tr('Put together from pictures by Voyager, 1979, and Galileo, 1995 to 2003. The color for the eye is calculated from three filters, one of them infrared. Volcanoes have changed the ground since.'), source: ['usgs', 'voyagerFlybys', 'galileo', 'cie'], page: `${USGS}/io_galileo_ssi_voyager_color_merged_global_mosaic_1km` },
   europa: { ...VOYAGER_GALILEO, page: `${USGS}/europa_voyager_galileo_ssi_global_mosaic_500m` },
   ganymede: { ...VOYAGER_GALILEO, page: `${USGS}/ganymede_voyager_galileo_ssi_global_mosaic_1km` },
   callisto: { ...VOYAGER_GALILEO, page: `${USGS}/callisto_galileo_voyager_global_mosaic_1km` },
-  saturn: { text: 'Its bands are the average of each latitude, measured by Hubble in 2025 and, where the rings were in the way, in 2024. Single clouds and storms are not shown.', source: ['opal', 'cie'] },
-  mimas: { text: 'Put together from Cassini pictures, 2004 to 2017.', source: ['photojournal', 'cassini'], page: `${PHOTOJOURNAL}/PIA17214` },
-  enceladus: { text: 'Put together from more than 500 Cassini pictures, 2004 to 2017.', source: ['usgs', 'cassini'], page: `${USGS}/enceladus-cassini-global-mosaic-100m-schenk` },
+  saturn: { text: tr('Its bands are the average of each latitude, measured by Hubble in 2025 and, where the rings were in the way, in 2024. Single clouds and storms are not shown.'), source: ['opal', 'cie'] },
+  mimas: { text: tr('Put together from Cassini pictures, 2004 to 2017.'), source: ['photojournal', 'cassini'], page: `${PHOTOJOURNAL}/PIA17214` },
+  enceladus: { text: tr('Put together from more than 500 Cassini pictures, 2004 to 2017.'), source: ['usgs', 'cassini'], page: `${USGS}/enceladus-cassini-global-mosaic-100m-schenk` },
   tethys: { ...CASSINI_GREEN, page: `${PHOTOJOURNAL}/PIA18439` },
   dione: { ...CASSINI_GREEN, page: `${PHOTOJOURNAL}/PIA18434` },
   rhea: { ...CASSINI_GREEN, page: `${PHOTOJOURNAL}/PIA18438` },
-  iapetus: { text: `${CASSINI_GREEN.text} The dark half is real: it returns 4% of the light, the bright half up to 45%.`, source: ['photojournal', 'wikipedia'], page: `${PHOTOJOURNAL}/PIA18436` },
-  phoebe: { text: 'Put together from Cassini pictures of June 2004. Some areas were only seen coarsely.', source: ['photojournal'], page: `${PHOTOJOURNAL}/PIA07775` },
+  iapetus: { text: tr`${CASSINI_GREEN.text} The dark half is real: it returns 4% of the light, the bright half up to 45%.`, source: ['photojournal', 'wikipedia'], page: `${PHOTOJOURNAL}/PIA18436` },
+  phoebe: { text: tr('Put together from Cassini pictures of June 2004. Some areas were only seen coarsely.'), source: ['photojournal'], page: `${PHOTOJOURNAL}/PIA07775` },
   miranda: VOYAGER_URANUS, ariel: VOYAGER_URANUS, umbriel: VOYAGER_URANUS, titania: VOYAGER_URANUS, oberon: VOYAGER_URANUS,
-  triton: { text: 'Put together from Voyager 2 pictures of August 1989, the only visit so far. The map has more contrast than the eye would see.', source: ['photojournal', 'voyagerFlybys'], page: `${PHOTOJOURNAL}/PIA18668` },
+  triton: { text: tr('Put together from Voyager 2 pictures of August 1989, the only visit so far. The map has more contrast than the eye would see.'), source: ['photojournal', 'voyagerFlybys'], page: `${PHOTOJOURNAL}/PIA18668` },
   pluto: { ...NEW_HORIZONS, page: `${USGS}/pluto_new_horizons_lorri_mvic_global_mosaic_300m` },
   charon: { ...NEW_HORIZONS, page: `${USGS}/charon_new_horizons_lorri_mvic_global_mosaic_300m` },
-  ceres: { text: 'Put together from Dawn pictures of 2015. They were taken in different light, and shadows are part of the map.', source: ['usgs'], page: `${USGS}/ceres_dawn_fc_global_mosaic_140m` },
-  vesta: { text: 'Put together from Dawn pictures of fall 2011, in natural color.', source: ['vestaMap'] },
-  eros: { text: 'Put together from NEAR Shoemaker pictures, 2000 and 2001, in green light. The map shows how light the ground is, without shadows.', source: ['usgs'], page: `${USGS}/near_msi_albedo_mosaics` },
+  ceres: { text: tr('Put together from Dawn pictures of 2015. They were taken in different light, and shadows are part of the map.'), source: ['usgs'], page: `${USGS}/ceres_dawn_fc_global_mosaic_140m` },
+  vesta: { text: tr('Put together from Dawn pictures of fall 2011, in natural color.'), source: ['vestaMap'] },
+  eros: { text: tr('Put together from NEAR Shoemaker pictures, 2000 and 2001, in green light. The map shows how light the ground is, without shadows.'), source: ['usgs'], page: `${USGS}/near_msi_albedo_mosaics` },
 }
 
 /** Spacecraft were there and maps exist, but retouched by hand or without places that show whether they are turned right. */
-const NO_MAP: Note = { text: 'No map of it is shown, because none could be checked.', source: ['smallMaps'] }
+const NO_MAP: Note = { text: tr('No map of it is shown, because none could be checked.'), source: ['smallMaps'] }
 
-const CLOSE_TWIN: Note = { text: 'A much fainter star circles it closely, within days. It is not shown.', source: ['torres2022'] }
-const CLOSE_TWIN_ALULA: Note = { text: 'A fainter star circles it closely, too. It is not shown.', source: ['griffin1998'] }
+const CLOSE_TWIN: Note = { text: tr('A much fainter star circles it closely, within days. It is not shown.'), source: ['torres2022'] }
+const CLOSE_TWIN_ALULA: Note = { text: tr('A fainter star circles it closely, too. It is not shown.'), source: ['griffin1998'] }
 
 /** Everything else worth knowing about a picture, or the lack of one. The brightened night side is added where it applies. */
 const NOTES: Partial<Record<BodyId, Note[]>> = {
-  'star-betelgeuse': [{ text: 'Its distance is disputed. This one was measured with radio telescopes and the Hipparcos satellite. A model of how the star swells and shrinks puts it at about 550 light-years.', source: ['harper', 'joyce'] }],
-  'star-deneb': [{ text: 'Its distance is disputed. This one is from the Hipparcos satellite. Its spectrum says about 2,600 light-years, and then it would be 1.7 times as large.', source: ['schiller2008'] }],
-  'star-rigel': [{ text: 'It is too bright for the Gaia satellite, so this is the distance of its faint companion. The older Hipparcos satellite measured Rigel itself, less exactly, at 790 to 950 light-years.', source: ['dr4', 'hipparcos'] }],
-  'star-polaris': [{ text: 'It is too bright for the Gaia satellite, so this is the distance of its faint companion. The older Hipparcos satellite measured Polaris itself, at 426 to 439 light-years.', source: ['dr4', 'hipparcos'] }],
+  'star-betelgeuse': [{ text: tr('Its distance is disputed. This one was measured with radio telescopes and the Hipparcos satellite. A model of how the star swells and shrinks puts it at about 550 light-years.'), source: ['harper', 'joyce'] }],
+  'star-deneb': [{ text: tr('Its distance is disputed. This one is from the Hipparcos satellite. Its spectrum says about 2,600 light-years, and then it would be 1.7 times as large.'), source: ['schiller2008'] }],
+  'star-rigel': [{ text: tr('It is too bright for the Gaia satellite, so this is the distance of its faint companion. The older Hipparcos satellite measured Rigel itself, less exactly, at 790 to 950 light-years.'), source: ['dr4', 'hipparcos'] }],
+  'star-polaris': [{ text: tr('It is too bright for the Gaia satellite, so this is the distance of its faint companion. The older Hipparcos satellite measured Polaris itself, at 426 to 439 light-years.'), source: ['dr4', 'hipparcos'] }],
   'star-castor': [CLOSE_TWIN],
   'star-castorb': [CLOSE_TWIN],
   'star-alulaaustralis': [CLOSE_TWIN_ALULA],
   'star-alulaaustralisb': [CLOSE_TWIN_ALULA],
-  sun: [{ text: 'Shown as through a strong filter. The edge is darker and warmer, as measured. The red rim is the chromosphere, up to 5,000 km high. Around it glows the corona, after the average of ten eclipses. Both are far too faint to see beside the disk, so they are brightened and their contrast is reduced: even at the edge, the corona is about 250,000 times fainter than the disk. Sunspots and streamers are not shown.', source: ['limbDarkening', 'chromosphere', 'corona'] }],
+  sun: [{ text: tr('Shown as through a strong filter. The edge is darker and warmer, as measured. The red rim is the chromosphere, up to 5,000 km high. Around it glows the corona, after the average of ten eclipses. Both are far too faint to see beside the disk, so they are brightened and their contrast is reduced: even at the edge, the corona is about 250,000 times fainter than the disk. Sunspots and streamers are not shown.'), source: ['limbDarkening', 'chromosphere', 'corona'] }],
   saturn: [
-    { text: 'The rings are as dense as Cassini measured on December 8, 2008, and as bright as Hubble saw them on June 6, 2018. They are only about 5 to 30 m thick, so seen from the side they vanish. The faint D, F, G, and E rings are not shown.', source: ['ringOpacity', 'opal', 'ringPhase', 'ringThickness'] },
+    { text: tr('The rings are as dense as Cassini measured on December 8, 2008, and as bright as Hubble saw them on June 6, 2018. They are only about 5 to 30 m thick, so seen from the side they vanish. The faint D, F, G, and E rings are not shown.'), source: ['ringOpacity', 'opal', 'ringPhase', 'ringThickness'] },
   ],
-  jupiter: [{ text: 'Its four rings are clouds of dust so thin that of 200,000 rays of light from above, at most about one hits a grain. They are taken to be as dark as those of Uranus and brightened a lot, the faintest ones most, except in front of sunlit clouds. Their places are true.', source: ['jupiterRings', 'jupiterRingTable', 'jupiterRingSheet', 'darkRings'] }],
-  venus: [{ text: 'Its clouds hide the ground and are mostly white. Their well-known patterns come from pictures that include ultraviolet light.', source: ['venusClouds'] }],
+  jupiter: [{ text: tr('Its four rings are clouds of dust so thin that of 200,000 rays of light from above, at most about one hits a grain. They are taken to be as dark as those of Uranus and brightened a lot, the faintest ones most, except in front of sunlit clouds. Their places are true.'), source: ['jupiterRings', 'jupiterRingTable', 'jupiterRingSheet', 'darkRings'] }],
+  venus: [{ text: tr('Its clouds hide the ground and are mostly white. Their well-known patterns come from pictures that include ultraviolet light.'), source: ['venusClouds'] }],
   deimos: [NO_MAP],
-  ida: [NO_MAP, { text: 'Its small moon Dactyl is not shown.', source: ['wikipedia'] }],
-  didymos: [{ text: 'Its small moon Dimorphos is not shown.', source: ['wikipedia'] }],
-  eris: [{ text: 'Its moon Dysnomia is not shown.', source: ['wikipedia'] }],
-  haumea: [{ text: 'Its moons Hiʻiaka and Namaka are not shown, nor is its ring.', source: ['wikipedia'] }],
-  makemake: [{ text: 'Its small moon is not shown.', source: ['wikipedia'] }],
+  ida: [NO_MAP, { text: tr('Its small moon Dactyl is not shown.'), source: ['wikipedia'] }],
+  didymos: [{ text: tr('Its small moon Dimorphos is not shown.'), source: ['wikipedia'] }],
+  eris: [{ text: tr('Its moon Dysnomia is not shown.'), source: ['wikipedia'] }],
+  haumea: [{ text: tr('Its moons Hiʻiaka and Namaka are not shown, nor is its ring.'), source: ['wikipedia'] }],
+  makemake: [{ text: tr('Its small moon is not shown.'), source: ['wikipedia'] }],
   itokawa: [NO_MAP],
-  titan: [{ text: 'An orange haze hides its ground.', source: ['wikipedia'] }],
+  titan: [{ text: tr('An orange haze hides its ground.'), source: ['wikipedia'] }],
   uranus: [
-    { text: 'Its faint clouds are not shown.', source: ['wikipedia'] },
-    { text: 'Nine of its 13 rings are only a few km wide, and as dark as coal. Their places and oval shapes are true. All 13 are brightened, the faintest ones most, except in front of sunlit clouds, and none gets thinner than a pixel.', source: ['uranusRings', 'uranusRingTable', 'uranusOuterRings', 'darkRings'] },
+    { text: tr('Its faint clouds are not shown.'), source: ['wikipedia'] },
+    { text: tr('Nine of its 13 rings are only a few km wide, and as dark as coal. Their places and oval shapes are true. All 13 are brightened, the faintest ones most, except in front of sunlit clouds, and none gets thinner than a pixel.'), source: ['uranusRings', 'uranusRingTable', 'uranusOuterRings', 'darkRings'] },
   ],
   neptune: [
-    { text: 'Its clouds are not shown.', source: ['wikipedia'] },
-    { text: 'Its five rings are thin: outside of the arcs, they let more than 99% of the light pass. They are taken to be as dark as those of Uranus and brightened, the faintest ones most, except in front of sunlit clouds. None gets thinner than a pixel. How dense Arago is has not been published, so it is drawn like Lassell, the ring it borders.', source: ['neptuneRings', 'darkRings'] },
-    { text: 'Its outermost ring has denser arcs, which come and go. Fraternité and Egalité are shown from 1989 to 2022, while they were watched, as long as they were in 1989. Courage and Liberté had faded away by 2009. Sincérité, first seen in 2021, is not shown, because nobody has published how long it is.', source: ['neptuneArcs', 'neptuneArcPlaces', 'newArc'] },
+    { text: tr('Its clouds are not shown.'), source: ['wikipedia'] },
+    { text: tr('Its five rings are thin: outside of the arcs, they let more than 99% of the light pass. They are taken to be as dark as those of Uranus and brightened, the faintest ones most, except in front of sunlit clouds. None gets thinner than a pixel. How dense Arago is has not been published, so it is drawn like Lassell, the ring it borders.'), source: ['neptuneRings', 'darkRings'] },
+    { text: tr('Its outermost ring has denser arcs, which come and go. Fraternité and Egalité are shown from 1989 to 2022, while they were watched, as long as they were in 1989. Courage and Liberté had faded away by 2009. Sincérité, first seen in 2021, is not shown, because nobody has published how long it is.'), source: ['neptuneArcs', 'neptuneArcPlaces', 'newArc'] },
   ],
-  moon: [{ text: 'The color is that of its near side, measured from Earth.', source: ['rolo', 'apollo'] }],
-  charon: [{ text: 'Its color rests on two filters.', source: ['mboss'] }],
-  pluto: [{ text: 'Pluto and Charon both circle a point outside Pluto. The line is the path of that point.', source: ['horizons'] }],
-  apophis: [{ text: 'On April 13, 2029, it passes about 31,600 km above the ground, closer than some satellites. Radar shows a long shape, about 450 by 170 m. It is shown as a ball.', source: ['wikipedia'] }],
-  hyperion: [{ text: 'It tumbles so chaotically that nobody can say which side it shows on a given day.', source: ['pck'] }],
+  moon: [{ text: tr('The color is that of its near side, measured from Earth.'), source: ['rolo', 'apollo'] }],
+  charon: [{ text: tr('Its color rests on two filters.'), source: ['mboss'] }],
+  pluto: [{ text: tr('Pluto and Charon both circle a point outside Pluto. The line is the path of that point.'), source: ['horizons'] }],
+  apophis: [{ text: tr('On April 13, 2029, it passes about 31,600 km above the ground, closer than some satellites. Radar shows a long shape, about 450 by 170 m. It is shown as a ball.'), source: ['wikipedia'] }],
+  hyperion: [{ text: tr('It tumbles so chaotically that nobody can say which side it shows on a given day.'), source: ['pck'] }],
 }
 
 /** What there is to say about a probe besides its position. All dates are UTC. */
@@ -320,49 +321,51 @@ interface Flight {
   patched?: true
 }
 const path = (text: string, ...source: SourceId[]): Note => ({ text, source: source.length ? source : ['horizons'] })
-const measured = (until: string, then = 'a prediction') => path(`JPL’s path follows measurements until ${until}. After that it is ${then}.`)
-const history = 'It is meant for history, not for precise work.'
+/** A date as it stands in the table below, in the language of the page. */
+const written = (date: string) => dateIn(new Date(`${date} UTC`), { month: 'long', day: 'numeric', year: 'numeric' })
+const measured = (until: string, then = tr('a prediction')) => path(tr`JPL’s path follows measurements until ${written(until)}. After that it is ${then}.`)
+const history = tr('It is meant for history, not for precise work.')
 const FLIGHTS: Partial<Record<BodyId, Flight>> = {
-  voyager1: { launched: 'September 5, 1977', by: 'voyager', patched: true, path: path('Until January 1, 1981, JPL’s path is only a rough one, made to match the known events. From then on it follows measurements until 1992. After that it is calculated.') },
-  voyager2: { launched: 'August 20, 1977', by: 'voyager', patched: true, path: path('Until August 29, 1989, JPL’s path is only a rough one, made to match the known events. From then on it follows measurements until 1992. After that it is calculated.') },
+  voyager1: { launched: 'September 5, 1977', by: 'voyager', patched: true, path: path(tr('Until January 1, 1981, JPL’s path is only a rough one, made to match the known events. From then on it follows measurements until 1992. After that it is calculated.')) },
+  voyager2: { launched: 'August 20, 1977', by: 'voyager', patched: true, path: path(tr('Until August 29, 1989, JPL’s path is only a rough one, made to match the known events. From then on it follows measurements until 1992. After that it is calculated.')) },
   // 01:49 UTC, still March 2 in Florida.
-  pioneer10: { launched: 'March 3, 1972', by: 'wikipedia', patched: true, path: path(`How JPL’s path was made is not well known. ${history}`) },
-  pioneer11: { launched: 'April 6, 1973', by: 'pioneer11', patched: true, path: path(`How JPL’s path was made is not well known. ${history}`) },
+  pioneer10: { launched: 'March 3, 1972', by: 'wikipedia', patched: true, path: path(tr`How JPL’s path was made is not well known. ${history}`) },
+  pioneer11: { launched: 'April 6, 1973', by: 'pioneer11', patched: true, path: path(tr`How JPL’s path was made is not well known. ${history}`) },
   newhorizons: { launched: 'January 19, 2006', by: 'newhorizons', path: measured('July 20, 2026') },
   webb: { launched: 'December 25, 2021', path: measured('December 13, 2026') },
   parker: { launched: 'August 12, 2018', path: measured('November 15, 2026') },
   solarorbiter: { launched: 'February 10, 2020', path: measured('December 6, 2026') },
-  bepicolombo: { launched: 'October 20, 2018', over: path('BepiColombo has circled Mercury since November 2026. Its quick orbits from December 14, 2026, on are not shown.') },
-  messenger: { launched: 'August 3, 2004', over: path('MESSENGER circled Mercury from March 18, 2011, to 2015. These quick orbits are not shown.', 'horizons', 'wikipedia') },
-  mariner2: { launched: 'August 27, 1962', path: path(`JPL’s path is rebuilt from the radio signals of 1962. ${history}`), over: path('JPL’s path for Mariner 2 ends on December 31, 1962, 17 days after it passed Venus.') },
-  roadster: { launched: 'February 6, 2018', path: path('JPL’s path follows sightings from February 8 to March 19, 2018. After that it is calculated. By the 2080s, it may be off by several million km.') },
+  bepicolombo: { launched: 'October 20, 2018', over: path(tr('BepiColombo has circled Mercury since November 2026. Its quick orbits from December 14, 2026, on are not shown.')) },
+  messenger: { launched: 'August 3, 2004', over: path(tr('MESSENGER circled Mercury from March 18, 2011, to 2015. These quick orbits are not shown.'), 'horizons', 'wikipedia') },
+  mariner2: { launched: 'August 27, 1962', path: path(tr`JPL’s path is rebuilt from the radio signals of 1962. ${history}`), over: path(tr('JPL’s path for Mariner 2 ends on December 31, 1962, 17 days after it passed Venus.')) },
+  roadster: { launched: 'February 6, 2018', path: path(tr('JPL’s path follows sightings from February 8 to March 19, 2018. After that it is calculated. By the 2080s, it may be off by several million km.')) },
   hera: { launched: 'October 7, 2024', path: measured('November 1, 2026') },
-  dart: { launched: 'November 24, 2021', over: path('DART hit Dimorphos, the moon of Didymos, on September 26, 2022.') },
+  dart: { launched: 'November 24, 2021', over: path(tr('DART hit Dimorphos, the moon of Didymos, on September 26, 2022.')) },
   psychecraft: { launched: 'October 13, 2023', path: measured('December 10, 2026') },
   lucy: { launched: 'October 16, 2021', path: measured('November 22, 2026') },
-  galileo: { launched: 'October 18, 1989', path: path('JPL’s path follows measurements until August 12, 2002. The last year is calculated.'), over: path('Galileo plunged into Jupiter’s atmosphere on September 21, 2003.') },
+  galileo: { launched: 'October 18, 1989', path: path(tr('JPL’s path follows measurements until August 12, 2002. The last year is calculated.')), over: path(tr('Galileo plunged into Jupiter’s atmosphere on September 21, 2003.')) },
   junocraft: { launched: 'August 5, 2011', path: measured('November 23, 2026') },
   clipper: { launched: 'October 14, 2024', path: measured('December 9, 2026') },
   juice: { launched: 'April 14, 2023', path: measured('November 18, 2026') },
-  ulysses: { launched: 'October 6, 1990', patched: true, path: measured('June 29, 2009', 'calculated') },
-  cassini: { launched: 'October 15, 1997', over: path('Cassini burned up in Saturn’s atmosphere on September 15, 2017.') },
+  ulysses: { launched: 'October 6, 1990', patched: true, path: measured('June 29, 2009', tr('calculated')) },
+  cassini: { launched: 'October 15, 1997', over: path(tr('Cassini burned up in Saturn’s atmosphere on September 15, 2017.')) },
 }
 
-const inUTC = (options: Intl.DateTimeFormatOptions) => (t: number) => new Date(toUnix(t) * 1000).toLocaleDateString('en-US', { timeZone: 'UTC', ...options })
+const inUTC = (options: Intl.DateTimeFormatOptions) => (t: number) => dateIn(new Date(toUnix(t) * 1000), options)
 export const monthOf = inUTC({ month: 'long', year: 'numeric' })
 const dayOf = inUTC({ month: 'long', day: 'numeric', year: 'numeric' })
 export const shortDay = inUTC({ month: 'short', day: 'numeric', year: 'numeric' })
 export const monthDay = inUTC({ month: 'long', day: 'numeric' })
 
 const grounded = (launched: string, name: string, t: number, source: SourceId = 'horizons') =>
-  toUnix(t) * 1000 < Date.parse(`${launched} UTC`) ? path(`Before ${launched}, ${name} was still on the ground.`, source) : undefined
+  toUnix(t) * 1000 < Date.parse(`${launched} UTC`) ? path(tr`Before ${written(launched)}, ${name} was still on the ground.`, source) : undefined
 
 /** Why something cannot be shown at a moment outside its data. */
 export function absence(id: BodyId, t: number, system: SolarSystem): Note {
   const { start, end } = system.span(id)
   const flight = FLIGHTS[id]
-  if (t > end) return flight?.over ?? path(`JPL’s data for ${called(id)} ends in ${monthOf(end)}.`)
-  return (flight && grounded(flight.launched, called(id), t, flight.by)) ?? path(`JPL’s data for ${called(id)} starts in ${monthOf(start)}.`)
+  if (t > end) return flight?.over ?? path(tr`JPL’s data for ${called(id)} ends in ${monthOf(end)}.`)
+  return (flight && grounded(flight.launched, called(id), t, flight.by)) ?? path(tr`JPL’s data for ${called(id)} starts in ${monthOf(start)}.`)
 }
 
 /** What is known about an orbit without a place on it. */
@@ -370,11 +373,11 @@ export function orbitFacts(orbit: Orbit, t: number): Fact[] {
   const ring = ringOf(orbit, t)!
   const gm = physical('earth')!.gm!
   return [
-    { label: 'Above the ground', value: `${formatKm(Math.round(heightOf(ring)))} on average`, source: ['horizons', 'pck'] },
-    { label: 'Tilt to the equator', value: `${ring.tilt.toFixed(1)}°`, source: ['horizons', 'pck'] },
-    { label: 'One orbit takes', value: formatDuration(2 * Math.PI * Math.sqrt(ring.km ** 3 / gm)), source: ['horizons', 'gm'] },
-    { label: 'Speed around Earth', value: `${sig(Math.sqrt(gm / ring.km), 3)} km/s`, source: ['horizons', 'gm'] },
-    { label: 'Launched', value: orbit.launched, source: ['horizons'] },
+    { label: tr('Above the ground'), value: tr`${formatKm(Math.round(heightOf(ring)))} on average`, source: ['horizons', 'pck'] },
+    { label: tr('Tilt to the equator'), value: `${sig(ring.tilt, 3)}°`, source: ['horizons', 'pck'] },
+    { label: tr('One orbit takes'), value: formatDuration(2 * Math.PI * Math.sqrt(ring.km ** 3 / gm)), source: ['horizons', 'gm'] },
+    { label: tr('Speed around Earth'), value: `${sig(Math.sqrt(gm / ring.km), 3)} km/s`, source: ['horizons', 'gm'] },
+    { label: tr('Launched'), value: written(orbit.launched), source: ['horizons'] },
   ]
 }
 
@@ -382,16 +385,22 @@ export function orbitNotes(orbit: Orbit, t: number): Note[] {
   const { called, last, usualMiss, mostMiss } = orbit
   const degrees = Math.abs(ringOf(orbit, t)!.turn).toFixed(0)
   return [
-    path(`The line is the orbit of ${called}, without its place on it. Past places are known but not included, and future ones can be predicted for only a few days. At true scale it is far too small to see.`),
-    path(`Earth is not a perfect ball, and that turns the orbit by about ${degrees}° a day. At 1 year per second, that is too fast to follow, so the line is hidden.`, 'horizons', 'precession'),
-    ...(t > last ? [path(`JPL’s data shown here ends on ${dayOf(last)}. After that, the orbit goes on turning at the same pace here. In the past, half a year of that would usually have been off by about ${Math.max(1, Math.round(usualMiss))}°, and at worst by ${mostMiss}°.`)] : []),
+    path(tr`The line is the orbit of ${called}, without its place on it. Past places are known but not included, and future ones can be predicted for only a few days. At true scale it is far too small to see.`),
+    path(tr`Earth is not a perfect ball, and that turns the orbit by about ${degrees}° a day. At 1 year per second, that is too fast to follow, so the line is hidden.`, 'horizons', 'precession'),
+    ...(t > last ? [path(tr`JPL’s data shown here ends on ${dayOf(last)}. After that, the orbit goes on turning at the same pace here. In the past, half a year of that would usually have been off by about ${Math.max(1, Math.round(usualMiss))}°, and at worst by ${mostMiss}°.`)] : []),
   ]
 }
 
 export function orbitAbsence(orbit: Orbit, t: number): Note {
   const { called, last, launched } = orbit
-  if (t > last) return path(`The data shown here for the orbit of ${called} ends on ${dayOf(last)}. The orbit changes too much to be calculated for long after that.`)
-  return grounded(launched, called, t) ?? path(`JPL’s data for ${called} starts on ${dayOf(spanOf(orbit).start)}.`)
+  if (t > last) return path(tr`The data shown here for the orbit of ${called} ends on ${dayOf(last)}. The orbit changes too much to be calculated for long after that.`)
+  return grounded(launched, called, t) ?? path(tr`JPL’s data for ${called} starts on ${dayOf(spanOf(orbit).start)}.`)
+}
+
+/** "5" and not "5 days" where "10 days" follows. */
+export const sharedUnit = (first: string, second: string) => {
+  const unit = second.replace(/^\S+/, '')
+  return first.endsWith(unit) ? first.slice(0, -unit.length) : first
 }
 
 /** What is known about a border nobody can see. */
@@ -401,13 +410,13 @@ export function borderFacts({ id, planet, unit, least }: Border, system: SolarSy
     const { nose, range, by, source } = field
     const [first] = source
     return [
-      { label: 'From the center toward the Sun', value: `About ${formatKm(Number((nose * unit).toPrecision(2)))}`, source },
-      { label: `In radii of ${info(planet).name}`, value: `About ${sig(nose, 3)}`, source },
+      { label: tr('From the center toward the Sun'), value: tr`About ${formatKm(Number((nose * unit).toPrecision(2)))}`, source },
+      { label: tr`In radii of ${info(planet).name}`, value: tr`About ${sig(nose, 3)}`, source },
       ...(range ? [{ label: range[0], value: range[1], source: [first] }] : []),
-      { label: 'Measured by', value: by, source: [first] },
+      { label: tr('Measured by'), value: by, source: [first] },
     ]
   }
-  const span = (from: number, to: number) => `${n0.format(from)} to ${n0.format(to)} au`
+  const span = (from: number, to: number) => tr`${n0.format(from)} to ${n0.format(to)} au`
   if (id === 'oort') {
     // As rough as the guesses they come from.
     const light = OORT.map((au) => lightTime(au * AU_KM, 2))
@@ -415,38 +424,38 @@ export function borderFacts({ id, planet, unit, least }: Border, system: SolarSy
     const [start, end] = [9862, 9862 + 365.25].map((t) => length(system.position('voyager1', t)) / AU_KM)
     const years = OORT.slice(0, 2).map((au) => Math.round((2027 + (au - start) / (end - start)) / 100) * 100)
     return [
-      { label: 'Inner edge', value: span(OORT[0], OORT[1]), source: ['oort'] },
-      { label: 'Outer edge', value: span(OORT[2], OORT[3]), source: ['oort'] },
-      { label: 'Sunlight reaches the inner edge after', value: `${light[0].replace(' days', '')} to ${light[1]}`, source: ['oort', 'light'] },
-      { label: 'And the outer edge after', value: `${light[2]} to ${light[3]}`, source: ['oort', 'light'] },
-      { label: 'Voyager 1 reaches the inner edge', value: `Between the years ${years[0]} and ${years[1]}`, source: ['oort', 'horizons'] },
+      { label: tr('Inner edge'), value: span(OORT[0], OORT[1]), source: ['oort'] },
+      { label: tr('Outer edge'), value: span(OORT[2], OORT[3]), source: ['oort'] },
+      { label: tr('Sunlight reaches the inner edge after'), value: tr`${sharedUnit(light[0], light[1])} to ${light[1]}`, source: ['oort', 'light'] },
+      { label: tr('And the outer edge after'), value: tr`${light[2]} to ${light[3]}`, source: ['oort', 'light'] },
+      { label: tr('Voyager 1 reaches the inner edge'), value: tr`Between the years ${years[0]} and ${years[1]}`, source: ['oort', 'horizons'] },
     ]
   }
   return [
-    { label: 'Nearest measured edge, from the Sun', value: `About ${formatKm(Number((least * unit).toPrecision(2)))} (${n0.format(least)} au)`, source: ['ibex'] },
-    { label: 'Sunlight gets there after', value: `About ${Math.round((least * unit) / C_KM_S / 3600)} hours`, source: ['ibex', 'light'] },
-    { label: 'Voyager 1 left it', value: 'August 25, 2012, at 122 au', source: ['interstellar'] },
-    { label: 'Voyager 2 left it', value: 'November 5, 2018, at 119 au', source: ['voyager2Edge'] },
-    { label: 'The Voyagers crossed the inner line', value: 'In 2004 at 94 au, and in 2007 at 84 au', source: ['interstellar'] },
+    { label: tr('Nearest measured edge, from the Sun'), value: tr`About ${formatKm(Number((least * unit).toPrecision(2)))} (${n0.format(least)} au)`, source: ['ibex'] },
+    { label: tr('Sunlight gets there after'), value: tr`About ${Math.round((least * unit) / C_KM_S / 3600)} hours`, source: ['ibex', 'light'] },
+    { label: tr('Voyager 1 left it'), value: tr('August 25, 2012, at 122 au'), source: ['interstellar'] },
+    { label: tr('Voyager 2 left it'), value: tr('November 5, 2018, at 119 au'), source: ['voyager2Edge'] },
+    { label: tr('The Voyagers crossed the inner line'), value: tr('In 2004 at 94 au, and in 2007 at 84 au'), source: ['interstellar'] },
   ]
 }
 
-const FAINT = 'Nobody can see it, so its outline is only a guide.'
+const FAINT = tr('Nobody can see it, so its outline is only a guide.')
 export function borderNotes({ id, planet }: Border): Note[] {
   const field = planet && fieldOf(planet)
   if (field) return [
-    { text: `${FAINT} It is the same on every date here, but the real one moves in and out as the solar wind pushes harder or weaker.`, source: ['magnetosphere'] },
+    { text: tr`${FAINT} It is the same on every date here, but the real one moves in and out as the solar wind pushes harder or weaker.`, source: ['magnetosphere'] },
     { text: field.text, source: [field.source[0], ...(planet === 'earth' ? ['moonTail', 'magnetosphere'] as const : field.source.slice(1))] },
   ]
   if (id === 'oort') return [
-    { text: 'Some comets come from all directions and take thousands of years or more to return. To explain them, Jan Oort proposed a shell of icy bodies around the Sun in 1950. Nobody has ever seen one of them that far out.', source: ['oort', 'oortHistory'] },
-    { text: 'The distances above are estimates. The haze shows a cut through the shell, full where all of them agree and fading where they differ. Its brightness means nothing.', source: ['oort'] },
+    { text: tr('Some comets come from all directions and take thousands of years or more to return. To explain them, Jan Oort proposed a shell of icy bodies around the Sun in 1950. Nobody has ever seen one of them that far out.'), source: ['oort', 'oortHistory'] },
+    { text: tr('The distances above are estimates. The haze shows a cut through the shell, full where all of them agree and fading where they differ. Its brightness means nothing.'), source: ['oort'] },
   ]
   return [
-    { text: `${FAINT} At the outer line, the solar wind ends and the space between the stars begins. At the inner line, the wind suddenly slows down. What lies between them is called the heliosheath.`, source: ['interstellar'] },
-    { text: `The inner line comes from a simulation. How far the outer one lies beyond it was sounded by the IBEX satellite in ${SOUNDED.length} directions, from 2009 to 2019. Most are good to within 10 to 15 au. Where they are less certain, the outline is fainter. Behind the Sun on its way through space, only the least distance is known, so the outline stays open there.`, source: ['ibex'] },
-    { text: 'The same shape is shown on every date, but the real one breathes with the Sun, by 5 to 10 au. The Voyagers crossed both lines up to 10 au away from where they are drawn. They have been outside since then, even where the outline seems to surround them.', source: ['ibex', 'horizons'] },
-    { text: 'Whether the heliosphere has a long tail is still debated. The first maps by the IMAP satellite, from 2026, suggest that its edge is wavy.', source: ['ibex', 'imap'] },
+    { text: tr`${FAINT} At the outer line, the solar wind ends and the space between the stars begins. At the inner line, the wind suddenly slows down. What lies between them is called the heliosheath.`, source: ['interstellar'] },
+    { text: tr`The inner line comes from a simulation. How far the outer one lies beyond it was sounded by the IBEX satellite in ${SOUNDED.length} directions, from 2009 to 2019. Most are good to within 10 to 15 au. Where they are less certain, the outline is fainter. Behind the Sun on its way through space, only the least distance is known, so the outline stays open there.`, source: ['ibex'] },
+    { text: tr('The same shape is shown on every date, but the real one breathes with the Sun, by 5 to 10 au. The Voyagers crossed both lines up to 10 au away from where they are drawn. They have been outside since then, even where the outline seems to surround them.'), source: ['ibex', 'horizons'] },
+    { text: tr('Whether the heliosphere has a long tail is still debated. The first maps by the IMAP satellite, from 2026, suggest that its edge is wavy.'), source: ['ibex', 'imap'] },
   ]
 }
 
@@ -458,37 +467,37 @@ const WITH_DOTS = new Set(BODIES.filter((b) => b.dot).map((b) => b.parent))
 function starNotes(id: BodyId, system: SolarSystem): Note[] {
   const b = physical(id)
   const { measured } = straightOf(id, system)
-  const dot = 'a dot, as bright as the star would look from there. More than 100 light-years away from the Sun, all stars are brightened so that you can see them.'
+  const dot = tr('a dot, as bright as the star would look from there. More than 100 light-years away from the Sun, all stars are brightened so that you can see them.')
   const pair = pairOf(id)
   const twins: Note[] = pair ? [{
-    text: `${info(id).name} and ${info(partnerOf(id) as BodyId).name} circle their common center of mass on their measured orbit. They stand where we see them on the date shown, although that light is years old.${pair.either ? ' Which of them is nearer to us is not known for sure. So this is one of two possible orbits, and the other one is its mirror image in depth.' : ''}`,
+    text: tr`${info(id).name} and ${info(partnerOf(id) as BodyId).name} circle their common center of mass on their measured orbit. They stand where we see them on the date shown, although that light is years old.${pair.either ? tr(' Which of them is nearer to us is not known for sure. So this is one of two possible orbits, and the other one is its mirror image in depth.') : ''}`,
     source: pair.from,
   }] : []
-  if (!b?.radii) return [{ text: `Its place is shown, but not its size. What you see is ${dot}`, source: ['hyg'] }, ...twins]
+  if (!b?.radii) return [{ text: tr`Its place is shown, but not its size. What you see is ${dot}`, source: ['hyg'] }, ...twins]
   const { radii, light, from } = b
   const small = radii[0] < 0.05 * radiusOf('sun')
   return [
-    { text: `Its size is true. ${small ? 'It follows from its light, its temperature, and its distance' : 'Telescopes that work together measured how wide it looks from Earth, and its distance gives the rest'}.`, source: [from.size!, measured] },
-    { text: 'Its color follows from its temperature, next to a white Sun. How its edge darkens comes from a model.', source: [light!.kelvin[0] < 3500 ? 'coolStarlight' : 'starlight', 'cie', 'starEdges'] },
-    ...(light!.belt ? [{ text: 'It turns so fast that it is flat, and brighter at its poles than at its equator. This and how it leans come from the same measurement.', source: [from.size!] } as Note] : []),
-    { text: 'Up close, all stars look equally bright here, although they are not. Spots are not shown.', source: ['wikipedia'] },
-    { text: `From farther away it is ${dot}`, source: ['hyg'] },
+    { text: tr`Its size is true. ${small ? tr('It follows from its light, its temperature, and its distance') : tr('Telescopes that work together measured how wide it looks from Earth, and its distance gives the rest')}.`, source: [from.size!, measured] },
+    { text: tr('Its color follows from its temperature, next to a white Sun. How its edge darkens comes from a model.'), source: [light!.kelvin[0] < 3500 ? 'coolStarlight' : 'starlight', 'cie', 'starEdges'] },
+    ...(light!.belt ? [{ text: tr('It turns so fast that it is flat, and brighter at its poles than at its equator. This and how it leans come from the same measurement.'), source: [from.size!] } as Note] : []),
+    { text: tr('Up close, all stars look equally bright here, although they are not. Spots are not shown.'), source: ['wikipedia'] },
+    { text: tr`From farther away it is ${dot}`, source: ['hyg'] },
     ...twins,
   ]
 }
 
-const EARTH_DATES = 'It is where we see it from Earth on the date shown. That light left about 27,000 years earlier.'
+const EARTH_DATES = tr('It is where we see it from Earth on the date shown. That light left about 27,000 years earlier.')
 const HOLE_NOTES: Note[] = [
-  { text: 'The black globe is as large as the horizon of a black hole of this mass that does not spin. Nothing comes back from in there. How fast it really spins is not known.', source: ['horizon', 'centerOrbits'] },
-  { text: 'The ring is what the Event Horizon Telescope saw in 2017 with radio waves 1.3 mm long. No eye sees those, so it has no color here, and its brightness means nothing. Its width is measured, but its thickness only roughly. Some parts of it were brighter than others, but nobody knows for sure which, so here it is even.', source: ['centerImage'] },
-  { text: 'Nobody has seen it from any side but ours. Here it looks the same from everywhere. Its gravity also bends the light of whatever is behind it. That is not shown.', source: ['centerImage'] },
-  { text: `Many more stars are around it. Shown are the ${CLOSE_STARS.length} whose orbits two studies agree on, to within a quarter of half their length at any time from 1950 to 2100.`, source: ['centerOrbits', 'centerOrbits2022', 'youngOrbits', 'olderOrbits'] },
+  { text: tr('The black globe is as large as the horizon of a black hole of this mass that does not spin. Nothing comes back from in there. How fast it really spins is not known.'), source: ['horizon', 'centerOrbits'] },
+  { text: tr('The ring is what the Event Horizon Telescope saw in 2017 with radio waves 1.3 mm long. No eye sees those, so it has no color here, and its brightness means nothing. Its width is measured, but its thickness only roughly. Some parts of it were brighter than others, but nobody knows for sure which, so here it is even.'), source: ['centerImage'] },
+  { text: tr('Nobody has seen it from any side but ours. Here it looks the same from everywhere. Its gravity also bends the light of whatever is behind it. That is not shown.'), source: ['centerImage'] },
+  { text: tr`Many more stars are around it. Shown are the ${CLOSE_STARS.length} whose orbits two studies agree on, to within a quarter of half their length at any time from 1950 to 2100.`, source: ['centerOrbits', 'centerOrbits2022', 'youngOrbits', 'olderOrbits'] },
   { text: EARTH_DATES, source: ['centerOrbits', 'light'] },
 ]
 const closeNotes = ({ from }: CloseStar): Note[] => [
-  { text: 'Nobody has measured how large it is, so only its position is shown. For a few of these stars, their light gives an estimate.', source: ['centerLight'] },
-  { text: 'The gravity of the black hole is so strong that the orbit itself slowly turns. That follows from the theory of relativity.', source: ['centerOrbits'] },
-  { text: `Two studies of its orbit were compared, and the newer one is shown. ${EARTH_DATES}`, source: from },
+  { text: tr('Nobody has measured how large it is, so only its position is shown. For a few of these stars, their light gives an estimate.'), source: ['centerLight'] },
+  { text: tr('The gravity of the black hole is so strong that the orbit itself slowly turns. That follows from the theory of relativity.'), source: ['centerOrbits'] },
+  { text: tr`Two studies of its orbit were compared, and the newer one is shown. ${EARTH_DATES}`, source: from },
 ]
 
 export function noteOf(id: BodyId, system: SolarSystem): Note[] {
@@ -499,21 +508,21 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   if (isProbe(id)) {
     const { path, patched } = FLIGHTS[id]!
     if (path) notes.push(path)
-    notes.push({ text: 'Only its position is shown. At true scale it is far too small to see.', source: ['horizons'] })
-    if (patched) notes.push({ text: 'JPL has two slightly different paths for its flybys, one around the Sun and one around the planet. Close to a planet the second is used, with a slow change between them over the months before and after.', source: ['horizons'] })
+    notes.push({ text: tr('Only its position is shown. At true scale it is far too small to see.'), source: ['horizons'] })
+    if (patched) notes.push({ text: tr('JPL has two slightly different paths for its flybys, one around the Sun and one around the planet. Close to a planet the second is used, with a slow change between them over the months before and after.'), source: ['horizons'] })
     const jump = system.jump(id)
-    if (jump) notes.push({ text: `JPL’s path was put together from several solutions and jumps where they meet, by up to ${formatKm(jump.km)}, on ${dayOf(jump.t)}.`, source: ['horizons'] })
+    if (jump) notes.push({ text: tr`JPL’s path was put together from several solutions and jumps where they meet, by up to ${formatKm(jump.km)}, on ${dayOf(jump.t)}.`, source: ['horizons'] })
     return notes
   }
   const b = physical(id)!
   const parent = info(id).parent
   const motion: Note[] = b.falls ? [{
-    text: `Between positions from JPL that lie years apart, its motion is calculated here, with the pull of ${info(parent!).name} and its large moons, the Sun, and the other giant planets.`,
+    text: tr`Between positions from JPL that lie years apart, its motion is calculated here, with the pull of ${info(parent!).name} and its large moons, the Sun, and the other giant planets.`,
     source: ['horizons', 'laskar', SHAPES[parent!]!],
   }] : []
   if (!b.radii) return [
-    { text: 'Nobody has measured its size, only guessed it from its brightness. So just its position is shown.', source: ['wikipedia'] }, ...more, ...motion,
-    ...(b.falls ? [{ text: 'JPL does not say how certain this position is. Some moons like this were seen so briefly that they count as lost.', source: ['horizons', 'lostMoons'] } as Note] : []),
+    { text: tr('Nobody has measured its size, only guessed it from its brightness. So just its position is shown.'), source: ['wikipedia'] }, ...more, ...motion,
+    ...(b.falls ? [{ text: tr('JPL does not say how certain this position is. Some moons like this were seen so briefly that they count as lost.'), source: ['horizons', 'lostMoons'] } as Note] : []),
   ]
   const map = MAPS[id]
   const percent = (x: number) => `${sig(x * 100, x < 1 ? 2 : 3)}%`
@@ -521,37 +530,37 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   if (map) {
     const { text, source } = SURFACES[id]!
     notes.push({ text, source })
-    if (map.unseen > 0.001) notes.push({ text: `The plain part, ${percent(map.unseen)} of the surface, is where no good picture exists.`, source: [source[0]] })
+    if (map.unseen > 0.001) notes.push({ text: tr`The plain part, ${percent(map.unseen)} of the surface, is where no good picture exists.`, source: [source[0]] })
     // Earth's picture holds true values already.
-    if (id !== 'earth') notes.push({ text: `Its average brightness ${b.color ? 'and color are the measured ones' : 'is the measured one. Its color is not known here, so it stays gray'}.`, source: measured })
-    if (map.dimmed < 0.99) notes.push({ text: `It is drawn at ${percent(map.dimmed)} of that, so that its lightest places do not turn plain white.`, source: [b.from.albedo!] })
+    if (id !== 'earth') notes.push({ text: tr`Its average brightness ${b.color ? tr('and color are the measured ones') : tr('is the measured one. Its color is not known here, so it stays gray')}.`, source: measured })
+    if (map.dimmed < 0.99) notes.push({ text: tr`It is drawn at ${percent(map.dimmed)} of that, so that its lightest places do not turn plain white.`, source: [b.from.albedo!] })
   } else if (id !== 'sun') {
-    const share = b.albedos ? `${sig(b.albedos[0] * 100, 2)} to ${percent(b.albedos[1])}` : b.albedoBelow ? `less than ${percent(b.albedoBelow)}` : percent(b.albedo!)
-    const why = b.albedoBelow ? '. Half of that is shown.' : b.albedosBy && { side: ', depending on the side. The middle is shown.', study: ', depending on the study. The middle is shown.' }[b.albedosBy]
-    notes.push({ text: `${b.color ? 'Without a map, it is drawn in the measured average color of its disk' : 'Its color is not known here, so it is plain gray'}. Fully lit, it looks ${share} as bright as a white disk of its size${why ?? '.'}`, source: measured })
-    if (b.albedo! > 2 / 3) notes.push({ text: 'It throws more light straight back than a matte white ball could, so it is drawn as bright as the screen allows.', source: [b.from.albedo!] })
+    const share = b.albedos ? tr`${sig(b.albedos[0] * 100, 2)} to ${percent(b.albedos[1])}` : b.albedoBelow ? tr`less than ${percent(b.albedoBelow)}` : percent(b.albedo!)
+    const why = b.albedoBelow ? tr('. Half of that is shown.') : b.albedosBy && { side: tr(', depending on the side. The middle is shown.'), study: tr(', depending on the study. The middle is shown.') }[b.albedosBy]
+    notes.push({ text: tr`${b.color ? tr('Without a map, it is drawn in the measured average color of its disk') : tr('Its color is not known here, so it is plain gray')}. Fully lit, it looks ${share} as bright as a white disk of its size${why ?? '.'}`, source: measured })
+    if (b.albedo! > 2 / 3) notes.push({ text: tr('It throws more light straight back than a matte white ball could, so it is drawn as bright as the screen allows.'), source: [b.from.albedo!] })
   }
   notes.push(...more)
-  if (WITH_DOTS.has(id)) notes.push({ text: 'Moons whose size nobody has measured are dots. These appear from farther away, unless small bodies are switched off in the menu, and mark places, not sizes or brightnesses.', source: ['horizons'] })
-  if (b.faces) notes.push({ text: `The published model of its rotation is too rough for 150 years. So its axis is from there, and the side that faces ${info(parent!).name} follows from its position.`, source: [b.from.spin!, 'horizons'] })
-  if (b.lengths) notes.push({ text: 'Its real shape is not round. Which way it points at a given time is not known here, so it is shown as a ball of the same volume.', source: [b.from.size!] })
+  if (WITH_DOTS.has(id)) notes.push({ text: tr('Moons whose size nobody has measured are dots. These appear from farther away, unless small bodies are switched off in the menu, and mark places, not sizes or brightnesses.'), source: ['horizons'] })
+  if (b.faces) notes.push({ text: tr`The published model of its rotation is too rough for 150 years. So its axis is from there, and the side that faces ${info(parent!).name} follows from its position.`, source: [b.from.spin!, 'horizons'] })
+  if (b.lengths) notes.push({ text: tr('Its real shape is not round. Which way it points at a given time is not known here, so it is shown as a ball of the same volume.'), source: [b.from.size!] })
   // Only larger ones are made round by their own weight.
-  else if (parent && !b.model && b.radii[0] === b.radii[2] && b.radii[0] < 200) notes.push({ text: 'Only its average size is known well, not its shape. It is shown as a ball.', source: [b.from.size!] })
-  else if (b.model && b.radii[1] < b.radii[0] * 0.95) notes.push({ text: 'Its real shape is irregular. It is shown as a smooth body with the same length, width, and height.', source: [b.from.size!] })
+  else if (parent && !b.model && b.radii[0] === b.radii[2] && b.radii[0] < 200) notes.push({ text: tr('Only its average size is known well, not its shape. It is shown as a ball.'), source: [b.from.size!] })
+  else if (b.model && b.radii[1] < b.radii[0] * 0.95) notes.push({ text: tr('Its real shape is irregular. It is shown as a smooth body with the same length, width, and height.'), source: [b.from.size!] })
   notes.push(...motion)
   return notes
 }
 
-const n0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
-export const sig = (x: number, digits = 4) => new Intl.NumberFormat('en-US', { maximumSignificantDigits: digits }).format(x)
+const n0 = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 })
+export const sig = (x: number, digits = 4) => new Intl.NumberFormat(locale, { maximumSignificantDigits: digits }).format(x)
 
-export const trillions = (km: number) => `${sig(km / 1e12)} trillion km`
+export const trillions = (km: number) => tr`${sig(km / 1e12)} trillion km`
 
 export function formatKm(km: number) {
-  if (km >= LY_KM) return `${sig(km / LY_KM)} light-year${sig(km / LY_KM) === '1' ? '' : 's'}`
+  if (km >= LY_KM) return tr`${sig(km / LY_KM)} light-year${sig(km / LY_KM) === '1' ? '' : 's'}`
   if (km >= 1e12) return trillions(km)
-  if (km >= 1e9) return `${sig(km / 1e9)} billion km`
-  if (km >= 1e6) return `${sig(km / 1e6)} million km`
+  if (km >= 1e9) return tr`${sig(km / 1e9)} billion km`
+  if (km >= 1e6) return tr`${sig(km / 1e6)} million km`
   if (km >= 100) return `${n0.format(km)} km`
   if (km >= 1) return `${sig(km, 3)} km`
   return `${sig(km * 1000, 3)} m`
@@ -561,16 +570,16 @@ export const formatAu = (km: number) => `${sig(km / AU_KM)} au`
 
 export function formatDuration(seconds: number) {
   if (seconds < 1) return `${sig(seconds * 1000, 3)} ms`
-  if (seconds < 60) return `${sig(seconds, 3)} s`
+  if (seconds < 60) return tr`${sig(seconds, 3)} s`
   // Where it says no seconds, the minutes are rounded.
   const s = seconds < 3599.5 ? Math.round(seconds) : Math.round(seconds / 60) * 60
   const [d, h, m] = [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60]
-  if (seconds > 1000 * 86400) return `${sig(seconds / 86400 / 365.25)} years`
-  if (d > 9) return `${sig(seconds / 86400, 5)} days`
-  if (d > 1) return `${d} d ${h} h ${m} min`
-  if (d) return `${24 + h} h ${m} min`
-  if (h) return `${h} h ${m} min`
-  return `${m} min ${s % 60} s`
+  if (seconds > 1000 * 86400) return tr`${sig(seconds / 86400 / 365.25)} years`
+  if (d > 9) return tr`${sig(seconds / 86400, 5)} days`
+  if (d > 1) return tr`${d} d ${h} h ${m} min`
+  if (d) return tr`${24 + h} h ${m} min`
+  if (h) return tr`${h} h ${m} min`
+  return tr`${m} min ${s % 60} s`
 }
 
 /** Light needs so many seconds for a distance. */
@@ -579,7 +588,7 @@ export const lightTime = (km: number, digits = 3) => roughly(km / C_KM_S, digits
 /** Nobody needs months of travel to the hour, so long times are rounded. */
 export function roughly(seconds: number, digits = 3) {
   const days = seconds / 86400
-  return days > 365.25 ? `${sig(days / 365.25, digits)} years` : days > 9 ? `${sig(days, digits)} days` : formatDuration(days * 86400)
+  return days > 365.25 ? tr`${sig(days / 365.25, digits)} years` : days > 9 ? tr`${sig(days, digits)} days` : formatDuration(days * 86400)
 }
 
 const G = 6.6743e-20 // km^3 kg^-1 s^-2, CODATA 2022
@@ -609,16 +618,16 @@ export function yearLeft(id: BodyId, t: number, system: SolarSystem) {
   const off = years * straightOf(id, system).error
   const before = (x: number) => new Date(toUnix(t - x * 365.25) * 1000).getUTCFullYear()
   const year = before(years)
-  if (year < 1000 || off > 100) return `about ${sig(years, 2)} years ago`
-  if (before(years + off) === before(years - off)) return `in ${year}`
+  if (year < 1000 || off > 100) return tr`about ${sig(years, 2)} years ago`
+  if (before(years + off) === before(years - off)) return tr`in ${year}`
   const step = [1, 5, 10, 50, 100].find((s) => s > off)!
-  return `around ${Math.round(year / step) * step}`
+  return tr`around ${Math.round(year / step) * step}`
 }
 
 /** A distance from or to a star, with as many digits as its error allows. */
 export function formatFar(km: number, id: BodyId, system: SolarSystem) {
   const { error } = straightOf(id, system)
-  return km < LY_KM ? formatKm(km) : `${sig(km / LY_KM, Math.max(2, Math.min(4, 1 - Math.floor(Math.log10(error)))))} light-years`
+  return km < LY_KM ? formatKm(km) : tr`${sig(km / LY_KM, Math.max(2, Math.min(4, 1 - Math.floor(Math.log10(error)))))} light-years`
 }
 
 /** Temperature of a surface. Only the Sun and stars have one here. */
@@ -627,8 +636,8 @@ function heatOf(id: BodyId, all: boolean): Fact[] {
   if (!light) return []
   const { kelvin, kelvinOff } = light
   const celsius = (k: number) => `${n0.format(Math.round((k - 273.15) / 10) * 10)} °C`
-  const exact = all ? ` (${kelvin.map((k) => n0.format(k)).join(' and ')} K${kelvinOff ? `, give or take ${kelvinOff}` : ''})` : ''
-  return [{ label: 'Surface temperature', value: `${kelvin.length > 1 ? `${celsius(kelvin[0])} at the equator, ${celsius(kelvin[1])} at the poles` : celsius(kelvin[0])}${exact}`, source: [from!.heat!], main: id !== 'sun' }]
+  const exact = all ? ` (${kelvin.map((k) => n0.format(k)).join(tr(' and '))} K${kelvinOff ? tr`, give or take ${kelvinOff}` : ''})` : ''
+  return [{ label: tr('Surface temperature'), value: `${kelvin.length > 1 ? tr`${celsius(kelvin[0])} at the equator, ${celsius(kelvin[1])} at the poles` : celsius(kelvin[0])}${exact}`, source: [from!.heat!], main: id !== 'sun' }]
 }
 
 /** Diameter of a star, next to one that people know. */
@@ -640,12 +649,12 @@ function starSize(id: BodyId, all: boolean, measured: SourceId): Fact[] {
   const km = (radius: number) => formatKm(Number((2 * radius).toPrecision(digits)))
   // White dwarfs are as small as planets.
   const next = radii[0] < 0.05 * radiusOf('sun') ? 'earth' : 'sun'
-  const times = `${sig(radii[0] / radiusOf(next), digits)} times ${next === 'sun' ? 'the Sun' : 'Earth'}`
+  const times = tr`${sig(radii[0] / radiusOf(next), digits)} times ${next === 'sun' ? tr('the Sun') : tr('Earth')}`
   const flat = radii[2] < radii[0]
   const source = [from!.size!, measured]
   return [
-    { label: flat ? 'Diameter at the equator' : 'Diameter', value: `${km(radii[0])}, ${times}${all || off > 0.1 ? `, give or take ${sig(off * 100, 2)}%` : ''}`, source, main: true },
-    ...(flat ? [{ label: 'From pole to pole', value: km(radii[2]), source }] : []),
+    { label: flat ? tr('Diameter at the equator') : tr('Diameter'), value: `${km(radii[0])}, ${times}${all || off > 0.1 ? tr`, give or take ${sig(off * 100, 2)}%` : ''}`, source, main: true },
+    ...(flat ? [{ label: tr('From pole to pole'), value: km(radii[2]), source }] : []),
   ]
 }
 
@@ -653,7 +662,7 @@ function starSize(id: BodyId, all: boolean, measured: SourceId): Fact[] {
 const SUN_MAGNITUDE = 4.81
 function sunFrom(id: BodyId, t: number, system: SolarSystem) {
   const magnitude = SUN_MAGNITUDE + 5 * Math.log10(system.distance(id, 'sun', t) / LY_KM / PARSEC_LY / 10)
-  return magnitude > 6.5 ? 'Too faint for the naked eye' : `A star of magnitude ${sig(magnitude, 2)}`
+  return magnitude > 6.5 ? tr('Too faint for the naked eye') : tr`A star of magnitude ${sig(magnitude, 2)}`
 }
 
 function starFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fact[] {
@@ -663,23 +672,23 @@ function starFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fa
   const far = system.distance(id, 'earth', t)
   const off = (far / LY_KM) * error
   const out: Fact[] = [
-    { label: 'From Earth', value: `${formatFar(far, id, system)}${all ? ` (${trillions(far)})` : ''}`, source: [measured], main: true },
-    { label: 'The light we see left it', value: yearLeft(id, t, system), source: [measured, 'light'], main: true },
-    { label: 'Constellation', value: figureOf(`figure-${star.con.toLowerCase()}`)!.name, source: ['hyg'] },
-    { label: 'Brightness from Earth', value: `Magnitude ${sig(star.mag, 3)}${star.varies ? ', but it varies' : ''}`, source: ['hyg'] },
+    { label: tr('From Earth'), value: `${formatFar(far, id, system)}${all ? ` (${trillions(far)})` : ''}`, source: [measured], main: true },
+    { label: tr('The light we see left it'), value: yearLeft(id, t, system), source: [measured, 'light'], main: true },
+    { label: tr('Constellation'), value: figureOf(`figure-${star.con.toLowerCase()}`)!.name, source: ['hyg'] },
+    { label: tr('Brightness from Earth'), value: tr`Magnitude ${sig(star.mag, 3)}${star.varies ? tr(', but it varies') : ''}`, source: ['hyg'] },
     ...heatOf(id, all),
-    { label: 'The Sun from there', value: sunFrom(id, t, system), source: [measured, 'sunMagnitude'] },
-    ...(physical(id)?.planets ? [{ label: 'Known planets', value: String(physical(id)!.planets), source: ['exoplanets'] } as Fact] : []),
+    { label: tr('The Sun from there'), value: sunFrom(id, t, system), source: [measured, 'sunMagnitude'] },
+    ...(physical(id)?.planets ? [{ label: tr('Known planets'), value: String(physical(id)!.planets), source: ['exoplanets'] } as Fact] : []),
     ...(pair ? [
-      { label: `Its partner ${info(partner!).name}`, value: formatKm(Number(system.distance(id, partner!, t).toPrecision(3))), source: pair.from, main: true, to: partner },
-      { label: 'One orbit', value: `${sig(pair.days / 365.25, pair.days > 36525 ? 2 : 3)} years`, source: pair.from },
+      { label: tr`Its partner ${info(partner!).name}`, value: formatKm(Number(system.distance(id, partner!, t).toPrecision(3))), source: pair.from, main: true, to: partner },
+      { label: tr('One orbit'), value: tr`${sig(pair.days / 365.25, pair.days > 36525 ? 2 : 3)} years`, source: pair.from },
     ] : []),
-    { label: star.across ? 'Speed across the sky' : pair ? 'Speed of both relative to the Sun' : 'Speed relative to the Sun', value: `${sig(kmPerSecond, 3)} km/s`, source: pair ? [measured, pair.speed] : older && !star.across ? [measured, 'hyg'] : [measured] },
+    { label: star.across ? tr('Speed across the sky') : pair ? tr('Speed of both relative to the Sun') : tr('Speed relative to the Sun'), value: `${sig(kmPerSecond, 3)} km/s`, source: pair ? [measured, pair.speed] : older && !star.across ? [measured, 'hyg'] : [measured] },
   ]
   // What is known to one part in a hundred needs no warning on the simple card.
   out.splice(2, 0, ...starSize(id, all, measured))
-  if (all || error > 0.01) out.splice(1, 0, { label: 'Give or take', value: off < 0.01 ? 'less than 0.01 light-years' : `${sig(off, 2)} light-years`, source: [measured], main: true })
-  if (all && star.type) out.push({ label: 'Spectral type', value: star.type.replace(/\+?\.+$/, ''), source: ['hyg'] })
+  if (all || error > 0.01) out.splice(1, 0, { label: tr('Give or take'), value: off < 0.01 ? tr('less than 0.01 light-years') : tr`${sig(off, 2)} light-years`, source: [measured], main: true })
+  if (all && star.type) out.push({ label: tr('Spectral type'), value: star.type.replace(/\+?\.+$/, ''), source: ['hyg'] })
   return out
 }
 
@@ -687,8 +696,8 @@ function starFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fa
 const farFacts = (id: BodyId, t: number, system: SolarSystem): Fact[] => {
   const { measured } = straightOf(id, system)
   return [
-    { label: 'From Earth', value: formatFar(system.distance(id, 'earth', t), id, system), source: [measured], main: true },
-    { label: 'The light we see left it', value: yearLeft(id, t, system), source: [measured, 'light'], main: true },
+    { label: tr('From Earth'), value: formatFar(system.distance(id, 'earth', t), id, system), source: [measured], main: true },
+    { label: tr('The light we see left it'), value: yearLeft(id, t, system), source: [measured, 'light'], main: true },
   ]
 }
 
@@ -697,12 +706,12 @@ function holeFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fa
   const { horizonKm, ring, suns } = HOLE
   return [
     ...farFacts(id, t, system),
-    { label: 'Mass', value: `${sig(suns / 1e6, 2)} million Suns${all ? ` (${formatMass(HOLE.gm / G)})` : ''}`, source: all ? [measured, 'gravity'] : [measured], main: true },
-    { label: 'Diameter of its horizon', value: `${sig((2 * horizonKm) / 1e6, 3)} million km, ${sig(horizonKm / radiusOf('sun'), 2)} times the Sun`, source: [measured, 'horizon'], main: true },
-    { label: 'Diameter of the ring of light', value: `${sig((2 * ring.km) / 1e6, 2)} million km`, source: ['centerImage', measured], main: true },
-    ...(all ? [{ label: 'Give or take', value: `${sig((system.distance(id, 'earth', t) / LY_KM) * error, 2)} light-years`, source: [measured, 'centerImage'] } as Fact] : []),
-    { label: 'Stars shown around it', value: String(CLOSE_STARS.length), source: ['centerOrbits', 'youngOrbits'] },
-    { label: 'Speed relative to the Sun', value: `${sig(kmPerSecond, 3)} km/s, mostly from the Sun’s own orbit around the center`, source: ['galaxyTurn', 'arms'] },
+    { label: tr('Mass'), value: tr`${sig(suns / 1e6, 2)} million Suns${all ? ` (${formatMass(HOLE.gm / G)})` : ''}`, source: all ? [measured, 'gravity'] : [measured], main: true },
+    { label: tr('Diameter of its horizon'), value: tr`${sig((2 * horizonKm) / 1e6, 3)} million km, ${sig(horizonKm / radiusOf('sun'), 2)} times the Sun`, source: [measured, 'horizon'], main: true },
+    { label: tr('Diameter of the ring of light'), value: tr`${sig((2 * ring.km) / 1e6, 2)} million km`, source: ['centerImage', measured], main: true },
+    ...(all ? [{ label: tr('Give or take'), value: tr`${sig((system.distance(id, 'earth', t) / LY_KM) * error, 2)} light-years`, source: [measured, 'centerImage'] } as Fact] : []),
+    { label: tr('Stars shown around it'), value: String(CLOSE_STARS.length), source: ['centerOrbits', 'youngOrbits'] },
+    { label: tr('Speed relative to the Sun'), value: tr`${sig(kmPerSecond, 3)} km/s, mostly from the Sun’s own orbit around the center`, source: ['galaxyTurn', 'arms'] },
   ]
 }
 
@@ -716,15 +725,15 @@ function closeStarFacts(id: BodyId, t: number, system: SolarSystem, all: boolean
   const next = start + Math.ceil((t - start) / days) * days
   const source = [from[0]]
   return [
-    { label: `From ${hole}`, value: formatKm(Number(length(curve.position(t)).toPrecision(3))), source, main: true, to: info(id).parent },
-    { label: 'Speed around it', value: `${sig(speed, 3)} km/s, ${sig((speed / C_KM_S) * 100, 2)}% of the speed of light`, source: [...source, 'light'], main: true },
-    { label: 'One orbit', value: `${sig(days / 365.25, 3)} years`, source, main: true },
-    { label: 'When closest', value: formatKm(Number((half * (1 - e)).toPrecision(3))), source, main: true },
-    { label: 'Next time closest', value: next > RANGE.end ? 'After 2100' : `In ${new Date(toUnix(next) * 1000).getUTCFullYear()}`, source, main: true },
-    { label: 'When farthest', value: formatKm(Number((half * (1 + e)).toPrecision(3))), source },
-    { label: 'Two studies differ by', value: `Up to ${formatKm(off)}`, source: from },
+    { label: tr`From ${hole}`, value: formatKm(Number(length(curve.position(t)).toPrecision(3))), source, main: true, to: info(id).parent },
+    { label: tr('Speed around it'), value: tr`${sig(speed, 3)} km/s, ${sig((speed / C_KM_S) * 100, 2)}% of the speed of light`, source: [...source, 'light'], main: true },
+    { label: tr('One orbit'), value: tr`${sig(days / 365.25, 3)} years`, source, main: true },
+    { label: tr('When closest'), value: formatKm(Number((half * (1 - e)).toPrecision(3))), source, main: true },
+    { label: tr('Next time closest'), value: next > RANGE.end ? tr('After 2100') : tr`In ${new Date(toUnix(next) * 1000).getUTCFullYear()}`, source, main: true },
+    { label: tr('When farthest'), value: formatKm(Number((half * (1 + e)).toPrecision(3))), source },
+    { label: tr('Two studies differ by'), value: tr`Up to ${formatKm(off)}`, source: from },
     ...farFacts(id, t, system).map((f) => ({ ...f, main: false })),
-    ...(all ? [{ label: 'Shape of its orbit', value: `Eccentricity ${sig(e, 3)}`, source } as Fact] : []),
+    ...(all ? [{ label: tr('Shape of its orbit'), value: tr`Eccentricity ${sig(e, 3)}`, source } as Fact] : []),
   ]
 }
 
@@ -736,7 +745,7 @@ const PASSES: Partial<Record<BodyId, [first: Pass, closest: Pass]>> = {
   pioneer11: [['Proxima Centauri', 18.3, 1.04], ['TYC 992-192-1', 928.3, 0.245]],
 }
 type Pass = [star: string, thousandYears: number, parsecs: number]
-const passOf = ([star, thousandYears, parsecs]: Pass) => `${star} in ${sig(thousandYears * 1000, 3)} years, ${sig(parsecs * PARSEC_LY, 2)} light-years away`
+const passOf = ([star, thousandYears, parsecs]: Pass) => tr`${tr(star)} in ${sig(thousandYears * 1000, 3)} years, ${sig(parsecs * PARSEC_LY, 2)} light-years away`
 
 /** What a card lists: what most people want to know, or `all` there is. */
 export function facts(id: BodyId, t: number, system: SolarSystem, all = true): Fact[] {
@@ -749,30 +758,30 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
     out.at(-1)!.main = true
   }
   const parent = system.around(id, t)
-  if (parent) (parent === 'earth' ? addMain : add)(`From ${info(parent).name}`, formatKm(system.distance(id, parent, t)), 'horizons')
+  if (parent) (parent === 'earth' ? addMain : add)(tr`From ${info(parent).name}`, formatKm(system.distance(id, parent, t)), 'horizons')
   /** Astronomers count in au, most others do not. */
   const far = (label: string, km: number, au: boolean, main: boolean) => (main ? addMain : add)(label, `${formatKm(km)}${all && au ? ` (${formatAu(km)})` : ''}`, 'horizons', ...(all ? ['au' as const] : []))
-  if (id !== 'sun' && (all || !parent || isProbe(id))) far('From the Sun', system.distance(id, 'sun', t), true, id === 'earth')
+  if (id !== 'sun' && (all || !parent || isProbe(id))) far(tr('From the Sun'), system.distance(id, 'sun', t), true, id === 'earth')
   // The same way as on the light ride: from surface to surface.
   if (id === 'earth') {
     // Light that leaves in the last minutes of 2099 arrives after the data ends.
     const aim = system.aimLight(id, t, radiusOf(id))
-    addMain('Sunlight needs', aim ? `${formatDuration(aim.seconds)}, from surface to surface` : 'No data', 'horizons', 'light')
+    addMain(tr('Sunlight needs'), aim ? tr`${formatDuration(aim.seconds)}, from surface to surface` : tr('No data'), 'horizons', 'light')
   }
   else {
     const d = system.distance(id, 'earth', t)
-    if (parent !== 'earth') far('From Earth', d, d > 1e7, true)
-    addMain('Light needs', lightTime(d), 'horizons', 'light')
+    if (parent !== 'earth') far(tr('From Earth'), d, d > 1e7, true)
+    addMain(tr('Light needs'), lightTime(d), 'horizons', 'light')
   }
   const speed = id === 'sun' || !(all || isProbe(id)) ? null : system.speed(id, t, parent)
-  if (speed !== null) (isProbe(id) ? addMain : add)(parent ? `Speed around ${info(parent).name}` : isProbe(id) ? 'Speed relative to the Sun' : 'Speed around the Sun', `${sig(speed)} km/s`, 'horizons')
+  if (speed !== null) (isProbe(id) ? addMain : add)(parent ? tr`Speed around ${info(parent).name}` : isProbe(id) ? tr('Speed relative to the Sun') : tr('Speed around the Sun'), `${sig(speed)} km/s`, 'horizons')
   if (isProbe(id)) {
     const { launched, by } = FLIGHTS[id]!
-    add('Launched', launched, by ?? 'horizons')
+    add(tr('Launched'), written(launched), by ?? 'horizons')
     const pass = PASSES[id]
     if (pass) {
-      add('First star it passes', passOf(pass[0]), 'flybys')
-      add('Closest star in the next million years', passOf(pass[1]), 'flybys')
+      add(tr('First star it passes'), passOf(pass[0]), 'flybys')
+      add(tr('Closest star in the next million years'), passOf(pass[1]), 'flybys')
     }
     return out
   }
@@ -782,37 +791,40 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
   out.push(...heatOf(id, all))
   const [x, y, z] = b.lengths ?? b.radii?.map((r) => r * 2) ?? []
   const size = (km: number) => (km < 1 ? `${sig(km * 1000, 3)} m` : `${sig(km, x > 1e3 ? 6 : 4)} km`)
-  if (isPoint(id)) addMain('Diameter', 'Not measured yet', 'wikipedia')
+  if (isPoint(id)) addMain(tr('Diameter'), tr('Not measured yet'), 'wikipedia')
   else if (y < x * 0.99) {
     const [unit, k] = x < 1 ? ['m', 1000] : ['km', 1]
-    addMain('Length, width, height', `${[x, y, z].map((v) => sig(v * k, 4)).join(' × ')} ${unit}`, from.size!)
-  } else addMain(x === z ? 'Diameter' : 'Diameter at the equator', size(x), from.size!)
+    addMain(tr('Length, width, height'), `${[x, y, z].map((v) => sig(v * k, 4)).join(' × ')} ${unit}`, from.size!)
+  } else addMain(x === z ? tr('Diameter') : tr('Diameter at the equator'), size(x), from.size!)
   // Nobody can picture 10²³ kg, so the simple card goes without.
   if (all) {
-    if (b.kg) add(b.massLabel ?? 'Mass', formatMass(b.kg), from.mass!)
-    else if (b.kg === null || !b.gm) add('Mass', 'Not measured yet', from.mass ?? 'wikipedia')
-    else add('Mass', formatMass(b.gm / G), from.mass!, 'gravity')
+    if (b.kg) add(tr(b.massLabel ?? 'Mass'), formatMass(b.kg), from.mass!)
+    else if (b.kg === null || !b.gm) add(tr('Mass'), tr('Not measured yet'), from.mass ?? 'wikipedia')
+    else add(tr('Mass'), formatMass(b.gm / G), from.mass!, 'gravity')
   }
   if (b.spinDays) {
     const locked = parent && b.orbitDays && Math.abs(Math.abs(b.spinDays) / b.orbitDays - 1) < 1e-3
-    const how = locked ? `, always facing ${info(parent).name}` : b.spinDays < 0 && !parent ? ', backward' : ''
-    add(b.spinLabel ?? 'One rotation', formatDuration(Math.abs(b.spinDays) * 86400) + how, from.spin!)
+    const how = locked ? tr`, always facing ${info(parent).name}` : b.spinDays < 0 && !parent ? tr(', backward') : ''
+    add(tr(b.spinLabel ?? 'One rotation'), formatDuration(Math.abs(b.spinDays) * 86400) + how, from.spin!)
   }
-  if (b.orbitDays) add(parent ? `One orbit of ${info(parent).name}` : 'One orbit', formatDuration(b.orbitDays * 86400), from.orbit!)
+  if (b.orbitDays) add(parent ? tr`One orbit of ${info(parent).name}` : tr('One orbit'), formatDuration(b.orbitDays * 86400), from.orbit!)
   // Some were lost and found again. Then each name comes with its own year.
-  if (all && b.found) add('Discovered', b.found.by.includes('(') ? b.found.by : `${b.found.year}, ${b.found.by}`, 'discovery')
+  if (all && b.found) {
+    const by = b.found.by.replace(/ and (\d+) others/, (_, n: string) => tr` and ${n} others`).replace(' and ', tr(' and '))
+    add(tr('Discovered'), by.includes('(') ? by : `${b.found.year}, ${by}`, 'discovery')
+  }
   const moons = moonsOf(id).length
-  if (moons > 2) add('Moons with a known orbit', String(moons), 'satellites')
+  if (moons > 2) add(tr('Moons with a known orbit'), String(moons), 'satellites')
   const faint = FAINT_RINGS[id]
   if (faint) {
-    add('Rings', String(faint.rings.filter((r) => !r.arc).length), ...faint.sources)
-    if (all) add('Rings, edge to edge', `${sig(outerOf(faint) * 2)} km`, ...faint.sources)
+    add(tr('Rings'), String(faint.rings.filter((r) => !r.arc).length), ...faint.sources)
+    if (all) add(tr('Rings, edge to edge'), `${sig(outerOf(faint) * 2)} km`, ...faint.sources)
   }
   const { rings } = info(id)
   if (all && rings) {
-    add('Main rings, edge to edge', `${sig(rings.outer * 2)} km`, 'ringNames')
+    add(tr('Main rings, edge to edge'), `${sig(rings.outer * 2)} km`, 'ringNames')
     const sun = -dot(axesOf(id, t, system)[2], unit(system.position(id, t)))
-    add('Sunlight on the rings', `From the ${sun > 0 ? 'north' : 'south'}, ${sig((Math.asin(Math.abs(sun)) * 180) / Math.PI, 2)}° high`, 'pck', 'horizons')
+    add(tr('Sunlight on the rings'), tr`From the ${sun > 0 ? tr('north') : tr('south')}, ${sig((Math.asin(Math.abs(sun)) * 180) / Math.PI, 2)}° high`, 'pck', 'horizons')
   }
   return out
 }

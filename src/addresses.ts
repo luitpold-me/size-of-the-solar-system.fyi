@@ -6,6 +6,7 @@ import { GROUPS } from './groups.ts'
 import { GUIDES, type Guide } from './guides.ts'
 import { ORBITS } from './orbits.ts'
 import { VISTAS } from './vistas.ts'
+import { tr } from './words.ts'
 
 export const SITE = 'Size of the Solar System'
 export const THINGS = [...BODIES, ...GROUPS, ...ORBITS, ...BORDERS, ...VISTAS, ...FIGURES]
@@ -15,7 +16,7 @@ const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f’
 const BY_ADDRESS = new Map<string, Thing>()
 const ADDRESSES = new Map<string, string>()
 for (const thing of THINGS) {
-  const name = plain(thing.name)
+  const name = plain(thing.key)
   // A few share their name: Atlas is a moon and a star.
   const address = BY_ADDRESS.has(name) ? `${name}-${plain(thing.kind)}` : name
   BY_ADDRESS.set(address, thing)
@@ -29,5 +30,5 @@ export const thingAt = (path: string) => BY_ADDRESS.get(lastOf(path))
 
 /** The planets side by side, or a tour. */
 export type Route = { address: string; name: string; guide: Guide | null }
-export const ROUTES: Route[] = [{ address: 'sizes', name: 'Sizes of the planets', guide: null }, ...GUIDES.map((guide) => ({ address: plain(guide.name), name: guide.name, guide }))]
+export const ROUTES: Route[] = [{ address: 'sizes', name: tr('Sizes of the planets'), guide: null }, ...GUIDES.map((guide) => ({ address: guide.address, name: guide.name, guide }))]
 export const routeAt = (path: string) => ROUTES.find(({ address }) => address === lastOf(path))

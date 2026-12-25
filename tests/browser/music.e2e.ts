@@ -126,12 +126,17 @@ test('whoever saves data has to ask for it', async ({ page }) => {
 
 test('one track follows the other, and what is missing is skipped', async ({ page, quiet }) => {
   const { tracks } = ALBUMS.system
-  const asked = await listen(page, { seconds: 4, missing: [tracks[1].file] })
+  // Longer than the crossfade, or they would rush by.
+  const asked = await listen(page, { seconds: 6, missing: [tracks[1].file] })
   await start(page)
+  const titles = await line(page).evaluateHandle((el) => {
+    const seen: string[] = []
+    new MutationObserver(() => el.textContent && el.textContent !== seen.at(-1) && seen.push(el.textContent)).observe(el, { childList: true, characterData: true, subtree: true })
+    return seen
+  })
   await page.mouse.click(600, 200)
-  await expect(line(page)).toHaveText(LIGHT_YEARS)
-  await expect(line(page)).toHaveText(`${tracks[2].title} by Stellardrone`)
-  await expect(line(page)).toHaveText(`${tracks[3].title} by Stellardrone`)
+  await expect.poll(async () => (await titles.jsonValue()).length, { timeout: 15_000 }).toBeGreaterThanOrEqual(3)
+  expect((await titles.jsonValue()).slice(0, 3)).toEqual([0, 2, 3].map((i) => `${tracks[i].title} by Stellardrone`))
   // Never more than the next one.
   expect((await asked()).length).toBeLessThanOrEqual(5)
   // Firefox has its own words for a file that is none.

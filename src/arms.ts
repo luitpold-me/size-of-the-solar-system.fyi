@@ -2,6 +2,7 @@
 import { GALACTIC } from './galactic.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { PARSEC_LY } from './star-files.ts'
+import { tr } from './words.ts'
 
 export interface Trace {
   id: TraceId
@@ -44,7 +45,7 @@ const arms = ARMS.map(([name, from, to, bend, kpc, before, after]): Trace => {
   }
   const steps = Math.ceil((to - from) / 1.5)
   return {
-    id: `trace-${name.split(/[ –]/)[0].toLowerCase()}`, name, rank: 2, at: at(from + (to - from) * 0.7),
+    id: `trace-${name.split(/[ –]/)[0].toLowerCase()}`, name: tr(name), rank: 2, at: at(from + (to - from) * 0.7),
     points: Array.from({ length: steps + 1 }, (_, i) => at(from + ((to - from) * i) / steps)),
   }
 })
@@ -53,6 +54,6 @@ const arms = ARMS.map(([name, from, to, bend, kpc, before, after]): Trace => {
 export const SEEN_LY = 4000
 const round = (angle: number) => inPlane((SEEN_LY / 1000 / PARSEC_LY) * Math.cos(angle), (SEEN_LY / 1000 / PARSEC_LY) * Math.sin(angle))
 export const TRACES: Trace[] = [
-  ...arms, { id: 'trace-seen', name: 'Nearly all stars we see', rank: 3, at: round(-2), over: true, points: Array.from({ length: 121 }, (_, i) => round((i / 60) * Math.PI)) },
+  ...arms, { id: 'trace-seen', name: tr('Nearly all stars we see'), rank: 3, at: round(-2), over: true, points: Array.from({ length: 121 }, (_, i) => round((i / 60) * Math.PI)) },
 ]
 export const traceOf = (id: string) => TRACES.find((trace) => trace.id === id)

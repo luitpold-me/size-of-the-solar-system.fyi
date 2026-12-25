@@ -10,13 +10,14 @@ import type { Path } from './paths.ts'
 import { PathLine, lineWidth, material, type Frame } from './scene.ts'
 import { PARSEC_LY } from './star-files.ts'
 import { LY_KM, add, dot, length, scale, sub } from './system.ts'
+import { tr } from './words.ts'
 
 /** What was measured, in the order of the file. Colors and shapes only tell the kinds apart. `size` is in widths of a line. */
 export const KINDS = [
-  { id: 'cepheids', name: 'Cepheids, pulsating stars', mark: { color: MADE, shape: 'dot' }, size: 1.7, source: 'cepheids' },
-  { id: 'clusters', name: 'Open star clusters', mark: { color: PLAIN, shape: 'dot' }, size: 1.5, source: 'openClusters' },
-  { id: 'nurseries', name: 'Where stars are born', mark: { color: SIGNAL, shape: 'square' }, size: 3, source: 'arms' },
-  { id: 'globulars', name: 'Globular star clusters', mark: { color: PLAIN, shape: 'ring' }, size: 5, source: 'globulars' },
+  { id: 'cepheids', name: tr('Cepheids, pulsating stars'), mark: { color: MADE, shape: 'dot' }, size: 1.7, source: 'cepheids' },
+  { id: 'clusters', name: tr('Open star clusters'), mark: { color: PLAIN, shape: 'dot' }, size: 1.5, source: 'openClusters' },
+  { id: 'nurseries', name: tr('Where stars are born'), mark: { color: SIGNAL, shape: 'square' }, size: 3, source: 'arms' },
+  { id: 'globulars', name: tr('Globular star clusters'), mark: { color: PLAIN, shape: 'ring' }, size: 5, source: 'globulars' },
 ] as const
 export type Mark = { color: string; shape: 'dot' | 'square' | 'ring' }
 export const countOf = (id: (typeof KINDS)[number]['id']) => counts[id]

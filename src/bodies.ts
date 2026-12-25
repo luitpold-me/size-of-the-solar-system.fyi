@@ -4,6 +4,7 @@ import { CLOSE_STARS } from './center.ts'
 import list from './data/moons.json' with { type: 'json' } // also read by the build scripts
 import stars from './data/stars.json' with { type: 'json' }
 import { RINGS } from './rings.ts'
+import { tr } from './words.ts'
 
 export type Look = 'star' | 'planet' | 'moon' | 'probe' | 'hole'
 
@@ -15,6 +16,7 @@ const probe = (name: string, more = {}) => ({ name, kind: 'Space probe', also: '
 const leaving = (name: string) => probe(name, { rank: 3, leaving: true })
 
 interface Entry {
+  /** Moons keep theirs in every language, but not our own. */
   name: string
   /** The name inside a sentence, if it needs an article there. */
   called?: string
@@ -180,6 +182,8 @@ export type BodyId = NamedId | `${string}-${string}`
 
 export interface Body extends Entry {
   id: BodyId
+  /** The name in English. */
+  key: string
   /** What it circles, if not the Sun. */
   parent?: BodyId
   wikipedia: string
@@ -214,7 +218,8 @@ const ARTICLES: Record<string, string> = { S2: 'S2_(star)', S55: 'S55_(star)' }
 // The closer to the black hole, the more important.
 const NEAREST = CLOSE_STARS.map(({ id, name, also }, i) => [id, { name, also, article: ARTICLES[name] ?? 'Sagittarius_A*_cluster', kind: 'Star around a black hole', look: 'star', parent: 'sgra', rank: name === 'S2' ? 3 : 2 - i / 100, deep: true }] as [string, Entry])
 export const BODIES: Body[] = [...Object.entries<Entry>(TABLE), ...DOTS, ...SUNS, ...NEAREST].map(([id, b]) => ({
-  ...b, id: id as BodyId, parent: b.parent as BodyId | undefined,
+  ...b, id: id as BodyId, parent: b.parent as BodyId | undefined, key: b.name,
+  name: b.parent && id !== 'moon' ? b.name : tr(b.name), called: b.called && tr(b.called),
   wikipedia: `https://en.wikipedia.org/wiki/${b.article ?? b.name.replace(/ /g, '_')}`,
 }))
 const BY_ID = new Map(BODIES.map((b) => [b.id, b]))

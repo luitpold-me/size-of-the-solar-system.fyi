@@ -5,31 +5,33 @@ import type { Group } from './groups.ts'
 import type { Orbit } from './orbits.ts'
 import { node } from './ui.ts'
 import type { Vista } from './vistas.ts'
+import { tr } from './words.ts'
 
 type Goal = Body | Group | Orbit | Border | Vista | Figure
 
 /** An empty search shows only the best known. */
 const LIMIT = 7
-const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd')
 const squeeze = (text: string) => plain(text).replace(/[^\p{L}\p{N}]/gu, '')
 
-/** Best matches first: the whole name, start of the name, start of a word, inside the name, kind of object. */
-export function find<T extends Pick<Body, 'name' | 'kind' | 'rank' | 'also'>>(query: string, bodies: readonly T[]): T[] {
+/** Best matches first: the whole name, start of the name, start of a word, inside the name, kind of object. In any language, the English words find it, too. */
+export function find<T extends Pick<Body, 'name' | 'key' | 'kind' | 'rank' | 'also'>>(query: string, bodies: readonly T[]): T[] {
   const q = squeeze(query)
   const first = q ? bodies.length : LIMIT
-  const score = (b: T) => {
-    if (squeeze(b.name) === q) return -1
-    if (squeeze(b.name).startsWith(q)) return 0
-    if (plain(b.name).split(/\s+/).some((w) => w.startsWith(q))) return 1
-    if (squeeze(b.name).includes(q)) return 2
-    return [b.kind, b.also ?? ''].some((kind) => {
-      const words = kind.split(/\s+/).map(squeeze)
-      return words.some((w, i) => {
-        const rest = words.slice(i).join('')
-        return rest.startsWith(q) || [w, rest].includes(q.replace(/s$/, ''))
-      })
-    }) ? 3 : Infinity
+  const scoreOf = (name: string) => {
+    if (squeeze(name) === q) return -1
+    if (squeeze(name).startsWith(q)) return 0
+    if (plain(name).split(/\s+/).some((w) => w.startsWith(q))) return 1
+    return squeeze(name).includes(q) ? 2 : Infinity
   }
+  const isKind = (kind: string) => {
+    const words = kind.split(/\s+/).map(squeeze)
+    return words.some((w, i) => {
+      const rest = words.slice(i).join('')
+      return rest.startsWith(q) || [w, rest].includes(q.replace(/s$/, ''))
+    })
+  }
+  const score = (b: T) => Math.min(scoreOf(b.name), scoreOf(b.key), [b.kind, tr(b.kind), b.also ?? ''].some(isKind) ? 3 : Infinity)
   return bodies.map((b) => ({ b, s: score(b) })).filter((x) => x.s < Infinity)
     .sort((x, y) => x.s - y.s || y.b.rank - x.b.rank).slice(0, first).map((x) => x.b)
 }
@@ -63,8 +65,8 @@ export class Search {
     const { input, list } = this
     list.id = 'found'
     list.role = 'listbox'
-    list.ariaLabel = 'Objects'
-    Object.assign(input, { type: 'text', placeholder: 'Find', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go', role: 'combobox', ariaLabel: 'Find an object', ariaExpanded: 'false', ariaAutoComplete: 'list' })
+    list.ariaLabel = tr('Objects')
+    Object.assign(input, { type: 'text', placeholder: tr('Find'), autocomplete: 'off', spellcheck: false, enterKeyHint: 'go', role: 'combobox', ariaLabel: tr('Find an object'), ariaExpanded: 'false', ariaAutoComplete: 'list' })
     input.setAttribute('aria-controls', list.id)
     this.count.role = 'status'
     root.append(input, list, this.count)
@@ -111,16 +113,16 @@ export class Search {
   private update() {
     this.found = find(this.input.value, this.bodies)
     this.list.replaceChildren(...this.found.map((b, i) => {
-      const el = node('li', '', node('span', '', b.name), node('small', '', b.kind))
+      const el = node('li', '', node('span', '', b.name), node('small', '', tr(b.kind)))
       el.id = `found-${i}`
       el.role = 'option'
       el.addEventListener('pointermove', () => this.go(i))
       el.addEventListener('click', () => this.choose(b.id))
       return el
     }))
-    const nothing = 'Nothing by this name.'
+    const nothing = tr('Nothing by this name.')
     if (!this.found.length) this.list.append(node('li', 'none', nothing))
-    this.count.textContent = this.found.length ? `${this.found.length} found` : nothing
+    this.count.textContent = this.found.length ? tr`${this.found.length} found` : nothing
     this.mark(0)
   }
 

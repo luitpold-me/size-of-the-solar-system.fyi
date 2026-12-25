@@ -1,6 +1,7 @@
 import type { BodyId } from './bodies.ts'
 import type { Box } from './labels.ts'
 import { button, node } from './ui.ts'
+import { tr } from './words.ts'
 
 /** Bodies beyond the edge of the screen: which way on the screen (y down), and a line for each. */
 export interface Way {
@@ -34,7 +35,7 @@ export class Signs {
     for (const id of ids) {
       const [arrow, text] = [node('i'), node('span')]
       const el = button('', () => onChoose(id, this.items.get(id)!.out), 'sign')
-      el.append(arrow, node('span', 'unseen', 'Zoom out until in view: '), text)
+      el.append(arrow, node('span', 'unseen', tr('Zoom out until in view: ')), text)
       root.append(el)
       this.items.set(id, { el, arrow, text, width: 0, height: 0, out: 0 })
     }

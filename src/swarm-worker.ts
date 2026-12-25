@@ -1,7 +1,7 @@
 /** Calculates where the small bodies are, beside the page, so that a jump over decades never stops the picture. */
 
 import manifest from './data/swarm.json'
-import { PARTS } from './groups.ts'
+import { PARTS } from './parts.ts'
 import { advance, type Tugs } from './swarm.ts'
 
 export type Order = { file: string } | { step: number }
