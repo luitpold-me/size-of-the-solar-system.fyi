@@ -1,41 +1,49 @@
-import type { BodyId } from './bodies.ts'
+import { info, type BodyId } from './bodies.ts'
+import { cross } from './elements.ts'
 import type { Vec3 } from './ephemeris.ts'
+import { bodyAxes } from './rotation.ts'
 import { add, dot, length, radiusOf, scale, sub, unit, type SolarSystem } from './system.ts'
 
 /**
- * The first flight: from the Sun to Earth, past Jupiter and Saturn, to a stop at Pluto. At a steady speed a planet would
- * come and go within a hundredth of a second. So the distance to each of them grows and shrinks by a power of e: by this
- * one in a second close to it, and by more the longer it takes, because out there is nothing to see. A planet turns from
- * a dot into a globe within a second, and is gone as fast.
+ * The first flight: from the Sun to Earth, Jupiter, Saturn, and Pluto. At a steady speed a planet would come and go
+ * within a hundredth of a second. So the distance to each of them grows and shrinks by a power of e: by this one in a
+ * second close to it, and by more the longer it takes, because out there is nothing to see. In between, the flight
+ * swings around the planet as if in slow motion. It never stands still.
  */
-const [NEAR, FAR] = [4, 2]
+const [NEAR, FAR] = [2.3, 2.6]
 const powerAt = (s: number) => NEAR * s + (s > 0 ? FAR * s * s : 0)
-const growthAt = (s: number) => NEAR + 2 * FAR * Math.max(0, s)
 /** After how many seconds the distance is so many times larger. */
 const secondsTo = (times: number) => (Math.sqrt(NEAR * NEAR + 4 * FAR * Math.log(times)) - NEAR) / (2 * FAR)
 
+const DEG = Math.PI / 180
+/**
+ * How close it comes and how far away the slowing down begins, in radii. How many seconds it stays, and how far around it
+ * swings in the meantime. `narrow` is how much farther away it stays on a narrow screen: 1 to fit all of it, 0 for none.
+ */
 const WAY = [
-  // The whole Sun, before the flight begins.
-  { id: 'sun', off: 4.4, turn: 0.35, start: 0.3, wait: 0 },
-  { id: 'earth', off: 3.3, turn: 0.7, start: 0.6, wait: 2 },
-  { id: 'jupiter', off: 2.1, turn: 0, start: 0.55, wait: 0 },
+  { id: 'sun', off: 4.4, start: 0.3, wait: 2.6, swing: 16 * DEG, narrow: 1 },
+  { id: 'earth', off: 3.1, start: 0.7, wait: 3.6, swing: 95 * DEG, narrow: 1 },
+  { id: 'jupiter', off: 2.7, start: 0.7, wait: 3.3, swing: 95 * DEG, narrow: 0.5 },
   // Outside of its rings.
-  { id: 'saturn', off: 3, turn: 0, start: 0.55, wait: 0 },
-  { id: 'pluto', off: 3.2, turn: 0.6, start: 2, wait: 0 },
-] as const satisfies { id: BodyId; off: number; turn: number; start: number; wait: number }[]
-/** Seconds with the Sun before the flight begins, for its direction to be turned to what comes next, and at the end. */
-const [FIRST, TURN, LAST] = [1.1, 0.85, 4]
-/** How fast the view drifts around what it waits at, radians each second. */
-const DRIFT = 0.05
+  { id: 'saturn', off: 4, start: 0.8, wait: 3.6, swing: 95 * DEG, narrow: 0.5 },
+  { id: 'pluto', off: 3.2, start: 1, wait: 4.6, swing: 80 * DEG, narrow: 1 },
+] as const satisfies { id: BodyId; off: number; start: number; wait: number; swing: number; narrow: number }[]
+type Stop = (typeof WAY)[number]['id']
+/** The swing begins before the flight has arrived, and ends after it has left, or it would nearly stop in between. The first one has begun already, and the last one goes on. */
+const [OVERLAP, ONGOING] = [1.2, 2.5]
+/** Seconds before it leaves that the view begins to turn to what comes next, and how many the turn takes. */
+const [EARLY, TURN] = [0.9, 1.7]
+/** The way on lies this far from where it leaves a planet, seen from there. So it passes the edge of the planet once more. */
+const PASS = 110 * DEG
+const ASIDE = 70 * DEG
+/** How far above the plane of Earth's orbit it is, at the beginning and at the end of a swing. */
+const RISE = [0.12, 0.42] as const
 /** At high speed the view is so much wider. */
 const WIDER = 0.5
 
 const NORTH: Vec3 = [0, 0, 1]
 const smooth = (x: number) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c) }
-/** What of a direction is across another one. */
-const across = (v: Vec3, way: Vec3) => sub(v, scale(way, dot(v, way)))
-const level = ([x, y]: Vec3): Vec3 => [x, y, 0]
-const drifted = ([x, y, z]: Vec3, angle: number): Vec3 => [x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle), z]
+const level = ([x, y]: Vec3): Vec3 => unit([x, y, 0])
 const turnTo = ([x, y, z]: Vec3) => ({ yaw: Math.atan2(-y, -x), pitch: Math.asin(-z) })
 
 export interface Moment {
@@ -44,69 +52,75 @@ export interface Moment {
   pitch: number
   /** How much wider than usual the view is, as a factor. */
   wide: number
-  /** km/s, and 0 while it waits. */
+  /** km/s. */
   speed: number
 }
 
 /** `aspect` is the width of the screen divided by its height. */
 export function firstFlight(system: SolarSystem, t: number, aspect: number) {
-  const narrow = Math.min(1, aspect)
   const bodies = WAY.map(({ id }) => system.position(id, t))
   /** Direction from each to the next. */
   const ways = bodies.slice(1).map((p, i) => unit(sub(p, bodies[i])))
 
-  const stops = WAY.map(({ id, off, turn, start, wait }, i) => {
-    const [from, to] = [ways[i - 1], ways[i]] as (Vec3 | undefined)[]
-    let side: Vec3
-    if (turn) {
-      // It shows its day side, a little from the side, and lies beside the way on.
-      const day = i ? scale(unit(bodies[i]), -1) : to!
-      const aside = across(to && i ? to : [-day[1], day[0], 0], day)
-      side = add(scale(day, Math.cos(turn)), scale(unit(add(unit(aside), scale(NORTH, 0.25))), Math.sin(turn)))
-    } else {
-      // The way bends around it on the outside, so it comes no closer than here.
-      const bend = level(sub(to!, from!))
-      const left: Vec3 = [-from![1], from![0], 0]
-      side = add(unit(length(bend) > 0.15 ? bend : scale(left, dot(left, to!) < 0 ? -1 : 1)), scale(NORTH, 0.35))
-    }
+  const stops = WAY.map(({ id, off, start, wait, swing, narrow }, i) => {
     const radius = radiusOf(id)
-    return { id, body: bodies[i], side: scale(unit(side), (radius * off) / (turn ? narrow : 1)), start: radius * start, wait, at: FIRST, until: Infinity }
+    const [from, to] = [ways[i - 1], ways[i]] as (Vec3 | undefined)[]
+    // Angles count from where it comes from, which is roughly where the Sun is, toward the side on which the way goes on.
+    const back = level(scale(from ?? to!, -1))
+    const across = cross(NORTH, back)
+    const side = to && dot(to, across) < 0 ? scale(across, -1) : across
+    const last = to ? Math.acos(Math.max(-1, Math.min(1, dot(level(to), back)))) - PASS : swing / 3
+    // From the side that keeps it closer to the day. Farther around than this, it would have to look aside too fast on arrival.
+    const first = Math.max(-ASIDE, Math.min(ASIDE, last - (last < 0 ? -swing : swing)))
+    const [begins, ends] = [from ? -OVERLAP : -ONGOING, wait + (to ? OVERLAP : ONGOING)]
+    const far = radius * off * Math.min(1, aspect) ** -narrow
+    // Rings are bright only on the side that the Sun shines on.
+    const above = info(id).rings && dot(bodyAxes(id, t)[2], bodies[i]) > 0 ? -1 : 1
+    /** Where it is beside the body, `s` seconds after it arrived. */
+    const beside = (s: number) => {
+      const share = smooth((s - begins) / (ends - begins))
+      const angle = first + (last - first) * share
+      const flat = add(scale(back, Math.cos(angle)), scale(side, Math.sin(angle)))
+      return scale(unit(add(flat, scale(NORTH, above * (RISE[0] + (RISE[1] - RISE[0]) * share)))), far)
+    }
+    return { id, body: bodies[i], beside, start: radius * start, wait, at: 0, until: Infinity }
   })
   const legs = stops.slice(1).map((next, i) => {
     const here = stops[i]
-    const whole = sub(add(next.body, next.side), add(here.body, here.side))
+    const whole = sub(add(next.body, next.beside(-Infinity)), add(here.body, here.beside(Infinity)))
     const half = length(whole) / 2
     here.until = here.at + here.wait + secondsTo(half / here.start)
     next.at = here.until + secondsTo(half / next.start)
     return unit(whole)
   })
-  const there = stops.at(-1)!.at
+  const at = (i: number, s: number) => {
+    const { body, beside, start, wait } = stops[i]
+    // The way in shrinks as the way out grows. Together they are the path of something that falls past a planet.
+    const [before, after] = [i ? start * Math.exp(powerAt(-s)) : 0, legs[i] ? start * Math.exp(powerAt(s - wait)) : 0]
+    const off = add(beside(s), add(scale(legs[i - 1] ?? NORTH, -before), scale(legs[i] ?? NORTH, after)))
+    return { eye: add(body, off), off, gone: Math.max(before, after) / start }
+  }
+  const [{ id: end }] = stops.slice(-1)
+  const times = (of: (stop: (typeof stops)[number]) => number) => Object.fromEntries(stops.map((stop) => [stop.id, of(stop)])) as Record<Stop, number>
+  const [arrives, leaves] = [times((stop) => stop.at), times((stop) => stop.at + stop.wait)]
 
   return {
-    /** When it is at each of them, in seconds since it began. */
-    times: Object.fromEntries(stops.map(({ id, at }) => [id, at])) as Record<(typeof WAY)[number]['id'], number>,
-    seconds: there + LAST,
+    /** When it arrives at each of them and leaves again, in seconds since it began. */
+    arrives, leaves,
+    seconds: leaves[end],
     at(seconds: number): Moment {
       const i = stops.findIndex(({ until }) => seconds < until)
-      const { body, side, start, wait, at } = stops[i]
-      const [from, to] = [legs[i - 1], legs[i]] as (Vec3 | undefined)[]
-      const s = seconds - at
-      // The way in shrinks as the way out grows. Together they are the path of something that falls past a planet.
-      const [before, after] = [from ? start * Math.exp(powerAt(-s)) : 0, to ? start * Math.exp(powerAt(s - wait)) : 0]
-      const beside = wait || !to ? drifted(side, DRIFT * s) : side
-      const off = add(beside, add(scale(from ?? NORTH, -before), scale(to ?? NORTH, after)))
-      const eye = add(body, off)
+      const { at: arrived, wait } = stops[i]
+      const s = seconds - arrived
+      const { eye, off, gone } = at(i, s)
       const here = turnTo(unit(scale(off, -1)))
-      const speed = length(add(scale(from ?? NORTH, before * growthAt(-s)), scale(to ?? NORTH, after * growthAt(s - wait))))
-      const wide = 1 + WIDER * smooth(Math.log(Math.max(1, Math.max(before, after) / start)) / 6)
-      const share = to ? smooth((s - wait) / TURN) : 0
-      const waits = speed < 0.02 * NEAR * start
-      if (!share) return { eye, ...here, wide, speed: waits ? 0 : speed }
+      const speed = length(sub(at(i, s + 5e-4).off, at(i, s - 5e-4).off)) / 1e-3
+      const wide = 1 + WIDER * smooth(Math.log(Math.max(1, gone)) / 6)
+      const share = legs[i] ? smooth((s - wait + EARLY) / TURN) : 0
+      if (!share) return { eye, ...here, wide, speed }
       const next = turnTo(unit(sub(stops[i + 1].body, eye)))
-      // Behind and ahead are half a turn apart, so the side has to be told: the one on which the body went by.
-      const left = side[1] * to![0] - side[0] * to![1] > 0
-      const angle = (((next.yaw - here.yaw) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
-      return { eye, yaw: here.yaw + (left ? angle : angle - 2 * Math.PI) * share, pitch: here.pitch + (next.pitch - here.pitch) * share, wide, speed: waits ? 0 : speed }
+      const angle = Math.atan2(Math.sin(next.yaw - here.yaw), Math.cos(next.yaw - here.yaw))
+      return { eye, yaw: here.yaw + angle * share, pitch: here.pitch + (next.pitch - here.pitch) * share, wide, speed }
     },
   }
 }

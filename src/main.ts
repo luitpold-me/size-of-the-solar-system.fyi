@@ -608,15 +608,15 @@ async function start() {
   const [tourLine, tourMore] = [$('#tour-line'), $('#tour-more')]
   const sunlightTo = (id: BodyId) => formatDuration(system.distance('sun', id, t) / C_KM_S)
   /** What it says from which second on. */
-  const flightLines = ({ times, seconds }: ReturnType<typeof firstFlight>): [number, string][] => [
+  const flightLines = ({ arrives, leaves, seconds }: ReturnType<typeof firstFlight>): [number, string][] => [
     [0, 'The Sun. Its light starts here, and so do we.'],
-    [times.sun + 1, 'Faster than light. Nothing real can do that.'],
-    [times.earth - 0.4, `Earth. Sunlight needs ${sunlightTo('earth')} to get here.`],
-    [times.earth + 2.5, 'Names, lines, and dots are only markers.'],
-    [times.jupiter - 0.8, `Jupiter. Sunlight needs ${sunlightTo('jupiter')}.`],
-    [times.saturn - 0.8, `Saturn. Sunlight needs ${sunlightTo('saturn')}.`],
-    [times.saturn + 1.2, 'And then almost nothing, for billions of kilometers.'],
-    [times.pluto - 0.3, `Pluto. Sunlight needs ${sunlightTo('pluto')} to get here.`],
+    [leaves.sun, 'Faster than light. Nothing real can do that.'],
+    [arrives.earth - 0.8, `Earth. Sunlight needs ${sunlightTo('earth')} to get here.`],
+    [leaves.earth, 'Names, lines, and dots are only markers.'],
+    [arrives.jupiter - 0.8, `Jupiter. Sunlight needs ${sunlightTo('jupiter')}.`],
+    [arrives.saturn - 0.8, `Saturn. Sunlight needs ${sunlightTo('saturn')}.`],
+    [leaves.saturn, 'And then almost nothing, for billions of kilometers.'],
+    [arrives.pluto - 0.8, `Pluto. Sunlight needs ${sunlightTo('pluto')} to get here.`],
     [seconds, ''],
   ]
   /** The same without any motion, over the view of the whole system. */
@@ -627,8 +627,8 @@ async function start() {
     [17, ''],
   ]
 
-  /** Before the flight is at a planet, its sound begins, in seconds. */
-  const SWELLS = 0.45
+  /** Its sound begins so many seconds before the flight arrives, and before it leaves. */
+  const [SWELLS, LIFTS] = [0.9, 0.25]
 
   function startTour() {
     // The date stays, but in faster time the planets would run away from the flight.
@@ -674,7 +674,6 @@ async function start() {
 
   function speedLine(speed: number, km: number) {
     const gone = `${formatKm(Number(km.toPrecision(3)))} from Earth`
-    if (!speed) return gone
     return `${speed < C_KM_S ? `${sig(speed, 2)} km/s` : `${sig(speed / C_KM_S, 2)} times the speed of light`}, ${gone}`
   }
 
@@ -689,7 +688,9 @@ async function start() {
       measure()
     }
     if (!flight) return set(tourMore, '')
-    if (Object.values(flight.times).some((at) => elapsed - dt < at - SWELLS && elapsed >= at - SWELLS)) sound.play('pass')
+    const now = (at: number) => elapsed - dt < at && elapsed >= at
+    if (Object.values(flight.arrives).some((at) => now(at - SWELLS))) sound.play('pass')
+    if (Object.values(flight.leaves).some((at) => at < flight.seconds && now(at - LIFTS))) sound.play('away')
     const { eye, yaw, pitch, wide, speed } = flight.at(elapsed)
     set(tourMore, speedLine(speed, length(sub(eye, system.position('earth', t)))))
     camera.look(yaw, pitch, FOV * wide)
@@ -697,9 +698,9 @@ async function start() {
     follow(ruler(eye))
     camera.setReach(nearestSurface(eye).km)
     // They come into view within a second, and have to be there by then.
-    for (const id of Object.keys(flight.times) as BodyId[]) scene.maps.need(id, innerHeight / 4)
+    for (const id of Object.keys(flight.arrives) as BodyId[]) scene.maps.need(id, innerHeight / 4)
     // The first look at a path takes a while. All at once, they would hold up the arrival, so each gets a frame of the empty way after Saturn.
-    const next = elapsed > flight.times.saturn + 1 && MARKED.find(({ id }) => id !== 'sun' && !lines.has(id) && system.exists(id, t))
+    const next = elapsed > flight.leaves.saturn && MARKED.find(({ id }) => id !== 'sun' && !lines.has(id) && system.exists(id, t))
     if (next) lineOf(next.id).path.at(t, system.anchor(next.id, t), [0, 0, 0], OVERVIEW_KM, false)
   }
 

@@ -20,8 +20,9 @@ export const SOUNDS = {
   on: [{ knock: 2200, start: 0, loud: 0.3 }, [587, 0, 0.12, 0.2], [880, 0.055, 0.24, 0.2]],
   off: [{ knock: 1500, start: 0, loud: 0.28 }, [587, 0, 0.1, 0.17], [392, 0.05, 0.17, 0.19]],
   go: [[392, 0, 0.42, 0.34, 587], [784, 0.07, 0.38, 0.16]],
-  // The first flight comes past a planet, about 0.45 s after this starts.
+  // The first flight falls toward a planet, slows down after about 0.45 s, and speeds up again to the next one.
   pass: [{ air: [260, 1100, 240], start: 0, length: 1.4, loud: 0.16, q: 0.9, pan: [-0.5, 0, 0.5] }, [98, 0.38, 1.2, 0.34, 82], [196, 0.4, 1, 0.12], [587, 0.42, 1.1, 0.07]],
+  away: [{ air: [190, 420, 1500, 300], start: 0, length: 1.5, loud: 0.15, q: 0.8, pan: [0.5, 0, -0.5] }, [73, 0.1, 1.2, 0.32, 110], [147, 0.12, 0.9, 0.1, 220]],
   step: [[587, 0, 0.16, 0.36], [1174, 0, 0.09, 0.1]],
   pause: [[587, 0, 0.2, 0.34, 440]],
   play: [[440, 0, 0.2, 0.34, 587]],

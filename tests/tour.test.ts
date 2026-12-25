@@ -22,17 +22,16 @@ function look(at: { eye: Vec3; yaw: number; pitch: number }, id: (typeof NEAR)[n
   return { off: (Math.acos(Math.min(1, dot(unit(way), basisOf(at).forward))) * 180) / Math.PI, size: (Math.asin(Math.min(1, radiusOf(id) / length(way))) * 180) / Math.PI }
 }
 
-test('the first flight is short, and its speed is the one it says', () => {
+test('the first flight takes half a minute, never stands still, and is as fast as it says', () => {
   for (const { name, flight } of flights) {
-    expect(flight.seconds, name).toBeGreaterThan(16)
-    expect(flight.seconds, name).toBeLessThan(20)
-    const { sun, earth, jupiter, saturn, pluto } = flight.times
+    expect(flight.seconds, name).toBeGreaterThan(28)
+    expect(flight.seconds, name).toBeLessThan(32)
+    const { sun, earth, jupiter, saturn, pluto } = flight.arrives
     // Each has time to be seen, and the words to be read.
-    for (const [from, to] of [[sun, earth], [earth, jupiter], [jupiter, saturn], [saturn, pluto]]) expect(to - from, name).toBeGreaterThan(2.2)
+    for (const [from, to] of [[sun, earth], [earth, jupiter], [jupiter, saturn], [saturn, pluto]]) expect(to - from, name).toBeGreaterThan(4)
     for (let s = 0; s < flight.seconds; s += 0.0503) {
-      const { speed } = flight.at(s)
-      if (!speed) continue
-      // Over a thousandth of a second. The slow drift around what it waits at is not part of the way.
+      expect(flight.at(s).speed, `${name}, ${s.toFixed(2)} s`).toBeGreaterThan(100)
+      // Over a thousandth of a second.
       const [before, after] = [flight.at(s - 5e-4), flight.at(s + 5e-4)]
       const real = length(sub(after.eye, before.eye)) / 1e-3
       expect(real, `${name}, ${s.toFixed(2)} s`).toBeGreaterThan(Math.min(before.speed, after.speed) * 0.98 - 5000)
@@ -45,13 +44,13 @@ test('it sees each of them, comes close, and hits nothing', () => {
   for (const { name, t, aspect, flight } of flights) {
     const half = Math.min(1, aspect) * 22.5
     for (const id of ['sun', 'earth', 'jupiter', 'saturn', 'pluto'] as const) {
-      const there = look(flight.at(flight.times[id]), id, t)
+      const there = look(flight.at(flight.arrives[id]), id, t)
       expect(there.off, `${name} ${id}`).toBeLessThan(12)
       expect(there.size, `${name} ${id}`).toBeGreaterThan(half * 0.45)
       // A second before, it is still ahead, and small.
-      if (id !== 'sun') expect(look(flight.at(flight.times[id] - 1), id, t).off, `${name} ${id}`).toBeLessThan(5)
+      if (id !== 'sun') expect(look(flight.at(flight.arrives[id] - 1), id, t).off, `${name} ${id}`).toBeLessThan(5)
     }
-    for (const id of ['sun', 'earth', 'pluto'] as const) expect(look(flight.at(flight.times[id]), id, t).size, `${name} ${id}`).toBeLessThan(half)
+    for (const id of ['sun', 'earth', 'pluto'] as const) expect(look(flight.at(flight.arrives[id]), id, t).size, `${name} ${id}`).toBeLessThan(half)
     let last = flight.at(0)
     for (let s = STEP; s < flight.seconds; s += STEP) {
       const now = flight.at(s)
@@ -69,6 +68,24 @@ test('it sees each of them, comes close, and hits nothing', () => {
   }
 })
 
+test('it swings around the planets in slow motion', () => {
+  for (const { name, t, flight } of flights) {
+    for (const id of ['earth', 'jupiter', 'saturn'] as const) {
+      const from = (s: number) => unit(sub(flight.at(s).eye, places.get(t)![id]))
+      const [arrives, leaves] = [flight.arrives[id], flight.leaves[id]]
+      let whole = 0
+      for (let s = arrives; s < leaves - 0.5; s += 0.1) {
+        const step = (Math.acos(Math.min(1, dot(from(s), from(s + 0.1)))) * 180) / Math.PI
+        // Degrees each second. Slow enough to look at, and never a stop.
+        expect(step / 0.1, `${name} ${id}, ${(s - arrives).toFixed(1)} s`).toBeLessThan(60)
+        if (s < leaves - 1.5) expect(step / 0.1, `${name} ${id}, ${(s - arrives).toFixed(1)} s`).toBeGreaterThan(4)
+        whole += step
+      }
+      expect(whole, `${name} ${id}`).toBeGreaterThan(40)
+    }
+  }
+})
+
 test('the view never jumps', () => {
   for (const { name, flight } of flights) {
     let last = basisOf(flight.at(0)).forward
@@ -82,7 +99,6 @@ test('the view never jumps', () => {
 
 test('it is faster than light when it says so', () => {
   for (const { name, flight } of flights) {
-    const { sun, earth } = flight.times
-    for (let s = sun + 1; s < earth - 0.7; s += 0.1) expect(flight.at(s).speed / C_KM_S, `${name}, ${s}`).toBeGreaterThan(1)
+    for (let s = flight.leaves.sun; s < flight.arrives.earth - 0.8; s += 0.1) expect(flight.at(s).speed / C_KM_S, `${name}, ${s}`).toBeGreaterThan(1)
   }
 })

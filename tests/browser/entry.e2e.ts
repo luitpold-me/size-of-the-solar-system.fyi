@@ -294,8 +294,8 @@ test.describe('first visit', () => {
   })
 
   test('leads from the Sun to Pluto and up to the top view', async ({ page }) => {
-    // WebKit draws the 1,500 frames without a graphics card here, which takes it up to 85 seconds.
-    test.setTimeout(180_000)
+    // WebKit draws without a graphics card here.
+    test.slow()
     await page.clock.install({ time: new Date('2026-12-24T12:00:00Z') })
     await page.goto('/')
     await expect(flight(page)).toBeVisible()
@@ -306,7 +306,8 @@ test.describe('first visit', () => {
     const speeds: string[] = []
     /** How large each of them became, px. */
     const most = { earth: 0, jupiter: 0, saturn: 0, pluto: 0 }
-    for (let s = 0; s < 120 && await flight(page).isVisible(); s++) {
+    // One frame in a tenth of a second is enough to follow it.
+    for (let s = 0; s < 400 && await flight(page).isVisible(); s++) {
       const line = (await page.locator('#tour-line').textContent())!
       if (line !== lines.at(-1)) lines.push(line)
       for (const id of ['earth', 'jupiter', 'saturn', 'pluto'] as const) {
@@ -314,7 +315,7 @@ test.describe('first visit', () => {
         if (visible) most[id] = Math.max(most[id], radius)
       }
       speeds.push((await page.locator('#tour-more').textContent())!)
-      await page.clock.runFor(200)
+      await page.clock.fastForward(100)
     }
     expect(lines).toEqual([
       'The Sun. Its light starts here, and so do we.', 'Faster than light. Nothing real can do that.', 'Earth. Sunlight needs 8 min 11 s to get here.',
@@ -324,8 +325,8 @@ test.describe('first visit', () => {
     // It begins slower than light.
     expect(speeds.slice(0, 5)).toContainEqual(expect.stringMatching(/^[\d,]+ km\/s, 14\d million km from Earth$/))
     expect(speeds.filter((s) => /^\d\d,000 times the speed of light, [\d.]+ billion km from Earth$/.test(s)).length).toBeGreaterThan(1)
-    // It stands still at Pluto for a while, and says no speed there.
-    expect(speeds.at(-1)).toBe('5.46 billion km from Earth')
+    // Pluto is small, so even the slow swing around it is a true speed.
+    expect(speeds.at(-1)).toMatch(/^[\d,]+ km\/s, 5\.46 billion km from Earth$/)
     for (const [id, radius] of Object.entries(most)) expect(radius, id).toBeGreaterThan(150)
     await page.clock.runFor(7000)
     expect(await mode(page)).toBe('top')
