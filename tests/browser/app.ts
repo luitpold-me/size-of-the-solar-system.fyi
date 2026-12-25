@@ -14,8 +14,14 @@ declare global {
 
 export { expect }
 
-/** Every test fails on an error or a warning in the console, whatever else it looks at. */
-export const test = base.extend<{ quiet: string[] }>({
+/** Every test fails on an error or a warning in the console, whatever else it looks at. Music only plays with `test.use({ music: true })`. */
+export const test = base.extend<{ quiet: string[]; music: boolean; noMusic: void }>({
+  music: [false, { option: true }],
+  noMusic: [async ({ page, music }, use) => {
+    // It would begin with the first press of nearly every test. Whoever saves data has to ask for it.
+    if (!music) await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }))
+    await use()
+  }, { auto: true }],
   quiet: [async ({ page }, use) => {
     const heard: string[] = []
     page.on('pageerror', (e) => heard.push(e.message))
@@ -110,7 +116,7 @@ export async function yellow(page: Page) {
 }
 
 /** Opens a part of the menu, whether or not the menu is there. */
-export async function openMenu(page: Page, part: 'Tours' | 'Options' | 'About') {
+export async function openMenu(page: Page, part: 'Tours' | 'Music' | 'Options' | 'About') {
   if (!(await page.locator('#menu').isVisible())) await page.click('#menu-button')
   await page.locator('#menu nav').getByRole('button', { name: part }).click()
 }

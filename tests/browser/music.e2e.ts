@@ -1,0 +1,181 @@
+import type { Page } from '@playwright/test'
+import { ALBUMS } from '../../src/albums.ts'
+import { expect, frames, openMenu, start, test } from './app.ts'
+
+test.use({ music: true })
+
+/**
+ * Puts tones in the place of the music, because not every browser that runs here can play the real files, and notes which
+ * ones the page asks for. WebKit loads music past the tools of Playwright, so all of it happens in the page.
+ */
+async function listen(page: Page, { seconds = 60, missing = [] }: { seconds?: number; missing?: string[] } = {}) {
+  await page.addInitScript(({ seconds, missing }) => {
+    const rate = 8000
+    const tone = (hertz: number) => {
+      const wave = Int16Array.from({ length: seconds * rate }, (_, i) => 8000 * Math.sin((2 * Math.PI * hertz * i) / rate))
+      const head = new DataView(new ArrayBuffer(44))
+      const word = (text: string, at: number) => [...text].forEach((c, i) => head.setUint8(at + i, c.charCodeAt(0)))
+      word('RIFF', 0)
+      head.setUint32(4, 36 + wave.byteLength, true)
+      word('WAVEfmt ', 8)
+      head.setUint32(16, 16, true)
+      for (const [at, value] of [[20, 1], [22, 1], [32, 2], [34, 16]]) head.setUint16(at, value, true)
+      head.setUint32(24, rate, true)
+      head.setUint32(28, rate * 2, true)
+      word('data', 36)
+      head.setUint32(40, wave.byteLength, true)
+      return URL.createObjectURL(new Blob([head, wave], { type: 'audio/wav' }))
+    }
+    const files = { system: tone(220), beyond: tone(330), nothing: URL.createObjectURL(new Blob(['no music'], { type: 'text/plain' })) }
+    const asked: string[] = []
+    const src = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src')!
+    Object.defineProperty(HTMLMediaElement.prototype, 'src', { ...src, set(url: string) {
+      const file = url.split('music/')[1]
+      if (!asked.includes(file)) asked.push(file)
+      src.set!.call(this, missing.includes(file) ? files.nothing : files[file.split('/')[0] as 'system' | 'beyond'])
+    } })
+    // Listens in at the way to the speaker.
+    const connect = AudioNode.prototype.connect as (...to: unknown[]) => AudioNode
+    const ears: AnalyserNode[] = []
+    AudioNode.prototype.connect = function (this: AudioNode, ...to: unknown[]) {
+      if (to[0] instanceof AudioDestinationNode) {
+        const ear = this.context.createAnalyser()
+        ears.push(ear)
+        connect.call(this, ear)
+      }
+      return connect.apply(this, to)
+    } as typeof AudioNode.prototype.connect
+    const loud = () => Math.max(0, ...ears.map((ear) => {
+      const wave = new Float32Array(ear.fftSize)
+      ear.getFloatTimeDomainData(wave)
+      return ear.context.state === 'running' ? Math.max(...wave.map(Math.abs)) : 0
+    }))
+    Object.assign(window, { asked, loud })
+  }, { seconds, missing })
+  return () => page.evaluate(() => (window as unknown as { asked: string[] }).asked)
+}
+const loud = (page: Page) => page.evaluate(() => (window as unknown as { loud(): number }).loud())
+const button = (page: Page) => page.getByRole('button', { name: 'Music', exact: true })
+const line = (page: Page) => page.locator('#playing')
+const [LIGHT_YEARS, THINK] = ['Light Years by Stellardrone', 'I Want You to Think About Me by Chris Zabriskie']
+
+test('music begins with the first press, and another album plays among the stars', async ({ page }) => {
+  const asked = await listen(page)
+  await start(page)
+  await page.mouse.move(600, 300)
+  await frames(page, 30)
+  expect(await asked()).toEqual([])
+  await page.mouse.click(600, 200)
+  await expect(line(page)).toHaveText(LIGHT_YEARS)
+  await expect.poll(() => loud(page)).toBeGreaterThan(0.05)
+  // Close to a planet, and with the whole system in view, it stays.
+  await page.keyboard.press('h')
+  await page.evaluate(() => window.app.select('neptune'))
+  await frames(page, 10)
+  expect(await asked()).toEqual([ALBUMS.system.tracks[0].file])
+
+  await page.keyboard.press('g')
+  await expect(line(page)).toHaveText(THINK)
+  await page.keyboard.press('h')
+  await expect(line(page)).toHaveText(LIGHT_YEARS)
+  // Also where a star fills the screen.
+  await page.evaluate(() => window.app.select('star-sirius'))
+  await expect(line(page)).toHaveText(THINK)
+  // Each goes on where it was, so nothing else had to be loaded.
+  expect(await asked()).toEqual([ALBUMS.system.tracks[0].file, ALBUMS.beyond.tracks[0].file])
+})
+
+test('it can be switched off, and stays off', async ({ page }) => {
+  const asked = await listen(page)
+  await start(page)
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+  // On, but still silent: whoever presses this wants to hear it.
+  await button(page).click()
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => loud(page)).toBeGreaterThan(0.05)
+  await button(page).click()
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
+  await expect.poll(() => loud(page)).toBeLessThan(1e-3)
+  await expect(line(page)).toBeHidden()
+
+  await page.reload()
+  await page.waitForFunction(() => window.app?.complete)
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
+  await page.mouse.click(600, 200)
+  await page.keyboard.press('g')
+  await frames(page, 20)
+  expect(await asked()).toEqual([])
+  // By keyboard.
+  await page.keyboard.press('m')
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(line(page)).toHaveText(THINK)
+  await expect.poll(() => loud(page)).toBeGreaterThan(0.05)
+})
+
+test('whoever saves data has to ask for it', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }))
+  const asked = await listen(page)
+  await start(page)
+  await page.mouse.click(600, 200)
+  await page.keyboard.press('h')
+  await frames(page, 20)
+  expect(await asked()).toEqual([])
+  await button(page).click()
+  await expect(line(page)).toHaveText(LIGHT_YEARS)
+})
+
+test('one track follows the other, and what is missing is skipped', async ({ page, quiet }) => {
+  const { tracks } = ALBUMS.system
+  const asked = await listen(page, { seconds: 4, missing: [tracks[1].file] })
+  await start(page)
+  await page.mouse.click(600, 200)
+  await expect(line(page)).toHaveText(LIGHT_YEARS)
+  await expect(line(page)).toHaveText(`${tracks[2].title} by Stellardrone`)
+  await expect(line(page)).toHaveText(`${tracks[3].title} by Stellardrone`)
+  // Never more than the next one.
+  expect((await asked()).length).toBeLessThanOrEqual(5)
+  // Firefox has its own words for a file that is none.
+  quiet.length = 0
+})
+
+test('an album that is missing stays silent, and the other one plays', async ({ page, quiet }) => {
+  const asked = await listen(page, { missing: ALBUMS.system.tracks.map(({ file }) => file) })
+  await start(page)
+  await page.mouse.click(600, 200)
+  await expect.poll(async () => (await asked()).length).toBe(ALBUMS.system.tracks.length)
+  await expect(line(page)).toBeHidden()
+  expect(await loud(page)).toBeLessThan(0.05)
+  // The other album is there, and plays.
+  await page.keyboard.press('g')
+  await expect(line(page)).toHaveText(THINK)
+  // Firefox has its own words for a file that is none.
+  quiet.length = 0
+})
+
+test('its volume and its credits are in the menu', async ({ page }) => {
+  await listen(page)
+  await start(page)
+  await page.mouse.click(600, 200)
+  await line(page).click()
+  const menu = page.locator('#menu')
+  await expect(menu.getByRole('heading', { name: 'Music' })).toBeVisible()
+  for (const { title, by, site, tracks } of Object.values(ALBUMS)) {
+    await expect(menu).toContainText(`From the album “${title}” by ${by}`)
+    for (const t of tracks) await expect(menu).toContainText(`“${t.title}” by ${by}`)
+    await expect(menu.locator(`a[href^="${site}"]`).first()).toBeVisible()
+  }
+  await expect(menu.getByRole('link', { name: 'Creative Commons Attribution 4.0' })).toHaveCount(2)
+
+  const slider = menu.getByRole('slider', { name: 'Volume' })
+  await expect(slider).toHaveValue('0.5')
+  await expect.poll(() => loud(page)).toBeGreaterThan(0.11)
+  await slider.focus()
+  await page.keyboard.press('Home')
+  await expect.poll(() => loud(page)).toBeLessThan(1e-3)
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight')
+  await expect(slider).toHaveValue('0.2')
+  await page.reload()
+  await page.waitForFunction(() => window.app?.complete)
+  await openMenu(page, 'Music')
+  await expect(slider).toHaveValue('0.2')
+})

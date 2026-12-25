@@ -149,6 +149,16 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [{ part: 1, ms: 340, frames: bump(right(-1.7)) }, { part: 2, ms: 340, late: 90, frames: bump(right(1.7)) }],
     voice: [{ knock: 1500, start: 0.24, loud: 0.12, pan: -0.3 }, { knock: 1900, start: 0.45, loud: 0.12, pan: 0.3 }, [494, 0.24, 0.2, 0.04], [587, 0.45, 0.25, 0.04]],
   },
+  // It sways on two beats.
+  music: {
+    moves: [{ part: 0, ms: 520, easing: 'ease-in-out', around: '12px 21px', frames: rock((x) => `rotate(${11 * x}deg)`) }],
+    voice: [[587, 0.04, 0.4, 0.07, 587, -0.2], [880, 0.36, 0.6, 0.06, 880, 0.2]],
+  },
+  // The bar comes down on the note, which gives way.
+  mute: {
+    moves: [{ part: 0, ms: 340, frames: bump((x) => `translateY(${1.6 * x}px) scale(${1 - 0.08 * x})`) }, { part: 1, ms: 300, frames: bump((x) => `translate(${1.4 * x}px, ${1.4 * x}px)`) }],
+    voice: [{ air: [1100, 600], start: 0, length: 0.4, loud: 0.06 }, { knock: 900, start: 0.36, loud: 0.12 }, [392, 0.36, 0.3, 0.05, 370]],
+  },
   // A book that is about to close, and opens again.
   sources: {
     moves: [0, 1].map((part) => ({ part, ms: 380, frames: bump((x) => `scaleX(${1 - 0.24 * x})`) })),

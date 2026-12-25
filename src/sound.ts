@@ -46,6 +46,12 @@ const APART = 0.06
 const [LATE, MOTION_LATE] = [0.5, 0.06]
 const IDLE_MS = 5000
 
+/** On an iPhone, it sounds along with other music, and is silent when the phone is. */
+export function audioContext() {
+  if ('audioSession' in navigator) (navigator.audioSession as { type: string }).type = 'ambient'
+  return new AudioContext()
+}
+
 /** The way to the speaker: a soft echo, and a limit for when many tones meet. */
 export function room(ctx: BaseAudioContext) {
   const [input, echo, damp, again, limit] = [ctx.createGain(), ctx.createDelay(1), ctx.createBiquadFilter(), ctx.createGain(), ctx.createDynamicsCompressor()]
@@ -168,9 +174,7 @@ export class Sound {
     if (!this.on || !navigator.userActivation?.hasBeenActive) return
     const asked = performance.now() / 1000
     try {
-      // On an iPhone: along with other music, and silent when the phone is.
-      if (!this.ctx && 'audioSession' in navigator) (navigator.audioSession as { type: string }).type = 'ambient'
-      const ctx = (this.ctx ??= new AudioContext())
+      const ctx = (this.ctx ??= audioContext())
       const out = (this.out ??= room(ctx))
       if (ctx.state === 'running') make(ctx, out)
       // Safari may hold this back until the next tap. By then a pile of old tones would sound at once.

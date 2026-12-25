@@ -24,3 +24,6 @@ playwright-report/
 .DS_Store
 Thumbs.db
 *.log
+
+# The two albums as FLAC files, from which scripts/build-music.ts makes public/music
+audio-src/

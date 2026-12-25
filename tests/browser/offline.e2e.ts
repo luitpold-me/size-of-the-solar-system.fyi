@@ -4,6 +4,9 @@ import { build, preview } from 'vite'
 import { expect, frames, search, test, title } from './app.ts'
 
 /** Only the finished site keeps itself on the device, so these tests build one. */
+// Who saves data keeps nothing.
+test.use({ music: true })
+
 test('starts without a connection after the first visit', async ({ page, quiet }, info) => {
   test.setTimeout(60_000)
   const outDir = info.outputPath('site')
@@ -14,7 +17,7 @@ test('starts without a connection after the first visit', async ({ page, quiet }
   /** Leaving while a map is on its way makes browsers report that, too. */
   const quietly = () => page.waitForTimeout(1500)
   try {
-    await page.addInitScript(() => localStorage.setItem('settings', '{"intro":false}'))
+    await page.addInitScript(() => localStorage.setItem('settings', '{"intro":false,"music":false}'))
     await page.goto(`${address}credits.txt`)
     await page.evaluate(() => caches.open('files').then((c) => c.put('./assets/from-an-old-version.bin', new Response('old'))))
     await page.goto(address)

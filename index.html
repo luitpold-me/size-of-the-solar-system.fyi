@@ -79,6 +79,13 @@
     <noscript><style>#loading, #bar { display: none !important; }</style></noscript>
 
     <canvas id="view" aria-label="Solar system at true scale"></canvas>
+    <!-- Before the controls, so that Skip is the first one. -->
+    <div id="tour" hidden>
+      <p id="tour-line" aria-live="polite"></p>
+      <p id="tour-more"></p>
+      <button id="skip">Skip</button>
+    </div>
+
     <!-- Icons only. Their names and keys show on hover and on keyboard focus. -->
     <div id="bar">
       <div id="views" role="group" aria-label="View">
@@ -93,7 +100,8 @@
         <button id="turn" data-icon="turn" aria-label="Turn by 90°" data-key="E"></button>
       </div>
       <div class="end">
-        <div id="links" role="group" aria-label="Light and sharing">
+        <div id="links" role="group" aria-label="Music, light, and sharing">
+          <button id="music" data-icon="music" aria-label="Music" aria-pressed="true" data-key="M"></button>
           <button id="light" data-icon="light" aria-label="Ride the light" data-key="L"></button>
           <button id="share" data-icon="share" aria-label="Share this view" data-key="C"></button>
         </div>
@@ -117,12 +125,7 @@
     <div id="messages">
       <p id="status" role="status" aria-live="polite"></p>
       <p id="hint"></p>
-    </div>
-
-    <div id="tour" hidden>
-      <p id="tour-line" aria-live="polite"></p>
-      <p id="tour-more"></p>
-      <button id="skip">Skip</button>
+      <button id="playing" hidden></button>
     </div>
 
     <div id="search" role="search" hidden></div>

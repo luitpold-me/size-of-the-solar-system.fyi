@@ -1,0 +1,5 @@
+# A track stays the same for as long as it is here.
+AddType audio/mp4 .m4a
+<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=2592000"
+</IfModule>

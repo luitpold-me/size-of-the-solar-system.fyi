@@ -2,6 +2,7 @@ import './style.css'
 import { SIGNAL, accentOf } from './accents.ts'
 import { aboutOf } from './about.ts'
 import { ROUTES, SITE, THINGS, addressOf, routeAt, thingAt, type Thing } from './addresses.ts'
+import { ALBUMS, Zones, type Track, type Zone } from './albums.ts'
 import { TRACES, traceOf } from './arms.ts'
 import { BODIES, MARKED, STARS, called, info, isDeep, isProbe, isStar, moonsOf, type Body, type BodyId } from './bodies.ts'
 import paths from './data/ephemeris.json'
@@ -41,6 +42,7 @@ import { Search } from './search.ts'
 import { readView, writeView, type View } from './share.ts'
 import { Signs } from './signs.ts'
 import { SmallMoons } from './small-moons.ts'
+import { Music } from './music.ts'
 import { Sound } from './sound.ts'
 import { answers } from './answers.ts'
 import { Sky } from './sky.ts'
@@ -87,6 +89,12 @@ async function start() {
   const outlines = new Outlines(scene, system)
   const camera = new Camera(calm)
   const sound = new Sound()
+  /** Whether somebody asked their browser to save data. Then music only starts when they ask for it, too. */
+  const saveData = (navigator as { connection?: { saveData: boolean } }).connection?.saveData ?? false
+  const music = new Music(nowPlaying, (on) => {
+    menu.set('music', on)
+    showStates()
+  })
   const { press, rests } = answers(sound, calm)
   /** Orbits and flights, made when first seen. */
   const lines = new Map<BodyId, { path: Line; drawn: PathLine; full: number }>()
@@ -1877,8 +1885,11 @@ async function start() {
   /** The picture stands still behind the menu, unless something about it changed. */
   let redraw = false
   const menu = new Menu({
-    settings(s) {
+    settings(s, changed) {
       settings = s
+      music.setMuted(!s.music)
+      music.setVolume(s.volume)
+      if (changed === 'music') music.start()
       scene.brightNights = s.night
       sound.on = s.sound
       redraw = true
@@ -1900,6 +1911,46 @@ async function start() {
     },
   })
   $('#menu-button').addEventListener('click', () => menu.show())
+
+  // ---- music ------------------------------------------------------------------------------
+  const playing = $('#playing')
+  let playingTimer = 0
+  /** What is played shows for a moment when it begins. The menu always has it. */
+  function nowPlaying(track: Track | null, zone: Zone) {
+    if (track?.file === playing.dataset.file) return
+    clearTimeout(playingTimer)
+    playing.hidden = !track
+    if (!track) return void delete playing.dataset.file
+    playing.dataset.file = track.file
+    playing.textContent = `${track.title} by ${ALBUMS[zone].by}`
+    playingTimer = window.setTimeout(() => (playing.hidden = true), 8000)
+  }
+  playing.addEventListener('click', () => menu.show('Music'))
+  function toggleMusic() {
+    // It is on from the start, but silent until the first press. If this is the first one, somebody wants to hear it.
+    if (settings.music && !music.playing) return music.start()
+    menu.set('music', !settings.music)
+    showStates()
+  }
+  $('#music').addEventListener('click', toggleMusic)
+  for (const type of ['pointerup', 'touchend', 'click', 'keydown']) {
+    addEventListener(type, (e) => {
+      const own = (e.target instanceof Element && e.target.closest('#music')) || (e instanceof KeyboardEvent && e.key.toLowerCase() === 'm')
+      if (!own && !saveData) music.start()
+    }, { capture: true, passive: true })
+  }
+  /** How far the view reaches, or will after the trip that is under way, in AU: as far from the Sun as it is, or as wide as it is. */
+  function reach() {
+    const { height, offset } = camera.goal
+    return Math.max(length(add(targetPosition(), offset)), height / tallness()) / AU_KM
+  }
+  const zones = new Zones()
+  function followMusic() {
+    const au = reach()
+    const zone = zones.at(au, performance.now())
+    music.setZone(zone)
+    if (zones.near(au)) music.prepare(zone === 'system' ? 'beyond' : 'system')
+  }
 
   const search = new Search($('#search'), $('#find-button'), THINGS, choose, () => sound.play('notch'))
   /** Whether a globe can be on the screen, or its edge. */
@@ -1967,6 +2018,13 @@ async function start() {
       nextView.dataset.icon = seen
       nextView.innerHTML = icon(seen)
     }
+    const note = $('#music')
+    const heard = settings.music ? 'music' : 'mute'
+    if (note.dataset.icon !== heard) {
+      note.dataset.icon = heard
+      note.innerHTML = icon(heard)
+      note.ariaPressed = String(settings.music)
+    }
     nextView.classList.toggle('on', !row && !ride)
     nextView.ariaLabel = `${VIEWS[seen]} view${seen === viewAfter() ? '' : `, next: ${VIEWS[viewAfter()]}`}`
   }
@@ -2033,7 +2091,7 @@ async function start() {
     const actions: Record<string, () => void> = {
       '1': () => setMode('top'), '2': () => setMode('iso'), '3': () => setMode('free'), '4': () => setMode('row'),
       q: () => camera.mode === 'iso' && camera.turn(-1), e: () => camera.mode === 'iso' && camera.turn(1),
-      ',': () => shift(-1), '.': () => shift(1), n: goNow, h: overview, g: toGalaxy, l: toggleLight, c: share, f: () => startFlash(inFocus() ?? 'sun'),
+      ',': () => shift(-1), '.': () => shift(1), n: goNow, h: overview, g: toGalaxy, l: toggleLight, m: toggleMusic, c: share, f: () => startFlash(inFocus() ?? 'sun'),
       escape: () => {
         if (goBack()) return
         // Otherwise the browser takes the same key press as a wish to close the menu again.
@@ -2736,6 +2794,7 @@ async function start() {
       tellScale()
       measure()
       fitRow()
+      followMusic()
     }
     save(dt)
   }
@@ -2775,14 +2834,14 @@ async function start() {
     readAddress(new URL(e.newURL))
   })
   loadRest().then(() => {
-    // Keeps the site on the device, unless somebody asked their browser to save data.
-    const { connection } = navigator as { connection?: { saveData: boolean } }
-    if (import.meta.env.PROD && !connection?.saveData) navigator.serviceWorker?.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {})
+    // Keeps the site on the device.
+    if (import.meta.env.PROD && !saveData) navigator.serviceWorker?.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {})
   })
   // The first hint waits until somebody does something.
   if (before?.view) {
     addressed = ''
     goTo(before)
+    if (!panel) hint(WELCOME)
   } else if (!readAddress(location)) {
     if (settings!.intro && location.hash.length < 2) startTour()
     else hint(WELCOME)

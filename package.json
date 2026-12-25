@@ -26,6 +26,7 @@
     "data:flights": "node scripts/build-flights.ts",
     "data:galaxy": "node scripts/build-galaxy.ts",
     "data:images": "node scripts/build-images.ts",
+    "data:music": "node scripts/build-music.ts",
     "data:moons": "node scripts/build-moons.ts",
     "data:orbits": "node scripts/build-orbits.ts",
     "data:preview": "node scripts/build-preview.ts",

@@ -189,6 +189,18 @@ Picture for link previews (preview.jpg)
   Drawn by this site with the map and rings of Saturn, the stars and the typeface named here, under the same terms.
 
 
+Music (in the folder music/), changed: converted to AAC, volume adjusted, and crossfaded during playback
+
+  In the solar system   Music by Stellardrone, from the album "Light Years" (2013)
+                        https://stellardrone.bandcamp.com/album/light-years
+                        License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  Beyond it             Music by Chris Zabriskie, from the album "I Want You to Think About Me", (c) 2026 Chris Zabriskie
+                        https://chriszabriskie.bandcamp.com/album/i-want-you-to-think-about-me
+                        https://chriszabriskie.com
+                        License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  The menu of the site lists every track. The artists do not endorse this site.
+
+
 Software and typeface
 
   three.js, MIT license: see licenses.txt

@@ -87,6 +87,9 @@ input { -webkit-user-select: text; user-select: text; }
 [data-icon] { display: grid; flex: none; place-items: center; width: var(--touch); height: var(--touch); transition: background 0.12s, color 0.12s; }
 [data-icon]:hover { color: var(--signal); }
 :is([aria-pressed='true'], [aria-expanded='true'], .on)[data-icon] { background: var(--signal); color: #000; }
+/* Music is on for most of the time, which is nothing to point at. Its icon says when it is off. */
+#music { background: none; }
+#music:not(:hover) { color: inherit; }
 #next-view, #turn[hidden] { display: none; }
 #bar { position: fixed; inset: calc(var(--edge) + var(--high)) 0 auto; z-index: 1; display: flex; justify-content: space-between; padding: 0 calc(var(--edge) + var(--right)) 0 calc(var(--edge) + var(--left)); pointer-events: none; }
 #views, .end > div { display: flex; align-items: center; background: #000; pointer-events: auto; }
@@ -178,8 +181,12 @@ button.stop:hover { background: var(--signal); color: #000; }
 #status:empty { padding: 0; }
 #status.on { opacity: 1; }
 
-/* The first flight has the screen for itself. */
+#playing { padding: 4px 12px; background: #000; color: var(--dim); font-size: 14px; text-align: inherit; pointer-events: auto; }
+#playing:hover { color: var(--signal); }
+
+/* The first flight has the screen for itself, except for what makes a noise. */
 .touring :is(#bar, #title, #scale, #messages, #panel) { visibility: hidden; }
+.touring #music { position: fixed; top: calc(var(--edge) + var(--high)); right: calc(var(--edge) + var(--right)); min-width: var(--touch); visibility: visible; }
 .touring #view { pointer-events: none; }
 #tour { position: fixed; inset: auto 0 calc(28px + var(--low)); z-index: 2; display: grid; justify-items: center; padding-inline: 20px; text-align: center; pointer-events: none; }
 #tour p { padding: 2px 14px; background: #000; text-wrap: balance; }
@@ -300,6 +307,12 @@ button.stop:hover { background: var(--signal); color: #000; }
 .switch[aria-checked='true'] i { background: var(--signal); }
 .switch[aria-checked='true'] i::before { background: #000; translate: 22px; }
 .switch:hover { color: var(--signal); }
+.volume { display: flex; align-items: center; gap: 20px; min-height: 60px; border-top: 1px solid var(--rule); }
+.volume input { flex: 1; min-width: 0; height: 44px; margin: 0; appearance: none; background: linear-gradient(var(--rule) 0 0) center / 100% 4px no-repeat; cursor: ew-resize; }
+.volume input::-webkit-slider-thumb { appearance: none; width: 14px; height: 28px; border: 0; border-radius: 0; background: var(--signal); }
+.volume input::-moz-range-thumb { width: 14px; height: 28px; border: 0; border-radius: 0; background: var(--signal); }
+.tracks { margin: 0; padding: 0; list-style: none; color: var(--dim); font-size: 14px; line-height: 1.45; }
+.tracks li { padding: 5px 0; }
 #menu dl > div { display: flex; gap: 16px; padding: 7px 0; }
 #menu dl > div + div { border-top: 1px solid var(--rule); }
 #menu dt { flex: none; width: 92px; color: var(--soft); }
@@ -325,7 +338,7 @@ button.stop:hover { background: var(--signal); color: #000; }
   .end { display: contents; }
   #views { flex: 4; }
   #views:has(#turn:not([hidden])) { flex: 5; }
-  #links { flex: 2; }
+  #links { flex: 3; }
   :is(#views, #links) [data-icon] { flex: 1; width: auto; height: 52px; }
   #time { position: fixed; inset: var(--high) var(--right) auto var(--left); }
   #clock { flex: 1; display: flex; flex-wrap: wrap; gap: 0 10px; justify-items: start; margin: 0 4px 0 20px; font-size: 14px; }
@@ -375,8 +388,10 @@ button.stop:hover { background: var(--signal); color: #000; }
   :root { --zone: calc(48px + var(--low)); --side: clamp(280px, 42vw, 360px); --layout: flat; }
   #bar { inset: var(--high) 0 auto; padding: 0 max(4px, var(--right)) 0 max(4px, var(--left)); }
   .end { display: flex; }
-  #views, #links { flex: none !important; }
-  :is(#views, #links) [data-icon] { flex: none; width: var(--touch); height: var(--touch); }
+  #views, #links { flex: 0 1 auto !important; }
+  :is(#views, #links, .end) { min-width: 0; }
+  #playing { position: fixed; top: calc(var(--high) + var(--touch) + 4px); right: max(4px, var(--right)); }
+  :is(#views, #links) [data-icon] { flex: 0 1 var(--touch); min-width: 36px; height: var(--touch); }
   #time { position: static; }
   #clock { flex: none; display: grid; justify-items: end; margin: 0 6px 0 4px; font-size: 13px; }
   #time [data-icon] { flex: 0 1 44px; min-width: 36px; }

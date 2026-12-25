@@ -29,6 +29,9 @@ const ICONS = {
   now: '<path d="M4 4l12 8-12 8z"/><path d="M17.5 4H21v16h-3.5z"/>',
   tour: '<path d="M4 2h3v20H4z"/><path d="M9 3h13l-4.5 5L22 13H9z"/>',
   options: '<path d="M2 4.5h8V7H2zM18 4.5h4V7h-4zM2 17h3v2.5H2zM13 17h9v2.5h-9z"/><path d="M12 2h4v7.5h-4z"/><path d="M7 14.5h4V22H7z"/>',
+  music: '<g><path d="M8 3h13v12.5h-3V8h-7v10.5H8z"/><circle cx="7.2" cy="18.3" r="3.8"/><circle cx="17.2" cy="15.3" r="3.8"/></g>',
+  // The dark edge of the bar cuts through the note.
+  mute: '<g><path d="M8 3h13v12.5h-3V8h-7v10.5H8z"/><circle cx="7.2" cy="18.3" r="3.8"/><circle cx="17.2" cy="15.3" r="3.8"/></g><path stroke="#000" stroke-width="2.4" paint-order="stroke" d="M2.6 .6 23.4 21.4l-2 2L.6 2.6z"/>',
   sources: '<path d="M2 4h9v16H2z"/><path d="M13 4h9v16h-9z"/>',
   feedback: '<path d="M2 3h20v14H11l-5 5v-5H2z"/>',
   about: '<path fill-rule="evenodd" d="M3 3h18v18H3zM10.5 6h3v3h-3zM10.5 10.5h3V18h-3z"/>',

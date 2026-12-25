@@ -1,3 +1,4 @@
+import { ALBUMS, MUSIC_LICENSE, musicConfig, type Album } from './albums.ts'
 import { BODIES } from './bodies.ts'
 import { GROUPS } from './groups.ts'
 import { GUIDES, type Guide } from './guides.ts'
@@ -7,8 +8,8 @@ import { button, feedbackLink, icon, iconButton, link, node, type IconName } fro
 
 const touch = () => matchMedia('(pointer: coarse)').matches
 
-/** What people can switch, and whether the first flight is still to come. Kept in this browser only. */
-const DEFAULTS = { intro: true, night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, figures: false, details: false }
+/** What people can switch, how loud the music is, and whether the first flight is still to come. Kept in this browser only. */
+const DEFAULTS = { volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, figures: false, details: false }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 const BASE = import.meta.env.BASE_URL
@@ -17,15 +18,14 @@ function load(): Settings {
   const settings = { ...DEFAULTS }
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-    for (const k of Object.keys(DEFAULTS) as (keyof Settings)[]) {
-      const value = (saved as Partial<Settings> | null)?.[k]
-      if (typeof value === 'boolean') settings[k] = value
-    }
+    const known = Object.keys(DEFAULTS).filter((k) => typeof (saved as Partial<Settings> | null)?.[k as keyof Settings] === typeof DEFAULTS[k as keyof Settings])
+    Object.assign(settings, Object.fromEntries(known.map((k) => [k, (saved as Settings)[k as keyof Settings]])))
+    settings.volume = Math.max(0, Math.min(1, settings.volume))
   } catch { /* Storage is blocked or damaged: the defaults do. */ }
   return settings
 }
 
-interface Switch { key: keyof Settings; name: string; text: string }
+interface Switch { key: Exclude<keyof Settings, 'volume'>; name: string; text: string }
 const VIEW: Switch[] = [
   { key: 'night', name: 'Brighten night sides', text: 'Off, they are black.' },
   { key: 'orbits', name: 'Orbits and flight paths', text: 'Of planets, moons, stars, and probes.' },
@@ -38,6 +38,7 @@ const VIEW: Switch[] = [
   { key: 'details', name: 'Detailed cards', text: 'With mass, speed, and more.' },
 ]
 const SOUND: Switch[] = [{ key: 'sound', name: 'Sounds', text: 'For controls, light that arrives, and the first flight. Space is silent.' }]
+const MUSIC: Switch = { key: 'music', name: 'Music', text: 'One album for the solar system, and another for everything beyond.' }
 const CONTROLS: Switch[] = [
   { key: 'reverseX', name: 'Reverse left and right', text: 'When you drag in the free view or on a ride.' },
   { key: 'reverseY', name: 'Reverse up and down', text: 'When you drag in the free view or on a ride.' },
@@ -50,15 +51,15 @@ const KEYS: [string, string][] = [
   ['1 2 3', 'Top, tilted, and free view'], ['4', 'Sizes side by side'], ['Drag', 'Move the map, or turn the free view around what you hold'], ['Scroll', 'Zoom toward the pointer'],
   ['Right drag', 'Slide in the free view, also Shift and drag'], ['Ctrl drag', 'Look around in place in the free view'],
   ['W A S D', 'Fly in the free view, with Shift for more speed'], ['Q E', 'Fly down and up, or turn the tilted view'], ['Arrows', 'Move or turn'], ['+ −', 'Zoom, like the ruler at the bottom'],
-  ['H', 'Whole system'], ['G', 'Whole galaxy'], ['/', 'Find an object'], ['L', 'Ride the light'], ['F', 'Flash of light from what is in focus'], ['C', 'Share this view'], ['Space', 'Pause'], [', .', 'Slower, faster'], ['N', 'Back to now'], ['Esc', 'Close, or open this menu'],
+  ['H', 'Whole system'], ['G', 'Whole galaxy'], ['/', 'Find an object'], ['L', 'Ride the light'], ['F', 'Flash of light from what is in focus'], ['M', 'Music on and off'], ['C', 'Share this view'], ['Space', 'Pause'], [', .', 'Slower, faster'], ['N', 'Back to now'], ['Esc', 'Close, or open this menu'],
 ]
 const GESTURES: [string, string][] = [
   ['One finger', 'Move the map, or turn the free view around what you hold'], ['Pinch', 'Zoom'], ['Two fingers', 'Slide or turn in the free view'], ['Tap a name', 'Go there'], ['Ruler', 'Drag it to zoom'],
 ]
 
 export interface MenuActions {
-  /** The person switched something, or the saved settings were just loaded. */
-  settings(s: Settings): void
+  /** The person changed something, or the saved settings were just loaded. */
+  settings(s: Settings, changed?: keyof Settings): void
   sources(): void
   flight(): void
   guide(of: Guide): void
@@ -69,7 +70,7 @@ export interface MenuActions {
   closed(more: boolean): void
 }
 
-type Section = 'Tours' | 'Options' | 'Controls' | 'Feedback' | 'About'
+type Section = 'Tours' | 'Music' | 'Options' | 'Controls' | 'Feedback' | 'About'
 
 /** The pause menu: a list of sections, and in its place the one that was chosen. */
 export class Menu {
@@ -80,6 +81,7 @@ export class Menu {
   private readonly on: MenuActions
   private readonly sections: Record<Section, { icon: IconName; content: () => Node[] }> = {
     Tours: { icon: 'tour', content: () => this.tours() },
+    Music: { icon: 'music', content: () => this.music() },
     Options: { icon: 'options', content: () => this.options() },
     Controls: { icon: 'free', content: () => this.controls() },
     Feedback: { icon: 'feedback', content: () => this.feedback() },
@@ -146,26 +148,47 @@ export class Menu {
     this.dialog.close()
   }
 
-  set(key: keyof Settings, value: boolean) {
+  set<K extends keyof Settings>(key: K, value: Settings[K]) {
     this.settings[key] = value
     try {
       localStorage.setItem(KEY, JSON.stringify(this.settings))
     } catch { /* Works until the page closes. */ }
-    this.on.settings(this.settings)
+    this.on.settings(this.settings, key)
+  }
+
+  private switch({ key, name, text }: Switch) {
+    const el = button('', () => {
+      this.set(key, !this.settings[key])
+      el.ariaChecked = String(this.settings[key])
+    }, 'switch')
+    el.role = 'switch'
+    el.ariaChecked = String(this.settings[key])
+    el.append(node('span', '', name, node('small', '', text)), node('i'))
+    return el
+  }
+
+  private music() {
+    const slider = node('input')
+    Object.assign(slider, { type: 'range', min: '0', max: '1', step: '0.05', value: String(this.settings.volume) })
+    slider.addEventListener('input', () => this.set('volume', Number(slider.value)))
+    const album = ({ title, by, year, url, site, tracks }: Album, where: string) => [
+      node('h2', '', where),
+      node('p', 'maker', link(url, title)),
+      node('p', '', `From the album “${title}” by ${by}, ${year}`),
+      node('ol', 'tracks', ...tracks.map((t) => node('li', '', `“${t.title}” by ${by}`))),
+      node('p', 'made', 'Licensed under ', link(MUSIC_LICENSE.url, MUSIC_LICENSE.name), node('br'), link(site, new URL(site).hostname)),
+    ]
+    return [
+      this.switch(MUSIC),
+      node('label', 'volume', 'Volume', slider),
+      ...album(ALBUMS.system, 'In the solar system'),
+      ...album(ALBUMS.beyond, 'Beyond it'),
+      node('p', 'made', 'Changed for this site: the file format, the volume, and one track fades into the next. The artists do not endorse this site.'),
+    ]
   }
 
   private options() {
-    const one = ({ key, name, text }: Switch) => {
-      const el = button('', () => {
-        this.set(key, !this.settings[key])
-        el.ariaChecked = String(this.settings[key])
-      }, 'switch')
-      el.role = 'switch'
-      el.ariaChecked = String(this.settings[key])
-      el.append(node('span', '', name, node('small', '', text)), node('i'))
-      return el
-    }
-    const part = (title: string, list: Switch[]) => [node('h2', '', title), ...list.map(one)]
+    const part = (title: string, list: Switch[]) => [node('h2', '', title), ...list.map((s) => this.switch(s))]
     return [...part('View', VIEW), ...part('Sound', SOUND), ...part('Controls', [...CONTROLS, ...(touch() ? [] : [KEY_SWITCH])])]
   }
 
