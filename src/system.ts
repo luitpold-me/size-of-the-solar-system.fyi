@@ -108,7 +108,15 @@ export function orbitKm(id: BodyId) {
 const LEAST_SWAY = 0.01
 
 /** Moons whose curves count from the center of mass of their system, not from the planet. */
-const fromCenterOfMass = (c: Curve) => c.meta.center.length === '500@6'.length
+const fromCenterOfMass = ({ center }: { center: string }) => center.length === '500@6'.length
+
+/** The share of a moon in the mass of its planet and all its moons. */
+function shareOf(moon: BodyId) {
+  const planet = info(moon).parent!
+  return (physical(moon)!.gm ?? 0) / moonsOf(planet).reduce((sum, m) => sum + (physical(m)!.gm ?? 0), physical(planet)!.gm!)
+}
+/** Whether a planet stands where it is only with this moon. */
+export const sways = (moon: BodyId, meta: { center: string }) => !fromCenterOfMass(meta) && shareOf(moon) * orbitKm(moon) > LEAST_SWAY
 const bodyOf = (curve: string) => (curve === 'emb' ? 'earth' : curve) as BodyId
 
 /** A stretch of the way of a body, and what it is counted from: a planet, or the Sun if there is none. */
@@ -130,19 +138,26 @@ export class SolarSystem {
   private memoTime = NaN
 
   constructor(curves: Map<string, Curve>) {
+    this.take(curves)
+  }
+
+  /** Once more when more curves have arrived. */
+  take(curves: Map<string, Curve>) {
+    this.legs.clear()
     for (const [key, curve] of curves) {
       const [name, planet] = key.split('@')
       const id = bodyOf(name)
       this.legs.set(id, [...(this.legs.get(id) ?? []), { curve, around: (planet as BodyId | undefined) ?? info(id).parent }])
     }
     for (const planet of this.legs.keys()) {
-      const moons = moonsOf(planet)
-      if (!moons.length) continue
-      const total = moons.reduce((sum, m) => sum + (physical(m)!.gm ?? 0), physical(planet)!.gm!)
-      const share = (m: BodyId) => (physical(m)!.gm ?? 0) / total
-      this.pulls.set(planet, moons.filter((m) => !fromCenterOfMass(this.curve(m)) && share(m) * orbitKm(m) > LEAST_SWAY)
-        .map((m) => ({ curve: this.curve(m), share: share(m) })))
+      const moons = moonsOf(planet).filter((m) => this.has(m) && sways(m, this.curve(m).meta))
+      if (moons.length) this.pulls.set(planet, moons.map((m) => ({ curve: this.curve(m), share: shareOf(m) })))
     }
+  }
+
+  /** Whether the data of a body has arrived, for whatever dates it is. */
+  has(id: BodyId) {
+    return id === 'sun' || this.legs.has(id)
   }
 
   /** Where two legs overlap, the later one counts. Without data for this moment, the first one stands in. */
@@ -165,8 +180,8 @@ export class SolarSystem {
 
   /** First and last moment that JPL has data for. The Sun is where everything is counted from, so it needs none. */
   span(id: BodyId): { start: number; end: number } {
-    const legs = this.legs.get(id)
-    if (!legs) return RANGE
+    if (id === 'sun') return RANGE
+    const legs = this.legs.get(id)!
     return { start: legs[0].curve.meta.start, end: legs.at(-1)!.curve.meta.end }
   }
 
@@ -178,6 +193,7 @@ export class SolarSystem {
   /** Whether JPL has data for this moment. For probes and some small moons it begins or ends between 1950 and 2100. */
   exists(id: BodyId, t: number) {
     if (id === 'sun') return true
+    if (!this.has(id)) return false
     const curve = this.curve(id, t)
     return curve.covers(t) && (curve.meta.kind !== 'swing' || curve.meta.base.covers(t))
   }
@@ -214,7 +230,7 @@ export class SolarSystem {
     const { curve, around } = this.leg(id, t)
     if (curve.meta.kind === 'swing') return curve.meta.base.position(t)
     if (!around) return [0, 0, 0]
-    return fromCenterOfMass(curve) ? this.curve(around).position(t) : this.position(around, t)
+    return fromCenterOfMass(curve.meta) ? this.curve(around).position(t) : this.position(around, t)
   }
 
   /** km/s relative to `around`, by central difference over two minutes. */

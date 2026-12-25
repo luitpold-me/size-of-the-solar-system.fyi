@@ -1,14 +1,17 @@
 /**
- * Builds src/data/ephemeris.bin from JPL Horizons data. The first run downloads about 300 MB,
+ * Builds src/data/ephemeris-*.bin from JPL Horizons data. The first run downloads about 300 MB,
  * one request at a time; later runs use .cache. Fitting runs on several processor cores.
  * With ids behind the command, only those curves are fitted again: `node scripts/build-ephemeris.ts webb@earth lucy`.
  */
 import { execFile } from 'node:child_process'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import type { CurveMeta, EphemerisManifest, WavesMeta } from '../src/ephemeris.ts'
+import { gzipSync } from 'node:zlib'
+import { info, type BodyId } from '../src/bodies.ts'
+import type { CurveMeta, EphemerisManifest, TrackMeta, WavesMeta } from '../src/ephemeris.ts'
+import { sways } from '../src/system.ts'
 import { CACHE } from './horizons.ts'
 import { MOONS, grids } from './moons.ts'
 import { PLANETS, outerMoons, pathOf, pullsOf } from './outer-moons.ts'
@@ -33,29 +36,55 @@ await fit([...MOONS, ...TRACKS].map((x) => x.id))
 // What pulls the outer moons has to be there first.
 await fit(OUTER.map((x) => x.id))
 
+/** Sorts the coefficients of a track so that compression finds more to do. The app undoes it, see `unfold` in src/ephemeris.ts. */
+function fold({ pieces, groups }: TrackMeta, data: Buffer) {
+  const count = pieces * 3
+  for (const { offset, bytes } of groups) {
+    const plain = Buffer.from(data.subarray(offset, offset + count * bytes))
+    for (let i = 0; i < count; i++) {
+      const from = ((i % pieces) * 3 + Math.floor(i / pieces)) * bytes
+      const value = bytes === 8 ? 0 : plain.readIntLE(from, bytes)
+      const small = (value << 1) ^ (value >> 31)
+      for (let k = 0; k < bytes; k++) data[offset + k * count + i] = bytes === 8 ? plain[from + k] : small >>> (8 * k)
+    }
+  }
+}
+
+/** What the view of the whole system shows, and the moons without which its planets would stand a bit beside their places. */
+const isFirst = ({ id, center }: CurveMeta) => id === 'emb' || ['Planet', 'Dwarf planet'].includes(info(id as BodyId)?.kind) || (info(id as BodyId)?.parent !== undefined && sways(id as BodyId, { center }))
+
 const ids = [...TRACKS, ...MOONS, ...OUTER].map((x) => x.id)
-const parts: Buffer[] = []
-const curves: CurveMeta[] = []
-let at = 0
+const curves: EphemerisManifest['curves'] = { first: [], rest: [] }
+const parts: Record<keyof typeof curves, Buffer[]> = { first: [], rest: [] }
+const sizes = { first: 0, rest: 0 }
 for (const id of ids) {
   const meta = JSON.parse(await readFile(`${CACHE}fit/${id}.json`, 'utf8')) as CurveMeta
+  const data = await readFile(`${CACHE}fit/${id}.bin`)
+  const part = isFirst(meta) ? 'first' : 'rest'
+  const at = sizes[part]
   if (meta.kind === 'track') {
+    fold(meta, data)
     meta.halvings += at
     for (const g of meta.groups) g.offset += at
   } else meta.offset += at
-  const data = await readFile(`${CACHE}fit/${id}.bin`)
-  parts.push(data)
-  at += data.byteLength
-  curves.push({ ...meta, worstKm: Number(meta.worstKm.toPrecision(3)), typicalKm: Number(meta.typicalKm.toPrecision(3)) })
+  parts[part].push(data)
+  sizes[part] += data.byteLength
+  curves[part].push({ ...meta, worstKm: Number(meta.worstKm.toPrecision(3)), typicalKm: Number(meta.typicalKm.toPrecision(3)) })
 }
+/** The day of the oldest answer from JPL that went into this. */
+const answers = await Promise.all((await readdir(`${CACHE}horizons`)).map((name) => stat(`${CACHE}horizons/${name}`)))
 const manifest: EphemerisManifest = {
   source: 'https://ssd.jpl.nasa.gov/horizons/',
-  retrieved: new Date().toISOString().slice(0, 10),
+  retrieved: new Date(Math.min(...answers.map((a) => a.mtimeMs))).toISOString().slice(0, 10),
   frame: 'ICRF, ecliptic J2000 axes, geometric, TDB',
   pulls: Object.fromEntries(Object.entries(PLANETS).map(([center, { equator }]) =>
-    [`500@${center}`, pullsOf(center, curves.find((c) => c.id === equator) as WavesMeta)])),
+    [`500@${center}`, pullsOf(center, curves.first.find((c) => c.id === equator) as WavesMeta)])),
   curves,
 }
-await writeFile('src/data/ephemeris.bin', Buffer.concat(parts))
+// Compressed here, because servers leave files alone that they do not know.
+for (const part of ['first', 'rest'] as const) {
+  const file = gzipSync(Buffer.concat(parts[part]), { level: 9 })
+  await writeFile(`src/data/ephemeris-${part}.bin`, file)
+  console.log(`${part}: ${curves[part].length} curves, ${(file.length / 1024).toFixed(0)} KB`)
+}
 await writeFile('src/data/ephemeris.json', JSON.stringify(manifest) + '\n')
-console.log(`${ids.length} curves, ${(at / 1024).toFixed(0)} KB`)

@@ -34,7 +34,7 @@ interface Case {
   center: string
   jds: number[]
 }
-const spans = new Map(manifest.curves.map((c) => [c.id, [c.start + J2000, c.end + J2000]]))
+const spans = new Map([...manifest.curves.first, ...manifest.curves.rest].map((c) => [c.id, [c.start + J2000, c.end + J2000]]))
 const outer = await outerMoons()
 const cases: Case[] = [...TRACKS, ...MOONS, ...outer].map(({ id, target, center }, i) => {
   const [first, last] = spans.get(id)!

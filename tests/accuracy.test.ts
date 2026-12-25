@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
+import { addPart } from '../scripts/curves.ts'
 import { BODIES, STARS, info, isDeep, isProbe, type BodyId } from '../src/bodies.ts'
 import { Fall, Track, Waves, type Curve, type CurveMeta } from '../src/ephemeris.ts'
 import { SOURCES, absence, facts, formatFar, noteOf, sourceUrl, yearLeft } from '../src/facts.ts'
 import { axesOf, bodyAxes } from '../src/rotation.ts'
-import { AU_KM, C_KM_S, LY_KM, dot, length, physical, scale, sub } from '../src/system.ts'
+import { AU_KM, C_KM_S, LY_KM, SolarSystem, dot, length, physical, scale, sub } from '../src/system.ts'
 import { RANGE, fromUnix, toUnix } from '../src/time.ts'
 import { AWAY_BYTES, PARSEC_LY, SKY_BYTES, UNMEASURED } from '../src/star-files.ts'
 import { LoadError, NOWHERE, readStars } from '../src/stars.ts'
@@ -12,6 +13,16 @@ import { curves, fixtures, stars, system } from './data.ts'
 
 const worstOf = (rows: typeof fixtures.positions, at: (r: (typeof rows)[number]) => ReturnType<typeof system.position>) =>
   Math.max(...rows.map((r) => length(sub(at(r), r.p))))
+
+test('planets stand at the same places before the small moons and probes have arrived', () => {
+  const early = new SolarSystem(addPart('first'))
+  for (const { id } of BODIES.filter((b) => ['Planet', 'Dwarf planet'].includes(b.kind))) {
+    for (const t of [RANGE.start, 0, 9855.3, RANGE.end]) expect(early.position(id, t), id).toEqual(system.position(id, t))
+  }
+  expect(early.has('voyager1')).toBe(false)
+  expect(early.exists('voyager1', 9855)).toBe(false)
+  expect(system.has('voyager1')).toBe(true)
+})
 
 describe('curves match JPL Horizons', () => {
   /**

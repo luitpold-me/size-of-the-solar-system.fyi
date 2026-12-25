@@ -1,0 +1,50 @@
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { build, preview } from 'vite'
+import { expect, frames, search, test, title } from './app.ts'
+
+/** Only the finished site keeps itself on the device, so these tests build one. */
+test('starts without a connection after the first visit', async ({ page, quiet }, info) => {
+  test.setTimeout(60_000)
+  const outDir = info.outputPath('site')
+  await build({ logLevel: 'error', build: { outDir } })
+  const site = await preview({ logLevel: 'error', build: { outDir }, preview: { port: 5200 + info.workerIndex, strictPort: false } })
+  const address = `http://localhost:${(site.httpServer.address() as AddressInfo).port}/`
+  let silent: Server | undefined
+  try {
+    await page.addInitScript(() => localStorage.setItem('settings', '{"intro":false}'))
+    await page.goto(`${address}credits.txt`)
+    await page.evaluate(() => caches.open('files').then((c) => c.put('./assets/from-an-old-version.bin', new Response('old'))))
+    await page.goto(address)
+    await page.evaluate(() => navigator.serviceWorker.ready)
+    const kept = () => page.evaluate(async () => (await (await caches.open('files')).keys()).map(({ url }) => url.slice(location.origin.length)))
+    await expect.poll(kept).not.toContain('/assets/from-an-old-version.bin')
+    expect(await kept()).toContain('/')
+
+    // First a connection that never answers, as on a train, then none at all.
+    await site.close()
+    silent = createServer(() => {}).listen(Number(new URL(address).port))
+    for (const connection of ['silent', 'none']) {
+      if (connection === 'none') {
+        silent.closeAllConnections()
+        await new Promise((done) => silent!.close(done))
+      }
+      await page.reload({ waitUntil: 'commit' })
+      await expect(title(page), connection).toHaveText('Solar System', { timeout: 15_000 })
+      await search(page, 'voyager 1')
+      await expect(title(page)).toHaveText('Voyager 1')
+      await search(page, 'io')
+      await expect(title(page)).toHaveText('Io')
+      await frames(page, 60)
+      await expect(page.locator('#status')).not.toHaveClass('on')
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('h')
+    }
+  } finally {
+    silent?.closeAllConnections()
+    silent?.close()
+    await site.close().catch(() => {})
+  }
+  // Larger maps were not seen before, and the browser reports that they cannot be loaded now. Firefox gives no text for that.
+  quiet.splice(0, quiet.length, ...quiet.filter((message) => !/fetch|load|network|^JSHandle@object$/i.test(message)))
+})

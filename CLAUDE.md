@@ -44,8 +44,8 @@ npm run test:browser    # interactions in real browsers, needs `npx playwright i
 - Comments explain a why that the code cannot say, in plain English. No history; that belongs in the commit.
 - Visible text is American English, short, in sentence case, and calm. Units are metric.
 - Must work in current Chromium, Firefox and Safari, on phones from 360 px width, by keyboard, and with reduced motion.
-- No trackers, no requests to other servers, nothing stored except the options and
-  whether the first flight was seen.
+- No trackers, no requests to other servers. Stored in the browser are only the options, whether the first flight was
+  seen, and the files of the site itself, so that it works without a connection.
 
 ## Working here
 

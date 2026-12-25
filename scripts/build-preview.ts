@@ -1,6 +1,6 @@
 /**
- * The pictures that other sites and phones show for a link to this one. Both are the app itself, drawn at true
- * scale. Needs the development server (`npm run dev`) and the browser of the tests (`npx playwright install`).
+ * The pictures that other sites and phones show for a link to this one, and its icons. The first is the app itself,
+ * drawn at true scale. Needs the development server (`npm run dev`) and the browser of the tests (`npx playwright install`).
  */
 import { chromium } from '@playwright/test'
 import sharp from 'sharp'
@@ -36,5 +36,7 @@ await sharp(await page.screenshot()).resize(1200, 630).jpeg({ quality: 86, mozjp
 // Phones round the corners themselves, so the icon fills its square.
 const mark = (await page.locator('link[rel=icon]').getAttribute('href'))!.replace(/^data:image\/svg\+xml,/, '')
 const svg = decodeURIComponent(mark).replace(/<path[^>]*\/>/, "<rect width='32' height='32'/>")
-await sharp(Buffer.from(svg), { density: 600 }).resize(180, 180).png().toFile('public/icon.png')
+for (const [size, name] of [[180, 'icon'], [192, 'icon-192'], [512, 'icon-512']] as const) {
+  await sharp(Buffer.from(svg), { density: 1200 }).resize(size, size).png({ palette: true }).toFile(`public/${name}.png`)
+}
 await browser.close()

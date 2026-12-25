@@ -2,8 +2,9 @@ import './style.css'
 import { ACCENTS } from './accents.ts'
 import { SEEN_LY, TRACES, traceOf } from './arms.ts'
 import { BODIES, MARKED, STARS, called, info, isDeep, isProbe, isStar, moonsOf, type Body, type BodyId } from './bodies.ts'
-import manifest from './data/ephemeris.json'
-import ephemerisFile from './data/ephemeris.bin?url'
+import paths from './data/ephemeris.json'
+import firstFile from './data/ephemeris-first.bin?url'
+import restFile from './data/ephemeris-rest.bin?url'
 import ringsFile from './data/rings.bin?url'
 import starsFile from './data/stars.bin?url'
 import distancesFile from './data/distances.bin?url'
@@ -57,11 +58,13 @@ const calm = () => reduced.matches
 
 const set = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text }
 
-const load = async (url: string) => {
+const manifest = paths as unknown as EphemerisManifest
+
+const load = async (url: string, packed = false) => {
   try {
     const res = await fetch(url)
     if (!res.ok) throw new Error(String(res.status))
-    return await res.arrayBuffer()
+    return await (packed ? new Response(res.body!.pipeThrough(new DecompressionStream('gzip'))) : res).arrayBuffer()
   } catch (cause) {
     throw new LoadError(url, { cause })
   }
@@ -69,16 +72,16 @@ const load = async (url: string) => {
 
 async function start() {
   const scene = new SolarScene(canvas, (id) => say(`The picture of ${called(id)} could not be loaded.`))
-  const [ephemeris, stars, away, rings] = await Promise.all([load(ephemerisFile), load(starsFile), load(distancesFile), load(ringsFile)])
+  const [ephemeris, stars, away, rings] = await Promise.all([load(firstFile, true), load(starsFile), load(distancesFile), load(ringsFile)])
   const table = readStars(stars, away)
   const starsAway = distances(table)
-  const system = new SolarSystem(new Map<string, Curve>([...loadCurves(manifest as unknown as EphemerisManifest, ephemeris), ...starCurves(table)]))
+  const curves = new Map<string, Curve>([...loadCurves(manifest, 'first', ephemeris), ...starCurves(table)])
+  const system = new SolarSystem(curves)
   const sky = new Sky(table, (name) => scene.picture(name))
   scene.addSky(sky)
   scene.globes.get('saturn')!.setRings(rings)
 
   const belts = new Belts(scene, () => say('The asteroids and icy bodies could not be loaded.'))
-  const smallMoons = new SmallMoons(scene, system)
   const outlines = new Outlines(scene, system)
   const camera = new Camera(calm)
   const sound = new Sound()
@@ -100,6 +103,33 @@ async function start() {
     scene.add(drawn)
     return { of, drawn, full: 0 }
   })
+
+  // ---- what follows after the first picture -----------------------------------------------
+  /** Null until all paths are there. */
+  let smallMoons: SmallMoons | null = null
+  let coming: Promise<void> | null = null
+  /** What somebody asked for before its path was there. The last wish counts, unless they go on without it. */
+  let wish: (() => void) | null = null
+  const loadRest = () => (coming ??= load(restFile, true).then((file) => {
+    system.take(loadCurves(manifest, 'rest', file, curves))
+    smallMoons = new SmallMoons(scene, system)
+  }).catch(() => {
+    coming = null
+    say('The small moons, asteroids, and probes could not be loaded.')
+  }))
+  const LATE = new Set(manifest.curves.rest.map(({ id }) => id.split('@')[0]))
+  /** Light meets everything on its way. */
+  const needsRest = (v: View) => v.light !== null || LATE.has(v.at) || LATE.has(v.card ?? '')
+  /** Tries again if they could not be loaded. */
+  function later(go: () => void) {
+    say('Loading the small moons, asteroids, and probes.')
+    wish = go
+    loadRest().then(() => {
+      if (!smallMoons || wish !== go) return
+      status.classList.remove('on')
+      go()
+    })
+  }
 
   // ---- time -------------------------------------------------------------------------------
   const DAY = 86400
@@ -237,7 +267,9 @@ async function start() {
     return isPoint(id) ? Math.max(1000, length(system.position(id, t)) * 1e-12) : radiusOf(id) * 0.3
   }
 
-  function select(id: BodyId, focus = true, km = viewKm(id)) {
+  function select(id: BodyId, focus = true, size?: number) {
+    if (!system.has(id)) return later(() => select(id, focus, size))
+    const km = size ?? viewKm(id)
     if (!system.exists(id, t)) return tellOf({ kind: 'absent', id }, focus)
     leaveRow(id)
     sound.play('go')
@@ -328,6 +360,7 @@ async function start() {
 
   // ---- guided tours -----------------------------------------------------------------------
   function startGuide(of: Guide) {
+    if (!smallMoons) return later(() => startGuide(of))
     guide = { of, step: 0, body: null, border: null, figure: null, vista: null }
     leaveRow(null)
     goNow()
@@ -746,6 +779,7 @@ async function start() {
 
   /** Before the camera goes somewhere else. Keys still held must not stop it on the way. */
   function letGo() {
+    wish = null
     held.clear()
     bound = posed = null
     hand.turn = hand.zoom = turning.around = null
@@ -816,6 +850,7 @@ async function start() {
 
   function startRide(to: BodyId, t0 = t) {
     if (isDeep(to)) return
+    if (!system.has(to)) return later(() => startRide(to))
     if (!system.exists(to, t0)) return refuse(absence(to, t0, system).text)
     const aim = system.aimLight(to, t0, radiusOf(to))
     if (!aim) return refuse(`The data for ${called(to)} ends before this light would arrive.`)
@@ -873,6 +908,7 @@ async function start() {
 
   function startFlash(from: BodyId) {
     if (ride || isDeep(from)) return
+    if (!smallMoons) return later(() => startFlash(from))
     const next = flashFrom(from, t, system)
     if (!next?.arrivals.length) return refuse('The data ends before this light would arrive anywhere.')
     sound.play('flash')
@@ -928,6 +964,7 @@ async function start() {
   }
 
   function show(v: View) {
+    if (!smallMoons && needsRest(v)) return later(() => show(v))
     stopTour()
     leaveRow(null)
     endRide()
@@ -1026,6 +1063,8 @@ async function start() {
   }
 
   function showSheet(next: typeof sheet) {
+    // Its list has the probes that leave the solar system.
+    if (next === 'light' && !smallMoons) return later(() => showSheet(next))
     const inside = panelBox.contains(document.activeElement)
     if (next && !inside) opener = document.activeElement
     sheet = next
@@ -2009,7 +2048,7 @@ async function start() {
     return best
   }
 
-  const dotAt = (x: number, y: number, reach: number) => row ? undefined : smallMoons.nearest(...pointAt(x, y), reach / (innerHeight / 2))
+  const dotAt = (x: number, y: number, reach: number) => row ? undefined : smallMoons?.nearest(...pointAt(x, y), reach / (innerHeight / 2))
   const pointAt = (x: number, y: number) => [(x - center.x) / (innerHeight / 2), (center.y - y) / (innerHeight / 2)] as const
   const LOOK = 0.8 // radians for a drag over half the screen height, in place
   const TURN = Math.PI / 2 // and around something
@@ -2309,6 +2348,8 @@ async function start() {
 
     // paths: colored behind the body, and all of it for what is chosen
     for (const line of lines.values()) line.drawn.mesh.visible = false
+    // The first look at a path takes a while. When many are new, some follow in the next frames.
+    const patience = performance.now() + 6
     cast.forEach((b, i) => {
       const { id, kind, parent } = b
       if (id === 'sun') return
@@ -2316,7 +2357,7 @@ async function start() {
       // Even the longest orbit stays within twice its middle distance.
       const near = () => inView(toView(system.anchor(id, t), focus, basis), 2 * system.reachKm(id, t))
       const shown = settings.orbits && !chart && orbitPx(id) > 24 && (whole || (kind !== 'Asteroid' && !early(b))) && near()
-      if (!shown) return
+      if (!shown || (!whole && !lines.has(id) && performance.now() > patience)) return
       const line = lineOf(id)
       const { path, drawn } = line
       line.full += (Number(whole) - line.full) * fade
@@ -2337,7 +2378,7 @@ async function start() {
     // Behind the open menu no time passes, but its switches show at once.
     belts.draw(t, settings.belts && !chart, group(), camera.height, Math.max(1, Math.abs(1 + toView([0, 0, 0], focus, basis)[2] * camera.k)) / pxPerKm, menu.open ? 1 : fade, f)
 
-    smallMoons.draw(t, settings.belts && !plain, rate() / DAY, (planet, km) => (km * pxPerKm) / (k * length(sub(system.position(planet, t), eye))), menu.open ? 1 : fade, f)
+    smallMoons?.draw(t, settings.belts && !plain, rate() / DAY, (planet, km) => (km * pxPerKm) / (k * length(sub(system.position(planet, t), eye))), menu.open ? 1 : fade, f)
 
     front.mesh.visible = flash !== null
     if (flash) front.set(circle(flash.center, radiusAt(flash, t), focus, camera.height), 1, 0, false, f)
@@ -2507,6 +2548,8 @@ async function start() {
     }
   }
 
+  const asked = readView(location.hash)
+  if (asked && needsRest(asked)) await loadRest()
   render()
   measure()
   Object.assign(center, middle())
@@ -2519,6 +2562,11 @@ async function start() {
     return view !== null
   }
   addEventListener('hashchange', readAddress)
+  loadRest().then(() => {
+    // Keeps the site on the device, unless somebody asked their browser to save data.
+    const { connection } = navigator as { connection?: { saveData: boolean } }
+    if (import.meta.env.PROD && !connection?.saveData) navigator.serviceWorker?.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {})
+  })
   // The first hint waits until somebody does something.
   if (!readAddress()) {
     if (settings!.intro && location.hash.length < 2) startTour()
@@ -2534,7 +2582,7 @@ async function start() {
   })
 
   if (import.meta.env.DEV) {
-    Object.assign(window, { app: { camera, system, belts, radius: radiusOf, select, startRide, eye: eyeInSpace, setTime: (x: number) => (t = x), get t() { return t }, get places() { return places } } })
+    Object.assign(window, { app: { camera, system, belts, radius: radiusOf, select, startRide, eye: eyeInSpace, setTime: (x: number) => (t = x), get t() { return t }, get places() { return places }, get complete() { return smallMoons !== null } } })
   }
 }
 

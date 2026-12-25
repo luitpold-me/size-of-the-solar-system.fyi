@@ -102,8 +102,10 @@ export interface EphemerisManifest {
   frame: string
   /** By the center that the moons are counted from. */
   pulls: Record<string, Pulls>
-  curves: CurveMeta[]
+  /** One list for each file. The first has everything that the first picture needs, and the rest follows after it. */
+  curves: Record<Part, CurveMeta[]>
 }
+export type Part = 'first' | 'rest'
 
 /** A path through space that is known between two dates and nowhere else. */
 export abstract class Curve {
@@ -374,10 +376,34 @@ export class Fall extends Curve {
   }
 }
 
-export function loadCurves({ curves: metas, pulls }: EphemerisManifest, file: ArrayBuffer) {
-  const curves = new Map<string, Curve>()
+/**
+ * In the files, the coefficients of tracks lie as compression likes them best: axis by axis, small negative numbers
+ * as small positive ones, and first all lowest bytes, then all second ones. This puts them back. See `fold` in scripts/build-ephemeris.ts.
+ */
+function unfold({ pieces, groups }: TrackMeta, file: ArrayBuffer) {
+  const count = pieces * 3
+  for (const { offset, bytes } of groups) {
+    const folded = new Uint8Array(file.slice(offset, offset + count * bytes))
+    const flat = new Uint8Array(file, offset, count * bytes)
+    const values = bytes === 8 ? null : new ARRAYS[bytes](file, offset, count)
+    for (let i = 0; i < count; i++) {
+      const to = (i % pieces) * 3 + Math.floor(i / pieces)
+      let value = 0
+      for (let k = 0; k < bytes; k++) {
+        const byte = folded[k * count + i]
+        if (values) value |= byte << (8 * k)
+        else flat[to * bytes + k] = byte
+      }
+      if (values) values[to] = (value >>> 1) ^ -(value & 1)
+    }
+  }
+}
+
+/** Adds the curves of one file to those that are there. Moons that fall around their planet need the first part. */
+export function loadCurves({ curves: metas, pulls }: EphemerisManifest, part: Part, file: ArrayBuffer, curves = new Map<string, Curve>()) {
   const fields = Object.fromEntries(Object.entries(pulls).map(([center, p]) => [center, fieldOf(p, curves)]))
-  for (const m of metas) {
+  for (const m of metas[part]) {
+    if (m.kind === 'track') unfold(m, file)
     curves.set(m.id, m.kind === 'track' ? new Track(m, file) : m.kind === 'waves' ? new Waves(m, file) : new Fall(m, file, fields[m.center], pulls[m.center].step))
   }
   return curves

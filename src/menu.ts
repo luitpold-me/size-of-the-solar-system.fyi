@@ -183,6 +183,7 @@ export class Menu {
       node('p', '', 'The solar system at true scale, from 1950 to 2100. Nothing is enlarged and nothing is made up: every value, image, and motion has a linked source. Only the planets side by side leave out their distances.'),
       node('p', '', 'Dots, names, and lines are only guides. A line shows where an object has just been, and its whole path once you point at it or pick it. It has the measured color of the object, made stronger to tell them apart, or gray if nobody has measured it. The colors of the Sun and the probes are our choice. If a moon circles too fast to follow, an even ring stays.'),
       node('p', '', 'Some things cannot be shown as they are, like the glow around the Sun or a night side. Pick an object to read what was changed.'),
+      node('p', '', 'After the first visit, everything also works without a connection. The menu of most browsers can put it on your home screen or among your apps.'),
       sources,
       node('p', 'made', 'The code was written by ', link('https://claude.com', 'Claude Opus 5.6'), ', an AI model by Anthropic. Idea, rules, and decisions by Luit. A personal, non-commercial project.'),
       node('p', 'made', `Version ${version}`),

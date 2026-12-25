@@ -1,17 +1,12 @@
 import type { Page } from '@playwright/test'
 import { CENTER_LY } from '../../src/galactic.ts'
-import { atRest, blue, brightness, copyLink, expect, eyeFrom, frames, length, listenToClipboard, openDetails, place, start, sub, test, title } from './app.ts'
+import { atRest, blue, brightness, copyLink, expect, eyeFrom, frames, length, listenToClipboard, openDetails, place, search, start, sub, test, title } from './app.ts'
 
 const label = (page: Page, name: string) => page.locator(`#labels .label:text-is("${name}")`)
 const words = (page: Page) => page.locator('#title')
 const LY = 9.4607304725808e12
 const ORION = ['betelgeuse', 'rigel', 'bellatrix', 'saiph', 'alnitak', 'alnilam', 'mintaka'].map((id) => `star-${id}` as const)
 
-async function search(page: Page, name: string) {
-  await page.keyboard.press('/')
-  await page.keyboard.type(name)
-  await page.keyboard.press('Enter')
-}
 /** Where a star stands on the screen, calculated from its place in space, and whether that is in the part above the words, or beside them on a low screen. */
 const spots = (page: Page, ids: readonly string[]) => page.evaluate((ids) => {
   const { app } = window

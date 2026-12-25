@@ -1,9 +1,10 @@
 import type { Page } from '@playwright/test'
-import { expect, frames, openDetails, place, start, test, title } from './app.ts'
+import { expect, frames, openDetails, place, search, start, test, title } from './app.ts'
 import { lightAt, noonOf } from './light.ts'
 
 /** The data itself, not the module of the development server that knows its address. */
-const positions = (url: URL) => url.pathname.endsWith('/ephemeris.bin') && !url.searchParams.has('import')
+const pathsIn = (part: 'first' | 'rest') => (url: URL) => url.pathname.endsWith(`/ephemeris-${part}.bin`) && !url.searchParams.has('import')
+const [FIRST, REST] = [pathsIn('first'), pathsIn('rest')]
 
 test('search finds, moves by keyboard and closes', async ({ page }) => {
   await start(page)
@@ -334,7 +335,7 @@ for (const width of [360, 390, 412]) {
 test('the loading screen shows progress and goes away', async ({ page }) => {
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
-  await page.route(positions, async (route) => { await held; await route.continue() })
+  await page.route(FIRST, async (route) => { await held; await route.continue() })
   await page.goto('/')
   await expect(page.getByText('Loading the solar system')).toBeVisible()
   const km = () => page.locator('#traveled').evaluate((el) => Number(el.textContent!.replace(/\D/g, '')))
@@ -346,11 +347,74 @@ test('the loading screen shows progress and goes away', async ({ page }) => {
 })
 
 test('a failed download says so', async ({ page, quiet }) => {
-  await page.route(positions, (route) => route.abort())
+  await page.route(FIRST, (route) => route.abort())
   await page.goto('/')
   await expect(page.locator('#status')).toContainText('could not be loaded')
   await expect(page.locator('#loading')).toHaveCount(0)
   quiet.length = 0 // the browser reports the failed download itself
+})
+
+/** Opens the page while the small moons, asteroids and probes are still on their way. */
+async function early(page: Page, address = '/') {
+  let release = () => {}
+  const held = new Promise<void>((go) => (release = go))
+  await page.route(REST, async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.goto(address)
+  return release
+}
+
+test('the planets do not wait for the small moons and probes, and a wish for one is granted when it is there', async ({ page }) => {
+  const release = await early(page)
+  await page.waitForFunction(() => window.app?.places.length)
+  // Everything that can be done with the planets works. Problems on the way would end up in `quiet`.
+  for (const key of ['2', '3', '4', '1', 'Escape', 'Escape']) {
+    await page.keyboard.press(key)
+    await frames(page)
+  }
+  for (const name of ['jupiter', 'titan', 'orion', 'sirius', 'oort']) await search(page, name)
+  await page.keyboard.press('h')
+  await page.keyboard.press('.')
+  await frames(page, 20)
+  await search(page, 'voyager 1')
+  await expect(page.locator('#status')).toContainText('Loading the small moons, asteroids, and probes')
+  await expect(title(page)).toHaveText('Solar System')
+  // The last wish counts.
+  await search(page, 'cassini')
+  release()
+  await expect(title(page)).toHaveText('Cassini')
+})
+
+test('who goes on without the probes is not called back', async ({ page }) => {
+  const release = await early(page)
+  await page.waitForFunction(() => window.app?.places.length)
+  await search(page, 'voyager 1')
+  await search(page, 'saturn')
+  release()
+  await page.waitForFunction(() => window.app.complete)
+  await frames(page, 20)
+  await expect(title(page)).toHaveText('Saturn')
+})
+
+test('a link to a probe waits for it behind the loading picture', async ({ page }) => {
+  const release = await early(page, '/#at=voyager1&view=top&km=4e7&turn=0,90&card=voyager1')
+  await page.waitForTimeout(500)
+  await expect(page.getByText('Loading the solar system')).toBeVisible()
+  release()
+  await expect(title(page)).toHaveText('Voyager 1')
+  await expect(page.locator('#loading')).toHaveCount(0)
+})
+
+test('probes that did not arrive are asked for again', async ({ page, quiet }) => {
+  await page.route(REST, (route) => route.abort())
+  await page.goto('/')
+  await expect(page.locator('#status')).toContainText('The small moons, asteroids, and probes could not be loaded')
+  await page.unroute(REST)
+  await search(page, 'voyager 1')
+  await expect(title(page)).toHaveText('Voyager 1')
+  quiet.length = 0
 })
 
 test('a map that does not arrive says so, and the globe stays plain', async ({ page, quiet }) => {

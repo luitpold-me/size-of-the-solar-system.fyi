@@ -3,14 +3,13 @@
  * the Sun without engines. Tries every few days with many flight times, and keeps the best of each launch window. The
  * browser gets only the two dates of each flight and calculates its orbit from them.
  */
-import { readFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { BODIES, type BodyId } from '../src/bodies.ts'
-import manifest from '../src/data/ephemeris.json' with { type: 'json' }
-import { loadCurves, type EphemerisManifest, type Vec3 } from '../src/ephemeris.ts'
+import type { Vec3 } from '../src/ephemeris.ts'
 import { SolarSystem, length, physical, sub } from '../src/system.ts'
 import { RANGE } from '../src/time.ts'
 import { flightBetween, isGoal, lambert, velocityOf } from '../src/transfer.ts'
+import { allCurves } from './curves.ts'
 
 const DAY = 86400
 /** Flight times that are tried, as shares of Hohmann's, the half ellipse from one orbit to the other. To the outer planets, longer ones save next to nothing. */
@@ -24,8 +23,7 @@ const SPARE = 1.02
 /** Slower than this, km/s, a probe would stay near Earth for months, and there the pull of Earth cannot be left out. */
 const LEAST = 0.5
 
-const file = readFileSync('src/data/ephemeris.bin')
-const system = new SolarSystem(loadCurves(manifest as unknown as EphemerisManifest, file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer))
+const system = new SolarSystem(allCurves())
 const [FIRST, LAST] = [Math.ceil(RANGE.start) + 1, Math.floor(RANGE.end) - 1]
 const days = Array.from({ length: LAST - FIRST + 1 }, (_, i) => FIRST + i)
 const earth = days.map((t) => ({ from: system.position('earth', t), speed: velocityOf('earth', t, system) }))

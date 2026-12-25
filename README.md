@@ -66,6 +66,8 @@ The Sun, eight planets, five dwarf planets, 460 moons, 12 asteroids, 22 spacecra
 - **Names** (`src/labels.ts`): planets always get theirs if there is room, everything else by importance until the screen has enough, about 11 names on a phone. Dots can be switched off, then only names and lines lead to what is too small to see.
 - **Details** show what most people want to know. Mass, speed, distances in au, and the rest come with "More values" or the option for detailed cards. Notes about what a picture changes are always there.
 - **Search** (`src/search.ts`) and **menu** (`src/menu.ts`): options, and whether the first flight was seen, are kept in the browser's local storage, nothing is sent anywhere.
+- **First visit** (`src/main.ts`): the planets, their large moons and the stars come first, about 1.5 MB. The paths of the small moons, asteroids and probes follow after the first picture. The large moons cannot wait, because they decide where their planet stands. Whoever asks for something that is still on its way gets it as soon as it is there.
+- **Without a connection** (`src/service-worker.ts`): after the first visit, the browser keeps the files of the site, 8 MB with a small map of every surface. Larger maps are kept once seen. The page itself is always asked for first, so that an update shows right away. Browsers set to save data are left alone.
 - **Facts** (`src/facts.ts`): the type requires a source for every value, and a test checks the links.
 
 ## Known limits
@@ -138,7 +140,7 @@ The Sun, eight planets, five dwarf planets, 460 moons, 12 asteroids, 22 spacecra
 
 ## Rebuild the data
 
-`npm run data:preview` draws the picture for link previews and the icon, with the development server running. For the rest, `npm run data:moons` first, then `data:ephemeris`, `data:constants`, `data:orbits`, `data:fixtures`, `data:images`, `data:rings`, `data:sky`, `data:stars`, `data:swarm`, `data:borders`, `data:flights`, `data:galaxy`, `data:center`. All but `data:flights` download from the original sources. The first ephemeris build asks JPL Horizons for about 300 MB, one request at a time as JPL wants it, and keeps the answers in `.cache`. The maps are another 2 GB. `node scripts/build-images.ts mars io` builds only these.
+`npm run data:preview` draws the picture for link previews and the icons, with the development server running. For the rest, `npm run data:moons` first, then `data:ephemeris`, `data:constants`, `data:orbits`, `data:fixtures`, `data:images`, `data:rings`, `data:sky`, `data:stars`, `data:swarm`, `data:borders`, `data:flights`, `data:galaxy`, `data:center`. All but `data:flights` download from the original sources. The first ephemeris build asks JPL Horizons for about 300 MB, one request at a time as JPL wants it, and keeps the answers in `.cache`. The maps are another 2 GB. `node scripts/build-images.ts mars io` builds only these.
 
 ## Credits
 

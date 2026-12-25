@@ -8,7 +8,7 @@ import type { SolarSystem } from '../../src/system.ts'
 declare global {
   interface Window {
     /** Only in development, see the end of `start` in main.ts. */
-    app: { camera: Camera; system: SolarSystem; /** Days since J2000. */ t: number; places: Placement[]; belts: { clouds: { at: number }[] }; select(id: BodyId): void; startRide(id: BodyId): void; setTime(t: number): void; eye(): Vec3 }
+    app: { camera: Camera; system: SolarSystem; /** Days since J2000. */ t: number; places: Placement[]; /** Whether the paths of the small moons, asteroids and probes are there too. */ complete: boolean; belts: { clouds: { at: number }[] }; select(id: BodyId): void; startRide(id: BodyId): void; setTime(t: number): void; eye(): Vec3 }
   }
 }
 
@@ -19,7 +19,10 @@ export const test = base.extend<{ quiet: string[] }>({
   quiet: [async ({ page }, use) => {
     const heard: string[] = []
     page.on('pageerror', (e) => heard.push(e.message))
-    page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) heard.push(m.text()) })
+    page.on('console', (m) => {
+      // Firefox says this about every file that it unpacks itself (`DecompressionStream`), and unpacks it well.
+      if (['error', 'warning'].includes(m.type()) && !m.text().includes('execution of microtasks on this page was reordered')) heard.push(m.text())
+    })
     await use(heard)
     expect(heard).toEqual([])
   }, { auto: true }],
@@ -27,7 +30,7 @@ export const test = base.extend<{ quiet: string[] }>({
 
 export async function start(page: Page, mode?: 'free' | 'iso') {
   await page.goto('/')
-  await page.waitForFunction(() => window.app?.places.length)
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
   if (mode) await page.keyboard.press(mode === 'free' ? '3' : '2')
   await frames(page)
 }
@@ -39,6 +42,12 @@ export const frames = (page: Page, count = 8) => page.evaluate(async (n) => {
 
 /** Waits until the details have stopped moving. While a part of them slides open, a button can move away between press and release. */
 export const atRest = (page: Page) => page.locator('#panel').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => {}))
+
+export async function search(page: Page, name: string) {
+  await page.keyboard.press('/')
+  await page.keyboard.type(name)
+  await page.keyboard.press('Enter')
+}
 
 export async function goTo(page: Page, id: BodyId) {
   await page.evaluate((id) => window.app.select(id), id)

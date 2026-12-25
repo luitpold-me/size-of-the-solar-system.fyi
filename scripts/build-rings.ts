@@ -3,13 +3,13 @@
  * opacity every 10 km. Hubble pictures in five colors give the light they send back. Divided by what a layer of that
  * opacity would return if its particles reflected everything alike, this leaves the brightness of the particles.
  */
-import { readFile, writeFile } from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import constants from '../src/data/constants.json' with { type: 'json' }
-import manifest from '../src/data/ephemeris.json' with { type: 'json' }
-import { J2000, loadCurves, type EphemerisManifest, type Vec3 } from '../src/ephemeris.ts'
+import { J2000, type Vec3 } from '../src/ephemeris.ts'
 import { MEASURED_PHASE, RINGS, returned } from '../src/rings.ts'
 import { bodyAxes } from '../src/rotation.ts'
 import { AU_KM, C_KM_S, SolarSystem, add, dot, length, scale, sub, unit } from '../src/system.ts'
+import { allCurves } from './curves.ts'
 import { colorOf } from './color.ts'
 import { download } from './download.ts'
 import { pixelsOf, readFits } from './fits.ts'
@@ -59,8 +59,7 @@ function sunIn(nm: number, width: number) {
   return sum / (STEPS + 1)
 }
 
-const bin = await readFile('src/data/ephemeris.bin')
-const system = new SolarSystem(loadCurves(manifest as unknown as EphemerisManifest, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer))
+const system = new SolarSystem(allCurves())
 const [RE, , RP] = constants.bodies.saturn.radii
 
 const STEP = 200 // km, a little finer than a Hubble pixel

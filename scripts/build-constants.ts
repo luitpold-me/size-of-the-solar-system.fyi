@@ -218,7 +218,7 @@ async function small(id: BodyId) {
   }
 }
 
-const curves = new Map((manifest as unknown as EphemerisManifest).curves.map((c) => [c.id, c]))
+const curves = new Map(Object.values((manifest as unknown as EphemerisManifest).curves).flat().map((c) => [c.id, c]))
 const moons = new Map((await satellites()).map((m) => [Number(m.target), m]))
 /** The general table has a radius for it, but newer estimates from its brightness reach from half of that to five times as much. */
 const UNSURE = new Set<BodyId>(['anthe'])

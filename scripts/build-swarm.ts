@@ -3,15 +3,14 @@
  * them, so that the browser can calculate the rest. Every orbit is first compared with a finer calculation over all
  * 150 years. The orbits that the fast way cannot follow are left out.
  */
-import { readFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { moonsOf, type BodyId } from '../src/bodies.ts'
 import data from '../src/data/constants.json' with { type: 'json' }
-import manifest from '../src/data/ephemeris.json' with { type: 'json' }
-import { J2000, loadCurves, type EphemerisManifest, type Vec3 } from '../src/ephemeris.ts'
+import { J2000, type Vec3 } from '../src/ephemeris.ts'
 import { EPOCH, advance, drift, stepAt, type Tugs } from '../src/swarm.ts'
 import { AU_KM, SolarSystem, physical } from '../src/system.ts'
 import { RANGE } from '../src/time.ts'
+import { allCurves } from './curves.ts'
 import { download, downloaded } from './download.ts'
 import { VECTORS, answer, parseState } from './horizons.ts'
 
@@ -31,8 +30,7 @@ const GROUPS = [
   { id: 'centaurs', classes: 'CEN' },
 ]
 
-const file = readFileSync('src/data/ephemeris.bin')
-const system = new SolarSystem(loadCurves(manifest as unknown as EphemerisManifest, file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer))
+const system = new SolarSystem(allCurves())
 const perDay = (gm: number) => (gm * 86400 ** 2) / AU_KM ** 3
 const SUN = perDay(physical('sun')!.gm!)
 const PLANETS = (['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'] as BodyId[]).map((id) => ({

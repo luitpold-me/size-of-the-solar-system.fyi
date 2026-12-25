@@ -1,4 +1,4 @@
-/** What exists here, and how it belongs together. Numbers are in data/constants.json, positions in data/ephemeris.bin. */
+/** What exists here, and how it belongs together. Numbers are in data/constants.json, positions in data/ephemeris-*.bin. */
 
 import { CLOSE_STARS } from './center.ts'
 import list from './data/moons.json' with { type: 'json' } // also read by the build scripts
