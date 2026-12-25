@@ -46,12 +46,24 @@ export class Fader {
 
 interface Deck { audio: HTMLAudioElement; fader: Fader; /** Which track lies on it. */ at: number; broken: boolean }
 
-/** Plays one album over and over, on two decks that take turns. */
+/** All numbers below `count` in a new order. It does not begin with `last`, or that one would be heard twice in a row. */
+export function shuffled(count: number, last = -1) {
+  const order = Array.from({ length: count }, (_, i) => i)
+  for (let i = count - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[order[i], order[j]] = [order[j], order[i]]
+  }
+  if (order[0] === last) order.push(order.shift()!)
+  return order
+}
+
+/** Plays one album over and over, each time in another order, on two decks that take turns. */
 class Player {
   readonly fader: Fader
   private readonly tracks: Track[]
   private readonly decks: [Deck, Deck]
-  private at = 0
+  /** What is played now comes first. */
+  private order: number[]
   private playing = false
   /** Tracks in a row that could not be played. */
   private failed = 0
@@ -62,6 +74,7 @@ class Player {
 
   constructor(ctx: AudioContext, out: AudioNode, zone: Zone, heard: () => void) {
     this.tracks = ALBUMS[zone].tracks
+    this.order = shuffled(this.tracks.length)
     this.heard = heard
     const gain = ctx.createGain()
     gain.connect(out)
@@ -88,6 +101,10 @@ class Player {
 
   private get deck() {
     return this.decks[0]
+  }
+
+  private get at() {
+    return this.order[0]
   }
 
   /** Nothing of the album could be loaded. */
@@ -133,7 +150,12 @@ class Player {
   }
 
   private get following() {
-    return (this.at + 1) % this.tracks.length
+    return this.order[1]
+  }
+
+  private advance() {
+    this.order.shift()
+    if (this.order.length === 1) this.order.push(...shuffled(this.tracks.length, this.at))
   }
 
   private follow(deck: Deck) {
@@ -145,7 +167,7 @@ class Player {
 
   private next() {
     const [old, other] = this.decks
-    this.at = this.following
+    this.advance()
     this.decks.reverse()
     old.fader.go(0, musicConfig.trackCrossfadeMs, () => old.audio.pause())
     other.fader.go(1, musicConfig.trackCrossfadeMs)
@@ -158,7 +180,7 @@ class Player {
     deck.broken = true
     if (deck !== this.deck || !this.playing) return
     this.failed++
-    this.at = this.following
+    this.advance()
     if (!this.lost) return this.play()
     this.gaveUp = performance.now()
     this.heard()

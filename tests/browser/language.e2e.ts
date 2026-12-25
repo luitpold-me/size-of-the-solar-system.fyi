@@ -38,6 +38,48 @@ test('somebody can pick Vietnamese, and the view stays where it is', async ({ pa
   expect(page.url()).toBe(address)
 })
 
+test.describe('far from Greenwich', () => {
+  test.use({ timezoneId: 'America/New_York' })
+
+  test('the clock shows the time of the visitor, with 24 or 12 hours, and units can be changed', async ({ page }) => {
+    const clock = page.locator('#clock time')
+    const detail = async () => {
+      await page.getByRole('button', { name: 'Details' }).click()
+      return page.locator('#panel').innerText()
+    }
+    await page.goto('/#at=mars&view=top&km=20000&turn=0,90&card=mars&time=2026-07-04T22:05:00Z&paused')
+    await page.waitForFunction(() => window.app?.complete)
+    await expect(clock).toHaveText('Jul 4, 2026, 18:05')
+    await expect(page.locator('#scale')).toContainText('21,622 km')
+    expect(await detail()).toContain('6,792.38 km')
+    await page.keyboard.press('Escape')
+    await openMenu(page, 'Options')
+    const [units, hours] = [page.getByRole('group', { name: 'Units' }), page.getByRole('group', { name: 'Clock' })]
+    await expect(units.getByRole('button', { name: 'Metric' })).toHaveAttribute('aria-pressed', 'true')
+    // The clock changes at once.
+    await hours.getByRole('button', { name: '12 hours' }).click()
+    await expect(clock).toHaveText('Jul 4, 2026, 6:05 PM')
+    await expect(hours.getByRole('button', { name: '24 hours' })).toHaveAttribute('aria-pressed', 'false')
+    await settled(page)
+    await units.getByRole('button', { name: 'US' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-units', 'us')
+    await page.waitForFunction(() => window.app?.complete)
+    // The view and the clock stay.
+    await expect(title(page)).toHaveText('Mars')
+    await expect(clock).toHaveText('Jul 4, 2026, 6:05 PM')
+    await expect(page.locator('#scale')).toContainText('13,435 miles')
+    const text = await detail()
+    expect(text).toContain('4,220.59 miles')
+    expect(text).not.toMatch(/\bkm\b/)
+    await page.keyboard.press('Escape')
+    await openMenu(page, 'Options')
+    await expect(units.getByRole('button', { name: 'US' })).toHaveAttribute('aria-pressed', 'true')
+    await settled(page)
+    await units.getByRole('button', { name: 'Metric' }).click()
+    await expect(page.locator('#scale')).toContainText('21,622 km')
+  })
+})
+
 test.describe('in a browser set to Vietnamese', () => {
   test.use({ locale: 'vi-VN', viewport: { width: 360, height: 640 } })
 

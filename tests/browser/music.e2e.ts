@@ -57,7 +57,9 @@ async function listen(page: Page, { seconds = 60, missing = [] }: { seconds?: nu
 const loud = (page: Page) => page.evaluate(() => (window as unknown as { loud(): number }).loud())
 const button = (page: Page) => page.getByRole('button', { name: 'Music', exact: true })
 const line = (page: Page) => page.locator('#playing')
-const [LIGHT_YEARS, THINK] = ['Light Years by Stellardrone', 'I Want You to Think About Me by Chris Zabriskie']
+/** Which track of an album comes first is up to chance. */
+const [SYSTEM, BEYOND] = [/^.+ by Stellardrone$/, /^.+ by Chris Zabriskie$/]
+const titleOf = (file: string) => Object.values(ALBUMS).flatMap(({ by, tracks }) => tracks.filter((t) => t.file === file).map((t) => `${t.title} by ${by}`))[0]
 
 test('music begins with the first press, and another album plays among the stars', async ({ page }) => {
   const asked = await listen(page)
@@ -66,23 +68,26 @@ test('music begins with the first press, and another album plays among the stars
   await frames(page, 30)
   expect(await asked()).toEqual([])
   await page.mouse.click(600, 200)
-  await expect(line(page)).toHaveText(LIGHT_YEARS)
+  await expect(line(page)).toHaveText(SYSTEM)
+  const [first] = await asked()
+  await expect(line(page)).toHaveText(titleOf(first))
   await expect.poll(() => loud(page)).toBeGreaterThan(0.05)
   // Close to a planet, and with the whole system in view, it stays.
   await page.keyboard.press('h')
   await page.evaluate(() => window.app.select('neptune'))
   await frames(page, 10)
-  expect(await asked()).toEqual([ALBUMS.system.tracks[0].file])
+  expect(await asked()).toEqual([first])
 
   await page.keyboard.press('g')
-  await expect(line(page)).toHaveText(THINK)
+  await expect(line(page)).toHaveText(BEYOND)
+  const other = (await asked())[1]
   await page.keyboard.press('h')
-  await expect(line(page)).toHaveText(LIGHT_YEARS)
+  await expect(line(page)).toHaveText(titleOf(first))
   // Also where a star fills the screen.
   await page.evaluate(() => window.app.select('star-sirius'))
-  await expect(line(page)).toHaveText(THINK)
+  await expect(line(page)).toHaveText(titleOf(other))
   // Each goes on where it was, so nothing else had to be loaded.
-  expect(await asked()).toEqual([ALBUMS.system.tracks[0].file, ALBUMS.beyond.tracks[0].file])
+  expect(await asked()).toEqual([first, other])
 })
 
 test('it can be switched off, and stays off', async ({ page }) => {
@@ -108,7 +113,7 @@ test('it can be switched off, and stays off', async ({ page }) => {
   // By keyboard.
   await page.keyboard.press('m')
   await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
-  await expect(line(page)).toHaveText(THINK)
+  await expect(line(page)).toHaveText(BEYOND)
   await expect.poll(() => loud(page)).toBeGreaterThan(0.05)
 })
 
@@ -121,11 +126,13 @@ test('whoever saves data has to ask for it', async ({ page }) => {
   await frames(page, 20)
   expect(await asked()).toEqual([])
   await button(page).click()
-  await expect(line(page)).toHaveText(LIGHT_YEARS)
+  await expect(line(page)).toHaveText(SYSTEM)
 })
 
 test('one track follows the other, and what is missing is skipped', async ({ page, quiet }) => {
   const { tracks } = ALBUMS.system
+  // In the order of the album, so that the test knows which one comes second.
+  await page.addInitScript(() => { Math.random = () => 0.999 })
   // Longer than the crossfade, or they would rush by.
   const asked = await listen(page, { seconds: 6, missing: [tracks[1].file] })
   await start(page)
@@ -153,14 +160,14 @@ test('an album that is missing stays silent, and the other one plays', async ({ 
   await expect(page.locator('#status')).toHaveText('The music could not be loaded.')
   // The other album is there, and plays.
   await page.keyboard.press('g')
-  await expect(line(page)).toHaveText(THINK)
+  await expect(line(page)).toHaveText(BEYOND)
   // Once the files can be reached again, a press is enough.
   await page.evaluate(() => { (window as unknown as { missing: string[] }).missing.length = 0 })
   await page.keyboard.press('h')
   await expect.poll(async () => {
     await page.mouse.click(600, 200)
     return line(page).textContent()
-  }, { timeout: 12_000 }).toBe(LIGHT_YEARS)
+  }, { timeout: 12_000 }).toMatch(SYSTEM)
   await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
   // Firefox has its own words for a file that is none.
   quiet.length = 0

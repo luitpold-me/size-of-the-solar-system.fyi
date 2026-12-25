@@ -14,7 +14,7 @@ test.describe('planets side by side', () => {
       await page.setViewportSize({ width, height })
       await start(page)
       await look(page, 'row')
-      await expect(caption(page)).toContainText('True sizes and tilts. Not true: distances and light.')
+      await expect(caption(page)).toContainText('True sizes and tilts, without the faintest rings. Not true: distances and light.')
       await frames(page, 20)
       const spots = await Promise.all(PLANETS.map((id) => place(page, id)))
       const box = async (selector: string) => (await page.locator(selector).isVisible() ? page.locator(selector).boundingBox() : null)
@@ -308,6 +308,8 @@ test.describe('first visit', () => {
     expect((await place(page, 'sun')).radius).toBeGreaterThan(200)
     const lines: string[] = []
     const speeds: string[] = []
+    /** How well lines, names, and dots can be seen. They go together. */
+    const aids = () => page.locator('#labels').evaluate((el) => Number(getComputedStyle(el).opacity))
     /** How large each of them became, px. */
     const most = { earth: 0, jupiter: 0, saturn: 0, pluto: 0 }
     // One frame in a tenth of a second is enough to follow it.
@@ -319,11 +321,12 @@ test.describe('first visit', () => {
         if (visible) most[id] = Math.max(most[id], radius)
       }
       speeds.push((await page.locator('#tour-more').textContent())!)
+      expect(await aids()).toBe(0)
       await page.clock.fastForward(100)
     }
     expect(lines).toEqual([
       'The Sun. Its light starts here, and so do we.', 'Faster than light. Nothing real can do that.', 'Earth. Sunlight needs 8 min 11 s to get here.',
-      'Names, lines, and dots are only markers.', 'Jupiter. Sunlight needs 44 min 21 s.', 'Saturn. Sunlight needs 1 h 18 min.',
+      '', 'Jupiter. Sunlight needs 44 min 21 s.', 'Saturn. Sunlight needs 1 h 18 min.',
       'And then almost nothing, for billions of kilometers.', 'Pluto. Sunlight needs 4 h 57 min to get here.',
     ])
     // It begins slower than light.
@@ -335,7 +338,12 @@ test.describe('first visit', () => {
     // It needs more large maps at once than are kept otherwise. They must not push each other out.
     expect(maps.filter((map, i) => maps.indexOf(map) !== i)).toEqual([])
     expect(maps.length).toBeGreaterThan(8)
+    // Only the last body is there at first, and all the rest comes with the view from above.
+    await page.clock.runFor(300)
+    expect(await aids()).toBe(0)
+    await expect(page.locator('#hint')).toHaveText('Names, lines, and dots are only markers. Pick a name. Drag to move, scroll to zoom.')
     await page.clock.runFor(7000)
+    expect(await aids()).toBe(1)
     expect(await mode(page)).toBe('top')
     for (const id of ['sun', 'neptune', 'pluto'] as const) expect((await place(page, id)).visible).toBe(true)
   })

@@ -366,6 +366,8 @@ class Faint {
   readonly outer: number
   private readonly of: FaintRings
   private readonly looks: THREE.Vector4[]
+  private readonly edges: THREE.Vector4[]
+  private readonly depths: number[]
   private readonly fade = { value: 0 }
 
   constructor(of: FaintRings, around: Record<string, THREE.IUniform>) {
@@ -374,12 +376,14 @@ class Faint {
     const { edges, looks, shapes } = ringNumbers(of)
     const vectors = (rows: number[][]) => rows.map((row) => new THREE.Vector4(...row))
     this.looks = vectors(looks)
+    this.edges = vectors(edges)
+    this.depths = looks.map(([, , depth]) => depth)
     const thick = Math.max(...shapes.map(([, km]) => km))
     const reach = (this.outer * ROOM) / Math.cos(Math.PI / RING_SIDES)
     const hull = thick ? new THREE.CylinderGeometry(reach, reach, thick, RING_SIDES).rotateX(Math.PI / 2)
       : new THREE.RingGeometry(Math.min(...edges.map(([km]) => km)) * 0.9, reach, RING_SIDES)
     this.mesh = new THREE.Mesh(hull, material(thick ? HULL_VERTEX : RING_VERTEX, `#define RINGS ${of.rings.length}\n${thick ? THICK_FRAGMENT : FLAT_FRAGMENT}`,
-      { ...around, uEdges: { value: vectors(edges) }, uLooks: { value: this.looks }, uShapes: { value: vectors(shapes) }, uFade: this.fade }, {
+      { ...around, uEdges: { value: this.edges }, uLooks: { value: this.looks }, uShapes: { value: vectors(shapes) }, uFade: this.fade }, {
         transparent: true, depthWrite: false, blending: THREE.CustomBlending, side: thick ? THREE.BackSide : THREE.DoubleSide,
         blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor,
       }))
@@ -392,9 +396,11 @@ class Faint {
     this.mesh.visible = this.fade.value > 0
   }
 
-  turn(axes: Axes, t: number) {
+  /** `narrow` leaves out what lies beyond the brightest ones. */
+  turn(axes: Axes, t: number, narrow = false) {
     const zero = ringZero(axes, this.of.backward)
     this.of.rings.forEach((ring, i) => {
+      this.looks[i].z = narrow && this.edges[i].z > this.of.main ? 0 : this.depths[i]
       if (!ring.turns) return
       const by = turnedBy(ring, t)
       const angle = zero + (this.of.backward ? -1 : 1) * (by ?? 0)

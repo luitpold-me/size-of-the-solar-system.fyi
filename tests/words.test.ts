@@ -45,7 +45,7 @@ describe('Vietnamese', () => {
     const inOrder = (list: number[]) => list.sort((x, y) => x - y)
     for (const [english, vietnamese] of Object.entries(words)) {
       // Only English has a plural.
-      if (!/^\{0\} (star|light-year)\{1\}$/.test(english)) expect(values(vietnamese), english).toBe(values(english))
+      if (!/^\{0\} (star|light-year|mile)\{1\}$/.test(english)) expect(values(vietnamese), english).toBe(values(english))
       // Months have names in English, and numbers in Vietnamese.
       const dates = english.split(/\W+/).filter((word) => months.includes(word)).map((month) => months.indexOf(month) + 1)
       expect(inOrder(numbers(vietnamese, '.', ',')), english).toEqual(inOrder([...numbers(english, ',', '.'), ...dates]))

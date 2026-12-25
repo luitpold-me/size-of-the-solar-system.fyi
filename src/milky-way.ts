@@ -34,11 +34,14 @@ const [NEAR, FAR] = [100, 1500]
 /** Share of the light in NASA's picture. In full, it would outshine the stars and the names. */
 const CALM = 0.3
 const RETRY_MS = 10_000
+/** The picture often arrives when the sky is already in view, and must not pop in. */
+const APPEAR_MS = 1500
 
 export class Band {
   readonly mesh: THREE.Mesh
   private readonly own = { uTurn: { value: new THREE.Matrix3() }, uTan: { value: 1 }, uMap: { value: null as THREE.Texture | null }, uLight: { value: 0 } }
   private loading = false
+  private arrived = 0
   private readonly picture: (name: string) => Promise<THREE.Texture>
 
   constructor(picture: (name: string) => Promise<THREE.Texture>) {
@@ -61,6 +64,7 @@ export class Band {
         const map = await this.picture(`milkyway-${width}`)
         this.own.uMap.value?.dispose()
         this.own.uMap.value = map
+        this.arrived ||= performance.now()
       }
     } catch (error) {
       console.error(error)
@@ -77,6 +81,6 @@ export class Band {
     const [x, y, z] = GALACTIC
     this.own.uTurn.value.set(dot(x, right), dot(x, up), dot(x, forward), dot(y, right), dot(y, up), dot(y, forward), dot(z, right), dot(z, up), dot(z, forward))
     this.own.uTan.value = (height / 2) * k
-    this.own.uLight.value = light
+    this.own.uLight.value = light * Math.min(1, (performance.now() - this.arrived) / APPEAR_MS)
   }
 }

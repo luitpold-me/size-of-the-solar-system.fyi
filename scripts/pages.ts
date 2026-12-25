@@ -8,12 +8,13 @@ import { ROUTES, SITE, THINGS, addressOf, routeAt, thingAt, type Route, type Thi
 import { BODIES, info, isProbe, moonsOf, starOf, type BodyId } from '../src/bodies.ts'
 import manifest from '../src/data/ephemeris.json' with { type: 'json' }
 import type { Curve } from '../src/ephemeris.ts'
-import { SOURCES, absence, formatKm, sig, sourceUrl, type Fact, type Note, type SourceId } from '../src/facts.ts'
+import { SOURCES, absence, sourceUrl, type Fact, type Note, type SourceId } from '../src/facts.ts'
 import { momentsOf } from '../src/moments.ts'
 import { ROW } from '../src/row.ts'
 import { orbitOf, spanOf } from '../src/orbits.ts'
 import { readStars, starCurves } from '../src/stars.ts'
 import { LY_KM, SolarSystem } from '../src/system.ts'
+import { formatKm, sig } from '../src/units.ts'
 import { RANGE, fromUnix, toUnix } from '../src/time.ts'
 import { allCurves } from './curves.ts'
 

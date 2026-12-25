@@ -3,11 +3,12 @@ import { info, moonsOf } from '../src/bodies.ts'
 import { CLOSE_STARS, HOLE, closeStarOf } from '../src/center.ts'
 import { cross } from '../src/elements.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
-import { facts, formatKm } from '../src/facts.ts'
+import { facts } from '../src/facts.ts'
 import { OBLIQUITY } from '../src/rotation.ts'
 import { PARSEC_LY } from '../src/star-files.ts'
 import { AU_KM, C_KM_S, LY_KM, dot, length, scale, sub, unit } from '../src/system.ts'
 import { RANGE, fromUnix } from '../src/time.ts'
+import { formatKm } from '../src/units.ts'
 import { system } from './data.ts'
 
 const RAD = Math.PI / 180

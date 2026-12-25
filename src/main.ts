@@ -15,7 +15,7 @@ import { Belts } from './belts.ts'
 import { borderOf, type BorderId } from './borders.ts'
 import { basisOf, Camera, FOV, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toView, type Mode } from './camera.ts'
 import { loadCurves, type Curve, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
-import { SOURCES, absence, facts, formatAu, formatDuration, formatFar, formatKm, lightTime, monthOf, noteOf, orbitAbsence, orbitFacts, orbitNotes, roughly, shortDay, sig, yearLeft, type Fact } from './facts.ts'
+import { SOURCES, absence, facts, formatAu, formatDuration, formatFar, lightTime, monthOf, noteOf, orbitAbsence, orbitFacts, orbitNotes, roughly, shortDay, yearLeft, type Fact } from './facts.ts'
 import { FIGURES, figureOf, meaning, shapeOf, sideOf, type Figure, type FigureId } from './figures.ts'
 import { FAINT_RINGS } from './faint-rings.ts'
 import { closeStarOf } from './center.ts'
@@ -49,6 +49,7 @@ import { Sky } from './sky.ts'
 import { LoadError, distances, readStars, starCurves } from './stars.ts'
 import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, LY_KM, orbitKm, physical, radiusOf, scale, sub, unit } from './system.ts'
 import { RANGE, fromUnix, now, toUnix } from './time.ts'
+import { KM, formatKm, formatSize, formatSpeed, sig, us } from './units.ts'
 import { firstFlight } from './tour.ts'
 import { Voyage, isGoal, nextFlight, type Transfer } from './transfer.ts'
 import { References, barButton, button, feedbackLink, glyph, iconButton, link, mainButton, node, setIcon, type IconName } from './ui.ts'
@@ -555,7 +556,7 @@ async function start() {
     const height = row ? (fitted ?? camera.height) : 4e5
     const screen = (height * (row?.down ?? tall() ? innerHeight : innerWidth)) / innerHeight
     const screens = (id: BodyId) => sig(system.distance(id, 'sun', t) / screen, 2)
-    return tr`True sizes and tilts. Not true: distances and light. Earth would be ${screens('earth')} screens from the Sun, Neptune ${screens('neptune')}.`
+    return tr`True sizes and tilts, without the faintest rings. Not true: distances and light. Earth would be ${screens('earth')} screens from the Sun, Neptune ${screens('neptune')}.`
   }
 
   function lineUp() {
@@ -633,7 +634,12 @@ async function start() {
   // ---- the first flight -------------------------------------------------------------------
   /** Seconds since it began, while it lasts. */
   let tour: number | null = null
-  const tourBox = $('#tour')
+  /** How far lines, names, and dots have come in, 0 to 1. The flight shows only what is really there, and they follow with the view of the whole system. */
+  let aids = 1
+  const AIDS_SECONDS = 2
+  /** They wait until the view has risen this far, unless somebody goes elsewhere. */
+  const AIDS_KM = 0.02 * OVERVIEW_KM
+  const [tourBox, labelBox] = [$('#tour'), $('#labels')]
   const [tourLine, tourMore] = [$('#tour-line'), $('#tour-more')]
   const sunlightTo = (id: BodyId) => formatDuration(system.distance('sun', id, t) / C_KM_S)
   /** What it says from which second on. */
@@ -641,10 +647,11 @@ async function start() {
     [0, tr('The Sun. Its light starts here, and so do we.')],
     [leaves.sun, tr('Faster than light. Nothing real can do that.')],
     [arrives.earth - 0.8, tr`Earth. Sunlight needs ${sunlightTo('earth')} to get here.`],
-    [leaves.earth, tr('Names, lines, and dots are only markers.')],
+    // Only the speed, up to Jupiter.
+    [leaves.earth, ''],
     [arrives.jupiter - 0.8, tr`Jupiter. Sunlight needs ${sunlightTo('jupiter')}.`],
     [arrives.saturn - 0.8, tr`Saturn. Sunlight needs ${sunlightTo('saturn')}.`],
-    [leaves.saturn, tr('And then almost nothing, for billions of kilometers.')],
+    [leaves.saturn, tr`And then almost nothing, for billions of ${us ? KM : tr('kilometers')}.`],
     [arrives.pluto - 0.8, tr`Pluto. Sunlight needs ${sunlightTo('pluto')} to get here.`],
     [seconds, ''],
   ]
@@ -673,7 +680,7 @@ async function start() {
     tour = 0
     document.body.classList.add('touring')
     // The names on the way are no controls, so Skip is the first one.
-    $('#labels').inert = true
+    labelBox.inert = true
     tourBox.hidden = false
   }
 
@@ -681,7 +688,7 @@ async function start() {
     if (tour === null) return
     tour = null
     document.body.classList.remove('touring')
-    $('#labels').inert = false
+    labelBox.inert = false
     const inside = tourBox.contains(document.activeElement)
     tourBox.hidden = true
     // Its button is gone, and the keyboard goes on from the title.
@@ -695,7 +702,7 @@ async function start() {
     camera.setMode('top')
     quietly(overview)
     if (short) camera.restore('top', 0, 0, OVERVIEW_KM * tallness(), [0, 0, 0])
-    hint(WELCOME)
+    hint(tr('Names, lines, and dots are only markers. '), WELCOME)
   }
 
   // It gives way to whatever somebody does. A press alone is not enough: the controls would come back under the finger, and one of them would get the tap.
@@ -708,8 +715,8 @@ async function start() {
   }, { capture: true, passive: false })
 
   function speedLine(speed: number, km: number) {
-    const gone = tr`${formatKm(Number(km.toPrecision(3)))} from Earth`
-    return `${speed < C_KM_S ? `${sig(speed, 2)} km/s` : tr`${sig(speed / C_KM_S, 2)} times the speed of light`}, ${gone}`
+    const gone = tr`${formatKm(km, 3)} from Earth`
+    return `${speed < C_KM_S ? formatSpeed(speed, 2) : tr`${sig(speed / C_KM_S, 2)} times the speed of light`}, ${gone}`
   }
 
   function fly(dt: number) {
@@ -1467,7 +1474,7 @@ async function start() {
     const plain = (name: string, says: string) => ({ content: [heading(name, 'huge'), far, act(...actions())], update: () => tell(far, says) })
     const pixel = () => {
       const km = camera.height / innerHeight
-      return tr`1 pixel is ${km < LY_KM ? formatKm(Number(km.toPrecision(3))) : tr`${sig(km / LY_KM, 3)} light-years`}`
+      return tr`1 pixel is ${km < LY_KM ? formatKm(km, 3) : tr`${sig(km / LY_KM, 3)} light-years`}`
     }
 
     switch (about.kind) {
@@ -1741,7 +1748,7 @@ async function start() {
         set(leaves.value, shortDay(leave))
         set(arrives.value, shortDay(arrive))
         set(takes.value, under ? tr`Day ${Math.ceil(t - leave).toLocaleString(locale)} of ${(arrive - leave).toLocaleString(locale)}` : roughly((arrive - leave) * DAY))
-        set(speed.value, `${away.toFixed(1)} km/s`)
+        set(speed.value, formatSpeed(away, 3))
       },
     }
   }
@@ -1885,7 +1892,7 @@ async function start() {
     refreshSheet = () => goals.forEach((g) => g.update())
     return [
       heading(tr('Ride the light')),
-      node('p', 'kind', tr('Leave the Sun’s surface at 299,792.458 km every second.'), refs.cite(['light']), tr(' Where to?')),
+      node('p', 'kind', tr`Leave the Sun’s surface at ${formatSize(C_KM_S, 9)} every second.`, refs.cite(['light']), tr(' Where to?')),
       ...goals.map((g) => g.el),
     ]
   }
@@ -2001,6 +2008,8 @@ async function start() {
       scene.brightNights = s.night
       sound.on = s.sound
       redraw = true
+      // Behind the open menu no time passes, and the clock would wait for it.
+      if (changed === 'clock') sinceText = 1
       if (panel?.kind === 'body') render()
     },
     sources: () => showSheet('sources'),
@@ -2498,9 +2507,9 @@ async function start() {
   // ---- every frame ------------------------------------------------------------------------
   const clockTime = $('#clock time')
   const clockSpeed = $('#clock span')
-  const date = new Intl.DateTimeFormat(locale, {
-    timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  })
+  /** In the time of the place where the visitor is. */
+  const written = (hourCycle: Settings['clock']) => new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', hour: hourCycle === 'h12' ? 'numeric' : '2-digit', minute: '2-digit', hourCycle })
+  const dates = { h12: written('h12'), h23: written('h23') }
   const pivot = $('#pivot')
   const craft = $('#craft')
 
@@ -2735,7 +2744,7 @@ async function start() {
       const whole = chosen(id)
       // Even the longest orbit stays within twice its middle distance.
       const near = () => inView(toView(system.anchor(id, t), focus, basis), 2 * system.reachKm(id, t))
-      const shown = settings.orbits && !chart && orbitPx(id) > 24 && (whole || (kind !== 'Asteroid' && !early(b))) && near()
+      const shown = aids > 0 && settings.orbits && !chart && orbitPx(id) > 24 && (whole || (kind !== 'Asteroid' && !early(b))) && near()
       if (!shown || (!whole && !lines.has(id) && performance.now() > patience)) return
       const line = lineOf(id)
       const { path, drawn } = line
@@ -2743,7 +2752,7 @@ async function start() {
       if (Math.abs(whole ? 1 - line.full : line.full) < 0.01) line.full = Number(whole)
       drawn.mesh.visible = true
       const rest = kind === 'Dwarf planet' || (isProbe(id) && !b.leaving) ? 0.45 : 0.8
-      const strength = rest + (1 - rest) * line.full
+      const strength = (rest + (1 - rest) * line.full) * aids
       const center = system.anchor(id, t)
       if (parent && blurred(id)) {
         // Too fast to follow: an even ring, renewed five times a second, each at another moment.
@@ -2755,7 +2764,7 @@ async function start() {
     for (const line of lines.values()) if (!line.drawn.mesh.visible) line.full = 0
 
     // Behind the open menu no time passes, but its switches show at once.
-    belts.draw(t, settings.belts && !chart, group(), camera.height, Math.max(1, Math.abs(1 + toView([0, 0, 0], focus, basis)[2] * camera.k)) / pxPerKm, menu.open ? 1 : fade, f)
+    belts.draw(t, settings.belts && !chart, group(), aids, camera.height, Math.max(1, Math.abs(1 + toView([0, 0, 0], focus, basis)[2] * camera.k)) / pxPerKm, menu.open ? 1 : fade, f)
 
     smallMoons?.draw(t, settings.belts && !plain, rate() / DAY, (planet, km) => (km * pxPerKm) / (k * length(sub(system.position(planet, t), eye))), menu.open ? 1 : fade, f)
 
@@ -2820,11 +2829,11 @@ async function start() {
       const globe = scene.globes.get(id)!
       const radius = radiusOf(id) * px
       globe.show(px)
-      globe.place(v, axesOf(id, t, system), id === 'sun' ? [0, 0, 1] : toSun, seen)
+      const axes = axesOf(id, t, system)
+      globe.place(v, axes, id === 'sun' ? [0, 0, 1] : toSun, seen)
+      globe.faint?.turn(axes, t, true)
       // The corona and the thin red layer below it: around so large a Sun, their glow would cover all of the row.
       if (id === 'sun') globe.halo!.visible = false
-      // The faint rings of Jupiter and Neptune are so wide that they would cross their neighbors.
-      if (globe.faint) globe.faint.mesh.visible = false
       scene.maps.need(id, screenPx(radius))
       return { id, x: center.x + v[0] * px, y: center.y - v[1] * px, radius, visible: true }
     })
@@ -2946,7 +2955,10 @@ async function start() {
     } else if (panel?.kind === 'absent' && system.exists(panel.id, t)) open({ kind: 'body', id: panel.id }, false)
 
     if (tour !== null) fly(dt)
-    else {
+    if (tour !== null && !calm()) aids = 0
+    else if (aids || !camera.travels || camera.height > AIDS_KM) aids = Math.min(1, aids + dt / AIDS_SECONDS)
+    labelBox.style.opacity = aids < 1 ? aids.toFixed(3) : ''
+    if (tour === null) {
       steer(dt)
       if (camera.mode === 'free') glide(dt)
       if (camera.mode === 'free' && !ride) freeFlight(dt)
@@ -2970,7 +2982,7 @@ async function start() {
     sinceText += dt
     if (sinceText > 0.1) {
       sinceText = 0
-      set(clockTime, `${date.format(new Date(toUnix(t) * 1000))} UTC`)
+      set(clockTime, dates[settings.clock].format(new Date(toUnix(t) * 1000)))
       const speed = SPEEDS[Math.abs(gear) - 1][1]
       set(clockSpeed, paused ? tr('Paused') : ride ? (ride.speed === 1 ? '' : tr`${ride.speed}× real time`) : gear < 0 ? tr`Backward: ${speed.toLowerCase()}` : gear > 1 ? speed : '')
       showStates()

@@ -29,34 +29,33 @@ const track = (zone: Zone) => (no: number, title: string, length: string, name: 
 const [inside, outside] = [track('system'), track('beyond')]
 
 /**
- * Each begins with the track that gave it its name, goes on in the order of the album, and starts over. Numbers 3 and 9 of
- * the first one, “Eternity” and its reprise, are left out: a voice in them reads from “Pale Blue Dot” by Carl Sagan, all
- * rights reserved, and the license of the music cannot cover that.
+ * Numbers 3 and 9 of the first one, “Eternity” and its reprise, are left out: a voice in them reads from “Pale Blue Dot” by
+ * Carl Sagan, all rights reserved, and the license of the music cannot cover that.
  */
 export const ALBUMS: Record<Zone, Album> = {
   system: {
     title: 'Light Years', by: 'Stellardrone', year: 2013, url: 'https://stellardrone.bandcamp.com/album/light-years', site: 'https://stellardrone.bandcamp.com/album/light-years',
     tracks: [
+      inside(1, 'Red Giant', '3:15', 'red-giant'),
+      inside(2, 'Airglow', '5:16', 'airglow'),
       inside(4, 'Light Years', '6:04', 'light-years'),
       inside(5, 'In Time', '3:46', 'in-time'),
       inside(6, 'Cepheid', '4:32', 'cepheid'),
       inside(7, 'Comet Halley', '3:42', 'comet-halley'),
       inside(8, 'Ultra Deep Field', '5:44', 'ultra-deep-field'),
       inside(10, 'Messier 45', '2:26', 'messier-45'),
-      inside(1, 'Red Giant', '3:15', 'red-giant'),
-      inside(2, 'Airglow', '5:16', 'airglow'),
     ],
   },
   beyond: {
     title: 'I Want You to Think About Me', by: 'Chris Zabriskie', year: 2026, url: 'https://chriszabriskie.bandcamp.com/album/i-want-you-to-think-about-me', site: 'https://chriszabriskie.com',
     tracks: [
-      outside(6, 'I Want You to Think About Me', '4:56', 'i-want-you-to-think-about-me'),
-      outside(7, 'Anyway, Back to Salo', '9:44', 'anyway-back-to-salo'),
       outside(1, 'Are You Afraid of the Dark Content?', '9:34', 'are-you-afraid-of-the-dark-content'),
       outside(2, 'What If She Doesn’t Need a Scarf?', '8:07', 'what-if-she-doesnt-need-a-scarf'),
       outside(3, 'Made Me Smart, Told Me the Sky Wasn’t Blue', '6:36', 'made-me-smart'),
       outside(4, 'I Hope to Be Able to Live the Rest of My Life Without Ever Having to Make That Choice', '6:19', 'i-hope-to-be-able'),
       outside(5, 'The Definition of Insanity Is Doing Something Over and Over and Over, Right?', '7:18', 'the-definition-of-insanity'),
+      outside(6, 'I Want You to Think About Me', '4:56', 'i-want-you-to-think-about-me'),
+      outside(7, 'Anyway, Back to Salo', '9:44', 'anyway-back-to-salo'),
     ],
   },
 }

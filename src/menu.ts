@@ -5,12 +5,13 @@ import { GUIDES, type Guide } from './guides.ts'
 import { version } from '../package.json'
 import { REPOSITORY } from './feedback.ts'
 import { barButton, button, feedbackLink, icon, link, node, type IconName } from './ui.ts'
+import { us } from './units.ts'
 import { language, locale, tr } from './words.ts'
 
 const touch = () => matchMedia('(pointer: coarse)').matches
 
-/** What people can switch, the language if they picked one, how loud the music is, and whether the first flight is still to come. Kept in this browser only. */
-const DEFAULTS = { language: '' as '' | 'en' | 'vi', volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, figures: false, details: false }
+/** What people can switch, the language if they picked one, units and clock, how loud the music is, and whether the first flight is still to come. Kept in this browser only. */
+const DEFAULTS = { language: '' as '' | 'en' | 'vi', units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, figures: false, details: false }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 const BASE = import.meta.env.BASE_URL
@@ -22,11 +23,12 @@ function load(): Settings {
     const known = Object.keys(DEFAULTS).filter((k) => typeof (saved as Partial<Settings> | null)?.[k as keyof Settings] === typeof DEFAULTS[k as keyof Settings])
     Object.assign(settings, Object.fromEntries(known.map((k) => [k, (saved as Settings)[k as keyof Settings]])))
     settings.volume = Math.max(0, Math.min(1, settings.volume))
+    if (settings.clock !== 'h12') settings.clock = 'h23'
   } catch { /* Storage is blocked or damaged: the defaults do. */ }
   return settings
 }
 
-interface Switch { key: Exclude<keyof Settings, 'volume' | 'language'>; name: string; text: string }
+interface Switch { key: Exclude<keyof Settings, 'volume' | 'language' | 'units' | 'clock'>; name: string; text: string }
 const VIEW: Switch[] = [
   { key: 'night', name: tr('Brighten night sides'), text: tr('Off, they are black.') },
   { key: 'orbits', name: tr('Orbits and flight paths'), text: tr('Of planets, moons, stars, and probes.') },
@@ -196,19 +198,32 @@ export class Menu {
 
   private options() {
     const part = (title: string, list: Switch[]) => [node('h2', '', title), ...list.map((s) => this.switch(s))]
-    const speak = (id: 'en' | 'vi', name: string) => {
-      const el = button(name, () => {
-        if (id === language) return
-        this.set('language', id)
-        location.reload()
-      }, 'text')
-      Object.assign(el, { lang: id, ariaPressed: String(id === language) })
-      return el
+    /** One of several, side by side. */
+    const choice = <T extends string>(title: string, now: T, all: Record<T, string>, pick: (id: T) => void) => {
+      const buttons = (Object.entries(all) as [T, string][]).map(([id, name]) => {
+        const el = button(name, () => {
+          if (el.ariaPressed === 'true') return
+          for (const b of buttons) b.ariaPressed = String(b === el)
+          pick(id)
+        }, 'text')
+        el.ariaPressed = String(id === now)
+        return el
+      })
+      const group = node('div', 'choice', ...buttons)
+      group.role = 'group'
+      group.ariaLabel = title
+      return [node('h2', '', title), group]
     }
-    const languages = node('div', 'choice', speak('en', 'English'), speak('vi', 'Tiếng Việt'))
-    languages.role = 'group'
-    languages.ariaLabel = tr('Language')
-    return [node('h2', '', tr('Language')), languages, ...part(tr('View'), VIEW), ...part(tr('Sound'), SOUND), ...part(tr('Controls'), [...CONTROLS, ...(touch() ? [] : [KEY_SWITCH])])]
+    /** These two are in nearly every text, so all of them are written anew. The view stays, it is in the history. */
+    const rewrite = (key: 'language' | 'units') => (id: 'en' | 'vi' | 'metric' | 'us') => {
+      this.set(key, id)
+      location.reload()
+    }
+    const languages = choice(tr('Language'), language, { en: 'English', vi: 'Tiếng Việt' }, rewrite('language'))
+    languages[1].querySelectorAll('button').forEach((el, i) => (el.lang = ['en', 'vi'][i]))
+    return [...languages,
+      ...choice(tr('Units'), us ? 'us' : 'metric', { metric: tr('Metric'), us: tr('US') }, rewrite('units')),
+      ...choice(tr('Clock'), this.settings.clock, { h23: tr('24 hours'), h12: tr('12 hours') }, (id) => this.set('clock', id)), ...part(tr('View'), VIEW), ...part(tr('Sound'), SOUND), ...part(tr('Controls'), [...CONTROLS, ...(touch() ? [] : [KEY_SWITCH])])]
   }
 
   private controls() {
@@ -238,7 +253,7 @@ export class Menu {
       node('p', '', tr('There are two rules: true scale, always, and we don’t make anything up; every value, image, and motion has a source you can open. That’s also why you see next to nothing when you zoom out. The planets are all there, they’re just tiny, and space is mostly, well, space.')),
       node('p', '', tr('Have fun getting lost out there! Luit')),
       node('h2', '', tr('What you see')),
-      node('p', '', tr('The years from 1950 to 2100. Only “Sizes” leaves out the distances.')),
+      node('p', '', tr('The years from 1950 to 2100. The clock shows your local time, and dates in the texts are UTC. Only “Sizes” leaves out the distances.')),
       node('p', '', tr('Dots, names, and lines are only guides. A line shows where an object has just been, and its whole path once you point at it or pick it. They are white, and yellow for what people built; the dots of the Milky Way are explained in its details. The objects themselves have their true colors. If a moon circles too fast to follow, an even ring stays.')),
       node('p', '', tr('Some things cannot be shown as they are, like the glow around the Sun or a night side. Pick an object to read what was changed.')),
       node('h2', '', tr('Take it along')),

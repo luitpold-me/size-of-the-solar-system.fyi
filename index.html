@@ -10,9 +10,11 @@
     <meta name="description" content="" />
     <title>Size of the Solar System</title>
     <script>
-      // The language picked in the options, or else the one of the browser, before anything is drawn. All words are in src/vi.ts.
-      try { var picked = JSON.parse(localStorage.getItem('settings') || '{}').language } catch (e) {}
-      if ((picked || navigator.language).slice(0, 2) === 'vi') document.documentElement.lang = 'vi'
+      // The language picked in the options, or else the one of the browser, before anything is drawn. All words are in src/vi.ts, and units in src/units.ts.
+      try { var picked = JSON.parse(localStorage.getItem('settings')) } catch (e) {}
+      picked = picked || {}
+      if (String(picked.language || navigator.language).slice(0, 2) === 'vi') document.documentElement.lang = 'vi'
+      if (picked.units === 'us') document.documentElement.dataset.units = 'us'
     </script>
     <link rel="canonical" href="" />
     <!-- data -->
@@ -77,7 +79,9 @@
       ;(function count() {
         const el = document.getElementById('traveled')
         if (!el) return
-        el.textContent = Math.round(performance.now() * 299.792458).toLocaleString(document.documentElement.lang) + ' km'
+        const { lang, dataset } = document.documentElement
+        const us = dataset.units === 'us'
+        el.textContent = Math.round(performance.now() * (us ? 186.282397 : 299.792458)).toLocaleString(lang) + (us ? (lang === 'vi' ? ' dặm' : ' miles') : ' km')
         requestAnimationFrame(count)
       })()
     </script>

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { ALBUMS, MUSIC_LICENSE, Zones, musicConfig } from '../src/albums.ts'
-import { Fader } from '../src/music.ts'
+import { Fader, shuffled } from '../src/music.ts'
 
 const albums = Object.values(ALBUMS)
 
@@ -106,14 +106,29 @@ describe('fading', () => {
   })
 })
 
-describe('the albums', () => {
-  test('begin with the track that gave them their name, and leave out only the two with the text of a book', () => {
-    expect(albums.map(({ tracks }) => tracks.map(({ no }) => no).sort((a, b) => a - b))).toEqual([[1, 2, 4, 5, 6, 7, 8, 10], [1, 2, 3, 4, 5, 6, 7]])
-    for (const { title, tracks } of albums) {
-      expect(tracks[0].title).toBe(title)
-      // From there in the order of the album, and around.
-      expect(tracks.filter(({ no }, i) => tracks[(i + 1) % tracks.length].no < no)).toHaveLength(1)
+describe('the order', () => {
+  test('has every track once, and none twice in a row across two rounds', () => {
+    let last = -1
+    for (let i = 0; i < 500; i++) {
+      const order = shuffled(8, last)
+      expect([...order].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+      expect(order[0]).not.toBe(last)
+      last = order.at(-1)!
     }
+  })
+
+  test('begins with each of them about equally often', () => {
+    const first = Array<number>(8).fill(0)
+    for (let i = 0; i < 8000; i++) first[shuffled(8)[0]]++
+    // By chance, one of 1,000 would be off by more than 200 about once in ten billion runs.
+    for (const times of first) expect(Math.abs(times - 1000)).toBeLessThan(200)
+  })
+})
+
+describe('the albums', () => {
+  test('leave out only the two with the text of a book', () => {
+    expect(albums.map(({ tracks }) => tracks.map(({ no }) => no))).toEqual([[1, 2, 4, 5, 6, 7, 8, 10], [1, 2, 3, 4, 5, 6, 7]])
+    for (const { title, tracks } of albums) expect(tracks.map((t) => t.title)).toContain(title)
     const minutes = albums.map(({ tracks }) => tracks.reduce((sum, { seconds }) => sum + seconds, 0) / 60)
     expect(minutes[0]).toBeCloseTo(34 + 45 / 60, 5)
     expect(minutes[1]).toBeCloseTo(52 + 34 / 60, 5)

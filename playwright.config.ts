@@ -13,6 +13,8 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: `http://localhost:${port}`, viewport: { width: 1200, height: 800 }, contextOptions: { reducedMotion: 'reduce' },
+    // The clock shows local time. Tests compare it with dates in UTC, wherever they run.
+    timezoneId: 'UTC',
     // Nobody is here for the first time, except where a test says so.
     storageState: { cookies: [], origins: [{ origin: `http://localhost:${port}`, localStorage: [{ name: 'settings', value: '{"intro":false}' }] }] },
   },

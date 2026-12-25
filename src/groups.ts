@@ -2,17 +2,20 @@
 
 import manifest from './data/swarm.json'
 import type { SourceId } from './facts.ts'
+import { formatKm, formatRange } from './units.ts'
 import { tr } from './words.ts'
+
+const BRIGHTEST = tr`Shown are the brightest, so those larger than about ${formatRange(4, 10, 1)}, depending on how dark they are.`
 
 const TABLE = {
   belt: { name: 'Asteroid belt', called: 'the asteroid belt', kind: 'Asteroids', where: 'Between Mars and Jupiter', rank: 2.4, viewKm: 1.15e9, article: 'Asteroid_belt',
-    choice: 'Shown are the brightest, so those larger than about 4 to 10 km, depending on how dark they are.', cites: ['brightness'] },
+    choice: BRIGHTEST, cites: ['brightness'] },
   trojans: { name: 'Jupiter’s trojans', called: 'Jupiter’s trojans', kind: 'Asteroids', where: 'Ahead of Jupiter and behind it, on its orbit', rank: 1.9, viewKm: 1.9e9, article: 'Jupiter_trojan',
-    choice: 'Shown are the brightest, so those larger than about 4 to 10 km, depending on how dark they are.', cites: ['brightness'] },
+    choice: BRIGHTEST, cites: ['brightness'] },
   kuiper: { name: 'Kuiper belt', called: 'the Kuiper belt', kind: 'Icy bodies', where: 'Beyond Neptune', rank: 2.3, viewKm: 1.75e10, article: 'Kuiper_belt',
-    choice: 'JPL counts every orbit larger than Neptune’s here, so some come closer. Shown are the well-known orbits, as a rule good to within 15 million km from 1950 to 2100. Toward the Milky Way fewer are known: its dense star fields hide them, and searches avoid it.', cites: ['ossos'] },
+    choice: tr`JPL counts every orbit larger than Neptune’s here, so some come closer. Shown are the well-known orbits, as a rule good to within ${formatKm(1.5e7, 2)} from 1950 to 2100. Toward the Milky Way fewer are known: its dense star fields hide them, and searches avoid it.`, cites: ['ossos'] },
   centaurs: { name: 'Centaurs', called: 'the centaurs', kind: 'Icy bodies', where: 'On orbits between Jupiter and Neptune', rank: 1.8, viewKm: 9e9, article: 'Centaur_(small_Solar_System_body)',
-    choice: 'Shown are the well-known orbits, as a rule good to within 15 million km from 1950 to 2100. Some that come very close to a giant planet are missing, because this way of calculating cannot follow them.' },
+    choice: tr`Shown are the well-known orbits, as a rule good to within ${formatKm(1.5e7, 2)} from 1950 to 2100. Some that come very close to a giant planet are missing, because this way of calculating cannot follow them.` },
 } satisfies Record<string, Partial<Group> & { article: string }>
 export type GroupId = keyof typeof TABLE
 
@@ -51,7 +54,7 @@ export interface Group {
 /** In the order of the data. */
 export const GROUPS: Group[] = manifest.groups.map((g) => {
   const { article, ...more } = TABLE[g.id as GroupId]
-  return { ...g, ...more, key: more.name, name: tr(more.name), called: tr(more.called), where: tr(more.where), choice: tr(more.choice), id: g.id as GroupId, wikipedia: `https://en.wikipedia.org/wiki/${article}` }
+  return { ...g, ...more, key: more.name, name: tr(more.name), called: tr(more.called), where: tr(more.where), id: g.id as GroupId, wikipedia: `https://en.wikipedia.org/wiki/${article}` }
 })
 const BY_ID = new Map(GROUPS.map((g) => [g.id as string, g]))
 export const groupOf = (id: string) => BY_ID.get(id)

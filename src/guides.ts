@@ -1,12 +1,13 @@
 import { SEEN_LY } from './arms.ts'
 import type { BodyId } from './bodies.ts'
 import { OORT, borderOf, type BorderId } from './borders.ts'
-import { formatDuration, formatKm, lightTime, monthDay, sig, type SourceId } from './facts.ts'
+import { formatDuration, lightTime, monthDay, type SourceId } from './facts.ts'
 import { figureOf, sunIn, type FigureId } from './figures.ts'
 import { CENTER_LY } from './galactic.ts'
 import { AU_KM, C_KM_S, LY_KM, length, physical, radiusOf, type SolarSystem } from './system.ts'
 import { RANGE, fromUnix, now } from './time.ts'
 import type { VistaId } from './vistas.ts'
+import { formatKm, formatPush, sig } from './units.ts'
 import { tr } from './words.ts'
 
 /** One place on a guided tour. Its text is made for the date shown. */
@@ -51,8 +52,8 @@ const border = (id: BorderId) => ({ center: 'sun' as const, km: () => borderOf(i
 
 /** How fast Voyager 2 was before and after a planet pulled it, km/s. Two months away, that pull hardly counts. */
 function push(date: string, system: SolarSystem) {
-  const [before, after] = [-60, 60].map((days) => system.speed('voyager2', day(date) + days)!.toFixed(0))
-  return tr`from ${before} to ${after} km/s`
+  const at = (days: number) => system.speed('voyager2', day(date) + days)!
+  return formatPush(at(-60), at(60), 2)
 }
 
 /** How many times larger the disk inside the orbit of a planet is than the disks of the Sun and all planets together. */
@@ -61,7 +62,7 @@ function emptiness(id: BodyId, system: SolarSystem, t: number) {
   return system.distance('sun', id, t) ** 2 / disks
 }
 
-const wide = (id: BodyId) => formatKm(Number((2 * physical(id)!.radii![0]).toPrecision(3)))
+const wide = (id: BodyId) => formatKm(2 * physical(id)!.radii![0], 3)
 
 const away = (id: BodyId, system: SolarSystem, t: number) => system.distance(id, 'sun', t) / LY_KM
 /** Without the year. */
@@ -78,7 +79,7 @@ export const GUIDES: Guide[] = [
         title: tr('Earth and the Moon'), about: 'moon', view: { center: 'earth', km: (system, t) => system.distance('earth', 'moon', t) * 2.4 },
         text: (system, t) => {
           const km = system.distance('earth', 'moon', t)
-          return tr`The Moon is ${formatKm(km)} away. About ${sig((km - radiusOf('earth') - radiusOf('moon')) / (2 * radiusOf('earth')), 2)} Earths would fit in between.${since(t, '2026-04-07', tr('In April 2026, four people flew around it and were 406,771 km from Earth, farther than anyone before them.'))}`
+          return tr`The Moon is ${formatKm(km)} away. About ${sig((km - radiusOf('earth') - radiusOf('moon')) / (2 * radiusOf('earth')), 2)} Earths would fit in between.${since(t, '2026-04-07', tr`In April 2026, four people flew around it and were ${formatKm(406771)} from Earth, farther than anyone before them.`)}`
         },
         source: ['horizons', 'pck', 'artemis'],
       },
@@ -153,7 +154,7 @@ export const GUIDES: Guide[] = [
       },
       {
         title: tr('Neptune'), about: 'voyager2', passes: 'neptune',
-        text: () => tr('After twelve years, Voyager 2 reached its last planet and flew over the north pole, 4,950 km above the clouds. That sent it down and out of the plane of the planets, straight to the moon Triton.'),
+        text: () => tr`After twelve years, Voyager 2 reached its last planet and flew over the north pole, ${formatKm(4950, 3)} above the clouds. That sent it down and out of the plane of the planets, straight to the moon Triton.`,
         source: ['voyagerFlybys'],
       },
       {
@@ -171,7 +172,7 @@ export const GUIDES: Guide[] = [
   {
     id: 'moons', address: 'moons-worth-a-visit', name: tr('Moons worth a visit'), about: tr('Volcanoes, hidden oceans, and lakes that are not water'), mode: 'free',
     stops: [
-      moon('phobos', tr('Phobos, moon of Mars'), () => tr`Phobos is only ${wide('phobos')} long. It circles Mars faster than Mars turns, so from the ground it rises in the west. Every hundred years, it comes about 2 m closer. In some 30 to 50 million years, Mars will probably tear it apart.`),
+      moon('phobos', tr('Phobos, moon of Mars'), () => tr`Phobos is only ${wide('phobos')} long. It circles Mars faster than Mars turns, so from the ground it rises in the west. Every hundred years, it comes about ${formatKm(0.0018, 1)} closer. In some 30 to 50 million years, Mars will probably tear it apart.`),
       moon('io', tr('Io, moon of Jupiter'), tr('Io has more than 400 active volcanoes. No other place in the solar system is as restless. Jupiter and two of its other large moons knead it, and the friction keeps it hot inside.')),
       moon('europa', tr('Europa, moon of Jupiter'), (t) => tr`Under its ice, there is probably an ocean with two to three times as much water as all oceans on Earth.${since(t, '2024-10-15', tr('In 2024, the probe Europa Clipper was launched to fly past it 49 times from 2031 on, and to find out whether life could exist there.'))}`, 'clipper'),
       moon('ganymede', tr('Ganymede, moon of Jupiter'), () => tr`Ganymede is the largest moon of all. At ${wide('ganymede')}, it is wider than the planet Mercury. It is also the only moon known to make its own magnetic field.`),

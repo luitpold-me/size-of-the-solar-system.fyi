@@ -59,10 +59,10 @@ export class Belts {
   }
 
   /**
-   * `chosen` is the group whose card is open, `height` what the view shows at its focus and `kmPerPx` its scale at the
+   * `chosen` is the group whose card is open, `strength` how much of their light they have, 0 to 1, `height` what the view shows at its focus and `kmPerPx` its scale at the
    * distance of the Sun, and `fade` the share of a change to make in this frame.
    */
-  draw(t: number, on: boolean, chosen: GroupId | null, height: number, kmPerPx: number, fade: number, f: Frame) {
+  draw(t: number, on: boolean, chosen: GroupId | null, strength: number, height: number, kmPerPx: number, fade: number, f: Frame) {
     // Opening a card is a new try after a failed download.
     if (chosen && chosen !== this.chosen) this.lost = false
     this.chosen = chosen
@@ -79,7 +79,7 @@ export class Belts {
       // Half of all dots spread by chance have a neighbor closer than the gap: this many lie on one spot of the screen.
       const share = (Math.LN2 / Math.PI) * ((DOT * kmPerPx) / flatGapKm) ** 2
       const crowd = Math.min(1, 1 - (1 - CROWD) ** (1 / share))
-      const light = !ready || !(on || chosen === group) ? 0 : near * Math.max(LEAST, crowd * (chosen === group ? 1 : chosen ? 0.35 : 0.6))
+      const light = !ready || !(on || chosen === group) ? 0 : strength * near * Math.max(LEAST, crowd * (chosen === group ? 1 : chosen ? 0.35 : 0.6))
       cloud.draw(t, light, ready ? fade : 1, f)
     })
   }

@@ -105,3 +105,19 @@ test('it is faster than light when it says so', () => {
     for (let s = flight.leaves.sun; s < flight.arrives.earth - 0.8; s += 0.1) expect(flight.at(s).speed / C_KM_S, `${name}, ${s}`).toBeGreaterThan(1)
   }
 })
+
+test('the view does not jump while the clock runs', () => {
+  // In the app, each frame has its own time, so everything is calculated anew from planets that have moved a little.
+  for (const date of ['2026-12-25T14:07:03Z', '1961-04-12T06:07Z', '2088-03-09T21:40Z']) {
+    const begin = Date.parse(date) / 1000
+    const at = (s: number) => firstFlight(system, fromUnix(begin + s), 0.5).at(s)
+    let last = at(0)
+    for (let s = 1 / 60; s < 30; s += 1 / 60) {
+      const now = at(s)
+      const turned = Math.acos(Math.min(1, dot(basisOf(last).forward, basisOf(now).forward))) * (180 / Math.PI)
+      // At its fastest it turns by about 90° a second.
+      expect(turned, `${date}, ${s.toFixed(2)} s`).toBeLessThan(3)
+      last = now
+    }
+  }
+})

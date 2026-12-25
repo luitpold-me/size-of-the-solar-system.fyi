@@ -1,5 +1,5 @@
-import { formatKm } from './facts.ts'
 import { icon, node, type IconName } from './ui.ts'
+import { formatKm } from './units.ts'
 import { tr } from './words.ts'
 
 /** A size that many people know, or a place on the way of a light. */

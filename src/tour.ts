@@ -68,7 +68,8 @@ export function firstFlight(system: SolarSystem, t: number, aspect: number) {
     // Angles count from where it comes from, which is roughly where the Sun is, toward the side on which the way goes on.
     const back = level(scale(from ?? to!, -1))
     const across = cross(NORTH, back)
-    const side = to && dot(to, across) < 0 ? scale(across, -1) : across
+    // At the Sun, the way on lies exactly opposite of there. Rounding would then pick a side anew in every frame.
+    const side = from && to && dot(to, across) < 0 ? scale(across, -1) : across
     const last = to ? Math.acos(Math.max(-1, Math.min(1, dot(level(to), back)))) - PASS : swing / 3
     // From the side that keeps it closer to the day. Farther around than this, it would have to look aside too fast on arrival.
     const first = Math.max(-ASIDE, Math.min(ASIDE, last - (last < 0 ? -swing : swing)))

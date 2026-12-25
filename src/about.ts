@@ -3,7 +3,7 @@ import { SEEN_LY } from './arms.ts'
 import type { Thing } from './addresses.ts'
 import { STARS, info, type BodyId } from './bodies.ts'
 import { borderOf } from './borders.ts'
-import { borderFacts, borderNotes, facts, formatKm, monthDay, noteOf, orbitFacts, orbitNotes, sharedUnit, sig, type Fact, type Note, type SourceId } from './facts.ts'
+import { borderFacts, borderNotes, facts, monthDay, noteOf, orbitFacts, orbitNotes, sharedUnit, type Fact, type Note, type SourceId } from './facts.ts'
 import { figureOf, meaning, shapeOf, sunIn, type Figure } from './figures.ts'
 import { CENTER_LY, ROUND_YEARS } from './galactic.ts'
 import { KINDS, countOf } from './galaxy.ts'
@@ -13,6 +13,7 @@ import { SOURCES as SURVEYS } from './star-files.ts'
 import { distances, faintOnes, type StarTable } from './stars.ts'
 import { AU_KM, LY_KM, type SolarSystem } from './system.ts'
 import { vistaOf, type VistaId } from './vistas.ts'
+import { formatKm, sig } from './units.ts'
 import { dateIn, language, locale, tr } from './words.ts'
 
 export interface About {
@@ -32,7 +33,7 @@ const fact = (label: string, value: string, ...source: SourceId[]): Fact => ({ l
 const note = (text: string, ...source: SourceId[]): Note => ({ text, source })
 
 function groupAbout(g: Group): About {
-  const [near, far] = g.au.map((x) => formatKm(Number((x * AU_KM).toPrecision(3))))
+  const [near, far] = g.au.map((x) => formatKm(x * AU_KM, 3))
   const asked = dateIn(new Date(g.asOf), { month: 'long', year: 'numeric' })
   return {
     name: g.name, kind: g.where, wikipedia: g.wikipedia,

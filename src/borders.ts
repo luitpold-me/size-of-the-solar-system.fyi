@@ -12,6 +12,7 @@ import { axesOf, type Axes } from './rotation.ts'
 import { surface, toward } from './sphere.ts'
 import { AU_KM, add, radiusOf, scale, sub, unit, type SolarSystem } from './system.ts'
 import { RANGE } from './time.ts'
+import { formatKm } from './units.ts'
 import { tr } from './words.ts'
 
 /** Distances in a direction, both in the border's own axes and units. */
@@ -96,11 +97,11 @@ const saturn = flattened((u) => flared(SATURN, 0.688 - (0.024 * u[1]) / (Math.hy
 const FIELDS: Partial<Record<BodyId, Field>> = {
   mercury: {
     nose: 1.42, shape: flared(1.42, 0.5), ends: [2, 3], view: 9, north: 479, by: tr('MESSENGER, 2011 and 2012'), source: ['mercuryField'],
-    text: tr('Mercury’s field is weak, so its edge lies close above the ground. Its center is 479 km north of Mercury’s own. The outline fades out three radii behind the planet, where the data it rests on ends.'),
+    text: tr`Mercury’s field is weak, so its edge lies close above the ground. Its center is ${formatKm(479)} north of Mercury’s own. The outline fades out three radii behind the planet, where the data it rests on ends.`,
   },
   earth: {
     nose: EARTH.nose, shape: flared(EARTH.nose, EARTH.flare), ends: [62, 80], view: 200, range: [tr('In strong or weak solar wind'), tr('8 or 13 radii')], by: tr('Four satellites'), source: ['earthField', 'earthWind'],
-    text: tr('The Moon passes through the tail for four or five days around every full moon. The outline ends a little behind the Moon’s orbit, but the real tail is more than 6.3 million km long.'),
+    text: tr`The Moon passes through the tail for four or five days around every full moon. The outline ends a little behind the Moon’s orbit, but the real tail is more than ${formatKm(6.3e6, 2)} long.`,
   },
   jupiter: {
     nose: JUPITER.nose, shape: jupiter, ends: [60, 90], view: 350, range: [tr('In strong or weak solar wind'), tr('51 or 89 radii')], by: tr('Four spacecraft, 1992 to 2018'), source: ['jupiterField', 'jupiterLargest'],
