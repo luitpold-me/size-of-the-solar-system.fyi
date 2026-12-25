@@ -40,6 +40,8 @@ export class Scale {
   private readonly texts = [node('b'), node('span')]
   private readonly stops: readonly Stop[]
   private readonly zoom: (km: number) => void
+  /** Told about every power of ten that somebody passes on the ruler. */
+  private readonly passed: (power: number) => void
   /** The first ones get their place first. */
   private marks: { mark: Mark; el: HTMLElement; waits: boolean; width: number }[] = []
   private low = NaN
@@ -61,10 +63,11 @@ export class Scale {
   private held: { id: number; x: number; power: number; tap: boolean } | null = null
   private pointed = false
 
-  constructor(root: HTMLElement, stops: readonly Stop[], zoom: (km: number) => void) {
+  constructor(root: HTMLElement, stops: readonly Stop[], zoom: (km: number) => void, passed: (power: number) => void) {
     this.root = root
     this.stops = stops
     this.zoom = zoom
+    this.passed = passed
     const { track, ticks, flag, plate } = this
     plate.append(...this.texts)
     flag.append(plate)
@@ -79,7 +82,8 @@ export class Scale {
       if (this.way || !e.isPrimary || e.button) return
       this.held = { id: e.pointerId, x: e.clientX, power: Math.log10(this.km), tap: true }
     })
-    root.addEventListener('pointermove', (e) => {
+    // The hand can leave the ruler before it counts as a drag, so all of these listen everywhere.
+    addEventListener('pointermove', (e) => {
       const { held } = this
       if (held?.id !== e.pointerId) return
       if (held.tap && Math.abs(e.clientX - held.x) > TAP) {
@@ -90,12 +94,12 @@ export class Scale {
       if (!held.tap) this.ask(held.power + (e.clientX - held.x) / (this.moves ? -DECADE : this.width / (HIGH - this.low)))
     })
     // A second finger changes nothing.
-    root.addEventListener('pointerup', (e) => {
+    addEventListener('pointerup', (e) => {
       if (this.held?.id !== e.pointerId) return
       if (this.held.tap && e.target === track) this.ask(this.powerAt(e.clientX))
       this.held = this.wanted = null
     })
-    root.addEventListener('pointercancel', (e) => { if (this.held?.id === e.pointerId) this.held = this.wanted = null })
+    addEventListener('pointercancel', (e) => { if (this.held?.id === e.pointerId) this.held = this.wanted = null })
     root.addEventListener('pointerover', (e) => (this.pointed = e.pointerType === 'mouse'))
     root.addEventListener('pointerleave', () => (this.pointed = false))
     // With a mouse, the keys stay with the view.
@@ -118,7 +122,10 @@ export class Scale {
   }
 
   private ask(power: number) {
+    const before = Math.floor(Math.log10(this.wanted ?? this.km))
     this.wanted = Math.max(this.least, Math.min(this.most, 10 ** power))
+    const now = Math.floor(Math.log10(this.wanted))
+    if (now !== before) this.passed(now)
     this.zoom(this.wanted)
   }
 

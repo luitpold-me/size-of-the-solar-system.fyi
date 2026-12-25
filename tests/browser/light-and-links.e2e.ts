@@ -199,20 +199,26 @@ test('sounds are short, quiet and can be switched off', async ({ page }) => {
   expect(await made()).toBe(0)
 
   const heard = await page.evaluate(async () => {
-    const { room, strike } = await import('/src/sound.ts' as string) as typeof import('../../src/sound.ts')
-    const names = ['tap', 'go', 'step', 'pause', 'play', 'ride', 'flash', 'reach', 'arrive', 'done', 'no'] as const
-    return Promise.all(names.map(async (name) => {
+    const { SOUNDS, room, strike } = await import('/src/sound.ts' as string) as typeof import('../../src/sound.ts')
+    const { MOTIONS, lengthOf } = await import('/src/motion.ts' as string) as typeof import('../../src/motion.ts')
+    const all = [
+      ...Object.entries(SOUNDS).map(([name, parts]) => ({ name, parts, length: 1 })),
+      ...Object.entries(MOTIONS).map(([name, motion]) => ({ name: `icon ${name}`, parts: motion.voice, length: lengthOf(motion) / 1000 })),
+    ]
+    return Promise.all(all.map(async ({ name, parts, length }) => {
       const ctx = new OfflineAudioContext(1, 44100 * 3, 44100)
-      strike(ctx, room(ctx), name)
+      strike(ctx, room(ctx), parts, 0, length)
       const wave = (await ctx.startRendering()).getChannelData(0)
       const loudest = wave.reduce((most, x) => Math.max(most, Math.abs(x)), 0)
       return { name, loudest, end: wave.findLastIndex((x) => Math.abs(x) > 0.003) / 44100 }
     }))
   })
   for (const { name, loudest, end } of heard) {
-    expect(loudest, name).toBeGreaterThan(0.02)
-    expect(loudest, name).toBeLessThan(0.4)
-    expect(end, name).toBeLessThan(1.6)
+    const icon = name.startsWith('icon')
+    expect(loudest, name).toBeGreaterThan(name === 'hover' || icon ? 0.004 : 0.02)
+    // An icon stays below the answer of the button around it.
+    expect(loudest, name).toBeLessThan(icon ? 0.08 : 0.4)
+    expect(end, name).toBeLessThan(icon ? 1 : 1.7)
   }
 })
 

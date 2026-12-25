@@ -37,7 +37,7 @@ const VIEW: Switch[] = [
   { key: 'figures', name: 'Constellations', text: 'As star charts show them. They only look like this from near the Sun.' },
   { key: 'details', name: 'Detailed cards', text: 'With mass, speed, and more.' },
 ]
-const SOUND: Switch[] = [{ key: 'sound', name: 'Sounds', text: 'For controls, and for light that arrives. Space is silent.' }]
+const SOUND: Switch[] = [{ key: 'sound', name: 'Sounds', text: 'For controls, light that arrives, and the first flight. Space is silent.' }]
 const CONTROLS: Switch[] = [
   { key: 'reverseX', name: 'Reverse left and right', text: 'When you drag in the free view or on a ride.' },
   { key: 'reverseY', name: 'Reverse up and down', text: 'When you drag in the free view or on a ride.' },
@@ -65,7 +65,8 @@ export interface MenuActions {
   /** The link to what is on the screen. */
   view(): string
   opened(): void
-  closed(): void
+  /** Whether something else begins now. */
+  closed(more: boolean): void
 }
 
 type Section = 'Tours' | 'Options' | 'Controls' | 'Feedback' | 'About'
@@ -99,7 +100,7 @@ export class Menu {
     // The dialog itself is only hit outside its content.
     this.dialog.addEventListener('click', (e) => { if (e.target === this.dialog) this.close() })
     this.dialog.addEventListener('close', () => {
-      on.closed()
+      on.closed(this.then !== null)
       this.then?.()
       this.then = null
     })

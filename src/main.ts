@@ -42,6 +42,7 @@ import { readView, writeView, type View } from './share.ts'
 import { Signs } from './signs.ts'
 import { SmallMoons } from './small-moons.ts'
 import { Sound } from './sound.ts'
+import { answers } from './answers.ts'
 import { Sky } from './sky.ts'
 import { LoadError, distances, readStars, starCurves } from './stars.ts'
 import { C_KM_S, SolarSystem, add, dot, isPoint, length, LY_KM, orbitKm, physical, radiusOf, scale, sub, unit } from './system.ts'
@@ -86,6 +87,7 @@ async function start() {
   const outlines = new Outlines(scene, system)
   const camera = new Camera(calm)
   const sound = new Sound()
+  const press = answers(sound, calm)
   /** Orbits and flights, made when first seen. */
   const lines = new Map<BodyId, { path: Line; drawn: PathLine; full: number }>()
   function lineOf(id: BodyId) {
@@ -621,6 +623,9 @@ async function start() {
     [17, ''],
   ]
 
+  /** Before the flight is at a planet, its sound begins, in seconds. */
+  const SWELLS = 0.45
+
   function startTour() {
     // The date stays, but in faster time the planets would run away from the flight.
     gear = 1
@@ -676,6 +681,7 @@ async function start() {
     if (elapsed >= says.at(-1)![0]) return endTour(false)
     set(tourLine, says.findLast(([from]) => elapsed >= from)![1])
     if (!flight) return set(tourMore, '')
+    if (Object.values(flight.times).some((at) => elapsed - dt < at - SWELLS && elapsed >= at - SWELLS)) sound.play('pass')
     const { eye, yaw, pitch, wide, speed } = flight.at(elapsed)
     set(tourMore, speedLine(speed, length(sub(eye, system.position('earth', t)))))
     camera.look(yaw, pitch, FOV * wide)
@@ -1081,11 +1087,13 @@ async function start() {
       if (!panel && target !== 'photon') dropped = target
       refreshTitle()
     }
+    sound.play('close')
   }
 
   function showSheet(next: typeof sheet) {
     // Its list has the probes that leave the solar system.
     if (next === 'light' && !smallMoons) return later(() => showSheet(next))
+    if (next !== sheet) sound.play(next ? 'open' : 'close')
     const inside = panelBox.contains(document.activeElement)
     if (next && !inside) opener = document.activeElement
     sheet = next
@@ -1754,12 +1762,16 @@ async function start() {
       present = isNow()
       held.clear()
       tip.hidden = true
+      sound.play('open')
     },
-    closed: () => { if (present) t = now() },
+    closed(more) {
+      if (present) t = now()
+      if (!more) sound.play('close')
+    },
   })
   $('#menu-button').addEventListener('click', () => menu.show())
 
-  const search = new Search($('#search'), $('#find-button'), THINGS, choose)
+  const search = new Search($('#search'), $('#find-button'), THINGS, choose, () => sound.play('notch'))
   /** Whether a globe can be on the screen, or its edge. */
   function facing(id: BodyId) {
     const away = sub(system.position(id, t), eyeInSpace())
@@ -1787,12 +1799,16 @@ async function start() {
   const togglePause = () => {
     paused = !paused
     sound.play(paused ? 'pause' : 'play')
+    showStates()
   }
   /** Phones have one button for all three ways to look at space. */
   const VIEWS = { top: 'Top', iso: 'Tilted', free: 'Free' } as const
   const nextView = $('#next-view')
   const viewAfter = () => (row ? usual : ({ top: 'iso', iso: 'free', free: 'top' } as const)[camera.mode as keyof typeof VIEWS]) as keyof typeof VIEWS
-  nextView.addEventListener('click', () => setMode(viewAfter()))
+  nextView.addEventListener('click', () => {
+    setMode(viewAfter())
+    showStates()
+  })
   $('#turn').addEventListener('click', () => camera.turn(1))
   $('#slower').addEventListener('click', () => shift(-1))
   $('#faster').addEventListener('click', () => shift(1))
@@ -1800,6 +1816,30 @@ async function start() {
   $('#now').addEventListener('click', goNow)
   $('#light').addEventListener('click', toggleLight)
   $('#share').addEventListener('click', share)
+
+  /** What the buttons show about the view and the time. */
+  function showStates() {
+    const play = $('#play')
+    const state = paused ? 'play' : 'pause'
+    if (play.dataset.icon !== state) {
+      play.dataset.icon = state
+      play.innerHTML = icon(state)
+      play.ariaLabel = paused ? 'Play' : 'Pause'
+    }
+    for (const b of modeButtons) b.ariaPressed = String(!ride && b.dataset.mode === camera.mode)
+    const light = $('#light')
+    // During a ride the name says what the button does, so it has no state of its own.
+    light.ariaPressed = ride ? null : String(sheet === 'light')
+    light.classList.toggle('on', ride !== null || sheet === 'light')
+    light.ariaLabel = ride ? 'Light: leave the ride' : 'Ride the light'
+    const seen = (row ? usual : ride ? 'free' : camera.mode) as keyof typeof VIEWS
+    if (nextView.dataset.icon !== seen) {
+      nextView.dataset.icon = seen
+      nextView.innerHTML = icon(seen)
+    }
+    nextView.classList.toggle('on', !row && !ride)
+    nextView.ariaLabel = `${VIEWS[seen]} view${seen === viewAfter() ? '' : `, next: ${VIEWS[viewAfter()]}`}`
+  }
 
   // The name and key of an icon, on hover and on keyboard focus.
   const tip = node('div')
@@ -1834,6 +1874,8 @@ async function start() {
   })
   for (const type of ['focusout', 'click', 'pointerleave']) document.addEventListener(type, hideTip)
 
+  /** The button on the screen that does the same as a key. */
+  const buttonOf = (key: string) => [...document.querySelectorAll<HTMLElement>('button[data-key]')].find((b) => b.offsetWidth > 0 && b.dataset.key?.toLowerCase() === key.toLowerCase()) ?? null
   const held = new Set<string>()
   /** Shift changes what the plus and minus keys report, and may be let go before them. */
   const keyOf = (e: KeyboardEvent) => ({ '=': '+', '*': '+', _: '-' })[e.key] ?? e.key.toLowerCase()
@@ -1873,17 +1915,16 @@ async function start() {
     } else if (key === ' ' && !onButton) {
       e.preventDefault()
       togglePause()
+      press(buttonOf('Space'))
     } else if (actions[key]) {
       actions[key]()
-      // Heard only if the action has no sound of its own.
-      sound.play('tap')
+      press(buttonOf(e.key))
     }
   })
   addEventListener('keyup', (e) => held.delete(keyOf(e)))
   addEventListener('blur', () => held.clear())
   // Pressed with a mouse or finger, a button gives the focus back. Otherwise Space would press it again instead of pausing.
   addEventListener('click', (e) => {
-    if ((e.target as Element).closest('button, summary')) sound.play('tap')
     const focused = document.activeElement
     if (e.detail && !menu.open && focused instanceof HTMLElement && focused.matches('button, summary')) focused.blur()
   })
@@ -1949,7 +1990,8 @@ async function start() {
     posed = null
     hand.zoom = { base: id, offset: [0, 0, 0], radius: radiusOf(id), ray: [0, 0, 0] }
     camera.rezoom(Math.log(above(km / (2 * camera.tan)) / above(awayFrom(id))))
-  })
+    // What is larger is deeper.
+  }, (power) => sound.play('notch', 7 - power))
   function moveScale() {
     if (ride) return gauge.update(ride.startKm + (t - ride.t0) * DAY * C_KM_S, 0, 0)
     if (!camera.perspective) return gauge.update(camera.height, camera.minHeight, camera.maxHeight)
@@ -2538,27 +2580,8 @@ async function start() {
       set(clockTime, `${date.format(new Date(toUnix(t) * 1000))} UTC`)
       const speed = SPEEDS[Math.abs(gear) - 1][1]
       set(clockSpeed, paused ? 'Paused' : ride ? (ride.speed === 1 ? '' : `${ride.speed}× real time`) : gear < 0 ? `Backward: ${speed.toLowerCase()}` : gear > 1 ? speed : '')
-      const play = $('#play')
-      const state = paused ? 'play' : 'pause'
-      if (play.dataset.icon !== state) {
-        play.dataset.icon = state
-        play.innerHTML = icon(state)
-        play.ariaLabel = paused ? 'Play' : 'Pause'
-      }
-      for (const b of modeButtons) b.ariaPressed = String(!ride && b.dataset.mode === camera.mode)
-      const light = $('#light')
-      // During a ride the name says what the button does, so it has no state of its own.
-      light.ariaPressed = ride ? null : String(sheet === 'light')
-      light.classList.toggle('on', ride !== null || sheet === 'light')
-      light.ariaLabel = ride ? 'Light: leave the ride' : 'Ride the light'
-      const seen = (row ? usual : ride ? 'free' : camera.mode) as keyof typeof VIEWS
-      if (nextView.dataset.icon !== seen) {
-        nextView.dataset.icon = seen
-        nextView.innerHTML = icon(seen)
-      }
-      nextView.classList.toggle('on', !row && !ride)
+      showStates()
       outgrow()
-      nextView.ariaLabel = `${VIEWS[seen]} view${seen === viewAfter() ? '' : `, next: ${VIEWS[viewAfter()]}`}`
       $('#turn').hidden = camera.mode !== 'iso'
       $('#now').classList.toggle('off', isNow())
       refreshTitle()

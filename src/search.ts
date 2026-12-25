@@ -44,15 +44,18 @@ export class Search {
   private readonly opener: HTMLElement
   private readonly bodies: readonly Goal[]
   private readonly choose: (id: Goal['id']) => void
+  /** Told when somebody goes to another line of the list. */
+  private readonly moved: () => void
   private found: Goal[] = []
   private active = 0
   /** Opened from the button by keyboard, so that the focus goes back there. */
   private pressed = false
 
-  constructor(root: HTMLElement, opener: HTMLElement, bodies: readonly Goal[], choose: (id: Goal['id']) => void) {
+  constructor(root: HTMLElement, opener: HTMLElement, bodies: readonly Goal[], choose: (id: Goal['id']) => void, moved: () => void) {
     this.root = root
     this.opener = opener
     this.bodies = bodies
+    this.moved = moved
     this.choose = (id) => {
       this.close()
       choose(id)
@@ -76,7 +79,7 @@ export class Search {
       const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
       if (step && this.found.length) {
         e.preventDefault()
-        this.mark((this.active + step + this.found.length) % this.found.length)
+        this.go((this.active + step + this.found.length) % this.found.length)
       } else if (e.key === 'Enter' && !e.isComposing && this.found[this.active]) this.choose(this.found[this.active].id)
       else if (e.key === 'Escape') {
         this.close()
@@ -111,7 +114,7 @@ export class Search {
       const el = node('li', '', node('span', '', b.name), node('small', '', b.kind))
       el.id = `found-${i}`
       el.role = 'option'
-      el.addEventListener('pointermove', () => this.mark(i))
+      el.addEventListener('pointermove', () => this.go(i))
       el.addEventListener('click', () => this.choose(b.id))
       return el
     }))
@@ -119,6 +122,11 @@ export class Search {
     if (!this.found.length) this.list.append(node('li', 'none', nothing))
     this.count.textContent = this.found.length ? `${this.found.length} found` : nothing
     this.mark(0)
+  }
+
+  private go(i: number) {
+    if (i !== this.active) this.moved()
+    this.mark(i)
   }
 
   private mark(i: number) {
