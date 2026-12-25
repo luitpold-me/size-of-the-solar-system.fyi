@@ -35,32 +35,32 @@
         loading.querySelector('[role=status]').textContent = 'The page could not start. Please reload it, or try a current browser.'
       }, true)
     </script>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 2h28v20l-8 8H2z'/><circle cx='16' cy='16' r='10' fill='none' stroke='%2345c6f3' stroke-width='1.5'/><circle cx='16' cy='16' r='2.5' fill='%23ffd2ba'/></svg>" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23000' d='M0 0h24v24H0z'/><g fill='%23fff' transform='translate(3.4 3.4) scale(.72)'><circle cx='12' cy='12' r='3.6'/><path d='M12 1.5v3A7.5 7.5 0 1 0 19.5 12h3A10.5 10.5 0 1 1 12 1.5z'/><circle cx='18.2' cy='5.8' r='3.2' fill='%23f2e205'/></g></svg>" />
     <style>
       /* Here and not in the stylesheet, because it has to work before anything else has arrived. */
-      #loading { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 6px; background: #000; color: #97a6cb; font: 400 15px/1.4 Oxanium, system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: center; transition: opacity 0.6s; }
+      #loading { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; background: #000; color: rgb(255 255 255 / 0.68); font: 400 15px/1.4 Oxanium, system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: center; transition: opacity 0.6s; }
       #loading.done { opacity: 0; pointer-events: none; }
       /* On a fast connection it never shows. */
       #loading > * { animation: loading 0.4s 0.25s backwards; }
-      #loading svg { width: 120px; height: 120px; margin-bottom: 14px; fill: none; stroke: #45c6f3; }
-      #loading g { transform-origin: 50% 50%; animation: orbit 2.4s linear infinite; }
-      #loading b { color: #ffd2ba; font-size: 24px; font-weight: 400; }
+      #loading b { display: block; color: #fff; font-size: 44px; font-weight: 200; line-height: 1.2; }
+      /* From the middle of Earth to the middle of the Moon it is 384,400 km. At that scale, 300 px long, they are 10 and 2.7 px wide. */
+      #loading svg { width: 320px; height: 24px; margin: 26px 0 10px; fill: #fff; }
+      #loading rect { fill: #f2e205; animation: light 1.2822s linear infinite; }
       @keyframes loading { from { opacity: 0; } }
-      @keyframes orbit { to { rotate: 360deg; } }
-      @media (prefers-reduced-motion: reduce) { #loading g { animation: none; } }
+      @keyframes light { from { transform: translateX(0); } to { transform: translateX(300px); } }
+      @media (prefers-reduced-motion: reduce) { #loading rect { display: none; } }
     </style>
   </head>
   <body>
     <div id="loading">
-      <svg viewBox="0 0 120 120" aria-hidden="true">
-        <circle cx="60" cy="60" r="4" fill="#ffd2ba" stroke="none" />
-        <g>
-          <circle cx="60" cy="60" r="46" pathLength="100" stroke-dasharray="62 38" opacity="0.5" />
-          <circle cx="106" cy="60" r="3.5" fill="#45c6f3" stroke="none" />
-        </g>
-      </svg>
       <p role="status">Loading the solar system</p>
-      <p aria-hidden="true">Light has already traveled<br /><b id="traveled"></b></p>
+      <p aria-hidden="true">Light has already traveled <b id="traveled"></b></p>
+      <svg viewBox="0 0 320 24" aria-hidden="true">
+        <circle cx="10" cy="12" r="4.98" />
+        <circle cx="310" cy="12" r="1.36" />
+        <rect x="8" y="10" width="4" height="4" />
+      </svg>
+      <p aria-hidden="true">Earth, the Moon, and light on its way between them, at true scale</p>
     </div>
     <script>
       // True to the kilometer as far as the browser's clock goes: it starts when the page is opened.
@@ -76,7 +76,7 @@
       <!-- article -->
       <footer><a href="objects/">All objects</a> <a href="imprint/">Imprint</a> <a href="privacy/">Privacy</a></footer>
     </article>
-    <noscript><style>#loading, #deck { display: none !important; }</style></noscript>
+    <noscript><style>#loading, #bar { display: none !important; }</style></noscript>
 
     <canvas id="view" aria-label="Solar system at true scale"></canvas>
     <div id="labels"></div>
@@ -98,34 +98,34 @@
       <button id="skip">Skip</button>
     </div>
 
-    <!-- `data-name` is the word below an icon. The label of the button has to contain it, for those who speak to their computer. -->
-    <div id="deck">
+    <!-- Icons only. Their names and keys show on hover and on keyboard focus. -->
+    <div id="bar">
       <div id="views" role="group" aria-label="View">
-        <button id="menu-button" data-icon="menu" data-name="Menu" aria-label="Menu" data-key="Esc"></button>
+        <button id="menu-button" data-icon="menu" aria-label="Menu" data-key="Esc"></button>
+        <button id="find-button" data-icon="find" aria-label="Find an object" data-key="/"></button>
         <i></i>
-        <button id="home" data-icon="overview" data-name="System" aria-label="Whole system" data-key="H"></button>
-        <button data-icon="top" data-mode="top" data-name="Top" aria-label="Top view" data-key="1"></button>
-        <button data-icon="iso" data-mode="iso" data-name="Tilted" aria-label="Tilted view" data-key="2"></button>
-        <button data-icon="free" data-mode="free" data-name="Free" aria-label="Free view" data-key="3"></button>
-        <button id="next-view" data-icon="top" data-name="Top"></button>
-        <button id="row-button" data-icon="row" data-mode="row" data-name="Sizes" aria-label="Sizes side by side" data-key="4"></button>
-        <button id="turn" data-icon="turn" data-name="Turn" aria-label="Turn by 90°" data-key="E"></button>
+        <button data-icon="top" data-mode="top" aria-label="Top view" data-key="1"></button>
+        <button data-icon="iso" data-mode="iso" aria-label="Tilted view" data-key="2"></button>
+        <button data-icon="free" data-mode="free" aria-label="Free view" data-key="3"></button>
+        <button id="next-view" data-icon="top"></button>
+        <button id="row-button" data-icon="row" data-mode="row" aria-label="Sizes side by side" data-key="4"></button>
+        <button id="turn" data-icon="turn" aria-label="Turn by 90°" data-key="E"></button>
       </div>
-      <div id="rise"><div id="search" role="search"></div></div>
       <div class="end">
         <div id="links" role="group" aria-label="Light and sharing">
-          <button id="light" data-icon="light" data-name="Light" aria-label="Ride the light" data-key="L"></button>
-          <button id="share" data-icon="share" data-name="Share" aria-label="Share this view" data-key="C"></button>
+          <button id="light" data-icon="light" aria-label="Ride the light" data-key="L"></button>
+          <button id="share" data-icon="share" aria-label="Share this view" data-key="C"></button>
         </div>
         <div id="time" role="group" aria-label="Time">
-          <button data-icon="now" id="now" aria-label="Back to now" data-key="N"></button>
           <p id="clock"><time></time><span></span></p>
+          <button data-icon="now" id="now" aria-label="Back to now" data-key="N"></button>
           <button data-icon="slower" id="slower" aria-label="Slower, then backward" data-key=","></button>
           <button data-icon="pause" id="play" aria-label="Pause" data-key="Space"></button>
           <button data-icon="faster" id="faster" aria-label="Faster" data-key="."></button>
         </div>
       </div>
     </div>
+    <div id="search" role="search" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

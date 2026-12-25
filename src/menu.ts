@@ -3,7 +3,7 @@ import { GROUPS } from './groups.ts'
 import { GUIDES, type Guide } from './guides.ts'
 import { version } from '../package.json'
 import { REPOSITORY } from './feedback.ts'
-import { button, feedbackLink, icon, link, node, type IconName } from './ui.ts'
+import { button, feedbackLink, icon, iconButton, link, node, type IconName } from './ui.ts'
 
 const touch = () => matchMedia('(pointer: coarse)').matches
 
@@ -27,33 +27,33 @@ function load(): Settings {
 
 interface Switch { key: keyof Settings; name: string; text: string }
 const VIEW: Switch[] = [
-  { key: 'night', name: 'Brighten night sides', text: 'Shows the whole globe. Off, night sides are black.' },
-  { key: 'orbits', name: 'Orbits and flight paths', text: 'Lines along the way of planets, moons, stars, and probes.' },
-  { key: 'names', name: 'Names', text: 'Off, only what you choose or point at has a name.' },
-  { key: 'dots', name: 'Dots', text: 'Mark what is too small to see. Off, only names and lines lead there.' },
-  { key: 'belts', name: 'Small bodies', text: `${(GROUPS.reduce((sum, g) => sum + g.shown, 0) + BODIES.filter((b) => b.dot && b.parent).length).toLocaleString('en-US')} asteroids, icy bodies, and small moons as dots. Hidden when you come close.` },
-  { key: 'borders', name: 'Invisible borders', text: 'Faint outlines of magnetic fields and the heliosphere, a haze for the Oort cloud, and lines for the arms of the galaxy. Off, only the one you choose.' },
-  { key: 'band', name: 'Milky Way in the sky', text: 'In the free view, the light of 1.7 billion faint stars, brighter than the eye sees it. Only near the Sun, because it looks different from elsewhere.' },
-  { key: 'figures', name: 'Constellations', text: 'Lines between the stars, as star charts show them. They only look like this from near the Sun.' },
-  { key: 'details', name: 'Detailed cards', text: 'Also show mass, speed, and other values for those who know their way around.' },
+  { key: 'night', name: 'Brighten night sides', text: 'Off, they are black.' },
+  { key: 'orbits', name: 'Orbits and flight paths', text: 'Of planets, moons, stars, and probes.' },
+  { key: 'names', name: 'Names', text: 'Off, only what you point at has one.' },
+  { key: 'dots', name: 'Dots', text: 'Mark what is too small to see.' },
+  { key: 'belts', name: 'Small bodies', text: `${(GROUPS.reduce((sum, g) => sum + g.shown, 0) + BODIES.filter((b) => b.dot && b.parent).length).toLocaleString('en-US')} asteroids, icy bodies, and small moons. Hidden when you come close.` },
+  { key: 'borders', name: 'Invisible borders', text: 'Magnetic fields, the heliosphere, the Oort cloud, and the arms of the galaxy. Off, only the one you pick.' },
+  { key: 'band', name: 'Milky Way in the sky', text: 'The light of 1.7 billion faint stars, brighter than the eye sees it. In the free view, near the Sun.' },
+  { key: 'figures', name: 'Constellations', text: 'As star charts show them. They only look like this from near the Sun.' },
+  { key: 'details', name: 'Detailed cards', text: 'With mass, speed, and more.' },
 ]
-const SOUND: Switch[] = [{ key: 'sound', name: 'Sounds', text: 'For the controls and for light that arrives. Space is silent.' }]
+const SOUND: Switch[] = [{ key: 'sound', name: 'Sounds', text: 'For controls, and for light that arrives. Space is silent.' }]
 const CONTROLS: Switch[] = [
-  { key: 'reverseX', name: 'Reverse left and right', text: 'For dragging in the free view and on a ride.' },
-  { key: 'reverseY', name: 'Reverse up and down', text: 'For dragging in the free view and on a ride.' },
+  { key: 'reverseX', name: 'Reverse left and right', text: 'When you drag in the free view or on a ride.' },
+  { key: 'reverseY', name: 'Reverse up and down', text: 'When you drag in the free view or on a ride.' },
 ]
 
 /** Only for a real keyboard. Those who control the computer by voice can switch the keys off. */
 const KEY_SWITCH: Switch = { key: 'keys', name: 'Keyboard shortcuts', text: 'Off, letters, digits, and signs do nothing.' }
 
 const KEYS: [string, string][] = [
-  ['1 2 3', 'Top view, tilted view, free view'], ['4', 'Planets side by side'], ['Drag', 'Move the map, or turn the free view around what you hold'], ['Scroll', 'Zoom toward the pointer'],
+  ['1 2 3', 'Top, tilted, and free view'], ['4', 'Sizes side by side'], ['Drag', 'Move the map, or turn the free view around what you hold'], ['Scroll', 'Zoom toward the pointer'],
   ['Right drag', 'Slide in the free view, also Shift and drag'], ['Ctrl drag', 'Look around in place in the free view'],
-  ['W A S D', 'Fly in the free view, with Shift for more speed'], ['Q E', 'Fly down and up, or turn the tilted view'], ['Arrows', 'Move or turn'], ['+ −', 'Zoom, like the scale at the right edge'],
-  ['H', 'Whole system'], ['/', 'Find an object'], ['L', 'Ride the light'], ['F', 'Flash of light from what is in focus'], ['C', 'Share this view'], ['Space', 'Pause'], [', .', 'Slower, faster'], ['N', 'Back to now'], ['Esc', 'Close, or open this menu'],
+  ['W A S D', 'Fly in the free view, with Shift for more speed'], ['Q E', 'Fly down and up, or turn the tilted view'], ['Arrows', 'Move or turn'], ['+ −', 'Zoom, like the ruler at the bottom'],
+  ['H', 'Whole system'], ['G', 'Whole galaxy'], ['/', 'Find an object'], ['L', 'Ride the light'], ['F', 'Flash of light from what is in focus'], ['C', 'Share this view'], ['Space', 'Pause'], [', .', 'Slower, faster'], ['N', 'Back to now'], ['Esc', 'Close, or open this menu'],
 ]
 const GESTURES: [string, string][] = [
-  ['One finger', 'Move the map, or turn the free view around what you hold'], ['Pinch', 'Zoom'], ['Two fingers', 'Slide or turn in the free view'], ['Tap a name', 'Go there'], ['Scale at the edge', 'Drag it to zoom'],
+  ['One finger', 'Move the map, or turn the free view around what you hold'], ['Pinch', 'Zoom'], ['Two fingers', 'Slide or turn in the free view'], ['Tap a name', 'Go there'], ['Ruler', 'Drag it to zoom'],
 ]
 
 export interface MenuActions {
@@ -68,41 +68,33 @@ export interface MenuActions {
   closed(): void
 }
 
-/** The pause menu: a list of sections on one side, the chosen section on the other. */
+type Section = 'Tours' | 'Options' | 'Controls' | 'Feedback' | 'About'
+
+/** The pause menu: a list of sections, and in its place the one that was chosen. */
 export class Menu {
   private readonly dialog = document.createElement('dialog')
   private readonly settings = load()
   private readonly body = node('div', 'body')
+  private readonly back = iconButton('back', 'Back to the menu', () => this.go(null))
   private readonly on: MenuActions
-  private readonly tabs: HTMLButtonElement[]
-  /** Fills the section that is open. */
-  private render = () => {}
+  private readonly sections: Record<Section, { icon: IconName; content: () => Node[] }> = {
+    Tours: { icon: 'tour', content: () => this.tours() },
+    Options: { icon: 'options', content: () => this.options() },
+    Controls: { icon: 'free', content: () => this.controls() },
+    Feedback: { icon: 'feedback', content: () => this.feedback() },
+    About: { icon: 'about', content: () => this.about() },
+  }
   /** What to do once the menu has closed and everybody knows. */
   private then: (() => void) | null = null
 
   constructor(on: MenuActions) {
     this.on = on
     this.dialog.id = 'menu'
-    const title = node('h1', '', 'Size of the Solar System')
-    title.id = 'menu-title'
-    this.dialog.setAttribute('aria-labelledby', title.id)
-
-    const sections: [string, () => Node[]][] = [['Options', () => this.options()], ['Controls', () => this.controls()], ['Tours', () => this.tours()], ['Feedback', () => this.feedback()], ['About', () => this.about()]]
-    const tabs = (this.tabs = sections.map(([name, render]) => {
-      const tab = button(name, () => {
-        for (const t of tabs) t.ariaCurrent = String(t === tab)
-        this.render = () => this.body.replaceChildren(...render())
-        this.render()
-      })
-      return tab
-    }))
-    const resume = button('Resume', () => this.close(), 'go')
-    resume.autofocus = true
-    const nav = node('nav', '', resume, ...tabs)
-    nav.ariaLabel = 'Menu'
-    this.dialog.append(node('div', 'frame', node('header', '', title, node('p', '', 'Paused')), nav, this.body))
+    this.dialog.ariaLabel = 'Menu'
+    const close = iconButton('close', 'Close', () => this.close())
+    close.autofocus = true
+    this.dialog.append(node('div', 'sheet', node('header', '', close, this.back), this.body))
     document.body.append(this.dialog)
-    tabs[0].click()
 
     // The dialog itself is only hit outside its content.
     this.dialog.addEventListener('click', (e) => { if (e.target === this.dialog) this.close() })
@@ -118,14 +110,34 @@ export class Menu {
     return this.dialog.open
   }
 
-  /** Opens where it was last, or at a section. */
-  show(section?: string) {
+  /** Opens with the list, or at a section. */
+  show(section: Section | null = null) {
     if (this.open) return
-    this.tabs.find((tab) => tab.textContent === section)?.click()
-    // A card can switch something, too.
-    this.render()
+    this.go(section, false)
     this.dialog.showModal()
     this.on.opened()
+  }
+
+  /** To a section, or back to the list with the focus where it was. */
+  private go(section: Section | null, focus = true) {
+    const from = this.body.querySelector('h1')?.textContent
+    this.back.hidden = section === null
+    if (section) {
+      const title = node('h1', '', section)
+      title.tabIndex = -1
+      this.body.replaceChildren(title, ...this.sections[section].content())
+      if (focus) title.focus({ preventScroll: true })
+    } else {
+      const list = (Object.keys(this.sections) as Section[]).map((name) => {
+        const el = button('', () => this.go(name))
+        el.innerHTML = icon(this.sections[name].icon)
+        el.append(name)
+        return el
+      })
+      this.body.replaceChildren(node('nav', '', ...list))
+      if (focus) list.find((el) => el.textContent === from)?.focus()
+    }
+    this.body.scrollTop = 0
   }
 
   close(then: (() => void) | null = null) {
@@ -160,7 +172,7 @@ export class Menu {
     const row = (key: Node | string, text: string) => node('div', '', node('dt', '', key), node('dd', '', text))
     if (!touch()) return [node('dl', '', ...KEYS.map(([key, text]) => row(key, text)))]
     // A finger cannot hover, so this is where the icons get their names.
-    const icons = [...document.querySelectorAll<HTMLButtonElement>('#deck button[data-icon]')].filter((b) => b.offsetWidth).map((b) => {
+    const icons = [...document.querySelectorAll<HTMLButtonElement>('#bar button[data-icon]')].filter((b) => b.offsetWidth).map((b) => {
       const key = node('span')
       key.innerHTML = icon(b.dataset.icon as IconName)
       return row(key, b.ariaLabel ?? '')
@@ -175,7 +187,7 @@ export class Menu {
       return el
     }
     return [
-      row('From Earth to Pluto', 'The first flight again, in 20 seconds', () => this.on.flight()),
+      row('From the Sun to Pluto', 'The first flight again, in less than 20 seconds', () => this.on.flight()),
       ...GUIDES.map((g) => row(g.name, `${g.about}. ${g.stops.length} stops`, () => this.on.guide(g))),
     ]
   }
@@ -189,8 +201,8 @@ export class Menu {
       node('p', '', 'There are two rules: true scale, always, and we don’t make anything up; every value, image, and motion has a source you can open. That’s also why you see next to nothing when you zoom out. The planets are all there, they’re just tiny, and space is mostly, well, space.'),
       node('p', '', 'Have fun getting lost out there! Luit'),
       node('h2', '', 'What you see'),
-      node('p', '', 'The years from 1950 to 2100. Only the view with the planets side by side leaves out the distances.'),
-      node('p', '', 'Dots, names, and lines are only guides. A line shows where an object has just been, and its whole path once you point at it or pick it. It has the measured color of the object, made stronger to tell one from another, or gray if nobody has measured it. The colors of the Sun and the probes are our choice. If a moon circles too fast to follow, an even ring stays.'),
+      node('p', '', 'The years from 1950 to 2100. Only “Sizes” leaves out the distances.'),
+      node('p', '', 'Dots, names, and lines are only guides. A line shows where an object has just been, and its whole path once you point at it or pick it. They are white, and yellow for what people built. The objects themselves have their true colors. If a moon circles too fast to follow, an even ring stays.'),
       node('p', '', 'Some things cannot be shown as they are, like the glow around the Sun or a night side. Pick an object to read what was changed.'),
       node('h2', '', 'Take it along'),
       node('p', '', 'After the first visit, this also works without a connection, with less detailed maps of places you have not been to. The menu of most browsers can put it on your home screen or among your apps.'),

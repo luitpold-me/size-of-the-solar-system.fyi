@@ -1,6 +1,7 @@
 import { figureOf } from './figures.ts'
 import { BODIES, called, info, isDeep, isProbe, isStar, moonsOf, starOf, type BodyId } from './bodies.ts'
 import { OORT, SOUNDED, fieldOf, type Border } from './borders.ts'
+import type { Mark } from './galaxy.ts'
 import { CLOSE_STARS, HOLE, closeStarOf, type CloseStar } from './center.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { FAINT_RINGS, outerOf } from './faint-rings.ts'
@@ -216,7 +217,7 @@ export interface Fact {
   /** Whom the label names. */
   to?: BodyId
   /** Of the dots that the label stands for. */
-  color?: string
+  mark?: Mark
 }
 
 export interface Note {

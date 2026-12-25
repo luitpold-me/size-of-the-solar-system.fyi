@@ -1,4 +1,4 @@
-import { ACCENTS } from './accents.ts'
+import { accentOf } from './accents.ts'
 import { traceOf, type TraceId } from './arms.ts'
 import { MARKED, info, type BodyId } from './bodies.ts'
 import { BORDERS, borderOf, type BorderId } from './borders.ts'
@@ -10,6 +10,11 @@ import { vistaOf, type VistaId } from './vistas.ts'
 export type LabelId = BodyId | OrbitId | BorderId | FigureId | TraceId | VistaId
 const about = (id: LabelId): { name: string; label?: string; rank: number; parent?: BodyId } => orbitOf(id) ?? borderOf(id) ?? figureOf(id) ?? traceOf(id) ?? vistaOf(id) ?? info(id as BodyId)
 
+interface Point {
+  x: number
+  y: number
+}
+
 export interface Placement<Id = BodyId> {
   id: Id
   x: number
@@ -19,8 +24,8 @@ export interface Placement<Id = BodyId> {
   visible: boolean
   /** The name belongs to a line and not to a place, so nothing marks the point. */
   bare?: true
-  /** Names find their places in this order, the highest first, instead of by importance. */
-  rank?: number
+  /** Where the left end of the name goes, instead of the closest free place. No line leads there. */
+  name?: Point
 }
 
 export interface Box {
@@ -38,17 +43,14 @@ interface Item {
   ring: SVGCircleElement
   /** Index into SPOTS, kept as long as it stays free so that labels do not hop around. */
   spot: number
-  /** Knee of the line relative to the body, eased. Null while hidden. */
+  /** Where the name begins relative to the body, eased. The line goes up or down to its height first, and then to the side. Null while hidden. */
   knee: { x: number; y: number } | null
 }
 
-/** Where a label may sit: direction from the body, and how far the line reaches out. */
-const SPOTS = [20, 40, 64, 88].flatMap((reach) => [[1, -1], [1, 1], [-1, -1], [-1, 1]].map(([x, y]) => ({ x, y, reach })))
-const ARM = 10
+/** Where a label may sit: direction from the body, how far the line goes up or down, and how far to the side. */
+const SPOTS = [20, 40, 64, 88].flatMap((reach) => [[1, -1], [1, 1], [-1, -1], [-1, 1]].map(([x, y]) => ({ x, y, reach, aside: 14 + reach / 2 })))
 /** From this radius on the body itself is easy to see, and its marker goes away. */
 export const SEEN = 1.5
-/** From this radius on, what is chosen needs no second name beside the large one. */
-const PLAIN = 30
 /** Planets always get a name if there is room. All others only as long as every name has this much of the screen, px²: about 11 on a phone. */
 const AIR = 30000
 const MAIN = 4
@@ -59,10 +61,6 @@ const svg = <K extends keyof SVGElementTagNameMap>(tag: K, className: string) =>
   const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
   el.setAttribute('class', className)
   return el
-}
-interface Point {
-  x: number
-  y: number
 }
 const turn = (a: Point, b: Point, c: Point) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
 const cross = ([a, b]: [Point, Point], [c, d]: [Point, Point]) =>
@@ -111,7 +109,7 @@ export class Labels {
     el.addEventListener('pointerleave', () => { if (this.hovered === id) this.hovered = null })
     this.root.append(el)
     const group = svg('g', '')
-    for (const part of [el, group]) part.style.setProperty('--c', ACCENTS[id])
+    for (const part of [el, group]) part.style.setProperty('--c', accentOf(id))
     const [line, dot, ring] = [svg('path', 'line'), svg('circle', 'dot'), svg('circle', 'ring')]
     group.append(line, dot, ring)
     this.sheet.append(group)
@@ -140,6 +138,11 @@ export class Labels {
     return !!this.items.get(id)?.knee
   }
 
+  /** How wide its name is, px. */
+  widthOf(id: LabelId) {
+    return this.item(id).width
+  }
+
   /** Light has met a body: its marker answers with a ring that fades. */
   light(id: BodyId) {
     this.lit.set(id, performance.now() + 1600)
@@ -149,7 +152,7 @@ export class Labels {
     const most = ((screen.r - screen.l) * (screen.b - screen.t)) / AIR
     const focused = document.activeElement?.matches('.label:focus-visible') ? document.activeElement : null
     const active = (id: LabelId) => id === this.hovered || this.item(id).el === focused
-    const ranked = places.map((p) => ({ p, rank: active(p.id) ? 200 : p.id === selected ? 100 : p.rank ?? about(p.id).rank }))
+    const ranked = places.map((p) => ({ p, rank: active(p.id) ? 200 : p.id === selected ? 100 : about(p.id).rank }))
       .sort((a, b) => b.rank - a.rank).map(({ p }) => p)
     const onScreen = (p: Placement<LabelId>) => p.visible && p.x > screen.l && p.x < screen.r && p.y > screen.t && p.y < screen.b
     const shown = new Set<Placement<LabelId>>()
@@ -180,25 +183,28 @@ export class Labels {
       const item = this.item(p.id)
       const { el, line, dot, ring } = item
       const isActive = active(p.id)
-      const edge = p.radius > SEEN ? p.radius * Math.SQRT1_2 + 2 : 3
+      // The line begins above or below the body, and not inside of it.
+      const start = p.bare ? 0 : p.radius > SEEN ? p.radius + 3 : 4
       const place = (spot: number) => {
         const s = SPOTS[spot]
-        const x = s.x * (edge + s.reach)
-        const y = s.y * (edge + s.reach)
-        const from = p.x + x + s.x * ARM
+        const x = s.x * s.aside
+        const y = s.y * (start + s.reach)
+        const from = p.x + x
         const box: Box = { l: s.x > 0 ? from - 4 : from - item.width + 4, r: s.x > 0 ? from + item.width - 4 : from + 4, t: p.y + y - 11, b: p.y + y + 11 }
         const fits = box.l > screen.l && box.r < screen.r && box.t > screen.t && box.b < screen.b
-        const reach: [Point, Point] = [p, { x: p.x + x, y: p.y + y }]
+        const knee = { x: p.x, y: p.y + y }
+        const parts: [Point, Point][] = [[{ x: p.x, y: p.y + s.y * start }, knee], [knee, { x: from, y: knee.y }]]
         const free = fits && taken.every((o) => apart(box, o)) && bodies.every((o) => apart(box, o)) &&
-          !lines.some((o) => cross(reach, o) || through(o, box)) && !names.some((o) => through(reach, o))
-        return { spot, x, y, box, reach, free }
+          !lines.some((o) => parts.some((part) => cross(part, o)) || through(o, box)) && !names.some((o) => parts.some((part) => through(part, o)))
+        return { spot, x, y, box, parts, free }
       }
-      const named = isActive || (p.id === selected ? p.radius < PLAIN : this.names && (names.length < most || about(p.id).rank >= MAIN))
-      let best: ReturnType<typeof place> | null = named ? place(item.spot) : null
+      // The large name leads to what is chosen, so a second one would only repeat it.
+      const named = isActive || (p.id !== selected && this.names && (names.length < most || about(p.id).rank >= MAIN))
+      let best: ReturnType<typeof place> | null = named && !p.name ? place(item.spot) : null
       if (best && !best.free) best = SPOTS.map((_, i) => place(i)).find((s) => s.free) ?? null
 
       dot.style.display = p.radius <= SEEN && !p.bare && (this.dots || isActive || p.id === selected) ? '' : 'none'
-      const outlined = !p.bare && (isActive || (p.id === selected && p.radius <= SEEN))
+      const outlined = !p.bare && isActive && p.id !== selected
       const lit = (this.lit.get(p.id) ?? 0) > performance.now()
       ring.classList.toggle('lit', lit)
       ring.style.display = outlined || lit ? '' : 'none'
@@ -210,31 +216,30 @@ export class Labels {
 
       // Without its name, an object can still be reached by keyboard and screen reader.
       el.classList.toggle('off', !named)
-      el.style.visibility = best || !named ? 'visible' : 'hidden'
+      el.style.visibility = best || p.name || !named ? 'visible' : 'hidden'
+      el.classList.toggle('on', isActive)
       line.style.display = best ? '' : 'none'
       if (!best) {
-        el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`
+        const { x, y } = (named && p.name) || p
+        el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
         item.knee = null
         continue
       }
       item.spot = best.spot
       taken.push(best.box)
       names.push(best.box)
-      lines.push(best.reach)
+      lines.push(...best.parts)
       const s = item.knee && !this.calm() ? 1 - Math.exp(-dt * 14) : 1
       // Follow the body's size at once and ease only the change of place.
       item.knee = item.knee ? { x: item.knee.x + (best.x - item.knee.x) * s, y: item.knee.y + (best.y - item.knee.y) * s } : { x: best.x, y: best.y }
       const { x, y } = item.knee
-      const side = SPOTS[best.spot].x
-      const start = p.bare ? 0 : isActive || outlined ? (p.radius > SEEN ? p.radius + 6 : 9) : p.radius > SEEN ? p.radius + 3 : 3
-      const reach = Math.hypot(x, y) || 1
-      const kx = p.x + x
-      const ky = p.y + y
-      line.setAttribute('d', `M${(p.x + (x / reach) * start).toFixed(1)} ${(p.y + (y / reach) * start).toFixed(1)}L${kx.toFixed(1)} ${ky.toFixed(1)}h${side * ARM}`)
-      const left = side > 0 ? kx + ARM : kx - ARM - item.width
-      el.style.transform = `translate(${left.toFixed(1)}px, ${ky.toFixed(1)}px)`
-      el.classList.toggle('selected', p.id === selected)
-      line.classList.toggle('on', isActive || p.id === selected)
+      // On whole pixels, so that a hairline stays one.
+      const [px, kx, ky] = [p.x, p.x + x, p.y + y].map((v) => Math.round(v) + 0.5)
+      const from = p.y + Math.sign(y) * (outlined ? (p.radius > SEEN ? p.radius + 6 : 9) : start)
+      line.setAttribute('d', `M${px} ${from.toFixed(1)}V${ky}H${kx}`)
+      const left = SPOTS[best.spot].x > 0 ? kx : kx - item.width
+      el.style.transform = `translate(${left.toFixed(1)}px, ${ky}px)`
+      line.classList.toggle('on', isActive)
     }
   }
 }

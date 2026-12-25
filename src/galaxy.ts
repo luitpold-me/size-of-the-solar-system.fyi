@@ -1,5 +1,6 @@
 /** The Milky Way from outside: a model of where its stars are, and what was measured one by one. */
 import * as THREE from 'three'
+import { MADE, PLAIN, SIGNAL } from './accents.ts'
 import { TRACES } from './arms.ts'
 import counts from './data/galaxy.json' with { type: 'json' }
 import placesFile from './data/galaxy.bin?url'
@@ -10,13 +11,14 @@ import { PathLine, lineWidth, material, type Frame } from './scene.ts'
 import { PARSEC_LY } from './star-files.ts'
 import { LY_KM, add, dot, length, scale, sub } from './system.ts'
 
-/** What was measured, in the order of the file. The colors only tell the kinds apart. */
+/** What was measured, in the order of the file. Colors and shapes only tell the kinds apart. `size` is in widths of a line. */
 export const KINDS = [
-  { id: 'cepheids', name: 'Cepheids, pulsating stars', color: '#ffd98a', source: 'cepheids' },
-  { id: 'clusters', name: 'Open star clusters', color: '#5cc8f5', source: 'openClusters' },
-  { id: 'nurseries', name: 'Where stars are born', color: '#ff7d6b', source: 'arms' },
-  { id: 'globulars', name: 'Globular star clusters', color: '#c4b5ff', source: 'globulars' },
+  { id: 'cepheids', name: 'Cepheids, pulsating stars', mark: { color: MADE, shape: 'dot' }, size: 1.7, source: 'cepheids' },
+  { id: 'clusters', name: 'Open star clusters', mark: { color: PLAIN, shape: 'dot' }, size: 1.5, source: 'openClusters' },
+  { id: 'nurseries', name: 'Where stars are born', mark: { color: SIGNAL, shape: 'square' }, size: 3, source: 'arms' },
+  { id: 'globulars', name: 'Globular star clusters', mark: { color: PLAIN, shape: 'ring' }, size: 5, source: 'globulars' },
 ] as const
+export type Mark = { color: string; shape: 'dot' | 'square' | 'ring' }
 export const countOf = (id: (typeof KINDS)[number]['id']) => counts[id]
 
 const KPC_LY = 1000 * PARSEC_LY
@@ -111,24 +113,34 @@ const DOT_VERTEX = /* glsl */ `
 in vec3 place;         // light-years from the Sun
 in vec3 color;
 in float size;
+in float shape;
 uniform mat3 uView;
 uniform vec3 uFocus;
 uniform vec2 uHalfLy;
 uniform float uBendLy;
 uniform float uWidth;
 out vec3 vColor;
+flat out float vShape;
 void main() {
   vec3 v = uView * (place - uFocus);
   float w = 1.0 + v.z * uBendLy;
   gl_Position = vec4(v.xy / uHalfLy + uShift * w, 0.0, w);
   gl_PointSize = uWidth * size;
   vColor = color;
+  vShape = shape;
 }`
+const SHAPES = ['dot', 'square', 'ring']
 // Many dots in one place are no brighter than one: they are marks and not light.
 const DOT_FRAGMENT = /* glsl */ `
 in vec3 vColor;
+flat in float vShape;
 uniform float uLight;
-void main() { outColor = vec4(vColor, 0.7 * uLight * smoothstep(1.0, 0.5, length(gl_PointCoord - 0.5) * 2.0)); }`
+void main() {
+  float r = length(gl_PointCoord - 0.5) * 2.0;
+  float dot_ = smoothstep(1.0, 0.5, r);
+  float ring = smoothstep(1.0, 0.8, r) * smoothstep(0.4, 0.6, r);
+  outColor = vec4(vColor, 0.7 * uLight * (vShape < 0.5 ? dot_ : vShape < 1.5 ? 1.0 : ring));
+}`
 
 const CELL = 4.5
 function grid(columns: number, rows: number) {
@@ -166,7 +178,7 @@ export class Galaxy {
   private corners = ''
   private readonly lines = TRACES.map(({ points, over }) => {
     const path: Path = { count: points.length, points: Float64Array.from(points.flatMap((p) => scale(p, LY_KM))), days: new Float64Array(points.length), center: [0, 0, 0], back: 0 }
-    const drawn = new PathLine(over ? '#ffffff' : '#aab4d6')
+    const drawn = new PathLine(PLAIN)
     if (over) drawn.mesh.renderOrder = 1
     return { path, drawn }
   })
@@ -189,21 +201,19 @@ export class Galaxy {
       if (!res.ok) throw new Error(String(res.status))
       const places = new Float32Array(await res.arrayBuffer())
       const n = places.length / 3
-      const [color, size] = [new Float32Array(n * 3), new Float32Array(n)]
+      const [color, sizes, shapes] = [new Float32Array(n * 3), new Float32Array(n), new Float32Array(n)]
       let i = 0
-      for (const { id, color: name } of KINDS) {
-        const { r, g, b } = new THREE.Color().setStyle(name, THREE.LinearSRGBColorSpace)
-        // Of these there are few.
-        const few = counts[id] < 1000
-        for (const end = i + counts[id]; i < end; i++) {
-          color.set([r, g, b], i * 3)
-          size[i] = few ? 2.6 : 1.7
-        }
+      for (const { id, mark, size } of KINDS) {
+        const { r, g, b } = new THREE.Color().setStyle(mark.color, THREE.LinearSRGBColorSpace)
+        sizes.fill(size, i, i + counts[id])
+        shapes.fill(SHAPES.indexOf(mark.shape), i, i + counts[id])
+        for (const end = i + counts[id]; i < end; i++) color.set([r, g, b], i * 3)
       }
       const g = new THREE.BufferGeometry()
       g.setAttribute('place', new THREE.BufferAttribute(places, 3))
       g.setAttribute('color', new THREE.BufferAttribute(color, 3))
-      g.setAttribute('size', new THREE.BufferAttribute(size, 1))
+      g.setAttribute('size', new THREE.BufferAttribute(sizes, 1))
+      g.setAttribute('shape', new THREE.BufferAttribute(shapes, 1))
       g.setDrawRange(0, n)
       this.dots = new THREE.Points(g, material(DOT_VERTEX, DOT_FRAGMENT, this.own, { depthTest: false, depthWrite: false, transparent: true }))
       this.dots.frustumCulled = false

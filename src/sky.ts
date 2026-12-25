@@ -105,7 +105,7 @@ void main() {
   vec2 at = mix(from + along * gap, to - along * gap, position.x) + vec2(-along.y, along.x) * position.y * (uLine + 1.0);
   gl_Position = vec4(at / uPixels, 0.0, 1.0);
   vSide = position.y * (uLine + 1.0);
-  vec3 color = whose.y > 0.5 ? vec3(1.0, 0.64, 0.5) : vec3(0.42, 0.55, 0.8);
+  vec3 color = whose.y > 0.5 ? vec3(0.95, 0.89, 0.02) : vec3(0.62, 0.62, 0.6);
   // A line to a star without a place would lead nowhere.
   float ends = max(dot(a, a), dot(b, b)) > ${(NOWHERE / 2) ** 2}.0 ? uSure : 1.0;
   vColor = vec4(color, strength * ends * mix(shown(va, a), shown(vb, b), position.x));

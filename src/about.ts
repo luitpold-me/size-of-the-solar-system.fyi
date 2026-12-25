@@ -95,15 +95,16 @@ function vistaAbout(id: VistaId, table: StarTable): About {
       fact('From the Sun to its center', `${sig(CENTER_LY, 2)} light-years`, 'centerOrbits'),
       fact('One round of the Sun', `About ${sig(ROUND_YEARS / 1e6, 1)} million years`, 'galaxyTurn'),
     ],
-    more: { title: 'Measured one by one', facts: KINDS.map(({ id, name, color, source }) => ({ ...fact(name, count.format(countOf(id)), source), color })) },
+    more: { title: 'Measured one by one', facts: KINDS.map(({ id, name, mark, source }) => ({ ...fact(name, count.format(countOf(id)), source), mark })) },
     notes: [
-      [note('Each of these dots stands where it was measured. The colors only tell them apart. Most are on our side, because beyond the center, dust and distance hide almost everything.', 'cepheids')],
+      [note('Each of these dots stands where it was measured. Colors and shapes only tell them apart. Most are on our side, because beyond the center, dust and distance hide almost everything.', 'cepheids')],
       [
         note('Nobody has seen the Milky Way from outside. The glow is a model of where the mass of its stars is, made from star counts and from how stars and gas move. Dust and spiral arms are not in it.', 'galaxyModel', 'galaxyBar'),
         note('It is far brighter than an eye would see it, and has the color of the galaxy as a whole everywhere.', 'galaxyColor'),
       ],
       [
         note('The lines are spiral arms, drawn only as far as they were traced.', 'arms'), note('Other studies draw them differently.'),
+        note('The top view looks down on Earth’s orbit. Out here, it turns until it looks down on the disk of the Milky Way.'),
         note(`The circle around the Sun is ${count.format(2 * SEEN_LY)} light-years wide. Of the stars that the naked eye sees from Earth, 97 in 100 are inside.`, 'hyg', 'dr4', 'hipparcos'),
       ],
     ],

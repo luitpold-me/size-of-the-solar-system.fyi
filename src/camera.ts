@@ -1,5 +1,6 @@
 import type { Vec3 } from './ephemeris.ts'
-import { add, dot, length, scale, sub, unit } from './system.ts'
+import { GALACTIC } from './galactic.ts'
+import { LY_KM, add, dot, length, scale, sub, unit } from './system.ts'
 
 /** Three ways to look at space, and the planets in a row, where nothing is in its place. */
 export type Mode = 'top' | 'iso' | 'free' | 'row'
@@ -35,6 +36,12 @@ export const POSES: Record<Mode, { yaw: number; pitch: number }> = {
   row: { yaw: 1.05, pitch: 0.09 },
 }
 
+/** From above, the top view looks down on Earth's orbit. Where that means nothing anymore, it looks down on the disk of the Milky Way. */
+const [NORTH_X, NORTH_Y, NORTH_Z] = GALACTIC[2]
+const DISK = { yaw: Math.atan2(NORTH_Y, NORTH_X), pitch: Math.asin(NORTH_Z) }
+/** Between these heights of the view, it turns from one to the other. */
+const TURNS = [4000 * LY_KM, 25_000 * LY_KM] as const
+
 export interface Basis {
   right: Vec3
   up: Vec3
@@ -67,6 +74,13 @@ export const ROW_BASIS = basisOf(POSES.row)
 
 const ease = (x: number) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2)
 export const shortest = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+
+/** Where the top view looks from, for its height. */
+export function topPose(height: number) {
+  const share = ease(Math.max(0, Math.min(1, Math.log(height / TURNS[0]) / Math.log(TURNS[1] / TURNS[0]))))
+  const { yaw, pitch } = POSES.top
+  return { yaw: yaw + shortest(DISK.yaw - yaw) * share, pitch: pitch + (DISK.pitch - pitch) * share }
+}
 
 /** Smooth zoom-and-pan path (van Wijk and Nuij, 2003). `left` is the share of the way still to go. */
 function flightPath(distance: number, h0: number, h1: number) {
@@ -199,9 +213,10 @@ export class Camera {
 
   // ---- the free view: everything here leaves the eye where it is, or moves the eye ----------
 
-  /** Point the free camera somewhere, at once. */
-  look(yaw: number, pitch: number) {
+  /** Point the free camera somewhere, at once. `fov` is the angle from the top to the bottom of the view. */
+  look(yaw: number, pitch: number, fov = this.fov) {
     this.mode = 'free'
+    this.fov = this.fovTo = fov
     this.persp = 1
     this.pose = null
     this.turnTo(yaw, pitch)
@@ -361,7 +376,7 @@ export class Camera {
   /** Take over a view that somebody shared, at once. */
   restore(mode: Mode, yaw: number, pitch: number, height: number, offset: Vec3) {
     const quarter = Math.PI / 2
-    const pose = POSES[mode]
+    const pose = mode === 'top' ? topPose(height) : POSES[mode]
     this.jump(Math.min(MAX_HEIGHT, height))
     this.fov = FOV
     this.mode = mode
@@ -386,6 +401,7 @@ export class Camera {
     }
     if (this.pose) {
       const p = this.pose
+      if (this.mode === 'top') p.to = topPose(this.height)
       p.t = Math.min(1, p.t + dt / (p.seconds ?? 1.1))
       const e = ease(p.t)
       this.yaw = p.yaw + shortest(p.to.yaw - p.yaw) * e
@@ -409,6 +425,12 @@ export class Camera {
       this.applyZoom(Math.exp(step))
     }
     if (!this.flight && this.mode !== 'free') this.height = Math.max(this.minHeight, Math.min(this.maxHeight, this.height))
+    if (this.mode === 'top') {
+      if (!this.pose) Object.assign(this, topPose(this.height))
+      // How deep the focus lies cannot be seen, but the stars are shown around it. So it stays level with what is followed while the view turns.
+      const { forward } = this.basis()
+      if (!this.persp) this.offset = sub(this.offset, scale(forward, dot(this.offset, forward)))
+    }
   }
 
   private applyZoom(ratio: number) {

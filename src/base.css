@@ -11,30 +11,31 @@
 
 :root {
   color-scheme: dark;
-  /* Glass and frames in deep blue. Cyan is data and whatever is active. Peach is light and the one main action, the only
-     warm color. Objects bring their own, from accents.ts. */
-  --light: #ffd2ba;
-  --cyan: #45c6f3;
-  --ink: #eaf1ff;
-  --dim: #97a6cb;
-  --line: rgb(66 144 208 / 0.55);
-  --rule: rgb(96 134 208 / 0.24);
+  /* White on black, and one yellow with one meaning: here. Where somebody is, what they picked, what is on, and light on
+     its way. The other yellows are for small headings, for what is switched off, and for the lines between values. */
+  --ink: #fff;
+  --dim: rgb(255 255 255 / 0.68);
+  --ground: #0d0d0d;
+  --signal: #f2e205;
+  --soft: #d9cf4a;
+  --olive: #736b02;
+  --rule: #403c01;
   font: 400 15px/1.4 Oxanium, system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }
 html, body { background: #000; color: var(--ink); }
-:focus-visible { outline: 2px solid var(--light); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 
 /* ---- pages to read ---- */
 .page { padding: 40px max(24px, env(safe-area-inset-left)) 80px; font-size: 16px; line-height: 1.55; }
 .page > * { max-width: 640px; margin-inline: auto; }
-.page a { color: inherit; text-decoration-color: var(--line); text-underline-offset: 3px; }
-.page a:hover { text-decoration-color: var(--cyan); }
-.page h1 { margin-top: 8px; font-size: clamp(38px, 9vw, 64px); font-weight: 250; letter-spacing: -0.012em; line-height: 1.1; }
+.page a { color: inherit; text-decoration-color: var(--olive); text-underline-offset: 3px; }
+.page a:hover { text-decoration-color: var(--signal); }
+.page h1 { margin-top: 8px; font-size: clamp(38px, 9vw, 72px); font-weight: 200; letter-spacing: -0.012em; line-height: 1.1; }
 .page h1 + p { margin-top: 10px; color: var(--dim); }
-.page h2 { margin-top: 44px; font-size: 21px; font-weight: 500; }
+.page h2 { margin-top: 44px; font-size: 24px; font-weight: 300; }
 .page p { margin-top: 12px; }
 .page dl { margin-top: 16px; }
 .page dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 24px; padding: 8px 0; border-top: 1px solid var(--rule); }

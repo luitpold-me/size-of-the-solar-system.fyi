@@ -1,10 +1,9 @@
-import { ACCENTS } from './accents.ts'
 import type { Body } from './bodies.ts'
 import type { Border } from './borders.ts'
 import type { Figure } from './figures.ts'
 import type { Group } from './groups.ts'
 import type { Orbit } from './orbits.ts'
-import { icon, node } from './ui.ts'
+import { node } from './ui.ts'
 import type { Vista } from './vistas.ts'
 
 type Goal = Body | Group | Orbit | Border | Vista | Figure
@@ -35,56 +34,43 @@ export function find<T extends Pick<Body, 'name' | 'kind' | 'rank' | 'also'>>(qu
     .sort((x, y) => x.s - y.s || y.b.rank - x.b.rank).slice(0, first).map((x) => x.b)
 }
 
-/** One field that names the object in focus and finds another. The list follows the ARIA combobox pattern. */
+/** A field that finds an object by its name or kind. It is there only while somebody searches. The list follows the ARIA combobox pattern. */
 export class Search {
   private readonly input = node('input')
-  private readonly kind = node('span', 'kind')
   private readonly list = node('ul')
   /** Tells screen readers how many were found. */
   private readonly count = node('p', 'unseen')
   private readonly root: HTMLElement
+  private readonly opener: HTMLElement
   private readonly bodies: readonly Goal[]
   private readonly choose: (id: Goal['id']) => void
   private found: Goal[] = []
   private active = 0
-  private shown: Goal | null = null
+  /** Opened from the button by keyboard, so that the focus goes back there. */
+  private pressed = false
 
-  constructor(root: HTMLElement, bodies: readonly Goal[], choose: (id: Goal['id']) => void) {
+  constructor(root: HTMLElement, opener: HTMLElement, bodies: readonly Goal[], choose: (id: Goal['id']) => void) {
     this.root = root
+    this.opener = opener
     this.bodies = bodies
     this.choose = (id) => {
-      this.input.blur()
+      this.close()
       choose(id)
     }
     const { input, list } = this
     list.id = 'found'
     list.role = 'listbox'
     list.ariaLabel = 'Objects'
-    list.hidden = true
-    Object.assign(input, { type: 'text', placeholder: 'Find an object', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go', role: 'combobox', ariaLabel: 'Find an object', ariaExpanded: 'false', ariaAutoComplete: 'list' })
+    Object.assign(input, { type: 'text', placeholder: 'Find', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go', role: 'combobox', ariaLabel: 'Find an object', ariaExpanded: 'false', ariaAutoComplete: 'list' })
     input.setAttribute('aria-controls', list.id)
-    root.insertAdjacentHTML('afterbegin', icon('find'))
     this.count.role = 'status'
-    root.append(node('span', 'field', input, this.kind), list, this.count)
+    root.append(input, list, this.count)
+    opener.ariaExpanded = 'false'
 
-    root.addEventListener('pointerdown', (e) => {
-      // A press on the icon or the list must not take the focus from the field.
-      if (e.target === input) return
-      e.preventDefault()
-      input.focus()
-    })
-    input.addEventListener('focus', () => {
-      input.value = ''
-      this.root.classList.add('on')
-      this.update()
-    })
-    input.addEventListener('blur', () => {
-      this.root.classList.remove('on')
-      list.hidden = true
-      this.count.textContent = ''
-      input.ariaExpanded = 'false'
-      this.write()
-    })
+    // A press on the list or the button must not take the focus from the field, which would close it.
+    for (const el of [list, opener]) el.addEventListener('mousedown', (e) => e.preventDefault())
+    opener.addEventListener('click', () => (root.hidden ? this.open() : this.close()))
+    input.addEventListener('blur', () => this.close())
     input.addEventListener('input', () => this.update())
     input.addEventListener('keydown', (e) => {
       const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
@@ -92,45 +78,46 @@ export class Search {
         e.preventDefault()
         this.mark((this.active + step + this.found.length) % this.found.length)
       } else if (e.key === 'Enter' && !e.isComposing && this.found[this.active]) this.choose(this.found[this.active].id)
-      else if (e.key === 'Escape') input.blur()
+      else if (e.key === 'Escape') {
+        this.close()
+        if (this.pressed) opener.focus()
+      }
     })
   }
 
-  focus() {
+  open() {
+    this.pressed = document.activeElement === this.opener
+    this.input.value = ''
+    this.show(true)
+    this.update()
     this.input.focus()
   }
 
-  /** The object in focus, or null for none. */
-  show(body: Goal | null) {
-    if (body === this.shown) return
-    this.shown = body
-    if (document.activeElement !== this.input) this.write()
+  private close() {
+    if (this.root.hidden) return
+    this.show(false)
+    this.input.blur()
   }
 
-  private write() {
-    this.input.value = this.shown?.name ?? ''
-    // As wide as the name, so that the kind drops out of sight when there is no room for both.
-    this.input.size = this.input.value.length || 1
-    this.kind.textContent = this.shown?.kind ?? ''
-    this.root.style.setProperty('--c', this.shown && ACCENTS[this.shown.id])
+  private show(on: boolean) {
+    this.root.hidden = !on
+    this.opener.ariaExpanded = this.input.ariaExpanded = String(on)
+    if (!on) this.count.textContent = ''
   }
 
   private update() {
     this.found = find(this.input.value, this.bodies)
     this.list.replaceChildren(...this.found.map((b, i) => {
       const el = node('li', '', node('span', '', b.name), node('small', '', b.kind))
-      el.style.setProperty('--c', ACCENTS[b.id])
       el.id = `found-${i}`
       el.role = 'option'
       el.addEventListener('pointermove', () => this.mark(i))
       el.addEventListener('click', () => this.choose(b.id))
       return el
     }))
-    const nothing = 'Nothing with this name here yet.'
+    const nothing = 'Nothing by this name.'
     if (!this.found.length) this.list.append(node('li', 'none', nothing))
     this.count.textContent = this.found.length ? `${this.found.length} found` : nothing
-    this.list.hidden = false
-    this.input.ariaExpanded = 'true'
     this.mark(0)
   }
 
