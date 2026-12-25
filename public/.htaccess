@@ -19,7 +19,8 @@ RewriteRule \.php$ - [NC,R=404,L]
   Header set Strict-Transport-Security "max-age=31536000"
   Header set Referrer-Policy "strict-origin-when-cross-origin"
   # For programs that read the site: what there is, in plain text.
-  Header set Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\""
+  # Without quotes inside: the server at Hostinger would send their backslashes, too.
+  Header set Link "</llms.txt>; rel=describedby"
   # The browser itself makes sure that nothing is ever loaded from another server.
   Header set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'none'"
 </IfModule>
