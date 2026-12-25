@@ -50,7 +50,7 @@ async function listen(page: Page, { seconds = 60, missing = [] }: { seconds?: nu
       ear.getFloatTimeDomainData(wave)
       return ear.context.state === 'running' ? Math.max(...wave.map(Math.abs)) : 0
     }))
-    Object.assign(window, { asked, loud })
+    Object.assign(window, { asked, loud, missing })
   }, { seconds, missing })
   return () => page.evaluate(() => (window as unknown as { asked: string[] }).asked)
 }
@@ -150,9 +150,18 @@ test('an album that is missing stays silent, and the other one plays', async ({ 
   await expect.poll(async () => (await asked()).length).toBe(ALBUMS.system.tracks.length)
   await expect(line(page)).toBeHidden()
   expect(await loud(page)).toBeLessThan(0.05)
+  await expect(page.locator('#status')).toHaveText('The music could not be loaded.')
   // The other album is there, and plays.
   await page.keyboard.press('g')
   await expect(line(page)).toHaveText(THINK)
+  // Once the files can be reached again, a press is enough.
+  await page.evaluate(() => { (window as unknown as { missing: string[] }).missing.length = 0 })
+  await page.keyboard.press('h')
+  await expect.poll(async () => {
+    await page.mouse.click(600, 200)
+    return line(page).textContent()
+  }, { timeout: 12_000 }).toBe(LIGHT_YEARS)
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
   // Firefox has its own words for a file that is none.
   quiet.length = 0
 })

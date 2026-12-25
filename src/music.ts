@@ -3,6 +3,8 @@ import { audioContext } from './sound.ts'
 
 const FILES = `${import.meta.env.BASE_URL}music/`
 const STEPS = 24
+/** After a whole album has failed, a press starts another try, but not each of many presses. */
+const RETRY_MS = 5000
 /** Both sides of a crossfade together stay equally loud. */
 const equalPower = (level: number) => Math.sin((level * Math.PI) / 2)
 
@@ -53,6 +55,7 @@ class Player {
   private playing = false
   /** Tracks in a row that could not be played. */
   private failed = 0
+  private gaveUp = 0
   /** The browser wants another press first. */
   blocked = false
   private readonly heard: () => void
@@ -72,7 +75,7 @@ class Player {
       const one = { audio, fader: new Fader(volume.gain, () => ctx.currentTime, level), at: -1, broken: false }
       audio.addEventListener('timeupdate', () => this.follow(one))
       audio.addEventListener('ended', () => one === this.deck && this.next())
-      audio.addEventListener('error', () => this.lost(one, one.at))
+      audio.addEventListener('error', () => this.skip(one, one.at))
       audio.addEventListener('playing', () => {
         this.failed = 0
         this.blocked = false
@@ -87,8 +90,13 @@ class Player {
     return this.decks[0]
   }
 
+  /** Nothing of the album could be loaded. */
+  get lost() {
+    return this.failed >= this.tracks.length
+  }
+
   get track() {
-    return this.failed < this.tracks.length ? this.tracks[this.at] : null
+    return this.lost ? null : this.tracks[this.at]
   }
 
   /** Gets the track that is next to be heard here. */
@@ -100,7 +108,10 @@ class Player {
   }
 
   play() {
-    if (this.failed >= this.tracks.length) return
+    if (this.lost) {
+      if (performance.now() - this.gaveUp < RETRY_MS) return
+      this.failed = 0
+    }
     this.playing = true
     const { deck } = this
     // What has failed gets another try when its turn comes.
@@ -110,7 +121,7 @@ class Player {
     deck.audio.play().catch((e: DOMException) => {
       if (e.name === 'NotAllowedError') this.blocked = true
       // Otherwise something else was asked for in the meantime.
-      else if (e.name !== 'AbortError') this.lost(deck, at)
+      else if (e.name !== 'AbortError') this.skip(deck, at)
     })
   }
 
@@ -141,15 +152,16 @@ class Player {
     this.play()
   }
 
-  /** A file that is missing or damaged is skipped. If all of them are, it stays silent. Browsers report each one twice, and the second time can be late. */
-  private lost(deck: Deck, at: number) {
+  /** For a file that is missing or damaged. If all of them are, it stays silent until somebody presses something again. Browsers report each one twice, and the second time can be late. */
+  private skip(deck: Deck, at: number) {
     if (deck.broken || deck.at !== at) return
     deck.broken = true
     if (deck !== this.deck || !this.playing) return
     this.failed++
     this.at = this.following
-    if (this.failed < this.tracks.length) this.play()
-    else this.heard()
+    if (!this.lost) return this.play()
+    this.gaveUp = performance.now()
+    this.heard()
   }
 }
 
@@ -176,13 +188,18 @@ export class Music {
     navigator.mediaSession?.setActionHandler('pause', () => asked(false))
   }
 
+  /** On, but nothing could be loaded. */
+  get lost() {
+    return this.awake && this.players![this.zone].lost
+  }
+
   get playing() {
     return this.awake && this.ctx?.state === 'running' && !this.players![this.zone].blocked
   }
 
   /** Begins, or goes on. Also tries again after a browser or a phone call has stopped it. */
   start() {
-    if (this.muted || document.hidden || this.playing || !navigator.userActivation?.hasBeenActive) return
+    if (this.muted || document.hidden || (this.playing && !this.lost) || !navigator.userActivation?.hasBeenActive) return
     try {
       this.ctx ??= audioContext()
     } catch {

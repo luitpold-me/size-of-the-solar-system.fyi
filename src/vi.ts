@@ -7,6 +7,7 @@ const words: Record<string, string> = {
   // Interface
   'The picture of {0} could not be loaded.': 'Không tải được hình ảnh của {0}.',
   'The asteroids and icy bodies could not be loaded.': 'Không tải được các tiểu hành tinh và thiên thể băng.',
+  'The music could not be loaded.': 'Không tải được nhạc.',
   'The small moons, asteroids, and probes could not be loaded.': 'Không tải được các vệ tinh nhỏ, tiểu hành tinh và tàu thăm dò.',
   'Loading small moons, asteroids, and probes': 'Đang tải các vệ tinh nhỏ, tiểu hành tinh và tàu thăm dò',
   'Real time': 'Thời gian thực',

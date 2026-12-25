@@ -669,6 +669,8 @@ async function start() {
     endFlash()
     overview()
     camera.restore('top', 0, 0, OVERVIEW_KM * tallness(), [0, 0, 0])
+    // While it runs, the address stays as it is. The way back leads to where somebody was before.
+    renderTitle()
     tour = 0
     document.body.classList.add('touring')
     // The names on the way are no controls, so Skip is the first one.
@@ -689,7 +691,7 @@ async function start() {
   function endTour(short = true) {
     stopTour()
     camera.setMode('top')
-    overview()
+    quietly(overview)
     if (short) camera.restore('top', 0, 0, OVERVIEW_KM * tallness(), [0, 0, 0])
     hint(WELCOME)
   }
@@ -1279,6 +1281,7 @@ async function start() {
       history.pushState({ entry: ++entry }, '', address)
       kept.delete(entry)
       left = null
+      unsaved = 1
     } else history.replaceState(history.state, '', address)
     document.title = name ? `${name} | ${SITE}` : SITE
   }
@@ -1290,7 +1293,7 @@ async function start() {
   /** Places that somebody left by going back or ahead. By then, the browser no longer lets us write to them. */
   const kept = new Map<number, Entry>()
   const entryNow = (): Entry => ({ entry, view: writeView(viewNow()), guide: guide && { id: guide.of.id, step: guide.step, open: panel?.kind === 'guide' } })
-  /** What the place that somebody is about to leave looks like, until the next one has its address. */
+  /** What the place that somebody is about to leave looks like, until the next one has its address, or nothing has changed by the end of the trip. */
   let left: Entry | null = null
   /** While something happens that is no step of its own. */
   let quiet = false
@@ -1299,8 +1302,12 @@ async function start() {
   function leave() {
     if (left || quiet || tour !== null || addressed === undefined) return
     left = entryNow()
-    // Whoever goes to where they are already has left nothing.
-    queueMicrotask(() => (left = null))
+  }
+
+  /** The same, once it is no longer the browser's current place. */
+  function keep() {
+    if (tour === null) kept.set(entry, left ?? entryNow())
+    left = null
   }
 
   function quietly(go: () => void) {
@@ -1329,16 +1336,20 @@ async function start() {
   addEventListener('popstate', ({ state }: { state: Partial<Entry> | null }) => {
     // Somebody typed another address. That has no place of ours yet.
     if (typeof state?.entry !== 'number') return
-    if (tour === null) kept.set(entry, entryNow())
+    keep()
     entry = state.entry
-    goTo(kept.get(entry) ?? { ...state, entry })
+    const at = kept.get(entry) ?? { ...state, entry }
+    // From here on, the browser has it again.
+    kept.delete(entry)
+    history.replaceState(at, '')
+    goTo(at)
   })
   /** After another page or a new start of this one, everything is as it was. When somebody leaves, it is too late to write that down. */
   let unsaved = 0
   function save(dt: number) {
     unsaved += dt
     // Safari allows 100 changes in 30 seconds.
-    if (unsaved < 1 || tour !== null || camera.travels) return
+    if (unsaved < 1 || tour !== null) return
     unsaved = 0
     const now = entryNow()
     const old = history.state as Entry | null
@@ -1922,8 +1933,13 @@ async function start() {
   // ---- music ------------------------------------------------------------------------------
   const playing = $('#playing')
   let playingTimer = 0
+  let toldLost = false
   /** What is played shows for a moment when it begins. The menu always has it. */
   function nowPlaying(track: Track | null, zone: Zone) {
+    if (music.lost && !toldLost) {
+      toldLost = true
+      say(tr('The music could not be loaded.'))
+    }
     if (track?.file === playing.dataset.file) return
     clearTimeout(playingTimer)
     playing.hidden = !track
@@ -2797,6 +2813,7 @@ async function start() {
       $('#turn').hidden = camera.mode !== 'iso'
       $('#now').classList.toggle('off', isNow())
       refreshTitle()
+      if (!camera.travels) left = null
       refreshSheet()
       tellScale()
       measure()
@@ -2835,8 +2852,9 @@ async function start() {
   addEventListener('hashchange', (e) => {
     // Going back can change this part of the address, too.
     if (history.state) return
-    kept.set(entry, entryNow())
+    keep()
     history.replaceState({ entry: ++entry }, '')
+    kept.delete(entry)
     // By now, the address may have gone along with the title already.
     readAddress(new URL(e.newURL))
   })
