@@ -8,8 +8,12 @@
   --high: env(safe-area-inset-top, 0px);
   --left: env(safe-area-inset-left, 0px);
   --right: env(safe-area-inset-right, 0px);
-  /* The ruler, the details, and the size of a control. */
-  --zone: calc(60px + var(--low));
+  /* What lies along the lower edge: on a phone the bar, and above it the ruler. How far above them the title ends. */
+  --bar: var(--low);
+  --ruler: 60px;
+  --zone: calc(var(--bar) + var(--ruler));
+  --above: 58px;
+  /* The details, and the size of a control. */
   --side: 352px;
   --touch: 48px;
   /* What stands in space lets a little of it through. */
@@ -20,6 +24,7 @@
   /* Read by the script, which places the middle of the view. */
   --layout: wide;
 }
+:root.no-ruler { --ruler: 0px; --above: 28px; }
 /* Only for screen readers. */
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
@@ -143,7 +148,7 @@ input { -webkit-user-select: text; user-select: text; }
 /* ---- the title: what this is, and the way to it ---- */
 /* `--chars` is how many letters the longest line has, and no letter is much wider than half its height. */
 /* Its parts lie on plates that touch each other. Nobody sees those on black, so the buttons begin where the words do. */
-#title { position: fixed; left: calc(var(--text) + var(--left)); bottom: calc(var(--zone) + 58px); display: grid; justify-items: start; max-width: calc(100vw - 2 * var(--text)); pointer-events: none; }
+#title { position: fixed; left: calc(var(--text) + var(--left)); bottom: calc(var(--zone) + var(--above)); display: grid; justify-items: start; max-width: calc(100vw - 2 * var(--text)); pointer-events: none; }
 #title :is(button, a) { pointer-events: auto; }
 #title > * { max-width: calc(100% + 16px); }
 #title > :not(.act) { margin-left: -8px; }
@@ -182,7 +187,8 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--soft); text-decoration:
 @media (hover: hover) { sup a:hover { color: var(--signal); } }
 
 /* ---- the ruler: how much space the screen shows ---- */
-#scale { position: fixed; inset: auto 0 0; height: var(--zone); border-top: 1px solid #fff; background: #000; cursor: ew-resize; touch-action: none; --ruler: stays; }
+#scale { position: fixed; inset: auto 0 0; height: var(--zone); border-top: 1px solid #fff; background: #000; cursor: ew-resize; touch-action: none; --way: stays; }
+.no-ruler #scale { visibility: hidden; border: 0; }
 #scale .track { position: absolute; inset: 0; }
 #scale .track:focus-visible { outline-offset: -3px; }
 .ticks { position: absolute; left: 0; top: 0; width: 100%; height: 12px; overflow: visible; fill: none; stroke: #fff; stroke-width: 1; pointer-events: none; }
@@ -239,7 +245,6 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--soft); text-decoration:
 #panel header { padding: 17px 64px 10px 26px; }
 #panel .body { flex: 0 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 26px 8px; }
 #panel .close { position: absolute; right: 8px; top: 6px; width: 44px; height: 44px; }
-#panel .close small { display: none; }
 #panel h1 { font-size: min(48px, (var(--side) - 100px) / (var(--chars) * 0.55)); font-weight: 200; letter-spacing: -0.01em; line-height: 1; text-wrap: balance; }
 #panel h1 + .kind { margin-top: 8px; }
 #panel .kind { color: var(--dim); }
@@ -271,16 +276,17 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--soft); text-decoration:
 #panel :is(.note, .more) { font-size: 14px; }
 #panel details { border-top: 1px solid var(--rule); }
 #panel :is(dl, .note, .more) + details { margin-top: 12px; }
-#panel summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; }
-#panel summary::-webkit-details-marker { display: none; }
+summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
 /* A plus that turns into a minus. */
-#panel summary::after { content: ''; width: 12px; height: 12px; margin-left: auto; background: linear-gradient(currentColor 0 0) center / 100% 2px no-repeat, linear-gradient(currentColor 0 0) center / 2px 100% no-repeat; transition: background-size 0.22s; }
-#panel details[open] summary::after { background-size: 100% 2px, 2px 0; }
-#panel details::details-content { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.3s var(--snap), content-visibility 0.3s allow-discrete; }
-#panel details[open]::details-content { grid-template-rows: 1fr; }
-@media (hover: hover) { #panel summary:hover { color: var(--signal); } }
+summary::after { content: ''; flex: none; width: 12px; height: 12px; margin-left: auto; background: linear-gradient(currentColor 0 0) center / 100% 2px no-repeat, linear-gradient(currentColor 0 0) center / 2px 100% no-repeat; transition: background-size 0.22s; }
+details[open] summary::after { background-size: 100% 2px, 2px 0; }
+details::details-content { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.3s var(--snap), content-visibility 0.3s allow-discrete; }
+details[open]::details-content { grid-template-rows: 1fr; }
+@media (hover: hover) { summary:hover { color: var(--signal); } }
 #panel summary span { color: var(--dim); font-size: 13px; }
-#panel details > :not(summary) { min-height: 0; margin-top: 0; overflow: hidden; }
+details > :not(summary) { min-height: 0; overflow: hidden; }
+#panel details > :not(summary) { margin-top: 0; }
 #panel details .more { margin: 8px 0; color: var(--dim); }
 #panel details dl { margin-top: 0; padding-bottom: 10px; }
 #panel details dl > div { padding: 5px 0; }
@@ -312,7 +318,7 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--soft); text-decoration:
 #menu[open] { animation: drop 0.4s var(--snap); }
 #menu::backdrop { background: none; }
 #menu .sheet { display: flex; flex-direction: column; height: 100%; }
-#menu header { display: flex; padding: calc(var(--edge) + var(--high)) var(--edge) 0 calc(var(--edge) + var(--left)); }
+#menu header { display: flex; justify-content: space-between; padding: calc(var(--edge) + var(--high)) var(--edge) 0 calc(var(--edge) + var(--left)); }
 #menu .body { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 24px 32px calc(32px + var(--low)) calc(var(--text) + var(--left)); }
 #menu nav { display: grid; justify-items: start; padding-top: 12px; }
 #menu nav button { display: flex; align-items: center; gap: 20px; font-size: 40px; font-weight: 200; line-height: 1.5; }
@@ -336,15 +342,28 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--soft); text-decoration:
 .tour + .tour { border-top: 1px solid var(--rule); }
 @media (hover: hover) { .tour:hover { color: var(--signal); } }
 .tour small { display: block; color: var(--dim); font-size: 14px; }
-.choice { display: flex; gap: 8px; margin: 8px 0; }
-.switch { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; min-height: 60px; padding: 9px 0; text-align: left; }
-.switch + .switch { border-top: 1px solid var(--rule); }
-.switch small { display: block; color: var(--dim); font-size: 13px; }
+#menu .close { margin-left: auto; }
+/* A switch, or one of several that unfold below. */
+.switch, .choice summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; min-height: 60px; padding: 9px 0; text-align: left; }
+.choice + .choice, :is(.choice, .switch) + .switch { border-top: 1px solid var(--rule); }
+:is(.switch, .choice) small { display: block; color: var(--dim); font-size: 13px; }
 .switch i { flex: none; width: 44px; height: 22px; padding: 4px; background: var(--rule); }
 .switch i::before { content: ''; display: block; width: 14px; height: 14px; background: var(--dim); transition: translate 0.2s var(--snap); }
 .switch[aria-checked='true'] i { background: var(--signal); }
 .switch[aria-checked='true'] i::before { background: #000; translate: 22px; }
 @media (hover: hover) { .switch:hover { color: var(--signal); } }
+.choice summary { gap: 14px; }
+.choice summary::after { margin-left: 0; }
+.choice b { flex: none; margin-left: auto; font-weight: 400; }
+/* The whole line can be pressed. */
+.option { position: relative; display: flex; align-items: center; min-height: 44px; padding-left: 34px; }
+.option:last-child { margin-bottom: 10px; }
+.option input { position: absolute; inset: 0; margin: 0; appearance: none; cursor: pointer; }
+.option input::before { content: ''; position: absolute; left: 4px; top: calc(50% - 9px); box-sizing: border-box; width: 18px; height: 18px; border: 2px solid var(--dim); border-radius: 50%; }
+.option input:checked::before { border: 5px solid var(--signal); }
+.option input:focus-visible { outline-offset: -2px; }
+.option:has(:checked) { color: var(--signal); }
+@media (hover: hover) { .option:hover { color: var(--signal); } }
 .volume { display: flex; align-items: center; gap: 20px; min-height: 60px; border-top: 1px solid var(--rule); }
 .volume input { flex: 1; min-width: 0; height: 44px; margin: 0; appearance: none; background: linear-gradient(var(--rule) 0 0) center / 100% 4px no-repeat; cursor: ew-resize; }
 .volume input::-webkit-slider-thumb { appearance: none; width: 14px; height: 28px; border: 0; border-radius: 0; background: var(--signal); }
@@ -369,8 +388,9 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--soft); text-decoration:
 
 /* Phones and small windows: what the thumb needs is at the bottom, and the time at the top. */
 @media (max-width: 940px) {
-  :root { --edge: 0px; --text: 16px; --touch: 44px; --zone: calc(94px + var(--low)); --layout: tall; }
-  #bar { inset: auto 0 calc(4px + var(--low)); padding: 0 max(4px, (100vw - 560px) / 2); }
+  :root { --edge: 0px; --text: 16px; --touch: 44px; --bar: calc(52px + var(--low)); --ruler: 42px; --above: 52px; --layout: tall; }
+  :root.no-ruler { --above: 20px; }
+  #bar { inset: auto 0 0; height: var(--bar); padding: 0 max(4px, (100vw - 560px) / 2); background: var(--ground); }
   .end { display: contents; }
   #views, #links { flex: 3; background: none; }
   #links { flex: 2; }
@@ -386,7 +406,7 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--soft); text-decoration:
 
   /* The ways to look at space, as a list above the bar. */
   #view-button { display: grid; }
-  #modes { position: fixed; inset: auto 0 calc(52px + var(--low)); width: auto; padding: 4px max(4px, (100vw - 560px) / 2); border-top: 1px solid #fff; background: rgb(0 0 0 / 0.92); backdrop-filter: blur(14px); }
+  #modes { position: fixed; inset: auto 0 var(--bar); width: auto; padding: 4px max(4px, (100vw - 560px) / 2); border-top: 1px solid #fff; background: rgb(0 0 0 / 0.92); backdrop-filter: blur(14px); }
   #modes:popover-open { display: grid; animation: rise 0.3s var(--snap); }
   #modes:not(:popover-open) { display: none; }
   #modes [data-icon] { grid-template: auto auto / 48px 1fr; place-content: center stretch; justify-items: start; gap: 0; width: 100%; height: 54px; text-align: left; }
@@ -395,15 +415,12 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--soft); text-decoration:
   #modes span { display: block; color: var(--dim); font-size: 13px; line-height: 1.3; }
   #modes [aria-pressed='true'] span { color: inherit; }
 
-  #search { left: 0; top: 0; width: 100vw; padding-top: var(--high); }
-  #found { max-height: 50dvh; }
   #found li { min-height: 46px; align-items: center; padding-inline: 20px; }
   #search input { padding-inline: 20px; }
 
   .label { font-size: 13px; }
   .label::before { inset: calc(50% - 10px) 0; }
   .sign { font-size: 13px; line-height: 18px; }
-  #title { bottom: calc(var(--zone) + 52px); }
   .huge { --most: 40px; padding-bottom: 6px; font-size: min(var(--most), 9vh, (100vw - 48px) / (var(--chars) * 0.55)); font-weight: 300; }
   .huge.long { --most: 32px; }
   #title .to { font-size: 16px; }
@@ -416,13 +433,12 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--soft); text-decoration:
   #title .act svg { width: 16px; height: 16px; }
   /* In line with the buttons of the title, which leave it the room. */
   #title .act { padding-right: 52px; }
-  #center { bottom: calc(var(--zone) + 52px); width: auto; min-width: 44px; height: 40px; padding: 0 5px; }
+  #center { bottom: calc(var(--zone) + var(--above)); width: auto; min-width: 44px; height: 40px; padding: 0 5px; }
   [data-icon] > small { font-size: 11px; }
 
   /* The ruler runs below the flag, which stays in the middle, under the thumb. */
-  #scale { background: var(--ground); --ruler: moves; }
+  #scale { bottom: var(--bar); height: var(--ruler); background: var(--ground); --way: moves; }
   .moves .flag p { left: 0; translate: -50%; }
-  #scale .track { bottom: auto; height: 41px; }
   .ticks { height: 10px; }
   .stop { top: 11px; height: 28px; padding: 0 6px; font-size: 12px; line-height: 28px; }
   .stop svg { width: 16px; height: 16px; }
@@ -435,21 +451,13 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--soft); text-decoration:
   #hint, #status { padding-inline: 8px; font-size: 14px; text-align: left; }
   #playing { padding-inline: 8px; font-size: 13px; }
 
-  /* The details cover everything, like the menu, and close in the same place. */
-  #panel { inset: 0; z-index: 3; width: auto; max-height: none; border: 0; background: var(--ground); backdrop-filter: none; }
-  #panel header { padding: calc(20px + var(--high)) max(20px, (100vw - 640px) / 2) 14px; }
+  /* The details cover everything. */
+  #panel { inset: 0; z-index: 3; width: auto; max-height: none; border: 0; background: var(--ground); backdrop-filter: none; animation-name: rise; }
+  #panel header { padding: calc(20px + var(--high)) max(64px, (100vw - 640px) / 2) 14px max(20px, (100vw - 640px) / 2); }
   #panel .body { flex: 1; padding: 0 max(20px, (100vw - 640px) / 2) 16px; }
-  #panel .close { position: static; order: 1; width: 62px; height: 48px; margin: 0 max(4px, (100vw - 560px) / 2) calc(4px + var(--low)); }
-  #panel .close small { display: block; }
-  #panel h1 { font-size: min(36px, (100vw - 48px) / (var(--chars) * 0.55)); }
+  #panel .close { right: max(8px, (100vw - 672px) / 2); top: calc(10px + var(--high)); }
+  #panel h1 { font-size: min(36px, (100vw - 92px) / (var(--chars) * 0.55)); }
 
-  #menu { width: 100vw; border: 0; }
-  #menu .sheet { flex-direction: column-reverse; }
-  #menu header { padding: 0 max(4px, (100vw - 560px) / 2) calc(4px + var(--low)); }
-  #menu header [data-icon] { width: 62px; height: 48px; }
-  #menu .body { padding: calc(28px + var(--high)) 20px 24px; }
-  /* Within reach of the thumb. */
-  #menu .body:has(> nav) { display: grid; align-content: end; }
   #menu nav button { gap: 16px; font-size: 28px; line-height: 1.75; }
   #menu nav svg { width: 22px; height: 22px; }
   #menu nav .narrow { display: flex; }
@@ -459,14 +467,36 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--soft); text-decoration:
   .row #title .far { max-width: none; }
   .row .huge { --most: 28px; }
 }
+/* The same without the low window below: what the bar opens rises from it and leaves it free. Its button is yellow for so long, and closes it again. */
+@media (max-width: 940px) and (not ((min-width: 540px) and (max-height: 500px) and (orientation: landscape))) {
+  #menu, #search, #panel[data-sheet='light'] { inset: 0 0 var(--bar); z-index: 3; width: auto; height: auto; border: 0; border-bottom: 1px solid var(--rule); background: var(--ground); }
+  #menu[open], #search { animation: rise 0.4s var(--snap); }
+  #menu .close, #panel[data-sheet='light'] .close { display: none; }
+  #menu header { padding: var(--high) max(4px, (100vw - 648px) / 2) 0; }
+  #menu .body { padding: 16px max(20px, (100vw - 640px) / 2) 24px; }
+  /* Within reach of the thumb. */
+  #menu .body:has(> nav) { display: grid; align-content: end; }
+  #search { display: flex; flex-direction: column; padding-top: var(--high); }
+  #search input { flex: none; }
+  /* The end of the list has to come out from behind the keyboard. */
+  #found { flex: 1; max-height: none; padding-bottom: 40dvh; }
+
+  /* The ruler goes on beyond both edges, so it sinks into the dark there, and an arrow points that way. */
+  .moves::before, .moves::after { content: ''; position: absolute; inset: 0 auto 0 0; z-index: 1; width: 80px; pointer-events: none; transition: opacity 0.2s;
+    background: linear-gradient(to bottom right, transparent 50%, #fff 51%) 4px 19px / 6px 6px no-repeat, linear-gradient(to top right, transparent 50%, #fff 51%) 4px 25px / 6px 6px no-repeat, linear-gradient(90deg, #000 12px, transparent); }
+  .moves::after { left: auto; right: 0; scale: -1 1; }
+  .lowest::before, .highest::after { opacity: 0; }
+  .stop.waits { z-index: 2; }
+  .no-ruler #bar { border-top: 1px solid #fff; }
+}
 @keyframes rise { from { clip-path: inset(100% 0 0); } to { clip-path: inset(0); } }
 
 /* A window that is wide and low, like one enlarged to 200%: controls above, the ruler below, words on the left and the object on the right. */
 @media (min-width: 540px) and (max-width: 940px) and (max-height: 500px) and (orientation: landscape) {
-  :root { --text: 20px; --zone: calc(48px + var(--low)); --side: clamp(280px, 42vw, 360px); --layout: flat; }
+  :root { --text: 20px; --bar: var(--low); --ruler: 48px; --above: 40px; --side: clamp(280px, 42vw, 360px); --layout: flat; }
   #modes { inset: calc(var(--high) + var(--touch)) auto auto; width: 340px; padding: 0; border: 0; animation-name: drop; }
   #modes [data-icon] { height: 48px; }
-  #bar { inset: var(--high) 0 auto; padding: 0 max(4px, var(--right)) 0 max(4px, var(--left)); }
+  #bar { inset: var(--high) 0 auto; height: auto; padding: 0 max(4px, var(--right)) 0 max(4px, var(--left)); background: none; }
   .end { display: flex; }
   #views, #links { flex: 0 1 auto !important; }
   :is(#views, #links, .end) { min-width: 0; }
@@ -476,9 +506,10 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--soft); text-decoration:
   #views, #links { background: #000; }
   #clock { flex: none; display: grid; justify-items: end; margin: 0 6px 0 4px; font-size: 13px; }
   #time [data-icon] { flex: 0 1 44px; min-width: 36px; }
-  #search { left: max(4px, var(--left)); top: calc(var(--high) + var(--touch)); width: min(340px, 60vw); padding-top: 0; }
+  #search { left: max(4px, var(--left)); top: calc(var(--high) + var(--touch)); width: min(340px, 60vw); }
+  #found { max-height: 50dvh; }
   #search input { height: 48px; }
-  #title { bottom: calc(var(--zone) + 40px); max-width: calc(var(--side) - 20px); }
+  #title { max-width: calc(var(--side) - 20px); }
   #title .huge { font-size: min(46px, 14vh, (var(--side) - 40px) / (var(--chars) * 0.55)); }
   #title.read .huge { font-size: min(28px, (var(--side) - 40px) / (var(--chars) * 0.55)); }
   #title :is(.far, .read .far) { font-size: 14px; line-height: 1.45; }
@@ -486,18 +517,16 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--soft); text-decoration:
   /* The text of a stop can be higher than the screen, and what leads on stays in view. */
   #title.read { max-height: calc(100dvh - var(--zone) - var(--high) - var(--touch) - 56px); margin-left: -8px; padding-left: 8px; overflow: auto; overscroll-behavior: contain; pointer-events: auto; }
   #title.read .act { position: sticky; bottom: 0; }
-  #scale { background: #000; }
-  #scale .track { height: 100%; }
-  #panel { inset: calc(var(--high) + var(--touch)) auto calc(var(--zone) + 1px) 0; z-index: 1; width: calc(var(--side) + var(--left)); }
+  #scale { bottom: 0; height: var(--zone); background: #000; }
+  #panel { inset: calc(var(--high) + var(--touch)) auto calc(var(--zone) + 1px) 0; z-index: 1; width: calc(var(--side) + var(--left)); animation-name: drop; }
   #panel header { padding: 10px 56px 8px calc(20px + var(--left)); }
   #panel .body { padding: 0 20px 8px calc(20px + var(--left)); }
-  #panel .close { position: absolute; width: 44px; height: 44px; margin: 0; }
-  #panel .close small { display: none; }
+  #panel .close { right: 8px; top: 6px; }
   #panel h1 { font-size: min(36px, (var(--side) - 90px) / (var(--chars) * 0.55)); }
-  #menu { width: calc(440px + var(--left)); border-right: 1px solid #fff; }
   #menu .sheet { flex-direction: row; }
-  #menu header { flex-direction: column; padding: var(--high) 0 0 max(4px, var(--left)); }
-  #menu .body { padding: 10px 20px 20px; }
+  #menu header { flex: none; width: calc(var(--touch) + max(4px, var(--left))); padding: var(--high) 0 0 max(4px, var(--left)); }
+  #menu .close { position: absolute; right: 4px; top: var(--high); }
+  #menu .body { padding: 10px 56px 20px 20px; }
   #menu nav { padding: 0; }
   #menu nav button { font-size: 28px; }
   /* The row needs the width, so its words lie flat below it. */
@@ -534,7 +563,7 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--soft); text-decoration:
   /* What lies on black space keeps its colors. Elsewhere, plates are gone that say what is on. */
   #title, #scale, #labels, #messages, #tour, #bar, #center { forced-color-adjust: none; color: #fff; }
   .swatch::before { forced-color-adjust: none; }
-  #panel summary::after { forced-color-adjust: none; color: CanvasText; }
+  summary::after { forced-color-adjust: none; color: CanvasText; }
   .switch i { border: 1px solid; }
   .switch i::before { forced-color-adjust: none; background: CanvasText; }
   .switch[aria-checked='true'] i::before { background: Highlight; }
@@ -542,5 +571,5 @@ sup a { margin-left: 3px; padding: 6px 1px; color: var(--soft); text-decoration:
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
-  #panel details::details-content { transition: none; }
+  details::details-content { transition: none !important; }
 }

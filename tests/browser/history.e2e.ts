@@ -248,5 +248,13 @@ test.describe('with a finger', () => {
     await page.keyboard.press('Escape')
     await expect(page.locator('#panel')).toBeHidden()
     await expect(title(page)).toHaveText('Mars')
+    // And whatever the bar has opened.
+    for (const [button, box] of [['#menu-button', '#menu'], ['#find-button', '#search'], ['#light', '#panel'], ['#view-button', '#modes']]) {
+      await page.locator(button).tap()
+      await expect(page.locator(box)).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.locator(box)).toBeHidden()
+      await expect(title(page)).toHaveText('Mars')
+    }
   })
 })

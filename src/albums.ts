@@ -13,18 +13,26 @@ export const musicConfig = {
   sleepMs: 400,
   /** The next track is loaded this long before it is needed. */
   aheadMs: 30_000,
-  defaultVolume: 0.5,
+  defaultVolume: 0.35,
 } as const
 
-export interface Track { title: string; /** Its number on the album. */ no: number; seconds: number; file: string }
+export interface Track {
+  title: string
+  /** Its number on the album. */
+  no: number
+  seconds: number
+  file: string
+  /** Where it is played from, s. Any of them can come first, and some stay almost silent for so long: 25 dB below the rest. */
+  from: number
+}
 export interface Album { title: string; by: string; year: number; /** Where it was published. */ url: string; /** What the artist wants to be linked to. */ site: string; tracks: Track[] }
 
 /** That of both. */
 export const MUSIC_LICENSE = { name: 'Creative Commons Attribution 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' }
 
-const track = (zone: Zone) => (no: number, title: string, length: string, name: string): Track => {
+const track = (zone: Zone) => (no: number, title: string, length: string, name: string, from = 0): Track => {
   const [minutes, seconds] = length.split(':').map(Number)
-  return { title, no, seconds: minutes * 60 + seconds, file: `${zone}/${String(no).padStart(2, '0')}-${name}.m4a` }
+  return { title, no, seconds: minutes * 60 + seconds, file: `${zone}/${String(no).padStart(2, '0')}-${name}.m4a`, from }
 }
 const [inside, outside] = [track('system'), track('beyond')]
 
@@ -36,14 +44,14 @@ export const ALBUMS: Record<Zone, Album> = {
   system: {
     title: 'Light Years', by: 'Stellardrone', year: 2013, url: 'https://stellardrone.bandcamp.com/album/light-years', site: 'https://stellardrone.bandcamp.com/album/light-years',
     tracks: [
-      inside(1, 'Red Giant', '3:15', 'red-giant'),
-      inside(2, 'Airglow', '5:16', 'airglow'),
-      inside(4, 'Light Years', '6:04', 'light-years'),
-      inside(5, 'In Time', '3:46', 'in-time'),
-      inside(6, 'Cepheid', '4:32', 'cepheid'),
-      inside(7, 'Comet Halley', '3:42', 'comet-halley'),
-      inside(8, 'Ultra Deep Field', '5:44', 'ultra-deep-field'),
-      inside(10, 'Messier 45', '2:26', 'messier-45'),
+      inside(1, 'Red Giant', '3:15', 'red-giant', 10),
+      inside(2, 'Airglow', '5:16', 'airglow', 15),
+      inside(4, 'Light Years', '6:04', 'light-years', 26),
+      inside(5, 'In Time', '3:46', 'in-time', 4),
+      inside(6, 'Cepheid', '4:32', 'cepheid', 5),
+      inside(7, 'Comet Halley', '3:42', 'comet-halley', 2),
+      inside(8, 'Ultra Deep Field', '5:44', 'ultra-deep-field', 4),
+      inside(10, 'Messier 45', '2:26', 'messier-45', 14),
     ],
   },
   beyond: {

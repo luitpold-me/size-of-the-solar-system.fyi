@@ -3,13 +3,14 @@ import type { Sound, SoundName } from './sound.ts'
 import type { IconName } from './ui.ts'
 
 /** Everything that can be pressed. */
-const CONTROLS = 'button, summary, a[href]'
+const CONTROLS = 'button, summary, a[href], [type=radio]'
 /** How loud an icon is: quiet below the pointer, and under a press loud enough to be heard beside its answer. */
 const [POINTED, PRESSED] = [0.7, 1.5]
 
 /** What a press does, as the page itself says it. Its own listeners have run by now, but a fold is yet to move. */
 function answerOf(control: Element): SoundName {
   if (control.role === 'switch') return control.ariaChecked === 'true' ? 'on' : 'off'
+  if (control.matches('[type=radio]')) return 'on'
   if (control.matches('summary')) return (control.parentElement as HTMLDetailsElement).open ? 'close' : 'open'
   // The browser opens a list only after this.
   const list = control instanceof HTMLButtonElement && control.popoverTargetElement

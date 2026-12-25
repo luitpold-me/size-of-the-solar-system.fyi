@@ -59,7 +59,7 @@ test('a pinch on the controls never enlarges the page', async ({ page }) => {
   await pinchOn('#panel h1')
   await page.locator('#panel .close').tap()
   await page.locator('#menu-button').tap()
-  await pinchOn('#menu header')
+  await pinchOn('#menu nav')
   await pinchOn('#menu .body')
 })
 

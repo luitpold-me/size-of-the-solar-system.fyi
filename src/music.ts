@@ -121,7 +121,8 @@ class Player {
     if (deck.at === at) return
     Object.assign(deck, { at, broken: false })
     deck.audio.preload = 'auto'
-    deck.audio.src = FILES + this.tracks[at].file
+    const { file, from } = this.tracks[at]
+    deck.audio.src = `${FILES}${file}#t=${from}`
   }
 
   play() {
@@ -168,6 +169,8 @@ class Player {
   private next() {
     const [old, other] = this.decks
     this.advance()
+    // Should it come next here again, it has to begin anew.
+    old.at = -1
     this.decks.reverse()
     old.fader.go(0, musicConfig.trackCrossfadeMs, () => old.audio.pause())
     other.fader.go(1, musicConfig.trackCrossfadeMs)

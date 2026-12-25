@@ -42,7 +42,8 @@ npm run test:browser    # interactions in real browsers, needs `npx playwright i
 - Work per frame counts: no allocations in inner loops, nothing for what is off screen, no layout reads outside
   `measure()`. Phones are the target.
 - Comments explain a why that the code cannot say, in plain English. No history; that belongs in the commit.
-- Visible text is American English, short, in sentence case, and calm. Units are metric.
+- Visible text is American English, short, in sentence case, and calm. New visible texts need an entry in `src/vi.ts`.
+  Units are metric, US units are an option.
 - Must work in current Chromium, Firefox and Safari, on phones from 360 px width, by keyboard, and with reduced motion.
 - No trackers, no requests to other servers. Stored in the browser are only the options, whether the first flight was
   seen, and the files of the site itself, so that it works without a connection.

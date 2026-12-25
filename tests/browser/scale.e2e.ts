@@ -73,6 +73,25 @@ test('on a phone the ruler moves below the flag, and the system and the galaxy a
   }
 })
 
+test('on a phone, arrows say where the ruler goes on', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await start(page)
+  await page.evaluate(() => window.app.select('earth'))
+  await frames(page, 20)
+  const arrows = () => page.locator('#scale').evaluate((el) => ['::before', '::after'].map((side) => Number(getComputedStyle(el, side).opacity)))
+  await expect.poll(arrows).toEqual([1, 1])
+  await track(page).focus()
+  await page.keyboard.press('Home')
+  await expect.poll(arrows).toEqual([0, 1])
+  await page.keyboard.press('End')
+  await expect.poll(arrows).toEqual([1, 0])
+  // They lie on top, and what they darken can still be pressed.
+  await page.keyboard.press('Home')
+  await expect.poll(arrows).toEqual([0, 1])
+  await page.locator('#scale button', { hasText: 'Galaxy' }).click()
+  await expect(title(page)).toHaveText('Milky Way')
+})
+
 test('the scale is a slider for the keyboard and for screen readers', async ({ page }) => {
   await start(page)
   await expect(track(page)).toHaveRole('slider')

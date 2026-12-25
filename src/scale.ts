@@ -24,6 +24,8 @@ const STEP = 0.1
 const DECADE = 44
 /** Room between two names, and half the width of an icon that waits at the end, px. */
 const [AIR, WAITS] = [6, 22]
+/** Room for an arrow at each end of a ruler that moves, px. */
+const EDGE = 10
 /** So long after a change the flag still says more, ms. */
 const REST = 2500
 
@@ -196,7 +198,7 @@ export class Scale {
   /** Reads the sizes, which change with the window and the texts. */
   measure() {
     const width = this.root.offsetWidth
-    const moves = !this.way && getComputedStyle(this.root).getPropertyValue('--ruler') === 'moves'
+    const moves = !this.way && getComputedStyle(this.root).getPropertyValue('--way') === 'moves'
     for (const m of this.marks) if (!m.el.classList.contains('waits')) m.width = m.el.offsetWidth
     if (width === this.width && moves === this.moves) return
     this.width = width
@@ -226,6 +228,8 @@ export class Scale {
     const awake = this.held !== null || this.pointed || performance.now() - this.changed < REST || this.track.matches(':focus-visible')
     this.root.classList.toggle('awake', awake && !this.way)
     this.root.classList.toggle('quiet', this.quiet)
+    this.root.classList.toggle('lowest', km < least * 1.01)
+    this.root.classList.toggle('highest', km > most / 1.01)
     const { width, moves } = this
     if (moves) this.ticks.style.transform = `translateX(${Math.round(width / 2 - (Math.log10(km) - this.low) * DECADE)}px)`
     else this.ticks.style.transform = ''
@@ -234,12 +238,12 @@ export class Scale {
     this.flag.classList.toggle('left', !moves && x > width * 0.6)
 
     const taken: [number, number][] = []
-    /** How far in the next one can wait on either side, px. */
-    const ends = [4, 4]
+    /** How far in the next one can wait on either side, px. Farther out are the arrows. */
+    const ends = [EDGE, EDGE]
     for (const m of this.marks) {
       let at = this.at(m.mark.km)
       let half = m.width / 2
-      const waits = m.waits && moves && (at < half + ends[0] - 4 || at > width - half - ends[1] + 4)
+      const waits = m.waits && moves && (at < half + ends[0] || at > width - half - ends[1])
       if (waits) {
         const end = at > width / 2 ? 1 : 0
         at = end ? width - ends[1] - WAITS : ends[0] + WAITS

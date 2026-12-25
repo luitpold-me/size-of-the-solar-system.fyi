@@ -36,6 +36,16 @@ export function find<T extends Pick<Body, 'name' | 'key' | 'kind' | 'rank' | 'al
     .sort((x, y) => x.s - y.s || y.b.rank - x.b.rank).slice(0, first).map((x) => x.b)
 }
 
+export interface SearchActions {
+  choose(id: Goal['id']): void
+  /** Somebody went to another line of the list. */
+  moved(): void
+  /** It has just opened or closed. */
+  toggled(open: boolean): void
+  /** Whether it stays when the keyboard of a phone goes away. */
+  stays(): boolean
+}
+
 /** A field that finds an object by its name or kind. It is there only while somebody searches. The list follows the ARIA combobox pattern. */
 export class Search {
   private readonly input = node('input')
@@ -45,23 +55,17 @@ export class Search {
   private readonly root: HTMLElement
   private readonly opener: HTMLElement
   private readonly bodies: readonly Goal[]
-  private readonly choose: (id: Goal['id']) => void
-  /** Told when somebody goes to another line of the list. */
-  private readonly moved: () => void
+  private readonly on: SearchActions
   private found: Goal[] = []
   private active = 0
   /** Opened from the button by keyboard, so that the focus goes back there. */
   private pressed = false
 
-  constructor(root: HTMLElement, opener: HTMLElement, bodies: readonly Goal[], choose: (id: Goal['id']) => void, moved: () => void) {
+  constructor(root: HTMLElement, opener: HTMLElement, bodies: readonly Goal[], on: SearchActions) {
     this.root = root
     this.opener = opener
     this.bodies = bodies
-    this.moved = moved
-    this.choose = (id) => {
-      this.close()
-      choose(id)
-    }
+    this.on = on
     const { input, list } = this
     list.id = 'found'
     list.role = 'listbox'
@@ -74,8 +78,8 @@ export class Search {
 
     // A press on the list or the button must not take the focus from the field, which would close it.
     for (const el of [list, opener]) el.addEventListener('mousedown', (e) => e.preventDefault())
-    opener.addEventListener('click', () => (root.hidden ? this.open() : this.close()))
-    input.addEventListener('blur', () => this.close())
+    opener.addEventListener('click', () => (this.open ? this.close() : this.show()))
+    input.addEventListener('blur', () => on.stays() || this.close())
     input.addEventListener('input', () => this.update())
     input.addEventListener('keydown', (e) => {
       const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
@@ -90,24 +94,34 @@ export class Search {
     })
   }
 
-  open() {
+  get open() {
+    return !this.root.hidden
+  }
+
+  show() {
     this.pressed = document.activeElement === this.opener
     this.input.value = ''
-    this.show(true)
+    this.toggle(true)
     this.update()
     this.input.focus()
   }
 
-  private close() {
-    if (this.root.hidden) return
-    this.show(false)
+  close() {
+    if (!this.open) return
+    this.toggle(false)
     this.input.blur()
   }
 
-  private show(on: boolean) {
+  private choose(id: Goal['id']) {
+    this.close()
+    this.on.choose(id)
+  }
+
+  private toggle(on: boolean) {
     this.root.hidden = !on
     this.opener.ariaExpanded = this.input.ariaExpanded = String(on)
     if (!on) this.count.textContent = ''
+    this.on.toggled(on)
   }
 
   private update() {
@@ -127,7 +141,7 @@ export class Search {
   }
 
   private go(i: number) {
-    if (i !== this.active) this.moved()
+    if (i !== this.active) this.on.moved()
     this.mark(i)
   }
 

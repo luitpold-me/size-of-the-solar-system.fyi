@@ -189,7 +189,8 @@ Picture for link previews (preview.jpg)
   Drawn by this site with the map and rings of Saturn, the stars and the typeface named here, under the same terms.
 
 
-Music (in the folder music/), changed: converted to AAC, volume adjusted, and crossfaded during playback
+Music (in the folder music/), changed: converted to AAC, volume adjusted, and during playback
+crossfaded and without the almost silent first seconds
 
   In the solar system   Music by Stellardrone, from the album "Light Years" (2013)
                         https://stellardrone.bandcamp.com/album/light-years

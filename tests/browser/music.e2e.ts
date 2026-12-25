@@ -9,9 +9,10 @@ test.use({ music: true })
  * ones the page asks for. WebKit loads music past the tools of Playwright, so all of it happens in the page.
  */
 async function listen(page: Page, { seconds = 60, missing = [] }: { seconds?: number; missing?: string[] } = {}) {
-  await page.addInitScript(({ seconds, missing }) => {
+  const starts = Object.fromEntries(Object.values(ALBUMS).flatMap(({ tracks }) => tracks.map(({ file, from }) => [file, from])))
+  await page.addInitScript(({ seconds, missing, starts }) => {
     const rate = 8000
-    const tone = (hertz: number) => {
+    const tone = (hertz: number, seconds: number) => {
       const wave = Int16Array.from({ length: seconds * rate }, (_, i) => 8000 * Math.sin((2 * Math.PI * hertz * i) / rate))
       const head = new DataView(new ArrayBuffer(44))
       const word = (text: string, at: number) => [...text].forEach((c, i) => head.setUint8(at + i, c.charCodeAt(0)))
@@ -26,13 +27,16 @@ async function listen(page: Page, { seconds = 60, missing = [] }: { seconds?: nu
       head.setUint32(40, wave.byteLength, true)
       return URL.createObjectURL(new Blob([head, wave], { type: 'audio/wav' }))
     }
-    const files = { system: tone(220), beyond: tone(330), nothing: URL.createObjectURL(new Blob(['no music'], { type: 'text/plain' })) }
+    const nothing = URL.createObjectURL(new Blob(['no music'], { type: 'text/plain' }))
     const asked: string[] = []
+    const audios: Record<string, HTMLMediaElement> = {}
     const src = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src')!
     Object.defineProperty(HTMLMediaElement.prototype, 'src', { ...src, set(url: string) {
-      const file = url.split('music/')[1]
+      const [file, start] = url.split('music/')[1].split('#')
       if (!asked.includes(file)) asked.push(file)
-      src.set!.call(this, missing.includes(file) ? files.nothing : files[file.split('/')[0] as 'system' | 'beyond'])
+      audios[file] = this
+      // Each lasts so long from where it starts.
+      src.set!.call(this, missing.includes(file) ? nothing : `${tone(file.startsWith('system') ? 220 : 330, starts[file] + seconds)}#${start}`)
     } })
     // Listens in at the way to the speaker.
     const connect = AudioNode.prototype.connect as (...to: unknown[]) => AudioNode
@@ -50,8 +54,8 @@ async function listen(page: Page, { seconds = 60, missing = [] }: { seconds?: nu
       ear.getFloatTimeDomainData(wave)
       return ear.context.state === 'running' ? Math.max(...wave.map(Math.abs)) : 0
     }))
-    Object.assign(window, { asked, loud, missing })
-  }, { seconds, missing })
+    Object.assign(window, { asked, audios, loud, missing })
+  }, { seconds, missing, starts })
   return () => page.evaluate(() => (window as unknown as { asked: string[] }).asked)
 }
 const loud = (page: Page) => page.evaluate(() => (window as unknown as { loud(): number }).loud())
@@ -90,6 +94,20 @@ test('music begins with the first press, and another album plays among the stars
   expect(await asked()).toEqual([first, other])
 })
 
+test('a track that begins almost silent is played from where it can be heard', async ({ page }) => {
+  // In the order of the album.
+  await page.addInitScript(() => { Math.random = () => 0.999 })
+  await listen(page)
+  await start(page)
+  await page.mouse.click(600, 200)
+  const [{ file, title, from }] = ALBUMS.system.tracks
+  await expect(line(page)).toHaveText(`${title} by Stellardrone`)
+  const at = await page.evaluate((file) => (window as unknown as { audios: Record<string, HTMLMediaElement> }).audios[file].currentTime, file)
+  expect(from).toBeGreaterThan(5)
+  expect(at).toBeGreaterThanOrEqual(from)
+  expect(at).toBeLessThan(from + 8)
+})
+
 test('it can be switched off, and stays off', async ({ page }) => {
   const asked = await listen(page)
   await start(page)
@@ -115,6 +133,20 @@ test('it can be switched off, and stays off', async ({ page }) => {
   await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
   await expect(line(page)).toHaveText(BEYOND)
   await expect.poll(() => loud(page)).toBeGreaterThan(0.05)
+})
+
+test('on a phone, the button in the bar and the switch in the menu above it say the same', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 })
+  await listen(page)
+  await start(page)
+  await openMenu(page, 'Music')
+  const lever = page.getByRole('switch', { name: 'Music' })
+  await expect(lever).toHaveAttribute('aria-checked', 'true')
+  await expect.poll(() => loud(page)).toBeGreaterThan(0.05)
+  await button(page).click()
+  await expect(lever).toHaveAttribute('aria-checked', 'false')
+  await lever.click()
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('whoever saves data has to ask for it', async ({ page }) => {
@@ -188,8 +220,8 @@ test('its volume and its credits are in the menu', async ({ page }) => {
   await expect(menu.getByRole('link', { name: 'Creative Commons Attribution 4.0' })).toHaveCount(2)
 
   const slider = menu.getByRole('slider', { name: 'Volume' })
-  await expect(slider).toHaveValue('0.5')
-  await expect.poll(() => loud(page)).toBeGreaterThan(0.11)
+  await expect(slider).toHaveValue('0.35')
+  await expect.poll(() => loud(page)).toBeGreaterThan(0.07)
   await slider.focus()
   await page.keyboard.press('Home')
   await expect.poll(() => loud(page)).toBeLessThan(1e-3)

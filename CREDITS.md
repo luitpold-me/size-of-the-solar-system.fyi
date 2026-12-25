@@ -36,6 +36,6 @@ https://chriszabriskie.com
 - I Hope to Be Able to Live the Rest of My Life Without Ever Having to Make That Choice
 - The Definition of Insanity Is Doing Something Over and Over and Over, Right?
 
-Changes: converted to AAC, volume adjusted, and crossfaded during playback.
+Changes: converted to AAC, volume adjusted, and during playback crossfaded and without the almost silent first seconds.
 
 The artists do not endorse this project.

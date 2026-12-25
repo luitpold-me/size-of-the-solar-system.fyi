@@ -215,7 +215,7 @@ test('cards are simple at first, and both the card and the menu show more', asyn
   await page.keyboard.press('Escape')
   await openMenu(page, 'Options')
   await expect(page.locator('#menu h1')).toHaveText('Options')
-  await expect(page.locator('#menu h2')).toHaveText(['Language', 'Units', 'Clock', 'View', 'Sound', 'Controls'])
+  await expect(page.locator('#menu h2')).toHaveText(['App & display', 'View', 'Sound', 'Controls'])
   const details = page.getByRole('switch', { name: 'Detailed cards' })
   await expect(details).toHaveAttribute('aria-checked', 'true')
   await details.click()
@@ -737,3 +737,133 @@ test('buttons begin where the words above them do, and show what is pressed', as
     await page.keyboard.press('Escape')
   }
 })
+
+test.describe('what the bar of a phone opens', () => {
+  test.use({ viewport: { width: 390, height: 780 } })
+  const BAR = 52
+  const [menu, find, light, views] = ['#menu-button', '#find-button', '#light', '#view-button']
+  const boxes: Record<string, string> = { [menu]: '#menu', [find]: '#search', [light]: '#panel', [views]: '#modes' }
+
+  test('it rises from the bar, one at a time, and its button closes it again', async ({ page }) => {
+    await start(page)
+    const opened = (only: string | null) => expect.poll(() => page.evaluate((boxes) => Object.entries(boxes).filter(([, box]) => document.querySelector(box)!.checkVisibility()).map(([button]) => button), boxes)).toEqual(only ? [only] : [])
+    /** Yellow, like everything that is on. */
+    const marked = () => page.locator('#views > button, #light').evaluateAll((all) => all.filter((el) => getComputedStyle(el).backgroundColor === 'rgb(242, 226, 5)').map((el) => `#${el.id}`))
+    await opened(null)
+    // Every one after every other one.
+    for (const button of [menu, find, light, views, menu, light, find, views, light, menu, views, find, menu]) {
+      await page.locator(button).click()
+      await opened(button)
+      await expect.poll(marked).toEqual([button])
+      const { x, y, width, height } = (await page.locator(boxes[button]).boundingBox())!
+      expect([x, width, y + height], button).toEqual([0, 390, 780 - BAR])
+      if (button !== views) expect(y, button).toBe(0)
+    }
+    for (const button of [menu, find, light, views]) {
+      await page.locator(button).click()
+      if (button === menu) await opened(null)
+      else {
+        await opened(button)
+        await page.locator(button).click()
+        await opened(null)
+      }
+      await expect.poll(marked).toEqual([])
+    }
+    expect(await page.evaluate(() => window.app.places.length)).toBeGreaterThan(0)
+  })
+
+  test('the keyboard reaches the bar and what is open, and nothing below', async ({ page }) => {
+    await start(page)
+    for (const button of [menu, find, light]) {
+      await page.locator(button).focus()
+      await page.keyboard.press('Enter')
+      await expect(page.locator(boxes[button])).toBeVisible()
+      expect(await page.locator('#time, #title, #scale, #labels').evaluateAll((all) => all.map((el) => (el as HTMLElement).inert)), button).toEqual([true, true, true, true])
+      await expect(page.locator('#bar')).toHaveJSProperty('inert', false)
+      await page.keyboard.press('Escape')
+      await expect(page.locator(boxes[button])).toBeHidden()
+      await expect(page.locator(button)).toBeFocused()
+      expect(await page.locator('#time, #title, #scale, #labels').evaluateAll((all) => all.map((el) => (el as HTMLElement).inert)), button).toEqual([false, false, false, false])
+    }
+    // From a button that is covered by what it opens.
+    await page.keyboard.press('h')
+    await page.locator('#title .go').focus()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#menu h1')).toHaveText('Tours')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#title .go')).toBeFocused()
+  })
+
+  test('the search stays when its field loses the focus, as when the keyboard of a phone goes away', async ({ page }) => {
+    await start(page)
+    await page.locator(find).click()
+    await page.keyboard.type('mars')
+    await page.locator('#search input').evaluate((el: HTMLElement) => el.blur())
+    await page.locator('#found li').first().click()
+    await expect(title(page)).toHaveText('Mars')
+    await expect(page.locator('#search')).toBeHidden()
+    // The way back of the browser leads out of it, too.
+    await page.locator(find).click()
+    await page.goBack()
+    await expect(title(page)).toHaveText('Solar System')
+    await expect(page.locator('#search')).toBeHidden()
+  })
+
+  test('a window that becomes wide closes what lay above the bar', async ({ page }) => {
+    await start(page)
+    await page.locator(menu).click()
+    await page.setViewportSize({ width: 1200, height: 800 })
+    await expect(page.locator('#menu')).toBeHidden()
+    await page.locator(menu).click()
+    await expect(page.locator('#menu')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#menu')).toBeHidden()
+  })
+})
+
+for (const width of [390, 1200]) {
+  test(`every sheet is closed at its upper right corner, ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 780 })
+    await start(page)
+    await page.evaluate(() => window.app.select('earth'))
+    await openDetails(page)
+    await closeAtCorner(page, '#panel')
+    if (width > 940) await closeAtCorner(page, '#menu', () => page.locator('#menu-button').click())
+  })
+}
+/** Opens it, if that is still to be done, and closes it where people look for that. */
+async function closeAtCorner(page: Page, sheet: string, open = async () => {}) {
+  await open()
+  const [box, close] = [(await page.locator(sheet).boundingBox())!, (await page.locator(`${sheet} .close`).boundingBox())!]
+  expect(box.x + box.width - close.x - close.width).toBeLessThan(16)
+  expect(close.y - box.y).toBeLessThan(16)
+  await page.locator(`${sheet} .close`).click()
+  await expect(page.locator(sheet)).toBeHidden()
+}
+
+for (const [width, height] of [[390, 780], [1200, 800], [780, 360]]) {
+  test(`without the ruler, everything moves down, ${width} × ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await start(page)
+    const [ruler, bottom] = [page.locator('#scale'), async () => { const box = (await page.locator('#title').boundingBox())!; return box.y + box.height }]
+    await expect(ruler).toBeVisible()
+    const before = await bottom()
+    await openMenu(page, 'Options')
+    await page.getByRole('switch', { name: 'Scale' }).click()
+    await page.keyboard.press('Escape')
+    await expect(ruler).toBeHidden()
+    expect(await bottom() - before).toBeGreaterThan(45)
+    // The middle of the view moves along, and the wheel still zooms.
+    await frames(page, 30)
+    const sun = await place(page, 'sun')
+    expect(sun.y).toBeGreaterThan(height * 0.25)
+    expect(sun.y).toBeLessThan(height * 0.6)
+    await page.reload()
+    await page.waitForFunction(() => window.app?.complete)
+    await expect(ruler).toBeHidden()
+    await page.click('#light')
+    await page.locator('.pick', { hasText: 'Mars' }).click()
+    await expect(title(page)).toHaveText('Sunlight to Mars')
+    await expect(ruler).toBeHidden()
+  })
+}

@@ -4,14 +4,14 @@ import { GROUPS } from './groups.ts'
 import { GUIDES, type Guide } from './guides.ts'
 import { version } from '../package.json'
 import { REPOSITORY } from './feedback.ts'
-import { barButton, button, feedbackLink, icon, link, node, type IconName } from './ui.ts'
+import { barButton, button, feedbackLink, icon, iconButton, link, node, type IconName } from './ui.ts'
 import { us } from './units.ts'
 import { language, locale, tr } from './words.ts'
 
 const touch = () => matchMedia('(pointer: coarse)').matches
 
-/** What people can switch, the language if they picked one, units and clock, how loud the music is, and whether the first flight is still to come. Kept in this browser only. */
-const DEFAULTS = { language: '' as '' | 'en' | 'vi', units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, figures: false, details: false }
+/** What people can switch, the language if they picked one, units and clock, whether there is a ruler, how loud the music is, and whether the first flight is still to come. Kept in this browser only. */
+const DEFAULTS = { language: '' as '' | 'en' | 'vi', units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', scale: true, volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, figures: false, details: false }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 const BASE = import.meta.env.BASE_URL
@@ -29,6 +29,7 @@ function load(): Settings {
 }
 
 interface Switch { key: Exclude<keyof Settings, 'volume' | 'language' | 'units' | 'clock'>; name: string; text: string }
+const SCALE: Switch = { key: 'scale', name: tr('Scale'), text: tr('The ruler at the bottom. Drag it to zoom.') }
 const VIEW: Switch[] = [
   { key: 'night', name: tr('Brighten night sides'), text: tr('Off, they are black.') },
   { key: 'orbits', name: tr('Orbits and flight paths'), text: tr('Of planets, moons, stars, and probes.') },
@@ -70,7 +71,11 @@ export interface MenuActions {
   /** The link to what is on the screen. */
   view(): string
   share(): void
+  /** Whether it lies above the bar, which then stays in use, instead of on top of everything. */
+  above(): boolean
   opened(): void
+  /** Just before it closes. */
+  closes(): void
   /** Whether something else begins now. */
   closed(more: boolean): void
 }
@@ -99,9 +104,9 @@ export class Menu {
     this.on = on
     this.dialog.id = 'menu'
     this.dialog.ariaLabel = tr('Menu')
-    const close = barButton('close', tr('Close'), tr('Close'), () => this.close())
+    const close = iconButton('close', tr('Close'), () => this.close(), 'close')
     close.autofocus = true
-    this.dialog.append(node('div', 'sheet', node('header', '', close, this.back), this.body))
+    this.dialog.append(node('div', 'sheet', node('header', '', this.back, close), this.body))
     document.body.append(this.dialog)
 
     // The dialog itself is only hit outside its content.
@@ -122,7 +127,8 @@ export class Menu {
   show(section: Section | null = null) {
     if (this.open) return
     this.go(section, false)
-    this.dialog.showModal()
+    if (this.on.above()) this.dialog.show()
+    else this.dialog.showModal()
     this.on.opened()
   }
 
@@ -154,6 +160,7 @@ export class Menu {
 
   close(then: (() => void) | null = null) {
     this.then = then
+    this.on.closes()
     this.dialog.close()
   }
 
@@ -162,14 +169,15 @@ export class Menu {
     try {
       localStorage.setItem(KEY, JSON.stringify(this.settings))
     } catch { /* Works until the page closes. */ }
+    // On a phone, the bar has a button for one of them, too.
+    const shown = this.body.querySelector<HTMLButtonElement>(`button[name=${key}]`)
+    if (shown) shown.ariaChecked = String(value)
     this.on.settings(this.settings, key)
   }
 
   private switch({ key, name, text }: Switch) {
-    const el = button('', () => {
-      this.set(key, !this.settings[key])
-      el.ariaChecked = String(this.settings[key])
-    }, 'switch')
+    const el = button('', () => this.set(key, !this.settings[key]), 'switch')
+    el.name = key
     el.role = 'switch'
     el.ariaChecked = String(this.settings[key])
     el.append(node('span', '', name, node('small', '', text)), node('i'))
@@ -192,38 +200,46 @@ export class Menu {
       node('label', 'volume', tr('Volume'), slider),
       ...album(ALBUMS.system, tr('In the solar system')),
       ...album(ALBUMS.beyond, tr('Beyond it')),
-      node('p', 'made', tr('Changed for this site: the file format, the volume, and one track fades into the next. The artists do not endorse this site.')),
+      node('p', 'made', tr('Changed for this site: the file format and the volume. One track fades into the next, and almost silent first seconds are skipped. The artists do not endorse this site.')),
     ]
   }
 
   private options() {
     const part = (title: string, list: Switch[]) => [node('h2', '', title), ...list.map((s) => this.switch(s))]
-    /** One of several, side by side. */
-    const choice = <T extends string>(title: string, now: T, all: Record<T, string>, pick: (id: T) => void) => {
-      const buttons = (Object.entries(all) as [T, string][]).map(([id, name]) => {
-        const el = button(name, () => {
-          if (el.ariaPressed === 'true') return
-          for (const b of buttons) b.ariaPressed = String(b === el)
+    /** One of several. The row looks like that of a switch, says what is picked, and unfolds all of them. */
+    const choice = <T extends string>(name: string, text: string, now: T, all: Record<T, string>, pick: (id: T) => void) => {
+      const picked = node('b', '', all[now])
+      const list = node('div', '', ...(Object.entries(all) as [T, string][]).map(([id, words]) => {
+        const input = node('input')
+        Object.assign(input, { type: 'radio', name, checked: id === now })
+        input.addEventListener('change', () => {
+          picked.textContent = words
           pick(id)
-        }, 'text')
-        el.ariaPressed = String(id === now)
-        return el
-      })
-      const group = node('div', 'choice', ...buttons)
-      group.role = 'group'
-      group.ariaLabel = title
-      return [node('h2', '', title), group]
+        })
+        return node('label', 'option', input, words)
+      }))
+      list.role = 'radiogroup'
+      list.ariaLabel = name
+      const el = node('details', 'choice', node('summary', '', node('span', '', name, node('small', '', text)), picked), list)
+      // Of those with the same name, only one is open.
+      el.name = 'choice'
+      return el
     }
     /** These two are in nearly every text, so all of them are written anew. The view stays, it is in the history. */
     const rewrite = (key: 'language' | 'units') => (id: 'en' | 'vi' | 'metric' | 'us') => {
       this.set(key, id)
       location.reload()
     }
-    const languages = choice(tr('Language'), language, { en: 'English', vi: 'Tiếng Việt' }, rewrite('language'))
-    languages[1].querySelectorAll('button').forEach((el, i) => (el.lang = ['en', 'vi'][i]))
-    return [...languages,
-      ...choice(tr('Units'), us ? 'us' : 'metric', { metric: tr('Metric'), us: tr('US') }, rewrite('units')),
-      ...choice(tr('Clock'), this.settings.clock, { h23: tr('24 hours'), h12: tr('12 hours') }, (id) => this.set('clock', id)), ...part(tr('View'), VIEW), ...part(tr('Sound'), SOUND), ...part(tr('Controls'), [...CONTROLS, ...(touch() ? [] : [KEY_SWITCH])])]
+    const languages = choice(tr('Language'), 'English, Tiếng Việt', language, { en: 'English', vi: 'Tiếng Việt' }, rewrite('language'))
+    languages.querySelectorAll('label').forEach((el, i) => (el.lang = ['en', 'vi'][i]))
+    return [
+      node('h2', '', tr('App & display')),
+      languages,
+      choice(tr('Units'), tr('For distances, sizes, and speeds.'), us ? 'us' : 'metric', { metric: tr('Metric'), us: tr('US') }, rewrite('units')),
+      choice(tr('Clock'), tr('In your local time.'), this.settings.clock, { h23: tr('24 hours'), h12: tr('12 hours') }, (id) => this.set('clock', id)),
+      this.switch(SCALE),
+      ...part(tr('View'), VIEW), ...part(tr('Sound'), SOUND), ...part(tr('Controls'), [...CONTROLS, ...(touch() ? [] : [KEY_SWITCH])]),
+    ]
   }
 
   private controls() {

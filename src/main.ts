@@ -52,7 +52,7 @@ import { RANGE, fromUnix, now, toUnix } from './time.ts'
 import { KM, formatKm, formatSize, formatSpeed, sig, us } from './units.ts'
 import { firstFlight } from './tour.ts'
 import { Voyage, isGoal, nextFlight, type Transfer } from './transfer.ts'
-import { References, barButton, button, feedbackLink, glyph, iconButton, link, mainButton, node, setIcon, type IconName } from './ui.ts'
+import { References, button, feedbackLink, glyph, iconButton, link, mainButton, node, setIcon, type IconName } from './ui.ts'
 import { vistaOf, type Vista, type VistaId } from './vistas.ts'
 import { language, locale, tr } from './words.ts'
 
@@ -1176,7 +1176,7 @@ async function start() {
   const [sheetHead, sheetBody] = [node('header'), node('div', 'body')]
   sheetBody.tabIndex = -1
   sheetBody.role = 'region'
-  panelBox.append(barButton('close', tr('Close'), tr('Close'), () => showSheet(null), 'close'), sheetHead, sheetBody)
+  panelBox.append(iconButton('close', tr('Close'), () => showSheet(null), 'close'), sheetHead, sheetBody)
   /** Both update their own numbers. */
   let refreshTitle = () => {}
   let refreshSheet = () => {}
@@ -1224,9 +1224,9 @@ async function start() {
     // Its list has the probes that leave the solar system.
     if (next === 'light' && !smallMoons) return later(() => showSheet(next))
     if (answer && next !== sheet) sound.play(next ? 'open' : 'close')
-    if (next) modes.hidePopover()
     const inside = panelBox.contains(document.activeElement)
     if (next && !inside) opener = document.activeElement
+    if (next) makeRoom('sheet')
     sheet = next
     hint()
     render()
@@ -1241,15 +1241,28 @@ async function start() {
     measure()
   }
 
-  /** On a phone, a sheet covers everything. */
-  const covered = () => sheet !== null && layout === 'tall'
-  const behind = ['#bar', '#labels', '#title', '#scale', '#center', '#messages'].map((s) => $(s))
+  /** On a phone, what opens covers everything. What the bar opens leaves the bar free. */
+  const covered = () => layout === 'tall' && (sheet !== null || menu.open || search.open)
+  const behind = ['#labels', '#title', '#scale', '#center', '#messages', '#time'].map((s) => $(s))
   /** What cannot be seen is not there for the keyboard either. */
-  const cover = () => { for (const el of behind) el.inert = covered() }
+  function cover(on = covered()) {
+    for (const el of behind) el.inert = on
+    $('#bar').inert = on && (sheet === 'details' || sheet === 'sources')
+  }
+  /** On a phone, one thing at a time lies above the bar. Elsewhere, only the list of views would cover what opens. */
+  function makeRoom(from: 'menu' | 'search' | 'sheet' | 'views') {
+    if (from !== 'views') modes.hidePopover()
+    if (layout !== 'tall') return
+    if (from !== 'menu' && menu.open) menu.close(() => {})
+    if (from !== 'search') search.close()
+    if (from !== 'sheet' && sheet) showSheet(null, false)
+  }
 
   /** One step back. False if there is nothing to leave. */
   function goBack() {
-    if (sheet) showSheet(null)
+    if (menu.open) menu.close()
+    else if (search.open) search.close()
+    else if (sheet) showSheet(null)
     else if (panel) closePanel()
     else if (row) overview()
     else return false
@@ -1265,7 +1278,7 @@ async function start() {
   /** Where the system has a gesture or a button to go back, as on Android, that closes what lies open before it leaves the place. */
   let back: CloseWatcher | null = null
   function watchBack() {
-    const wanted = sheet !== null && coarse.matches && 'CloseWatcher' in window
+    const wanted = (sheet !== null || covered()) && coarse.matches && 'CloseWatcher' in window
     if (wanted === (back !== null)) return
     if (!wanted) {
       back!.destroy()
@@ -1274,7 +1287,7 @@ async function start() {
     back = new CloseWatcher()
     back.onclose = () => {
       back = null
-      if (sheet) showSheet(null)
+      if (sheet || covered()) goBack()
     }
   }
 
@@ -1383,7 +1396,7 @@ async function start() {
   /** Before somebody goes to another place. Moving and zooming are no steps, or the way back would be endless. */
   function leave() {
     // Light that arrives leads on by itself, and takes nothing away from somebody who reads.
-    if (covered() && !quiet) showSheet(null, false)
+    if (sheet && layout === 'tall' && !quiet) showSheet(null, false)
     if (left || quiet || tour !== null || addressed === undefined) return
     left = entryNow()
   }
@@ -1404,7 +1417,8 @@ async function start() {
   function goTo({ view, guide: at }: Entry) {
     const [seen, of] = [readView(view ?? ''), GUIDES.find(({ id }) => id === at?.id)]
     if (menu.open) menu.close()
-    if (covered()) showSheet(null, false)
+    search.close()
+    if (sheet && layout === 'tall') showSheet(null, false)
     quietly(() => {
       if (!seen) return void (readAddress({ hash: '', pathname: location.pathname }) || overview())
       if (!smallMoons && (of || needsRest(seen))) return later(() => goTo({ entry, view, guide: at }))
@@ -1626,6 +1640,7 @@ async function start() {
     refreshSheet = () => {}
     panelBox.hidden = !sheet
     document.body.classList.toggle('open', sheet !== null)
+    panelBox.dataset.sheet = sheet ?? ''
     cover()
     if (!sheet) return [sheetHead, sheetBody].forEach((el) => el.replaceChildren())
     const content = sheet === 'details' ? detailsOf(panel!) : { sources: sourcesPanel, light: lightPanel }[sheet]()
@@ -2008,8 +2023,11 @@ async function start() {
       scene.brightNights = s.night
       sound.on = s.sound
       redraw = true
-      // Behind the open menu no time passes, and the clock would wait for it.
+      // Behind the open menu no time passes, and the clock and the buttons would wait for it.
       if (changed === 'clock') sinceText = 1
+      if (changed) showStates()
+      document.documentElement.classList.toggle('no-ruler', !s.scale)
+      if (changed === 'scale') measure()
       if (panel?.kind === 'body') render()
     },
     sources: () => showSheet('sources'),
@@ -2017,18 +2035,37 @@ async function start() {
     guide: startGuide,
     view: viewLink,
     share,
+    above: () => layout === 'tall',
     opened() {
       present = isNow()
       held.clear()
       tip.hidden = true
       sound.play('open')
+      makeRoom('menu')
+      menuButton.ariaExpanded = 'true'
+      // No frame does it behind the menu.
+      showStates()
+      cover()
+      watchBack()
     },
+    // The focus goes back to where it was, and that has to be there again.
+    closes: () => cover(false),
     closed(more) {
       if (present) t = now()
       if (!more) sound.play('close')
+      menuButton.ariaExpanded = 'false'
+      cover()
+      watchBack()
     },
   })
-  $('#menu-button').addEventListener('click', () => menu.show())
+  const menuButton = $('#menu-button')
+  menuButton.ariaExpanded = 'false'
+  menuButton.addEventListener('click', () => {
+    if (!menu.open) return menu.show()
+    menu.close()
+    // The dialog says so later, and the button is heard now.
+    menuButton.ariaExpanded = 'false'
+  })
 
   // ---- music ------------------------------------------------------------------------------
   const playing = $('#playing')
@@ -2053,7 +2090,6 @@ async function start() {
     // It is on from the start, but silent until the first press. If this is the first one, somebody wants to hear it.
     if (settings.music && !music.playing) return music.start()
     menu.set('music', !settings.music)
-    showStates()
   }
   $('#music').addEventListener('click', toggleMusic)
   for (const type of ['pointerup', 'touchend', 'click', 'keydown']) {
@@ -2075,7 +2111,16 @@ async function start() {
     if (zones.near(au)) music.prepare(zone === 'system' ? 'beyond' : 'system')
   }
 
-  const search = new Search($('#search'), $('#find-button'), THINGS, choose, () => sound.play('notch'))
+  const search = new Search($('#search'), $('#find-button'), THINGS, {
+    choose,
+    moved: () => sound.play('notch'),
+    toggled(open) {
+      if (open) makeRoom('search')
+      cover()
+      watchBack()
+    },
+    stays: () => layout === 'tall',
+  })
   /** Whether a globe can be on the screen, or its edge. */
   function facing(id: BodyId) {
     const away = sub(system.position(id, t), eyeInSpace())
@@ -2115,6 +2160,7 @@ async function start() {
   }, true)
   // Not `toggle`, which can come so much later that the press and the list would be heard one after the other.
   modes.addEventListener('beforetoggle', ({ newState }) => {
+    if (newState === 'open') makeRoom('views')
     viewButton.ariaExpanded = String(newState === 'open')
     sound.play(newState === 'open' ? 'open' : 'close')
   })
@@ -2211,8 +2257,11 @@ async function start() {
   /** Shift changes what the plus and minus keys report, and may be let go before them. */
   const keyOf = (e: KeyboardEvent) => ({ '=': '+', '*': '+', _: '-' })[e.key] ?? e.key.toLowerCase()
   addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || menu.open || e.target instanceof HTMLInputElement) return
+    if (e.ctrlKey || e.metaKey || e.altKey) return
     const key = keyOf(e)
+    // On top of everything, the browser closes it.
+    if (menu.open && layout === 'tall' && key === 'escape') return menu.close()
+    if (menu.open || e.target instanceof HTMLInputElement) return
     if (tour !== null) {
       if (key === 'tab' || key === 'shift') return
       e.preventDefault()
@@ -2242,10 +2291,10 @@ async function start() {
       },
     }
     // Whatever a key opens would lie behind the list.
-    if (key === '/' || (actions[key] && key !== 'escape')) modes.hidePopover()
+    if (actions[key] && key !== 'escape') modes.hidePopover()
     if (key === '/') {
       e.preventDefault()
-      search.open()
+      search.show()
     } else if (key === ' ' && !onButton) {
       e.preventDefault()
       togglePause()
@@ -2489,7 +2538,13 @@ async function start() {
     modes.hidePopover()
     scene.resize(innerWidth, innerHeight)
     redraw = true
+    const before = layout
     measure()
+    // Above the bar, or on top of everything: these two open one way or the other.
+    if ((before === 'tall') !== (layout === 'tall')) {
+      if (menu.open) menu.close()
+      search.close()
+    }
     // A phone that was turned has another side to put the stars along.
     if (posed && posed === figure()?.id) stepAside(posed, 1)
   }
