@@ -163,6 +163,9 @@ function pageOf(thing: Thing, today: number): Page {
         '@type': 'Dataset', name: `Values of ${about.name}`, description: text + end, isAccessibleForFree: true,
         variableMeasured: [...lasting.map((f) => property(f)), ...dated.map((f) => property(f, minute(t))), ...(about.more?.facts ?? []).map((f) => property(f))],
         citation: all.map((s) => s.url),
+        creator: { '@type': PERSON['@type'], '@id': PERSON['@id'], name: PERSON.name, url: PERSON.url },
+        // The values belong to many sources. This names the terms of each.
+        license: `${ORIGIN}credits.txt`,
       },
     },
   }

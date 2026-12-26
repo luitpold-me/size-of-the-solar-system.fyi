@@ -74,6 +74,8 @@ describe('pages', () => {
     expect(html).toContain('<link rel="canonical" href="https://size-of-the-solar-system.fyi/europa/"')
     const data = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/.exec(html)![1])
     expect(data.mainEntity.variableMeasured).toContainEqual({ '@type': 'PropertyValue', name: 'Diameter at the equator', value: '3,125.2 km' })
+    expect(data.mainEntity.creator).toMatchObject({ '@type': 'Person', name: expect.any(String), url: expect.stringMatching(/^https:/) })
+    expect(data.mainEntity.license).toBe('https://size-of-the-solar-system.fyi/credits.txt')
     expect(fill(index, pageAt('/'))).toContain('<base href="./"')
   })
 
