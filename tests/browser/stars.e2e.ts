@@ -377,9 +377,18 @@ test('the Milky Way from outside has its glow, its dots, and a card, and the way
   for (const name of ['Sun', 'Perseus Arm']) await expect(label(page, name)).toBeVisible()
   // In the whole galaxy, single stars would all stand in one spot.
   expect(await page.evaluate(() => window.app.places.filter(({ id }) => id.startsWith('star-')).length)).toBe(0)
-  // An arm has no card of its own, so its name opens that of the galaxy.
-  await label(page, 'Perseus Arm').click()
+  // The circle has no card of its own, so its name opens that of the galaxy.
+  await label(page, 'Nearly all stars we see').click()
   await expect(page.locator('#panel')).toContainText('Cepheids, pulsating stars3,342')
+  await page.keyboard.press('Escape')
+  await label(page, 'Perseus Arm').click()
+  await expect(title(page)).toHaveText('Perseus Arm')
+  await expect(page).toHaveURL(/\/perseus-arm\/$/)
+  await openDetails(page)
+  await expect(page.locator('#panel')).toContainText('Measured places in it41')
+  await page.keyboard.press('Escape')
+  await page.locator('#title').getByRole('button', { name: 'Milky Way' }).click()
+  await expect(title(page)).toHaveText('Milky Way')
   // Closes the details, then lets go of the galaxy, then opens the menu.
   for (let i = 0; i < 3; i++) await page.keyboard.press('Escape')
   await openMenu(page, 'Options')

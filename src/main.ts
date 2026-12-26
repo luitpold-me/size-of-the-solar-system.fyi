@@ -3,7 +3,7 @@ import { SIGNAL, accentOf } from './accents.ts'
 import { aboutOf } from './about.ts'
 import { ROUTES, SITE, THINGS, addressOf, routeAt, thingAt, type Thing } from './addresses.ts'
 import { ALBUMS, Zones, type Track, type Zone } from './albums.ts'
-import { TRACES, traceOf } from './arms.ts'
+import { TRACES, armOf, traceOf } from './arms.ts'
 import { BODIES, MARKED, STARS, called, info, isDeep, isProbe, isStar, moonsOf, type Body, type BodyId } from './bodies.ts'
 import paths from './data/ephemeris.json'
 import firstFile from './data/ephemeris-first.bin?url'
@@ -224,7 +224,8 @@ async function start() {
   const absent = () => (panel?.kind === 'absent' ? panel.id : null)
   const vista = () => (panel?.kind === 'vista' ? panel.id : panel?.kind === 'guide' ? guide!.vista : null)
   /** Like the borders, the lines in the galaxy cannot be seen in reality. */
-  const traced = () => settings.borders || vista() === 'galaxy'
+  const armNow = () => armOf(vista() ?? '')?.id ?? null
+  const traced = () => settings.borders || Boolean(vistaOf(vista() ?? '')?.wide)
 
   interface Ride {
     to: BodyId
@@ -470,8 +471,8 @@ async function start() {
   /** Goes to whatever has a name. */
   function choose(id: LabelId | GroupId | FigureId | VistaId) {
     const card = cardOf(id)
-    // A line in the galaxy has no card of its own. Somebody who points at one is already there, and the card of the galaxy tells about it.
-    if (traceOf(id)) {
+    // The circle around the Sun has no card of its own. Somebody who points at it is already there, and the card of the galaxy tells about it.
+    if (traceOf(id) && !vistaOf(id)) {
       tellOf(card)
       return showSheet('details')
     }
@@ -1378,7 +1379,7 @@ async function start() {
       // Around what the camera follows, which may be far from the Sun.
       const ly = (camera.perspective ? 2 * TAN * length(camera.eye) : camera.height) / LY_KM
       const inGalaxy = place().kind === 'vista'
-      if (panel.id === 'galaxy' ? ly < GALAXY_LY && !inGalaxy : ly < 3 || inGalaxy) open(null, false)
+      if (vistaOf(panel.id)!.wide ? ly < GALAXY_LY && !inGalaxy : ly < 3 || inGalaxy) open(null, false)
       return
     }
     const about = figure()
@@ -1594,6 +1595,11 @@ async function start() {
       case 'vista': {
         const { name } = vistaOf(about.id)!
         if (about.id === 'stars') return plain(name, tr('What the naked eye sees from Earth, at true distances.'))
+        const arm = armOf(about.id)
+        if (arm) {
+          const says = tr`${arm.places} places where stars are born show where it is.`
+          return { content: [heading(name, 'huge'), far, act(...actions(), mainButton('overview', vistaOf('galaxy')!.name, toGalaxy, 'up'))], update: () => tell(far, says) }
+        }
         return {
           content: [heading(name, 'huge'), far, act(...actions(toCenter()))],
           update: () => tell(far, tr`About 100 billion stars. ${camera.perspective ? tr`The Sun is one of them, ${sig(length(eyeInSpace()) / LY_KM, 2)} light-years away` : pixel()}.`),
@@ -2447,7 +2453,7 @@ async function start() {
     const about = topic()
     if (about.kind === 'near') return tr('Nearest star')
     if (about.kind === 'far') return tr('Stars we see')
-    if (about.kind === 'vista') return about.id === 'galaxy' ? tr('Galaxy') : tr('Stars we see')
+    if (about.kind === 'vista') return vistaOf(about.id)!.wide ? tr('Galaxy') : tr('Stars we see')
     if (about.kind === 'body') return about.id === 'earth' ? tr('Earth') : ''
     return about.kind === 'system' && Math.abs(Math.log(gauge.km / (OVERVIEW_KM * tallness()))) < 1 ? tr('System') : ''
   }
@@ -2756,7 +2762,7 @@ async function start() {
     if (settings.names && tour === null && amongStars() < GALAXY_LY) places.push(...sky.brightest(t, f, atHome && !chart ? 5 : 30, wanted).filter(({ id }) => !hidden(id)).map(({ id, x, y }, i) => (
       { id, x: center.x + (x * innerHeight) / 2, y: center.y - (y * innerHeight) / 2, radius: 0, visible: true, rank: (spoken?.includes(id) ? 2 : 1) - i / 100, ...bare })))
     pointOut()
-    labels.update([...places, ...drawLoops(), ...drawBorders(), ...nameSky(), ...nameTraces()], selected() ?? orbit() ?? border(), titled(), screen, [...taken, ...lead.boxes], dt)
+    labels.update([...places, ...drawLoops(), ...drawBorders(), ...nameSky(), ...nameTraces()], selected() ?? orbit() ?? border() ?? armNow(), titled(), screen, [...taken, ...lead.boxes], dt)
 
     /** Marks what the title is about, and leads from its name to there. The whole system and the stars have the Sun, the galaxy has its center. */
     /** The body that the title names. Borders and orbits have no line from there, so they keep their small names. */
@@ -2769,7 +2775,7 @@ async function start() {
     function pointOut() {
       const about = topic()
       const id = about.kind === 'body' ? about.id : about.kind === 'vista' && about.id === 'galaxy' ? 'sgra' : about.kind === 'flash' ? flash!.from
-        : ['system', 'near', 'far', 'vista'].includes(about.kind) ? 'sun' : selected()
+        : ['system', 'near', 'far'].includes(about.kind) || about.kind === 'vista' && about.id === 'stars' ? 'sun' : selected()
       const v = id && !ride && tour === null ? toView(system.position(id, t), focus, basis) : null
       const w = v ? 1 + v[2] * camera.k : 0
       framed = null
@@ -2931,7 +2937,7 @@ async function start() {
     front.mesh.visible = flash !== null
     if (flash) front.set(circle(flash.center, radiusAt(flash, t), focus, camera.height), 1, 0, false, f)
 
-    sky.draw(t, f, settings.figures && tour === null ? 1 : 0, chart?.id ?? null, line, settings.band, !plain, traced())
+    sky.draw(t, f, settings.figures && tour === null ? 1 : 0, chart?.id ?? null, line, settings.band, !plain, traced(), [armNow() ?? '', labels.hovered ?? ''])
     scene.render(f)
   }
 

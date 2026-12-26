@@ -237,12 +237,12 @@ export class Sky {
   }
 
   /** `all` is the strength of the lines of all figures, `chosen` the one that stands out by `full`. `band` is whether the Milky Way shows from inside, `galaxy` whether it does from outside, with or without `lines`. */
-  draw(t: number, f: Frame, all: number, chosen: FigureId | null, full: number, band: boolean, galaxy: boolean, lines: boolean) {
+  draw(t: number, f: Frame, all: number, chosen: FigureId | null, full: number, band: boolean, galaxy: boolean, lines: boolean, strong: string[] = []) {
     const { unit, eye, perspective, out, real, gain, deep } = this.look(f)
     const years = t / 365.25
     this.turnPairs(t)
     const dots = lineDots()
-    this.galaxy.set(f, sub(f.focus, scale(f.basis.forward, 1 / unit)), galaxy ? 1 : 0, lines ? 1 : 0)
+    this.galaxy.set(f, sub(f.focus, scale(f.basis.forward, 1 / unit)), galaxy ? 1 : 0, lines ? 1 : 0, strong)
     // The stars we know best would outshine the middle of the galaxy.
     const quiet = 1 - 0.8 * this.galaxy.shown
     this.places.set(f, years, 1, f.k * LY_KM, unit * LY_KM, [(f.height / 2 / LY_KM) * f.aspect, f.height / 2 / LY_KM], gain, real * quiet, 1 - out, deep, dots, Math.max(real, out) > 0.004)

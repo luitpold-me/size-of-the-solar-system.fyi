@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { SEEN_LY, TRACES } from '../src/arms.ts'
+import { SEEN_LY, SPIRAL_ARMS, TRACES, armOf } from '../src/arms.ts'
 import counts from '../src/data/galaxy.json' with { type: 'json' }
 import type { Vec3 } from '../src/ephemeris.ts'
 import { CENTER, CENTER_LY, GALACTIC, ROUND_YEARS, outward } from '../src/galactic.ts'
@@ -48,6 +48,29 @@ test('the arms go along the places where stars are born', () => {
   const far = places.nurseries.filter((p) => length(p) > SEEN_LY)
   expect(middle(far.map(beside))).toBeLessThan(1000)
   expect(middle(far.map((p) => beside(over(p))))).toBeGreaterThan(4000)
+})
+
+/** Longitude and latitude in the galaxy, from SIMBAD. */
+const SPOTS: Record<string, [longitude: number, latitude: number]> = {
+  W33: [12.8, -0.2], 'Omega Nebula': [15.1, -0.7], W51: [49.5, -0.4], 'Orion Nebula': [209.01, -19.38], 'Star VY Canis Majoris': [239.35, -5.07], DR21: [81.68, 0.54],
+  W3: [133.7, 1.2], 'NGC 7538': [111.54, 0.78], W49: [43.2, 0], S269: [196.45, -1.68], 'Star V838 Monocerotis': [217.8, 1.05],
+}
+test('each arm is as long, wide, and far away as others say', () => {
+  const [sagittarius, local, perseus] = ['sagittarius', 'local', 'perseus'].map((id) => armOf(`trace-${id}`)!)
+  // Wikipedia gives the Local Arm 3,500 by 20,000 light-years.
+  expect(Math.abs(local.wide / 3500 - 1)).toBeLessThan(0.1)
+  expect(Math.abs(local.long / 20_000 - 1)).toBeLessThan(0.05)
+  // Of all arms, the Sun is only in this one.
+  expect(SPIRAL_ARMS.filter(({ near, wide }) => near < wide / 2)).toEqual([local])
+  // Xu et al. 2006 measured W3, in the nearest part of the Perseus Arm, at 1.95 kpc.
+  expect(perseus.near / PARSEC_LY / 1950).toBeCloseTo(1, 1)
+  expect(perseus.known[0][1] / PARSEC_LY / 1950).toBeCloseTo(1, 1)
+  // In the direction of the center, the next arm inward is the one in Sagittarius.
+  expect(sagittarius.near).toBeLessThan(perseus.near)
+  // A place that belongs to an arm lies in it.
+  for (const { points, wide, known } of SPIRAL_ARMS) for (const [name, ly] of known) {
+    expect(Math.min(...points.map((p) => length(sub(p, outward(...SPOTS[name], ly))))), name).toBeLessThan(0.75 * wide)
+  }
 })
 
 test('the circle is around the Sun in the plane of the galaxy, and one round takes as long as others say', () => {

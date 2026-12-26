@@ -75,8 +75,11 @@ test('the black hole and its stars are found by all their names, and the constel
   for (const query of ['s2', 's0-2']) expect(all(query)[0], query).toBe('S2')
 })
 
-test('what has its name or its dots in the galaxy leads to the galaxy', () => {
+test('what has its dots in the galaxy leads to the galaxy, and an arm to its own card', () => {
   const all = (query: string) => find(query, [...BODIES, ...FIGURES, ...VISTAS]).map((b) => b.name)
-  for (const query of ['galaxy', 'spiral arm', 'perseus arm', 'cepheids', 'globular cluster', 'open clusters']) expect(all(query), query).toEqual(['Milky Way'])
+  for (const query of ['galaxy', 'cepheids', 'globular cluster', 'open clusters']) expect(all(query), query).toEqual(['Milky Way'])
+  expect(all('spiral arms')).toHaveLength(8)
+  expect(all('perseus arm')).toEqual(['Perseus Arm'])
+  expect(all('orion arm')).toEqual(['Local Arm'])
   expect(all('perseus')[0]).toBe('Perseus')
 })

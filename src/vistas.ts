@@ -1,8 +1,8 @@
 /** Views of everything there is out there: each has a card, and a place that the camera goes to. */
-import { TRACES } from './arms.ts'
+import { SPIRAL_ARMS, type TraceId } from './arms.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { CENTER, GALACTIC } from './galactic.ts'
-import { LY_KM, add, scale } from './system.ts'
+import { LY_KM, add, scale, sub } from './system.ts'
 import { tr } from './words.ts'
 
 export interface Vista {
@@ -14,6 +14,8 @@ export interface Vista {
   /** Other words for it, for the search. */
   also: string
   rank: number
+  /** Whether it is about the galaxy, in which everything around the Sun is one spot. */
+  wide?: true
   /** What the shorter side of the screen shows. */
   viewKm: number
   /** The middle of the view, km from the Sun. */
@@ -21,16 +23,25 @@ export interface Vista {
   /** Where the free view looks. Missing: where it looks already. */
   ahead?: Vec3
 }
-export type VistaId = 'stars' | 'galaxy'
+export type VistaId = 'stars' | 'galaxy' | TraceId
+
+// From the north, so that the disc lies level on the screen. The Sun stands to the left of the center and moves away from us.
+const LEVEL = add(scale(GALACTIC[1], Math.cos(0.85)), scale(GALACTIC[2], -Math.sin(0.85)))
 
 export const VISTAS: Vista[] = [
   { id: 'stars', name: tr('Stars we can see'), key: 'Stars we can see', kind: 'With the naked eye, from Earth', also: 'Stars', rank: 2.35, viewKm: 2500 * LY_KM, middle: [0, 0, 0] },
   {
-    id: 'galaxy', name: tr('Milky Way'), key: 'Milky Way', kind: 'Our galaxy', rank: 2.36,
-    also: ['Galaxy', 'Spiral arms', 'Cepheids', 'Open clusters', 'Globular clusters', ...TRACES.map(({ name }) => name)].join(' '),
-    viewKm: 110_000 * LY_KM, middle: scale(CENTER, LY_KM),
-    // From the north, so that the disc lies level on the screen. The Sun stands to the left of the center and moves away from us.
-    ahead: add(scale(GALACTIC[1], Math.cos(0.85)), scale(GALACTIC[2], -Math.sin(0.85))),
+    id: 'galaxy', name: tr('Milky Way'), key: 'Milky Way', kind: 'Our galaxy', rank: 2.36, wide: true,
+    also: ['Galaxy', 'Spiral arms', 'Cepheids', 'Open clusters', 'Globular clusters'].join(' '),
+    viewKm: 110_000 * LY_KM, middle: scale(CENTER, LY_KM), ahead: LEVEL,
   },
+  ...SPIRAL_ARMS.map(({ id, name, key, also, rank, points }): Vista => {
+    const [least, most] = [Math.min, Math.max].map((pick) => [0, 1, 2].map((axis) => pick(...points.map((p) => p[axis]))) as Vec3)
+    return {
+      id, name, key, kind: 'Spiral arm', also, rank, wide: true, middle: scale(add(least, most), LY_KM / 2), ahead: LEVEL,
+      // A short one alone would leave open where in the galaxy it is.
+      viewKm: Math.max(45_000, 1.3 * Math.hypot(...sub(most, least))) * LY_KM,
+    }
+  }),
 ]
 export const vistaOf = (id: string) => VISTAS.find((v) => v.id === id)

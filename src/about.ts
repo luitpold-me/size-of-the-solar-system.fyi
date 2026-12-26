@@ -1,5 +1,5 @@
 /** What is known about everything that has a card. The cards and the pages for search engines both say this. */
-import { SEEN_LY } from './arms.ts'
+import { SEEN_LY, armOf, type Arm } from './arms.ts'
 import type { Thing } from './addresses.ts'
 import { STARS, info, type BodyId } from './bodies.ts'
 import { borderOf } from './borders.ts'
@@ -72,7 +72,31 @@ function figureAbout(f: Figure, t: number, system: SolarSystem, table: StarTable
   }
 }
 
+function armAbout({ name, article, text, places, long, away, near, wide, steep, known }: Arm): About {
+  const span = ([from, to]: readonly [number, number], digits: number) => (sig(from, digits) === sig(to, digits) ? tr`About ${sig(from, digits)}` : tr`${sig(from, digits)} to ${sig(to, digits)}`)
+  return {
+    name, kind: tr('Spiral arm of the Milky Way'), wikipedia: `https://en.wikipedia.org/wiki/${article}`,
+    facts: [
+      fact(tr('Traced for'), tr`${sig(long, 2)} light-years`, 'arms'), fact(tr('Width'), tr`About ${sig(wide, 2)} light-years`, 'arms'),
+      fact(tr('From the center'), tr`${span(away, 2)} light-years`, 'arms'),
+      fact(tr('From the Sun'), near < wide / 2 ? tr('The Sun is in it') : tr`${sig(near, 2)} light-years at its closest`, 'arms'),
+      fact(tr('How steeply it winds'), `${span(steep, 3)}°`, 'arms'), fact(tr('Measured places in it'), String(places), 'arms'),
+    ],
+    ...(known.length ? { more: { title: tr('Some places in it, from the Sun'), facts: known.map(([place, ly]) => fact(place, tr`${sig(ly, 2)} light-years`, 'arms')) } } : {}),
+    notes: [
+      [note(text, 'arms')],
+      [
+        note(tr('Massive stars live only for a short time, so they mark where stars are born now. Radio telescopes measured how far such places are away, and those line up in arms. The line runs through their middle, and nine in ten are within the width given here.'), 'arms'),
+        note(tr('An arm that winds by 0° would be a circle.')),
+      ],
+      [note(tr('The line ends where the measured places do. The arm itself probably goes on. Other studies draw the arms differently.'), 'arms')],
+    ],
+  }
+}
+
 function vistaAbout(id: VistaId, table: StarTable): About {
+  const arm = armOf(id)
+  if (arm) return armAbout(arm)
   const { name } = vistaOf(id)!
   const kind = tr(vistaOf(id)!.kind)
   if (id === 'stars') {

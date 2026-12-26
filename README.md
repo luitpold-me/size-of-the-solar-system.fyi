@@ -40,7 +40,7 @@ It works on phones, by keyboard, and after the first visit even without a connec
 | Asteroids and other small bodies | 12 up close, and 27,092 as dots |
 | Stars | 8,989 in space, 142 of them with a measured size |
 | Constellations | All 88 |
-| Milky Way | 7,204 stars, clusters, and star-forming regions, and 23 stars around the black hole in the center |
+| Milky Way | 7,204 stars, clusters, and star-forming regions, seven spiral arms, and 23 stars around the black hole in the center |
 
 ## Two rules
 

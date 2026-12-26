@@ -9,7 +9,7 @@ import { vistaOf, type VistaId } from './vistas.ts'
 
 /** What can have a name on the screen. */
 export type LabelId = BodyId | OrbitId | BorderId | FigureId | TraceId | VistaId
-const about = (id: LabelId): { name: string; label?: string; rank: number; parent?: BodyId } => orbitOf(id) ?? borderOf(id) ?? figureOf(id) ?? traceOf(id) ?? vistaOf(id) ?? info(id as BodyId)
+const about = (id: LabelId): { name: string; label?: string; rank: number; parent?: BodyId } => orbitOf(id) ?? borderOf(id) ?? figureOf(id) ?? vistaOf(id) ?? traceOf(id) ?? info(id as BodyId)
 
 interface Point {
   x: number
@@ -251,6 +251,7 @@ export class Labels {
       // Only these get a blur. Safari would stop for seconds to prepare one for each of the hundreds that nobody sees.
       el.classList.toggle('seen', named && (best !== null || p.name !== undefined))
       el.classList.toggle('on', isActive)
+      el.classList.toggle('picked', p.id === selected)
       line.style.display = best ? '' : 'none'
       if (!best) {
         const { x, y } = (named && p.name) || p

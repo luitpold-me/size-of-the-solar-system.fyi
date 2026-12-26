@@ -179,13 +179,13 @@ export class Galaxy {
   }
   private readonly glow: THREE.Mesh
   private corners = ''
-  private readonly lines = TRACES.flatMap(({ points, over }) => {
+  private readonly lines = TRACES.flatMap(({ id, points, over }) => {
     const path: Path = { count: points.length, points: Float64Array.from(points.flatMap((p) => scale(p, LY_KM))), days: new Float64Array(points.length), center: [0, 0, 0], back: 0 }
-    if (!over) return [{ path, over: false, drawn: new PathLine(PLAIN) }]
+    if (!over) return [{ id, path, over: false, drawn: new PathLine(PLAIN) }]
     // Among so many bright dots, a line can only be seen on a dark one.
     return [new PathLine('#000', EDGE), new PathLine(PLAIN)].map((drawn, i) => {
       drawn.mesh.renderOrder = 1 + i
-      return { path, over: true, drawn }
+      return { id, path, over: true, drawn }
     })
   })
   private dots: THREE.Points | null = null
@@ -239,8 +239,8 @@ export class Galaxy {
     this.glow.geometry = grid(columns, rows)
   }
 
-  /** `eye` is in km from the Sun, and `share` says how strongly to show it, from 0 to 1. */
-  set(f: Frame, eye: Vec3, share: number, lines: number) {
+  /** `eye` is in km from the Sun, and `share` says how strongly to show it, from 0 to 1. `strong` names the lines that stand out. */
+  set(f: Frame, eye: Vec3, share: number, lines: number, strong: string[]) {
     const place = scale(eye, 1 / LY_KM)
     const away = length(place)
     this.shown = share * rise(away, ...PLACES)
@@ -267,10 +267,10 @@ export class Galaxy {
     own.uLight.value = this.shown
     // Between the stars, a line without anything around it would say nothing. They come when the arms can be seen as arms.
     const strength = lines * Math.max(0, 2 * this.shown - 1)
-    for (const { path, over, drawn } of this.lines) {
+    for (const { id, path, over, drawn } of this.lines) {
       drawn.mesh.visible = strength > 0
       // An even line has 0.3 of its color, so three times that is nearly all of it.
-      if (strength) over ? drawn.set(path, 3 * strength, 0, true, f) : drawn.set(path, strength, 0.8, true, f)
+      if (strength) over || strong.includes(id) ? drawn.set(path, 3 * strength, 0, true, f) : drawn.set(path, strength, 0.8, true, f)
     }
   }
 }
