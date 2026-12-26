@@ -1,0 +1,377 @@
+# How it works
+
+How each part is calculated and drawn, and where its code is. What is missing or not exact is listed under [known limits](known-limits.md). The outline button of GitHub, above the text, lists all topics.
+
+## What is shown
+
+The Sun, eight planets, five dwarf planets, 460 moons, 12 asteroids, 22 spacecraft, and 27,092 smaller objects of the asteroid belt and beyond as dots, from 1950 to 2100. The moons are all that JPL has orbits for around the planets and Pluto. Nobody has measured the size of 383 of them: the outer 375 are dots, too, and eight only have a marker. The spacecraft are the five probes leaving the solar system, the James Webb telescope, Cassini, Galileo, Juno, Ulysses, Parker Solar Probe and others, each from its launch to the end of JPL's data, and the Tesla Roadster. Of the ISS and Hubble only the orbit is shown. What nobody can see has a faint outline: the magnetic fields of six planets, the heliosphere and the Oort cloud. Top, tilted and free view, a ruler of sizes along the lower edge, the planets side by side, a first flight from the Sun to Pluto, four guided tours, the flybys of every probe as buttons, time control, light ride, flashes of light, search, links to any view, sounds, a menu with options. Saturn has its main rings, and Jupiter, Uranus and Neptune have their 4, 13 and 5 faint ones, brightened. Surface maps of 30 bodies ([`src/data/maps.json`](../src/data/maps.json)); the others are plain, in their measured brightness and color.
+
+## Data and positions
+
+### Objects
+
+[`src/bodies.ts`](../src/bodies.ts)
+
+One table. A new object needs a line there, its data in `scripts/`, and no other code.
+
+### Facts
+
+[`src/facts.ts`](../src/facts.ts)
+
+The type requires a source for every value, and a test checks the links.
+
+### Positions
+
+[`src/ephemeris.ts`](../src/ephemeris.ts)
+
+JPL Horizons vectors, packed at build time in three ways. Most paths are Chebyshev pieces within 1 km of the samples. Moons that circle quickly are sums of waves in their orbital elements ([`scripts/fourier.ts`](../scripts/fourier.ts)): 150 years of Phobos fit in 1.3 KB and stay within 0.7 km. The waves are found in samples at three different steps, because with two, a quick wave can pass for a slow one, and the result is right at the samples and wrong between them. Moons far from their planet are disturbed by the Sun so much that neither works well. For them the file holds a state every few years, fitted to JPL's path, and the browser follows gravity from there ([`src/fall.ts`](../src/fall.ts)): the planet and its flat shape, the Sun and the other giant planets. Outside the data the code refuses to answer; it never extrapolates. The card of an object that is missing on a date says why, and leads to a date when it is there.
+
+### Planets and moons
+
+[`src/system.ts`](../src/system.ts)
+
+JPL gives the center of mass of a planet and its moons. The planet itself is placed opposite its moons, by their masses. That is why Pluto circles a point outside itself.
+
+### Small moons
+
+[`src/small-moons.ts`](../src/small-moons.ts), [`src/data/moons.json`](../src/data/moons.json)
+
+A moon without a measured size is a dot at its true place. It opens its card like any other object. The dots appear when their orbits are wide enough on the screen, and go when the camera is so close to the planet that they would look like stars.
+
+### Asteroid belt, trojans, Kuiper belt, centaurs
+
+[`scripts/build-swarm.ts`](../scripts/build-swarm.ts), [`src/swarm.ts`](../src/swarm.ts), [`src/swarm-worker.ts`](../src/swarm-worker.ts)
+
+27,092 real objects as dots. The planets pull on them: within 75 years, a plain ellipse would be wrong by more than 43 million km for half of the belt, and by more than 330 million km for one in twenty. So the file holds only JPL's orbits for one day, and the browser calculates the rest in a second thread: exact ellipses, and every 60 days a pull by all planets (Wisdom and Holman 1991). Between two such steps the graphics card follows the ellipse. The build compares every single orbit with a finer calculation over all 150 years and leaves out what strays by more than 1 million km. The tests compare a sample with JPL Horizons. The more dots share a place on the screen, the less light each one gets, and close to a planet or moon they are hidden, because they would look like stars there. Each dot is far larger than what it stands for, so they also get faint when the whole system is in view: that space is empty.
+
+### Spacecraft
+
+[`scripts/tracks.ts`](../scripts/tracks.ts)
+
+Those that went on to circle a planet have a path in two parts, around the Sun and then around the planet, because only the second keeps close to a planet with few numbers. The later part counts where both exist. Only the probes leaving the solar system are named in the wide view; the others appear when the camera is among the inner planets, or at the planet they circle.
+
+### Flybys
+
+[`scripts/tracks.ts`](../scripts/tracks.ts)
+
+JPL's Sun-centered probe paths were solved with older planet orbits, up to 13,600 km from today's. Close to a planet we use JPL's path around that planet, and fade the difference out over the 120 days before and after, or until JPL's own file changes to today's orbits.
+
+### ISS and Hubble
+
+[`scripts/build-orbits.ts`](../scripts/build-orbits.ts), [`src/orbits.ts`](../src/orbits.ts)
+
+Air and engines change their way so often that where they are can be predicted for only a few days. The orbit itself changes slowly, so that is what is shown, at its true height, tilt and direction: 36 years fit in 15 KB. There is no position, also not inside the code. For half a year after JPL's data the orbit goes on turning at the same pace, and the card says how far that was off in the past.
+
+### Moments of a flight
+
+[`src/moments.ts`](../src/moments.ts)
+
+One table of what each probe passed, where it arrived and how it ended. A date there only has to be right to within an hour: the browser finds the exact moment and distance on JPL's path. All other dates are from Wikipedia, and the landing of Huygens from ESA, always in the time at the probe. JPL’s paths of MESSENGER, Galileo and DART end five hours, one hour and one minute before the event, so these entries say how long before they are. A button goes to a few seconds before the moment, waits for the camera, runs through it at a pace that depends on the speed of the probe and the size of the view, and ends in real time. Tests compare 46 distances and all arrivals, falls and landings with published ones.
+
+### How long to get there
+
+[`src/paces.ts`](../src/paces.ts), [`src/transfer.ts`](../src/transfer.ts)
+
+On the card of everything but Earth, the distance from Earth divided by seven speeds, from walking to light. For planets, dwarf planets and asteroids also the next launch that would need little speed: one push at Earth, then around the Sun without engines, straight to where the goal will be. `npm run data:flights` finds the dates: it tries a launch every few days from 1950 to 2100 with 90 flight times, solves each as Lambert's problem between two of JPL's positions, and keeps the best of every launch window. Where a short and a long flight need nearly the same speed (2%), it keeps the short one. The browser gets only the two dates. Tests compare the method with what real probes did between two maneuvers, and the launches to Mars with the published windows; Venus Express really left on the day found, November 9, 2005. The line and the dot of such a flight are in the color of the interface, because no probe is there.
+
+### Rotation
+
+[`src/rotation.ts`](../src/rotation.ts)
+
+IAU model from NASA's `pck00011` kernel, and the Dawn mission's newer files for Ceres and Vesta. The models of many small moons drift: Pan would look away from Saturn after a few decades, although it always faces it. Those moons take only the axis from the model and are turned by their position. Bodies without a model are drawn as plain balls.
+
+### Sizes, masses, brightness
+
+[`scripts/build-constants.ts`](../scripts/build-constants.ts)
+
+NASA NAIF kernels, the JPL Small-Body Database and JPL's planet page. Where a newer measurement exists, it is taken from the paper named in the Wikipedia article (`ARTICLE`). Masses calculated from an assumed density are left out. Each value carries its source.
+
+## Drawing the solar system
+
+### Camera
+
+[`src/camera.ts`](../src/camera.ts)
+
+All coordinates are 64-bit and measured from the point in focus, so the GPU only sees small numbers. One formula covers orthographic and perspective views. The top view looks down on Earth's orbit. Between 4,000 and 25,000 light-years it turns by about 60°, until it looks down on the disk of the galaxy, which lies tilted to that orbit. The card of the Milky Way says so.
+
+### Depth
+
+[`src/scene.ts`](../src/scene.ts)
+
+Logarithmic on both sides of the focus, from 1 km to several light-years in one pass.
+
+### Brightness
+
+[`src/scene.ts`](../src/scene.ts)
+
+Measured albedo is the brightness of the fully lit disk. A matte ball shows 2/3 of what its surface reflects, so the surface gets 3/2 of the albedo. Icy moons throw back more than that. They are drawn as bright as the screen allows, or, with a map, dark enough to keep its detail, and their card says so.
+
+### Color
+
+[`scripts/colors.ts`](../scripts/colors.ts), [`scripts/color.ts`](../scripts/color.ts)
+
+Published spectra, filter measurements or color indices of the whole body, turned into what the eye would see with the CIE 1931 observer. Sunlight itself is white.
+
+### Maps
+
+[`scripts/pictures.ts`](../scripts/pictures.ts), [`scripts/build-images.ts`](../scripts/build-images.ts), [`src/maps.ts`](../src/maps.ts)
+
+A map says how light and dark places compare. How bright and what color the body is on average comes from the measurements above, so the maps of different makers fit together. Jupiter, Saturn and Io are calculated from pictures in single filters, Eros and most moons are gray maps in their body's color. Places that no camera has seen get the plain average. The Sun is put together from 28 pictures by NASA's SDO, one for each day of May 2024 at noon: each place from the day it stood 25° behind the middle of the disk, divided by how a surface without spots looks there. Earth has a second map, NASA's lights of 2016, for the ground where the Sun is down. A small map loads when a globe is 3 pixels wide, a large one when the small one gets blurry; phones get at most 2048 pixels around the globe, and only the large maps of three bodies stay in memory.
+
+### Sun
+
+[`src/scene.ts`](../src/scene.ts)
+
+Measured darkening toward the edge, chromosphere up to 5,000 km, corona after Baumbach's eclipse average.
+
+### Air
+
+[`src/air.ts`](../src/air.ts)
+
+Earth's haze is sunlight scattered once, from measured densities, at its true height of 100 km.
+
+### Rings
+
+[`scripts/build-rings.ts`](../scripts/build-rings.ts), [`src/rings.ts`](../src/rings.ts)
+
+How much light passes comes from a star that Cassini watched through the rings, every 10 km; brightness and color come from calibrated Hubble pictures in five filters. From both follows how bright the particles are, and from that how the rings look from any side, lit or unlit (light scattered once, after Chandrasekhar). The planet and the rings shade each other, with the soft edge of a Sun that is not a point. Browser tests compare what is drawn with the same physics, calculated in another way.
+
+### Faint rings
+
+[`src/faint-rings.ts`](../src/faint-rings.ts)
+
+The 4 rings of Jupiter, 13 of Uranus and 5 of Neptune are one table of measured edges and densities. How much light they return is calculated like for Saturn, with particles as dark as Keck measured at Uranus. A ring narrower than a pixel is drawn as wide as one, with less light to match. Then the sixth root of the light is taken: one ring that is a hundred times fainter than another looks 2.2 times fainter. In front of clouds in daylight they keep their true light, which hides nearly all of them. Those of Uranus are ovals that turn slowly. Two arcs in Neptune's outermost ring go around with their measured speed, from Voyager 2's visit in 1989 to the last published sighting in 2022. Jupiter's rings are clouds with a height, so they can be seen from the side and from inside. The view with the planets side by side shows them up to Jupiter's main ring, the Epsilon ring of Uranus, and the Adams ring of Neptune.
+
+### Orbits
+
+[`src/paths.ts`](../src/paths.ts), [`src/scene.ts`](../src/scene.ts)
+
+A line shows where an object has just been, fading out half an orbit back, or where a probe was half a turn ago or started. The whole orbit appears when the object is pointed at or chosen. A probe on its way shows its whole flight, but around a planet only one round: all of Cassini's would bury Saturn. Lines get finer steps wherever the camera looks closely.
+
+### Invisible borders
+
+[`src/borders.ts`](../src/borders.ts), [`src/outlines.ts`](../src/outlines.ts), [`scripts/build-borders.ts`](../scripts/build-borders.ts)
+
+One table. Magnetic fields follow published models at an average solar wind, turned against the wind that the planet feels on its way around the Sun: Mercury (Korth 2015), Earth (Shue 1998), Jupiter (Rutala 2025), Saturn (two papers by Pilkington and others, 2015), Uranus and Neptune (Voyager 2, with the shape of Masters 2014). The heliosphere is the smoothest surface through 56 directions: its inner border there comes from a simulation, the outer one from how far beyond it the IBEX satellite sounded. Each outline fades where its measurements end. The Oort cloud is a haze between the smallest and the largest published guess.
+
+### Guides
+
+[`src/accents.ts`](../src/accents.ts)
+
+Lines, dots, names, and brackets are only guides, so they are white, and yellow for what people built. The dots of the galaxy have colors of their own, which its card explains. The brighter yellow stands for light and for whatever is active. The bodies themselves have their measured colors.
+
+### Flash of light
+
+[`src/flash.ts`](../src/flash.ts)
+
+Light leaves a body in all directions and stays centered on where the body was then. When it meets the others follows from their JPL positions at that later moment. The circle is the sphere of light cut by a plane parallel to Earth's orbit.
+
+## Stars and the Milky Way
+
+### Stars
+
+[`scripts/build-stars.ts`](../scripts/build-stars.ts), [`src/stars.ts`](../src/stars.ts), [`src/sky.ts`](../src/sky.ts)
+
+Real places in space, with their motion and with the light they would send to where the eye is. Distances and motions come from Gaia's fourth data release, or from Hipparcos where Gaia's fit is poor or its error above 30%. Sirius, Polaris, and Rigel are too bright for Gaia, so their distances are those of their faint companions. Where the speed toward us or away has no good measurement by Gaia, it is the one that HYG collected. More than 100 light-years from the Sun, all stars are brightened, more the farther out, so that the map does not go dark. The sky around the planets and the map of the stars are the same stars. The map views show a cube, as deep as it is high, or near and far stars would stand side by side.
+
+### Stars up close
+
+[`scripts/suns.ts`](../scripts/suns.ts), [`scripts/starlight.ts`](../scripts/starlight.ts), [`src/scene.ts`](../src/scene.ts)
+
+142 stars whose size has been measured are globes, all others stay dots. Telescopes far apart see together how wide a star is in the sky; with its distance that is a size. Two such instruments can disagree by far more than their stated errors, so a size from the large tables only counts if the temperature that follows from it is within 3% of what spectra say. Color and darker edge come from models of the atmospheres of stars, on a screen where the Sun is white. Seven that turn fast are flat and hotter at the poles, as their papers have it.
+
+### Pairs of stars
+
+[`scripts/pairs.ts`](../scripts/pairs.ts), [`src/pairs.ts`](../src/pairs.ts)
+
+13 pairs circle their common center on measured orbits. Papers disagree about which star their angles belong to, and an orbit from a few years of Gaia alone can be far off decades earlier. So each one was compared with places measured by Hipparcos and Gaia, with the first observations of the pair, with measured speeds toward us, and with the masses of the stars.
+
+### Constellations
+
+[`src/figures.ts`](../src/figures.ts)
+
+The lines of star charts between the same stars. Chosen in the search or on a tour, one is seen from Earth and can be pulled apart. An option draws all 88 with their names. When the Sun stands in front of one follows from the official borders and from where Earth is.
+
+### Milky Way in the sky
+
+[`scripts/build-sky.ts`](../scripts/build-sky.ts), [`src/milky-way.ts`](../src/milky-way.ts)
+
+Behind the stars of the free view stands NASA's picture of the light of 1.7 billion much fainter ones that Gaia measured, both Magellanic Clouds among them. It is linear light, shown at 30% of the strength NASA gave it so that names and stars stay readable, and still far brighter than the eye sees it. It is the sky as seen from here, so it fades out between 100 and 1,500 light-years from the Sun. Its name stands where the center of the galaxy is, and leads to the view from outside. The map views leave it out: there, a cloud of stars would look like something between the planets.
+
+### Milky Way from outside
+
+[`scripts/build-galaxy.ts`](../scripts/build-galaxy.ts), [`src/galaxy.ts`](../src/galaxy.ts), [`src/arms.ts`](../src/arms.ts)
+
+7,204 dots are what was measured one by one: Cepheids, which are stars that show their distance by how they pulsate (Skowron 2025), open star clusters that their authors count as certain (Hunt 2024), places where stars are born (Reid 2019), and globular clusters (Baumgardt 2021). The glow behind them is a model of the mass of all stars: disks of Hunter 2024 with the bar of Sormani 2022, added up along each line of sight. The arms are lines, and only as long as Reid 2019 could trace them. The center is 26,992 light-years away (GRAVITY 2024), and the plane follows the Hipparcos catalog. Dots appear between 2,000 and 12,000 light-years from the Sun, lines between 5,000 and 12,000, the glow between 6,000 and 40,000.
+
+### Center of the Milky Way
+
+[`scripts/build-center.ts`](../scripts/build-center.ts), [`src/center.ts`](../src/center.ts)
+
+Sagittarius A*, with the mass and distance of GRAVITY 2024 and the motion of Reid & Brunthaler 2020. The black globe has the size of the horizon of a black hole that does not spin. The ring around it has the measured width and rough thickness of the one that the Event Horizon Telescope saw in 2017, always faces the viewer, and has a chosen brightness. 23 stars circle it like moons, on ellipses that turn as the theory of relativity asks for. Published orbits of the same star can be far apart within a century, so only those are in whose two latest ones, by GRAVITY 2024 and 2022 or von Fellenberg 2022 and Gillessen 2017, stay within a quarter of the orbit's half-length of each other from 1950 to 2100. S18, S175, S14, S60, S19, S33, and S42 do not. For S2, places and speeds from the Keck telescope serve as the test.
+
+## Moving around
+
+### Free view
+
+[`src/camera.ts`](../src/camera.ts), [`src/input.ts`](../src/input.ts)
+
+A drag turns the view around what the hand holds: a body under the pointer or within its brackets, or else the point there, as deep in space as what is in focus. A small cross marks it. A click beside everything lets go of what was chosen. Speed follows the distance to the nearest surface, and near a body the camera travels with it.
+
+### Fingers
+
+[`src/input.ts`](../src/input.ts), `goalAt` in [`src/main.ts`](../src/main.ts)
+
+Between the objects is next to nothing, and a finger covers what it points at, so fingers hold on to an object whenever one is in sight. One finger turns the free view around what is in focus. A pinch leads to the closest object with a name and favors the one in focus, and more so the chosen one. Two fingers do one thing until one of them is lifted: zoom, turn, or slide. Only a slide becomes a zoom if they clearly come apart or together. A tap beside everything lets go of what is chosen, and so does a tap on the object itself. Both wait a third of a second, because two quick taps come closer. Once the view has been moved or turned far away, a button leads back to what the title names. The title of a moon has a way to its planet.
+
+### Planets side by side
+
+[`src/row.ts`](../src/row.ts)
+
+The same globes at one common scale, with their true tilt and rotation at the time shown, all seen from the same direction and lit from the side of the Sun. The gaps are there for the names. On a tall screen these stand in a column with a line to each planet, and every point of the screen belongs to a planet, its line, or its name, because Mercury is three pixels wide. The Sun is without its corona and the thin red layer below it, whose glow would cover the row. The faint rings of Jupiter, Uranus, and Neptune are there up to the brightest one, and the gaps leave them room. The rest of them would cross the neighbors. A line says what is not true, and how many screens away from the Sun Earth and Neptune would be at this scale.
+
+### First flight
+
+[`src/tour.ts`](../src/tour.ts)
+
+From the Sun to Earth, Jupiter, Saturn, and Pluto, in half a minute. It starts by itself on the first visit, but never on a link, and again from the menu, for the date shown. The places and sizes of all bodies are true, and so is the speed shown, tens of thousands of times that of light and on some dates more than 100,000 times. Nothing real can do that, and a line says so. At a steady speed, a planet would come and go within a hundredth of a second. So the distance to each grows and shrinks by a factor in time, and in between the flight swings around the planet for some seconds, from its day toward the shadow. It never stands still, and passes the rings of Saturn toward their bright side. The view gets up to half as wide again at high speed. Lines, names, and dots stay away until the view rises above the whole system at the end, so that the flight shows only what is really there. With reduced motion there are only the lines of text.
+
+### Guided tours
+
+[`src/guides.ts`](../src/guides.ts)
+
+One table of stops, each with a view, a text and its sources. Numbers in the texts are calculated for the date shown, and what had not happened by then is left out. The stops with Voyager 2 are moments of its flight. A tour waits while another card is open, and closing that leads back to the stop. The tour of the views and controls works the same way, but has no page of its own. It follows the first flight once, can be skipped at every stop, and frames the controls it speaks of. Whoever follows a link or opens the search during the flight is spared it, and the menu has it for everyone.
+
+## Interface
+
+### Title and controls
+
+[`src/main.ts`](../src/main.ts), [`src/style.css`](../src/style.css)
+
+The name of what is chosen stands large in space, with one line about it and what can be done next. The controls are icons with a word each, along the upper edge or, on a phone, the lower one, and everything else is behind Details. On a phone, the menu, the search, the views, and the list of light rides rise from the bar and leave it free: the button that opened one is yellow and closes it, and another one takes its place. Details and Sources cover everything until they are closed. Three layouts share this: a tall screen, a wide one, and a low one, such as a large page zoom. What lies over space is a little transparent, and only names on phones go without a blur, which would cost too much there. Hide, or the key U, leaves nothing but space: the camera still moves, and a tap, Escape, or anything that opens brings the rest back.
+
+### Ruler
+
+[`src/scale.ts`](../src/scale.ts)
+
+How much space the screen shows from top to bottom, on a logarithmic ruler along the lower edge, with stops at sizes that many people know. A stop leads to what it names. Dragging the ruler zooms, and the arrow keys do the same. On a phone the ruler moves below its flag, with arrows where it goes on, and the stops for the whole system and the galaxy wait at its ends. An option hides it. While somebody rides a light, it is the way from the Sun instead, with the planets at their true shares of it.
+
+### Signs
+
+[`src/signs.ts`](../src/signs.ts)
+
+Where nothing but the marker of the chosen object is on the screen, signs at the edge give the direction of the Sun and Earth, and how far they are from it. A tap zooms out until both ends are in view.
+
+### Line to the object
+
+[`src/lead.ts`](../src/lead.ts)
+
+It leads from the name to brackets around what is named. The bright piece that runs along it is light, as fast as it would be at the scale and the pace of time on the screen. Where it would be through in less than 0.15 seconds, it is left out.
+
+### Names
+
+[`src/labels.ts`](../src/labels.ts)
+
+At a stop of a tour, probes, asteroids, and borders that its text is not about go without a name. Planets always get theirs if there is room, everything else by importance until the screen has enough, about 11 names on a phone. The Sun, the planets, and the center of the galaxy are bold, and what is only a point here, like all other stars, is gray. Dots can be switched off, then only names and lines lead to what is too small to see.
+
+### Details
+
+Details show what most people want to know. Mass, speed, distances in au, and the rest come with "More values" or the option for detailed cards. Notes about what a picture changes are always there. Two rows compare with what everybody knows: how many Earths would fit across, or how often it fits across Earth, and how long a car would need.
+
+### Search and menu
+
+[`src/search.ts`](../src/search.ts), [`src/menu.ts`](../src/menu.ts)
+
+Ctrl or Command with K opens the search from everywhere, / does so while shortcuts are on. Options, and whether the first flight was seen, are kept in the browser's local storage, nothing is sent anywhere.
+
+### Icons in motion
+
+[`src/motion.ts`](../src/motion.ts)
+
+An icon in a control moves once when somebody points at it, reaches it by keyboard, or presses it. Icons elsewhere stay still, because motion means that something can be pressed. Each one has a line with its keyframes and what they sound like. The times of the sound are shares of the motion, so both stay together: what goes up or out rises in pitch, what goes to a side is heard from there. With reduced motion, both are left out.
+
+### Sounds
+
+[`src/sound.ts`](../src/sound.ts), [`src/answers.ts`](../src/answers.ts)
+
+Plain tones and noise made by the browser, only after the first click or key, and off in the menu. They belong to the controls, to light that arrives, and to the planets of the first flight, and none claims to be a sound from space, which is silent. One place lets every button, fold, switch, and link answer, so a new one needs nothing. A new sound is a line in `SOUNDS`.
+
+### Music
+
+[`src/albums.ts`](../src/albums.ts), [`src/music.ts`](../src/music.ts), [`scripts/build-music.ts`](../scripts/build-music.ts)
+
+One album for the solar system, another for everything beyond. It counts how far from the Sun the view is or how wide, whichever is more: past 120 AU the other album fades in, and below 100 AU it changes back, so that Eris at up to 98 AU still belongs to the planets. A trip counts by where it leads. The tracks of an album come in a new order with every visit and every round. Since any of them can come first, those that begin almost silent are played from where they can be heard. Each album pauses and later goes on where it was. Music begins with the first press, because browsers are silent until then, loads only what is played and what comes next, pauses while the page is out of sight, and is never kept for use without a connection. With the data saver of a browser it waits for its button. The name of a track hangs from that button for a moment, like the name of an object from its place. All fading is done by the audio engine of the browser, not once per frame.
+
+### Languages
+
+[`src/words.ts`](../src/words.ts), [`src/vi.ts`](../src/vi.ts)
+
+American English is written in the code, and Vietnamese in a dictionary whose keys are the English texts. A browser set to Vietnamese gets it by itself, and an option changes it. Whole sentences are translated, with numbers and names put in, and a test finds what is missing or still English. Names of planets, constellations, and stars are those of the Vietnamese Wikipedia, and what has none there keeps its international name. Oxanium has no Vietnamese letters, so Saira takes its place. The page for search engines, the imprint, the privacy policy, and the names of sources stay English, and links are the same in both.
+
+### Units and time
+
+[`src/units.ts`](../src/units.ts), [`src/main.ts`](../src/main.ts)
+
+Metric and 24 hours, with US units and 12 hours as options. Values are converted first and rounded then. The clock shows the time of the place where the visitor is, as the browser knows it. Dates in texts and links are in UTC, the same for everybody. Light-years, astronomical units, and wavelengths in millimeters stay as they are.
+
+## The site
+
+### First visit
+
+[`src/main.ts`](../src/main.ts)
+
+The planets, their large moons and the stars come first, about 1.5 MB. The paths of the small moons, asteroids and probes follow after the first picture. The large moons cannot wait, because they decide where their planet stands. Whoever asks for something that is still on its way gets it as soon as it is there.
+
+### Without a connection
+
+[`src/service-worker.ts`](../src/service-worker.ts)
+
+After the first visit, the browser keeps the files of the site, 8 MB with a small map of every surface. Larger maps are kept once seen. The page itself is always asked for first, so that an update shows right away. Browsers set to save data are left alone.
+
+### Links
+
+[`src/share.ts`](../src/share.ts)
+
+A view is written into the part of the address after `#`, which browsers never send to a server. Everything read from there is checked first.
+
+### Addresses
+
+[`src/addresses.ts`](../src/addresses.ts)
+
+Everything that can be chosen has one, like `/saturn/`, and the address bar goes along with what is chosen. Where two share a name, what is less close to home gets its kind added: `/hydra/` is the moon, `/hydra-constellation/` the figure. The planets side by side and each tour have one too. Other sites link to them, so they must not change.
+
+### Back and forward
+
+[`src/main.ts`](../src/main.ts)
+
+Going to another object, a ride, the sizes, or the next stop of a tour is a step in the browser's history; moving, zooming, and closing are none. Going back shows exactly the view that was left, with its date, and so does loading the page again. For that, the view is kept in the entry of the history, once a second when it has changed. It never leaves the browser.
+
+### Pages
+
+[`scripts/pages.ts`](../scripts/pages.ts), [`src/about.ts`](../src/about.ts), `objects/`
+
+The build writes a page for each address, and one that lists them all. It is the same app, with the facts of the card and their sources as text and as data for search engines, screen readers, and anyone without 3D. What changes with time stands under the minute it was calculated for. `sitemap.xml` comes from the same list and gives that minute, too; [`public/llms.txt`](../public/llms.txt) explains the links to programs that read.
+
+### Previews
+
+[`scripts/build-preview.ts`](../scripts/build-preview.ts)
+
+The pictures that other sites show for a link are drawn by the app itself, at true scale. Objects that would only be a dot share the picture of Saturn. The pictures in the README come from the same script.
+
+### On the server
+
+[`public/.htaccess`](../public/.htaccess), [`404.html`](../404.html), [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml)
+
+Hostinger's web server keeps files with their content in their name for a year and has everything else asked for again. A security policy makes the browser refuse anything from other servers. After a push to `main`, GitHub runs the checks, builds the site, and copies it there.
+
+### Feedback
+
+[`src/feedback.ts`](../src/feedback.ts)
+
+The menu and every card link to the forms on GitHub, with the view and the version of the site filled in.
+
+### Credits
+
+[`public/credits.txt`](../public/credits.txt), [`src/facts.ts`](../src/facts.ts)
+
+The build puts the credits beside the site, along with the license texts of three.js and of the typefaces. The Sources panel lists the same makers in the app.

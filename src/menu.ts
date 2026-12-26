@@ -63,6 +63,15 @@ const GESTURES: [string, string][] = [
   [tr('Two fingers'), tr('Slide or turn in the free view')], [tr('Ruler'), tr('Drag it to zoom')], [tr('Light'), tr('Go along with sunlight, to a planet or a probe')], [tr('Hide'), tr('Nothing but space, in the list of views')], [tr('Center'), tr('Back to the object, upright')],
 ]
 
+/** A work, its address, a word between, and who made it, with their address. */
+const INSPIRATIONS: [string, string, string, string, string][] = [
+  ['Travel from the Sun to Jupiter at the Speed of Light', 'https://youtu.be/2BmXK1eRo0Q', tr('by'), 'razvan524', 'https://www.youtube.com/@razvan524'],
+  ['Carl Sagan - Pale Blue Dot', 'https://www.youtube.com/watch?v=wupToqz1e2g', tr('by'), 'carlsagandotcom', 'https://www.youtube.com/@carlsagandotcom'],
+  ['alpha-Centauri', 'https://de.wikipedia.org/wiki/Alpha-Centauri', tr('with'), 'Harald Lesch', 'https://en.wikipedia.org/wiki/Harald_Lesch'],
+  ['Universe Sandbox', 'https://en.wikipedia.org/wiki/Universe_Sandbox', tr('by'), 'Giant Army', 'https://store.steampowered.com/app/230290/Universe_Sandbox/'],
+  ['I Fast-Forwarded the Stars 2 Million Years', 'https://www.youtube.com/watch?v=9_ZcoRae1kk', tr('by'), 'Epic Spaceman', 'https://www.youtube.com/@EpicSpaceman'],
+]
+
 export interface MenuActions {
   /** The person changed something, or the saved settings were just loaded. */
   settings(s: Settings, changed?: keyof Settings): void
@@ -280,6 +289,9 @@ export class Menu {
       node('p', '', tr('An AI model by Anthropic. It wrote all of the code, designed what you see, searched the papers for the values, and tested the result against NASA’s data.')),
       node('p', 'maker', link('https://luitpold.me', 'Luit')),
       node('p', '', tr('The idea, the rules, and the decisions.')),
+      node('h2', '', tr('What inspired it')),
+      ...INSPIRATIONS.map(([work, at, by, who, where]) => node('p', '', link(at, work), ` ${by} `, link(where, who))),
+      node('p', '', tr('And The Expanse, of course. I’m also a Trekkie who’s watched every Star Trek series and movie several times.')),
       node('p', 'made', tr('A personal, non-commercial project.')),
       node('p', 'made links', link(`${REPOSITORY}/releases`, tr`Version ${version}`), link(REPOSITORY, tr('Code')), link(`${BASE}objects/`, tr('All objects')), link(`${BASE}credits.txt`, tr('Credits')), link(`${BASE}imprint/`, tr('Imprint')), link(`${BASE}privacy/`, tr('Privacy'))),
     ]

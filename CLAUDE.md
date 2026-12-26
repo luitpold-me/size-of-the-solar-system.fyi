@@ -1,7 +1,8 @@
 # CLAUDE.md
 
 The solar system at true scale, in the browser. TypeScript, Vite and three.js, no framework, no server. Personal and
-non-commercial. `README.md` explains how each part works and lists the known limits; read it before changing anything.
+non-commercial. `docs/how-it-works.md` explains how each part works, and `docs/known-limits.md` lists what is missing
+or not exact. Read both before changing anything. `README.md` is for visitors and stays short.
 
 ## Rules that outrank everything else
 
@@ -21,17 +22,18 @@ npm run test:browser    # interactions in real browsers, needs `npx playwright i
 ```
 
 `npm run data:*` rebuilds the data from its sources. Generated, never edited by hand: `src/data/*.json`,
-`src/data/*.bin`, `src/textures/*`, `tests/fixtures/*.json`, `public/preview.jpg`, `public/icon.png`.
+`src/data/*.bin`, `src/textures/*`, `tests/fixtures/*.json`, `public/preview.jpg`, `public/icon.png`,
+`docs/pictures/*`.
 
 ## Data
 
 - **JPL Horizons gets one request at a time.** All access goes through `scripts/horizons.ts`, which holds a lock and
   caches every answer in `.cache`. Never call it any other way, and never from parallel agents.
 - Tests compare with JPL answers the fits have not seen. If one fails, find out why. Raising a limit needs a reason in
-  the test and a line under "Known limits" in the README.
+  the test and a line in `docs/known-limits.md`.
 - Where sources disagree, take the newer measurement, and say which one it is.
 - Licenses decide what can be used: NASA and USGS are free with credit, non-commercial ones are fine, everything else
-  needs a question first. Credits go into the README and the Sources panel (`src/facts.ts`).
+  needs a question first. Credits go into `public/credits.txt` and the Sources panel (`src/facts.ts`).
 
 ## Code
 

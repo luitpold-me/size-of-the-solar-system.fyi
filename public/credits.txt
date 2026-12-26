@@ -189,9 +189,9 @@ Stars
                       Davenhall & Leggett 1989, catalog VI/49 of the CDS
 
 
-Picture for link previews (preview.jpg)
+Pictures for link previews (preview.jpg, and the folder previews/) and for the README (docs/pictures/)
 
-  Drawn by this site with the map and rings of Saturn, the stars and the typeface named here, under the same terms.
+  Drawn by this site with the maps, rings, stars, and other data and the typeface named here, under the same terms.
 
 
 Music (in the folder music/), changed: converted to AAC, volume adjusted, and during playback

@@ -40,7 +40,7 @@ test('between them it stays within what was measured, and the inner border insid
   }
 })
 
-test('the Voyagers were at both borders on the days NASA names, as close to the map as the README says', () => {
+test('the Voyagers were at both borders on the days NASA names, as close to the map as the known limits say', () => {
   const crossings: [BodyId, string, number, number, number][] = [
     // https://science.nasa.gov/mission/voyager/interstellar-mission/ and https://arxiv.org/abs/1912.02476
     ['voyager1', '2004-12-16', 94, 1, 87], ['voyager2', '2007-08-30', 84, 1, 91], ['voyager1', '2012-08-25', 122, 0, 131], ['voyager2', '2018-11-05', 119, 0, 123],

@@ -39,7 +39,7 @@ describe('curves match JPL Horizons', () => {
   const LIMITS: Record<string, number> = {
     phobos: 0.6, hyperion: 100, themisto: 400, daphnis: 40, epimetheus: 30, anthe: 20, pandora: 20, pallene: 20, prometheus: 15, polydeuces: 15, methone: 12,
   }
-  /** For the worst of thousands of moments in 150 years, as the README lists them. */
+  /** For the worst of thousands of moments in 150 years, as docs/known-limits.md lists them. */
   const WORST: Record<string, number> = {
     phobos: 0.7, hyperion: 220, themisto: 930, daphnis: 320, epimetheus: 300, janus: 85, pandora: 70, prometheus: 50, polydeuces: 35, methone: 30, anthe: 30, pallene: 25, atlas: 20,
     'saturn-s2019s1': 320, 'saturn-s2020s49': 125,
@@ -55,10 +55,10 @@ describe('curves match JPL Horizons', () => {
     expect(rows.filter((r) => !(r.worst < r.limit))).toEqual([])
   })
 
-  test('no moon strays further than the README says, at any of the samples of 150 years', () => {
+  test('no moon strays further than the known limits say, at any of the samples of 150 years', () => {
     for (const curve of curves.values()) {
       const { id, worstKm } = curve.meta as CurveMeta
-      if (curve.meta.kind === 'track' && curve.meta.jump) continue // JPL's own jumps, see README
+      if (curve.meta.kind === 'track' && curve.meta.jump) continue // JPL's own jumps, see docs/known-limits.md
       expect(worstKm, id).toBeLessThan(WORST[id] ?? limitOf(curve, 15))
     }
   })

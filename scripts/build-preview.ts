@@ -1,7 +1,7 @@
 /**
- * The pictures that other sites and phones show for links to this one, and its icons. The pictures are the app itself,
- * drawn at true scale. Needs the development server (`npm run dev`) and the browser of the tests (`npx playwright install`).
- * `npm run data:preview saturn orion` draws only these.
+ * The pictures that other sites and phones show for links to this one, those in the README, and the icons. The pictures
+ * are the app itself, drawn at true scale. Needs the development server (`npm run dev`) and the browser of the tests (`npx playwright install`).
+ * `npm run data:preview saturn orion` draws only these, and `npm run data:preview readme` only those in the README.
  */
 import { mkdir } from 'node:fs/promises'
 import { chromium, type Page } from '@playwright/test'
@@ -22,6 +22,14 @@ const SATURN = '#at=saturn&view=free&km=362000&from=72748,53220,-19514&turn=125.
 const VOYAGER = '1986-01-24T18:00:00.000Z'
 // The Sun turns its largest group of spots this way.
 const WHEN: Partial<Record<Thing['id'], string>> = { sun: '2024-05-30T12:00:00.000Z', miranda: VOYAGER, ariel: VOYAGER, umbriel: VOYAGER, titania: VOYAGER, oberon: VOYAGER }
+
+// With all controls, as a visitor sees it.
+const README = {
+  'solar-system': '#at=sun&view=iso&km=9500000000&turn=-45,35&time=2026-12-26T12:00:00.000Z&paused',
+  'earth-at-night': '#at=earth&view=free&km=21000&turn=60,15&time=2026-12-26T18:00:00.000Z&card=earth&paused',
+  'voyager-2-at-neptune': '#at=neptune&view=free&km=150000&turn=150,15&time=1989-08-25T03:20:00.000Z&card=voyager-2&paused',
+  'milky-way': '#at=sun&view=top&km=1040680000000000000&card=galaxy&from=-14140000000000000,-253760000000000000,-24850000000000000&turn=-179.977,29.811&time=2026-12-26T12:00:00.000Z&paused',
+}
 
 const only = process.argv.slice(2)
 const browser = await chromium.launch({ args: ['--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] })
@@ -95,6 +103,20 @@ await Promise.all(Array.from({ length: 4 }, async () => {
     await draw(page, await next.how(page, id), name, `${SITE}, at true scale`, `previews/${addressOf(id)}.jpg`)
   }
 }))
+
+if (!only.length || only.includes('readme')) {
+  await mkdir('docs/pictures', { recursive: true })
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce', timezoneId: 'UTC' })
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false })))
+  for (const [name, path] of Object.entries(README)) {
+    await page.goto('about:blank')
+    await page.goto(`http://localhost:5173/${path}`)
+    await page.waitForFunction(() => window.app?.complete)
+    await page.waitForLoadState('networkidle')
+    await page.waitForTimeout(2000)
+    await sharp(await page.screenshot()).jpeg({ quality: 80, mozjpeg: true }).toFile(`docs/pictures/${name}.jpg`)
+  }
+}
 
 if (!only.length) {
   for (const [size, name] of [[180, 'icon'], [192, 'icon-192'], [512, 'icon-512']] as const) {

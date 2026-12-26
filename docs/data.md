@@ -1,0 +1,11 @@
+# Rebuild the data
+
+All data is part of the repository, so this is only needed to renew it.
+
+`npm run data:preview` draws the pictures for link previews and the README and the icons, with the development server running. For the rest, `npm run data:moons` first, then `data:ephemeris`, `data:constants`, `data:orbits`, `data:fixtures`, `data:images`, `data:rings`, `data:sky`, `data:stars`, `data:swarm`, `data:borders`, `data:flights`, `data:galaxy`, `data:center`. All but `data:flights` download from the original sources. The first ephemeris build asks JPL Horizons for about 300 MB, one request at a time as JPL wants it, and keeps the answers in `.cache`. The maps are another 2 GB. `node scripts/build-images.ts mars io` builds only these.
+
+`npm run data:music` makes the music from the two albums as FLAC files in `audio-src/`, which is not part of the repository. It needs `ffmpeg` with `libfdk_aac`. Every track of an album gets the same gain, for -18 LUFS on average with peaks below -1.5 dBTP, and nothing is compressed. “Eternity” and its reprise are left out, because a voice in them reads from Carl Sagan's “Pale Blue Dot”, which the license of the music cannot cover.
+
+The stars, `stars.bin` and `stars.json`, and the constellations, `figures.json`, are shared under CC BY-SA 4.0. `distances.bin` comes from ESA and is for non-commercial use only. The two licenses do not mix, so the files stay apart and the browser joins them.
+
+Some of it gets old. The orbits of the ISS and Hubble end 180 days after the last measurement, which is June 2027 for now, and after that the app says that there is no data. Twice a year is enough: put the new date into [`scripts/build-orbits.ts`](../scripts/build-orbits.ts), then run `data:orbits` and `data:fixtures`. The paths of active probes, new moons and the numbers of known objects can wait for a complete rebuild, once a year.

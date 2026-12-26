@@ -14,7 +14,7 @@ When unsure, it is normal.
 
 ## 2. Before you start
 
-1. Read `CLAUDE.md`, and the parts of `README.md` that cover what the tasks touch.
+1. Read `CLAUDE.md`, and the parts of `docs/` that cover what the tasks touch.
 2. Ask only what the code, the sources or a sensible default cannot answer, all in one round, recommended answer first.
 3. Say so before you start if a part is worth `xhigh` effort: coordinate frames, curve fitting, flybys, precision.
 
@@ -142,8 +142,8 @@ test or the code has made needless.
 - Before adding a mechanism, look for one that the browser or this code already has.
 - Write whole sentences in the code, so that they can be translated, and keep the English key apart from the name that
   is shown.
-- After a change of look or behavior, search the cards, the list of controls and the README for sentences that describe
-  the old one.
+- After a change of look or behavior, search the cards, the list of controls, `docs/` and the README for sentences that
+  describe the old one.
 
 ### Browsers
 
