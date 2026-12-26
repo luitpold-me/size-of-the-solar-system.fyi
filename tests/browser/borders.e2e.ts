@@ -93,6 +93,17 @@ test('the haze of the Oort cloud stays on the way in, with its name on the scree
 test.describe('with motion', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } })
 
+  test('a name leads to the upper right of its outline, as without motion', async ({ page }) => {
+    await page.goto('/#at=earth&view=free&km=900000&turn=60,15&time=2026-12-24T00:00:00Z')
+    await page.waitForFunction(() => window.app?.places.length)
+    const name = page.locator(label('Earth’s magnetosphere'))
+    await expect(name).toBeVisible()
+    await frames(page, 30)
+    const [box, earth] = [(await name.boundingBox())!, await page.evaluate(() => window.app.places.find(({ id }) => id === 'earth')!)]
+    expect(box.x).toBeGreaterThan(earth.x)
+    expect(box.y).toBeLessThan(earth.y)
+  })
+
   test('a name stays when pointed at, and moves along its outline without jumps', async ({ page }) => {
     await page.goto('/#at=sun&view=free&km=9.6e10&turn=-90,35&time=2026-12-24T00:00:00Z&card=heliosphere')
     await page.waitForFunction(() => window.app?.places.length)

@@ -206,12 +206,13 @@ sup a { padding: 9px; color: var(--soft); text-decoration: none; }
 .stop[aria-current='true'] { color: var(--signal); }
 .flag { position: absolute; left: 0; bottom: 100%; width: 0; pointer-events: none; }
 .flag::before { content: ''; position: absolute; left: -1px; bottom: 0; width: 2px; height: 14px; background: var(--signal); }
-.flag p { position: absolute; left: -1px; bottom: 13px; pointer-events: auto; display: flex; align-items: center; height: 32px; padding: 0 11px; background: var(--signal); color: #000; white-space: nowrap; }
+/* All sizes of text stand on one line. The font leaves more room below its digits than above, so the padding brings them to the middle. */
+.flag p { position: absolute; left: -1px; bottom: 13px; pointer-events: auto; display: flex; align-items: baseline; height: 32px; padding: 2px 11px 0; background: var(--signal); color: #000; line-height: 32px; white-space: nowrap; }
 .flag.left p { left: auto; right: -1px; }
 .flag b { font-size: 17px; font-weight: 600; }
 .flag p > span { display: none; }
-.awake .flag p > span { display: flex; align-items: center; }
-.flag svg { width: 17px; height: 17px; margin: 0 6px 0 14px; fill: currentColor; }
+.awake .flag p > span { display: flex; align-items: baseline; }
+.flag svg { align-self: center; width: 17px; height: 17px; margin: 0 6px 2px 14px; fill: currentColor; }
 .flag small { margin-left: 12px; font-size: 14px; }
 :is(.quiet .flag, .quiet.moves .stop:not(.waits)) { visibility: hidden; }
 .way { cursor: default; }
@@ -463,10 +464,10 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .stop { top: 11px; height: 28px; padding: 0 6px; font-size: 12px; line-height: 28px; }
   .stop svg { width: 16px; height: 16px; }
   .flag::before { height: 10px; }
-  .flag p { bottom: 9px; height: 24px; padding: 0 8px; font-size: 12px; }
+  .flag p { bottom: 9px; height: 24px; padding: 1.5px 8px 0; font-size: 12px; line-height: 24px; }
   .flag b { font-size: 13px; }
   .flag small { margin-left: 8px; font-size: 12px; }
-  .flag svg { width: 14px; height: 14px; margin: 0 5px 0 10px; }
+  .flag svg { width: 14px; height: 14px; margin: 0 5px 1.5px 10px; }
   #messages { top: calc(var(--high) + 50px); align-items: flex-start; gap: 6px; padding-inline: 8px; }
   #hint, #status { padding-inline: 8px; font-size: 14px; text-align: left; }
 

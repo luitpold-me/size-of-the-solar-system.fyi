@@ -51,6 +51,10 @@ interface Item {
   /** Where the name stands on the screen: its left end and its middle line. */
   left: number
   middle: number
+  /** Whether there was room for its name in the last picture. */
+  room: boolean
+  /** For how long there has been room, s. It runs back while there is none, so that a short gap costs little. */
+  free: number
   /** Where the name begins relative to the body, eased. The line goes up or down to its height first, and then to the side. Null while hidden. */
   knee: { x: number; y: number } | null
 }
@@ -65,6 +69,8 @@ export const SEEN = 1.5
 /** Planets always get a name if there is room. All others only as long as every name has this much of the screen, px²: about 11 on a phone. */
 const AIR = 30000
 const MAIN = 4
+/** While the view flies, room can open or close for a single picture. A name waits this long, s, before it comes or goes, or it would flash. */
+const LASTS = 0.2
 /** Markers closer together than this, in px, say nothing yet: only the most important one is shown. */
 const CROWDED = 9
 
@@ -127,7 +133,7 @@ export class Labels {
     const [line, dot, ring] = [svg('path', 'line'), svg('circle', 'dot'), svg('circle', 'ring')]
     group.append(line, dot, ring)
     this.sheet.append(group)
-    const item: Item = { el, line, dot, ring, width: 0, spot: 0, left: 0, middle: 0, knee: null }
+    const item: Item = { el, line, dot, ring, width: 0, spot: 0, left: 0, middle: 0, room: false, free: 0, knee: null }
     this.items.set(id, item)
     return item
   }
@@ -163,9 +169,15 @@ export class Labels {
     return this.items.get(id)?.el.classList.contains('seen') ?? false
   }
 
-  /** Whether there was room for its name in the last picture. */
+  /** Whether there was room for its name in the last picture, or its name stands on without. */
   hasRoom(id: LabelId) {
-    return !!this.items.get(id)?.knee
+    return this.steady(id) || (this.items.get(id)?.room ?? false)
+  }
+
+  /** Whether its name has stood for a while. Then it stands on through a short time without room. */
+  private steady(id: LabelId) {
+    const item = this.items.get(id)
+    return !!item?.knee && item.free > LASTS && !this.calm()
   }
 
   /** How wide its name is, px. */
@@ -187,13 +199,16 @@ export class Labels {
       .sort((a, b) => b.rank - a.rank).map(({ p }) => p)
     const onScreen = (p: Placement<LabelId>) => p.visible && p.x > screen.l && p.x < screen.r && p.y > screen.t && p.y < screen.b
     const shown = new Set<Placement<LabelId>>()
+    const passed = new Set<Placement<LabelId>>()
     for (const p of ranked) {
       if (!onScreen(p)) continue
       // Moons keep clear of the disk of their planet too. Home is always marked.
       const { parent } = about(p.id)
       const crowded = p.id !== selected && p.id !== 'earth' && [...shown].some((o) =>
         Math.hypot(p.x - o.x, p.y - o.y) < CROWDED + (o.id === parent ? 5 + Math.max(0, o.radius - SEEN) : 0))
-      if (!crowded) shown.add(p)
+      if (crowded && !this.steady(p.id)) continue
+      shown.add(p)
+      if (crowded) passed.add(p)
     }
     this.shown = new Set([...shown].map((p) => p.id))
     const bodies = [...shown].map((p) => {
@@ -210,6 +225,8 @@ export class Labels {
       item.el.classList.remove('seen')
       for (const part of [item.line, item.dot, item.ring]) part.style.display = 'none'
       item.knee = null
+      item.room = false
+      item.free = Math.max(0, item.free - dt)
     }
     for (const p of shown) {
       const item = this.item(p.id)
@@ -231,11 +248,23 @@ export class Labels {
           !lines.some((o) => parts.some((part) => cross(part, o)) || through(o, box)) && !names.some((o) => parts.some((part) => through(part, o)))
         return { spot, x, y, box, parts, free }
       }
+      const enough = names.length >= most && about(p.id).rank < MAIN
+      const steady = this.steady(p.id)
       // A second name would only repeat the large one.
-      const named = isActive || (p.id !== titled && this.names && (names.length < most || about(p.id).rank >= MAIN))
-      let best: ReturnType<typeof place> | null = named && !p.name ? place(item.spot) : null
+      const named = isActive || (p.id !== titled && this.names && (!enough || steady))
+      let best: ReturnType<typeof place> | null = named && !p.name && !passed.has(p) && (isActive || !enough) ? place(item.spot) : null
       const spots = about(p.id).rank >= MAIN ? MORE_SPOTS : SPOTS
       if (best && !best.free) best = spots.map((_, i) => place(i)).find((s) => s.free) ?? null
+      item.room = best !== null
+      item.free = Math.max(0, Math.min(2 * LASTS, item.free + (best ? dt : -dt)))
+      if (best) {
+        item.spot = best.spot
+        taken.push(best.box)
+        names.push(best.box)
+        lines.push(...best.parts)
+        // What is pointed at or chosen answers at once.
+        if (!item.knee && item.free < LASTS && !isActive && p.id !== selected && !this.calm()) best = null
+      } else if (named && steady) best = place(item.spot)
 
       dot.style.display = p.radius <= SEEN && !p.bare && (this.dots || isActive || p.id === selected) ? '' : 'none'
       const outlined = !p.bare && isActive && p.id !== selected
@@ -271,10 +300,6 @@ export class Labels {
         item.knee = null
         continue
       }
-      item.spot = best.spot
-      taken.push(best.box)
-      names.push(best.box)
-      lines.push(...best.parts)
       const s = item.knee && !this.calm() ? 1 - Math.exp(-dt * 14) : 1
       // Follow the body's size at once and ease only the change of place.
       item.knee = item.knee ? { x: item.knee.x + (best.x - item.knee.x) * s, y: item.knee.y + (best.y - item.knee.y) * s } : { x: best.x, y: best.y }

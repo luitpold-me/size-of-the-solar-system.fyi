@@ -2240,7 +2240,8 @@ async function start() {
   function facing(id: BodyId) {
     const away = sub(system.position(id, t), eyeInSpace())
     const [km, corner] = [length(away), Math.atan(camera.tan * Math.hypot(1, innerWidth / innerHeight))]
-    return Math.acos(dot(away, camera.basis().forward) / km) < corner + Math.asin(Math.min(1, radiusOf(id) / km))
+    // Straight ahead, the digits can add up to a little more than 1.
+    return Math.acos(Math.min(1, dot(away, camera.basis().forward) / km)) < corner + Math.asin(Math.min(1, radiusOf(id) / km))
   }
   /** What the camera is with. Every overview centers on the Sun, so that counts only when chosen, or from close up. In the free view, what lies behind somebody does not count. */
   function inFocus() {

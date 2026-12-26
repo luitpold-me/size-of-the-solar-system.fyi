@@ -259,3 +259,23 @@ test.describe('with motion', () => {
     expect(await yaw()).toBe(after)
   })
 })
+
+test('flying straight away from a planet, the title keeps its name in every picture', async ({ page }) => {
+  await page.goto('/#at=earth&view=free&km=60000&turn=60,15&time=2026-12-24T00:00:00Z')
+  await page.waitForFunction(() => window.app?.places.length)
+  const names = await page.evaluate(async () => {
+    const { camera } = window.app
+    const names = new Set<string | null>()
+    for (let i = 0; i < 120; i++) {
+      // Exactly straight ahead, the rounding of the digits decides on which side of 1 the cosine ends up.
+      camera.look(1 + i * 0.0137, 0.2 + i * 0.0021)
+      const { forward } = camera.basis()
+      const km = 80_000 * 1.02 ** i
+      camera.setEye([-forward[0] * km, -forward[1] * km, -forward[2] * km])
+      await new Promise(requestAnimationFrame)
+      names.add(document.querySelector('#title h1')!.textContent)
+    }
+    return [...names]
+  })
+  expect(names).toEqual(['Earth'])
+})
