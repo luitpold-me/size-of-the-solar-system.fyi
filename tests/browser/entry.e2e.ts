@@ -280,7 +280,12 @@ test.describe('first visit', () => {
     const { x, y, width, height } = (await page.locator('#skip').boundingBox())!
     // The view buttons and the time are there as soon as the flight is over.
     for (const [dx, dy] of [[0.1, 0.5], [0.5, 0.5], [0.9, 0.9]]) {
-      if (await flight(page).isHidden()) await page.evaluate(() => { localStorage.clear(); history.replaceState(null, ''); location.reload() })
+      if (await flight(page).isHidden()) {
+        // Loading it again would lead back to the view that the page keeps in the browser's history.
+        await page.evaluate(() => localStorage.clear())
+        await page.goto('about:blank')
+        await page.goto('/')
+      }
       await expect(flight(page)).toBeVisible()
       const at = [{ x: x + dx * width, y: y + dy * height }]
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at })

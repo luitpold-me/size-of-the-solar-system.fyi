@@ -22,13 +22,16 @@ async function spots(page: Page, planet: BodyId) {
 test('small moons are dots at their true places, and open their card', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, orbits: false, names: false })))
   await page.goto('/#at=saturn&view=top&km=5e7&turn=0,90&time=2026-06-09T00:00:00Z')
-  await page.waitForFunction(() => window.app?.places.length)
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
   await page.keyboard.press('Space')
   await frames(page)
   const free = (await spots(page, 'saturn')).filter(({ x, y }) => x > 80 && x < 1000 && y > 40 && y < 440)
   expect(free.length).toBeGreaterThan(60)
-  const light = await brightness(page, free.map(({ x, y }) => [x, y]))
-  expect(light.filter((v) => v > 60).length / light.length).toBeGreaterThan(0.95)
+  // They come a few at a time, which takes longer on a busy computer. The clock is paused, so their places stay.
+  await expect.poll(async () => {
+    const light = await brightness(page, free.map(({ x, y }) => [x, y]))
+    return light.filter((v) => v > 60).length / light.length
+  }).toBeGreaterThan(0.95)
   // One that has no other nearby.
   const lone = free.find((a) => (free.every((b) => a === b || Math.hypot(a.x - b.x, a.y - b.y) > 40)))!
   await page.mouse.click(lone.x + 3, lone.y - 3)
