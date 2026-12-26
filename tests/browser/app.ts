@@ -85,20 +85,20 @@ export async function drag(page: Page, from: [number, number], to: [number, numb
   await frames(page)
 }
 
-/** For each point: the brightest value close to it, 0 to 255. */
-export async function brightness(page: Page, points: [number, number][]) {
+/** For each point: the brightest value close to it, 0 to 255. Of blue light, or of red. */
+export async function brightness(page: Page, points: [number, number][], red = false) {
   const shot = (await page.screenshot()).toString('base64')
-  return page.evaluate(async ({ shot, points }) => {
+  return page.evaluate(async ({ shot, points, red }) => {
     const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob())
     const g = new OffscreenCanvas(image.width, image.height).getContext('2d')!
     g.drawImage(image, 0, 0)
     const { data, width } = g.getImageData(0, 0, image.width, image.height)
     return points.map(([x, y]) => {
       let most = 0
-      for (let i = -2; i < 2; i++) for (let j = -2; j < 2; j++) most = Math.max(most, data[((Math.round(y) + i) * width + Math.round(x) + j) * 4 + 2])
+      for (let i = -2; i < 2; i++) for (let j = -2; j < 2; j++) most = Math.max(most, data[((Math.round(y) + i) * width + Math.round(x) + j) * 4 + (red ? 0 : 2)])
       return most
     })
-  }, { shot, points })
+  }, { shot, points, red })
 }
 
 /** How many pixels are clearly yellow. The glow of the galaxy, its lines, and nearly all stars are not. */

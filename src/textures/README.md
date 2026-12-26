@@ -1,6 +1,7 @@
 # Not under the MIT license
 
 These maps are made from pictures by NASA, ESA, and others and stay under their terms: see
-[credits.txt](../../public/credits.txt). `phobos-*.webp` is shared under CC BY-SA 3.0 IGO.
+[credits.txt](../../public/credits.txt). `phobos-*.webp` is shared under CC BY-SA 3.0 IGO. Only `glow-*.webp`
+is calculated by this project and under the MIT license.
 
-`npm run data:images` writes these files. Do not edit them by hand.
+`npm run data:images`, `data:sky`, and `data:hole` write these files. Do not edit them by hand.

@@ -1,5 +1,10 @@
 import type { Page } from '@playwright/test'
+import sharp from 'sharp'
+import { GLOW, HOLE } from '../../src/center.ts'
+import { cross } from '../../src/elements.ts'
+import type { Vec3 } from '../../src/ephemeris.ts'
 import { CENTER_LY } from '../../src/galactic.ts'
+import { dot, unit } from '../../src/system.ts'
 import { atRest, brightness, copyLink, expect, eyeFrom, frames, length, listenToClipboard, openDetails, openMenu, place, search, start, sub, test, title, yellow } from './app.ts'
 
 const label = (page: Page, name: string) => page.locator(`#labels .label:text-is("${name}")`)
@@ -544,6 +549,35 @@ test('in the galaxy, a hand holds its plane, a small map of a far place is not t
   }).toPass()
 })
 
+/** Compares what is drawn around the black hole with the calculated pictures, each point with its own line of sight. */
+async function glowIsRight(page: Page) {
+  const { size, tilts, reach } = GLOW
+  const { data } = await sharp(`src/textures/glow-${size * tilts}.webp`).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+  const { basis, tan } = await page.evaluate(() => ({ basis: window.app.camera.basis(), tan: window.app.camera.tan }))
+  const [middle, eye] = [await place(page, 'sgra'), await eyeFrom(page, 'sgra')]
+  const { height } = page.viewportSize()!
+  // The orbit of a star can cross the gas, so the points are many.
+  const points = Array.from({ length: 24 }, (_, i) => [[90, 200][i % 2] * Math.cos(i * 0.26), [90, 200][i % 2] * Math.sin(i * 0.26)])
+  const wanted = points.map(([x, y]) => {
+    const [across, high] = [(2 * tan * x) / height, (-2 * tan * y) / height]
+    const back = unit(basis.forward.map((v, i) => -(v + across * basis.right[i] + high * basis.up[i])) as Vec3)
+    // Where the line comes closest, in radii of the horizon: to the right and up as the pictures have it.
+    const close = eye.map((v, i) => (v - back[i] * dot(eye, back)) / HOLE.horizonKm) as Vec3
+    const right = unit(cross(HOLE.axis, back))
+    const north = dot(HOLE.axis, back)
+    const at = [dot(close, right), -dot(close, cross(back, right)) * Math.sign(north)].map((v) => Math.floor(((v + reach) / (2 * reach)) * size))
+    const tilt = (Math.acos(Math.abs(north)) / (Math.PI / 2)) * (tilts - 1)
+    const [first, share] = [Math.min(Math.floor(tilt), tilts - 2), tilt - Math.min(Math.floor(tilt), tilts - 2)]
+    const red = [first, first + 1].map((tile) => data[(at[1] * size * tilts + tile * size + at[0]) * 3])
+    return red[0] * (1 - share) + red[1] * share
+  })
+  const drawn = await brightness(page, points.map(([x, y]) => [middle.x + x, middle.y + y]), true)
+  const off = drawn.map((v, i) => Math.abs(v - wanted[i])).sort((a, b) => a - b)
+  expect(off[17]).toBeLessThan(12)
+  // One side is clearly brighter than the other.
+  expect(Math.max(...wanted) - Math.min(...wanted)).toBeGreaterThan(60)
+}
+
 test('from the whole galaxy, the way leads to the black hole in its center, and the stars race around it', async ({ page }) => {
   await start(page, 'free')
   await search(page, 'milky way')
@@ -551,25 +585,22 @@ test('from the whole galaxy, the way leads to the black hole in its center, and 
   await page.getByRole('button', { name: 'To the center' }).click()
   await expect(title(page)).toHaveText('Sagittarius A*')
   for (const name of ['S2', 'S38', 'S55']) await expect(label(page, name)).toBeVisible()
-  // In a black sky, one step further in: the dark globe with the ring around it, both at their true size.
+  // In a black sky, one step further in: its light, as calculated for whoever looks from here.
   await page.getByRole('button', { name: 'Up close' }).click()
   await frames(page, 20)
   await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > :not(main), main > :not(canvas)')) el.style.opacity = '0' })
-  const middle = await place(page, 'sgra')
-  const away = length(await eyeFrom(page, 'sgra'))
-  const tan = await page.evaluate(() => window.app.camera.tan)
-  /** Light on lines of sight that pass the middle so many km away. */
-  const light = async (km: number) => {
-    const px = ((800 / 2) * Math.tan(Math.asin(km / away))) / tan
-    const values = await brightness(page, [80, 95, 110, 125].map((angle) => [middle.x + Math.cos((angle * Math.PI) / 180) * px, middle.y + Math.sin((angle * Math.PI) / 180) * px] as [number, number]))
-    return values.sort((a, b) => a - b)[1]
-  }
-  expect(await light(11e6)).toBe(0)
-  // Half as bright on both sides, so far from the middle of the ring as half its thickness.
-  const linear = async (km: number) => (((await light(km)) / 255 + 0.055) / 1.055) ** 2.4
-  const ring = await linear(32.07e6)
-  for (const km of [19.2e6, 44.9e6]) expect((await linear(km)) / ring).toBeCloseTo(0.5, 1)
-  expect(await light(72e6)).toBeLessThan(3)
+  await glowIsRight(page)
+  // From the other side of the plane in which the gas turns.
+  await page.evaluate((axis) => {
+    const { camera } = window.app
+    const { height } = camera
+    const below = axis.map((x) => -x)
+    camera.look(Math.atan2(below[1], below[0]) + 0.5, Math.asin(below[2]) + 0.4)
+    camera.offset = [0, 0, 0]
+    camera.height = height
+  }, HOLE.axis)
+  await frames(page, 20)
+  await glowIsRight(page)
   await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > *, main > *')) el.style.opacity = '' })
   // On to one of its stars, which goes around in 16 years.
   await search(page, 'S0-2')

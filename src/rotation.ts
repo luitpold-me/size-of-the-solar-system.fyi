@@ -19,12 +19,19 @@ export const EARTH_NORTH = toEcliptic(0, 0, 1)
 
 const PLAIN: Axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
 
+/** Any two axes with this one as the north pole. */
+function around(z: Vec3): Axes {
+  const x = unit(cross(z, [0, 0, 1]))
+  return [x, cross(z, x), z]
+}
+
 /**
  * IAU rotation model, exactly as published in NASA's pck00011 kernel. Bodies without one are
  * drawn as plain spheres, so that nothing on screen claims to know which way they face.
  */
 export function bodyAxes(id: BodyId, t: number): Axes {
-  const m = physical(id)?.model
+  const { model: m, glow } = physical(id) ?? {}
+  if (glow) return around(glow.axis)
   if (!m) return PLAIN
   const T = t / 36525
   let ra = m.poleRa[0] + m.poleRa[1] * T + (m.poleRa[2] ?? 0) * T * T

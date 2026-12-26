@@ -2,9 +2,10 @@ import * as THREE from 'three'
 import { AIR, TABLE, sunlightTable } from './air.ts'
 import { BODIES, info, isDeep, type BodyId } from './bodies.ts'
 import type { Basis } from './camera.ts'
+import { GLOW } from './center.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { FAINT_RINGS, FLAT_FRAGMENT, HULL_VERTEX, THICK_FRAGMENT, outerOf, ringNumbers, ringZero, turnedBy, type FaintRings } from './faint-rings.ts'
-import { MAPS, MapLoader, loadPicture, type MapInfo, type Worn } from './maps.ts'
+import { MAPS, MapLoader, RETRY_MS, loadPicture, type MapInfo, type Worn } from './maps.ts'
 import type { Path } from './paths.ts'
 import { RINGS, RINGS_FRAGMENT, RINGS_GLSL, ringLevels } from './rings.ts'
 import type { Axes } from './rotation.ts'
@@ -331,24 +332,41 @@ void main() {
 }`
 
 /**
- * The light around a black hole. Telescopes saw it from Earth as a ring that fades to both sides, half as bright at half
- * its thickness from the middle line. It faces whoever looks. How bright it is here is a choice.
+ * The light of the gas around a black hole, looked up in pictures that were calculated for light that its gravity bends.
+ * Each is the view from some angle off the axis of the gas. From below, it is the same upside down. It lies in front of the
+ * black globe, which would leave an edge that no telescope sees.
  */
 const HOLE_FRAGMENT = /* glsl */ `
 in vec3 vNormal;
 in vec3 vView;
 in vec2 vUv;
 uniform vec3 uCenter;
-uniform vec2 uRing;
+uniform vec3 uRadii;
+uniform mat3 uAxes;
+uniform float uHalo;
+uniform sampler2D uGlow;
+const float SIZE = ${GLOW.size}.0;
+const float TILTS = ${GLOW.tilts}.0;
+vec3 seen(vec2 at, float tilt) {
+  return textureLod(uGlow, vec2((clamp(at.x, 0.5 / SIZE, 1.0 - 0.5 / SIZE) + tilt) / TILTS, at.y), 0.0).rgb;
+}
 void main() {
   vec3 ray = rayThrough(vView);
   if (dot(vNormal, ray) < 0.0) discard;
   vec3 close = closest(vView, ray, uCenter);
   // Whoever is inside and looks away from the middle has it behind them.
   if (1.0 + (close.z + uCenter.z) * uK < 0.0) discard;
-  gl_FragDepth = depthOf(uCenter.z + close.z);
-  float off = 2.0 * (length(close) - uRing.x) / uRing.y;
-  outColor = vec4(encode(vec3(0.25 * exp(-0.6931472 * off * off))), 1.0);
+  gl_FragDepth = depthOf(uCenter.z + close.z - 1.1 * uRadii.x);
+  vec3 back = -normalize(ray);
+  float north = dot(uAxes[2], back);
+  vec3 up = uAxes[2] - north * back;
+  up /= max(length(up), 1.0e-6);
+  vec2 at = vec2(dot(close, cross(back, up)), dot(close, north < 0.0 ? up : -up)) / (uRadii.x * uHalo);
+  if (max(abs(at.x), abs(at.y)) > 1.0) discard;
+  at = 0.5 + 0.5 * at;
+  float tilt = acos(min(abs(north), 1.0)) / (0.5 * PI) * (TILTS - 1.0);
+  float below = min(floor(tilt), TILTS - 2.0);
+  outColor = vec4(encode(mix(seen(at, below), seen(at, below + 1.0), tilt - below)), 1.0);
 }`
 
 /** Flat rings around the equator. Their real thickness, about 10 m, would never cover a pixel here. */
@@ -441,16 +459,18 @@ const [WHITE, BLACK] = [plain(255), plain(0)]
 
 export class Globe {
   readonly mesh: THREE.Mesh
-  /** Air, corona or the ring of a black hole around the body, drawn only when it would cover at least a pixel. */
+  /** Air, corona or the light around a black hole, drawn only when it would cover at least a pixel. */
   readonly halo: THREE.Mesh | null = null
   readonly rings: THREE.Mesh[] = []
+  /** The pictures of the light around a black hole. */
+  readonly glow = { value: BLACK as THREE.Texture }
   readonly faint: Faint | null = null
   readonly radii: Vec3
   private uniforms
   private haloKm = 0
 
-  constructor(radii: number[], options: { light?: Light; ring?: { km: number; thick: number }; corona?: boolean; air?: boolean; rings?: boolean; faint?: FaintRings; color?: number[] }) {
-    const { light, corona, ring } = options
+  constructor(radii: number[], options: { light?: Light; glow?: { km: number }; corona?: boolean; air?: boolean; rings?: boolean; faint?: FaintRings; color?: number[] }) {
+    const { light, corona, glow } = options
     this.radii = radii as Vec3
     this.uniforms = {
       uCenter: { value: new THREE.Vector3() },
@@ -483,10 +503,10 @@ export class Globe {
       })
     }
     if (options.faint) this.faint = new Faint(options.faint, this.uniforms)
-    if (!corona && !options.air && !ring) return
-    this.haloKm = corona ? radii[0] * (CORONA_RADII - 1) : ring ? ring.km + 2 * ring.thick - radii[0] : AIR.topKm
-    this.halo = new THREE.Mesh(GLOBE, material(HALO_VERTEX, corona ? CORONA_FRAGMENT : ring ? HOLE_FRAGMENT : AIR_GLSL + AIR_FRAGMENT,
-      { ...this.uniforms, uHalo: { value: 1 + this.haloKm / radii[0] }, ...(ring && { uRing: { value: new THREE.Vector2(ring.km, ring.thick) } }) }, {
+    if (!corona && !options.air && !glow) return
+    this.haloKm = corona ? radii[0] * (CORONA_RADII - 1) : glow ? glow.km - radii[0] : AIR.topKm
+    this.halo = new THREE.Mesh(GLOBE, material(HALO_VERTEX, corona ? CORONA_FRAGMENT : glow ? HOLE_FRAGMENT : AIR_GLSL + AIR_FRAGMENT,
+      { ...this.uniforms, uHalo: { value: 1 + this.haloKm / radii[0] }, ...(glow && { uGlow: this.glow }) }, {
         transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
         blendSrc: THREE.OneFactor, blendDst: options.air ? THREE.SrcAlphaFactor : THREE.OneFactor,
       }))
@@ -974,13 +994,25 @@ export class SolarScene {
     // A matte ball looks 2/3 as bright as its surface when fully lit, hence 3/2. Nothing on a screen is brighter than white.
     const { light, albedo = 0, color = [albedo, albedo, albedo] } = b
     const share = Math.min(1.5, 1 / Math.max(...color))
-    const g = new Globe(b.radii, { light, ring: b.ring, corona: id === 'sun', air: id === 'earth', rings: Boolean(info(id).rings), faint: FAINT_RINGS[id], color: color.map((c) => c * share) })
+    // A black hole hides what is behind its shadow, which is wider than its horizon.
+    const g = new Globe(b.glow ? b.radii.map(() => b.glow!.shadow) : b.radii, { light, glow: b.glow, corona: id === 'sun', air: id === 'earth', rings: Boolean(info(id).rings), faint: FAINT_RINGS[id], color: color.map((c) => c * share) })
     this.globes.set(id, g)
     this.world.add(g.mesh)
     if (g.halo) this.world.add(g.halo)
     if (g.rings.length) this.world.add(...g.rings)
     if (g.faint) this.world.add(g.faint.mesh)
+    if (b.glow) this.light(g)
     return g
+  }
+
+  /** Without this picture, there is nothing to see. So it is tried again until it arrives. */
+  private async light(g: Globe) {
+    try {
+      g.glow.value = await this.picture(`glow-${GLOW.size * GLOW.tilts}`)
+    } catch (error) {
+      console.error(error)
+      setTimeout(() => this.light(g), RETRY_MS)
+    }
   }
 
   set brightNights(on: boolean) {

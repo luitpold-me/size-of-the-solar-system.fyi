@@ -206,9 +206,11 @@ Behind the stars of the free view stands NASA's picture of the light of 1.7 bill
 
 ### Center of the Milky Way
 
-[`scripts/build-center.ts`](../scripts/build-center.ts), [`src/center.ts`](../src/center.ts)
+[`scripts/build-center.ts`](../scripts/build-center.ts), [`scripts/gas.ts`](../scripts/gas.ts), [`src/center.ts`](../src/center.ts)
 
-Sagittarius A*, with the mass and distance of GRAVITY 2024 and the motion of Reid & Brunthaler 2020. The black globe has the size of the horizon of a black hole that does not spin. The ring around it has the measured width and rough thickness of the one that the Event Horizon Telescope saw in 2017, always faces the viewer, and has a chosen brightness. 23 stars circle it like moons, on ellipses that turn as the theory of relativity asks for. Published orbits of the same star can be far apart within a century, so only those are in whose two latest ones, by GRAVITY 2024 and 2022 or von Fellenberg 2022 and Gillessen 2017, stay within a quarter of the orbit's half-length of each other from 1950 to 2100. S18, S175, S14, S60, S19, S33, and S42 do not. For S2, places and speeds from the Keck telescope serve as the test.
+Sagittarius A*, with the mass and distance of GRAVITY 2024 and the motion of Reid & Brunthaler 2020. 23 stars circle it like moons, on ellipses that turn as the theory of relativity asks for. Published orbits of the same star can be far apart within a century, so only those are in whose two latest ones, by GRAVITY 2024 and 2022 or von Fellenberg 2022 and Gillessen 2017, stay within a quarter of the orbit's half-length of each other from 1950 to 2100. S18, S175, S14, S60, S19, S33, and S42 do not. For S2, places and speeds from the Keck telescope serve as the test.
+
+Its light is calculated. The gas is the model of Broderick 2011, thin, hot, and as thick as it is wide, with the density, heat, and magnetic field that the Event Horizon Telescope derives from its own picture. Light is followed backward through it, along paths that the gravity of a black hole without spin bends, and the gas shines and holds back light at the frequency of that telescope. Where the gas comes closer, it is brighter. Then everything is blurred as much as that telescope blurs. That makes ten pictures, from above the axis of the gas to its edge, and the graphics chip blends the two that fit the line of sight of each pixel. The axis comes from flares that GRAVITY saw circling. From Earth, the ring in these pictures is 51.0 millionths of an arcsecond wide, and the measured one 51.8, give or take 2.3. Its color and exposure are chosen. The black globe in it has the size of the shadow and only hides what is behind.
 
 ## Moving around
 

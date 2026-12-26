@@ -25,6 +25,7 @@
     "data:fixtures": "node scripts/build-fixtures.ts",
     "data:flights": "node scripts/build-flights.ts",
     "data:galaxy": "node scripts/build-galaxy.ts",
+    "data:hole": "node scripts/build-hole.ts",
     "data:images": "node scripts/build-images.ts",
     "data:music": "node scripts/build-music.ts",
     "data:moons": "node scripts/build-moons.ts",

@@ -269,8 +269,8 @@ async function start() {
   const mapKm = (id: BodyId) => system.distance(id, 'sun', t) * 2.5
   /** The thing itself, with some space around it. */
   const closeKm = (id: BodyId) => {
-    const { ring } = physical(id)!
-    return Math.max(radiusOf(id) * 3.75, ring ? (ring.km + ring.thick) * 2.6 : 0)
+    const { glow } = physical(id)!
+    return Math.max(radiusOf(id) * 3.75, glow ? glow.km * 1.3 : 0)
   }
   /** What circles what, wherever on their orbits they are: a star and its partner, or a star and the black hole. That is shown with its best known star. 0 for a star that is alone. */
   const groupKm = (id: BodyId): number => {

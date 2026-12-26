@@ -180,6 +180,9 @@ export const SOURCES = {
   youngOrbits: { label: 'Orbits of young stars in the center, von Fellenberg 2022', url: 'https://arxiv.org/abs/2205.07595' },
   olderOrbits: { label: 'Orbits of stars in the center, Gillessen 2017', url: 'https://arxiv.org/abs/1611.09144' },
   centerImage: { label: 'Picture of Sagittarius A*, Event Horizon Telescope 2022', url: 'https://arxiv.org/abs/2311.08680' },
+  centerGas: { label: 'Model of the gas around Sagittarius A*, Broderick 2011', url: 'https://arxiv.org/abs/1011.2770' },
+  centerPlasma: { label: 'What its picture says about the gas, Event Horizon Telescope 2022', url: 'https://arxiv.org/abs/2311.09478' },
+  centerFlares: { label: 'Flares that circle Sagittarius A*, GRAVITY 2023', url: 'https://arxiv.org/abs/2307.11821' },
   centerLight: { label: 'Light of stars in the center, Habibi 2017', url: 'https://arxiv.org/abs/1708.06353' },
   horizon: { label: 'Size of a black hole on Wikipedia', url: 'https://en.wikipedia.org/wiki/Schwarzschild_radius' },
   galaxyTurn: { label: 'Motion of Sagittarius A*, Reid & Brunthaler 2020', url: 'https://arxiv.org/abs/2001.04386' },
@@ -495,9 +498,11 @@ function starNotes(id: BodyId, system: SolarSystem): Note[] {
 
 const EARTH_DATES = tr('It is where we see it from Earth on the date shown. That light left about 27,000 years earlier.')
 const HOLE_NOTES: Note[] = [
-  { text: tr('The black globe is as large as the horizon of a black hole of this mass that does not spin. Nothing comes back from in there. How fast it really spins is not known.'), source: ['horizon', 'centerOrbits'] },
-  { text: tr('The ring is what the Event Horizon Telescope saw in 2017 with radio waves 1.3 mm long. No eye sees those, so it has no color here, and its brightness means nothing. Its width is measured, but its thickness only roughly. Some parts of it were brighter than others, but nobody knows for sure which, so here it is even.'), source: ['centerImage'] },
-  { text: tr('Nobody has seen it from any side but ours. Here it looks the same from everywhere. Its gravity also bends the light of whatever is behind it. That is not shown.'), source: ['centerImage'] },
+  { text: tr('This view is calculated, not photographed. Around the black hole is a little gas, so thin that one can see through it, and tens of billions of degrees hot. How it lies there follows a published model, and gravity bends the light on its way.'), source: ['centerGas', 'centerPlasma'] },
+  { text: tr('From our side, its ring of light is as wide as the Event Horizon Telescope measured in 2017, within the error of that measurement. Everything is as blurred as in its picture, also up close. It saw radio waves 1.3 mm long. No eye sees those, so the color and how bright it looks are a choice.'), source: ['centerImage'] },
+  { text: tr('The dark middle is its shadow. That is 2.6 times as wide as its horizon, because light that comes too close falls in. This is for a black hole that does not spin. How fast it really spins is not known.'), source: ['horizon', 'centerPlasma'] },
+  { text: tr('One side is brighter, because the gas there comes toward you. How the gas turns was measured with flares in it, but only roughly. The real gas changes within minutes, and this is a calm average. The bright spots in the picture of the telescope are not shown, because nobody knows for sure where they were.'), source: ['centerFlares', 'centerImage'] },
+  { text: tr('Its gravity also bends the light of the stars behind it. That is not shown.'), source: ['centerPlasma'] },
   { text: tr`Many more stars are around it. Shown are the ${CLOSE_STARS.length} whose orbits two studies agree on, to within a quarter of half their length at any time from 1950 to 2100.`, source: ['centerOrbits', 'centerOrbits2022', 'youngOrbits', 'olderOrbits'] },
   { text: EARTH_DATES, source: ['centerOrbits', 'light'] },
 ]
@@ -695,12 +700,12 @@ const farFacts = (id: BodyId, t: number, system: SolarSystem): Fact[] => {
 
 function holeFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fact[] {
   const { error, kmPerSecond, measured } = straightOf(id, system)
-  const { horizonKm, ring, suns } = HOLE
+  const { horizonKm, ringKm, suns } = HOLE
   return [
     ...farFacts(id, t, system),
     { label: tr('Mass'), value: tr`${sig(suns / 1e6, 2)} million Suns${all ? ` (${formatMass(HOLE.gm / G)})` : ''}`, source: all ? [measured, 'gravity'] : [measured], main: true },
     { label: tr('Diameter of its horizon'), value: tr`${formatKm(2 * horizonKm, 3)}, ${sig(horizonKm / radiusOf('sun'), 2)} times the Sun`, source: [measured, 'horizon'], main: true },
-    { label: tr('Diameter of the ring of light'), value: formatKm(2 * ring.km, 2), source: ['centerImage', measured], main: true },
+    { label: tr('Diameter of the ring of light'), value: formatKm(2 * ringKm, 2), source: ['centerImage', measured], main: true },
     ...(all ? [{ label: tr('Give or take'), value: tr`${sig((system.distance(id, 'earth', t) / LY_KM) * error, 2)} light-years`, source: [measured, 'centerImage'] } as Fact] : []),
     { label: tr('Stars shown around it'), value: String(CLOSE_STARS.length), source: ['centerOrbits', 'youngOrbits'] },
     { label: tr('Speed relative to the Sun'), value: tr`${formatSpeed(kmPerSecond, 3)}, mostly from the Sun’s own orbit around the center`, source: ['galaxyTurn', 'arms'] },

@@ -23,7 +23,7 @@ export const MAPS = maps as Partial<Record<BodyId, MapInfo>>
 const LARGE_KEPT = 3
 /** More of them stay while they are needed. Otherwise they would push each other out and be loaded again without end. */
 const STILL_NEEDED_MS = 1000
-const RETRY_MS = 10_000
+export const RETRY_MS = 10_000
 /** Addresses of the pictures. The build gives each a name after its content, so a new one never meets old numbers in maps.json. */
 const FILES = import.meta.glob<string>('./textures/*.webp', { eager: true, query: '?url', import: 'default' })
 

@@ -1,5 +1,6 @@
 /** The center of the Milky Way: the black hole, and the stars around it whose orbits are known well enough. */
 import { writeFile } from 'node:fs/promises'
+import { cross } from '../src/elements.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
 import { CENTER, CENTER_PARSECS, GALACTIC } from '../src/galactic.ts'
 import { AU_KM, C_KM_S, add, length, scale, sub, unit } from '../src/system.ts'
@@ -11,9 +12,10 @@ const MASS = 4.2996e6
 const GM_SUN = 132712440041.279
 /** From there too: parsecs that its distance may be off by. The other 33 are what the instrument adds, from table 1 of Event Horizon Telescope 2022. */
 const OFF = Math.hypot(8.6, 33)
-/** Event Horizon Telescope 2022, https://arxiv.org/abs/2311.08680, table 1: a ring this many millionths of an arcsecond wide. How thick it is, as a share of that, is only known to be 0.3 to 0.5. */
+/** Event Horizon Telescope 2022, https://arxiv.org/abs/2311.08680, table 1: a ring this many millionths of an arcsecond wide. */
 const RING = 51.8
-const THICK = 0.4
+/** How the gas around it turns, from flares that circle in it: tilt and node in degrees, like those of the stars. GRAVITY 2023, https://arxiv.org/abs/2307.11821, table 2. They give or take 4.6 and 24. */
+const GAS = [154.9, 177.3] as const
 /** Reid & Brunthaler 2020, https://arxiv.org/abs/2001.04386: thousandths of an arcsecond each year, along the galaxy and north. */
 const DRIFT = [-6.411, -0.219]
 /** Reid et al. 2019, https://arxiv.org/abs/1910.03357: the Sun comes closer to the center by this many km/s. */
@@ -59,12 +61,13 @@ const all = [...Object.entries(FOUR).map(([name, [a, b, year]]) => ({ name, also
 const good = all.filter(({ a, b }) => between(a, b) < AGREE).sort((p, q) => p.a[0] - q.a[0])
 
 const horizon = (2 * gm) / C_KM_S ** 2
+const axis = unit(cross(...(ellipse([1, 1, ...GAS, 0, 0, 0], sky, CENTER_PARSECS) as [Vec3, Vec3])))
 const wide = arcseconds(CENTER_PARSECS) * RING * 1e-6
 const across = (arcseconds(CENTER_PARSECS) / 1000) / (YEAR * 86400)
 const pace: Vec3 = add(add(scale(GALACTIC[1], DRIFT[0] * across), scale(GALACTIC[2], DRIFT[1] * across)), scale(unit(CENTER), -INWARD))
 const whole = (x: number, digits: number) => Number(x.toPrecision(digits))
 await writeFile('src/data/center.json', `${JSON.stringify({
-  place: CENTER.map((x) => whole(x, 12)), pace: pace.map((x) => whole(x, 5)), error: whole(OFF / CENTER_PARSECS, 2), suns: MASS, gm: whole(gm, 6), horizonKm: whole(horizon, 5), ringKm: whole(wide / 2, 4), thickKm: whole(wide * THICK, 3),
+  place: CENTER.map((x) => whole(x, 12)), pace: pace.map((x) => whole(x, 5)), error: whole(OFF / CENTER_PARSECS, 2), suns: MASS, gm: whole(gm, 6), horizonKm: whole(horizon, 5), ringKm: whole(wide / 2, 4), axis: axis.map((x) => whole(x, 5)),
   stars: [],
 }).replace('"stars":[]', `"stars":[\n${good.map(({ name, also, a, b, year, from }) => {
   const [close, ahead] = ellipse(a, sky, CENTER_PARSECS)

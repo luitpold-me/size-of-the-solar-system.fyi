@@ -1,12 +1,14 @@
+import sharp from 'sharp'
 import { describe, expect, test } from 'vitest'
+import { brightness, picture } from '../scripts/gas.ts'
 import { info, moonsOf } from '../src/bodies.ts'
-import { CLOSE_STARS, HOLE, closeStarOf } from '../src/center.ts'
+import { CLOSE_STARS, GLOW, HOLE, closeStarOf } from '../src/center.ts'
 import { cross } from '../src/elements.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
 import { facts } from '../src/facts.ts'
 import { OBLIQUITY } from '../src/rotation.ts'
 import { PARSEC_LY } from '../src/star-files.ts'
-import { AU_KM, C_KM_S, LY_KM, dot, length, scale, sub, unit } from '../src/system.ts'
+import { AU_KM, C_KM_S, LY_KM, add, dot, length, scale, sub, unit } from '../src/system.ts'
 import { RANGE, fromUnix } from '../src/time.ts'
 import { formatKm } from '../src/units.ts'
 import { system } from './data.ts'
@@ -40,9 +42,57 @@ describe('Sagittarius A*', () => {
   test('has the size that its mass asks for, and the ring that telescopes saw', () => {
     // Wikipedia, Schwarzschild radius: 2.95 km for each Sun.
     expect(HOLE.horizonKm / HOLE.suns).toBeCloseTo(2.953, 2)
-    expect(across(2 * HOLE.ring.km) * 1000).toBeCloseTo(51.8, 1)
+    expect(across(2 * HOLE.ringKm) * 1000).toBeCloseTo(51.8, 1)
     // By theory, the dark middle is 2 * sqrt(27) * GM / c^2 wide. The ring lies close to its edge.
-    expect(HOLE.ring.km / (Math.sqrt(27) * HOLE.gm / C_KM_S ** 2)).toBeCloseTo(1, 1)
+    expect(HOLE.shadowKm).toBeCloseTo((Math.sqrt(27) * HOLE.gm) / C_KM_S ** 2, -4)
+    expect(HOLE.ringKm / HOLE.shadowKm).toBeCloseTo(1, 1)
+  })
+
+  test('its gas turns as the flares in it do', () => {
+    // GRAVITY 2023, https://arxiv.org/abs/2307.11821: clockwise, tilted by 154.9 degrees, with the node at 177.3 degrees.
+    expect(180 - Math.acos(dot(HOLE.axis, there)) / RAD).toBeCloseTo(154.9, 1)
+    const node = add(scale(north, Math.cos(177.3 * RAD)), scale(east, Math.sin(177.3 * RAD)))
+    expect(dot(HOLE.axis, node)).toBeCloseTo(0, 3)
+    // Like the orbits of the stars: at the node, it moves away from us.
+    expect(dot(cross(HOLE.axis, node), there)).toBeGreaterThan(0)
+  })
+})
+
+describe('the light of its gas', () => {
+  /** Radii of the horizon in millionths of an arcsecond. */
+  const RADIUS = across(HOLE.horizonKm) * 1000
+
+  test('is brightest at the edge of the shadow, where light has gone around', () => {
+    // From above the axis, so it is the same all around.
+    const radii = Array.from({ length: 200 }, (_, i) => 2 + i * 0.01)
+    const lights = radii.map((r) => brightness(0, r, 0))
+    expect(radii[lights.indexOf(Math.max(...lights))]).toBeCloseTo(HOLE.shadowKm / HOLE.horizonKm, 1)
+  })
+
+  test('is a ring as wide as the measured one, brighter where the gas comes toward us', () => {
+    const [size, reach] = [96, 6]
+    const view = picture(25.1 * RAD, size, reach, 20 / RADIUS)
+    const at = (r: number, angle: number) => {
+      const [i, row] = [r * Math.cos(angle), -r * Math.sin(angle)].map((v) => Math.round(((v + reach) / (2 * reach)) * size - 0.5))
+      return view[row * size + i]
+    }
+    const radii = Array.from({ length: 100 }, (_, i) => 0.5 + i * 0.05)
+    const peaks = Array.from({ length: 36 }, (_, i) => radii.reduce((best, r) => (at(r, i * 10 * RAD) > at(best, i * 10 * RAD) ? r : best)))
+    const wide = (2 * peaks.reduce((a, b) => a + b)) / peaks.length * RADIUS
+    // Event Horizon Telescope 2022, https://arxiv.org/abs/2311.08680, table 1: 51.8, give or take 2.3.
+    expect(Math.abs(wide - 51.8)).toBeLessThan(2.3)
+    // The gas turns to the left around an axis that leans up, so on the left it comes closer.
+    expect(at(2.5, Math.PI)).toBeGreaterThan(3 * at(2.5, 0))
+  })
+
+  test('the pictures of it are those that this calculation makes, and end in the dark', async () => {
+    const { size, tilts, reach } = GLOW
+    const { data } = await sharp(`src/textures/glow-${size * tilts}.webp`).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+    const red = (tile: number, i: number, row: number) => data[(row * size * tilts + tile * size + i) * 3]
+    const again = picture(30 * RAD, size, reach, 20 / RADIUS)
+    // Red is full at half of the scale.
+    again.forEach((light, i) => expect(Math.abs(red(3, i % size, Math.floor(i / size)) - Math.min(255, 510 * (1 - Math.exp(-5.1 * light))))).toBeLessThan(2))
+    for (let tile = 0; tile < tilts; tile++) for (let i = 0; i < size; i++) expect(Math.max(red(tile, i, 0), red(tile, i, size - 1), red(tile, 0, i), red(tile, size - 1, i))).toBeLessThan(6)
   })
 })
 
