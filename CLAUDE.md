@@ -9,7 +9,9 @@ or not exact. Read both before changing anything. `README.md` is for visitors an
 1. **True scale, always.** Nothing is enlarged, not even as an option. The only exception is the view with the planets
    side by side: sizes are true there, distances and light are not, and it says so for as long as it is open.
 2. **Nothing is made up.** Every value, picture and motion has a source that the visitor can open. No source, no
-   feature. What is unknown is shown as unknown; the code refuses dates without data and never extrapolates.
+   feature. What is unknown is shown as unknown; the code refuses dates without data and never extrapolates. The only
+   exception is the dust that passes by while the view moves (`src/dust.ts`), a decision of the owner: the options say
+   that it is not real, and can turn it off.
 3. **Accuracy comes before effects.** A visual aid (brighter night sides, plain gray instead of a missing map) is
    allowed only if the card of the object says so.
 

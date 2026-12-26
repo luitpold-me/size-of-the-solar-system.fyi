@@ -11,7 +11,7 @@ import { language, locale, tr } from './words.ts'
 const touch = () => matchMedia('(pointer: coarse)').matches
 
 /** What people can switch, the language if they picked one, units and clock, whether there is a ruler, how loud the music is, and whether the first flight is still to come. Kept in this browser only. */
-const DEFAULTS = { language: '' as '' | 'en' | 'vi', units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', scale: true, volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, figures: false, details: false }
+const DEFAULTS = { language: '' as '' | 'en' | 'vi', units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', scale: true, volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, dust: true, figures: false, details: false }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 const BASE = import.meta.env.BASE_URL
@@ -38,6 +38,7 @@ const VIEW: Switch[] = [
   { key: 'belts', name: tr('Small bodies'), text: tr`${(GROUPS.reduce((sum, g) => sum + g.shown, 0) + BODIES.filter((b) => b.dot && b.parent).length).toLocaleString(locale)} asteroids, icy bodies, and small moons. Hidden when you come close.` },
   { key: 'borders', name: tr('Invisible borders'), text: tr('Magnetic fields, the heliosphere, the Oort cloud, and the arms of the galaxy. Off, only the one you pick.') },
   { key: 'band', name: tr('Milky Way in the sky'), text: tr('The light of 1.7 billion faint stars, brighter than the eye sees it. In the free view, near the Sun.') },
+  { key: 'dust', name: tr('Passing dust'), text: tr('When you fly or zoom, so that you can feel it. Only an effect: this dust is not real.') },
   { key: 'figures', name: tr('Constellations'), text: tr('As star charts show them. They only look like this from near the Sun.') },
   { key: 'details', name: tr('Detailed cards'), text: tr('With mass, speed, and more.') },
 ]
@@ -276,7 +277,7 @@ export class Menu {
     return [
       // In Luit's own voice.
       node('p', '', tr('It started with The Expanse. I’d seen the series before and read all of the books, and watching it again, I noticed how hard it is to get a sense of how vast and empty our solar system is. So I wanted something that lets you feel it. Nothing special - just our entire solar system, its neighborhood, and our galaxy, at true scale.')),
-      node('p', '', tr('There are two rules: true scale, always, and we don’t make anything up; every value, image, and motion has a source you can open. That’s also why you see next to nothing when you zoom out. The planets are all there, they’re just tiny, and space is mostly, well, space.')),
+      node('p', '', tr('There are two rules: true scale, always, and we don’t make anything up; every value, image, and motion has a source you can open. That’s also why you see next to nothing when you zoom out. The planets are all there, they’re just tiny, and space is mostly, well, space. The one exception to the second rule is the dust that passes by as you move. It isn’t real, it only helps you feel the motion, and you can turn it off in the options.')),
       node('p', '', tr('Have fun getting lost out there! Luit')),
       node('h2', '', tr('What you see')),
       node('p', '', tr('The years from 1950 to 2100. The clock shows your local time, and dates in the texts are UTC. Only “Sizes” leaves out the distances.')),

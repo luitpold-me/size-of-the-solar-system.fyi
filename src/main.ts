@@ -14,6 +14,7 @@ import distancesFile from './data/distances.bin?url'
 import { Belts } from './belts.ts'
 import { borderOf, type BorderId } from './borders.ts'
 import { basisOf, Camera, FOV, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toView, type Mode } from './camera.ts'
+import { Dust } from './dust.ts'
 import { loadCurves, type Curve, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
 import { SOURCES, absence, facts, formatAu, formatDuration, formatFar, lightTime, monthOf, nightNotes, noteOf, orbitAbsence, orbitFacts, orbitNotes, roughly, shortDay, yearLeft, type Fact } from './facts.ts'
 import { FIGURES, figureOf, meaning, shapeOf, sideOf, type Figure, type FigureId } from './figures.ts'
@@ -92,6 +93,8 @@ async function start() {
   const belts = new Belts(scene, () => say(tr('The asteroids and icy bodies could not be loaded.')))
   const outlines = new Outlines(scene, system)
   const camera = new Camera(calm)
+  const dust = new Dust()
+  scene.add(dust)
   const sound = new Sound()
   /** Whether somebody asked their browser to save data. Then music only starts when they ask for it, too. */
   const saveData = (navigator as { connection?: { saveData: boolean } }).connection?.saveData ?? false
@@ -660,7 +663,7 @@ async function start() {
   // ---- the first flight -------------------------------------------------------------------
   /** Seconds since it began, while it lasts. */
   let tour: number | null = null
-  /** How far lines, names, and dots have come in, 0 to 1. The flight shows only what is really there, and they follow with the view of the whole system. */
+  /** How far lines, names, and dots have come in, 0 to 1. The flight goes without them, and they follow with the view of the whole system. */
   let aids = 1
   const AIDS_SECONDS = 2
   /** They wait until the view has risen this far, unless somebody goes elsewhere. */
@@ -2936,6 +2939,11 @@ async function start() {
 
     front.mesh.visible = flash !== null
     if (flash) front.set(circle(flash.center, radiusAt(flash, t), focus, camera.height), 1, 0, false, f)
+
+    // On the way from one planet to another, the first is what somebody sees shrink.
+    const eyeHere = eyeInSpace()
+    const near = camera.perspective ? Math.min(camera.away, length(sub(eyeHere, system.position(nearestSurface(eyeHere).id, t)))) : camera.away
+    dust.draw(camera.moved(), near, camera.away, dt, settings.dust && !calm(), f)
 
     sky.draw(t, f, settings.figures && tour === null ? 1 : 0, chart?.id ?? null, line, settings.band, !plain, traced(), [armNow() ?? '', labels.hovered ?? ''])
     scene.render(f)

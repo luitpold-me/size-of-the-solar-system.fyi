@@ -89,7 +89,7 @@ const todo = THINGS.filter(({ id }) => !only.length || only.includes(addressOf(i
   return how ? [{ thing, how }] : []
 })
 await mkdir('public/previews', { recursive: true })
-if (!only.length) await draw(await open(), SATURN, SITE, 'At true scale. Nothing enlarged, nothing made up.', 'preview.jpg')
+if (!only.length) await draw(await open(), SATURN, SITE, 'At true scale, with a source for every value.', 'preview.jpg')
 await Promise.all(Array.from({ length: 4 }, async () => {
   // Around a globe, the orbits of everything else are only noise.
   const [plain, lines] = [await open(false), await open()]

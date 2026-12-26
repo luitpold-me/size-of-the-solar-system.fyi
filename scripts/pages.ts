@@ -26,7 +26,7 @@ const PERSON = {
 }
 /** Search engines show this name above their results. Every page belongs to it. */
 const WEBSITE = { '@type': 'WebSite', '@id': `${ORIGIN}#website`, name: SITE, url: ORIGIN }
-const TEXT = 'The solar system at true scale, in your browser. Nothing is enlarged, nothing is made up, and every value has a source.'
+const TEXT = 'The solar system at true scale, in your browser. Nothing is enlarged, and every value has a source.'
 
 const read = (path: string) => new Uint8Array(readFileSync(path)).buffer
 const table = readStars(read('src/data/stars.bin'), read('src/data/distances.bin'))

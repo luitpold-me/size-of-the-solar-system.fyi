@@ -105,7 +105,7 @@ export const BASICS: Guide = {
     },
     {
       title: tr('Free view'), mode: 'free', view: { center: 'earth', km: () => 3.75 * radiusOf('earth') }, points: '#view-button, [data-mode="free"]', source: [],
-      text: (_, __, touch) => (touch ? tr('Drag to turn around Earth, pinch to get closer, and slide with two fingers.') : tr('Drag to turn around Earth, scroll to get closer, and fly with W, A, S, and D.')),
+      text: (_, __, touch) => `${touch ? tr('Drag to turn around Earth, pinch to get closer, and slide with two fingers.') : tr('Drag to turn around Earth, scroll to get closer, and fly with W, A, S, and D.')} ${tr('The dust that passes by is only an effect.')}`,
     },
     {
       title: tr('Sizes'), mode: 'row', points: '#view-button, [data-mode="row"]', source: [],

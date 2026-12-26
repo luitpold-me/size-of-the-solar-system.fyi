@@ -1,8 +1,8 @@
 # Size of the Solar System
 
-**The solar system at true scale, in your browser. Nothing is enlarged, and nothing is made up.**
+**The solar system at true scale, in your browser. Nothing is enlarged, and every value has a source.**
 
-[![Saturn and its rings in front of black space, with the words “At true scale. Nothing enlarged, nothing made up.”](public/preview.jpg)](https://size-of-the-solar-system.fyi)
+[![Saturn and its rings in front of black space, with the words “At true scale, with a source for every value.”](public/preview.jpg)](https://size-of-the-solar-system.fyi)
 
 **[Open the site](https://size-of-the-solar-system.fyi)** · [How it works](docs/how-it-works.md) · [Known limits](docs/known-limits.md) · [Report a mistake](https://github.com/luitpold-me/size-of-the-solar-system.fyi/issues/new/choose)
 
@@ -45,7 +45,7 @@ It works on phones, by keyboard, and after the first visit even without a connec
 ## Two rules
 
 1. **True scale, always.** You can't enlarge the planets, not even as an option.
-2. **Nothing made up.** Every value, image, and motion has a source you can open. What nobody knows is shown as unknown, and what has no data for a day is not shown.
+2. **Nothing made up.** Every value, image, and motion has a source you can open. What nobody knows is shown as unknown, and what has no data for a day is not shown. The only exception is the dust that passes by as you move. It is an effect to make motion visible, and you can turn it off.
 
 Tests compare the positions with [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/). The planets stay within 1.2 km of it. How far everything else can be off is written down under [known limits](docs/known-limits.md).
 

@@ -124,6 +124,8 @@ export class Camera {
   private zoomLeft = 0
   private anchor: { x: number; y: number; body: boolean } | null = null
   private velocity: Vec3 = [0, 0, 0]
+  /** Where the eye was when `moved` was last asked, relative to the followed body. Nothing after a cut. */
+  private stood: Vec3 | null = null
   private readonly calm: () => boolean
 
   constructor(calm: () => boolean = () => false) {
@@ -184,6 +186,19 @@ export class Camera {
   /** Position of the eye relative to the followed body, km. Needs perspective. */
   get eye(): Vec3 {
     return sub(this.offset, scale(this.basis().forward, 1 / this.k))
+  }
+
+  /** How far the eye is from the focus. A map view has no eye, so there it is where that of the free view would be. */
+  get away() {
+    return this.height / (2 * this.tan)
+  }
+
+  /** How far the eye has come since this was last asked, km. The way of the followed body does not count, and neither does a cut to another view. */
+  moved(): Vec3 {
+    const eye = sub(this.offset, scale(this.basis().forward, this.away))
+    const way: Vec3 = this.stood ? sub(eye, this.stood) : [0, 0, 0]
+    this.stood = eye
+    return way
   }
 
   basis() {
@@ -340,7 +355,9 @@ export class Camera {
 
   /** Follow another body without any visible jump. */
   retarget(oldPosition: Vec3, newPosition: Vec3) {
-    this.offset = add(this.offset, sub(oldPosition, newPosition))
+    const way = sub(oldPosition, newPosition)
+    this.offset = add(this.offset, way)
+    if (this.stood) this.stood = add(this.stood, way)
   }
 
   /** `soon` is for goals that a hand moves while the trip goes on: it starts at full speed, and keeps the place where it was going. `to` is relative to the followed body. */
@@ -373,6 +390,7 @@ export class Camera {
 
   jump(height: number) {
     this.flight = null
+    this.stood = null
     this.stop()
     this.offset = [0, 0, 0]
     this.height = height

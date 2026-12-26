@@ -220,6 +220,12 @@ Its light is calculated. The gas is the model of Broderick 2011, thin, hot, and 
 
 A drag turns the view around what the hand holds: a body under the pointer or within its brackets, or else the point there, as deep in space as what is in focus. A small cross marks it. A click beside everything lets go of what was chosen. Speed follows the distance to the nearest surface, and near a body the camera travels with it.
 
+### Passing dust
+
+[`src/dust.ts`](../src/dust.ts)
+
+Between the planets there is nothing that could pass by, so a trip looked like standing still. Faint grains now show how the view moves. They are made up and stand for nothing, and the only thing here that does. Space is filled with cells of 1, 10, 100 km, and so on, with one grain at a random place in each, and those cells are drawn that suit the distance to what is closest. Each grain leaves a short trail as long as its way in 0.027 seconds. The grains rest beside the body that the camera follows, so time alone moves none, and neither does a ride of light. They fade out when the view stands still, and people who ask their system for less motion never see them.
+
 ### Fingers
 
 [`src/input.ts`](../src/input.ts), `goalAt` in [`src/main.ts`](../src/main.ts)
