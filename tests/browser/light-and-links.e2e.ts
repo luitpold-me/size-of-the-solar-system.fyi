@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { HOLE } from '../../src/center.ts'
 import { copyLink, expect, eyeFrom, frames, goTo, length, listenToClipboard, openDetails, openMenu, start, sub, test, title } from './app.ts'
 
 const pose = (page: Page) => page.evaluate(() => {
@@ -112,6 +113,8 @@ test('a link into the middle of a black hole steps back from it, and no view the
     await frames(page, 20)
     await expect(page.locator('#scale')).not.toContainText('NaN')
   }
+  // Nobody gets into its shadow.
+  expect(length(await eyeFrom(page, 'sgra'))).toBeGreaterThan(HOLE.shadowKm)
   await page.evaluate(() => (location.hash = 'at=sgra-s2&view=top&km=1000&turn=0,90'))
   await frames(page, 20)
   // 26,990 light-years from the Sun, 64 bits are good to 32 km, and the scale of a pixel should be far above that.

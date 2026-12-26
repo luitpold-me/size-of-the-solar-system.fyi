@@ -65,8 +65,8 @@ export interface Physical {
     nutDegree: number[]
   }
   light?: Light
-  /** Hot gas shines around it: how far from its middle that is shown, km, how large the dark middle of it is, and what the gas turns around. */
-  glow?: { km: number; shadow: number; axis: Vec3 }
+  /** Hot gas shines around it: how far from its middle that is shown, km, and what the gas turns around. */
+  glow?: { km: number; axis: Vec3 }
   /** Known planets of a star. */
   planets?: number
   from: Partial<Record<'size' | 'mass' | 'spin' | 'orbit' | 'albedo' | 'color' | 'heat', SourceId>>
@@ -88,7 +88,8 @@ export interface Light {
 }
 const PHYSICAL = { ...data.bodies, ...suns } as unknown as Partial<Record<BodyId, Physical>>
 for (const { ids, days, from } of PAIRS) for (const id of ids as BodyId[]) PHYSICAL[id] = { ...PHYSICAL[id], orbitDays: days, from: { ...PHYSICAL[id]?.from, orbit: from[0] } }
-PHYSICAL.sgra = { radii: Array(3).fill(HOLE.horizonKm), gm: HOLE.gm, glow: { km: GLOW.reach * HOLE.horizonKm, shadow: HOLE.shadowKm, axis: HOLE.axis }, color: [0, 0, 0], from: { mass: 'centerOrbits', size: 'horizon' } }
+// A black hole hides what is behind its shadow, which is wider than its horizon. So that is what one can come close to, point at, and see.
+PHYSICAL.sgra = { radii: Array(3).fill(HOLE.shadowKm), gm: HOLE.gm, glow: { km: GLOW.reach * HOLE.horizonKm, axis: HOLE.axis }, color: [0, 0, 0], from: { mass: 'centerOrbits', size: 'horizon' } }
 for (const { id, days, from } of CLOSE_STARS) PHYSICAL[id] = { orbitDays: days, from: { orbit: from[0] } }
 export const physical = (id: BodyId): Physical | undefined => PHYSICAL[id]
 

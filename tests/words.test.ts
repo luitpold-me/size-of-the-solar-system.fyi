@@ -79,5 +79,6 @@ describe('Vietnamese', () => {
     expect(find('trai dat', BODIES)[0].id).toBe('earth')
     expect(find('Đại Giác', BODIES)[0].id).toBe('star-arcturus')
     expect(find('earth', BODIES)[0].id).toBe('earth')
-  })
+    // Loads all of the app once more, while the other tests do the same.
+  }, 20_000)
 })
