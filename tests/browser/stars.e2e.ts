@@ -437,6 +437,45 @@ test('the Milky Way from outside has its glow, its dots, and a card, and the way
   await expect(label(page, 'Neptune')).toBeVisible()
 })
 
+test('the line of the chosen arm stands out, and coming close to something lets go of it', async ({ page }) => {
+  await start(page, 'free')
+  await search(page, 'perseus arm')
+  await expect(title(page)).toHaveText('Perseus Arm')
+  await openDetails(page)
+  await expect(page.locator('#panel')).toContainText('How steeply it winds8.7 to 10.3°')
+  await page.keyboard.press('Escape')
+  await atRest(page)
+  await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > :not(main), main > :not(canvas)')) el.style.opacity = '0' })
+  await frames(page, 5)
+  const sun = await place(page, 'sun')
+  const light = async (id: string) => {
+    const points = await page.evaluate(async ({ id, sun }) => {
+      const { camera, eye } = window.app
+      const { armOf } = await import('/src/arms.ts' as string) as typeof import('../../src/arms.ts')
+      const { right, up, forward } = camera.basis()
+      const from = eye()
+      const flat = (p: ArrayLike<number>) => {
+        const [x, y, z] = [right, up, forward].map((side) => side.reduce((sum, v, i) => sum + v * (p[i] * 9.4607304725808e12 - from[i]), 0))
+        return [(x / z) * (innerHeight / 2 / camera.tan), (-y / z) * (innerHeight / 2 / camera.tan)]
+      }
+      const zero = flat([0, 0, 0])
+      return armOf(id)!.points.map((p) => flat(p).map((v, axis) => v - zero[axis] + [sun.x, sun.y][axis]) as [number, number]).filter(([x, y]) => x > 5 && y > 5 && x < innerWidth - 5 && y < innerHeight - 5)
+    }, { id, sun })
+    expect(points.length).toBeGreaterThan(20)
+    const values = (await brightness(page, points)).sort((a, b) => a - b)
+    return values[values.length >> 1]
+  }
+  expect(await light('trace-perseus')).toBeGreaterThan(1.4 * await light('trace-outer'))
+  await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > *, main > *')) el.style.opacity = '' })
+  await page.keyboard.press('1')
+  await page.mouse.move(700, 300)
+  await expect(async () => {
+    await page.mouse.wheel(0, -400)
+    await expect(title(page)).not.toHaveText('Perseus Arm', { timeout: 200 })
+  }).toPass({ timeout: 10_000 })
+  expect(await page.evaluate(() => window.app.camera.height / 9.4607304725808e12)).toBeLessThan(10_000)
+})
+
 test('far out, the galaxy takes the place of what was chosen, and from here, its name in the sky leads there', async ({ page }) => {
   await start(page)
   await search(page, 'earth')

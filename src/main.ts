@@ -223,8 +223,8 @@ async function start() {
   const figure = () => figureOf((panel?.kind === 'figure' ? panel.id : panel?.kind === 'guide' ? guide!.figure : null) ?? '') ?? null
   const absent = () => (panel?.kind === 'absent' ? panel.id : null)
   const vista = () => (panel?.kind === 'vista' ? panel.id : panel?.kind === 'guide' ? guide!.vista : null)
-  /** Like the borders, the lines in the galaxy cannot be seen in reality. */
   const armNow = () => armOf(vista() ?? '')?.id ?? null
+  /** Like the borders, the lines in the galaxy cannot be seen in reality. */
   const traced = () => settings.borders || Boolean(vistaOf(vista() ?? '')?.wide)
 
   interface Ride {

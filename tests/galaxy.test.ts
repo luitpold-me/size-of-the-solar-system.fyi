@@ -67,6 +67,8 @@ test('each arm is as long, wide, and far away as others say', () => {
   expect(perseus.known[0][1] / PARSEC_LY / 1950).toBeCloseTo(1, 1)
   // In the direction of the center, the next arm inward is the one in Sagittarius.
   expect(sagittarius.near).toBeLessThan(perseus.near)
+  // Table 2 of the paper. Two arms wind the other way for some of their length.
+  expect(SPIRAL_ARMS.map(({ steep }) => steep)).toEqual([[-4.2, -4.2], [-1, 19.5], [12.1, 14.1], [1, 17.1], [11.4, 11.4], [8.7, 10.3], [3, 9.4]])
   // A place that belongs to an arm lies in it.
   for (const { points, wide, known } of SPIRAL_ARMS) for (const [name, ly] of known) {
     expect(Math.min(...points.map((p) => length(sub(p, outward(...SPOTS[name], ly))))), name).toBeLessThan(0.75 * wide)

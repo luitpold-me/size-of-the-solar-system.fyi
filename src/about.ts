@@ -79,17 +79,17 @@ function armAbout({ name, article, text, places, long, away, near, wide, steep, 
     facts: [
       fact(tr('Traced for'), tr`${sig(long, 2)} light-years`, 'arms'), fact(tr('Width'), tr`About ${sig(wide, 2)} light-years`, 'arms'),
       fact(tr('From the center'), tr`${span(away, 2)} light-years`, 'arms'),
-      fact(tr('From the Sun'), near < wide / 2 ? tr('The Sun is in it') : tr`${sig(near, 2)} light-years at its closest`, 'arms'),
-      fact(tr('How steeply it winds'), `${span(steep, 3)}°`, 'arms'), fact(tr('Measured places in it'), String(places), 'arms'),
+      fact(tr('From the Sun'), near < wide / 2 ? tr('The Sun is in it') : tr`${sig(near, 2)} light-years to its middle`, 'arms'),
+      fact(tr('How steeply it winds'), `${span(steep, 3)}°`.replace('-', '−'), 'arms'), fact(tr('Measured places in it'), String(places), 'arms'),
     ],
     ...(known.length ? { more: { title: tr('Some places in it, from the Sun'), facts: known.map(([place, ly]) => fact(place, tr`${sig(ly, 2)} light-years`, 'arms')) } } : {}),
     notes: [
       [note(text, 'arms')],
       [
-        note(tr('Massive stars live only for a short time, so they mark where stars are born now. Radio telescopes measured how far such places are away, and those line up in arms. The line runs through their middle, and nine in ten are within the width given here.'), 'arms'),
-        note(tr('An arm that winds by 0° would be a circle.')),
+        note(tr('Massive stars live only for a short time, so they mark where stars are born now. Radio telescopes measured how far such places are away, and those line up in arms. The line runs through their middle, and the width given here should hold nine in ten of them.'), 'arms'),
+        note(tr('An arm that winds by 0° would be a circle. Below that, it winds the other way.')),
       ],
-      [note(tr('The line ends where the measured places do. The arm itself probably goes on. Other studies draw the arms differently.'), 'arms')],
+      [note(tr('The line ends where the measured places do. Most arms probably go on from there.'), 'arms'), note(tr('Other studies draw them differently.'))],
     ],
   }
 }

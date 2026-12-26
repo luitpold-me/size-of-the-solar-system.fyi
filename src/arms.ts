@@ -38,7 +38,7 @@ export interface Arm extends Trace {
   away: [from: number, to: number]
   near: number
   wide: number
-  /** How steeply it winds, degrees. 0 would be a circle. */
+  /** How steeply it winds, degrees. 0 would be a circle, and what is below that winds the other way. */
   steep: [from: number, to: number]
   /** Well-known places in it and their distances from the Sun, light-years. */
   known: [name: string, ly: number][]
@@ -76,12 +76,11 @@ export const SPIRAL_ARMS: Arm[] = ARMS.map(([key, article, also, text, [places, 
   const angles = Array.from({ length: steps + 1 }, (_, i) => from + ((to - from) * i) / steps)
   const points = angles.map(at)
   const away = angles.map((angle) => awayAt(angle) * ly)
-  const steep = [before, after].map(Math.abs).sort((a, b) => a - b)
   return {
     id: `trace-${key.split(/[ –]/)[0].toLowerCase()}`, name: tr(key), key, article, also, text, rank: 2, at: at(from + (to - from) * 0.7), points, places,
     long: points.slice(1).reduce((sum, p, i) => sum + Math.hypot(...p.map((x, axis) => x - points[i][axis])), 0),
     away: [Math.min(...away), Math.max(...away)], near: Math.min(...points.map((p) => Math.hypot(...p))), wide: 2 * MOST * scatter * ly,
-    steep: [steep[0], steep[1]], known: known.map(([name, parallax]) => [tr(name), ly / parallax]),
+    steep: [Math.min(before, after), Math.max(before, after)], known: known.map(([name, parallax]) => [tr(name), ly / parallax]),
   }
 })
 
