@@ -1429,7 +1429,7 @@ async function start() {
     const name = thing?.name ?? route?.name
     // A ride and each stop of a tour are places too, although they have no address of their own.
     const now = `${thing?.id ?? route?.address ?? (['ride', 'flash'].includes(about.kind) ? about.kind : '')}${about.kind === 'guide' ? ` ${guide!.step}` : ''}`
-    if (now === addressed) return
+    if (now === addressed || !history.state) return
     addressed = now
     const address = thing ? `${home}${addressOf(thing.id)}/` : route ? `${home}${route.address}/` : home
     if (left) {
@@ -1446,6 +1446,8 @@ async function start() {
   /** One place in the browser's history. All of it stays in the browser. */
   interface Entry { entry: number; view?: string; guide?: { id: string; step: number; open: boolean } | null }
   let { entry = 0 } = (history.state ?? {}) as Partial<Entry>
+  // From now on, a place without a state is a link that somebody has just opened. Nothing is written there until it has been read.
+  if (!history.state) history.replaceState({ entry }, '')
   /** Places that somebody left by going back or ahead. By then, the browser no longer lets us write to them. */
   const kept = new Map<number, Entry>()
   const entryNow = (): Entry => ({ entry, view: writeView(viewNow()), guide: guide && { id: guide.of.id, step: guide.step, open: panel?.kind === 'guide' } })
@@ -1511,9 +1513,10 @@ async function start() {
     // Safari allows 100 changes in 30 seconds.
     if (unsaved < 1 || tour !== null) return
     unsaved = 0
-    const now = entryNow()
     const old = history.state as Entry | null
-    if (now.view !== old?.view || now.guide?.step !== old?.guide?.step || now.guide?.open !== old?.guide?.open) history.replaceState(now, '')
+    if (!old) return readLink()
+    const now = entryNow()
+    if (now.view !== old.view || now.guide?.step !== old.guide?.step || now.guide?.open !== old.guide?.open) history.replaceState(now, '')
   }
 
   /** Writes what is below a name, and how long light needs for that way. */
@@ -3201,15 +3204,15 @@ async function start() {
     })
     return Boolean(view || thing || route)
   }
-  addEventListener('hashchange', (e) => {
-    // Going back can change this part of the address, too.
-    if (history.state) return
+  /** Somebody has opened a link while the page runs. */
+  function readLink() {
     keep()
     history.replaceState({ entry: ++entry }, '')
     kept.delete(entry)
-    // By now, the address may have gone along with the title already.
-    readAddress(new URL(e.newURL))
-  })
+    readAddress(location)
+  }
+  // Going back can change this part of the address, too.
+  addEventListener('hashchange', () => { if (!history.state) readLink() })
   loadRest().then(() => {
     // Keeps the site on the device.
     if (import.meta.env.PROD && !saveData) navigator.serviceWorker?.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {})

@@ -352,7 +352,7 @@ Everything that can be chosen has one, like `/saturn/`, and the address bar goes
 
 [`src/main.ts`](../src/main.ts)
 
-Going to another object, a ride, the sizes, or the next stop of a tour is a step in the browser's history; moving, zooming, and closing are none. Going back shows exactly the view that was left, with its date, and so does loading the page again. For that, the view is kept in the entry of the history, once a second when it has changed. It never leaves the browser.
+Going to another object, a ride, the sizes, or the next stop of a tour is a step in the browser's history; moving, zooming, and closing are none. Going back shows exactly the view that was left, with its date, and so does loading the page again. For that, the view is kept in the entry of the history, once a second when it has changed. An empty entry is a link that somebody has just opened in the running page, and nothing is written there until it has been read. The view never leaves the browser.
 
 ### Pages
 

@@ -234,6 +234,49 @@ test('loading the page again, or coming back from another one, changes nothing',
   await expect(title(page)).toHaveText('Solar System')
 })
 
+test.describe('a link opened in a running page', () => {
+  const jupiter = '#at=jupiter&view=top&km=5e6&turn=0,90'
+  const saturn = '#at=saturn&view=top&km=5e6&turn=0,90'
+
+  test('counts, even if the page goes somewhere before it has read it', async ({ page }) => {
+    await start(page)
+    await page.evaluate((link) => {
+      location.hash = link
+      window.app.select('mars')
+    }, jupiter)
+    await expect(title(page)).toHaveText('Jupiter')
+    await expect(page).toHaveURL(/\/jupiter\//)
+    // The way back leads to the start, or to Mars if a picture of it was drawn in between.
+    await page.goBack()
+    await expect(title(page)).toHaveText(/^(Solar System|Mars)$/)
+    await page.goForward()
+    await expect(title(page)).toHaveText('Jupiter')
+  })
+
+  test('counts, even if the page writes down its view before it has read it', async ({ page }) => {
+    // Then nothing tells the page about the link any more.
+    await page.addInitScript(() => addEventListener('hashchange', (e) => e.stopImmediatePropagation()))
+    await start(page)
+    // It has written down something already.
+    await page.waitForTimeout(1200)
+    await page.evaluate((link) => { location.hash = link }, jupiter)
+    await expect(title(page)).toHaveText('Jupiter')
+    await page.goBack()
+    await expect(title(page)).toHaveText('Solar System')
+  })
+
+  test('gives way to the next one', async ({ page }) => {
+    await start(page)
+    await page.evaluate(([first, second]) => {
+      location.hash = first
+      location.hash = second
+    }, [jupiter, saturn])
+    await expect(title(page)).toHaveText('Saturn')
+    await page.waitForTimeout(1500)
+    await expect(title(page)).toHaveText('Saturn')
+  })
+})
+
 test.describe('with a finger', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
 
