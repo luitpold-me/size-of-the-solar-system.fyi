@@ -6,6 +6,8 @@
 #labels .line { --own: 0.42; }
 #labels .film-sun .dot { opacity: 1; }
 :is(.lead, .ray, .brackets) { opacity: var(--film-title); }
+#labels .film-out { visibility: hidden !important; }
+#labels .film-out * { visibility: hidden; }
 #scale { opacity: var(--film-ruler); }
 #bar { opacity: var(--film-bar); }
 :is(#title, #panel) { opacity: var(--film-title); }

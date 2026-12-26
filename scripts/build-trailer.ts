@@ -16,10 +16,11 @@ const CHANGES: [file: string, from: string | RegExp, to: string][] = [
   ['/src/scene.ts', 'antialias: devicePixelRatio < 2', 'antialias: true'],
   ['/src/sky.ts', 'const lineDots = () => Math.min(2, devicePixelRatio)', 'const lineDots = () => devicePixelRatio'],
   ['/src/main.ts', 'const screenPx = (px: number) => px * Math.min(2, devicePixelRatio)', 'const screenPx = (px: number) => px * devicePixelRatio'],
-  ['/src/main.ts', '[...taken, ...lead.boxes], dt)', '[...taken, ...lead.boxes, ...window.filmBoxes], dt)'],
+  ['/src/main.ts', 'titled(), screen, [...taken, ...lead.boxes], dt)', 'window.filmTitle ? titled() : null, screen, [...taken, ...lead.boxes, ...window.filmBoxes], dt)'],
   ['/src/sound.ts', 'this.start(LATE,', 'window.filmSounds.push([name, up])\n    this.start(LATE,'],
   // Names and lines that fade in when the film wants them.
-  ['/src/main.ts', '1.3 + 2 * loop.full, 0, true, f)', '(1.3 + 2 * loop.full) * Math.max(0, aids), 0, true, f)'],
+  ['/src/main.ts', '1.3 + 2 * loop.full, 0, true, f)', '(1.3 + 2 * loop.full) * Math.max(window.filmLoops, aids), 0, true, f)'],
+  ['/src/main.ts', 'if (!shown ||', 'if (!shown || (window.filmMoons && !info(of).parent) ||'],
   ['/src/main.ts', 'get t() { return t }', 'get t() { return t }, set aids(x: number) { aids = x }'],
 ]
 const film: Plugin = {
@@ -63,7 +64,7 @@ async function open(shot: ShotName, viewport = WINDOW): Promise<Page> {
   await page.addInitScript((borders) => {
     localStorage.setItem('settings', JSON.stringify({ intro: false, dust: false, borders, clock: 'h23' }))
     // Whoever saves data does not get the music of the app.
-    Object.assign(window, { filmBoxes: [], filmSounds: [] })
+    Object.assign(window, { filmBoxes: [], filmTitle: false, filmLoops: 0, filmMoons: false, filmSounds: [] })
     Object.defineProperty(navigator, 'connection', { value: { saveData: true } })
     // The arms of the galaxy have their names with the borders of space. Around the Sun, those stay off.
   }, shot === 'galaxy')
@@ -89,7 +90,7 @@ async function run(shot: ShotName, take: (picture: Buffer, frame: number) => voi
       const { data } = await devtools.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, clip: { x: 0, y: 0, ...WINDOW, scale: height / WINDOW.height } })
       await take(Buffer.from(data, 'base64'), frame)
     }
-    // Pointing at something ticks softly in the app. In the film, the silence is silent.
+    // Pointing at something ticks softly in the app. In the film, only what is clicked is heard.
     for (const [name, up] of sounds) if (until >= end && frame > first && name !== 'hover') heard.push({ s: frame / fps, name, up })
     if (!mouse) continue
     await page.mouse.move(mouse.x, mouse.y)
@@ -122,18 +123,17 @@ async function record({ shot, first, end }: (typeof PARTS)[number]) {
   return file
 }
 
-/** The music comes from the album as FLAC, see docs/data.md. It stops for the silence, and starts again on a beat. */
+/** The music comes from the album as FLAC, see docs/data.md. One passage without a cut, and its melody begins with the click on Saturn. */
 const MUSIC = 'audio-src/light-years/Stellardrone - Light Years - 04 Light Years.flac'
 const RATE = 48000
 async function join(files: string[]) {
   const page = await open('take')
   const track = await page.evaluate(([heard, seconds, rate]) => (window as unknown as { film: Film }).film.mix(heard, seconds, rate), [heard, END, RATE] as const)
   await Promise.all([writeFile(`${WORK}/sounds.f32`, Buffer.from(track, 'base64')), writeFile(`${WORK}/shots.txt`, files.map((file) => `file '${resolve(file)}'\n`).join(''))])
-  const [quiet, loud] = [{ from: 42, long: 26 }, { from: 129.503, long: END - 28.5 }]
-  const music = `[1:a]atrim=${quiet.from}:${quiet.from + quiet.long},asetpts=PTS-STARTPTS,volume=7dB,afade=t=in:d=2,afade=t=out:st=${quiet.long - 2}:d=2[quiet];` +
-    `[2:a]atrim=${loud.from}:${loud.from + loud.long},asetpts=PTS-STARTPTS,volume=-3dB,afade=t=in:d=0.02,afade=t=out:st=${loud.long - 5}:d=5,adelay=28500:all=1[loud];` +
-    `[quiet][loud][3:a]amix=inputs=3:duration=longest:normalize=0,alimiter=limit=0.89:level=0,aresample=${RATE}[sound]`
-  await promisify(execFile)('ffmpeg', ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', `${WORK}/shots.txt`, '-i', MUSIC, '-i', MUSIC, '-f', 'f32le', '-ar', String(RATE), '-ac', '2', '-i', `${WORK}/sounds.f32`,
+  const from = 101.003
+  const music = `[1:a]atrim=${from}:${from + END},asetpts=PTS-STARTPTS,volume=-3dB,afade=t=in:d=3,afade=t=out:st=${END - 5}:d=5[track];` +
+    `[track][2:a]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.89:level=0,aresample=${RATE}[sound]`
+  await promisify(execFile)('ffmpeg', ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', `${WORK}/shots.txt`, '-i', MUSIC, '-f', 'f32le', '-ar', String(RATE), '-ac', '2', '-i', `${WORK}/sounds.f32`,
     '-filter_complex', music, '-map', '0:v', '-map', '[sound]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '384k', '-t', String(END), '-movflags', '+faststart', wants.out])
 }
 

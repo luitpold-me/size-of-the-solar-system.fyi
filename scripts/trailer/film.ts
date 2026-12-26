@@ -19,6 +19,12 @@ declare global {
   interface Window {
     /** Read by the app, see `CHANGES` in build-trailer.ts. */
     filmBoxes: Box[]
+    /** Whether the title is there. Without it, what it names has its small name too. */
+    filmTitle: boolean
+    /** How strong the orbits of ISS and Hubble are at least, 0 to 1. */
+    filmLoops: number
+    /** Whether only the orbits of moons are drawn. */
+    filmMoons: boolean
     /** And written by it: what it would play now, and how many semitones higher. */
     filmSounds: [name: SoundName, up: number][]
   }
@@ -86,7 +92,7 @@ interface Shot {
   pointer?: { s: number; to: string | [x: number, y: number]; press?: boolean }[]
 }
 
-/** The pointer meets the name of Saturn, and the music comes back. */
+/** The pointer meets the name of Saturn, and the melody begins. */
 const CLICK = 28.5
 /** And then the list of sources. */
 const SOURCES = CLICK + 6.6
@@ -94,21 +100,14 @@ const SOURCES = CLICK + 6.6
 const ARRIVED = CLICK + 5.6
 const LAUNCH = at('2026-12-25T16:33:10Z')
 
-/** Vietnam, seen from above the sea south of it. */
-const START = (() => {
-  const R = radiusOf('earth')
-  const eye = scale(place(4, 110.5, LAUNCH), R * 1.5)
-  const aim = scale(place(15.5, 107, LAUNCH), R)
-  return { aim, away: length(sub(aim, eye)), ...turnTo(unit(sub(aim, eye))) }
-})()
-const near = (angle: number, other: number) => other + Math.atan2(Math.sin(angle - other), Math.cos(angle - other))
-
-const FINAL = { yaw: 180 * DEG, pitch: 30 * DEG, away: 74 * AU }
-const FACING = turnTo(scale(unit(system.position('earth', LAUNCH)), -1))
+/** Straight above the middle of Vietnam. From there the eye only goes back, so that nothing moves sideways. */
+const ABOVE = turnTo(scale(place(15.9, 106.6, LAUNCH), -1))
+const FINAL = { pitch: 30 * DEG, away: 74 * AU }
 const path = {
-  power: track([0, Math.log(START.away)], [3, Math.log(START.away * 1.12)], [8, Math.log(6.5e4)], [14, Math.log(3e7)], [21, Math.log(FINAL.away)], [28, Math.log(FINAL.away * 1.02)]),
-  yaw: track([0, near(START.yaw, FACING.yaw)], [2, near(START.yaw, FACING.yaw)], [8, FACING.yaw + 4 * DEG], [22, near(FINAL.yaw, FACING.yaw)]),
-  pitch: track([0, START.pitch], [2, START.pitch], [8, FACING.pitch + 3 * DEG], [12, 6 * DEG], [22, FINAL.pitch]),
+  /** From the center of Earth, and later from the Sun. */
+  power: track([0, Math.log(1.36 * radiusOf('earth'))], [8, Math.log(6.5e4)], [14, Math.log(3e7)], [21, Math.log(FINAL.away)], [28, Math.log(FINAL.away * 1.02)]),
+  /** Out there it rises above the plane of the planets. */
+  pitch: track([8, ABOVE.pitch], [22, FINAL.pitch]),
 }
 
 /** Nothing but the picture, the markers in space, and all controls. */
@@ -117,6 +116,7 @@ function show(markers: number, controls: number, ruler = controls) {
   opacity('ruler', ruler)
   opacity('bar', controls)
   opacity('title', controls)
+  window.filmTitle = controls > 0
   app.aids = markers || -1
 }
 
@@ -139,18 +139,16 @@ const take: Shot = {
       if (s > ARRIVED) circle('saturn', 5 * DEG * between(s, ARRIVED, ARRIVED + 1.5) * seconds)
       return app.setTime(t - seconds / DAY)
     }
-    // What the film says has to be true in every single picture.
-    if (s > 19) for (const id of PLANETS) {
+    // All eight have to be there as soon as somebody can read that this is the solar system.
+    if (s > 19.3) for (const id of PLANETS) {
       const p = app.places.find((p) => p.id === id)
       if (!p?.visible || p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight || p.radius > 0.5) throw new Error(`${id} is not in the picture as a point.`)
     }
     const earth = system.position('earth', t)
-    const [km, yaw, pitch] = [Math.exp(path.power(s)), path.yaw(s), path.pitch(s)]
-    // First a place on the ground is in the middle, then Earth, and far out the Sun.
-    const ground = 1 - between(s, 2, 8)
+    const [km, yaw, pitch] = [Math.exp(path.power(s)), ABOVE.yaw, path.pitch(s)]
+    // First Earth is in the middle, and far out the Sun.
     const home = 1 - between(Math.log10(km / AU), -0.6, 1.2)
-    const middle = add(scale(earth, home), scale(START.aim, ground))
-    stand(sub(middle, scale(basisOf({ yaw, pitch }).forward, km)), yaw, pitch)
+    stand(sub(scale(earth, home), scale(basisOf({ yaw, pitch }).forward, km)), yaw, pitch)
     app.setTime(t - seconds / DAY)
   },
   pointer: [{ s: 27.6, to: [1010, 520] }, { s: CLICK, to: '.label:text(Saturn)', press: true }, { s: CLICK + 1.2, to: [470, 420] }, { s: CLICK + 4, to: '#title .details', press: true }, { s: CLICK + 4.9, to: [1050, 400] }, { s: SOURCES, to: '#panel summary:text(Sources)', press: true }],
@@ -221,7 +219,7 @@ hand.id = 'hand'
 hand.innerHTML = '<svg viewBox="0 0 20 28"><path d="M2 1.5v20l4.9-4.4 3.3 7.9 3.6-1.5-3.3-7.7 6.7-.4z"/></svg>'
 const end = document.createElement('div')
 end.id = 'end'
-end.innerHTML = `<h1>Size of the<br>Solar System</h1><p class="address">size-of-the-solar-system.fyi</p><p class="now">Now you can visit it.</p><p class="free">Free. No ads, no sign-up.</p><p class="music">Music: “Light Years” by Stellardrone, CC BY 4.0</p>`
+end.innerHTML = `<h1>Size of the<br>Solar System</h1><p class="address">size-of-the-solar-system.fyi</p><p class="now">You can now visit it.</p><p class="free">It’s free! No ads, no sign-up.</p><p class="music">Music: “Light Years” by Stellardrone, CC BY 4.0</p>`
 sheet.append(...lines.map(({ el }) => el), end, hand)
 document.body.append(sheet)
 
@@ -245,7 +243,7 @@ function write(s: number) {
     el.style.visibility = seen ? 'visible' : 'hidden'
     if (!seen) continue
     const { left, right, top, bottom } = el.getBoundingClientRect()
-    boxes.push({ l: left, r: right, t: top, b: bottom })
+    boxes.push({ l: left - 12, r: right + 12, t: top, b: bottom })
   }
 }
 
@@ -323,8 +321,10 @@ export function step(s: number, seconds: number) {
 
 /** Stands where a still picture is taken, and waits until all of it is there. The names are for pictures that explain something. */
 export async function pose(picture: Picture, named: boolean) {
-  const { utc, of, from: [around, up] = [0, 0], toward, seenFrom, put: [x, y] = [0, 0], angle = 45 } = picture
+  const { utc, of, from: [around, up] = [0, 0], toward, seenFrom, put: [x, y] = [0, 0], angle = 45, orbits, keeps, only } = picture
   sheet.hidden = true
+  const kept = named ? only : keeps
+  for (const el of document.querySelectorAll('#labels > .label, #labels > .leaders > g')) el.classList.remove('film-out')
   const t = at(utc)
   const middle = system.position(of, t)
   const eye = seenFrom && system.position(seenFrom, t)
@@ -339,12 +339,19 @@ export async function pose(picture: Picture, named: boolean) {
   const aim = unit(add(add(forward, scale(right, -x * tan * (innerWidth / innerHeight))), scale(above, -y * tan)))
   const look = turnTo(aim)
   for (let i = 0; i < 70; i++) {
-    show(named ? 1 : 0, 0)
+    show(named || kept ? 1 : 0, 0)
+    if (orbits) app.aids = orbits === 'moons' ? 1 : -1
+    window.filmMoons = orbits === 'moons'
+    // As bright as the app draws the one that somebody has chosen.
+    window.filmLoops = orbits === 'spacecraft' ? 2.5 : 0
     app.setTime(t)
     stand(sub(middle, scale(forward, km)), look.yaw, look.pitch, angle * DEG)
     tick(50)
     await painted()
   }
+  // Every name has a group of lines, in the same order.
+  const groups = document.querySelectorAll('#labels > .leaders > g')
+  if (kept) for (const [i, el] of document.querySelectorAll('#labels > .label').entries()) for (const part of [el, groups[i]]) part.classList.toggle('film-out', !kept.includes(el.textContent!))
 }
 
 /** All sounds of the film on one track, as 32-bit samples of both sides in turn. */
