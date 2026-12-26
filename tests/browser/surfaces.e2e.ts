@@ -21,7 +21,6 @@ test('at midnight the cities of India outshine the bright sand of the Sahara, bu
   expect(await see(sahara, 12)).toBeGreaterThan(await see(india, 12))
   await expect.poll(async () => (await see(india, 0)) / (await see(sahara, 0))).toBeGreaterThan(1.2)
   await page.evaluate(() => localStorage.setItem('settings', JSON.stringify({ intro: false, night: false })))
-  await page.reload()
   await start(page, 'free')
   await goTo(page, 'earth')
   expect(await see(india, 0)).toBeLessThan(4)

@@ -224,6 +224,14 @@ test.describe('first visit', () => {
     await expect(page.locator('#menu-button')).toBeVisible()
     expect(await mode(page)).toBe('top')
     expect(await seen(page)).toBe(false)
+    // The controls come next, and can be skipped, too. Until then, loading the page again leads back to them.
+    await expect(title(page)).toHaveText('Names and dots')
+    await page.reload()
+    await expect(title(page)).toHaveText('Names and dots')
+    await expect(flight(page)).toBeHidden()
+    await page.getByRole('button', { name: 'Skip' }).click()
+    await expect(title(page)).toHaveText('Solar System')
+    await expect.poll(() => page.evaluate(() => history.state.guide)).toBeNull()
     await page.reload()
     await expect(page.locator('#hint')).toContainText('Pick a name')
     await expect(flight(page)).toBeHidden()
@@ -243,7 +251,10 @@ test.describe('first visit', () => {
       await expect(flight(page)).toBeHidden()
       expect(await mode(page)).toBe('top')
       await expect(page.locator('#menu')).toBeHidden()
-      if (name.startsWith('a link')) await expect(title(page)).toHaveText('Mars')
+      // Nobody who wants to go elsewhere has to skip the controls first.
+      const linked = name.includes('link')
+      await expect(title(page)).toHaveText(name.startsWith('a link') ? 'Mars' : linked ? 'Solar System' : 'Names and dots')
+      if (linked) await expect(page.getByRole('button', { name: 'Back to the tour' })).toHaveCount(0)
     })
   }
 
@@ -269,7 +280,7 @@ test.describe('first visit', () => {
     const { x, y, width, height } = (await page.locator('#skip').boundingBox())!
     // The view buttons and the time are there as soon as the flight is over.
     for (const [dx, dy] of [[0.1, 0.5], [0.5, 0.5], [0.9, 0.9]]) {
-      if (await flight(page).isHidden()) await page.evaluate(() => { localStorage.clear(); location.reload() })
+      if (await flight(page).isHidden()) await page.evaluate(() => { localStorage.clear(); history.replaceState(null, ''); location.reload() })
       await expect(flight(page)).toBeVisible()
       const at = [{ x: x + dx * width, y: y + dy * height }]
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at })
@@ -277,8 +288,8 @@ test.describe('first visit', () => {
       await expect(flight(page)).toBeHidden()
       await frames(page)
       expect(await mode(page)).toBe('top')
-      await expect(title(page)).toHaveText('Solar System')
-      await expect(page.locator('#hint')).toContainText('Pick a name')
+      // Not even the button to skip the controls, which come next.
+      await expect(title(page)).toHaveText('Names and dots')
     }
   })
 
@@ -310,6 +321,7 @@ test.describe('first visit', () => {
     const speeds: string[] = []
     /** How well lines, names, and dots can be seen. They go together. */
     const aids = () => page.locator('#labels').evaluate((el) => Number(getComputedStyle(el).opacity))
+    await page.locator('#music').focus()
     /** How large each of them became, px. */
     const most = { earth: 0, jupiter: 0, saturn: 0, pluto: 0 }
     // One frame in a tenth of a second is enough to follow it.
@@ -335,13 +347,15 @@ test.describe('first visit', () => {
     // Pluto is small, so even the slow swing around it is a true speed.
     expect(speeds.at(-1)).toMatch(/^[\d,]+ km\/s, 5\.46 billion km from Earth$/)
     for (const [id, radius] of Object.entries(most)) expect(radius, id).toBeGreaterThan(150)
+    // The end comes by itself and takes the keyboard from nothing.
+    await expect(page.locator('#music')).toBeFocused()
     // It needs more large maps at once than are kept otherwise. They must not push each other out.
     expect(maps.filter((map, i) => maps.indexOf(map) !== i)).toEqual([])
     expect(maps.length).toBeGreaterThan(8)
     // Only the last body is there at first, and all the rest comes with the view from above.
     await page.clock.runFor(300)
     expect(await aids()).toBe(0)
-    await expect(page.locator('#hint')).toHaveText('Names, lines, and dots are only markers. Pick a name. Drag to move, scroll to zoom.')
+    await expect(title(page)).toHaveText('Names and dots')
     await page.clock.runFor(7000)
     expect(await aids()).toBe(1)
     expect(await mode(page)).toBe('top')

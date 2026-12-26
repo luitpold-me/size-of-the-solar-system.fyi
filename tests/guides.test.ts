@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { STARS, type BodyId } from '../src/bodies.ts'
 import { borderOf } from '../src/borders.ts'
 import { SOURCES } from '../src/facts.ts'
-import { GUIDES } from '../src/guides.ts'
+import { BASICS, GUIDES } from '../src/guides.ts'
 import { momentsOf } from '../src/moments.ts'
 import { FIGURES, figureOf, shapeOf, sunIn } from '../src/figures.ts'
 import { AU_KM, physical, radiusOf } from '../src/system.ts'
@@ -33,6 +34,20 @@ test('every stop has something to show, a text, and sources', () => {
       }
     }
   }
+})
+
+test('the tour of the controls points at some that are there, with a text for a mouse and one for fingers', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+  for (const s of BASICS.stops) {
+    for (const [, id, mode] of s.points?.matchAll(/#([\w-]+)|\[data-mode="(\w+)"\]/g) ?? []) expect(page, s.title).toContain(id ? `id="${id}"` : `data-mode="${mode}"`)
+    for (const touch of [true, false]) {
+      const text = s.text(system, at('2026-12-26T00:00'), touch)
+      expect(text, s.title).toMatch(/^[A-Z].*[.]$/)
+      expect(text.length, s.title).toBeLessThan(170)
+      expect(text, s.title).not.toMatch(touch ? /scroll|W, A/i : /pinch|finger|tap/i)
+    }
+  }
+  expect(BASICS.stops.map((s) => s.mode)).toEqual(expect.arrayContaining(['top', 'iso', 'free', 'row']))
 })
 
 test('texts leave out what has not happened yet', () => {

@@ -259,7 +259,7 @@ const SURFACES: Partial<Record<BodyId, Note & { page?: string }>> = {
   dione: { ...CASSINI_GREEN, page: `${PHOTOJOURNAL}/PIA18434` },
   rhea: { ...CASSINI_GREEN, page: `${PHOTOJOURNAL}/PIA18438` },
   iapetus: { text: tr`${CASSINI_GREEN.text} The dark half is real: it returns 4% of the light, the bright half up to 45%.`, source: ['photojournal', 'wikipedia'], page: `${PHOTOJOURNAL}/PIA18436` },
-  phoebe: { text: tr('Put together from Cassini pictures of June 2004. Some areas were only seen coarsely.'), source: ['photojournal'], page: `${PHOTOJOURNAL}/PIA07775` },
+  phoebe: { text: tr('Put together from Cassini pictures of June 2004. Some areas have only coarse detail.'), source: ['photojournal'], page: `${PHOTOJOURNAL}/PIA07775` },
   miranda: VOYAGER_URANUS, ariel: VOYAGER_URANUS, umbriel: VOYAGER_URANUS, titania: VOYAGER_URANUS, oberon: VOYAGER_URANUS,
   triton: { text: tr('Put together from Voyager 2 pictures of August 1989, the only visit so far. The map has more contrast than the eye would see.'), source: ['photojournal', 'voyagerFlybys'], page: `${PHOTOJOURNAL}/PIA18668` },
   pluto: { ...NEW_HORIZONS, page: `${USGS}/pluto_new_horizons_lorri_mvic_global_mosaic_300m` },

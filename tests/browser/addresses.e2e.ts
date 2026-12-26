@@ -84,6 +84,12 @@ test('a shared link carries the name of the object, and loading it again changes
   await other.reload()
   await ready(other)
   expect(other.url()).toBe(url)
+  // By then, the browser's history has the view, too.
+  await expect.poll(() => other.evaluate(() => history.state?.view ?? '')).toContain('at=mars')
+  await other.reload()
+  await ready(other)
+  await expect(title(other)).toHaveText('Mars')
+  expect(other.url()).toBe(url)
 })
 
 test('links from before still work', async ({ page }) => {

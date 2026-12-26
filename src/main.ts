@@ -28,7 +28,7 @@ import { Labels, SEEN, type Box, type LabelId, type Placement } from './labels.t
 import { Lead } from './lead.ts'
 import { Menu, type Settings } from './menu.ts'
 import { momentsOf, stagingOf, type Moment } from './moments.ts'
-import { GUIDES, type Guide } from './guides.ts'
+import { BASICS, GUIDES, OVERVIEW_KM, type Guide } from './guides.ts'
 import { ORBITS, orbitOf, ringOf, spanOf, type Orbit, type OrbitId } from './orbits.ts'
 import { Outlines } from './outlines.ts'
 import { PACES } from './paces.ts'
@@ -58,7 +58,6 @@ import { language, locale, tr } from './words.ts'
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 const canvas = $<HTMLCanvasElement>('#view')
-const OVERVIEW_KM = 1.16e10 // Neptune's orbit with some margin
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const calm = () => reduced.matches
 
@@ -210,8 +209,10 @@ async function start() {
   let sheet: 'details' | 'sources' | 'light' | null = null
   /** A guided tour, where it is, and what its stop is about. It stays while other cards are open. */
   let guide: { of: Guide; step: number; body: BodyId | null; border: BorderId | null; figure: FigureId | null; vista: VistaId | null } | null = null
-  /** What goes on in the meantime, and comes back when everything else closes. */
-  const resting = (): Subject | null => (ride ? { kind: 'ride' } : flash ? { kind: 'flash' } : guide ? { kind: 'guide' } : null)
+  /** What goes on in the meantime. */
+  const meanwhile = (): Subject | null => (ride ? { kind: 'ride' } : flash ? { kind: 'flash' } : guide ? { kind: 'guide' } : null)
+  /** It comes back when everything else closes. Only what a stop says about the planets side by side is wrong anywhere else. */
+  const resting = () => (!ride && !flash && !row && guide?.of.stops[guide.step].mode === 'row' ? null : meanwhile())
   const selected = () => (panel?.kind === 'body' ? panel.id : panel?.kind === 'guide' ? guide!.body : null)
   const group = () => (panel?.kind === 'group' ? panel.id : null)
   const orbit = () => (panel?.kind === 'orbit' ? panel.id : null)
@@ -390,6 +391,10 @@ async function start() {
   // ---- guided tours -----------------------------------------------------------------------
   function startGuide(of: Guide) {
     if (!smallMoons) return later(() => startGuide(of))
+    begin(of)
+  }
+
+  function begin(of: Guide) {
     leave()
     guide = stopOf(of, 0)
     leaveRow(null)
@@ -399,25 +404,37 @@ async function start() {
   }
 
   function stopOf(of: Guide, step: number): NonNullable<typeof guide> {
-    const { about } = of.stops[step]
-    const [edge, chart, whole] = [borderOf(about), figureOf(about), vistaOf(about)]
-    return { of, step, body: edge || chart || whole ? null : (about as BodyId), border: edge?.id ?? null, figure: chart?.id ?? null, vista: whole?.id ?? null }
+    const { about = null } = of.stops[step]
+    const [edge, chart, whole] = [borderOf(about ?? ''), figureOf(about ?? ''), vistaOf(about ?? '')]
+    return { of, step, body: edge || chart || whole ? null : (about as BodyId | null), border: edge?.id ?? null, figure: chart?.id ?? null, vista: whole?.id ?? null }
   }
 
   /** Goes to a stop, and back to it when a card that was open in between is closed. */
   function visit(step: number) {
     const { of } = guide!
-    const { about, view, passes, apart } = of.stops[step]
-    const [chart, whole] = [figureOf(about), vistaOf(about)]
+    const { view, passes, apart, mode, pace } = of.stops[step]
     leave()
+    slowAgain()
     guide = stopOf(of, step)
+    const [chart, whole] = [figureOf(guide.figure ?? ''), vistaOf(guide.vista ?? '')]
     endFlash()
+    if (mode === 'row') return lineUp({ kind: 'guide' })
+    if (mode && row) usual = mode
+    else if (mode) camera.setMode(mode)
     if (chart) return apart ? pullApart(chart.id, { kind: 'guide' }) : seeFigure(chart.id, { kind: 'guide' })
     if (whole) return overlook(whole, { kind: 'guide' })
     if (of.probe) return watch(of.probe, flightOf(of.probe).find((m) => m.near === passes)!, { kind: 'guide' })
     if (guide.body && !system.exists(guide.body, t)) goNow()
-    const at = view?.center ?? (about as BodyId)
+    const at = view?.center ?? guide.body!
     around(view ? view.km(system, t) : viewKm(at), { kind: 'guide' }, at)
+    if (!pace || calm()) return
+    paused = false
+    gear = gearFor(pace)
+  }
+
+  /** The fast time of a stop ends with it. */
+  function slowAgain() {
+    if (guide?.of.stops[guide.step].pace) goNow()
   }
 
   function endGuide() {
@@ -559,15 +576,20 @@ async function start() {
     return tr`True sizes and tilts, without the faintest rings. Not true: distances and light. Earth would be ${screens('earth')} screens from the Sun, Neptune ${screens('neptune')}.`
   }
 
-  function lineUp() {
+  /** `card` is the stop of a tour that shows the row. Every other tour ends here. */
+  function lineUp(card: Subject | null = null) {
     leave()
     if (ride) overview()
     if (!row) {
       sound.play('go', 5)
       letGo()
       endFlash()
-      guide = null
-      usual = camera.mode
+      if (!card) {
+        slowAgain()
+        guide = null
+      }
+      // From a tour, the way back leads to its view, and not to one that a stop has shown.
+      usual = card ? guide!.of.mode : camera.mode
       const from = info(target as BodyId).parent ?? (target as BodyId)
       const [x, y] = toView(add(targetPosition(), camera.offset), system.position(from, t), camera.basis())
       const { yaw, pitch, height } = camera
@@ -575,7 +597,7 @@ async function start() {
       // The words and the controls take room from the row, so they have to be measured first.
       camera.mode = 'row'
       sheet = null
-      open(null, false)
+      open(card, false)
       row = rowOf(tall(), system, t)
       // Ahead of the first frame in which they are large enough to need one.
       for (const { id } of ROW) scene.maps.need(id, 2)
@@ -696,13 +718,16 @@ async function start() {
     menu.set('intro', false)
   }
 
-  /** From Pluto, the view rises to the whole system. Whoever cuts the flight short is there at once. */
-  function endTour(short = true) {
+  /** From Pluto, the view rises to the whole system. Whoever cuts the flight short is there at once. The first time, the controls come next, unless somebody wants to go elsewhere. */
+  function endTour(short = true, next = settings.intro) {
     stopTour()
+    const holder = document.activeElement
     camera.setMode('top')
-    quietly(overview)
+    quietly(next ? () => begin(BASICS) : overview)
+    // Nobody asked for the first stop, so it takes the keyboard from nothing.
+    if (holder instanceof HTMLButtonElement) holder.focus({ preventScroll: true })
     if (short) camera.restore('top', 0, 0, OVERVIEW_KM * tallness(), [0, 0, 0])
-    hint(tr('Names, lines, and dots are only markers. '), WELCOME)
+    if (!next) hint(tr('Names, lines, and dots are only markers. '), WELCOME)
   }
 
   // It gives way to whatever somebody does. A press alone is not enough: the controls would come back under the finger, and one of them would get the tap.
@@ -1205,6 +1230,7 @@ async function start() {
     if (panel?.kind === 'ride') overview()
     else if (panel?.kind === 'flash') endFlash()
     else if (panel?.kind === 'guide') {
+      slowAgain()
       guide = null
       open(null)
     } else if (guide && !ride && !flash) visit(guide.step)
@@ -1366,7 +1392,7 @@ async function start() {
     return ly < GALAXY_LY ? { kind: ly < 3 ? 'system' : ly < 100 ? 'near' : 'far' } : { kind: 'vista', id: 'galaxy' }
   }
   /** What the title is about: what is chosen or running comes first. */
-  const topic = (): Topic => (camera.mode === 'row' ? { kind: 'row' } : panel ?? place())
+  const topic = (): Topic => (camera.mode === 'row' && panel?.kind !== 'guide' ? { kind: 'row' } : panel ?? place())
   const nameOf = (about: Topic) => about.kind + ('id' in about ? about.id : '')
 
   function renderTitle() {
@@ -1374,6 +1400,8 @@ async function start() {
     const { content, update } = titleFor(about)
     document.body.classList.toggle('row', about.kind === 'row')
     titleBox.classList.toggle('read', about.kind === 'guide')
+    const points = about.kind === 'guide' ? guide!.of.stops[guide!.step].points : undefined
+    for (const el of document.querySelectorAll(`.here, ${points ?? '.here'}`)) el.classList.toggle('here', points !== undefined && el.matches(points))
     fill(titleBox, content)
     titleBox.ariaLabel = titleBox.querySelector('h1')!.textContent
     refreshTitle = () => (nameOf(topic()) === nameOf(about) ? update() : renderTitle())
@@ -1441,7 +1469,7 @@ async function start() {
 
   /** Exactly the view that somebody left there. */
   function goTo({ view, guide: at }: Entry) {
-    const [seen, of] = [readView(view ?? ''), GUIDES.find(({ id }) => id === at?.id)]
+    const [seen, of] = [readView(view ?? ''), [BASICS, ...GUIDES].find(({ id }) => id === at?.id)]
     if (menu.open) menu.close()
     search.close()
     if (sheet && layout === 'tall') showSheet(null, false)
@@ -1497,7 +1525,7 @@ async function start() {
   function titleFor(about: Topic): { content: HTMLElement[]; update(): void } {
     const far = node('p', 'far')
     far.id = 'words'
-    const waits = resting()
+    const waits = meanwhile()
     const act = (...all: HTMLElement[]) => node('div', 'act', ...all)
     const detailsButton = (go: () => void) => mainButton('details', tr('Details'), go, 'details')
     const actions = (...first: HTMLElement[]) => {
@@ -1507,7 +1535,7 @@ async function start() {
         showSheet('details')
       })
       more.ariaExpanded = String(sheet === 'details')
-      const runs = waits && panel && waits.kind !== panel.kind ? ({ ride: tr('ride'), flash: tr('flash'), guide: tr('tour') } as Record<string, string>)[waits.kind] : null
+      const runs = waits && waits.kind !== panel?.kind ? ({ ride: tr('ride'), flash: tr('flash'), guide: tr('tour') } as Record<string, string>)[waits.kind] : null
       return [...first, more, ...(runs ? [iconButton('back', tr`Back to the ${runs}`, closePanel)] : [])]
     }
     const end = (name: string) => iconButton('close', name, closePanel)
@@ -1519,7 +1547,7 @@ async function start() {
 
     switch (about.kind) {
       case 'system': return {
-        content: [heading(tr('Solar System'), 'huge'), far, act(mainButton('tour', tr('Take a tour'), () => menu.show('Tours')))],
+        content: [heading(tr('Solar System'), 'huge'), far, act(guide ? mainButton('tour', tr`Back to the ${tr('tour')}`, closePanel) : mainButton('tour', tr('Take a tour'), () => menu.show('Tours')))],
         update() {
           if (camera.perspective) {
             // Everybody knows where a planet is, and from outside of all of them, where the Sun is. The closest thing can be a probe that nobody was looking for.
@@ -1628,8 +1656,8 @@ async function start() {
         const back = iconButton('back', tr('Back'), () => visit(step - 1))
         back.disabled = step === 0
         return {
-          content: [heading(stop.title, 'huge'), far, act(end(tr('End the tour')), back, next, node('p', '', tr`${step + 1} of ${of.stops.length}`))],
-          update: () => set(words, stop.text(system, t)),
+          content: [heading(stop.title, 'huge'), far, act(of.skips && !last ? button(tr('Skip'), closePanel, 'text') : end(tr('End the tour')), back, next, node('p', '', tr`${step + 1} of ${of.stops.length}`))],
+          update: () => set(words, stop.text(system, t, coarse.matches)),
         }
       }
       case 'ride': {
@@ -2009,7 +2037,11 @@ async function start() {
   }
   function setMode(mode: Mode) {
     // Pressed again, the button leads back. After zooming or moving, it first shows the whole row again.
-    if (mode === 'row') return row && fitted ? overview() : lineUp()
+    if (mode === 'row') {
+      if (row) return fitted ? overview() : lineUp()
+      const stop = guide?.of.stops.findIndex((s) => s.mode === 'row') ?? -1
+      return stop < 0 ? lineUp() : visit(stop)
+    }
     if (row) {
       usual = mode
       overview()
@@ -2297,7 +2329,7 @@ async function start() {
     // As in many other apps. It works from everywhere, and also without the shortcuts below.
     if (key === 'k' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
       e.preventDefault()
-      if (tour !== null) endTour()
+      if (tour !== null) endTour(true, false)
       if (search.open) search.close()
       else if (menu.open) menu.close(() => search.show())
       else search.show()
@@ -2379,9 +2411,13 @@ async function start() {
     const [title, floor] = [box(titleBox), box($('#scale')).top]
     // In the row every planet has to be seen, so nothing may cover it. A constellation is as wide as the screen, so it stands above the title, too.
     const inRow = camera.mode === 'row'
-    if (layout === 'tall') return part(0, box($('#time')).bottom, innerWidth - (inRow && tall() ? namesWide() : 0), title.top - (inRow ? 12 : 0))
+    // Below each other, the planets have their names beside them.
+    const edge = innerWidth - (inRow && tall() ? namesWide() : 0)
+    if (layout === 'tall') return part(0, box($('#time')).bottom, edge, title.top - (inRow ? 12 : 0))
     const top = box($('#views')).bottom
-    if (layout === 'flat') return part(sheet ? box(panelBox).right : inRow ? 0 : title.right, top, innerWidth, inRow ? title.top : floor)
+    // A stop of a tour needs the whole height, so the row stands beside its words.
+    const above = inRow && !guide
+    if (layout === 'flat') return part(sheet ? box(panelBox).right : above ? 0 : title.right, top, edge, above ? title.top : floor)
     const right = sheet ? box(panelBox).left : innerWidth
     if (inRow || figure()) return part(0, top, right, title.top)
     // The title stands on the left, so the middle of the rest is a bit further right.
@@ -3134,7 +3170,7 @@ async function start() {
         // Loading the page again leads back here.
         return history.replaceState(history.state, '', location.pathname + hash)
       }
-      if (tour !== null) endTour()
+      if (tour !== null) endTour(true, false)
       if (thing) choose(thing.id)
       else if (route) route.guide ? startGuide(route.guide) : lineUp()
       else if (hash.length > 1) say(outOfRange(hash) ? tr('The date in this link is outside the years 1950 to 2100. Here is the whole system today.') : tr('Damaged link. Here is the whole system.'))
@@ -3157,7 +3193,10 @@ async function start() {
   // The first hint waits until somebody does something.
   if (before?.view) {
     addressed = ''
+    const { href } = location
     goTo(before)
+    // The view comes from the browser's history, and the address may say more about it than its title.
+    history.replaceState(history.state, '', href)
     if (!panel) hint(WELCOME)
   } else if (!readAddress(location)) {
     if (settings!.intro && location.hash.length < 2) startTour()

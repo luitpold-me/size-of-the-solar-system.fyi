@@ -2,6 +2,7 @@ import { SEEN_LY } from './arms.ts'
 import type { BodyId } from './bodies.ts'
 import { OORT, borderOf, type BorderId } from './borders.ts'
 import { formatDuration, lightTime, monthDay, type SourceId } from './facts.ts'
+import type { Mode } from './camera.ts'
 import { figureOf, sunIn, type FigureId } from './figures.ts'
 import { CENTER_LY } from './galactic.ts'
 import { AU_KM, C_KM_S, LY_KM, length, physical, radiusOf, type SolarSystem } from './system.ts'
@@ -10,11 +11,11 @@ import type { VistaId } from './vistas.ts'
 import { formatKm, formatPush, sig } from './units.ts'
 import { tr } from './words.ts'
 
-/** One place on a guided tour. Its text is made for the date shown. */
+/** One stop of a guided tour. Its text is made for the date shown. */
 export interface Stop {
   title: string
-  /** What it is about. It has its name and its line on the screen. */
-  about: BodyId | BorderId | FigureId | VistaId
+  /** What it is about. It has its name and its line on the screen. Missing: a way to look, or a control. */
+  about?: BodyId | BorderId | FigureId | VistaId
   /** A constellation seen from the side, and not from Earth. */
   apart?: boolean
   /** The stars its text speaks of. Their names come first where not all have room. */
@@ -23,22 +24,37 @@ export interface Stop {
   view?: { center: BodyId; km(system: SolarSystem, t: number): number }
   /** On a tour with a probe, the moment of its flight: what it is near to. */
   passes?: BodyId | BorderId
-  text(system: SolarSystem, t: number): string
+  /** The way to look at space that it shows. */
+  mode?: Mode
+  /** How fast time runs there, in seconds per second. */
+  pace?: number
+  /** The controls it is about, as a selector. They get a frame. */
+  points?: string
+  /** `touch`: for fingers instead of a mouse and keys. */
+  text(system: SolarSystem, t: number, touch?: boolean): string
   source: SourceId[]
 }
 
 export interface Guide {
   id: string
-  /** The last part of its address. */
-  address: string
   name: string
   /** For the list in the menu. */
   about: string
   mode: 'top' | 'free'
   /** The stops are moments of the flight of this probe. */
   probe?: BodyId
+  /** Nobody asked for it, so the way out is a word that everybody knows. */
+  skips?: boolean
   stops: Stop[]
 }
+
+/** Through space, with a page of its own. */
+interface Trip extends Guide {
+  /** The last part of its address. */
+  address: string
+  stops: Place[]
+}
+type Place = Stop & Required<Pick<Stop, 'about'>>
 
 const day = (date: string) => fromUnix(Date.parse(`${date}T00:00Z`) / 1000)
 const years = (t: number, since: string) => Math.floor((t - day(since)) / 365.25)
@@ -68,10 +84,53 @@ const away = (id: BodyId, system: SolarSystem, t: number) => system.distance(id,
 /** Without the year. */
 
 /** A moon as large as the view allows. */
-const moon = (id: BodyId, title: string, text: string | ((t: number) => string), ...source: SourceId[]): Stop =>
+const moon = (id: BodyId, title: string, text: string | ((t: number) => string), ...source: SourceId[]): Place =>
   ({ title, about: id, text: typeof text === 'string' ? () => text : (_, t) => text(t), source: ['wikipedia', ...source] })
 
-export const GUIDES: Guide[] = [
+/** Neptune's orbit with some margin. */
+export const OVERVIEW_KM = 1.16e10
+const overview = { center: 'sun' as const, km: () => OVERVIEW_KM }
+
+/** Follows the first flight, and shows the ways to look at space and the controls. */
+export const BASICS: Guide = {
+  id: 'basics', name: tr('Views and controls'), about: tr('What you can do here, in about a minute'), mode: 'top', skips: true,
+  stops: [
+    {
+      title: tr('Names and dots'), mode: 'top', view: overview, source: [],
+      text: (_, __, touch) => `${tr('They only mark where something is. At true size, nearly everything is too small to see. Pick a name to go there. ')}${touch ? tr('Drag to move, pinch to zoom.') : tr('Drag to move, scroll to zoom.')}`,
+    },
+    {
+      title: tr('Top and tilted'), mode: 'iso', view: overview, points: '#view-button, [data-mode="top"], [data-mode="iso"], #turn', source: [],
+      text: () => tr('From above, space is like a map. Tilted, it is like a model: you see which orbits lean, and Turn shows them from another side.'),
+    },
+    {
+      title: tr('Free view'), mode: 'free', view: { center: 'earth', km: () => 3.75 * radiusOf('earth') }, points: '#view-button, [data-mode="free"]', source: [],
+      text: (_, __, touch) => (touch ? tr('Drag to turn around Earth, pinch to get closer, and slide with two fingers.') : tr('Drag to turn around Earth, scroll to get closer, and fly with W, A, S, and D.')),
+    },
+    {
+      title: tr('Sizes'), mode: 'row', points: '#view-button, [data-mode="row"]', source: [],
+      text: () => tr('The planets side by side, with true sizes and tilts. The distances and the light are not true here. In every other view, the distances are.'),
+    },
+    {
+      title: tr('The ruler'), mode: 'top', view: overview, points: '#scale', source: [],
+      text: () => tr('It shows how much space fits on the screen, from top to bottom. Drag it to zoom, all the way out to the galaxy. An option hides it.'),
+    },
+    {
+      title: tr('Time'), mode: 'top', view: within('mars'), pace: 86400, points: '#time', source: [],
+      text: () => tr('You start in the present. Make time run faster, stop it, or turn it back, anywhere from 1950 to 2100. Now brings you back.'),
+    },
+    {
+      title: tr('Light'), mode: 'top', view: overview, points: '#light', source: ['horizons', 'light'],
+      text: (system, t) => tr`Ride along with sunlight, at its true speed. It needs ${sunlight('earth', system, t)} to reach Earth, and ${sunlight('neptune', system, t)} to reach Neptune.`,
+    },
+    {
+      title: tr('Find and menu'), mode: 'top', view: overview, points: '#find-button, #menu-button, #view-button, #hide', source: [],
+      text: () => tr('Find takes you to any object by its name. The menu has guided tours, music, options, and a list of all controls. Hide, among the views, leaves nothing but space.'),
+    },
+  ],
+}
+
+export const GUIDES: Trip[] = [
   {
     id: 'size', address: 'how-big-is-it', name: tr('How big is it?'), about: tr('From the Moon to where the Sun’s reach may end'), mode: 'top',
     stops: [

@@ -43,7 +43,7 @@ function groupAbout(g: Group): About {
       fact(tr('One orbit'), tr`${count.format(g.years[0])} to ${count.format(g.years[1])} years`, 'sbdbQuery'), fact(tr('From dot to dot'), tr`About ${formatKm(g.gapKm)}`, 'sbdbQuery'),
     ],
     notes: [
-      [note(tr`Each dot marks a real object, but not its size or brightness. At true size, you would see nothing here. ${g.choice}`, 'sbdbQuery', ...(g.cites ?? [])), note(tr('Ranges hold for nine in ten of those shown.'))],
+      [note(tr`Each dot marks a real object, but not its size or brightness. At true size, you would see nothing here. ${g.choice}`, 'sbdbQuery', ...(g.cites ?? [])), note(tr('Ranges cover nine in ten of those shown.'))],
       [note(tr('Their motion is calculated here from JPL’s orbits, with the pull of the Sun and all planets.'), 'wisdom'), note(tr`From 1950 to 2100 it stays within ${formatKm(g.missKm)} of a finer calculation.`)],
     ],
   }

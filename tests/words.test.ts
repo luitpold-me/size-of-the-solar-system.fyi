@@ -56,7 +56,7 @@ describe('Vietnamese', () => {
     // As in a browser that is set to Vietnamese.
     vi.resetModules()
     vi.stubGlobal('document', { documentElement: { lang: 'vi' } })
-    const [{ language }, { THINGS, addressOf }, { GUIDES }, { aboutOf }, { find }, { momentsOf }, { BODIES }, { system, stars }] = await Promise.all([
+    const [{ language }, { THINGS, addressOf }, { BASICS, GUIDES }, { aboutOf }, { find }, { momentsOf }, { BODIES }, { system, stars }] = await Promise.all([
       import('../src/words.ts'), import('../src/addresses.ts'), import('../src/guides.ts'), import('../src/about.ts'), import('../src/search.ts'), import('../src/moments.ts'), import('../src/bodies.ts'), import('./data.ts'),
     ])
     vi.unstubAllGlobals()
@@ -69,7 +69,7 @@ describe('Vietnamese', () => {
       const { name, kind, facts, more, notes } = aboutOf(id, t, system, stars)
       say(id, name, kind, more?.title, ...[...facts, ...(more?.facts ?? [])].flatMap((f) => [f.label, f.value]), ...notes.flat().map((n) => n.text))
     }
-    for (const { id, name, about, stops } of GUIDES) say(id, name, about, ...stops.flatMap((s) => [s.title, s.text(system, t)]))
+    for (const { id, name, about, stops } of [BASICS, ...GUIDES]) say(id, name, about, ...stops.flatMap((s) => [s.title, s.text(system, t), s.text(system, t, true)]))
     for (const { id } of BODIES) say(`${id} passes`, ...momentsOf(id, system).map((m) => m.text))
     // Words that no name has.
     const english = /(?<!\p{L})(the|of|and|from|to|is|are|its|in|at|by|with|years?|days?|moon|sun|earth|light|about|around|million|not|mercury|jupiter|saturn|neptune|uranus|pluto)(?!\p{L})/iu

@@ -76,6 +76,73 @@ test('a tour goes from stop to stop by keyboard, and ends at the whole system', 
   await expect.poll(async () => (await place(page, 'neptune')).visible).toBe(true)
 })
 
+test('the tour of the controls shows every view, points at what it explains, and can be left for a while', async ({ page }) => {
+  await start(page)
+  await tour(page, 'Views and controls')
+  const framed = () => page.locator('.here').evaluateAll((all) => all.filter((el) => (el as HTMLElement).offsetWidth).map((el) => el.id || (el as HTMLElement).dataset.mode))
+  const mode = () => page.evaluate(() => window.app.camera.mode)
+  const stops: [string, string, string[]][] = [
+    ['Names and dots', 'top', []], ['Top and tilted', 'iso', ['top', 'iso', 'turn']], ['Free view', 'free', ['free']], ['Sizes', 'row', ['row-button']],
+    ['The ruler', 'top', ['scale']], ['Time', 'top', ['time']], ['Light', 'top', ['light']], ['Find and menu', 'top', ['menu-button', 'find-button', 'hide']],
+  ]
+  for (const [i, [name, way, controls]] of stops.entries()) {
+    await expect(title(page)).toHaveText(name)
+    await expect(stop(page)).toHaveText(`${i + 1} of 8`)
+    await expect.poll(mode).toBe(way)
+    await expect.poll(framed).toEqual(controls)
+    if (i < 7) await next(page).click()
+  }
+  // Back through all of them, also with the browser.
+  await back(page).click()
+  await expect(title(page)).toHaveText('Light')
+  await page.goBack()
+  await expect(title(page)).toHaveText('Find and menu')
+  // The planets side by side have a stop here, so they do not end the tour.
+  await page.keyboard.press('4')
+  await expect(title(page)).toHaveText('Sizes')
+  await expect(stop(page)).toHaveText('4 of 8')
+  await goTo(page, 'mars')
+  await expect(title(page)).toHaveText('Mars')
+  await expect.poll(framed).toEqual([])
+  await toTour(page).click()
+  await expect(title(page)).toHaveText('Sizes')
+  await expect.poll(mode).toBe('row')
+  await page.getByRole('button', { name: 'Skip' }).click()
+  await expect(stop(page)).toHaveCount(0)
+  await expect.poll(framed).toEqual([])
+  // The words of the usual row are back.
+  await expect(page.locator('#title')).toContainText('screens from the Sun')
+})
+
+test('the stop about sizes stays with the planets side by side', async ({ page }) => {
+  await start(page)
+  await tour(page, 'Views and controls')
+  const mode = () => page.evaluate(() => window.app.camera.mode)
+  const again = page.getByRole('button', { name: 'Back to the tour' })
+  // Before the menu has closed, keys belong to it.
+  await expect(title(page)).toHaveText('Names and dots')
+  await expect(page.locator('#menu')).toBeHidden()
+  for (const [key, way] of [['1', 'top'], ['2', 'iso'], ['3', 'free'], ['4', 'top'], ['h', 'top']]) {
+    if (await again.count()) await again.click()
+    else await page.keyboard.press('4')
+    await expect(title(page)).toHaveText('Sizes')
+    await expect(stop(page)).toHaveText('4 of 8')
+    await page.keyboard.press(key)
+    await expect.poll(mode).toBe(way)
+    await expect(title(page)).not.toHaveText('Sizes')
+    await expect(page.locator('.here')).toHaveCount(0)
+    await expect(again).toBeVisible()
+  }
+  await again.click()
+  await page.keyboard.press('Escape')
+  await expect(stop(page)).toHaveCount(0)
+  expect(await mode()).toBe('row')
+  // The stop before was in the free view, which nobody has chosen.
+  await page.keyboard.press('Escape')
+  await expect.poll(mode).toBe('top')
+  await expect(page.getByRole('button', { name: 'Take a tour' })).toBeVisible()
+})
+
 test('a stop shows only what its text is about', async ({ page }) => {
   await start(page)
   const shown = () => page.locator('.label.seen').allTextContents()
@@ -165,6 +232,32 @@ test.describe('with motion', () => {
     expect(passed.at(-1)).toBeGreaterThan(least * 1.3)
   })
 
+  test('time runs fast only at the stop about time', async ({ page }) => {
+    test.slow()
+    await start(page)
+    const late = async () => Math.abs((await now(page)) - (Date.now() / 864e5 - 10957.5))
+    const toTime = async () => {
+      await tour(page, 'Views and controls')
+      for (let i = 0; i < 5; i++) await next(page).click()
+      await expect(title(page)).toHaveText('Time')
+      await expect(clock(page)).toContainText('1 day per second')
+      await expect.poll(late).toBeGreaterThan(0.5)
+    }
+    await toTime()
+    await next(page).click()
+    await expect(page.locator('#clock span')).toBeEmpty()
+    expect(await late()).toBeLessThan(0.01)
+    await toTime()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#clock span')).toBeEmpty()
+    expect(await late()).toBeLessThan(0.01)
+    await toTime()
+    await page.evaluate(() => { location.hash = '#/sizes/' })
+    await expect(stop(page)).toHaveCount(0)
+    await expect(page.locator('#clock span')).toBeEmpty()
+    expect(await late()).toBeLessThan(0.01)
+  })
+
   test('a link made during a moment does not run on', async ({ page, context }) => {
     test.slow()
     await listenToClipboard(page)
@@ -200,10 +293,11 @@ test.describe('with motion', () => {
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true })
-  test('text and buttons of every stop fit, and leave room for what they are about', async ({ page }) => {
-    await start(page)
-    const { y: bar } = (await page.locator('#scale').boundingBox())!
-    for (const [name, stops] of [['How big is it?', 7], ['Four planets', 7], ['Moons worth', 8]] as const) {
+  // One page for each: WebKit allows 100 changes of the history in ten seconds, which nobody but a test makes.
+  for (const [name, stops] of [['Views and controls', 8], ['How big is it?', 7], ['Four planets', 7], ['Moons worth', 8]] as const) {
+    test(`text and buttons of every stop fit, and leave room for what they are about: ${name}`, async ({ page }) => {
+      await start(page)
+      const { y: bar } = (await page.locator('#scale').boundingBox())!
       await tour(page, name)
       for (let i = 0; i < stops; i++) {
         await frames(page, 3)
@@ -213,6 +307,6 @@ test.describe('on a phone', () => {
         await page.locator('#title .go').tap()
       }
       await expect(title(page)).toHaveText('Solar System')
-    }
-  })
+    })
+  }
 })

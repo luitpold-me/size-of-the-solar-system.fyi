@@ -236,6 +236,10 @@ sup a { padding: 9px; color: var(--soft); text-decoration: none; }
 .clean :is(#bar, #title, #labels, #scale, #hint, #panel, #center, #pivot, #craft) { opacity: 0 !important; visibility: hidden; transition: opacity 0.4s, visibility 0.4s; }
 .clean #status { background: var(--plate); color: var(--ink); font-size: 15px; font-weight: 400; }
 
+/* What a stop of the tour through the controls is about. A focus ring looks different, so that it can still be found. */
+.here:not(:focus-visible) { outline: 2px solid var(--signal); outline-offset: -2px; animation: here 0.6s 3; }
+@keyframes here { 50% { outline-color: transparent; } }
+
 /* The first flight has the screen for itself, except for what makes a noise. */
 .touring :is(#bar, #title, #scale, #messages, #panel, #center) { visibility: hidden; }
 .touring #music { position: fixed; top: calc(var(--edge) + var(--high)); right: calc(var(--edge) + var(--right)); min-width: var(--touch); visibility: visible; }
