@@ -645,7 +645,9 @@ test('the Sun and the center of the galaxy stand out among stars that are only p
   await page.evaluate(() => window.app.select('star-polaris'))
   await expect(title(page)).toHaveText('Polaris')
   await frames(page, 30)
-  const faint = await page.locator('.label.faint').filter({ visible: true }).evaluateAll((all) => all.map((el) => getComputedStyle(el)).map(({ color, fontWeight }) => ({ color, fontWeight })))
+  // What is chosen is as light as they are, but not bold.
+  expect(await nameOf('Polaris')).toEqual({ light: 255, weight: 400 })
+  const faint = await page.locator('.label.faint:not(.picked)').filter({ visible: true }).evaluateAll((all) => all.map((el) => getComputedStyle(el)).map(({ color, fontWeight }) => ({ color, fontWeight })))
   expect(faint.length).toBeGreaterThan(3)
   // Muted, but still 4.5 to 1 against black.
   for (const { color, fontWeight } of faint) {
