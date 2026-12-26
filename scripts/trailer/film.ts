@@ -81,6 +81,8 @@ function place(lat: number, lon: number, t: number): Vec3 {
 }
 
 const root = document.documentElement
+/** The upright film shows the app on a phone. */
+const TALL = innerHeight > innerWidth
 const opacity = (name: string, value: number) => root.style.setProperty(`--film-${name}`, value.toFixed(3))
 
 interface Shot {
@@ -102,10 +104,11 @@ const LAUNCH = at('2026-12-25T16:33:10Z')
 
 /** Straight above the middle of Vietnam. From there the eye only goes back, so that nothing moves sideways. */
 const ABOVE = turnTo(scale(place(15.9, 106.6, LAUNCH), -1))
-const FINAL = { pitch: 30 * DEG, away: 74 * AU }
+/** Upright, the orbits only fit from further away, and fill the height when seen from higher up. */
+const FINAL = TALL ? { pitch: 56 * DEG, away: 152 * AU } : { pitch: 30 * DEG, away: 74 * AU }
 const path = {
   /** From the center of Earth, and later from the Sun. */
-  power: track([0, Math.log(1.36 * radiusOf('earth'))], [8, Math.log(6.5e4)], [14, Math.log(3e7)], [21, Math.log(FINAL.away)], [28, Math.log(FINAL.away * 1.02)]),
+  power: track([0, Math.log(1.36 * radiusOf('earth'))], [8, Math.log(6.5e4)], [14, Math.log(3e7)], [TALL ? 19.4 : 21, Math.log(FINAL.away)], [28, Math.log(FINAL.away * 1.02)]),
   /** Out there it rises above the plane of the planets. */
   pitch: track([8, ABOVE.pitch], [22, FINAL.pitch]),
 }
@@ -163,7 +166,7 @@ const voyager: Shot = {
     const t = FLYBY + (s - CUTS.voyager[0]) / 24
     app.setTime(t)
     const planet = system.position('neptune', t)
-    const eye: Vec3 = [170e3, 120e3, 60e3]
+    const eye = scale([170e3, 120e3, 60e3], TALL ? 1.35 : 1)
     const { yaw, pitch } = turnTo(unit(sub([0, 6e3, 2e3], eye)))
     stand(add(planet, eye), yaw, pitch)
     app.setTime(t - seconds / 24)
@@ -199,7 +202,7 @@ const out = {
   power: track([0, Math.log(1.6e8)], [1, Math.log(2.2e8)], [2, Math.log(0.09 * LY)], [2.55, Math.log(5.3e3 * LY)], [2.85, Math.log(6e3 * LY)], [4.6, Math.log(1.2e5 * LY)], [10, Math.log(1.5e5 * LY)]),
   yaw: track([0, 118 * DEG], [10, 150 * DEG]),
   pitch: track([0, 8 * DEG], [1, 12 * DEG], [4.6, 50 * DEG], [10, 58 * DEG]),
-  aside: track([4, 0], [6, -0.17], [10, -0.17]),
+  aside: track([4, 0], [6, TALL ? -0.04 : -0.17], [10, TALL ? -0.04 : -0.17]),
 }
 
 const SHOTS: Record<ShotName, Shot> = { take, voyager, orion, galaxy }
@@ -213,14 +216,16 @@ const make = (className: string, text = '') => {
 }
 const sheet = document.createElement('div')
 sheet.id = 'film'
-const lines = LINES.map(([from, to, text]) => ({ from, to, el: make('line', text) }))
+const lines = LINES.map(([from, to, text, on = '']) => ({ from, to, el: make(`line ${on}`, text) }))
 const hand = document.createElement('div')
 hand.id = 'hand'
-hand.innerHTML = '<svg viewBox="0 0 20 28"><path d="M2 1.5v20l4.9-4.4 3.3 7.9 3.6-1.5-3.3-7.7 6.7-.4z"/></svg>'
+if (!TALL) hand.innerHTML = '<svg viewBox="0 0 20 28"><path d="M2 1.5v20l4.9-4.4 3.3 7.9 3.6-1.5-3.3-7.7 6.7-.4z"/></svg>'
 const end = document.createElement('div')
 end.id = 'end'
 end.innerHTML = `<h1>Size of the<br>Solar System</h1><p class="address">size-of-the-solar-system.fyi</p><p class="now">You can now visit it.</p><p class="free">It’s free! No ads, no sign-up.</p><p class="music">Music: “Light Years” by Stellardrone, CC BY 4.0</p>`
-sheet.append(...lines.map(({ el }) => el), end, hand)
+/** On a still picture. */
+const words = make('words')
+sheet.append(...lines.map(({ el }) => el), end, hand, words)
 document.body.append(sheet)
 
 /** Far out, the Sun is a dot like all others. It stays when everything else goes. */
@@ -239,11 +244,25 @@ function write(s: number) {
       continue
     }
     const seen = Math.min(between(s, from, from + 0.5), 1 - between(s, to - 0.4, to))
-    el.style.opacity = seen.toFixed(3)
+    // Over other text it opens like a sheet of the app.
+    if (TALL && el.classList.contains('card')) el.style.clipPath = `inset(0 0 ${((1 - seen) * 100).toFixed(2)}%)`
+    else el.style.opacity = seen.toFixed(3)
     el.style.visibility = seen ? 'visible' : 'hidden'
     if (!seen) continue
     const { left, right, top, bottom } = el.getBoundingClientRect()
     boxes.push({ l: left - 12, r: right + 12, t: top, b: bottom })
+  }
+}
+
+const labels = [...document.querySelectorAll<HTMLElement>('#labels > .label')]
+const leaders = document.querySelectorAll('#labels > .leaders > g')
+/** A name can glide across a line on its way to a new place. The line comes first. */
+function clear() {
+  for (const [i, el] of labels.entries()) {
+    if (!el.classList.contains('seen')) continue
+    const { left, right, top, bottom } = el.getBoundingClientRect()
+    const covers = boxes.some(({ l, r, t, b }) => right > l && left < r && bottom > t && top < b)
+    for (const part of [el, leaders[i]]) part.classList.toggle('film-out', covers)
   }
 }
 
@@ -269,8 +288,24 @@ function spotOf(to: string | [number, number]): [number, number] {
 let tip: [number, number] | null = null
 let origin: [number, number] = [0, 0]
 let leg = -1
+/** On a phone, a finger comes, presses and is gone. */
+function touch(s: number, before: number) {
+  const stop = shot.pointer?.find((stop) => stop.press && Math.abs(s - stop.s) < 0.45)
+  if (!stop) {
+    tip = null
+    hand.style.opacity = '0'
+    return null
+  }
+  // What it presses may move away at once.
+  if (!tip || s < stop.s) tip = spotOf(stop.to)
+  const x = Math.abs(s - stop.s) / 0.45
+  hand.style.opacity = (1 - x * x).toFixed(3)
+  hand.style.transform = `translate(${tip[0]}px, ${tip[1]}px) scale(${1 + (s < stop.s ? 0.5 : 0.9) * x})`
+  return { x: tip[0], y: tip[1], press: before < stop.s && s >= stop.s }
+}
 /** Moves the pointer, and says whether it presses with this picture. */
 function point(s: number, before: number) {
+  if (TALL) return touch(s, before)
   const { pointer: stops } = shot
   const i = stops ? stops.findLastIndex((stop) => s >= stop.s) : -1
   hand.style.opacity = '0'
@@ -316,13 +351,15 @@ export function step(s: number, seconds: number) {
   const mouse = point(s, before)
   before = s
   tick(seconds * 1000 * (shot.pace ?? 1))
+  clear()
   return { mouse, sounds: window.filmSounds.splice(0) }
 }
 
 /** Stands where a still picture is taken, and waits until all of it is there. The names are for pictures that explain something. */
 export async function pose(picture: Picture, named: boolean) {
-  const { utc, of, from: [around, up] = [0, 0], toward, seenFrom, put: [x, y] = [0, 0], angle = 45, orbits, keeps, only } = picture
-  sheet.hidden = true
+  const { utc, of, from: [around, up] = [0, 0], toward, seenFrom, put: [x, y] = [0, 0], angle = 45, orbits, keeps, only, title } = picture
+  sheet.classList.add('still')
+  words.textContent = title ?? ''
   const kept = named ? only : keeps
   for (const el of document.querySelectorAll('#labels > .label, #labels > .leaders > g')) el.classList.remove('film-out')
   const t = at(utc)

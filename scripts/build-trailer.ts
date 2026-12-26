@@ -16,6 +16,7 @@ const CHANGES: [file: string, from: string | RegExp, to: string][] = [
   ['/src/scene.ts', 'antialias: devicePixelRatio < 2', 'antialias: true'],
   ['/src/sky.ts', 'const lineDots = () => Math.min(2, devicePixelRatio)', 'const lineDots = () => devicePixelRatio'],
   ['/src/main.ts', 'const screenPx = (px: number) => px * Math.min(2, devicePixelRatio)', 'const screenPx = (px: number) => px * devicePixelRatio'],
+  ['/src/maps.ts', "matchMedia('(max-width: 860px), (max-height: 500px)').matches ? 2048 : 4096", '4096'],
   ['/src/main.ts', 'titled(), screen, [...taken, ...lead.boxes], dt)', 'window.filmTitle ? titled() : null, screen, [...taken, ...lead.boxes, ...window.filmBoxes], dt)'],
   ['/src/sound.ts', 'this.start(LATE,', 'window.filmSounds.push([name, up])\n    this.start(LATE,'],
   // Names and lines that fade in when the film wants them.
@@ -36,12 +37,13 @@ const film: Plugin = {
   },
 }
 
-const { values: wants } = parseArgs({ options: { stills: { type: 'string' }, pictures: { type: 'string' }, out: { type: 'string', default: '.cache/trailer/trailer.mp4' }, height: { type: 'string', default: '1080' }, fps: { type: 'string', default: '60' } } })
+const { values: wants } = parseArgs({ options: { stills: { type: 'string' }, pictures: { type: 'string' }, tall: { type: 'boolean', default: false }, out: { type: 'string', default: '.cache/trailer/trailer.mp4' }, height: { type: 'string', default: '1080' }, fps: { type: 'string', default: '60' } } })
 const WORK = '.cache/trailer'
 const END = CUTS.galaxy[1]
 const [height, fps] = [Number(wants.height), Number(wants.fps)]
-/** Names and controls are drawn for a window this high, so that they can still be read when the film is small. */
-const WINDOW = { width: 1280, height: 720 }
+/** Names and controls are drawn for a window this high, so that they can still be read when the film is small. The upright film shows a phone. */
+const WINDOW = wants.tall ? { width: 405, height: 720 } : { width: 1280, height: 720 }
+const PHONE = wants.tall && { isMobile: true, hasTouch: true }
 
 const server = await createServer({ server: { port: 5190, hmr: false, watch: null }, cacheDir: 'node_modules/.vite-trailer', plugins: [film], logLevel: 'warn' })
 await server.listen()
@@ -57,7 +59,7 @@ const LINKS: Record<ShotName, string> = {
 }
 
 async function open(shot: ShotName, viewport = WINDOW): Promise<Page> {
-  const page = await browser.newPage({ viewport, deviceScaleFactor: height / WINDOW.height, timezoneId: 'Asia/Ho_Chi_Minh', locale: 'en-US' })
+  const page = await browser.newPage({ viewport, deviceScaleFactor: height / WINDOW.height, ...PHONE, timezoneId: 'Asia/Ho_Chi_Minh', locale: 'en-US' })
   const fail = (text: string) => { throw new Error(`${shot}: ${text}`) }
   page.on('pageerror', (e) => fail(e.message))
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) fail(m.text()) })
@@ -93,6 +95,10 @@ async function run(shot: ShotName, take: (picture: Buffer, frame: number) => voi
     // Pointing at something ticks softly in the app. In the film, only what is clicked is heard.
     for (const [name, up] of sounds) if (until >= end && frame > first && name !== 'hover') heard.push({ s: frame / fps, name, up })
     if (!mouse) continue
+    if (PHONE) {
+      if (mouse.press) await page.touchscreen.tap(mouse.x, mouse.y)
+      continue
+    }
     await page.mouse.move(mouse.x, mouse.y)
     if (mouse.press) await page.mouse.click(mouse.x, mouse.y)
   }
@@ -109,11 +115,14 @@ const PARTS = names.flatMap((shot) => {
   const at = (i: number) => first + Math.round(((end - first) * i) / parts)
   return Array.from({ length: parts }, (_, i) => ({ shot, first: at(i), end: at(i + 1) }))
 })
+/** In 4K, an encoder needs up to 4 GB, and in HD a quarter of that. All parts at once would take the memory of the whole computer. */
+const LARGE = height * height * (WINDOW.width / WINDOW.height) > 1920 * 1080
+const AT_ONCE = LARGE ? 2 : 5
 /** One encoder per part, all with the same settings, so that the film is put together without a second loss. */
 async function record({ shot, first, end }: (typeof PARTS)[number]) {
   const file = `${WORK}/${shot}-${first}.mp4`
   const coder = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'png', '-i', '-',
-    '-vf', 'scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p', '-c:v', 'libx264', '-preset', height > 1080 ? 'slow' : 'medium', '-crf', height > 1080 ? '13' : '16',
+    '-vf', 'scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p', '-c:v', 'libx264', '-preset', LARGE ? 'slow' : 'medium', '-crf', LARGE ? '13' : '16',
     '-g', String(fps * 2), '-bf', '2', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-video_track_timescale', '60000', file], { stdio: ['pipe', 'inherit', 'inherit'] })
   const done = once(coder, 'close')
   await run(shot, async (picture) => { if (!coder.stdin.write(picture)) await once(coder.stdin, 'drain') }, (frame) => frame >= first, end)
@@ -140,7 +149,7 @@ async function join(files: string[]) {
 /** Still pictures, clean ones and ones with names. `--pictures ''` draws all, or only those with this in their name. */
 async function draw(page: Page, name: string, tall: boolean) {
   const { tall: other, ...picture } = PICTURES[name]
-  for (const named of tall ? [false] : picture.empty ? [true] : [false, true]) {
+  for (const named of tall || picture.title ? [false] : picture.empty ? [true] : [false, true]) {
     await page.evaluate(([picture, named]) => (window as unknown as { film: Film }).film.pose(picture, named), [tall ? { ...picture, ...other } : picture, named] as const)
     await page.screenshot({ path: `${wants.out}/${name}${tall ? '-upright' : named ? '-names' : ''}.png` })
   }
@@ -164,7 +173,10 @@ if (wants.pictures !== undefined) {
   console.log(heard.map(({ s, name }) => `${s.toFixed(2)} ${name}`).join(', '))
 } else {
   await mkdir(WORK, { recursive: true })
-  await join(await Promise.all(PARTS.map(record)))
+  const files: string[] = []
+  const todo = PARTS.entries()
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (const [i, part] of todo) files[i] = await record(part) }))
+  await join(files)
 }
 await browser.close()
 await server.close()

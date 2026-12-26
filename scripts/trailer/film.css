@@ -26,3 +26,22 @@
 #end .now { margin-top: 24px; font-size: 32px; font-weight: 300; }
 #end .free { margin-top: 4px; font-size: 22px; }
 #end .music { margin-top: 44px; color: var(--dim); font-size: 14px; }
+
+#film.still > :not(.words) { display: none; }
+#film .words { position: absolute; left: 56px; top: 50%; translate: 0 -50%; font-size: 104px; font-weight: 500; line-height: 1; letter-spacing: -0.02em; white-space: pre-line; }
+
+/* The app on a phone, and the finger as a circle. */
+@media (orientation: portrait) {
+  #film .line { left: 20px; right: 20px; top: 76px; font-size: 40px; font-weight: 300; white-space: normal; text-wrap: balance; }
+  /* The card fills the whole phone, so this one takes the place of its first lines. */
+  #film .line.card { inset: 0 0 auto; padding: 42px 20px 24px; background: var(--ground); }
+  #hand { width: 0; transform-origin: 0 0; }
+  #hand::before { content: ''; position: absolute; inset: -22px; border-radius: 50%; background: rgb(255 255 255 / 0.35); box-shadow: 0 0 0 1.5px #fff; }
+  #film::before { background: linear-gradient(0deg, rgb(0 0 0 / 0.85) 25%, rgb(0 0 0 / 0.4) 60%, rgb(0 0 0 / 0)); }
+  #end { left: 20px; right: 20px; top: auto; bottom: 150px; translate: none; }
+  #end h1 { font-size: 60px; }
+  #end .address { margin-top: 20px; padding: 8px 12px 7px; font-size: 23px; }
+  #end .now { margin-top: 18px; font-size: 24px; }
+  #end .free { font-size: 17px; }
+  #end .music { margin-top: 26px; font-size: 12px; }
+}

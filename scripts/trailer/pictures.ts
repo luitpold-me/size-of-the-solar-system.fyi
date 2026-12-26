@@ -16,6 +16,8 @@ export interface Picture {
   empty?: true
   /** The only lines, in the picture without names too: the orbits of ISS and Hubble, or of the moons in view. */
   orbits?: 'spacecraft' | 'moons'
+  /** Words on it, for a thumbnail. Without any names, then. */
+  title?: string
   /** Names in the picture that has none otherwise. */
   keeps?: string[]
   /** The only names in the other one. */
@@ -51,6 +53,7 @@ export const PICTURES: Record<string, Picture> = {
   // The Sun and the center of the galaxy stand where the golden section divides the picture, 38.2 % from two edges each.
   // The numbers are solved for that, with the app's own middle of the view, which leaves room for its title.
   'milky-way-golden': { utc: '2026-12-25T16:33:10Z', of: 'sgra', km: 66005 * LY, from: [101.50, 71], put: [0.1813, -0.2382], keeps: ['Sun'] },
+  'thumbnail': { title: 'The solar\nsystem at\ntrue scale', utc: '2017-11-01T00:00:00Z', of: 'saturn', km: 490e3, from: [-40, 30], put: [0.47, 0] },
   // Where and when it took the picture of a pale blue dot.
   'from-voyager-1': { empty: true, utc: '1990-02-14T04:48:00Z', of: 'sun', seenFrom: 'voyager1', angle: 45 },
 }
