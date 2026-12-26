@@ -82,8 +82,8 @@ test('the tour of the controls shows every view, points at what it explains, and
   const framed = () => page.locator('.here').evaluateAll((all) => all.filter((el) => (el as HTMLElement).offsetWidth).map((el) => el.id || (el as HTMLElement).dataset.mode))
   const mode = () => page.evaluate(() => window.app.camera.mode)
   const stops: [string, string, string[]][] = [
-    ['Names and dots', 'top', []], ['Top and tilted', 'iso', ['top', 'iso', 'turn']], ['Free view', 'free', ['free']], ['Sizes', 'row', ['row-button']],
-    ['The ruler', 'top', ['scale']], ['Time', 'top', ['time']], ['Light', 'top', ['light']], ['Find and menu', 'top', ['menu-button', 'find-button', 'hide']],
+    ['Names and dots', 'free', []], ['Free view', 'free', ['free']], ['Top and tilted', 'iso', ['top', 'iso', 'turn']], ['Sizes', 'row', ['row-button']],
+    ['The ruler', 'free', ['scale']], ['Time', 'free', ['time']], ['Light', 'free', ['light']], ['Find and menu', 'free', ['menu-button', 'find-button', 'hide']],
   ]
   for (const [i, [name, way, controls]] of stops.entries()) {
     await expect(title(page)).toHaveText(name)
@@ -122,7 +122,7 @@ test('the stop about sizes stays with the planets side by side', async ({ page }
   // Before the menu has closed, keys belong to it.
   await expect(title(page)).toHaveText('Names and dots')
   await expect(page.locator('#menu')).toBeHidden()
-  for (const [key, way] of [['1', 'top'], ['2', 'iso'], ['3', 'free'], ['4', 'top'], ['h', 'top']]) {
+  for (const [key, way] of [['1', 'top'], ['2', 'iso'], ['3', 'free'], ['4', 'free'], ['h', 'free']]) {
     if (await again.count()) await again.click()
     else await page.keyboard.press('4')
     await expect(title(page)).toHaveText('Sizes')
@@ -137,9 +137,8 @@ test('the stop about sizes stays with the planets side by side', async ({ page }
   await page.keyboard.press('Escape')
   await expect(stop(page)).toHaveCount(0)
   expect(await mode()).toBe('row')
-  // The stop before was in the free view, which nobody has chosen.
   await page.keyboard.press('Escape')
-  await expect.poll(mode).toBe('top')
+  await expect.poll(mode).toBe('free')
   await expect(page.getByRole('button', { name: 'Take a tour' })).toBeVisible()
 })
 

@@ -88,7 +88,7 @@ test('Ctrl or Command with K opens and closes the search from everywhere', async
     await expect(field).toBeHidden()
   }
   // From the menu, and without the shortcuts of a single key.
-  await page.keyboard.press('Escape')
+  await page.locator('#menu-button').click()
   await expect(page.locator('#menu')).toHaveJSProperty('open', true)
   await page.getByRole('button', { name: 'Options' }).click()
   await page.getByRole('switch', { name: 'Keyboard shortcuts' }).click()

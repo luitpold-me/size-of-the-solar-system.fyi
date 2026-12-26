@@ -93,38 +93,38 @@ const overview = { center: 'sun' as const, km: () => OVERVIEW_KM }
 
 /** Follows the first flight, and shows the ways to look at space and the controls. */
 export const BASICS: Guide = {
-  id: 'basics', name: tr('Views and controls'), about: tr('What you can do here, in about a minute'), mode: 'top', skips: true,
+  id: 'basics', name: tr('Views and controls'), about: tr('What you can do here, in about a minute'), mode: 'free', skips: true,
   stops: [
     {
-      title: tr('Names and dots'), mode: 'top', view: overview, source: [],
-      text: (_, __, touch) => `${tr('They only mark where something is. At true size, nearly everything is too small to see. Pick a name to go there. ')}${touch ? tr('Drag to move, pinch to zoom.') : tr('Drag to move, scroll to zoom.')}`,
-    },
-    {
-      title: tr('Top and tilted'), mode: 'iso', view: overview, points: '#view-button, [data-mode="top"], [data-mode="iso"], #turn', source: [],
-      text: () => tr('From above, space is like a map. Tilted, it is like a model: you see which orbits lean, and Turn shows them from another side.'),
+      title: tr('Names and dots'), mode: 'free', view: overview, source: [],
+      text: (_, __, touch) => `${tr('They only mark where something is. At true size, nearly everything is too small to see. Pick a name to go there. ')}${touch ? tr('Drag to turn, pinch to zoom.') : tr('Drag to turn, scroll to zoom.')}`,
     },
     {
       title: tr('Free view'), mode: 'free', view: { center: 'earth', km: () => 3.75 * radiusOf('earth') }, points: '#view-button, [data-mode="free"]', source: [],
       text: (_, __, touch) => `${touch ? tr('Drag to turn around Earth, pinch to get closer, and slide with two fingers.') : tr('Drag to turn around Earth, scroll to get closer, and fly with W, A, S, and D.')} ${tr('The dust that passes by is only an effect.')}`,
     },
     {
+      title: tr('Top and tilted'), mode: 'iso', view: overview, points: '#view-button, [data-mode="top"], [data-mode="iso"], #turn', source: [],
+      text: () => tr('From above, space is like a map. Tilted, it is like a model: you see which orbits lean, and Turn shows them from another side.'),
+    },
+    {
       title: tr('Sizes'), mode: 'row', points: '#view-button, [data-mode="row"]', source: [],
       text: () => tr('The planets side by side, with true sizes and tilts. The distances and the light are not true here. In every other view, the distances are.'),
     },
     {
-      title: tr('The ruler'), mode: 'top', view: overview, points: '#scale', source: [],
+      title: tr('The ruler'), mode: 'free', view: overview, points: '#scale', source: [],
       text: () => tr('It shows how much space fits on the screen, from top to bottom. Drag it to zoom, all the way out to the galaxy. An option hides it.'),
     },
     {
-      title: tr('Time'), mode: 'top', view: within('mars'), pace: 86400, points: '#time', source: [],
+      title: tr('Time'), mode: 'free', view: within('mars'), pace: 86400, points: '#time', source: [],
       text: () => tr('You start in the present. Make time run faster, stop it, or turn it back, anywhere from 1950 to 2100. Now brings you back.'),
     },
     {
-      title: tr('Light'), mode: 'top', view: overview, points: '#light', source: ['horizons', 'light'],
+      title: tr('Light'), mode: 'free', view: overview, points: '#light', source: ['horizons', 'light'],
       text: (system, t) => tr`Ride along with sunlight, at its true speed. It needs ${sunlight('earth', system, t)} to reach Earth, and ${sunlight('neptune', system, t)} to reach Neptune.`,
     },
     {
-      title: tr('Find and menu'), mode: 'top', view: overview, points: '#find-button, #menu-button, #view-button, #hide', source: [],
+      title: tr('Find and menu'), mode: 'free', view: overview, points: '#find-button, #menu-button, #view-button, #hide', source: [],
       text: () => tr('Find takes you to any object by its name. The menu has guided tours, music, options, and a list of all controls. Hide, among the views, leaves nothing but space.'),
     },
   ],

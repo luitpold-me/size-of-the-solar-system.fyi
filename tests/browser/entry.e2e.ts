@@ -222,7 +222,7 @@ test.describe('first visit', () => {
     // Whoever goes on by keyboard is not sent back to the start of the page.
     await expect(page.locator('#title')).toBeFocused()
     await expect(page.locator('#menu-button')).toBeVisible()
-    expect(await mode(page)).toBe('top')
+    expect(await mode(page)).toBe('free')
     expect(await seen(page)).toBe(false)
     // The controls come next, and can be skipped, too. Until then, loading the page again leads back to them.
     await expect(title(page)).toHaveText('Names and dots')
@@ -249,7 +249,8 @@ test.describe('first visit', () => {
       await expect(flight(page)).toBeVisible()
       await act(page)
       await expect(flight(page)).toBeHidden()
-      expect(await mode(page)).toBe('top')
+      // Only a link that names a view leads to another one.
+      expect(await mode(page)).toBe(name === 'a link' ? 'top' : 'free')
       await expect(page.locator('#menu')).toBeHidden()
       // Nobody who wants to go elsewhere has to skip the controls first.
       const linked = name.includes('link')
@@ -266,7 +267,7 @@ test.describe('first visit', () => {
       await frames(page, 10)
       await page.touchscreen.tap(195, 300)
       await expect(flight(page)).toBeHidden()
-      expect(await mode(page)).toBe('top')
+      expect(await mode(page)).toBe('free')
     })
   })
 
@@ -292,7 +293,7 @@ test.describe('first visit', () => {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
       await expect(flight(page)).toBeHidden()
       await frames(page)
-      expect(await mode(page)).toBe('top')
+      expect(await mode(page)).toBe('free')
       // Not even the button to skip the controls, which come next.
       await expect(title(page)).toHaveText('Names and dots')
     }
@@ -311,7 +312,7 @@ test.describe('first visit', () => {
     await expect(flight(next)).toBeVisible()
   })
 
-  test('leads from the Sun to Pluto and up to the top view', async ({ page }) => {
+  test('leads from the Sun to Pluto and up to the whole system', async ({ page }) => {
     const maps: string[] = []
     page.on('request', (r) => { if (r.resourceType() === 'fetch' && r.url().includes('.webp')) maps.push(r.url().split('/').pop()!) })
     // WebKit draws without a graphics card here.
@@ -357,13 +358,13 @@ test.describe('first visit', () => {
     // It needs more large maps at once than are kept otherwise. They must not push each other out.
     expect(maps.filter((map, i) => maps.indexOf(map) !== i)).toEqual([])
     expect(maps.length).toBeGreaterThan(8)
-    // Only the last body is there at first, and all the rest comes with the view from above.
+    // Only the last body is there at first, and all the rest comes with the view of the whole system.
     await page.clock.runFor(300)
     expect(await aids()).toBe(0)
     await expect(title(page)).toHaveText('Names and dots')
     await page.clock.runFor(7000)
     expect(await aids()).toBe(1)
-    expect(await mode(page)).toBe('top')
+    expect(await mode(page)).toBe('free')
     for (const id of ['sun', 'neptune', 'pluto'] as const) expect((await place(page, id)).visible).toBe(true)
   })
 
@@ -395,9 +396,9 @@ test.describe('first visit with reduced motion', () => {
   test('shows the lines over the whole system, and nothing moves', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('#tour')).toContainText('The solar system, at its true size')
-    const view = () => page.evaluate(() => { const { mode, height, offset } = window.app.camera; return { mode, height, offset } })
+    const view = () => page.evaluate(() => { const { mode, eye, yaw, pitch } = window.app.camera; return { mode, eye: eye.map((km) => Math.round(km / 1e4)), yaw, pitch } })
     const before = await view()
-    expect(before.mode).toBe('top')
+    expect(before.mode).toBe('free')
     await expect(page.locator('#tour')).toContainText('only too small to see', { timeout: 10_000 })
     expect(await view()).toEqual(before)
     await page.keyboard.press('Enter')

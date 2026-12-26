@@ -37,17 +37,17 @@ test('dragging beside what is chosen turns around that spot, and a click there l
   await expect(page.locator('#panel')).toBeHidden()
   await expect(title(page)).toHaveText('Earth')
   await page.mouse.click(200, 300)
-  await expect(title(page)).toHaveText('Solar System')
+  await expect(page.locator('#title')).toBeHidden()
   await frames(page, 20)
   // The view stays where it is, and stays without a name while somebody looks around.
   expect(length(sub(await eyeFrom(page, 'earth'), before)) / length(before)).toBeLessThan(1e-3)
   await drag(page, [200, 300], [230, 300])
-  await expect(title(page)).toHaveText('Solar System')
+  await expect(page.locator('#title')).toBeHidden()
   // Escape does the same.
   await goTo(page, 'mars')
   await expect(title(page)).toHaveText('Mars')
   await page.keyboard.press('Escape')
-  await expect(title(page)).toHaveText('Solar System')
+  await expect(page.locator('#title')).toBeHidden()
   await expect(page.locator('#menu')).toBeHidden()
 })
 

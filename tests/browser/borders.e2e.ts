@@ -24,7 +24,7 @@ test('the search leads to a border, and its name opens its card', async ({ page 
   await page.keyboard.press('Escape')
   await expect(title(page)).toHaveText('Heliosphere')
   await page.keyboard.press('Escape')
-  await expect(title(page)).toHaveText('Solar System')
+  await expect(page.locator('#title')).toBeHidden()
 })
 
 test('an outline is drawn where the model has it, and goes with its option', async ({ page }) => {

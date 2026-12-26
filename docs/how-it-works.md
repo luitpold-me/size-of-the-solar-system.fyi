@@ -218,7 +218,7 @@ Its light is calculated. The gas is the model of Broderick 2011, thin, hot, and 
 
 [`src/camera.ts`](../src/camera.ts), [`src/input.ts`](../src/input.ts)
 
-A drag turns the view around what the hand holds: a body under the pointer or within its brackets, or else the point there, as deep in space as what is in focus. A small cross marks it. A click beside everything lets go of what was chosen. Speed follows the distance to the nearest surface, and near a body the camera travels with it.
+Everything starts in this view, from an angle, because space seen from above looks like a map. A drag turns the view around what the hand holds: a body under the pointer or within its brackets, or else the point there, as deep in space as what is in focus. A small cross marks it. Speed follows the distance to the nearest surface, and near a body the camera travels with it.
 
 ### Passing dust
 
@@ -230,7 +230,7 @@ Between the planets there is nothing that could pass by, so a trip looked like s
 
 [`src/input.ts`](../src/input.ts), `goalAt` in [`src/main.ts`](../src/main.ts)
 
-Between the objects is next to nothing, and a finger covers what it points at, so fingers hold on to an object whenever one is in sight. One finger turns the free view around what is in focus. A pinch leads to the closest object with a name and favors the one in focus, and more so the chosen one. Two fingers do one thing until one of them is lifted: zoom, turn, or slide. Only a slide becomes a zoom if they clearly come apart or together. A tap beside everything lets go of what is chosen, and so does a tap on the object itself. Both wait a third of a second, because two quick taps come closer. Once the view has been moved or turned far away, a button leads back to what the title names. The title of a moon has a way to its planet.
+Between the objects is next to nothing, and a finger covers what it points at, so fingers hold on to an object whenever one is in sight. One finger turns the free view around what is in focus. A pinch leads to the closest object with a name and favors the one in focus, and more so the chosen one. Two fingers do one thing until one of them is lifted: zoom, turn, or slide. Only a slide becomes a zoom if they clearly come apart or together. A tap that lets go of something waits a third of a second, because two quick taps come closer. Once the view has been moved or turned far away, a button leads back to what the title names. The title of a moon has a way to its planet.
 
 ### Planets side by side
 
@@ -256,7 +256,7 @@ One table of stops, each with a view, a text and its sources. Numbers in the tex
 
 [`src/main.ts`](../src/main.ts), [`src/style.css`](../src/style.css)
 
-The name of what is chosen stands large in space, with one line about it and what can be done next. The controls are icons with a word each, along the upper edge or, on a phone, the lower one, and everything else is behind Details. On a phone, the menu, the search, the views, and the list of light rides rise from the bar and leave it free: the button that opened one is yellow and closes it, and another one takes its place. Details and Sources cover everything until they are closed. Three layouts share this: a tall screen, a wide one, and a low one, such as a large page zoom. What lies over space is a little transparent, and only names on phones go without a blur, which would cost too much there. Hide, or the key U, leaves nothing but space: the camera still moves, and a tap, Escape, or anything that opens brings the rest back.
+The name of what is chosen stands large in space, with one line about it and what can be done next. If nothing is chosen, it is the name of what the view shows, such as the solar system. A click or tap beside everything, on the object, or on its small name lets go of it, and so does Escape. Then space has no large name until somebody picks something or the view comes to something else. The controls are icons with a word each, along the upper edge or, on a phone, the lower one, and everything else is behind Details. On a phone, the menu, the search, the views, and the list of light rides rise from the bar and leave it free: the button that opened one is yellow and closes it, and another one takes its place. Details and Sources cover everything until they are closed. Three layouts share this: a tall screen, a wide one, and a low one, such as a large page zoom. What lies over space is a little transparent, and only names on phones go without a blur, which would cost too much there. Whoever asks the system for less transparency or more contrast gets solid black, and with more contrast white words and lines, too. Hide, or the key U, leaves nothing but space: the camera still moves, and a tap, Escape, or anything that opens brings the rest back.
 
 ### Ruler
 
@@ -308,7 +308,7 @@ Plain tones and noise made by the browser, only after the first click or key, an
 
 [`src/albums.ts`](../src/albums.ts), [`src/music.ts`](../src/music.ts), [`scripts/build-music.ts`](../scripts/build-music.ts)
 
-One album for the solar system, another for everything beyond. It counts how far from the Sun the view is or how wide, whichever is more: past 120 AU the other album fades in, and below 100 AU it changes back, so that Eris at up to 98 AU still belongs to the planets. A trip counts by where it leads. The tracks of an album come in a new order with every visit and every round. Since any of them can come first, those that begin almost silent are played from where they can be heard. Each album pauses and later goes on where it was. Music begins with the first press, because browsers are silent until then, loads only what is played and what comes next, pauses while the page is out of sight, and is never kept for use without a connection. With the data saver of a browser it waits for its button. The name of a track hangs from that button for a moment, like the name of an object from its place. All fading is done by the audio engine of the browser, not once per frame.
+One album for the solar system, another for everything beyond. It counts how far from the Sun the view is or how wide, whichever is more: past 120 AU the other album fades in, and below 100 AU it changes back, so that Eris at up to 98 AU still belongs to the planets. A trip counts by where it leads. The tracks of an album come in a new order with every visit and every round. Since any of them can come first, those that begin almost silent are played from where they can be heard. Each album pauses and later goes on where it was. Music begins with the first press, because browsers are silent until then, loads only what is played and what comes next, pauses while the page is out of sight, and is never kept for use without a connection. With the data saver of a browser it waits for its button. The name of a track hangs from that button for a moment, like the name of an object from its place, except on a phone, where it would cover the ruler. All fading is done by the audio engine of the browser, not once per frame.
 
 ### Languages
 

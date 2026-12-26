@@ -47,7 +47,9 @@ test('the tour of the controls points at some that are there, with a text for a 
       expect(text, s.title).not.toMatch(touch ? /scroll|W, A/i : /pinch|finger|tap/i)
     }
   }
-  expect(BASICS.stops.map((s) => s.mode)).toEqual(expect.arrayContaining(['top', 'iso', 'free', 'row']))
+  // It begins with the view that everybody has at first, and names all the others.
+  expect(BASICS.stops[0].mode).toBe('free')
+  for (const mode of ['top', 'iso', 'free', 'row']) expect(BASICS.stops.some((s) => s.points?.includes(`[data-mode="${mode}"]`)), mode).toBe(true)
 })
 
 test('texts leave out what has not happened yet', () => {

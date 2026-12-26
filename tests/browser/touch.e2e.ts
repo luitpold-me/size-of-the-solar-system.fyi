@@ -145,7 +145,7 @@ test('two fingers do one thing at a time', async ({ page }) => {
 
 for (const mode of ['top', 'free'] as const) {
   test(`fingers beside the chosen object keep it, in the ${mode} view`, async ({ page }) => {
-    await start(page, mode === 'free' ? 'free' : undefined)
+    await start(page, mode)
     await visit(page, 'saturn')
     const { x, y, radius } = await place(page, 'saturn')
     // Two fingers that come apart far from it.
@@ -159,13 +159,13 @@ for (const mode of ['top', 'free'] as const) {
 
 for (const mode of ['top', 'free'] as const) {
   test(`a tap beside the chosen object, or on it, lets go of it in the ${mode} view`, async ({ page }) => {
-    await start(page, mode === 'free' ? 'free' : undefined)
+    await start(page, mode)
     const tap = async (at: [number, number]) => fingers(page, [at], [at], 0)
     for (const where of ['beside', 'on it']) {
       await visit(page, 'saturn')
       const { x, y, radius } = await place(page, 'saturn')
       await tap(where === 'beside' ? await emptyPoint(page) : [x, y])
-      await expect(title(page), where).toHaveText('Solar System')
+      await expect(page.locator('#title'), where).toBeHidden()
       // The view stays where it is.
       const after = await place(page, 'saturn')
       expect(Math.hypot(after.x - x, after.y - y, after.radius - radius), where).toBeLessThan(2)
@@ -179,7 +179,7 @@ for (const mode of ['top', 'free'] as const) {
     await expect(title(page)).toHaveText('Orion')
     await frames(page, 60)
     await tap(await emptyPoint(page))
-    await expect(title(page)).not.toHaveText('Orion')
+    await expect(page.locator('#title')).toBeHidden()
   })
 }
 
@@ -213,7 +213,7 @@ test('two quick taps come closer, and a single one does not', async ({ page }) =
   await expect(title(page)).toHaveText('Saturn')
   const { radius: now } = await place(page, 'saturn')
   await fingers(page, [beside], [beside], 0)
-  await expect(title(page)).toHaveText('Solar System')
+  await expect(page.locator('#title')).toBeHidden()
   expect((await place(page, 'saturn')).radius / now).toBeCloseTo(1, 2)
 })
 

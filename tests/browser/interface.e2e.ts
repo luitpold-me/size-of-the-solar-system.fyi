@@ -28,6 +28,9 @@ test('the menu stops time, keeps the options and gives time back', async ({ page
   await start(page)
   const t = () => page.evaluate(() => window.app.t)
   await page.keyboard.press('.')
+  // First it lets go of the name of the view.
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#title')).toBeHidden()
   await page.keyboard.press('Escape')
   await expect(page.locator('#menu')).toHaveJSProperty('open', true)
   const stopped = await t()
@@ -579,7 +582,7 @@ test('shortcuts can be switched off', async ({ page }) => {
   await page.keyboard.press('3')
   await frames(page)
   expect(await page.evaluate(() => window.app.camera.mode)).toBe('top')
-  await page.keyboard.press('Escape')
+  for (let i = 0; i < 2; i++) await page.keyboard.press('Escape')
   await expect(page.locator('#menu')).toHaveJSProperty('open', true)
 })
 
@@ -718,18 +721,15 @@ test('a button that goes away hands the keyboard on', async ({ page }) => {
   await expect(page.locator('#play')).toBeFocused()
 })
 
-test('buttons begin where the words above them do, and show what is pressed', async ({ page }) => {
+test('buttons begin where the plates above them do, and show what is pressed', async ({ page }) => {
   await start(page)
   for (const [width, height] of [[1280, 800], [390, 780]]) {
     await page.setViewportSize({ width, height })
     await page.evaluate(() => window.app.select('saturn'))
     await expect(title(page)).toHaveText('Saturn')
-    const [words, button] = await page.evaluate(() => {
-      const range = document.createRange()
-      range.selectNodeContents(document.querySelector('#title .far')!)
-      return [range.getBoundingClientRect().left, document.querySelector('#title .act > *')!.getBoundingClientRect().left]
-    })
+    const [name, words, button] = await page.locator('#title .huge, #title .far, #title .act > :first-child').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().left))
     expect(Math.abs(words - button)).toBeLessThan(1)
+    expect(Math.abs(name - button)).toBeLessThan(1)
     // What is not white has an outline, because space is black, too.
     expect(await page.locator('#title .details').evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('1px')
     await page.evaluate(() => window.app.startRide('moon'))

@@ -50,7 +50,7 @@ test('only going somewhere is a step, and moving or closing is none', async ({ p
   await page.keyboard.press('Escape')
   await page.keyboard.press('2')
   await page.keyboard.press('Escape')
-  await expect(title(page)).not.toHaveText('Mars')
+  await expect(page.locator('#title')).toBeHidden()
   expect(await steps(page)).toBe(before)
   await page.keyboard.press('h')
   await page.goBack()

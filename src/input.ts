@@ -131,13 +131,15 @@ export function listen(canvas: HTMLCanvasElement, on: InputHandlers) {
   addEventListener('pointerup', end)
   addEventListener('pointercancel', end)
   // Only now, because the click comes after the release: a panel that opened before would be under the finger and get it.
-  canvas.addEventListener('click', ({ timeStamp: at }) => {
+  canvas.addEventListener('click', ({ timeStamp: at, detail }) => {
     if (!tapped) return
     const { x, y, finger } = tapped
     tapped = null
     const twice = finger && at - lastTap.at < AGAIN_MS && Math.hypot(x - lastTap.x, y - lastTap.y) < AGAIN_PX
     lastTap = { at: twice ? -Infinity : at, x, y }
     if (twice) return on.again(x, y)
+    // The second click of a mouse would take back the first.
+    if (!finger && detail > 1) return
     const then = on.tap(x, y, finger)
     if (finger) waits = then && setTimeout(then, AGAIN_MS)
     else then?.()

@@ -34,10 +34,13 @@ export const test = base.extend<{ quiet: string[]; music: boolean; noMusic: void
   }, { auto: true }],
 })
 
-export async function start(page: Page, mode?: 'free' | 'iso') {
+/** Most tests look from above, where things stand still in known places. `first` leaves the view as everybody gets it. */
+export async function start(page: Page, mode: 'top' | 'free' | 'iso' | 'first' = 'top') {
   await page.goto('/')
   await page.waitForFunction(() => window.app?.places.length && window.app.complete)
-  if (mode) await page.keyboard.press(mode === 'free' ? '3' : '2')
+  // Without a key, because the first press is an event of its own.
+  if (mode === 'top') await page.evaluate(() => { const { camera } = window.app; camera.restore('top', 0, 0, 2 * camera.tan * Math.hypot(...camera.eye), [0, 0, 0]) })
+  else if (mode !== 'first') await page.keyboard.press(mode === 'free' ? '3' : '2')
   await frames(page)
 }
 

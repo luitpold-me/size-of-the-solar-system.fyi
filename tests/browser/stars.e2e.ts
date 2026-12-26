@@ -164,7 +164,7 @@ test('a constellation looks as from Earth, falls apart, and comes together again
   await expect(words(page)).toContainText('seen from Earth')
   await expect.poll(() => away(page)).toBeLessThan(0.001)
   await page.keyboard.press('Escape')
-  await expect(title(page)).not.toHaveText('Orion')
+  await expect(page.locator('#title')).toBeHidden()
 })
 
 test('the card of a constellation lists its stars, nearest first, and says which distance is unknown', async ({ page }) => {
@@ -530,7 +530,7 @@ test('in the galaxy, a hand holds its plane, a small map of a far place is not t
 
   // One light-year high, 21,000 light-years away.
   await page.keyboard.press('1')
-  await page.keyboard.press('Escape')
+  await page.keyboard.press('h')
   await page.evaluate(() => window.app.camera.restore('top', 0, Math.PI / 2, 1e13, [2e17, 0, 0]))
   await frames(page, 20)
   await expect(title(page)).toHaveText('Milky Way')

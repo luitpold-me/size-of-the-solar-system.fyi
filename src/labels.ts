@@ -25,6 +25,8 @@ export interface Placement<Id = BodyId> {
   visible: boolean
   /** The name belongs to a line and not to a place, so nothing marks the point. */
   bare?: true
+  /** The text on the screen speaks of it, so its name gets its place before the others. */
+  first?: boolean
   /** Where the left end of the name goes, instead of the closest free place. */
   name?: Point
   /** Where a line to that place begins. Without it, none leads there. */
@@ -113,7 +115,8 @@ export class Labels {
     el.className = 'label'
     const { name, label = name } = about(id)
     el.textContent = label
-    el.addEventListener('click', (e) => this.onSelect(e.detail ? this.closest(id, e.clientX, e.clientY) : id))
+    // The second click of a double one would take back the first.
+    el.addEventListener('click', (e) => e.detail < 2 && this.onSelect(e.detail ? this.closest(id, e.clientX, e.clientY) : id))
     el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.hovered = id })
     el.addEventListener('pointerleave', () => { if (this.hovered === id) this.hovered = null })
     this.root.append(el)
@@ -180,7 +183,7 @@ export class Labels {
     const most = ((screen.r - screen.l) * (screen.b - screen.t)) / AIR
     const focused = document.activeElement?.matches('.label:focus-visible') ? document.activeElement : null
     const active = (id: LabelId) => id === this.hovered || this.item(id).el === focused
-    const ranked = places.map((p) => ({ p, rank: active(p.id) ? 200 : p.id === selected ? 100 : about(p.id).rank }))
+    const ranked = places.map((p) => ({ p, rank: active(p.id) ? 200 : p.id === selected ? 100 : p.first ? 50 : about(p.id).rank }))
       .sort((a, b) => b.rank - a.rank).map(({ p }) => p)
     const onScreen = (p: Placement<LabelId>) => p.visible && p.x > screen.l && p.x < screen.r && p.y > screen.t && p.y < screen.b
     const shown = new Set<Placement<LabelId>>()
