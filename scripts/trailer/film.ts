@@ -1,0 +1,367 @@
+import type {} from '../../tests/browser/app.ts'
+import type { BodyId } from '../../src/bodies.ts'
+import { FOV, basisOf } from '../../src/camera.ts'
+import type { Vec3 } from '../../src/ephemeris.ts'
+import type { Box } from '../../src/labels.ts'
+import { bodyAxes } from '../../src/rotation.ts'
+import { SOUNDS, room, strike, type SoundName } from '../../src/sound.ts'
+import { add, length, radiusOf, scale, sub, unit } from '../../src/system.ts'
+import { fromUnix } from '../../src/time.ts'
+import { painted, stopTime, tick } from './clock.ts'
+import './film.css'
+import type { Picture } from './pictures.ts'
+import { CUTS, LINES, TITLE, type ShotName } from './timeline.ts'
+
+const app = window.app as typeof window.app & { /** How strong the names and lines are, 0 to 1. */ aids: number }
+const { camera, system } = app
+
+declare global {
+  interface Window {
+    /** Read by the app, see `CHANGES` in build-trailer.ts. */
+    filmBoxes: Box[]
+    /** And written by it: what it would play now, and how many semitones higher. */
+    filmSounds: [name: SoundName, up: number][]
+  }
+}
+const DEG = Math.PI / 180
+const AU = 149_597_870.7
+const DAY = 86400
+
+const at = (utc: string) => fromUnix(Date.parse(utc) / 1000)
+
+/** Goes smoothly through these points, and never beyond them. Times in seconds. */
+export function track(...points: [s: number, value: number][]) {
+  const slopes = points.slice(1).map(([s, v], i) => (v - points[i][1]) / (s - points[i][0]))
+  // Fritsch and Carlson 1980: level at the ends and wherever it turns around.
+  const tangents = points.map((_, i) => {
+    const [a, b] = [slopes[i - 1], slopes[i]]
+    return a === undefined || b === undefined || a * b <= 0 ? 0 : (2 * a * b) / (a + b)
+  })
+  return (s: number) => {
+    const i = points.findLastIndex(([from]) => s >= from)
+    if (i < 0) return points[0][1]
+    if (i === points.length - 1) return points[i][1]
+    const [[s0, v0], [s1, v1]] = [points[i], points[i + 1]]
+    const long = s1 - s0
+    const x = (s - s0) / long
+    return v0 * (1 + 2 * x) * (1 - x) ** 2 + v1 * x * x * (3 - 2 * x) + long * x * (1 - x) * (tangents[i] * (1 - x) - tangents[i + 1] * x)
+  }
+}
+const smooth = (x: number) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c) }
+/** From 0 to 1 between two moments. */
+const between = (s: number, from: number, to: number) => smooth((s - from) / (to - from))
+
+/** Puts the eye somewhere, km from the Sun. */
+function stand(eye: Vec3, yaw: number, pitch: number, fov = FOV) {
+  const followed = sub(app.eye(), camera.eye)
+  camera.look(yaw, pitch, fov)
+  camera.setEye(sub(eye, followed))
+}
+/** Goes a little further around something, with it in the same place. */
+function circle(id: BodyId, angle: number) {
+  const middle = system.position(id, app.t)
+  const [x, y, z] = sub(app.eye(), middle)
+  const [c, n] = [Math.cos(angle), Math.sin(angle)]
+  stand(add(middle, [c * x - n * y, n * x + c * y, z]), camera.yaw + angle, camera.pitch)
+}
+/** Which turn looks along a direction. */
+const turnTo = ([x, y, z]: Vec3) => ({ yaw: Math.atan2(-y, -x), pitch: Math.asin(-z) })
+
+/** From the center of Earth toward a place on the ground. */
+function place(lat: number, lon: number, t: number): Vec3 {
+  const [x, y, z] = bodyAxes('earth', t)
+  const c = Math.cos(lat * DEG)
+  return add(add(scale(x, c * Math.cos(lon * DEG)), scale(y, c * Math.sin(lon * DEG))), scale(z, Math.sin(lat * DEG)))
+}
+
+const root = document.documentElement
+const opacity = (name: string, value: number) => root.style.setProperty(`--film-${name}`, value.toFixed(3))
+
+interface Shot {
+  /** How many seconds of the app pass in one of the film. */
+  pace?: number
+  /** Everything that moves by itself, at a moment of the film. A picture lasts so many `seconds`. */
+  frame(s: number, seconds: number): void
+  /** Where the pointer goes, and when it gets there and presses. The first one is where it comes from. */
+  pointer?: { s: number; to: string | [x: number, y: number]; press?: boolean }[]
+}
+
+/** The pointer meets the name of Saturn, and the music comes back. */
+const CLICK = 28.5
+/** And then the list of sources. */
+const SOURCES = CLICK + 6.6
+/** The flight of the app is over by then. */
+const ARRIVED = CLICK + 5.6
+const LAUNCH = at('2026-12-25T16:33:10Z')
+
+/** Vietnam, seen from above the sea south of it. */
+const START = (() => {
+  const R = radiusOf('earth')
+  const eye = scale(place(4, 110.5, LAUNCH), R * 1.5)
+  const aim = scale(place(15.5, 107, LAUNCH), R)
+  return { aim, away: length(sub(aim, eye)), ...turnTo(unit(sub(aim, eye))) }
+})()
+const near = (angle: number, other: number) => other + Math.atan2(Math.sin(angle - other), Math.cos(angle - other))
+
+const FINAL = { yaw: 180 * DEG, pitch: 30 * DEG, away: 74 * AU }
+const FACING = turnTo(scale(unit(system.position('earth', LAUNCH)), -1))
+const path = {
+  power: track([0, Math.log(START.away)], [3, Math.log(START.away * 1.12)], [8, Math.log(6.5e4)], [14, Math.log(3e7)], [21, Math.log(FINAL.away)], [28, Math.log(FINAL.away * 1.02)]),
+  yaw: track([0, near(START.yaw, FACING.yaw)], [2, near(START.yaw, FACING.yaw)], [8, FACING.yaw + 4 * DEG], [22, near(FINAL.yaw, FACING.yaw)]),
+  pitch: track([0, START.pitch], [2, START.pitch], [8, FACING.pitch + 3 * DEG], [12, 6 * DEG], [22, FINAL.pitch]),
+}
+
+/** Nothing but the picture, the markers in space, and all controls. */
+function show(markers: number, controls: number, ruler = controls) {
+  opacity('names', markers)
+  opacity('ruler', ruler)
+  opacity('bar', controls)
+  opacity('title', controls)
+  app.aids = markers || -1
+}
+
+const PLANETS = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']
+
+/** From Vietnam until all orbits are in view, and then to Saturn. */
+const take: Shot = {
+  frame(s, seconds) {
+    // In real time from the minute of the launch. The app adds what passes in this picture.
+    const t = LAUNCH + s / DAY
+    app.setTime(t)
+    const gone = between(s, 24.6, 25.8)
+    const back = between(s, 27.7, 28.2)
+    const markers = Math.max(between(s, 6, 8) - gone, back)
+    show(markers, back, markers)
+    // As far as the wheel would turn it.
+    const card = document.querySelector('#panel .body')
+    if (card && s > SOURCES - 1.2 && s < SOURCES) card.scrollTop = between(s, SOURCES - 1.2, SOURCES - 0.35) * (card.scrollHeight - card.clientHeight)
+    if (s >= CLICK) {
+      if (s > ARRIVED) circle('saturn', 5 * DEG * between(s, ARRIVED, ARRIVED + 1.5) * seconds)
+      return app.setTime(t - seconds / DAY)
+    }
+    // What the film says has to be true in every single picture.
+    if (s > 19) for (const id of PLANETS) {
+      const p = app.places.find((p) => p.id === id)
+      if (!p?.visible || p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight || p.radius > 0.5) throw new Error(`${id} is not in the picture as a point.`)
+    }
+    const earth = system.position('earth', t)
+    const [km, yaw, pitch] = [Math.exp(path.power(s)), path.yaw(s), path.pitch(s)]
+    // First a place on the ground is in the middle, then Earth, and far out the Sun.
+    const ground = 1 - between(s, 2, 8)
+    const home = 1 - between(Math.log10(km / AU), -0.6, 1.2)
+    const middle = add(scale(earth, home), scale(START.aim, ground))
+    stand(sub(middle, scale(basisOf({ yaw, pitch }).forward, km)), yaw, pitch)
+    app.setTime(t - seconds / DAY)
+  },
+  pointer: [{ s: 27.6, to: [1010, 520] }, { s: CLICK, to: '.label:text(Saturn)', press: true }, { s: CLICK + 1.2, to: [470, 420] }, { s: CLICK + 4, to: '#title .details', press: true }, { s: CLICK + 4.9, to: [1050, 400] }, { s: SOURCES, to: '#panel summary:text(Sources)', press: true }],
+}
+
+/** Voyager 2 at Neptune, with the hour per second that the app calls so. It was closest at 03:56 UTC. */
+const FLYBY = at('1989-08-25T02:15:00Z')
+const voyager: Shot = {
+  frame(s, seconds) {
+    show(1, 1)
+    // The app adds what passes in this picture.
+    const t = FLYBY + (s - CUTS.voyager[0]) / 24
+    app.setTime(t)
+    const planet = system.position('neptune', t)
+    const eye: Vec3 = [170e3, 120e3, 60e3]
+    const { yaw, pitch } = turnTo(unit(sub([0, 6e3, 2e3], eye)))
+    stand(add(planet, eye), yaw, pitch)
+    app.setTime(t - seconds / 24)
+  },
+}
+
+const orion: Shot = {
+  // The app takes six seconds for the way to the side.
+  pace: 2.1,
+  frame() {
+    show(1, 1)
+    opacity('bar', 0)
+    opacity('ruler', 0)
+  },
+  pointer: [{ s: CUTS.orion[0] - 1, to: '#title .go' }, { s: CUTS.orion[0] + 0.35, to: '#title .go', press: true }],
+}
+
+const LY = 9.4607304725808e12
+const galaxy: Shot = {
+  frame(s) {
+    const x = s - CUTS.galaxy[0]
+    show(1 - between(x, 4.4, 5), 0)
+    opacity('dark', between(x, 4.4, 5.4))
+    const middle = system.position('sgra', app.t)
+    const km = Math.exp(out.power(x))
+    const [yaw, pitch] = [out.yaw(x), out.pitch(x)]
+    const { forward, right } = basisOf({ yaw, pitch })
+    stand(add(sub(middle, scale(forward, km)), scale(right, km * out.aside(x))), yaw, pitch)
+  },
+}
+const out = {
+  // Its light begins at 6,000 light-years. Slow enough there, it dawns and does not flash.
+  power: track([0, Math.log(1.6e8)], [1, Math.log(2.2e8)], [2, Math.log(0.09 * LY)], [2.55, Math.log(5.3e3 * LY)], [2.85, Math.log(6e3 * LY)], [4.6, Math.log(1.2e5 * LY)], [10, Math.log(1.5e5 * LY)]),
+  yaw: track([0, 118 * DEG], [10, 150 * DEG]),
+  pitch: track([0, 8 * DEG], [1, 12 * DEG], [4.6, 50 * DEG], [10, 58 * DEG]),
+  aside: track([4, 0], [6, -0.17], [10, -0.17]),
+}
+
+const SHOTS: Record<ShotName, Shot> = { take, voyager, orion, galaxy }
+
+// ---- what the film adds ---------------------------------------------------------------------
+const make = (className: string, text = '') => {
+  const el = document.createElement('p')
+  el.className = className
+  el.textContent = text
+  return el
+}
+const sheet = document.createElement('div')
+sheet.id = 'film'
+const lines = LINES.map(([from, to, text]) => ({ from, to, el: make('line', text) }))
+const hand = document.createElement('div')
+hand.id = 'hand'
+hand.innerHTML = '<svg viewBox="0 0 20 28"><path d="M2 1.5v20l4.9-4.4 3.3 7.9 3.6-1.5-3.3-7.7 6.7-.4z"/></svg>'
+const end = document.createElement('div')
+end.id = 'end'
+end.innerHTML = `<h1>Size of the<br>Solar System</h1><p class="address">size-of-the-solar-system.fyi</p><p class="now">Now you can visit it.</p><p class="free">Free. No ads, no sign-up.</p><p class="music">Music: “Light Years” by Stellardrone, CC BY 4.0</p>`
+sheet.append(...lines.map(({ el }) => el), end, hand)
+document.body.append(sheet)
+
+/** Far out, the Sun is a dot like all others. It stays when everything else goes. */
+const sun = [...document.querySelectorAll('#labels > .label')].findIndex((el) => el.textContent === 'Sun')
+document.querySelectorAll('#labels > .leaders > g')[sun].classList.add('film-sun')
+
+/** Names keep clear of the lines. */
+const boxes: Box[] = []
+window.filmBoxes = boxes
+function write(s: number) {
+  boxes.length = 0
+  const [start, end] = CUTS[name]
+  for (const { from, to, el } of lines) {
+    if (from < start || from >= end) {
+      el.style.visibility = 'hidden'
+      continue
+    }
+    const seen = Math.min(between(s, from, from + 0.5), 1 - between(s, to - 0.4, to))
+    el.style.opacity = seen.toFixed(3)
+    el.style.visibility = seen ? 'visible' : 'hidden'
+    if (!seen) continue
+    const { left, right, top, bottom } = el.getBoundingClientRect()
+    boxes.push({ l: left, r: right, t: top, b: bottom })
+  }
+}
+
+/** One after the other, like the beats they come with. */
+function close(s: number) {
+  for (const [i, el] of ([...end.children] as HTMLElement[]).entries()) {
+    const x = between(s, TITLE + i * 0.2, TITLE + i * 0.2 + 0.6)
+    el.style.opacity = x.toFixed(3)
+    el.style.transform = `translateX(${((1 - x) * -14).toFixed(2)}px)`
+  }
+}
+
+/** Where something is, by selector or by the text of a name. */
+function spotOf(to: string | [number, number]): [number, number] {
+  if (typeof to !== 'string') return to
+  const text = /:text\((.+)\)/.exec(to)?.[1]
+  const el = [...document.querySelectorAll(to.replace(/:text\(.+\)/, ''))].find((el) => !text || el.textContent!.startsWith(text))
+  if (!el) throw new Error(`Nothing to point at: ${to}`)
+  const { left, top, width, height } = el.getBoundingClientRect()
+  return [left + width * 0.55, top + height * 0.6]
+}
+/** Where the pointer is, and where it was when it set off. */
+let tip: [number, number] | null = null
+let origin: [number, number] = [0, 0]
+let leg = -1
+/** Moves the pointer, and says whether it presses with this picture. */
+function point(s: number, before: number) {
+  const { pointer: stops } = shot
+  const i = stops ? stops.findLastIndex((stop) => s >= stop.s) : -1
+  hand.style.opacity = '0'
+  if (!stops || i < 0) return null
+  const [from, next] = [stops[i], stops[i + 1]]
+  if (i !== leg) {
+    leg = i
+    origin = tip ?? spotOf(from.to)
+  }
+  // Quick at first and careful at the end, like a hand.
+  const x = next ? 1 - (1 - between(s, Math.max(from.s, next.s - 1.1), next.s - 0.1)) ** 1.6 : 0
+  const goal = next ? spotOf(next.to) : origin
+  tip = [origin[0] + (goal[0] - origin[0]) * x, origin[1] + (goal[1] - origin[1]) * x - Math.min(26, Math.abs(goal[0] - origin[0]) / 6) * Math.sin(Math.PI * x)]
+  const press = stops.some((stop) => stop.press && before < stop.s && s >= stop.s)
+  const since = Math.min(...stops.filter((stop) => stop.press && s >= stop.s).map((stop) => s - stop.s))
+  hand.style.opacity = between(s, stops[0].s, stops[0].s + 0.3).toFixed(3)
+  hand.style.transform = `translate(${tip[0] - 2}px, ${tip[1] - 1}px) scale(${1 - 0.18 * Math.max(0, 1 - since / 0.18)})`
+  // On the way it would light up names that nobody means.
+  return (next?.press && x > 0.97) || press ? { x: tip[0], y: tip[1], press } : { x: 1, y: 300, press: false }
+}
+
+let shot: Shot
+let name: ShotName
+let before = 0
+/** Opens a shot at its first moment, and waits until everything in it is there. */
+export async function prepare(which: ShotName) {
+  name = which
+  shot = SHOTS[name]
+  before = CUTS[name][0]
+  await stopTime()
+  // A flight that the link has begun would go on against the film.
+  while (camera.travels) tick(100)
+  for (let i = 0; i < 150; i++) {
+    step(before, 1 / 60)
+    await painted()
+  }
+}
+/** Draws the picture of a moment, and says what the mouse does before the next one, and what is heard. */
+export function step(s: number, seconds: number) {
+  shot.frame(s, seconds)
+  write(s)
+  close(s)
+  const mouse = point(s, before)
+  before = s
+  tick(seconds * 1000 * (shot.pace ?? 1))
+  return { mouse, sounds: window.filmSounds.splice(0) }
+}
+
+/** Stands where a still picture is taken, and waits until all of it is there. The names are for pictures that explain something. */
+export async function pose(picture: Picture, named: boolean) {
+  const { utc, of, from: [around, up] = [0, 0], toward, seenFrom, put: [x, y] = [0, 0], angle = 45 } = picture
+  sheet.hidden = true
+  const t = at(utc)
+  const middle = system.position(of, t)
+  const eye = seenFrom && system.position(seenFrom, t)
+  const km = eye ? length(sub(middle, eye)) : picture.km!
+  // From the eye to the thing in the picture. Without anything else, with the Sun behind, and to the Sun itself from Earth.
+  const line = eye ? sub(middle, eye) : toward ? sub(system.position(toward, t), middle) : of === 'sun' ? scale(system.position('earth', t), -1) : middle
+  const straight = turnTo(unit(line))
+  const yaw = straight.yaw + around * DEG
+  const pitch = (eye || toward ? straight.pitch : 0) + up * DEG
+  const { forward, right, up: above } = basisOf({ yaw, pitch })
+  const tan = Math.tan((angle * DEG) / 2)
+  const aim = unit(add(add(forward, scale(right, -x * tan * (innerWidth / innerHeight))), scale(above, -y * tan)))
+  const look = turnTo(aim)
+  for (let i = 0; i < 70; i++) {
+    show(named ? 1 : 0, 0)
+    app.setTime(t)
+    stand(sub(middle, scale(forward, km)), look.yaw, look.pitch, angle * DEG)
+    tick(50)
+    await painted()
+  }
+}
+
+/** All sounds of the film on one track, as 32-bit samples of both sides in turn. */
+export async function mix(sounds: { s: number; name: SoundName; up: number }[], seconds: number, rate: number) {
+  const ctx = new OfflineAudioContext(2, seconds * rate, rate)
+  const out = room(ctx)
+  for (const { s, name, up } of sounds) ctx.suspend(s).then(() => {
+    strike(ctx, out, SOUNDS[name], up)
+    ctx.resume()
+  })
+  const { length } = ctx
+  const track = await ctx.startRendering()
+  const [left, right] = [track.getChannelData(0), track.getChannelData(1)]
+  const both = new Float32Array(length * 2)
+  for (let i = 0; i < length; i++) both.set([left[i], right[i]], i * 2)
+  const bytes = new Uint8Array(both.buffer)
+  let text = ''
+  for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768))
+  return btoa(text)
+}

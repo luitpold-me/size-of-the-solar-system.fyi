@@ -1,0 +1,26 @@
+/* What belongs to the film and not to the app. */
+:root { --film-names: 0; --film-ruler: 0; --film-bar: 0; --film-title: 0; --film-dark: 0; }
+#labels { opacity: 1 !important; }
+#labels > .leaders { opacity: 1; }
+#labels :is(.label:not(.off), .line, .dot, .ring) { opacity: calc(var(--film-names) * var(--own, 1)); }
+#labels .line { --own: 0.42; }
+#labels .film-sun .dot { opacity: 1; }
+:is(.lead, .ray, .brackets) { opacity: var(--film-title); }
+#scale { opacity: var(--film-ruler); }
+#bar { opacity: var(--film-bar); }
+:is(#title, #panel) { opacity: var(--film-title); }
+#messages, #center, #pivot, #tip { display: none !important; }
+
+#film { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
+#film .line { position: absolute; left: 40px; top: 84px; font-size: 54px; font-weight: 250; line-height: 1.1; letter-spacing: -0.015em; white-space: nowrap; }
+#hand { position: absolute; left: 0; top: 0; width: 22px; transform-origin: 2px 1px; }
+#hand svg { display: block; fill: #fff; stroke: #000; stroke-width: 1.4; }
+/* The last words stand in front of the galaxy. */
+#film::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(0 0 0 / 0.8), rgb(0 0 0 / 0.35) 60%, rgb(0 0 0 / 0)); opacity: var(--film-dark); }
+#end { position: absolute; left: 40px; top: 50%; translate: 0 -50%; }
+#end > * { opacity: 0; }
+#end h1 { font-size: 88px; font-weight: 200; line-height: 0.98; letter-spacing: -0.03em; }
+#end .address { width: max-content; margin-top: 26px; padding: 9px 16px 8px; background: var(--signal); color: #000; font-size: 32px; font-weight: 500; line-height: 1.2; }
+#end .now { margin-top: 24px; font-size: 32px; font-weight: 300; }
+#end .free { margin-top: 4px; font-size: 22px; }
+#end .music { margin-top: 44px; color: var(--dim); font-size: 14px; }
