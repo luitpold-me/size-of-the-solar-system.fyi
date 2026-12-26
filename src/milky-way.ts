@@ -23,10 +23,12 @@ void main() {
   vec3 d = normalize(vRay);
   // The center is in the middle of the picture, and longitude grows to the left.
   vec2 at = vec2(0.5 - atan(d.y, d.x) / (2.0 * PI), acos(clamp(d.z, -1.0, 1.0)) / PI);
-  // Where the picture closes, the step from 1 to 0 would ask for its coarsest version. Counted from the other side there is no step.
-  float other = fract(at.x + 0.5) - 0.5;
-  if (fwidth(other) < fwidth(at.x)) at.x = other;
-  outColor = vec4(encode(texture(uMap, at).rgb * uLight), 1.0);
+  // Where the picture closes, the step from 1 to 0 would ask for its coarsest version, so whole steps do not count.
+  // To choose between two ways of counting would be simpler, but some chips decide that for each pixel alone, and neighbors that disagree turn into noise.
+  vec2 dx = dFdx(at), dy = dFdy(at);
+  dx.x -= round(dx.x);
+  dy.x -= round(dy.x);
+  outColor = vec4(encode(textureGrad(uMap, at, dx, dy).rgb * uLight), 1.0);
 }`
 
 /** So far from the Sun, in light-years, the sky begins to look different, and from the second on it is another one. */
