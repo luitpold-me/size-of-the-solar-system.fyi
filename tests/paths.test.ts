@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { BODIES, isProbe, isStar, type BodyId } from '../src/bodies.ts'
-import { pathOf, type Path } from '../src/paths.ts'
+import { pathOf, swingOf, type Path } from '../src/paths.ts'
 import { add, dot, length, sub } from '../src/system.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
 import { RANGE, fromUnix } from '../src/time.ts'
@@ -20,16 +20,40 @@ test('every line exists at both ends of the time range, in order, and passes thr
     for (const t of [RANGE.start, 9850, RANGE.end]) {
       // Moons without data at this date get no line. Probes keep their whole flight.
       if (!isProbe(id) && !system.exists(id, t)) continue
-      const p = line.at(t, system.anchor(id, t), [0, 0, 0], 1e10, true)
+      const p = line.at(t, line.center(t), [0, 0, 0], 1e10, true)
       expect(p.count, id).toBeGreaterThan(30)
       expect(p.count, id).toBeLessThan(isProbe(id) ? 6000 : 2500)
       expect(ordered(p), id).toBe(true)
       expect(p.points.subarray(0, p.count * 3).every(Number.isFinite), id).toBe(true)
       if (!system.exists(id, t)) continue
       const now = p.days.indexOf(0)
-      // Planets with moons circle the point their line follows; Pluto stays within 2,200 km of it.
-      expect(length(sub(point(p, now), system.position(id, t))), id).toBeLessThan(2300)
+      // Planets with moons circle the point their line follows; Pluto stays within 2,200 km of it, all others much closer.
+      expect(length(sub(point(p, now), system.position(id, t))), id).toBeLessThan(id === 'pluto' ? 2300 : 400)
     }
+  }
+})
+
+test('Pluto and Charon circle the same point, which the line around the Sun follows', () => {
+  expect(BODIES.filter(({ id }) => id !== 'sun' && system.partner(id)).map(({ id }) => id)).toEqual(['pluto'])
+  const around = (id: BodyId, t: number) => sub(system.position(id, t), system.curve('pluto').position(t))
+  for (const [id, line] of [['pluto', swingOf(system.partner('pluto')!, system)], ['charon', pathOf('charon', system)]] as const) {
+    for (const t of [RANGE.start, 9850, RANGE.end]) {
+      const center = line.center(t)
+      expect(length(sub(center, system.curve('pluto').position(t)))).toBe(0)
+      const p = line.at(t, center, system.position('pluto', t), 9000, true)
+      // Every point of the line is where the body was or will be, counted from there.
+      for (let i = 0; i < p.count; i++) {
+        const at = t + p.days[i]
+        if (at < RANGE.start || at > RANGE.end) continue
+        expect(length(sub(sub(point(p, i), center), around(id, at))), `${id} at ${at}`).toBeLessThan(0.1)
+      }
+    }
+  }
+  for (const t of [RANGE.start, 9850, RANGE.end]) {
+    const line = pathOf('pluto', system)
+    const p = line.at(t, line.center(t), system.position('pluto', t), 9000, true)
+    expect(length(sub(point(p, p.days.indexOf(0)), system.curve('pluto').position(t)))).toBeLessThan(0.1)
+    expect(length(around('pluto', t))).toBeGreaterThan(1188)
   }
 })
 

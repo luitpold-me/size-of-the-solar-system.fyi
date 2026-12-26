@@ -8,7 +8,7 @@ What is missing, simplified, or not exact, and by how much. The card of an objec
 - Those numbers say how close the moons are to JPL's paths, not to the real moons. JPL does not say how certain its paths of the outer moons are. Some were seen so briefly that they count as lost (Jacobson 2022, https://doi.org/10.3847/1538-3881/ac98c7). Their cards say so.
 - JPL has some of Saturn's inner moons only for a shorter time: Pan, Atlas, Prometheus, Pandora, Epimetheus, Janus, Aegaeon, Anthe, Pallene and S/2009 S 2 from 1950 to about 2050, Daphnis from June 1990 to January 2018. Outside of that they are not shown.
 - JPL's two Neptune solutions (DE441 and nep098) differ by up to about 2,100 km near 2100; we use DE441.
-- Orbit lines of planets with moons follow the center of mass of the system.
+- Orbit lines of planets with moons follow the center of mass of the system, except Earth's, which follows Earth itself. The point is inside every planet, but about 940 km above the ground of Pluto.
 - Before 1972 the clock works as if the difference between UTC and dynamical time had been the same as in 1972. In 1950 it is off by about 13 seconds.
 - Positions are geometric: where things are, not where they appear after the light's travel time.
 

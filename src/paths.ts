@@ -1,6 +1,6 @@
-import { isProbe, type BodyId } from './bodies.ts'
+import { info, isProbe, type BodyId } from './bodies.ts'
 import { Waves, type Curve, type Track, type Vec3 } from './ephemeris.ts'
-import { dot, physical, sub, type SolarSystem } from './system.ts'
+import { dot, physical, scale, sub, type SolarSystem } from './system.ts'
 
 /** A line through space, as moments and places. The arrays belong to the line and change with the next call. */
 export interface Path {
@@ -122,6 +122,11 @@ export abstract class Line {
   protected place(t: number): Vec3 {
     return this.system.curve(this.id).position(t)
   }
+
+  /** The point that the line is measured from. */
+  center(t: number): Vec3 {
+    return this.system.anchor(this.id, t)
+  }
 }
 
 /** One orbit: half of it behind the body, half ahead. All places come from JPL data. */
@@ -135,9 +140,12 @@ class Orbit extends Line {
   /** Where the data of a few moons begins and ends, no further than half an orbit from a date the app can show. */
   private readonly start: number
   private readonly end: number
+  /** A planet and a moon that circle a point between them have the same orbit, each its part of it, on opposite sides. For all others it is 1. */
+  private readonly part: number
 
-  constructor(id: BodyId, system: SolarSystem) {
+  constructor(id: BodyId, system: SolarSystem, part = 1) {
     super(id, system)
+    this.part = part
     this.half = physical(id)!.orbitDays! / 2
     const { meta } = system.curve(id)
     const { start, end } = meta
@@ -157,7 +165,15 @@ class Orbit extends Line {
   protected override place(t: number) {
     if (this.id === 'earth') return this.system.position('earth', t)
     // Adding up days can land a hair outside the data.
-    return super.place(Math.max(this.start, Math.min(this.end, t)))
+    return this.own(super.place(Math.max(this.start, Math.min(this.end, t))))
+  }
+
+  private own(p: Vec3) {
+    return this.part === 1 ? p : scale(p, this.part)
+  }
+
+  override center(t: number) {
+    return this.part === 1 ? super.center(t) : this.system.curve(info(this.id).parent!).position(t)
   }
 
   at(t: number, center: Vec3, focus: Vec3, height: number): Path {
@@ -193,7 +209,7 @@ class Orbit extends Line {
     if (to - from < 6) return
     curve.even(from * this.step, this.step, to - from).forEach((p, i) => {
       this.kept[slot(from + i)] = from + i
-      this.places.set(p, slot(from + i) * 3)
+      this.places.set(this.own(p), slot(from + i) * 3)
     })
   }
 }
@@ -291,7 +307,14 @@ function measured(track: Track): Stretch {
   return { times: kept.map((i) => all[i].t), places: Float64Array.from(kept.flatMap((i) => all[i].p)), turns }
 }
 
-export const pathOf = (id: BodyId, system: SolarSystem): Line => (isProbe(id) ? new Flight(id, system) : new Orbit(id, system))
+export function pathOf(id: BodyId, system: SolarSystem): Line {
+  if (isProbe(id)) return new Flight(id, system)
+  const partner = system.partner(info(id).parent ?? id)
+  return new Orbit(id, system, partner?.moon === id ? 1 - partner.share : 1)
+}
+
+/** The way of a planet around the point between it and its moon. */
+export const swingOf = ({ moon, share }: { moon: BodyId; share: number }, system: SolarSystem): Line => new Orbit(moon, system, -share)
 
 const HALF = 420
 const round = new Float64Array((2 * HALF + 1) * 3)

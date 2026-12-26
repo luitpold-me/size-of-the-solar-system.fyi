@@ -32,7 +32,7 @@ import { BASICS, GUIDES, OVERVIEW_KM, type Guide } from './guides.ts'
 import { ORBITS, orbitOf, ringOf, spanOf, type Orbit, type OrbitId } from './orbits.ts'
 import { Outlines } from './outlines.ts'
 import { PACES } from './paces.ts'
-import { circle, pathOf, type Line } from './paths.ts'
+import { circle, pathOf, swingOf, type Line } from './paths.ts'
 import { pairOf, partnerOf } from './pairs.ts'
 import { axesOf } from './rotation.ts'
 import { ROW, rowOf, systemKm, type Row } from './row.ts'
@@ -101,13 +101,16 @@ async function start() {
   })
   const { press, rests } = answers(sound, calm)
   /** Orbits and flights, made when first seen. */
-  const lines = new Map<BodyId, { path: Line; drawn: PathLine; full: number }>()
-  function lineOf(id: BodyId) {
-    let line = lines.get(id)
+  const lines = new Map<string, { path: Line; drawn: PathLine; full: number }>()
+  /** With a partner, the way of a planet around the point between both, instead of the one around the Sun. */
+  const lineName = (id: BodyId, partner?: { moon: BodyId }) => (partner ? `${id}@${partner.moon}` : id)
+  function lineOf(id: BodyId, partner?: { moon: BodyId; share: number }) {
+    const name = lineName(id, partner)
+    let line = lines.get(name)
     if (!line) {
-      line = { path: pathOf(id, system), drawn: new PathLine(accentOf(id)), full: 0 }
+      line = { path: partner ? swingOf(partner, system) : pathOf(id, system), drawn: new PathLine(accentOf(id)), full: 0 }
       scene.add(line.drawn)
-      lines.set(id, line)
+      lines.set(name, line)
     }
     return line
   }
@@ -2888,28 +2891,35 @@ async function start() {
     for (const line of lines.values()) line.drawn.mesh.visible = false
     // The first look at a path takes a while. When many are new, some follow in the next frames.
     const patience = performance.now() + 6
-    cast.forEach((b, i) => {
-      const { id, kind, parent } = b
-      if (id === 'sun') return
+    const trace = (b: Body, i: number, partner?: { moon: BodyId; share: number }) => {
+      const { id, kind } = b
+      /** Whose orbit it is. */
+      const of = partner?.moon ?? id
       const whole = chosen(id)
       // Even the longest orbit stays within twice its middle distance.
-      const near = () => inView(toView(system.anchor(id, t), focus, basis), 2 * system.reachKm(id, t))
-      const shown = aids > 0 && settings.orbits && !chart && orbitPx(id) > 24 && (whole || (kind !== 'Asteroid' && !early(b))) && near()
-      if (!shown || (!whole && !lines.has(id) && performance.now() > patience)) return
-      const line = lineOf(id)
+      const near = () => inView(toView(system.anchor(of, t), focus, basis), 2 * system.reachKm(of, t))
+      const shown = aids > 0 && settings.orbits && !chart && orbitPx(of) * (partner?.share ?? 1) > 24 && (whole || (kind !== 'Asteroid' && !early(b))) && near()
+      if (!shown || (!whole && !lines.has(lineName(id, partner)) && performance.now() > patience)) return
+      const line = lineOf(id, partner)
       const { path, drawn } = line
       line.full += (Number(whole) - line.full) * fade
       if (Math.abs(whole ? 1 - line.full : line.full) < 0.01) line.full = Number(whole)
       drawn.mesh.visible = true
-      const rest = kind === 'Dwarf planet' || (isProbe(id) && !b.leaving) ? 0.45 : 0.8
+      const rest = (kind === 'Dwarf planet' && !partner) || (isProbe(id) && !b.leaving) ? 0.45 : 0.8
       const strength = (rest + (1 - rest) * line.full) * aids
-      const center = system.anchor(id, t)
-      if (parent && blurred(id)) {
+      const center = path.center(t)
+      if (info(of).parent && blurred(of)) {
         // Too fast to follow: an even ring, renewed five times a second, each at another moment.
         const step = Math.abs(rate()) / DAY / 5
         const when = Math.max(RANGE.start, Math.min(RANGE.end, (Math.round(t / step + i / 5) - i / 5) * step))
         drawn.set(path.at(when, center, focus, camera.height, true), strength, line.full, true, f)
       } else drawn.set(path.at(t, center, focus, camera.height, line.full > 0), strength, line.full, false, f)
+    }
+    cast.forEach((b, i) => {
+      if (b.id === 'sun') return
+      trace(b, i)
+      const partner = system.partner(b.id)
+      if (partner) trace(b, i, partner)
     })
     for (const line of lines.values()) if (!line.drawn.mesh.visible) line.full = 0
 

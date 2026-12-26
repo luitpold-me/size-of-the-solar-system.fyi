@@ -30,7 +30,7 @@ JPL Horizons vectors, packed at build time in three ways. Most paths are Chebysh
 
 [`src/system.ts`](../src/system.ts)
 
-JPL gives the center of mass of a planet and its moons. The planet itself is placed opposite its moons, by their masses. That is why Pluto circles a point outside itself.
+JPL gives the center of mass of a planet and its moons. The planet itself is placed opposite its moons, by their masses. That is why Pluto circles a point outside itself. It has a small orbit line around that point, and Charon's line is counted from there, too: both are the same JPL orbit, divided by their masses. Every planet or dwarf planet whose point lies outside of it gets this, and only Pluto's does.
 
 ### Small moons
 

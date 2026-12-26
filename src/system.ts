@@ -133,6 +133,8 @@ export class SolarSystem {
   private readonly legs = new Map<BodyId, Leg[]>()
   /** For each planet, the moons that swing it around, with their share of the system's mass. */
   private readonly pulls = new Map<BodyId, { curve: Curve; share: number }[]>()
+  /** For a planet that circles a point outside of itself: the moon that does this to it, and how much of the way to that moon the point is away. */
+  private readonly partners = new Map<BodyId, { moon: BodyId; share: number }>()
   /** Positions of one moment, because every part of a frame asks for the same ones. */
   private memo = new Map<BodyId, Vec3>()
   private memoTime = NaN
@@ -152,6 +154,8 @@ export class SolarSystem {
     for (const planet of this.legs.keys()) {
       const moons = moonsOf(planet).filter((m) => this.has(m) && sways(m, this.curve(m).meta))
       if (moons.length) this.pulls.set(planet, moons.map((m) => ({ curve: this.curve(m), share: shareOf(m) })))
+      const moon = moons.find((m) => shareOf(m) * orbitKm(m) > radiusOf(planet))
+      if (moon) this.partners.set(planet, { moon, share: shareOf(moon) })
     }
   }
 
@@ -176,6 +180,11 @@ export class SolarSystem {
   /** The planet that a body circles at a moment. Undefined if that is the Sun. */
   around(id: BodyId, t: number) {
     return id === 'sun' ? undefined : this.leg(id, t).around
+  }
+
+  /** Pluto has one: both circle a point between them. All other planets have theirs inside. */
+  partner(planet: BodyId) {
+    return this.partners.get(planet)
   }
 
   /** First and last moment that JPL has data for. The Sun is where everything is counted from, so it needs none. */
