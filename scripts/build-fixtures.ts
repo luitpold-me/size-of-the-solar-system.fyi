@@ -40,7 +40,8 @@ interface Case {
 }
 const spans = new Map([...manifest.curves.first, ...manifest.curves.rest].map((c) => [c.id, [c.start + J2000, c.end + J2000]]))
 const outer = await outerMoons()
-const cases: Case[] = [...TRACKS, ...MOONS, ...outer].map(({ id, target, center }, i) => {
+// Arrokoth is led away from JPL's orbit on purpose. The tests have places from the navigators of New Horizons for it.
+const cases: Case[] = [...TRACKS.filter((t) => !t.met), ...MOONS, ...outer].map(({ id, target, center }, i) => {
   const [first, last] = spans.get(id)!
   const [from, to] = Number(target) < 0 ? [first + Math.min(60, (last - first) / 10), last - 1] : [Math.max(2433283, first), Math.min(2488069, last)]
   // All of the many moons far out are calculated in the same way.

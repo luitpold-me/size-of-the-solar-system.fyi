@@ -37,7 +37,7 @@ const known = fromUnix(Date.parse(manifest.retrieved) / 1000)
 
 const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 /** For the middle of a sentence. Names and months keep their capital letter. */
-const lower = (text: string) => (/^[A-Z][a-z]+( [A-Z]| \d|$)/.test(text) && text.includes(' ') && !/^(About|Beyond|Between|From) /.test(text) ? text : text.replace(/^[A-Z](?=[a-z ])/, (c) => c.toLowerCase()))
+const lower = (text: string) => (/^(Kuiper |[A-Z][a-z]+( [A-Z]| \d|$))/.test(text) && text.includes(' ') && !/^(About|Beyond|Between|From) /.test(text) ? text : text.replace(/^[A-Z](?=[a-z ])/, (c) => c.toLowerCase()))
 const day = (t: number) => new Date(toUnix(t) * 1000).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' })
 /** Quick moons are elsewhere an hour later, so a day alone would not say enough. */
 const minute = (t: number) => `${day(t)}, at ${new Date(toUnix(t) * 1000).toISOString().slice(11, 16)} UTC`
@@ -200,7 +200,7 @@ function kinds() {
   for (const thing of THINGS) {
     const { kind } = thing
     const name = thing.id === 'sun' ? 'Sun and planets' : {
-      Planet: 'Sun and planets', 'Dwarf planet': 'Dwarf planets', Asteroid: 'Asteroids', Star: 'Stars', Constellation: 'Constellations',
+      Planet: 'Sun and planets', 'Dwarf planet': 'Dwarf planets', Asteroid: 'Asteroids and other small bodies', 'Kuiper belt object': 'Asteroids and other small bodies', Star: 'Stars', Constellation: 'Constellations',
       'Black hole': 'Center of the Milky Way', 'Star around a black hole': 'Center of the Milky Way',
       'Space probe': 'Spacecraft', 'Space telescope': 'Spacecraft', 'International Space Station': 'Spacecraft', Car: 'Spacecraft',
     }[kind] ?? (kind.startsWith('Moon of') ? kind.replace('Moon of', 'Moons of').replace('Moons of Earth', 'Moon of Earth') : 'Regions and borders')

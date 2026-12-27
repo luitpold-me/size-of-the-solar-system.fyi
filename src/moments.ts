@@ -66,7 +66,7 @@ const TABLE: Partial<Record<BodyId, Entry[]>> = {
     pass('jupiter', '2007-02-28T05:43'),
     pass('pluto', '2015-07-14T11:48'),
     pass('charon', '2015-07-14T12:02'),
-    event('sun', '2019-01-01T05:33', tr('Passes the icy body Arrokoth')),
+    { ...pass('arrokoth', '2019-01-01T05:33'), source: 'arrokothPlace' },
   ],
   webb: [event('earth', '2022-01-24T19:00', tr('Arrives in its orbit'))],
   parker: [
@@ -235,7 +235,7 @@ export function momentsOf(id: BodyId, system: SolarSystem): Moment[] {
     const way = sub(system.position(id, best), system.position(body, best))
     const surface = surfaceKm(body, way, best)
     const times = (seen[near] = (seen[near] ?? 0) + 1)
-    return { text: text ?? tr`Passes ${called(body)}${AGAIN[times - 1]}`, near, t: best, within: roundUp(length(way) - surface, surface) }
+    return { text: text ?? tr`Passes ${called(body)}${AGAIN[times - 1]}`, near, t: best, within: roundUp(length(way) - surface, surface), source }
   })
   return [{ text: tr('Leaves Earth'), near: 'earth', t: system.span(id).start }, ...list]
 }

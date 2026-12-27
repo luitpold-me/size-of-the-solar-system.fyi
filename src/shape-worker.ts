@@ -13,7 +13,7 @@ addEventListener('message', async ({ data: { file, info } }: MessageEvent<Order>
     if (!response.ok) throw new Error(String(response.status))
     const heights = await new Response(response.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
     const surface = surfaceOf(readHeights(heights, info), info)
-    const nets = STRIDES.map((stride) => netOf(info.columns, stride))
+    const nets = STRIDES.map((stride) => netOf(info, stride))
     const answer: Answer = { ...surface, nets }
     postMessage(answer, { transfer: [...Object.values(surface), ...nets].map(({ buffer }) => buffer) })
   } catch (error) {

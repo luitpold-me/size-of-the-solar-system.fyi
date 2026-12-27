@@ -586,6 +586,10 @@ const words: Record<string, string> = {
   'Its shape was measured by a laser on OSIRIS-REx.': 'Hình dạng của nó được đo bằng laser trên OSIRIS-REx.',
   'Its shape was measured in pictures by Cassini.': 'Hình dạng của nó được đo từ ảnh của Cassini.',
   'Its shape was measured in pictures by Cassini. Where they are poor, it can be off by about {0}.': 'Hình dạng của nó được đo từ ảnh của Cassini. Ở những chỗ ảnh kém, sai số có thể khoảng {0}.',
+  'Its shape was measured in pictures by New Horizons, which saw only its southern half up close. The other half lay in the dark, so there it is mostly a mirror image. From north to south, it can be off by about {0}.': 'Hình dạng của nó được đo từ ảnh của New Horizons, tàu chỉ thấy rõ nửa phía nam ở cự ly gần. Nửa kia chìm trong bóng tối, nên ở đó hình dạng phần lớn là ảnh phản chiếu. Từ bắc xuống nam, sai số có thể khoảng {0}.',
+  'Even its largest crater, Sky, is smoother here than in reality.': 'Ngay cả hố lớn nhất của nó, Sky, ở đây cũng nhẵn hơn so với thực tế.',
+  'It shows the right side only around the flyby of New Horizons on January 1, 2019. Two studies disagree by half an hour about how long it takes to turn, and the newer one is shown. So on other dates, it can be turned any way around its axis.': 'Nó chỉ quay đúng mặt vào khoảng thời gian New Horizons bay ngang qua, ngày 1 tháng 1 năm 2019. Hai nghiên cứu lệch nhau nửa giờ về thời gian nó tự quay một vòng, và ở đây dùng nghiên cứu mới hơn. Vì vậy vào những ngày khác, nó có thể đang quay ở bất cứ góc nào quanh trục của nó.',
+  'JPL’s path for it rests only on what telescopes saw before the flyby, and is about {0} off there. It is moved here to where New Horizons found it.': 'Quỹ đạo của JPL cho nó chỉ dựa trên những gì các kính viễn vọng thấy trước chuyến bay ngang, và lệch khoảng {0} vào lúc đó. Ở đây nó được dời đến nơi New Horizons tìm thấy nó.',
   'Its shape was measured in pictures by Galileo.': 'Hình dạng của nó được đo từ ảnh của Galileo.',
   'The size above is that of a smooth body of the same volume, so it can be longer or shorter.': 'Kích thước ở trên là của một khối nhẵn có cùng thể tích, nên nó có thể dài hơn hoặc ngắn hơn.',
   'Small swings are left out. While Cassini was there, it was turned by up to {0}° from how it is shown here.': 'Các dao động nhỏ được bỏ qua. Khi Cassini ở đó, nó lệch tới {0}° so với hướng hiển thị ở đây.',
@@ -782,7 +786,6 @@ const words: Record<string, string> = {
 
   // Moments of flights
   'Leaves the heliosphere': 'Rời khỏi thái dương quyển',
-  'Passes the icy body Arrokoth': 'Bay ngang qua thiên thể băng Arrokoth',
   'Arrives in its orbit': 'Vào quỹ đạo của nó',
   'Closest to the Sun': 'Gần Mặt Trời nhất',
   'Arrives at Mercury': 'Đến Sao Thủy',
@@ -859,6 +862,7 @@ const words: Record<string, string> = {
   'Moon of Neptune': 'Vệ tinh của Sao Hải Vương',
   'Moon of Pluto': 'Vệ tinh của Sao Diêm Vương',
   'Asteroid': 'Tiểu hành tinh',
+  'Kuiper belt object': 'Thiên thể vành đai Kuiper',
   'Space probe': 'Tàu thăm dò vũ trụ',
   'Space telescope': 'Kính viễn vọng không gian',
   'Car': 'Ô tô',

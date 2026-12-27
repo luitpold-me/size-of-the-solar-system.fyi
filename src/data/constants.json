@@ -7597,6 +7597,55 @@
    "spinDays": 0.4295,
    "albedo": 0.83
   },
+  "arrokoth": {
+   "radii": [
+    17.25,
+    9.9,
+    6.9
+   ],
+   "from": {
+    "spin": "arrokothSpin",
+    "orbit": "sbdb",
+    "size": "arrokothShape",
+    "mass": "wikipedia",
+    "albedo": "wikipedia",
+    "color": "grundy"
+   },
+   "spinDays": 0.6435540000000004,
+   "orbitDays": 106796.1078945169,
+   "model": {
+    "poleRa": [
+     319.368582,
+     0,
+     0
+    ],
+    "poleDec": [
+     -25.5875063,
+     0,
+     0
+    ],
+    "pm": [
+     71.9541475,
+     559.393617318826,
+     0
+    ],
+    "nutRa": [],
+    "nutDec": [],
+    "nutPm": [],
+    "nutAngles": [],
+    "nutDegree": [
+     1
+    ]
+   },
+   "kg": null,
+   "albedo": 0.21,
+   "sbdb": 486958,
+   "color": [
+    0.2561,
+    0.2025,
+    0.149
+   ]
+  },
   "vesta": {
    "radii": [
     284.62,

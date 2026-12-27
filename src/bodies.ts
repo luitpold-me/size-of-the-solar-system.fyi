@@ -11,7 +11,7 @@ export type Look = 'star' | 'planet' | 'moon' | 'probe' | 'hole'
 const planet = (name: string, rank: number, more = {}) => ({ name, kind: 'Planet', look: 'planet' as Look, rank, ...more })
 const dwarf = (name: string, more = {}) => ({ name, kind: 'Dwarf planet', look: 'planet' as Look, rank: 2.5, ...more })
 const moon = (name: string, parent: string, rank = 2, more = {}) => ({ name, kind: `Moon of ${parent}`, look: 'moon' as Look, rank, parent: parent.toLowerCase(), ...more })
-const asteroid = (name: string, more = {}) => ({ name, kind: 'Asteroid', look: 'moon' as Look, rank: 1.5, ...more })
+const asteroid = (name: string, more = {}) => ({ name, kind: 'Asteroid', look: 'moon' as Look, rank: 1.5, minor: true, ...more })
 const probe = (name: string, more = {}) => ({ name, kind: 'Space probe', also: 'Spacecraft', look: 'probe' as Look, rank: 2.6, ...more })
 const leaving = (name: string) => probe(name, { rank: 3, leaving: true })
 
@@ -31,6 +31,8 @@ interface Entry {
   rings?: { inner: number; outer: number }
   /** Title of the English Wikipedia article, if it is not the name. */
   article?: string
+  /** One of very many of its kind. Its orbit is only drawn while it is chosen, and its name waits until its orbit is wide on the screen. */
+  minor?: boolean
   /** On its way out of the solar system. */
   leaving?: boolean
   /** Out among the stars, where distances are light-years. */
@@ -139,6 +141,7 @@ const TABLE = {
   nix: moon('Nix', 'Pluto', 1.4, { article: 'Nix_(moon)' }),
   kerberos: moon('Kerberos', 'Pluto', 1, { article: 'Kerberos_(moon)' }),
   hydra: moon('Hydra', 'Pluto', 1.4, { article: 'Hydra_(moon)' }),
+  arrokoth: asteroid('Arrokoth', { kind: 'Kuiper belt object', also: 'Ultima Thule 2014 MU69 486958', article: '486958_Arrokoth', rank: 1.75 }),
   vesta: asteroid('Vesta', { article: '4_Vesta', rank: 1.8 }),
   pallas: asteroid('Pallas', { article: '2_Pallas', rank: 1.7 }),
   juno: asteroid('Juno', { article: '3_Juno' }),
