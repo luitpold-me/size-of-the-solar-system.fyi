@@ -67,10 +67,21 @@ For normal and large tasks, after your own checks pass and before calling the wo
 ## 6. Ship
 
 - Commit and push after every iteration, on the working branch. The message says what changed and why.
-- A push to `main` puts the site online by itself, so every merge needs a yes from the user first. So do changes to
-  other repos and to lui.vn.
-- Before a merge: a new version in `package.json` and the complete browser run on the final code. Afterwards: look at
-  the live site, and create a release, because the version in the menu leads there.
+- Merging and shipping are two steps, and each needs a yes from the user first. So do changes to other repos and to
+  lui.vn.
+- **Merging:** a push to `main` runs the checks and puts nothing online. Whatever is there goes along with the next
+  version, so it has to be finished and reviewed. Leave the version alone: another session may be about to take the same
+  number.
+- **Shipping:** a number in `package.json` that has no tag yet puts `main` online, and then creates the tag and the
+  release. Usually once a day at most, but a fix for something broken goes out at once.
+  1. Get the newest `main` and do the complete browser run on it.
+  2. Pick the number: `1.7.0` if there is something new to see, `1.6.1` if there are only fixes, `2.0.0` if it is
+     basically a new site.
+  3. Write the notes for visitors into `docs/releases/1.7.0.md`, about everything since the last tag
+     (`git log v1.6.0..`), in the style of the ones before. Without them, the checks fail.
+  4. Set the number with `npm version 1.7.0 --no-git-tag-version`. Commit it with the notes and nothing else, and push
+     to `main`.
+  5. Look at the live site and at the release. The version in the menu leads there.
 - Finds outside the task go into the report, not silently into the code.
 
 ## 7. Lessons

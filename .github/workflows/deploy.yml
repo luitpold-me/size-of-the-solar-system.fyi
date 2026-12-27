@@ -1,4 +1,7 @@
-# Builds the site and copies it to Hostinger, after every push to main.
+# Puts a new version online: builds the site, copies it to Hostinger, and creates the release with the notes from
+# docs/releases. A version is new until it has a tag. A push to main that keeps the number changes nothing on the site.
+#
+# Started by hand, it copies the version that is online once more, from its tag.
 #
 # Needs the secrets SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS, SSH_HOST, SSH_PORT and SSH_USER. It only lists what it would copy
 # until the repository variable DEPLOY_DRY_RUN is set to `false`.
@@ -15,15 +18,48 @@ permissions:
 concurrency:
   group: deploy
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  deploy:
+  version:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      number: ${{ steps.look.outputs.number }}
+      new: ${{ steps.look.outputs.new }}
+      ref: ${{ steps.look.outputs.ref }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # If GitHub does not answer, this fails. It must not look like a version without a tag.
+      - name: Look for the tag
+        id: look
+        run: |
+          number=$(jq -er .version package.json)
+          found=$(git ls-remote origin "refs/tags/v$number")
+          if [ -n "$found" ]; then
+            new=false ref="refs/tags/v$number"
+            echo "::notice::Version $number has its release already. A new number in package.json puts the site online."
+          else
+            new=true ref="$GITHUB_SHA"
+            echo "::notice::Version $number is new and goes online."
+          fi
+          printf '%s\n' "number=$number" "new=$new" "ref=$ref" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: version
+    if: needs.version.outputs.new == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ needs.version.outputs.ref }}
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -56,3 +92,25 @@ jobs:
           ssh="ssh -p $PORT -i $HOME/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=20 -o ConnectionAttempts=5"
           rsync -rlvzc $DRY -e "$ssh" dist/assets "$to"
           rsync -rlvzc $DRY -e "$ssh" --delay-updates --exclude /assets dist/ "$to"
+
+  # The only job that may write to the repository. It runs no code from packages, and the key of the server is not there.
+  release:
+    needs: [version, deploy]
+    if: needs.version.outputs.new == 'true' && vars.DEPLOY_DRY_RUN == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.ref }}
+          persist-credentials: false
+      # GitHub refuses this if .github/workflows has changed on main since. Then the release has to be made by hand.
+      - name: Create the tag and the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ needs.version.outputs.number }}
+          REF: ${{ needs.version.outputs.ref }}
+        run: gh release create "v$NUMBER" --target "$REF" --title "$NUMBER" --notes-file "docs/releases/$NUMBER.md" --latest
