@@ -319,7 +319,7 @@ test.describe('with motion', () => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true })
   // One page for each: WebKit allows 100 changes of the history in ten seconds, which nobody but a test makes.
-  for (const [name, stops] of [['Views and controls', 8], ['How big is it?', 7], ['Four planets', 7], ['Moons worth', 8]] as const) {
+  for (const [name, stops] of [['Views and controls', 8], ['How big is it?', 7], ['Four planets', 7], ['Moons worth', 8], ['Eight planets', 10]] as const) {
     test(`text and buttons of every stop fit, and leave room for what they are about: ${name}`, async ({ page }) => {
       await start(page)
       const { y: bar } = (await page.locator('#scale').boundingBox())!
