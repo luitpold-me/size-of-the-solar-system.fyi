@@ -75,11 +75,13 @@ export function readTable(file: Buffer): Mesh {
 
 export function readShape(file: Buffer): Mesh {
   if (/^\s*\d+\s+\d+\s/.test(file.toString('latin1', 0, 40))) return readList(file)
-  if (file.toString('latin1', 0, 8) !== 'DAS/DSK ' || file.toString('latin1', 84, 92) !== 'LTL-IEEE') throw new Error('Not a shape kernel this can read')
-  const int = (record: number, at: number) => file.readInt32LE((record - 1) * RECORD + at * 4)
+  const order = file.toString('latin1', 84, 92)
+  if (file.toString('latin1', 0, 8) !== 'DAS/DSK ' || !['LTL-IEEE', 'BIG-IEEE'].includes(order)) throw new Error('Not a shape kernel this can read')
+  const [whole, real] = order === 'LTL-IEEE' ? [(at: number) => file.readInt32LE(at), (at: number) => file.readDoubleLE(at)] : [(at: number) => file.readInt32BE(at), (at: number) => file.readDoubleBE(at)]
+  const int = (record: number, at: number) => whole((record - 1) * RECORD + at * 4)
   // Values of one type lie in runs of whole records. Directories name the runs in the order in which they follow.
   const runs = TYPES.map(() => [] as number[])
-  const reserved = file.readInt32LE(68) + file.readInt32LE(76)
+  const reserved = whole(68) + whole(76)
   for (let directory = reserved + 2; directory; directory = int(directory, 1)) {
     let type = int(directory, 8)
     let record = directory + 1
@@ -92,8 +94,8 @@ export function readShape(file: Buffer): Mesh {
     }
   }
   const at = (type: number, index: number) => (runs[type][Math.floor(index / TYPES[type].count)] - 1) * RECORD + (index % TYPES[type].count) * TYPES[type].size
-  const integer = (index: number) => file.readInt32LE(at(INTEGER, index))
-  const double = (index: number) => file.readDoubleLE(at(DOUBLE, index))
+  const integer = (index: number) => whole(at(INTEGER, index))
+  const double = (index: number) => real(at(DOUBLE, index))
 
   const corners: number[] = []
   const triangles: number[] = []
@@ -105,4 +107,21 @@ export function readShape(file: Buffer): Mesh {
     for (let i = 0; i < plates * 3; i++) triangles.push(first + integer(integers + PLATES + i) - 1)
   }
   return { corners: Float64Array.from(corners), triangles: Uint32Array.from(triangles) }
+}
+
+/** Splits a surface into those that share no corner. */
+export function piecesOf({ corners, triangles }: Mesh): Mesh[] {
+  const first = Uint32Array.from({ length: corners.length / 3 }, (_, i) => i)
+  const find = (i: number) => {
+    while (first[i] !== i) i = first[i] = first[first[i]]
+    return i
+  }
+  for (let t = 0; t < triangles.length; t += 3) for (const k of [1, 2]) first[find(triangles[t + k])] = find(triangles[t])
+  const pieces = new Map<number, number[]>()
+  triangles.forEach((corner) => (pieces.get(find(corner)) ?? pieces.set(find(corner), []).get(find(corner))!).push(corner))
+  return [...pieces.values()].map((all) => {
+    const own = [...new Set(all)]
+    const at = new Map(own.map((corner, i) => [corner, i]))
+    return { corners: Float64Array.from(own.flatMap((corner) => [...corners.subarray(corner * 3, corner * 3 + 3)])), triangles: Uint32Array.from(all, (corner) => at.get(corner)!) }
+  })
 }

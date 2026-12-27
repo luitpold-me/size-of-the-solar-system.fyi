@@ -2,8 +2,9 @@
  * The good launches from Earth to every planet, dwarf planet, and asteroid between 1950 and 2100: one push, then around
  * the Sun without engines. Tries every few days with many flight times, and keeps the best of each launch window. The
  * browser gets only the two dates of each flight and calculates its orbit from them.
+ * `node scripts/build-flights.ts lutetia` calculates only these and keeps the others.
  */
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { BODIES, type BodyId } from '../src/bodies.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
 import { SolarSystem, length, physical, sub } from '../src/system.ts'
@@ -72,12 +73,20 @@ function flightsTo(to: BodyId) {
   }).filter(([leave, long]) => flightBetween(to, leave, leave + long, system).away > LEAST)
 }
 
-const out: Partial<Record<BodyId, number[][]>> = {}
+const FILE = 'src/data/flights.json'
+const only = process.argv.slice(2)
+for (const id of only) if (!isGoal(id as BodyId)) throw new Error(`No flights to ${id}`)
+const before = (only.length ? JSON.parse(await readFile(FILE, 'utf8')) : {}) as Partial<Record<BodyId, number[][]>>
+const out: typeof before = {}
 for (const { id } of BODIES) {
   if (!isGoal(id)) continue
+  if (only.length && !only.includes(id)) {
+    if (before[id]) out[id] = before[id]
+    continue
+  }
   const began = performance.now()
   const list = (out[id] = flightsTo(id))
   const speeds = list.map(([leave, long]) => flightBetween(id, leave, leave + long, system).away)
   console.log(id.padEnd(10), String(list.length).padStart(4), `launches, ${Math.min(...speeds).toFixed(2)} to ${Math.max(...speeds).toFixed(2)} km/s, ${Math.min(...list.map((f) => f[1]))} to ${Math.max(...list.map((f) => f[1]))} days, ${((performance.now() - began) / 1000).toFixed(1)} s`)
 }
-await writeFile('src/data/flights.json', `{\n${Object.entries(out).map(([id, list]) => `"${id}":${JSON.stringify(list)}`).join(',\n')}\n}\n`)
+await writeFile(FILE, `{\n${Object.entries(out).map(([id, list]) => `"${id}":${JSON.stringify(list)}`).join(',\n')}\n}\n`)

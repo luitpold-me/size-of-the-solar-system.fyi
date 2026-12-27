@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { everything, fill, pageAt, pages, sitemap } from '../scripts/pages.ts'
 import { ROUTES, THINGS, addressOf, thingAt } from '../src/addresses.ts'
@@ -18,7 +18,7 @@ describe('addresses', () => {
       .toEqual(['saturn', 'voyager-1', 'atlas-star', 'atlas', 'hydra-constellation', 'sagittarius-a', 'milky-way', 'iss'])
     // Files and pages of the site.
     for (const { address } of ROUTES) expect(thingAt(address)).toBeUndefined()
-    expect(ROUTES.map(({ address }) => address)).toEqual(['sizes', 'how-big-is-it', 'four-planets-in-twelve-years', 'moons-worth-a-visit', 'what-constellations-really-are'])
+    expect(ROUTES.map(({ address }) => address)).toEqual(['sizes', 'eight-planets-and-pluto', 'how-big-is-it', 'four-planets-in-twelve-years', 'moons-worth-a-visit', 'what-constellations-really-are'])
     for (const taken of ['assets', 'objects', 'previews', 'imprint', 'privacy', '', '/']) expect(thingAt(taken)).toBeUndefined()
   })
 
@@ -85,6 +85,26 @@ describe('pages', () => {
     for (const [, path, hash] of text.matchAll(/https:\/\/size-of-the-solar-system\.fyi\/([^\s)#]*)(#[^\s)]+)?/g)) {
       expect(paths.has(path), path).toBe(true)
       if (hash) expect(readView(hash)).not.toBeNull()
+    }
+  })
+
+  test('the version has notes for its release, and every link in them leads somewhere', () => {
+    const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
+    const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'))
+    expect([lock.version, lock.packages[''].version]).toEqual([version, version])
+    const notes = readdirSync('docs/releases')
+    expect(notes).toContain(`${version}.md`)
+    const paths = new Set(['', 'objects/', 'credits.txt', ...all.map((p) => p.path)])
+    for (const file of notes) {
+      expect(file).toMatch(/^\d+\.\d+\.\d+\.md$/)
+      const text = readFileSync(`docs/releases/${file}`, 'utf8')
+      expect(text, file).toMatch(/^\*\*(New|Better)\*\*$/m)
+      for (const [, path, hash] of text.matchAll(/https:\/\/size-of-the-solar-system\.fyi\/([^\s)#]*)(#[^\s)]+)?/g)) {
+        expect(paths.has(path), `${file}: ${path}`).toBe(true)
+        if (hash) expect(readView(hash), `${file}: ${hash}`).not.toBeNull()
+      }
+      // As they were for this version, and not as they are today.
+      expect(text, file).toContain(`/blob/v${file.slice(0, -3)}/docs/known-limits.md)`)
     }
   })
 

@@ -29,6 +29,9 @@ export const SOURCES = {
   junoSpin: { label: 'Rotation and shape of Juno, DAMIT (CC BY 4.0)', url: 'https://damit.cuni.cz/projects/damit/asteroid_models/view/786' },
   hygieaSpin: { label: 'Rotation and shape of Hygiea, DAMIT (CC BY 4.0)', url: 'https://damit.cuni.cz/projects/damit/asteroid_models/view/4392' },
   kleopatraSpin: { label: 'Rotation and shape of Kleopatra, DAMIT (CC BY 4.0)', url: 'https://damit.cuni.cz/projects/damit/asteroid_models/view/1826' },
+  arrokothSpin: { label: 'Rotation of Arrokoth that goes with its shape, NASA NAIF, New Horizons', url: 'https://naif.jpl.nasa.gov/pub/naif/pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/data/pck/nh_arrokoth_002.tpc' },
+  buie: { label: 'Another rotation of Arrokoth, Buie et al. 2020', url: 'https://doi.org/10.3847/1538-3881/ab6ced' },
+  arrokothPlace: { label: 'Where New Horizons found Arrokoth, NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/data/spk/' },
   lutetiaSpin: { label: 'Rotation of Lutetia, ESA SPICE Service, Rosetta mission', url: 'https://spiftp.esac.esa.int/data/SPICE/ROSETTA/kernels/pck/ROS_LUTETIA_RSOC_V03.TPC' },
   haumeaSpin: { label: 'Size and direction of Haumea in 2017, Proudfoot et al. 2026', url: 'https://doi.org/10.3847/PSJ/ae77fa' },
   haumeaLight: { label: 'How the light of Haumea changed in 2022, Ortiz et al. 2026', url: 'https://arxiv.org/abs/2603.15049' },
@@ -98,6 +101,8 @@ export const SOURCES = {
   lutetiaShape: { label: 'Shape of Lutetia, Sierks et al. 2011', url: 'https://doi.org/10.1126/science.1207325' },
   lutetiaSouth: { label: 'The south of Lutetia, Carry et al. 2012', url: 'https://doi.org/10.1016/j.pss.2011.12.018' },
   lutetiaFile: { label: 'File of the shape, ESA SPICE Service (CC BY-NC 3.0 IGO)', url: 'https://spiftp.esac.esa.int/data/SPICE/ROSETTA/kernels/dsk/' },
+  arrokothShape: { label: 'Shape of Arrokoth, Porter et al. 2026', url: 'https://arxiv.org/abs/2605.30069' },
+  arrokothFile: { label: 'File of the shape, New Horizons at NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/data/dsk/' },
   eggs: { label: 'Shapes of Methone, Pallene, and Aegaeon, Thomas et al. 2013', url: 'https://doi.org/10.1016/j.icarus.2013.07.022' },
   psycheShape: { label: 'Shape and rotation of Psyche, Shepard et al. 2021', url: 'https://doi.org/10.3847/PSJ/abfdba' },
   psycheFile: { label: 'File of the shape, Psyche mission at NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/dsk/' },
@@ -143,6 +148,7 @@ export const SOURCES = {
   hicks: { label: 'Color of Triton, Hicks 2022', url: 'https://doi.org/10.3847/PSJ/ac5689' },
   grav2004: { label: 'Color of Nereid, Sycorax, and Caliban, Grav 2004', url: 'https://doi.org/10.1086/424997' },
   mboss: { label: 'Color of distant dwarf planets and Charon, Hainaut 2012', url: 'https://doi.org/10.26093/cds/vizier.35460115' },
+  grundy: { label: 'Color of Arrokoth, Grundy et al. 2020', url: 'https://doi.org/10.1126/science.aay3705' },
   gaia: { label: 'Color of asteroids, ESA Gaia DR3', url: 'https://doi.org/10.1051/0004-6361/202243791' },
   hergenrother: { label: 'Color of Bennu, Hergenrother 2013, as quoted here', url: 'https://arxiv.org/abs/1409.4704' },
   moskovitz: { label: 'Color of Didymos, Moskovitz 2023', url: 'https://arxiv.org/abs/2311.01971' },
@@ -344,9 +350,9 @@ const smallMoon = (km: number): Note & { size: string } => ({
 })
 /**
  * How the shapes were measured, what the size on the card is if it is something else, and what is missing beside small
- * things. `still` is for those whose direction is not known. It is the first thing that the card says about the picture.
+ * things. `first` is for those whose direction is not known. It is what the card says before anything else about the picture.
  */
-const SHAPED: Partial<Record<BodyId, Note & { size?: string; missing?: string; still?: string }>> = {
+const SHAPED: Partial<Record<BodyId, Note & { size?: string; missing?: string; first?: Note }>> = {
   mimas: { text: CASSINI, source: ['mimasShape'] },
   phoebe: { text: CASSINI, source: ['phoebeShape'] },
   janus: smallMoon(1.3),
@@ -361,7 +367,12 @@ const SHAPED: Partial<Record<BodyId, Note & { size?: string; missing?: string; s
   helene: smallMoon(0.3),
   hyperion: {
     ...smallMoon(6), size: tr('The size above is that of a smooth body, from a newer study.'),
-    still: tr('It tumbles so chaotically that nobody can say which way it points on a given day. So here it stands still, in a direction that means nothing. Its shape is measured.'),
+    first: { text: tr('It tumbles so chaotically that nobody can say which way it points on a given day. So here it stands still, in a direction that means nothing. Its shape is measured.'), source: ['pck'] },
+  },
+  arrokoth: {
+    text: tr`Its shape was measured in pictures by New Horizons, which saw only its southern half up close. The other half lay in the dark, so there it is mostly a mirror image. From north to south, it can be off by about ${formatKm(1, 1)}.`,
+    source: ['arrokothShape', 'arrokothFile'], size: tr('The size above, from the paper about it, means the same.'), missing: tr('Even its largest crater, Sky, is smoother here than in reality.'),
+    first: { text: tr('It shows the right side only around the flyby of New Horizons on January 1, 2019. Two studies disagree by half an hour about how long it takes to turn, and the newer one is shown. So on other dates, it can be turned any way around its axis.'), source: ['arrokothSpin', 'buie'] },
   },
   ida: { text: tr('Its shape was measured in pictures by Galileo.'), source: ['idaShape', 'idaFile'] },
   phobos: { text: tr('Its shape was measured in pictures by Mars Express and the Viking orbiters.'), source: ['phobosShape', 'shapeFiles'] },
@@ -430,6 +441,7 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   ryugu: [{ text: tr('How it turns was measured in 2018 and 2019. The farther from then, the less certain it is which side it shows.'), source: ['ryuguSpin'] }],
   bennu: [{ text: tr('Sunlight slowly speeds up its rotation. That is included, as measured until 2020. The farther from then, the less certain it is which side it shows.'), source: ['bennuSpin'] }],
   pallas: [{ text: tr('How it turns was worked out from Earth, between 1951 and 2019. The farther from those years, the less certain it is which side it shows.'), source: ['pallasSpin', 'pallasShape'] }],
+  arrokoth: [{ text: tr`JPL’s path for it rests only on what telescopes saw before the flyby, and is about ${formatKm(21700, 3)} off there. It is moved here to where New Horizons found it.`, source: ['horizons', 'arrokothPlace'] }],
   juno: [{ text: tr('How it turns was worked out from Earth, between 1954 and 2015. The farther from those years, the less certain it is which side it shows.'), source: ['junoSpin', 'junoShape'] }],
   hygiea: [{ text: tr('How it turns was worked out from Earth, between 1954 and 2018. The farther from those years, the less certain it is which side it shows.'), source: ['hygieaSpin', 'hygieaShape'] }],
   kleopatra: [{ text: tr('How it turns was worked out from Earth, between 1977 and 2016. The farther from those years, the less certain it is which side it shows.'), source: ['kleopatraSpin', 'kleopatraShape'] }, { text: tr('Its two small moons Alexhelios and Cleoselene are not shown.'), source: ['wikipedia'] }],
@@ -653,8 +665,8 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   if (isStar(id)) return [...starNotes(id, system), ...(NOTES[id] ?? [])]
   if (isDeep(id)) return closeStarOf(id) ? closeNotes(closeStarOf(id)!) : HOLE_NOTES
   const more = NOTES[id] ?? []
-  const { still } = SHAPED[id] ?? {}
-  const notes: Note[] = still ? [{ text: still, source: ['pck'] }] : []
+  const { first } = SHAPED[id] ?? {}
+  const notes: Note[] = first ? [first] : []
   if (isProbe(id)) {
     const { path, patched } = FLIGHTS[id]!
     if (path) notes.push(path)

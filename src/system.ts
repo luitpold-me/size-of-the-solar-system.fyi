@@ -137,6 +137,9 @@ interface Leg {
   far?: number
 }
 
+/** How strongly an egg of 0.2 tons per cubic meter pulls, for each cubic km between its three half lengths, km^3/s^2. */
+const SNOW = 6.6743e-20 * 0.2e12 * (4 / 3) * Math.PI
+
 /** Sun-centered positions in km, from JPL data only. */
 export class SolarSystem {
   /** One for everything but some probes, in order of time. */
@@ -283,14 +286,17 @@ export class SolarSystem {
 
   /**
    * Hill radius, km: how far a body's gravity rules over that of what it circles,
-   * a * cbrt(m / 3M). Inside it the free camera travels along with the body.
+   * a * cbrt(m / 3M). Inside it the free camera travels along with the body. Nobody has measured the masses of Arrokoth and
+   * Apophis. For the camera they count as if they were as loose as snow. This is shown nowhere.
    */
   hill(id: BodyId, t: number) {
     if (id === 'sun') return Infinity
     // Between the stars, that would lead far beyond what circles it here.
     if (isDeep(id)) return Math.max(radiusOf(id) * 1000, ...moonsOf(id).map((m) => 3 * orbitKm(m)))
     const parent = info(id).parent ?? 'sun'
-    return this.distance(id, parent, t) * Math.cbrt((physical(id)?.gm ?? 0) / (3 * physical(parent)!.gm!))
+    const { gm, radii } = physical(id) ?? {}
+    const pull = gm ?? (parent === 'sun' && radii ? SNOW * radii[0] * radii[1] * radii[2] : 0)
+    return this.distance(id, parent, t) * Math.cbrt(pull / (3 * physical(parent)!.gm!))
   }
 
   /**

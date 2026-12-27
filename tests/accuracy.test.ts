@@ -48,14 +48,32 @@ describe('curves match JPL Horizons', () => {
     'saturn-s2019s1': 320, 'saturn-s2020s49': 125,
   }
   test('answers of JPL that the fits have never seen lie within the limits', () => {
-    const rows = [...curves].map(([id, curve]) => {
+    // Arrokoth is led away from JPL's orbit, see the next test.
+    const rows = [...curves].filter(([id]) => id !== 'arrokoth').map(([id, curve]) => {
       const mine = fixtures.positions.filter((r) => r.id === id && r.what === 'curve')
       expect(mine.length, id).toBeGreaterThanOrEqual(curve instanceof Fall ? 4 : 12)
       return { id, worst: worstOf(mine, (r) => curve.position(r.t)), limit: LIMITS[id] ?? limitOf(curve, 10) }
     })
     // Five probes come in two parts: the way to a planet and the time around it.
-    expect(rows.length).toBe(BODIES.filter((b) => b.id !== 'sun' && !isDeep(b.id)).length + 5)
+    expect(rows.length).toBe(BODIES.filter((b) => b.id !== 'sun' && b.id !== 'arrokoth' && !isDeep(b.id)).length + 5)
     expect(rows.filter((r) => !(r.worst < r.limit))).toEqual([])
+  })
+
+  test('Arrokoth is where the navigators of New Horizons have it, and the probe passes it on time', () => {
+    // From nh_recon_arrokoth_od147_v01.bsp at NASA NAIF, read with SPICE: days since 2000 and km from the Sun. Our orbit was led
+    // only through the place on January 1, 2019, so this shows that it was led there rightly. That the navigators are not exact in
+    // earlier years, a few hundred km, is in docs/known-limits.md.
+    const found: [number, Vec3][] = [
+      [5770.500789148, [1357059747.646, -6340155549.933, 232576331.368]], [6025.500789168, [1454587998.557, -6315502052.54, 230088837.228]],
+      [6406.660522959, [1599893307.355, -6275851988.516, 226265114.141]], [6789.500800732, [1745169608.164, -6232575210.185, 222299084.821]],
+      [6983.500800753, [1818484421.647, -6209300811.861, 220242290.739]],
+    ]
+    for (const [t, p] of found) expect(length(sub(system.position('arrokoth', t), p))).toBeLessThan(6)
+    // 3,538 km, says Stern et al. 2019 (https://doi.org/10.1126/science.aaw9771).
+    const passes = Array.from({ length: 601 }, (_, i) => fromUnix(Date.UTC(2019, 0, 1, 5, 33, 22) / 1000 + i - 300))
+    const [km, t] = passes.map((t) => [system.distance('newhorizons', 'arrokoth', t), t]).reduce((a, b) => (b[0] < a[0] ? b : a))
+    expect(Math.abs(km - 3538)).toBeLessThan(5)
+    expect(Math.abs(toUnix(t) - Date.UTC(2019, 0, 1, 5, 33, 22) / 1000)).toBeLessThan(2)
   })
 
   test('no moon strays further than the known limits say, at any of the samples of 150 years', () => {
@@ -313,7 +331,7 @@ describe('rotation matches JPL Horizons', () => {
   function lightOf(id: BodyId) {
     const shape = SHAPES[id]!
     const { position: p } = surfaceOf(readHeights(Uint8Array.from(gunzipSync(readFileSync(`src/data/shape-${id}.bin`))).buffer, shape), shape)
-    const net = netOf(shape.columns, shape.columns > 200 ? 8 : 2)
+    const net = netOf(shape, shape.columns > 200 ? 8 : 2)
     const faces: number[] = []
     for (let i = 0; i < net.length; i += 3) {
       const [a, b, c] = [0, 1, 2].map((k) => p.subarray(net[i + k] * 3, net[i + k] * 3 + 3))
@@ -368,6 +386,21 @@ describe('rotation matches JPL Horizons', () => {
       const off = 90 - (Math.atan2(dot(way, y), dot(way, x)) * 180) / Math.PI - past
       expect(Math.abs(((off % 180) + 270) % 180 - 90), when).toBeLessThan(8)
     }
+  })
+
+  test('Arrokoth showed New Horizons the side that is in its best picture', () => {
+    // 5:26:54 UTC on January 1, 2019. Drawn from there with the shape, its outline covers 98% of the picture's, and 90 to 93% if
+    // the shape is mirrored, turned by 20 degrees, or upside down. NASA's SPICE has the probe over 50.6 degrees south and 177.6
+    // west, the Sun over 60.1 south and 125.5 east, and the paper (https://arxiv.org/abs/2605.30069) an angle of 32.6 degrees between them.
+    const t = fromUnix(Date.UTC(2019, 0, 1, 5, 26, 54) / 1000)
+    const [x, y, z] = bodyAxes('arrokoth', t)
+    const place = system.position('arrokoth', t)
+    const [probe, sun] = [sub(system.position('newhorizons', t), place), scale(place, -1)].map((way) => scale(way, 1 / length(way)))
+    for (const [way, north, east] of [[probe, -50.6, -177.6], [sun, -60.1, 125.5]] as const) {
+      expect(Math.abs((Math.asin(dot(way, z)) * 180) / Math.PI - north)).toBeLessThan(0.3)
+      expect(apart((Math.atan2(dot(way, y), dot(way, x)) * 180) / Math.PI, east)).toBeLessThan(0.3)
+    }
+    expect(Math.abs((Math.acos(dot(probe, sun)) * 180) / Math.PI - 32.6)).toBeLessThan(0.3)
   })
 
   test('Itokawa points where both teams of Hayabusa say', () => {
@@ -541,6 +574,9 @@ test('Hill radii match published values', () => {
   expect(system.hill('neptune', 0) / 1e6).toBeLessThan(120)
   expect(system.hill('moon', 0)).toBeGreaterThan(5.5e4)
   expect(system.hill('moon', 0)).toBeLessThan(6.6e4)
+  // Nobody has measured the mass of Arrokoth. The camera has to stay with it while New Horizons passes in 3,538 km.
+  expect(system.hill('arrokoth', 6940)).toBeGreaterThan(2e4)
+  expect(system.hill('newhorizons', 6940)).toBe(0)
 })
 
 describe('facts', () => {

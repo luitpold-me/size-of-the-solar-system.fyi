@@ -66,6 +66,9 @@ missions.push(
   // in 2022). That paper does not say on which side, and only before it goes with the other two. With the period of Ortiz et al.
   // 2017, longitudes then began at 72.9, 60.1, and 69.2 degrees on J2000. This is the mean. Half a turn more would look the same.
   { source: 'haumeaDay', data: steady(2136108, 284.8, -9.7, 67.4, 360 / (3.915341 / 24)) },
+  // nh_arrokoth_002.tpc, which goes with the shape. A turn takes 15.45 hours in there. Buie et al. 2020 have 15.938, from the same
+  // flyby and two stars that it covered. With either, its side is right only around January 1, 2019. Its card says so first.
+  { source: 'arrokothSpin', data: steady(2486958, 319.368582, -25.5875063, 71.9541475, 559.393617318826) },
   // The general file agrees on the day that Cassini was there, but its period is 1.2 seconds too long. By 2017, when the
   // outline of Phoebe in front of a star gave it away, that was almost half a turn, and by 2026 it is three quarters.
   { source: 'phoebeSpin', data: steady(609, 356.9, 77.8, 125.56, 931.6717) },
@@ -94,12 +97,12 @@ function numbers(key: string, optional = false): number[] {
 const NAIF_ID: Partial<Record<BodyId, number>> = {
   ...Object.fromEntries([...MOONS, ...TRACKS, ...await outerMoons()].map(({ id, target }) => [id, Number(target)]).filter(([, n]) => Number(n) > 400 && !(Number(n) < 1000 && Number(n) % 100 === 99))),
   sun: 10, mercury: 199, venus: 299, earth: 399, moon: 301, mars: 499, jupiter: 599, saturn: 699, uranus: 799, neptune: 899, pluto: 999,
-  ceres: 2000001, pallas: 2000002, juno: 2000003, vesta: 2000004, hygiea: 2000010, psyche: 2000016, lutetia: 2000021, kleopatra: 2000216, haumea: 2136108,
+  ceres: 2000001, pallas: 2000002, juno: 2000003, vesta: 2000004, hygiea: 2000010, psyche: 2000016, lutetia: 2000021, kleopatra: 2000216, haumea: 2136108, arrokoth: 2486958,
   ida: 2431010, eros: 2000433, itokawa: 2025143, ryugu: 2162173, bennu: 2101955,
 }
 /** Numbers in the JPL Small-Body Database. */
 const SBDB: Partial<Record<BodyId, number>> = {
-  ceres: 1, eris: 136199, haumea: 136108, makemake: 136472, vesta: 4, pallas: 2, juno: 3, hygiea: 10, psyche: 16, lutetia: 21, kleopatra: 216,
+  ceres: 1, eris: 136199, haumea: 136108, makemake: 136472, arrokoth: 486958, vesta: 4, pallas: 2, juno: 3, hygiea: 10, psyche: 16, lutetia: 21, kleopatra: 216,
   ida: 243, eros: 433, itokawa: 25143, ryugu: 162173, bennu: 101955, didymos: 65803, apophis: 99942,
 }
 
@@ -130,7 +133,7 @@ const SWINGS = new Set<BodyId>(['telesto', 'methone', 'pallene', 'aegaeon'])
  * (Enceladus), Tortora 2016 (Rhea), Corlies 2017 (Titan), Zubarev 2025 (Hyperion), Rambaux 2020 and
  * Miller 2011 (Phoebe), Jacobson & Park 2025, Showalter 2006, Karkoschka 2001, Assafin 2023 and
  * DeColibus 2026 (moons of Uranus), Karkoschka 2003 (Proteus), Li 2013 (Vesta), Vernazza 2021 and
- * Fuentes-Munoz 2025 (Juno, Hygiea), Shepard 2021 (Psyche), Marchis 2021 and Vernazza 2021 (Kleopatra), Sierks 2011 (Lutetia), Belton 1996 (Ida), Fujiwara 2006 and
+ * Fuentes-Munoz 2025 (Juno, Hygiea), Shepard 2021 (Psyche), Marchis 2021 and Vernazza 2021 (Kleopatra), Sierks 2011 (Lutetia), Hofgartner 2021 (Arrokoth), Belton 1996 (Ida), Fujiwara 2006 and
  * Mueller 2011 (Itokawa, one of four values from 0.23 to 0.53), Watanabe 2019 (Ryugu), Cheng 2023
  * and Naidu 2020 (Didymos).
  *
@@ -142,7 +145,7 @@ const SWINGS = new Set<BodyId>(['telesto', 'methone', 'pallene', 'aegaeon'])
  *
  * A mass counts only if somebody measured how the body pulls on others. Left out are those whose uncertainty is larger
  * than the value (Adrastea, Despina, Larissa), those calculated from an assumed density (Metis, Thebe, and between
- * Bianca and Puck all but Cressida) or from the idea that the shape follows gravity (Methone, Pallene, Aegaeon), and
+ * Bianca and Puck all but Cressida) or from the idea that the shape follows gravity (Methone, Pallene, Aegaeon, Arrokoth), and
  * those that a newer study could not confirm (Styx, Kerberos).
  */
 const ARTICLE: Partial<Record<BodyId, Partial<Physical> & { /** Where the size is from, if not from the article. */ sizeBy?: SourceId }>> = {
@@ -238,6 +241,7 @@ const ARTICLE: Partial<Record<BodyId, Partial<Physical> & { /** Where the size i
   psyche: { radii: half(278, 238, 171), kg: 2.395e19, albedo: 0.16 },
   kleopatra: { kg: 2.97e18, albedo: 0.152 },
   lutetia: { radii: half(121, 101, 75) },
+  arrokoth: { radii: half(34.5, 19.8, 13.8), sizeBy: 'arrokothShape', kg: null, albedo: 0.21 },
   ida: { radii: half(59.8, 25.4, 18.6) },
   itokawa: { kg: 3.51e10, albedo: 0.283 },
   ryugu: { radii: half(1.004, 1.004, 0.876), kg: 4.5e11 },

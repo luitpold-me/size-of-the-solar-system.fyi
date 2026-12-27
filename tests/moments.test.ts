@@ -67,7 +67,7 @@ test('distances agree with published ones', () => {
   }
   // These are given from the center.
   for (const [probe, near, date, km] of [['voyager1', 'jupiter', '1979-03-05T12:05', 349000], ['voyager1', 'io', '1979-03-05T15:14', 20570], ['voyager1', 'titan', '1980-11-12T05:41', 6490],
-    ['voyager2', 'jupiter', '1979-07-09T22:29', 721670], ['voyager2', 'miranda', '1986-01-24T16:50', 29000]] as const) {
+    ['voyager2', 'jupiter', '1979-07-09T22:29', 721670], ['voyager2', 'miranda', '1986-01-24T16:50', 29000], ['newhorizons', 'arrokoth', '2019-01-01T05:33', 3538]] as const) {
     expect(system.distance(probe, near, passOn(probe, near, date).t) / km, `${probe} at ${near}`).toBeCloseTo(1, 1)
   }
 })
@@ -75,7 +75,7 @@ test('distances agree with published ones', () => {
 test('arrivals, landings and falls happen when others say', () => {
   // UTC at the probe, from the articles about them and ESA's page about Huygens.
   const published: [BodyId, string, string, number?][] = [
-    ['webb', 'Arrives in', '2022-01-24T19:00'], ['newhorizons', 'Passes the icy body', '2019-01-01T05:33'], ['bepicolombo', 'Arrives', '2026-11-21T18:24'],
+    ['webb', 'Arrives in', '2022-01-24T19:00'], ['bepicolombo', 'Arrives', '2026-11-21T18:24'],
     ['messenger', 'Five hours before', '2011-03-18T00:45', 5], ['galileo', 'Arrives', '1995-12-07T21:53'], ['galileo', 'An hour before', '2003-09-21T18:57', 1],
     ['dart', 'Two minutes before', '2022-09-26T23:14', 2 / 60], ['junocraft', 'Arrives', '2016-07-05T02:47'], ['cassini', 'Huygens lands', '2005-01-14T11:30'],
     // The last signal reached Earth at 11:55:46, 83 minutes after it was sent.

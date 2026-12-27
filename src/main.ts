@@ -2784,8 +2784,8 @@ async function start() {
     cast = BODIES.filter((b) => (!plain || b.rank >= 4) && (chosen(b.id) || b.id === 'sun' || (b.deep ? far && isNear(b.id) : !far && !b.dot)) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || orbitPx(b.id) > APART))
     /** A stop of a tour shows only what its text is about. */
     const stop = panel?.kind === 'guide' ? guide!.of.stops[guide!.step] : null
-    /** Asteroids and most probes wait until the camera is among them: seen from far out, their names would hide the planets. */
-    const early = ({ id, kind, leaving }: Body) => (kind === 'Asteroid' || isProbe(id)) &&
+    /** Asteroids and most probes wait until the camera is among them: seen from far out, their names would hide the planets. Arrokoth circles outside of the planets, so its name comes as early as theirs. */
+    const early = ({ id, minor, leaving }: Body) => (minor || isProbe(id)) &&
       (stop && !leaving ? !chosen(id) && id !== guide!.of.probe : !system.around(id, t) && orbitPx(id) < 250)
     const casted = new Set(cast.map((b) => b.id))
     for (const [id, globe] of scene.globes) if (!casted.has(id)) globe.show(0)
@@ -2980,7 +2980,7 @@ async function start() {
       const whole = chosen(id)
       // Even the longest orbit stays within twice its middle distance.
       const near = () => inView(toView(system.anchor(of, t), focus, basis), 2 * system.reachKm(of, t))
-      const shown = aids > 0 && settings.orbits && !chart && orbitPx(of) * (partner?.share ?? 1) > 24 && (whole || (kind !== 'Asteroid' && !early(b))) && near()
+      const shown = aids > 0 && settings.orbits && !chart && orbitPx(of) * (partner?.share ?? 1) > 24 && (whole || (!b.minor && !early(b))) && near()
       if (!shown || (!whole && !lines.has(lineName(id, partner)) && performance.now() > patience)) return
       const line = lineOf(id, partner)
       const { path, drawn } = line

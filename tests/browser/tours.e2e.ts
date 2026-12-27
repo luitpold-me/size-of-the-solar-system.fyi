@@ -43,6 +43,32 @@ test('a moment on the card of a probe leads to that place and date', async ({ pa
   await expect.poll(async () => (await place(page, 'earth')).visible).toBe(true)
 })
 
+test.describe('in motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } })
+  // Without a measured mass, the camera must not leave with the probe.
+  for (const [passed, id] of [['Pluto', 'pluto'], ['Arrokoth', 'arrokoth']] as const) test(`New Horizons flies past, and the camera stays with ${passed}`, async ({ page }) => {
+    // On the flat map, nothing travels.
+    await start(page, 'free')
+    await goTo(page, 'newhorizons')
+    await openDetails(page)
+    await moments(page).click()
+    await page.getByRole('button', { name: `Passes ${passed}` }).click()
+    // Time stands still until the camera has arrived.
+    const begun = await now(page)
+    await expect.poll(async () => (await now(page)) - begun).not.toBe(0)
+    const started = await now(page)
+    await expect.poll(async () => (await now(page)) - started).toBeGreaterThan(0)
+    const [body, probe] = [await place(page, id), await place(page, 'newhorizons')]
+    const least = await distance(page, 'newhorizons', id)
+    // Both come closer first, and then part.
+    await expect.poll(async () => (await distance(page, 'newhorizons', id)) / least, { timeout: 20_000 }).toBeLessThan(0.8)
+    await expect.poll(async () => (await distance(page, 'newhorizons', id)) / least, { timeout: 20_000 }).toBeGreaterThan(0.9)
+    const [still, moved] = [await place(page, id), await place(page, 'newhorizons')]
+    expect(Math.hypot(still.x - body.x, still.y - body.y)).toBeLessThan(5)
+    expect(Math.hypot(moved.x - probe.x, moved.y - probe.y)).toBeGreaterThan(100)
+  })
+})
+
 test('what comes after JPL’s data was made is called planned', async ({ page }) => {
   await start(page)
   await goTo(page, 'juice')
@@ -293,7 +319,7 @@ test.describe('with motion', () => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true })
   // One page for each: WebKit allows 100 changes of the history in ten seconds, which nobody but a test makes.
-  for (const [name, stops] of [['Views and controls', 8], ['How big is it?', 7], ['Four planets', 7], ['Moons worth', 8]] as const) {
+  for (const [name, stops] of [['Views and controls', 8], ['How big is it?', 7], ['Four planets', 7], ['Moons worth', 8], ['Eight planets', 10]] as const) {
     test(`text and buttons of every stop fit, and leave room for what they are about: ${name}`, async ({ page }) => {
       await start(page)
       const { y: bar } = (await page.locator('#scale').boundingBox())!

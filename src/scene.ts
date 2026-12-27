@@ -715,7 +715,7 @@ export class Globe {
     uShell!.value.w = 1
   }
 
-  /** Puts the measured surface in place of the smooth one. Its corners are in km already. */
+  /** Puts the measured surface in place of the smooth one. Its corners are in km already, and `columns` of them go around it. */
   setShape(shape: THREE.BufferGeometry[], columns: number) {
     this.shape = shape
     // From there on, half as many still leave less than three pixels between two of them.
@@ -1227,7 +1227,7 @@ export class SolarScene {
         g.setAttribute('uv', places)
         g.setIndex(new THREE.BufferAttribute(net, 1))
         return g
-      }), SHAPES[id]!.columns)
+      }), SHAPES[id]!.columns * SHAPES[id]!.pieces.length)
     }, (id) => this.globes.get(id)!.dropShape(), shapeFailed)
     this.hazes = new HazeLoader((id, tables) => this.globes.get(id)!.setHaze(tables))
     for (const { id } of BODIES) if (!isDeep(id)) this.globe(id)
