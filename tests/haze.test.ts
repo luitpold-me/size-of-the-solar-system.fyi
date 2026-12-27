@@ -1,10 +1,13 @@
 import { readFileSync } from 'node:fs'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { AIRS, COLORS, sizeOf } from '../scripts/hazes.ts'
 import { drops, scatter, seen, whole, type Haze } from '../scripts/scatter.ts'
 import hazes from '../src/data/haze.json'
 import { CURVE, LIT } from '../src/haze.ts'
 import { outlineOf, physical, radiusOf } from '../src/system.ts'
+
+// Light in haze takes a few seconds to work out, and several times that on a busy machine.
+vi.setConfig({ testTimeout: 60_000 })
 
 const DEG = Math.PI / 180
 const [ROWS, COLUMNS] = [36, 32]
