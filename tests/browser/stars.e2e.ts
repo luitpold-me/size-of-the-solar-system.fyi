@@ -171,6 +171,26 @@ test('a constellation looks as from Earth, falls apart, and comes together again
   await expect(page.locator('#title')).toBeHidden()
 })
 
+test('among the planets, no other star has a name or gets in the way of a finger', async ({ page }) => {
+  const named = () => page.evaluate(() => window.app.places.filter(({ id }) => id.startsWith('star-')).length)
+  // Jupiter's moons, with Orion behind them.
+  await page.goto('/#at=jupiter&view=free&km=5e6&turn=264,25&time=2026-12-26T12:00:00Z&paused&card=jupiter')
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  await frames(page, 20)
+  const behind = (await spots(page, ORION)).filter((s) => s.free)
+  expect(behind.length).toBeGreaterThan(3)
+  expect(await named()).toBe(0)
+  for (const { x, y } of behind) {
+    await page.mouse.click(x, y)
+    await frames(page, 4)
+    expect(await away(page)).toBeLessThan(0.001)
+    // Jupiter is let go of at most, as after any tap beside it.
+    await expect(words(page)).not.toContainText(/light-years|Milky Way/)
+  }
+  await page.getByRole('button', { name: 'Stars we see' }).click()
+  await expect.poll(named).toBeGreaterThan(10)
+})
+
 test('the card of a constellation lists its stars, nearest first, and says which distance is unknown', async ({ page }) => {
   await start(page)
   await search(page, 'the hunter')

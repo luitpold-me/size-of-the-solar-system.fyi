@@ -300,7 +300,7 @@ It leads from the name to brackets around what is named. The bright piece that r
 
 [`src/labels.ts`](../src/labels.ts)
 
-At a stop of a tour, probes, asteroids, and borders that its text is not about go without a name. Planets always get theirs if there is room, everything else by importance until the screen has enough, about 11 names on a phone. A name comes or goes only after its place has been free or taken for a fifth of a second, or names would flash while the view flies. The Sun, the planets, and the center of the galaxy are bold, and what is only a point here, like all other stars, is gray. Dots can be switched off, then only names and lines lead to what is too small to see.
+At a stop of a tour, probes, asteroids, and borders that its text is not about go without a name. Planets always get theirs if there is room, everything else by importance until the screen has enough, about 11 names on a phone. Other stars have none until the view is 3 light-years high, unless a constellation or a tour is about them: a finger that misses a moon would hit one and leave the solar system. A name comes or goes only after its place has been free or taken for a fifth of a second, or names would flash while the view flies. The Sun, the planets, and the center of the galaxy are bold, and what is only a point here, like all other stars, is gray. Dots can be switched off, then only names and lines lead to what is too small to see.
 
 ### Details
 
