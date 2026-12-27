@@ -29,10 +29,14 @@ const FILES = import.meta.glob<string>('./data/haze-*.bin', { eager: true, query
 /** Loads the tables when somebody comes close enough to see a globe. Until they are there, it is a plain ball as large as its haze. */
 export class HazeLoader {
   private readonly asked = new Set<BodyId>()
+  /** Those that did not arrive so far. */
+  private readonly missing = new Set<BodyId>()
   private readonly wear: (id: BodyId, tables: HazeTables) => void
+  private readonly failed: (id: BodyId) => void
 
-  constructor(wear: (id: BodyId, tables: HazeTables) => void) {
+  constructor(wear: (id: BodyId, tables: HazeTables) => void, failed: (id: BodyId) => void) {
     this.wear = wear
+    this.failed = failed
   }
 
   /** Called for every globe in view, with its radius in pixels of the screen. */
@@ -45,6 +49,9 @@ export class HazeLoader {
       this.wear(id, hazeTables(await answer.arrayBuffer()))
     } catch (error) {
       console.error(error)
+      // Said once. It is tried again without a word.
+      if (!this.missing.has(id)) this.failed(id)
+      this.missing.add(id)
       setTimeout(() => this.asked.delete(id), RETRY_MS)
     }
   }

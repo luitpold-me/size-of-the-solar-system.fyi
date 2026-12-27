@@ -48,7 +48,7 @@ import { Sound } from './sound.ts'
 import { answers } from './answers.ts'
 import { Sky } from './sky.ts'
 import { LoadError, distances, readStars, starCurves } from './stars.ts'
-import { AU_KM, C_KM_S, SolarSystem, add, closestTo, dot, isPoint, length, LY_KM, orbitKm, outlineOf, physical, radiusOf, scale, sub, unit } from './system.ts'
+import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, LY_KM, orbitKm, outlineOf, physical, radiusOf, reachOf, scale, sub, unit } from './system.ts'
 import { RANGE, fromUnix, now, toUnix } from './time.ts'
 import { KM, formatKm, formatSize, formatSpeed, sig, us } from './units.ts'
 import { firstFlight } from './tour.ts'
@@ -80,7 +80,7 @@ async function start() {
   // What index.html says itself.
   for (const el of document.querySelectorAll('main > [aria-label], #bar [aria-label]')) el.ariaLabel = tr(el.ariaLabel!)
   for (const el of document.querySelectorAll('button small, #modes span, #skip, #sideways')) el.textContent = tr(el.textContent)
-  const scene = new SolarScene(canvas, (id) => say(tr`The picture of ${called(id)} could not be loaded.`), (id) => say(tr`The shape of ${called(id)} could not be loaded.`))
+  const scene = new SolarScene(canvas, (id) => say(tr`The picture of ${called(id)} could not be loaded.`), (id) => say(tr`The shape of ${called(id)} could not be loaded.`), (id) => say(tr`The haze of ${called(id)} could not be loaded.`))
   const [ephemeris, stars, away, rings] = await Promise.all([load(firstFile, true), load(starsFile), load(distancesFile), load(ringsFile)])
   const table = readStars(stars, away)
   const starsAway = distances(table)
@@ -1022,7 +1022,7 @@ async function start() {
     for (const b of cast) {
       if (!system.exists(b.id, t)) continue
       const p = system.position(b.id, t)
-      const closest = isPoint(b.id) ? 100 : closestTo(b.id)
+      const closest = isPoint(b.id) ? 100 : reachOf(b.id) * 1.05
       const out = sub(eye, p)
       // Far from the Sun, the digits can run out so that the eye is exactly in the middle. From there, straight back.
       if (length(out) < closest) eye = add(p, scale(length(out) ? unit(out) : unit(scale(camera.basis().forward, -1)), closest))
@@ -1039,7 +1039,7 @@ async function start() {
     if (isDeep(to)) return
     if (!system.has(to)) return later(() => startRide(to))
     if (!system.exists(to, t0)) return refuse(absence(to, t0, system).text)
-    const aim = system.aimLight(to, t0, radiusOf(to))
+    const aim = system.aimLight(to, t0, outlineOf(to))
     if (!aim) return refuse(tr`The data for ${called(to)} ends before this light would arrive.`)
     leave()
     sound.play('ride')
@@ -1804,7 +1804,7 @@ async function start() {
     const time = node('span')
     el.append(time)
     const update = () => {
-      const aim = system.aimLight(id, t, radiusOf(id))
+      const aim = system.aimLight(id, t, outlineOf(id))
       set(time, aim ? formatDuration(aim.seconds) : tr('No data'))
     }
     return { el, update }
@@ -2550,7 +2550,7 @@ async function start() {
     if (ride) return gauge.update(ride.startKm + (t - ride.t0) * DAY * C_KM_S, 0, 0)
     if (!camera.perspective) return gauge.update(camera.height, camera.minHeight, camera.maxHeight)
     const id = measured()
-    gauge.update(2 * camera.tan * awayFrom(id), 2 * camera.tan * (isPoint(id) ? 100 : closestTo(id)), 2 * camera.tan * MAX_HEIGHT)
+    gauge.update(2 * camera.tan * awayFrom(id), 2 * camera.tan * (isPoint(id) ? 100 : reachOf(id) * 1.05), 2 * camera.tan * MAX_HEIGHT)
   }
   function tellScale() {
     if (ride) return gauge.say('', tr('from the Sun'), '')

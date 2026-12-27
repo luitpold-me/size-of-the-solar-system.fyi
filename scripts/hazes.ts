@@ -32,7 +32,7 @@ export const AIRS: Partial<Record<BodyId, Air>> = {
    */
   titan: {
     angle: 5.7,
-    range: [0.9, 1.08],
+    range: [0.96, 1.05],
     of(um, radius, fit) {
       const nm = um * 1000
       const [high, middle, low] = [1.012e7 * nm ** -2.339, 2.029e4 * nm ** -1.409, 6.27e2 * nm ** -0.9706]
@@ -41,7 +41,7 @@ export const AIRS: Partial<Record<BodyId, Air>> = {
       const above = fit * between([[430, 0.82], [490, 0.87], [531, 0.9], [555, 0.91], [600, 0.919], [631, 0.925], [671, 0.933]])(nm)
       const below = between([[430, 0.925], [490, 0.945], [531, 0.96], [555, 0.968], [600, 0.981], [631, 0.989], [671, 0.99]])(nm)
       return {
-        floor: radius, top: radius + 500,
+        floor: radius, top: radius + 800,
         loss(r) {
           const h = r - radius
           return h > 140 ? at80 * at140 * Math.exp(-(h - 140) / 45) : h > 80 ? at80 * Math.exp(-(h - 80) / 65) : h > 30 ? middle / 50 : low / 30
@@ -56,14 +56,14 @@ export const AIRS: Partial<Record<BodyId, Air>> = {
   },
   /**
    * Clouds that become opaque from above at 70 km and thin out by a factor of e over 4 km (García Muñoz and Mills 2012), of the
-   * drops that Hansen and Hovenier found in 1974. What lies below 54 km sends most of the light back. How much exactly
+   * drops that Hansen and Hovenier found in 1974. What lies below 56 km sends most of the light back. How much exactly
    * makes no difference, because it is fitted.
    */
   venus: {
     angle: 0,
-    range: [0.99, 1],
+    range: [0.997, 1],
     of: (um, radius, fit) => ({
-      floor: radius + 54, top: radius + 105,
+      floor: radius + 56, top: radius + 130,
       loss: (r) => Math.exp(-(r - radius - 70) / 4) / 4,
       albedo: () => fit,
       // A screen's color stands for a band of waves. A single one would show stripes in rainbow colors that nobody sees.

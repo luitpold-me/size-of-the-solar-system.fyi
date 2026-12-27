@@ -405,10 +405,10 @@ const turned = (degrees: number): Note => ({ text: tr`Small swings are left out.
 const CLOSE_TWIN: Note = { text: tr('A much fainter star circles it closely, within days. It is not shown.'), source: ['torres2022'] }
 const CLOSE_TWIN_ALULA: Note = { text: tr('A fainter star circles it closely, too. It is not shown.'), source: ['griffin1998'] }
 
-/** Everything else worth knowing about a picture, or the lack of one. The brightened night side is added where it applies. */
 /** How much its haze adds to what is seen of a body, from side to side. */
 const wider = (id: BodyId, digits: number) => formatKm(2 * (outlineOf(id) - radiusOf(id)), digits)
 
+/** Everything else worth knowing about a picture, or the lack of one. The brightened night side is added where it applies. */
 const NOTES: Partial<Record<BodyId, Note[]>> = {
   'star-betelgeuse': [{ text: tr('Its distance is disputed. This one was measured with radio telescopes and the Hipparcos satellite. A model of how the star swells and shrinks puts it at about 550 light-years.'), source: ['harper', 'joyce'] }],
   'star-deneb': [{ text: tr('Its distance is disputed. This one is from the Hipparcos satellite. Its spectrum says about 2,600 light-years, and then it would be 1.7 times as large.'), source: ['schiller2008'] }],
@@ -700,7 +700,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   } else {
     const share = b.albedos ? tr`${sig(b.albedos[0] * 100, 2)} to ${percent(b.albedos[1])}` : b.albedoBelow ? tr`less than ${percent(b.albedoBelow)}` : percent(b.albedo!)
     const why = b.albedoBelow ? tr('. Half of that is shown.') : b.albedosBy && { side: tr(', depending on the side. The middle is shown.'), study: tr(', depending on the study. The middle is shown.') }[b.albedosBy]
-    notes.push({ text: tr`${b.color ? tr('Without a map, it is drawn in the measured average color of its disk') : tr('Its color is not known here, so it is plain gray')}. Fully lit, it looks ${share} as bright as a white disk of its size${why ?? '.'}`, source: measured })
+    notes.push({ text: tr`${outlineOf(id) > radiusOf(id) ? tr('Seen as a whole, its disk has the measured brightness and color') : b.color ? tr('Without a map, it is drawn in the measured average color of its disk') : tr('Its color is not known here, so it is plain gray')}. Fully lit, it looks ${share} as bright as a white disk of its size${why ?? '.'}`, source: measured })
     if (b.albedo! > 2 / 3 && outlineOf(id) === radiusOf(id)) notes.push({ text: tr('It throws more light straight back than a matte white ball could, so it is drawn as bright as the screen allows.'), source: [b.from.albedo!] })
   }
   if (EGGS[id]) notes.push(EGGS[id])
@@ -918,7 +918,7 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
   // The same way as on the light ride: from surface to surface.
   if (id === 'earth') {
     // Light that leaves in the last minutes of 2099 arrives after the data ends.
-    const aim = system.aimLight(id, t, radiusOf(id))
+    const aim = system.aimLight(id, t, outlineOf(id))
     addMain(tr('Sunlight needs'), aim ? tr`${formatDuration(aim.seconds)}, from surface to surface` : tr('No data'), 'horizons', 'light')
   }
   else {

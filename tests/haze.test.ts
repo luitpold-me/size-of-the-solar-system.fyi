@@ -1,16 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { AIRS, COLORS, sizeOf } from '../scripts/hazes.ts'
-import { drops, scatter, whole, type Haze } from '../scripts/scatter.ts'
+import { drops, scatter, seen, whole, type Haze } from '../scripts/scatter.ts'
 import hazes from '../src/data/haze.json'
 import { CURVE, LIT } from '../src/haze.ts'
-import { closestTo, outlineOf, physical, radiusOf } from '../src/system.ts'
+import { outlineOf, physical, radiusOf } from '../src/system.ts'
 
 const DEG = Math.PI / 180
-const COLUMNS = 32
+const [ROWS, COLUMNS] = [36, 32]
 const hazeOf = (id: 'titan' | 'venus', color: number) => AIRS[id]!.of(COLORS[color], sizeOf(id), hazes[id].fit[color])
 const brightness = (haze: Haze, radius: number) => {
-  const light = scatter(haze, 24, COLUMNS)
+  const light = scatter(haze, ROWS, COLUMNS)
   return (degrees: number) => whole(haze, light, COLUMNS, degrees * DEG, radius, 18)
 }
 /** Working out a haze takes a while, so each is kept. */
@@ -153,11 +153,19 @@ test('haze makes a body look as wide as others have measured', () => {
   expect(outlineOf('mars')).toBe(radiusOf('mars'))
 })
 
-test('the files hold what the shader reads, and no view gets into the haze', () => {
+test('the haze fades out before it ends, also with the Sun behind it', () => {
+  // In steps of a screen that has 255: one cannot be seen on black.
+  for (const [id, color] of [['titan', 2], ['venus', 1]] as const) {
+    const haze = hazeOf(id, color)
+    const light = scatter(haze, ROWS, COLUMNS)
+    for (const degrees of [120, 150, 165, 172]) expect(12.92 * 255 * seen(haze, light, COLUMNS, haze.top - 2, 0, degrees * DEG), `${id} at ${degrees}°`).toBeLessThan(1)
+  }
+})
+
+test('the files hold what the shader reads', () => {
   for (const id of ['titan', 'venus'] as const) {
     expect(readFileSync(`src/data/haze-${id}.bin`).byteLength).toBe(2 * 3 * (CURVE.width * 2 + LIT.columns * 2 * (LIT.rows + 1)))
     const { floor, top, opaque, edge } = hazes[id]
     expect([floor, opaque, edge, top]).toEqual([floor, opaque, edge, top].sort((a, b) => a - b))
-    expect(closestTo(id)).toBeGreaterThanOrEqual(radiusOf(id) + top)
   }
 })

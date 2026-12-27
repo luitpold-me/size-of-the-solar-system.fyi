@@ -97,13 +97,10 @@ export const physical = (id: BodyId): Physical | undefined => PHYSICAL[id]
 
 /** Largest radius, km. Probes and moons of unknown size are points. */
 export const radiusOf = (id: BodyId) => physical(id)?.radii?.[0] ?? 0
-const hazeOf = (id: BodyId) => (hazes as Partial<Record<BodyId, { top: number; edge: number }>>)[id]
 /** Radius of what the eye sees, km. Thick haze hides the ground and makes a body look wider. */
-export const outlineOf = (id: BodyId) => radiusOf(id) + (hazeOf(id)?.edge ?? 0)
+export const outlineOf = (id: BodyId) => radiusOf(id) + ((hazes as Partial<Record<BodyId, { edge: number }>>)[id]?.edge ?? 0)
 /** How far from the center its highest ground is, or the edge of its haze, km. */
 export const reachOf = (id: BodyId) => Math.max(outlineOf(id), (shapes as Partial<Record<BodyId, { reach: number }>>)[id]?.reach ?? 0)
-/** How close a view may come to the center, km: not into the ground, and not into haze, which is only drawn from outside. */
-export const closestTo = (id: BodyId) => Math.max(reachOf(id) * 1.05, radiusOf(id) + (hazeOf(id)?.top ?? 0))
 
 /** Something whose place is known, but not its size, or that is far too small to matter. */
 export const isPoint = (id: BodyId) => !radiusOf(id)

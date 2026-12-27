@@ -158,6 +158,8 @@ uniform vec3 uRadii;
 uniform mat3 uAxes;
 uniform vec3 uSun;
 vec3 toAir(vec3 v) { return (v * uAxes) / uRadii * uRadii.x; }
+// Where the viewer is on a ray, counted from the point closest to the center.
+float eyeAlong(vec3 d) { return uK > 0.0 ? dot(toAir(vec3(0.0, 0.0, -1.0 / uK) - uCenter), d) : -1.0e20; }
 // Where a ray crosses a sphere around the planet; x > y means it misses.
 vec2 crossing(vec3 p, vec3 d, float r) {
   float b = dot(p, d);
@@ -289,7 +291,7 @@ void main() {
   vec3 side = toAir(vView - uCenter);
   side -= d * dot(side, d);
   float wide = fwidth(length(side));
-  if (uShell.w > 0.5) light = hazelight(side, d, normalize(toAir(uSun)), wide, through);
+  if (uReady > 0.5) light = hazelight(side, d, normalize(toAir(uSun)), eyeAlong(d), wide, through);
 #endif
   light += dark;
 #endif
@@ -335,15 +337,28 @@ void main() {
   side -= d * dot(side, d);
   float aside = length(side);
   float wide = fwidth(aside);
-  if (uShell.w < 0.5 || dot(vNormal, ray) < 0.0) discard;
+  float eye = eyeAlong(d);
+  if (uReady < 0.5 || dot(vNormal, ray) < 0.0) discard;
   // What is well inside of the opaque part is behind it. Being a polygon, the globe leaves slivers of it open.
-  if (aside > uShell.y + wide * 0.5 || aside < uShell.z * 0.998 - wide) discard;
+  if (aside > uShell.y + wide * 0.5 || (eye < 0.0 && aside < uShell.z * 0.996 - wide)) discard;
   vec3 through;
-  vec3 light = hazelight(side, d, s, wide, through);
-  float gone = dot(through, vec3(1.0 / 3.0));
-  light += uColor * uNight * (1.0 - max(dot(side / aside, s), 0.0)) * (1.0 - gone);
-  outColor = vec4(encode(light), gone);
+  vec3 light = hazelight(side, d, s, eye, wide, through);
+  float passed = dot(through, vec3(1.0 / 3.0));
+  light += uColor * uNight * (1.0 - max(dot(side / aside, s), 0.0)) * (1.0 - passed);
+  outColor = vec4(encode(light), passed);
   gl_FragDepth = depthOf(uCenter.z + closest(vView, ray, uCenter).z);
+}`
+
+/** Hides lines and dots from the edge of the haze on. They come after it, so it cannot dim them. */
+const COVER_FRAGMENT = /* glsl */ `
+in vec3 vNormal;
+in vec3 vView;
+in vec2 vUv;
+uniform float uReady;
+void main() {
+  if (uReady < 0.5) discard;
+  outColor = vec4(0.0);
+  gl_FragDepth = depthOf(vView.z);
 }`
 
 // The Sun and all other stars, each as bright as a screen can be.
@@ -612,6 +627,10 @@ export class Globe {
   private radius = 0
   /** Air, haze, corona or the light around a black hole, drawn only when it would cover at least a pixel. */
   readonly halo: THREE.Mesh | null = null
+  /** Hides what is behind the edge of haze. */
+  readonly cover: THREE.Mesh | null = null
+  /** How large the globe itself is drawn, compared with the solid body. */
+  private readonly ball = { value: 1 }
   readonly rings: THREE.Mesh[] = []
   /** The pictures of the light around a black hole. */
   readonly glow = { value: BLACK as THREE.Texture }
@@ -643,7 +662,7 @@ export class Globe {
       uRings: { value: null as THREE.Texture | null },
       ...(haze && {
         uCurve: { value: BLACK as THREE.Texture }, uLit: { value: BLACK as THREE.Texture }, uSlim: { value: haze.slim }, uFull: { value: haze.full },
-        uShell: { value: new THREE.Vector4(radii[0] + haze.floor, radii[0] + haze.top, radii[0] + haze.opaque, 0) },
+        uShell: { value: new THREE.Vector4(...[haze.floor, haze.top, haze.opaque, haze.edge].map((h) => radii[0] + h)) }, uReady: { value: 0 },
       }),
     }
     if (options.reach) {
@@ -655,7 +674,7 @@ export class Globe {
       : haze ? `#define HAS_HAZE\n${ROUND_GLSL}${HAZE_GLSL}${PLANET_FRAGMENT}`
       : options.rings ? `#define HAS_RINGS\n${RINGS_GLSL}${PLANET_FRAGMENT}` : define + PLANET_FRAGMENT
     // So many corners pay off only if the far side is left out before it is painted.
-    this.mesh = new THREE.Mesh(GLOBE, haze ? material(HALO_VERTEX, surface, { ...this.uniforms, uHalo: { value: 1 + haze.opaque / radii[0] } })
+    this.mesh = new THREE.Mesh(GLOBE, haze ? material(HALO_VERTEX, surface, { ...this.uniforms, uHalo: this.ball })
       : material(define + GLOBE_VERTEX, surface, this.uniforms, this.shade ? { side: THREE.FrontSide } : {}))
     this.mesh.frustumCulled = false
     if (options.rings) {
@@ -673,12 +692,20 @@ export class Globe {
     if (options.faint) this.faint = new Faint(options.faint, this.uniforms)
     if (!corona && !options.air && !glow && !haze) return
     this.haloKm = corona ? radii[0] * (CORONA_RADII - 1) : glow ? glow.km - radii[0] : haze ? haze.top : AIR.topKm
-    this.halo = new THREE.Mesh(GLOBE, material(HALO_VERTEX, corona ? CORONA_FRAGMENT : glow ? HOLE_FRAGMENT : haze ? ROUND_GLSL + HAZE_GLSL + HAZE_FRAGMENT : AIR_GLSL + AIR_FRAGMENT,
-      { ...this.uniforms, uHalo: { value: 1 + this.haloKm / radii[0] }, ...(glow && { uGlow: this.glow }) }, {
+    this.halo = new THREE.Mesh(haze ? SMALL_GLOBE : GLOBE, material(HALO_VERTEX, corona ? CORONA_FRAGMENT : glow ? HOLE_FRAGMENT : haze ? ROUND_GLSL + HAZE_GLSL + HAZE_FRAGMENT : AIR_GLSL + AIR_FRAGMENT,
+      // The coarse net of the haze cuts a little into its shell, so it is larger by as much.
+      { ...this.uniforms, uHalo: { value: (1 + this.haloKm / radii[0]) * (haze ? 1.003 : 1) }, ...(glow && { uGlow: this.glow }) }, {
         transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
         blendSrc: THREE.OneFactor, blendDst: options.air || haze ? THREE.SrcAlphaFactor : THREE.OneFactor,
       }))
     this.halo.frustumCulled = false
+    if (!haze) return
+    this.ball.value = 1 + haze.edge / radii[0]
+    this.cover = new THREE.Mesh(SMALL_GLOBE, material(HALO_VERTEX, COVER_FRAGMENT, { ...this.uniforms, uHalo: { value: 1 + haze.edge / radii[0] } }, { transparent: true, colorWrite: false }))
+    this.cover.frustumCulled = false
+    // After rings, and before the lines.
+    this.halo.renderOrder = -0.5
+    this.cover.renderOrder = -0.25
   }
 
   /** Radius with everything around it. */
@@ -691,9 +718,12 @@ export class Globe {
     const radius = this.radius = this.radii[0] * pxPerKm
     this.mesh.visible = radius > 0.25
     this.mesh.geometry = this.shape.length ? this.shape[Math.min(this.shape.length - 1, Math.max(0, Math.ceil(Math.log2(this.finest / radius / density))))]
-      : radius > SMALL_PX ? GLOBE : SMALL_GLOBE
+      // Haze is calculated for each pixel anew, so its net only has to be there.
+      : radius > SMALL_PX && !this.cover ? GLOBE : SMALL_GLOBE
     // Only globes that are drawn get a place. From where the Sun is a point, its corona is far too faint to see.
-    if (this.halo) this.halo.visible = this.mesh.visible && this.haloKm * pxPerKm > 0.5
+    // With the Sun behind it, haze sends more light than the globe.
+    if (this.halo) this.halo.visible = this.mesh.visible && (this.cover !== null || this.haloKm * pxPerKm > 0.5)
+    if (this.cover) this.cover.visible = this.mesh.visible
     for (const mesh of this.rings) mesh.visible = this.mesh.visible && this.uniforms.uRings.value !== null
     this.faint?.show(pxPerKm)
   }
@@ -708,11 +738,13 @@ export class Globe {
     uGeodetic.value = geodetic
   }
 
+  /** From then on, the globe is only what is opaque. */
   setHaze({ curve, lit }: HazeTables) {
-    const { uCurve, uLit, uShell } = this.uniforms
+    const { uCurve, uLit, uReady, uShell } = this.uniforms
     uCurve!.value = curve
     uLit!.value = lit
-    uShell!.value.w = 1
+    uReady!.value = 1
+    this.ball.value = uShell!.value.z / this.radii[0]
   }
 
   /** Puts the measured surface in place of the smooth one. Its corners are in km already, and `columns` of them go around it. */
@@ -1211,7 +1243,7 @@ export class SolarScene {
   private middle = { value: new THREE.Vector2() }
   private corner = { value: 1 }
   private camera = new THREE.Camera()
-  constructor(canvas: HTMLCanvasElement, mapFailed: (id: BodyId) => void, shapeFailed: (id: BodyId) => void) {
+  constructor(canvas: HTMLCanvasElement, mapFailed: (id: BodyId) => void, shapeFailed: (id: BodyId) => void, hazeFailed: (id: BodyId) => void) {
     // Dense screens do without edge smoothing: it doubles the work, and lines and air fade out on their own.
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' })
     this.renderer.autoClear = false
@@ -1229,7 +1261,7 @@ export class SolarScene {
         return g
       }), SHAPES[id]!.columns * SHAPES[id]!.pieces.length)
     }, (id) => this.globes.get(id)!.dropShape(), shapeFailed)
-    this.hazes = new HazeLoader((id, tables) => this.globes.get(id)!.setHaze(tables))
+    this.hazes = new HazeLoader((id, tables) => this.globes.get(id)!.setHaze(tables), hazeFailed)
     for (const { id } of BODIES) if (!isDeep(id)) this.globe(id)
     this.world.add(this.guides)
     const all = new THREE.BufferGeometry()
@@ -1256,6 +1288,7 @@ export class SolarScene {
     this.globes.set(id, g)
     this.world.add(g.mesh)
     if (g.halo) this.world.add(g.halo)
+    if (g.cover) this.world.add(g.cover)
     if (g.rings.length) this.world.add(...g.rings)
     if (g.faint) this.world.add(g.faint.mesh)
     if (b.glow) this.light(g)

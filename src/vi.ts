@@ -6,6 +6,7 @@
 const words: Record<string, string> = {
   // Interface
   'The shape of {0} could not be loaded.': 'Không tải được hình dạng của {0}.',
+  'The haze of {0} could not be loaded.': 'Không tải được lớp sương của {0}.',
   'The picture of {0} could not be loaded.': 'Không tải được hình ảnh của {0}.',
   'The asteroids and icy bodies could not be loaded.': 'Không tải được các tiểu hành tinh và thiên thể băng.',
   'The music could not be loaded.': 'Không tải được nhạc.',
@@ -576,6 +577,7 @@ const words: Record<string, string> = {
   ', depending on the side. The middle is shown.': ', tùy theo phía. Ở đây hiển thị giá trị giữa.',
   ', depending on the study. The middle is shown.': ', tùy theo nghiên cứu. Ở đây hiển thị giá trị giữa.',
   '{0}. Fully lit, it looks {1} as bright as a white disk of its size{2}': '{0}. Khi được chiếu sáng hoàn toàn, độ sáng của nó là {1} so với một đĩa trắng cùng kích thước{2}',
+  'Seen as a whole, its disk has the measured brightness and color': 'Nhìn tổng thể, đĩa của nó có độ sáng và màu sắc đúng như đo được',
   'Without a map, it is drawn in the measured average color of its disk': 'Vì không có bản đồ, nó được vẽ bằng màu trung bình đo được của đĩa',
   'Its color is not known here, so it is plain gray': 'Ở đây chưa có màu của nó, nên nó có màu xám trơn',
   'It throws more light straight back than a matte white ball could, so it is drawn as bright as the screen allows.': 'Nó phản chiếu ngược thẳng lại còn nhiều ánh sáng hơn cả một quả cầu trắng nhám, nên nó được vẽ sáng hết mức màn hình cho phép.',

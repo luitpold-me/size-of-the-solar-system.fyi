@@ -21,7 +21,7 @@ export interface HazeInfo {
 /** One row over the angle by which light is turned, and one over the height. */
 export const CURVE = { width: 181 }
 /** A row for each height and one for the ground, a column for each height of the Sun: first for light scattered once, then for light scattered often. */
-export const LIT = { rows: 32, columns: 96 }
+export const LIT = { rows: 40, columns: 96 }
 /** The cosines of the angle between the Sun and straight up lie evenly in the table around the horizon up to about this, and farther apart above. */
 const EVEN = 0.05
 const WIDE = Math.asinh(1 / EVEN)
@@ -35,23 +35,26 @@ export const HAZE_GLSL = /* glsl */ `
 // Not in low precision, which is what phones may take without this: straight ahead, the first goes up to 200.
 uniform highp sampler2D uCurve;
 uniform highp sampler2D uLit;
-uniform vec4 uShell;   // the lowest and the highest place in the tables and the edge of what is opaque, km from the center, and whether the tables are there
+uniform vec4 uShell;   // km from the center: the lowest and the highest place in the tables, the top of what is opaque, and the edge to the eye
+uniform float uReady;  // whether the tables are there
 uniform vec3 uSlim;
 uniform vec3 uFull;
 
 float columnOf(float up) { return (asinh(up / ${EVEN}) / ${WIDE.toFixed(6)} + 1.0) * 0.5 * (${COLUMNS} - 1.0) + 0.5; }
 
 // Light that comes from the haze and what is below it along a ray that passes the center at \`side\`; \`through\` is what gets
-// past. Loss and light are put together exactly within each step. Against a fine sum, 8 steps are off by 0.5 of 255
-// brightness levels on average, and by 6 at worst.
-vec3 along(vec3 side, vec3 d, vec3 s, out vec3 through) {
+// past. The viewer is at \`eye\`, counted along the ray from there, and may be in the haze. Loss and
+// light are put together exactly within each step. Against a fine sum, 10 steps down to the lowest place are off by 0.4 of
+// 255 brightness levels on average, and by 5 at worst.
+vec3 along(vec3 side, vec3 d, vec3 s, float eye, out vec3 through) {
   float aside = dot(side, side);
   float size = uShell.y - uShell.x;
   float reach = sqrt(max(uShell.y * uShell.y - aside, 0.0));
   float low = uShell.x * uShell.x - aside;
-  bool ends = low > 0.0;
-  int steps = ends ? 8 : 16;
-  float dt = ((ends ? -sqrt(low) : reach) + reach) / float(steps);
+  bool ends = low > 0.0 && eye < -sqrt(low);
+  float from = clamp(eye, -reach, reach);
+  int steps = ends ? 10 : 20;
+  float dt = ((ends ? -sqrt(low) : reach) - from) / float(steps);
   float turned = acos(clamp(dot(d, s), -1.0, 1.0)) / PI;
   vec3 once = texture(uCurve, vec2((turned * ${(CURVE.width - 1).toFixed(1)} + 0.5) / ${CURVE.width.toFixed(1)}, 0.25)).rgb;
   vec3 taken = vec3(0.0);
@@ -59,7 +62,7 @@ vec3 along(vec3 side, vec3 d, vec3 s, out vec3 through) {
   vec3 straight = vec3(1.0);
   vec3 sum = vec3(0.0);
   for (int i = 0; i < steps; i++) {
-    vec3 q = side + d * ((float(i) + 0.5) * dt - reach);
+    vec3 q = side + d * (from + (float(i) + 0.5) * dt);
     float r = length(q);
     float h = clamp((r - uShell.x) / size, 0.0, 1.0);
     vec2 at = vec2(columnOf(dot(q, s) / r), (h * (${ROWS} - 1.0) + 0.5) / (${ROWS} + 1.0));
@@ -81,18 +84,19 @@ vec3 along(vec3 side, vec3 d, vec3 s, out vec3 through) {
 
 // The same for a pixel \`wide\` km across. At the edge, the haze can be thinner than that: from one point alone, a ring of
 // light would break into dashes.
-vec3 hazelight(vec3 side, vec3 d, vec3 s, float wide, out vec3 through) {
+vec3 hazelight(vec3 side, vec3 d, vec3 s, float eye, float wide, out vec3 through) {
   float aside = length(side);
-  float edge = uShell.y - uShell.z;
-  if (wide < 0.1 * edge || aside + wide < uShell.z) return along(side, d, s, through);
+  // From the opaque part to the edge, the haze gets about ten times thinner.
+  int rays = aside + wide < uShell.z ? 1 : int(clamp(ceil(wide / (0.45 * (uShell.w - uShell.z))), 1.0, 5.0));
   vec3 sum = vec3(0.0);
   through = vec3(0.0);
-  for (int i = 0; i < 5; i++) {
-    float r = aside + (float(i) - 2.0) * 0.2 * wide;
+  for (int i = 0; i < rays; i++) {
+    float r = aside + ((float(i) + 0.5) / float(rays) - 0.5) * wide;
     vec3 passed = vec3(1.0);
-    if (r < uShell.y) sum += along(side / aside * r, d, s, passed) * 0.2;
-    through += passed * 0.2;
+    if (r < uShell.y) sum += along(rays == 1 ? side : side / aside * r, d, s, eye, passed);
+    through += passed;
   }
-  return sum;
+  through /= float(rays);
+  return sum / float(rays);
 }
 `
