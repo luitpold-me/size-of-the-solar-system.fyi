@@ -60,6 +60,9 @@ export const SOURCES = {
   marsTint: { label: 'Tint of Mars, Tianwen-1, Liu et al. 2024 (CC BY 4.0)', url: 'https://doi.org/10.1016/j.scib.2024.04.045' },
   vestaMap: { label: 'Map of Vesta, NASA Trek, DLR and the Dawn team', url: 'https://trek.nasa.gov/vesta/TrekWS/rest/cat/metadata/fgdc/html?label=Vesta_Dawn_HAMO_TrueClr_DLR_global_74ppd_IAU' },
   shapeFiles: { label: 'Files of the shapes, NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/dsk/' },
+  deimosFile: { label: 'File of the shape, ESA SPICE Service at NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/MEX/kernels/dsk/' },
+  ryuguFile: { label: 'File of the shape, Hayabusa2 at NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/dsk/' },
+  bennuFile: { label: 'File of the shape, OSIRIS-REx at NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/dsk/' },
   phobosShape: { label: 'Shape of Phobos, Willner et al. 2014', url: 'https://doi.org/10.1016/j.pss.2013.12.006' },
   deimosShape: { label: 'Shape of Deimos, Thomas 1993', url: 'https://doi.org/10.1006/icar.1993.1130' },
   gaskell: { label: 'Shapes of Eros and Itokawa, Gaskell et al. 2008', url: 'https://hdl.handle.net/10150/656443' },
@@ -289,11 +292,11 @@ const NO_MAP: Note = { text: tr('No map of it is shown, because none could be ch
 /** How the shapes were measured. */
 const SHAPED: Partial<Record<BodyId, Note>> = {
   phobos: { text: tr('Its shape was measured in pictures by Mars Express and the Viking orbiters.'), source: ['phobosShape', 'shapeFiles'] },
-  deimos: { text: tr`Its shape was measured in pictures by the Viking orbiters. One side was seen poorly, so there it can be off by about ${formatKm(0.4, 1)}.`, source: ['deimosShape', 'shapeFiles'] },
+  deimos: { text: tr`Its shape was measured in pictures by the Viking orbiters. One side was seen poorly, so there it can be off by about ${formatKm(0.4, 1)}.`, source: ['deimosShape', 'deimosFile'] },
   eros: { text: tr('Its shape was measured in pictures by NEAR Shoemaker.'), source: ['gaskell', 'shapeFiles'] },
   itokawa: { text: tr('Its shape was measured in pictures by Hayabusa.'), source: ['gaskell', 'shapeFiles'] },
-  ryugu: { text: tr('Its shape was measured in pictures by Hayabusa2.'), source: ['ryuguShape', 'shapeFiles'] },
-  bennu: { text: tr('Its shape was measured by a laser on OSIRIS-REx.'), source: ['bennuShape', 'shapeFiles'] },
+  ryugu: { text: tr('Its shape was measured in pictures by Hayabusa2.'), source: ['ryuguShape', 'ryuguFile'] },
+  bennu: { text: tr('Its shape was measured by a laser on OSIRIS-REx.'), source: ['bennuShape', 'bennuFile'] },
 }
 
 const CLOSE_TWIN: Note = { text: tr('A much fainter star circles it closely, within days. It is not shown.'), source: ['torres2022'] }
@@ -592,7 +595,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
 
 /** What is added to a card while night sides are brightened. */
 export const nightNotes = (id: BodyId): Note[] => [
-  { text: info(id).rings ? tr('The night side, all shadows, and the unlit side of the rings are brightened to show the whole planet.') : tr('The night side is brightened to show the whole globe.'), source: [] },
+  { text: SHAPES[id] ? tr('The night side and all shadows are brightened, as if by a lamp where you are.') : info(id).rings ? tr('The night side, all shadows, and the unlit side of the rings are brightened to show the whole planet.') : tr('The night side is brightened to show the whole globe.'), source: [] },
   ...(MAPS[id]?.lights ? [{ text: tr('Its lights are those of 2016, brightened far more. NASA’s map of them has no color.'), source: ['nightLights'] } as Note] : []),
 ]
 

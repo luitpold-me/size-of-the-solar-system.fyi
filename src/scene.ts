@@ -243,8 +243,9 @@ uniform mat3 uAxes;
 #ifdef HAS_SHAPE
 uniform highp sampler2DShadow uShade;
 uniform float uSoft;
+uniform float uShaded;  // whether there is such a picture
 in vec3 vFromSun;
-const vec2 AROUND[4] = vec2[](vec2(-0.3, -0.9), vec2(0.9, -0.3), vec2(0.3, 0.9), vec2(-0.9, 0.3));
+const vec2 AROUND[8] = vec2[](vec2(-0.38, -0.92), vec2(0.38, 0.92), vec2(0.92, -0.38), vec2(-0.92, 0.38), vec2(0.35, -0.35), vec2(-0.35, 0.35), vec2(0.35, 0.35), vec2(-0.35, -0.35));
 #endif
 void main() {
   vec3 surface = texture(uMap, vUv).rgb * uColor;
@@ -253,8 +254,8 @@ void main() {
   // Also where the ground faces the Sun, a hill or the rest of the body can stand in the way. The edge of such a shadow
   // is only known to about one step of the net, so it is that soft.
   float seen = 0.0;
-  for (int i = 0; i < 4; i++) seen += texture(uShade, vFromSun + vec3(AROUND[i] * uSoft, 0.0));
-  day *= seen / 4.0;
+  for (int i = 0; i < 8; i++) seen += texture(uShade, vFromSun + vec3(AROUND[i] * uSoft, 0.0));
+  day *= mix(1.0, seen / 8.0, uShaded);
 #endif
 #ifdef HAS_RINGS
   day *= throughRings(vView - uCenter, uAxes[2], uSun);
@@ -491,6 +492,8 @@ const plain = (value: number) => {
 }
 const [WHITE, BLACK] = [plain(255), plain(0)]
 
+/** Pixels of the screen for each one of the page. */
+let density = 1
 /** Pixels along each side of what the Sun sees of a body. That is finer than the net of any measured shape. */
 const SHADE_PX = 1024
 const SHADE_VERTEX = /* glsl */ `
@@ -500,6 +503,8 @@ uniform mat3 uFromSun;
 void main() { gl_Position = vec4(uFromSun * (position * uRadii), 1.0); }`
 /** Cosine of how far the Sun may move, seen from the ground, before its shadows are drawn again: a tenth of a degree. */
 const SHADE_AGAIN = Math.cos(Math.PI / 1800)
+/** Bodies with a smaller radius, in pixels, are drawn without their shadows. */
+const SHADE_LEAST = 4
 
 /** What lies in the shadow of a body itself: how far the ground closest to the Sun is, as a picture seen from there. */
 class Shade {
@@ -517,13 +522,19 @@ class Shade {
     depth.compareFunction = THREE.LessEqualCompare
     depth.minFilter = depth.magFilter = THREE.LinearFilter
     this.target = new THREE.WebGLRenderTarget(SHADE_PX, SHADE_PX, { depthTexture: depth, format: THREE.RedFormat, generateMipmaps: false })
-    this.uniforms = { uShade: { value: depth }, uFromSun: { value: new THREE.Matrix3() }, uLift: { value: (7 * reach) / SHADE_PX }, uSoft: { value: 2.5 / SHADE_PX } }
+    // Without a picture yet, three.js puts an empty one of the same kind there.
+    this.uniforms = { uShade: { value: null as THREE.Texture | null }, uFromSun: { value: new THREE.Matrix3() }, uLift: { value: (7 * reach) / SHADE_PX }, uSoft: { value: 3 / SHADE_PX }, uShaded: { value: 0 } }
     this.mesh = new THREE.Mesh(SMALL_GLOBE, new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3, vertexShader: `precision highp float;${SHADE_VERTEX}`, fragmentShader: 'void main() {}',
       uniforms: { uRadii, uFromSun: this.uniforms.uFromSun }, side: THREE.DoubleSide, colorWrite: false,
     }))
     this.mesh.frustumCulled = false
     this.scene.add(this.mesh)
+  }
+
+  forget() {
+    this.sun = [0, 0, 0]
+    this.uniforms.uShade.value = null
   }
 
   /** `sun` points toward the Sun, in the body's own frame. */
@@ -536,6 +547,7 @@ class Shade {
     // Any two directions across. Above a pole, all longitudes are one.
     const [east, north]: [Vec3, Vec3] = flat > 1e-6 ? [[-y / flat, x / flat, 0], [(-x * z) / flat, (-y * z) / flat, flat]] : [[1, 0, 0], [0, 1, 0]]
     this.uniforms.uFromSun.value.set(...east, ...north, -x, -y, -z).multiplyScalar(1 / (1.01 * this.reach))
+    this.uniforms.uShade.value = this.target.depthTexture
     renderer.setRenderTarget(this.target)
     renderer.clear()
     renderer.render(this.scene, camera)
@@ -551,8 +563,10 @@ export class Globe {
   private sun: Vec3 = [0, 0, 1]
   /** Its measured surface with fewer and fewer corners, once it has arrived. */
   private shape: THREE.BufferGeometry[] = []
-  /** The radius in pixels down to which every corner counts. */
+  /** The radius in pixels of the screen down to which every corner counts. */
   private finest = 0
+  /** Its radius in pixels of the page. */
+  private radius = 0
   /** Air, corona or the light around a black hole, drawn only when it would cover at least a pixel. */
   readonly halo: THREE.Mesh | null = null
   readonly rings: THREE.Mesh[] = []
@@ -622,9 +636,9 @@ export class Globe {
 
   /** Draws only what covers enough of a pixel to be seen. `pxPerKm` is measured at the body's own distance. */
   show(pxPerKm: number) {
-    const radius = this.radii[0] * pxPerKm
+    const radius = this.radius = this.radii[0] * pxPerKm
     this.mesh.visible = radius > 0.25
-    this.mesh.geometry = this.shape.length ? this.shape[Math.min(this.shape.length - 1, Math.max(0, Math.ceil(Math.log2(this.finest / radius))))]
+    this.mesh.geometry = this.shape.length ? this.shape[Math.min(this.shape.length - 1, Math.max(0, Math.ceil(Math.log2(this.finest / radius / density))))]
       : radius > SMALL_PX ? GLOBE : SMALL_GLOBE
     // Only globes that are drawn get a place. From where the Sun is a point, its corona is far too faint to see.
     if (this.halo) this.halo.visible = this.mesh.visible && this.haloKm * pxPerKm > 0.5
@@ -654,7 +668,16 @@ export class Globe {
 
   /** Called before anything else is drawn. */
   drawShade(renderer: THREE.WebGLRenderer, camera: THREE.Camera) {
-    if (this.mesh.visible) this.shade?.draw(renderer, camera, this.mesh.geometry, this.sun)
+    if (!this.shade || !this.mesh.visible) return
+    // What is smooth throws no shadow on itself.
+    const shaded = this.shape.length > 0 && this.radius > SHADE_LEAST
+    this.shade.uniforms.uShaded.value = Number(shaded)
+    if (shaded) this.shade.draw(renderer, camera, this.mesh.geometry, this.sun)
+  }
+
+  /** The shadows have to be drawn again. */
+  forgetShade() {
+    this.shade?.forget()
   }
 
   setRings(file: ArrayBuffer) {
@@ -1122,6 +1145,8 @@ export class SolarScene {
     // Dense screens do without edge smoothing: it doubles the work, and lines and air fade out on their own.
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' })
     this.renderer.autoClear = false
+    // While the page is in the background, the graphics memory can be taken away. Maps and shapes are sent there again, but not what was drawn.
+    canvas.addEventListener('webglcontextrestored', () => { for (const g of this.globes.values()) g.forgetShade() })
     this.maps = new MapLoader(this.renderer, (id, map) => this.globes.get(id)!.setMap(map, MAPS[id]!), mapFailed)
     this.shapes = new ShapeLoader((id, { position, normal, uv, nets }) => {
       const [corners, facing, places] = [new THREE.BufferAttribute(position, 3), new THREE.BufferAttribute(normal, 3), new THREE.BufferAttribute(uv, 2)]
@@ -1202,6 +1227,7 @@ export class SolarScene {
 
   resize(width: number, height: number) {
     const ratio = Math.min(2, devicePixelRatio)
+    density = ratio
     this.renderer.setPixelRatio(ratio)
     this.renderer.setSize(width, height, false)
     pixels.value.set(width * ratio, height * ratio)

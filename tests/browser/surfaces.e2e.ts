@@ -49,31 +49,27 @@ const shine = async (page: Page, id: BodyId, east: number, days: number) => {
   await page.evaluate((days) => window.app.setTime(window.app.t + days), off * days)
 }
 
-/** How light the floor of Stickney is, 9 km wide on Phobos, at noon and while the Sun stands 20 degrees high. */
+/** How light the floor of Stickney is, 9 km wide on Phobos, while the Sun stands 20 degrees high, compared with noon. */
 const stickney = async (page: Page) => {
   await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, night: false })))
   await start(page, 'free')
   await goTo(page, 'phobos')
-  const light: number[] = []
-  for (const away of [0, 70]) {
-    await shine(page, 'phobos', 311 + away, 0.3189)
-    await page.waitForLoadState('networkidle')
-    light.push(await lightAt(page, 'phobos', 311, 1))
-  }
-  expect(light[0]).toBeGreaterThan(40)
-  return light[1] / light[0]
+  await shine(page, 'phobos', 311, 0.3189)
+  const noon = await lightAt(page, 'phobos', 311, 1)
+  expect(noon).toBeGreaterThan(40)
+  await shine(page, 'phobos', 311 + 70, 0.3189)
+  return async () => (await lightAt(page, 'phobos', 311, 1)) / noon
 }
 
 test('the largest crater of Phobos lies in the shadow of its own rim while the Sun is low', async ({ page }) => {
-  expect(await stickney(page)).toBeLessThan(0.1)
+  await expect.poll(await stickney(page)).toBeLessThan(0.1)
 })
 
 test('a shape that does not arrive says so, and the body stays smooth', async ({ page, quiet }) => {
   await page.route((url) => /shape-phobos[^/]*\.bin$/.test(url.pathname) && !/[?&](url|import)/.test(url.search), (r) => r.fulfill({ status: 500 }))
-  await start(page, 'free')
-  await goTo(page, 'phobos')
+  const light = await stickney(page)
   await expect(page.locator('#status')).toHaveText('The shape of Phobos could not be loaded.')
-  expect(await stickney(page)).toBeGreaterThan(0.4)
+  expect(await light()).toBeGreaterThan(0.4)
   quiet.length = 0
 })
 

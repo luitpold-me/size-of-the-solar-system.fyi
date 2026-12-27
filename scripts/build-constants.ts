@@ -227,8 +227,8 @@ async function small(id: BodyId) {
 
 /**
  * Sunlight pushes unevenly on small bodies. Bennu's file includes how that speeds up its rotation, Itokawa's does not.
- * Lowry et al. 2014 measured it from 2001 to 2013, and their period for the first night is that of the file. Degrees per
- * day squared, that night, and the middle of the time Hayabusa was there, for which the file has the right side: nothing
+ * Lowry et al. 2014 measured it from 2001 to 2013. Their period for the first night agrees with that of the file within
+ * twice its error, 0.02 seconds. Degrees per day squared, that night, and the middle of the time Hayabusa was there, for which the file has the right side: nothing
  * changes then. Days are counted from the year 2000.
  */
 const SPED_UP: Partial<Record<BodyId, { by: number; from: number; right: number }>> = {

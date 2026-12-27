@@ -26,7 +26,7 @@ function around(z: Vec3): Axes {
 }
 
 /**
- * IAU rotation model, exactly as published in NASA's pck00011 kernel. Bodies without one are
+ * IAU rotation model, as published in NASA's pck00011 kernel or by the mission that was there. Bodies without one are
  * drawn as plain spheres, so that nothing on screen claims to know which way they face.
  */
 export function bodyAxes(id: BodyId, t: number): Axes {

@@ -121,6 +121,7 @@ const words: Record<string, string> = {
   'Up close': 'Nhìn gần',
   'Send a flash': 'Gửi tia sáng',
   'The night side, all shadows, and the unlit side of the rings are brightened to show the whole planet.': 'Phía đêm, mọi bóng đổ và phía không có nắng của vành đai được làm sáng lên để thấy trọn hành tinh.',
+  'The night side and all shadows are brightened, as if by a lamp where you are.': 'Phía đêm và mọi bóng đổ được làm sáng lên, như có một ngọn đèn ở chỗ bạn.',
   'The night side is brightened to show the whole globe.': 'Phía đêm được làm sáng lên để thấy trọn quả cầu.',
   'Its lights are those of 2016, brightened far more. NASA’s map of them has no color.': 'Ánh đèn trên đó là của năm 2016, được làm sáng hơn nhiều nữa. Bản đồ ánh đèn của NASA không có màu.',
   'Fewer values': 'Ít giá trị hơn',

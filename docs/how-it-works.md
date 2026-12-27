@@ -78,7 +78,7 @@ On the card of everything but Earth, the distance from Earth divided by seven sp
 
 [`src/rotation.ts`](../src/rotation.ts)
 
-IAU model from NASA's `pck00011` kernel, and the files of the missions that were there for Ceres, Vesta, Bennu, Ryugu and Itokawa. In `pck00011`, and so at JPL Horizons, Itokawa's longitudes begin at 0°, which nobody measured: both teams that worked out its shape got 130 to 138°. The models of many small moons drift: Pan would look away from Saturn after a few decades, although it always faces it. Those moons take only the axis from the model and are turned by their position. Bodies without a model are drawn as plain balls.
+IAU model from NASA's `pck00011` kernel, and the files of the missions that were there for Ceres, Vesta, Bennu, Ryugu and Itokawa. In `pck00011`, and so at JPL Horizons, Itokawa's longitudes begin at 0°, which nobody measured. Both teams that worked out its shape got 130 to 138°, and only with these does Hayabusa's own path on the day of its first landing lead to the side where it landed. The models of many small moons drift: Pan would look away from Saturn after a few decades, although it always faces it. Those moons take only the axis from the model and are turned by their position. Bodies without a model are drawn as plain balls.
 
 ### Sizes, masses, brightness
 
@@ -116,7 +116,7 @@ Published spectra, filter measurements or color indices of the whole body, turne
 
 [`scripts/build-shapes.ts`](../scripts/build-shapes.ts), [`src/surface.ts`](../src/surface.ts), [`src/shapes.ts`](../src/shapes.ts), [`src/scene.ts`](../src/scene.ts)
 
-Phobos, Deimos, Eros, Itokawa, Ryugu and Bennu have the surface that spacecraft measured. NASA's NAIF keeps these as nets of up to three million triangles. Here each becomes a table of heights: how far out the ground lies along 512 longitudes and 257 latitudes, 144 by 73 for Deimos, which is all that its source knows. That is 5 to 90 KB for each, and half of the points of the source lie within 4 m of it, on Bennu, Ryugu and Itokawa within 20 cm. Itokawa bends so much at its neck that the ground hides from the center, so its heights are measured from a point in its head. From there only 0.05% of the directions meet more than one layer, and the outermost counts.
+Phobos, Deimos, Eros, Itokawa, Ryugu and Bennu have the surface that spacecraft measured. NASA's NAIF keeps these as nets of up to three million triangles. Here each becomes a table of heights: how far out the ground lies along 512 longitudes and 257 latitudes, 144 by 73 for Deimos, which is all that its source knows. That is 5 to 90 KB for each, and half of the points of the source lie within 4 m of it, on Bennu, Ryugu and Itokawa within 20 cm. Itokawa is so bent that its center does not see all of the ground, so its heights are measured from a point closer to its head. Where a direction still meets more than one layer, under an overhang, the outermost counts.
 
 A shape loads when its globe is 3 pixels wide. Until then, and if it does not arrive, the body is smooth. The surface is worked out beside the page, and drawn with fewer corners from farther away. So that craters and hills throw shadows, the ground is first drawn as the Sun sees it, with only its depth. What lies deeper than that is in the shade. This is repeated when the Sun has moved by a tenth of a degree. On the brightened night side, light from the viewer shows the hills.
 

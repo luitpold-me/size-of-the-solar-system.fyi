@@ -212,6 +212,13 @@ describe('rotation matches JPL Horizons', () => {
     expect(apart(noon('bennu', 2459143.5 - 2451545), 189.924)).toBeLessThan(0.05)
   })
 
+  test('Ryugu turns as Hayabusa2 measured, which Horizons does not know', () => {
+    // The numbers of ryugu_v10.tpc. Its north pole points to the south of the sky, so it turns backward.
+    const { poleRa, poleDec, pm } = physical('ryugu')!.model!
+    expect([poleRa[0], poleDec[0], ...pm]).toEqual([96.43112, -66.38741, 274.16225, 1131.98280286, 0])
+    expect(bodyAxes('ryugu', 7000)[2][2]).toBeLessThan(-0.9)
+  })
+
   test('Itokawa points where both teams of Hayabusa say', () => {
     // Ours is that of Gaskell. The University of Aizu found the other one with its own shape, see itokawa_aizu504.tpc
     // beside our source. Their longitudes begin 8 degrees apart.
