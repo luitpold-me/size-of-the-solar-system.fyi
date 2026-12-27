@@ -152,31 +152,49 @@ describe('measured shapes', () => {
     ['hyperion', 6.1, [[353.3, -63.2, 134.3], [183.2, 53.2, 139.4], [153.7, -39.9, 158.7]]],
     ['helene', 0.77, [[203.9, -21.6, 17.59], [296.5, -23, 20.04], [310.9, -20.7, 17.84]]],
   ]
-  test.each(CORNERS)('%s stands the right way round, and any other way would be noticed', (id, most, corners) => {
+  const placeOf = (east: number, north: number, km: number) => [Math.cos(north * RAD) * Math.cos(east * RAD), Math.cos(north * RAD) * Math.sin(east * RAD), Math.sin(north * RAD)].map((x) => x * km)
+  /** How far places in the body's own frame are above the ground of its pieces, or of one of them. */
+  function aboveOf(id: BodyId) {
     const { columns, pieces } = SHAPES[id]!
     const heights = heightsOf(id)
     const size = columns * (columns / 2 + 1)
-    /** How far a place given like the corners is above the ground. */
-    const above = (east: number, north: number, km: number) => {
-      const p = [Math.cos(north * RAD) * Math.cos(east * RAD), Math.cos(north * RAD) * Math.sin(east * RAD), Math.sin(north * RAD)].map((x) => x * km)
-      return Math.min(...pieces.map(({ middle }, n) => {
-        const [x, y, z] = p.map((v, i) => v - middle[i])
-        const far = Math.hypot(x, y, z)
-        const [u, v] = [(((Math.atan2(y, x) / RAD + 540) % 360) * columns) / 360, ((90 - Math.asin(z / far) / RAD) * columns) / 360]
-        const [c, r] = [Math.floor(u) % columns, Math.min(columns / 2 - 1, Math.floor(v))]
-        const row = (y: number) => heights[n * size + y * columns + c] * (1 - u + c) + heights[n * size + y * columns + ((c + 1) % columns)] * (u - c)
-        return far - row(r) * (1 - v + r) - row(r + 1) * (v - r)
-      }))
-    }
-    const off = (turn: (east: number, north: number) => [number, number]) => Math.max(...corners.map(([east, north, km]) => Math.abs(above(...turn(east, north), km))))
+    return (p: number[], only?: number) => Math.min(...pieces.map(({ middle }, n) => {
+      if (only !== undefined && only !== n) return Infinity
+      const [x, y, z] = p.map((v, i) => v - middle[i])
+      const far = Math.hypot(x, y, z)
+      const [u, v] = [(((Math.atan2(y, x) / RAD + 540) % 360) * columns) / 360, ((90 - Math.asin(z / far) / RAD) * columns) / 360]
+      const [c, r] = [Math.floor(u) % columns, Math.min(columns / 2 - 1, Math.floor(v))]
+      const row = (y: number) => heights[n * size + y * columns + c] * (1 - u + c) + heights[n * size + y * columns + ((c + 1) % columns)] * (u - c)
+      return far - row(r) * (1 - v + r) - row(r + 1) * (v - r)
+    }))
+  }
+  /** Mirrored, upside down, and half a turn off, in every combination. */
+  const WRONG = [1, -1].flatMap((mirrored) => [1, -1].flatMap((over) => [0, 180].map((by) => ({ mirrored, over, by })))).slice(1)
+  test.each(CORNERS)('%s stands the right way round, and any other way would be noticed', (id, most, corners) => {
+    const above = aboveOf(id)
+    const off = (turn: (east: number, north: number) => [number, number]) => Math.max(...corners.map(([east, north, km]) => Math.abs(above(placeOf(...turn(east, north), km)))))
     expect(off((east, north) => [east, north])).toBeLessThan(most / 2)
-    for (const mirrored of [1, -1]) for (const over of [1, -1]) for (const by of [0, 180]) {
-      if (mirrored + over + by !== 2) expect(off((east, north) => [mirrored * east + by, over * north]), `${mirrored} ${over} ${by}`).toBeGreaterThan(most)
-    }
+    for (const { mirrored, over, by } of WRONG) expect(off((east, north) => [mirrored * east + by, over * north]), `${mirrored} ${over} ${by}`).toBeGreaterThan(most)
     for (const by of [10, -10]) {
       expect(off((east, north) => [east + by, north]), `${by} degrees east`).toBeGreaterThan(most)
       expect(off((east, north) => [east, north + by]), `${by} degrees north`).toBeGreaterThan(most)
     }
+  })
+  // Each half could still be turned on its own. So here are corners of each, x, y, and z in km from the center of the whole.
+  test.each([
+    [0, 'smaller', [[-15.71, -1.9, -4.23], [-16.57, -2.17, -3.42], [-15.26, -2.38, -4.6], [-8.35, 0.82, 4.93]]],
+    [1, 'larger', [[10.1, 9.19, -2.13], [12.46, 5.98, -4.39], [-1.47, 7.49, 2.15], [6.77, 8.55, -2.91]]],
+  ])('piece %i of Arrokoth, the %s one, stands the right way round, too', (n, _, corners) => {
+    const above = aboveOf('arrokoth')
+    const { middle } = SHAPES.arrokoth!.pieces[n]
+    const off = (turn: (east: number, north: number) => [number, number]) => Math.max(...corners.map((p) => {
+      const d = p.map((x, i) => x - middle[i])
+      const km = Math.hypot(...d)
+      return Math.abs(above(placeOf(...turn(Math.atan2(d[1], d[0]) / RAD, Math.asin(d[2] / km) / RAD), km).map((x, i) => x + middle[i]), n))
+    }))
+    expect(off((east, north) => [east, north])).toBeLessThan(0.1)
+    for (const { mirrored, over, by } of WRONG) expect(off((east, north) => [mirrored * east + by, over * north]), `${mirrored} ${over} ${by}`).toBeGreaterThan(0.5)
+    for (const by of [20, -20]) expect(off((east, north) => [east + by, north]), `${by} degrees east`).toBeGreaterThan(0.5)
   })
   test.each(ids.filter((id) => id !== 'deimos' && !CORNERS.some(([body]) => body === id)))('%s: a shape that is turned the wrong way would be noticed', (id) => {
     for (const off of [10, -10]) {

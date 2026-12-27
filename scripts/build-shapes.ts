@@ -53,8 +53,8 @@ const SOURCES: Partial<Record<NamedId, Source>> = {
   kleopatra: { file: `${DAMIT}/6120/shape.txt`, columns: 192, digits: 3 },
   psyche: { file: 'PSYCHE/kernels/dsk/psyche_shepard2021_k003_v1.bds', columns: 96, digits: 3 },
   ida: { file: 'shape-src/ast-sat.thomas.shape-models_V1_0/data/243ida.tab', columns: 192, over: true, digits: 3 },
-  // Calculated from waves of which nine go around each half of a lobe.
-  arrokoth: { file: 'pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/data/dsk/mu69_porter_2024_v01.bds', columns: 96, two: true, detail: 3, digits: 3 },
+  // Its ground is made of waves. The shortest are a ninth of the way around, 6.8 km on the larger piece.
+  arrokoth: { file: 'pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/data/dsk/mu69_porter_2024_v01.bds', columns: 96, two: true, detail: 6.8, digits: 3 },
   mimas: { file: 'shape-src/mimas_radius_g.tif', columns: 512 },
   phoebe: { file: 'shape-src/phoebe_radius_g.tif', columns: 512 },
   ...Object.fromEntries(['janus', 'epimetheus', 'prometheus', 'pandora', 'atlas', 'pan', 'telesto', 'calypso', 'helene', 'hyperion'].map((id) => [id, { file: `${MOONS}/${id}_30k_plt.tab`, columns: 192, digits: 3 }])),

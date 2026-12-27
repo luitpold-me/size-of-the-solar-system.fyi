@@ -365,7 +365,7 @@ const SHAPED: Partial<Record<BodyId, Note & { size?: string; missing?: string; f
   arrokoth: {
     text: tr`Its shape was measured in pictures by New Horizons, which saw only its southern half up close. The other half lay in the dark, so there it is mostly a mirror image. From north to south, it can be off by about ${formatKm(1, 1)}.`,
     source: ['arrokothShape', 'arrokothFile'], size: tr('The size above, from the paper about it, means the same.'), missing: tr('Even its largest crater, Sky, is smoother here than in reality.'),
-    first: { text: tr('Which side it shows is known only for the flyby of New Horizons on January 1, 2019. Two studies disagree by half an hour about how long it takes to turn, and the newer one is shown. So on other dates, its long axis can point anywhere around its axis of rotation, which is known.'), source: ['arrokothSpin', 'buie'] },
+    first: { text: tr('It shows the right side only around the flyby of New Horizons on January 1, 2019. Two studies disagree by half an hour about how long it takes to turn, and the newer one is shown. So on other dates, it can be turned any way around its axis.'), source: ['arrokothSpin', 'buie'] },
   },
   ida: { text: tr('Its shape was measured in pictures by Galileo.'), source: ['idaShape', 'idaFile'] },
   phobos: { text: tr('Its shape was measured in pictures by Mars Express and the Viking orbiters.'), source: ['phobosShape', 'shapeFiles'] },

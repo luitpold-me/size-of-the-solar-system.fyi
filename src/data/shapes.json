@@ -14,7 +14,7 @@
  "telesto": {"columns":192,"pieces":[{"middle":[0,0,0],"least":7.972682,"step":0.00369}],"lengths":[32.6,23.8,19.5],"longest":0,"reach":16.94,"detail":1.1},
  "calypso": {"columns":192,"pieces":[{"middle":[0,0,0],"least":6.186157,"step":0.00272}],"lengths":[30.7,19.3,13.7],"longest":2,"reach":16.49,"detail":1.1},
  "helene": {"columns":192,"pieces":[{"middle":[0,0,0],"least":11.99625,"step":0.00551}],"lengths":[42,40.6,31.5],"longest":10,"reach":21.83,"detail":1.4},
- "arrokoth": {"columns":96,"pieces":[{"middle":[-12.02,-0.1381,-0.1343],"least":5.765414,"step":0.00444},{"middle":[5.059,0.274,-0.0748],"least":6.389144,"step":0.00522}],"lengths":[34.5,19.9,13.8],"longest":1,"reach":19.49,"detail":3},
+ "arrokoth": {"columns":96,"pieces":[{"middle":[-12.02,-0.1381,-0.1343],"least":5.765414,"step":0.00444},{"middle":[5.059,0.274,-0.0748],"least":6.389144,"step":0.00522}],"lengths":[34.5,19.9,13.8],"longest":1,"reach":19.49,"detail":6.8},
  "vesta": {"columns":512,"pieces":[{"middle":[0,0,0],"least":212.6376,"step":0.0308}],"lengths":[571.7,559.3,463.3],"longest":9,"reach":292.2,"detail":7.2},
  "pallas": {"columns":96,"pieces":[{"middle":[0,0,0],"least":203.9671,"step":0.16}],"lengths":[561,527,433],"longest":4,"reach":289.5,"detail":46},
  "juno": {"columns":96,"pieces":[{"middle":[0,0,0],"least":98.71377,"step":0.0772}],"lengths":[282,250,219],"longest":-33,"reach":148.8,"detail":30},

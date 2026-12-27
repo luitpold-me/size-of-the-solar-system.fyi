@@ -59,9 +59,10 @@ describe('curves match JPL Horizons', () => {
     expect(rows.filter((r) => !(r.worst < r.limit))).toEqual([])
   })
 
-  test('Arrokoth is where the navigators of New Horizons found it, and the probe passes it on time', () => {
+  test('Arrokoth is where the navigators of New Horizons have it, and the probe passes it on time', () => {
     // From nh_recon_arrokoth_od147_v01.bsp at NASA NAIF, read with SPICE: days since 2000 and km from the Sun. Our orbit was led
-    // only through the place on January 1, 2019. JPL's own orbit is 12,000 to 22,000 km off on these days.
+    // only through the place on January 1, 2019, so this shows that it was led there rightly. That the navigators are not exact in
+    // earlier years, a few hundred km, is in docs/known-limits.md.
     const found: [number, Vec3][] = [
       [5770.500789148, [1357059747.646, -6340155549.933, 232576331.368]], [6025.500789168, [1454587998.557, -6315502052.54, 230088837.228]],
       [6406.660522959, [1599893307.355, -6275851988.516, 226265114.141]], [6789.500800732, [1745169608.164, -6232575210.185, 222299084.821]],
