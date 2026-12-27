@@ -1,6 +1,7 @@
 import { info, isDeep, isProbe, moonsOf, type BodyId } from './bodies.ts'
 import { CLOSE_STARS, GLOW, HOLE } from './center.ts'
 import data from './data/constants.json' with { type: 'json' } // also read by the build scripts
+import hazes from './data/haze.json' with { type: 'json' }
 import shapes from './data/shapes.json' with { type: 'json' }
 import suns from './data/suns.json' with { type: 'json' }
 import { cross } from './elements.ts'
@@ -96,8 +97,10 @@ export const physical = (id: BodyId): Physical | undefined => PHYSICAL[id]
 
 /** Largest radius, km. Probes and moons of unknown size are points. */
 export const radiusOf = (id: BodyId) => physical(id)?.radii?.[0] ?? 0
-/** How far from the center its highest ground is, km. */
-export const reachOf = (id: BodyId) => Math.max(radiusOf(id), (shapes as Partial<Record<BodyId, { reach: number }>>)[id]?.reach ?? 0)
+/** Radius of what the eye sees, km. Thick haze hides the ground and makes a body look wider. */
+export const outlineOf = (id: BodyId) => radiusOf(id) + ((hazes as Partial<Record<BodyId, { edge: number }>>)[id]?.edge ?? 0)
+/** How far from the center its highest ground is, or the edge of its haze, km. */
+export const reachOf = (id: BodyId) => Math.max(outlineOf(id), (shapes as Partial<Record<BodyId, { reach: number }>>)[id]?.reach ?? 0)
 
 /** Something whose place is known, but not its size, or that is far too small to matter. */
 export const isPoint = (id: BodyId) => !radiusOf(id)
