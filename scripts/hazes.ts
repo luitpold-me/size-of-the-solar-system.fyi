@@ -26,7 +26,9 @@ export const AIRS: Partial<Record<BodyId, Air>> = {
   /**
    * What Huygens measured on its way down in 2005 (Tomasko 2008, as given by West and others, "Titan Haze"). From 80 km up,
    * the haze thins out by a factor of e over 65 km, and from 140 km on over 45 km (Doose 2016). `fit` is the share of the
-   * light that the particles above 144 km scatter, relative to Huygens, which could only measure it from below.
+   * light that the particles above 144 km scatter, relative to Huygens, which could only measure it from below. The newer
+   * study of 2016 only gives how the haze thins out here, because its tables could not be opened. Below 30 km, where hardly any
+   * light gets, the particles are taken to absorb as much as those up to 80 km.
    */
   titan: {
     angle: 5.7,

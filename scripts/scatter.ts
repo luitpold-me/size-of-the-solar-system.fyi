@@ -1,7 +1,7 @@
 /**
  * Sunlight in a round shell of haze, for one color. Light is counted so that a white, matte surface facing the Sun
- * sends back 1. What is scattered once is exact. What is scattered more often is taken to go on evenly to all sides,
- * in a haze that is thinner by what goes almost straight on (similarity relations, van de Hulst 1980).
+ * sends back 1. What is scattered once follows the curve of the particles. What is scattered more often is taken to go on
+ * evenly to all sides, in a haze that is thinner by what goes almost straight on (similarity relations, van de Hulst 1980).
  */
 import { cosineAt, placeOf } from '../src/haze.ts'
 
@@ -21,10 +21,10 @@ export interface Haze {
 }
 
 /**
- * The share of the light, scattered once, that passes on as if nothing had been in its way: it left its direction by
- * little. With 0, the ring around a globe with the Sun behind it gets too dark, because light scattered two or three
- * times is still almost in line, and with `g` far too bright. This value comes closest to a calculation that follows single
- * rays of light at random (tests/haze.test.ts) and to what Cassini measured at Titan (npm run data:haze prints it).
+ * The share of scattered light that counts as not scattered for what is scattered once, because it left its direction by
+ * little. Without it, a globe with the Sun behind it gets too dark, because light scattered two or three times is still almost
+ * in line. This is fitted: it brings Titan closest to what Cassini measured there. Following single rays of light at
+ * random, which needs no such number, would ask for 0.5 to 0.6, and gives more light than Cassini saw.
  */
 export const AHEAD = 0.35
 

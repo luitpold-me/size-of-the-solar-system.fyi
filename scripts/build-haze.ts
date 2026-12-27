@@ -1,6 +1,7 @@
 /**
  * The light in the haze of Titan and the clouds of Venus: how much of it is where, worked out ahead from what probes measured.
- * One number is not taken from there but fitted: how much the haze absorbs, so that the disk is as bright, and has the color, that was measured.
+ * One number for each color is not taken from there but fitted: how much the haze absorbs, so that the disk is as bright, and has the
+ * color, that was measured. For another one, see `AHEAD` in scatter.ts.
  */
 import { writeFile } from 'node:fs/promises'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'

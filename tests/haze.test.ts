@@ -11,33 +11,46 @@ const COLUMNS = 32
 const hazeOf = (id: 'titan' | 'venus', color: number) => AIRS[id]!.of(COLORS[color], sizeOf(id), hazes[id].fit[color])
 const brightness = (haze: Haze, radius: number) => {
   const light = scatter(haze, 24, COLUMNS)
-  return (degrees: number) => whole(haze, light, COLUMNS, degrees * DEG, radius, 24)
+  return (degrees: number) => whole(haze, light, COLUMNS, degrees * DEG, radius, 18)
+}
+/** Working out a haze takes a while, so each is kept. */
+const known = new Map<string, ReturnType<typeof brightness>>()
+function drawn(id: 'titan' | 'venus', color: number) {
+  const key = id + color
+  if (!known.has(key)) known.set(key, brightness(hazeOf(id, color), sizeOf(id)))
+  return known.get(key)!
 }
 
 test('Titan gets darker and brighter with the angle to the Sun as Cassini measured', () => {
-  // Averages of the points in figure 1 of García Muñoz 2017, within 3 degrees of these angles, for the filters CB1, GRN and BL1.
-  const angles = [15, 30, 60, 90, 120, 140, 150, 160, 165]
+  // Points of figure 1 of García Muñoz 2017, averaged over 5 degrees: their mean angle, and the brightness in the filters CB1, GRN and BL1.
   const measured = [
-    [0.2717, 0.2325, 0.159, 0.1028, 0.0802, 0.0788, 0.0887, 0.1133, 0.1515],
-    [0.2304, 0.1989, 0.1318, 0.0883, 0.0719, 0.0712, 0.0803, 0.0977, 0.1174],
-    [0.1244, 0.1065, 0.0714, 0.0495, 0.0452, 0.0495, 0.0559, 0.0727, 0.0898],
+    [[13.7, 0.2724], [33.8, 0.2198], [60.5, 0.1593], [80.7, 0.1157], [89.7, 0.1027], [111.1, 0.083], [125.9, 0.0793], [130.8, 0.0777], [140.2, 0.0776], [145.1, 0.0865], [148.5, 0.089], [155, 0.0922], [159.1, 0.1013], [164.3, 0.1515]],
+    [[13.4, 0.2294], [34.9, 0.1844], [60.1, 0.1325], [80.6, 0.0983], [89.3, 0.088], [110.2, 0.0728], [125.6, 0.0716], [130.4, 0.0704], [139.9, 0.0712], [144.8, 0.0805], [148.3, 0.0801], [155.2, 0.0873], [159.1, 0.0948], [163.8, 0.1174]],
+    [[13.8, 0.1228], [34.8, 0.0989], [60.2, 0.0717], [80.5, 0.0536], [89.4, 0.0495], [110.1, 0.0451], [125.6, 0.0463], [130.4, 0.0467], [139.9, 0.0495], [145.1, 0.0553], [148.4, 0.0553], [155.4, 0.0651], [159.1, 0.0705], [163.8, 0.0898]],
   ]
+  // Up to the limits that docs/known-limits.md names. Past 120 degrees this is no independent check: `AHEAD` in scatter.ts was chosen by it.
   measured.forEach((points, color) => {
-    const at = brightness(hazeOf('titan', color), sizeOf('titan'))
-    points.forEach((point, i) => {
-      const ratio = at(angles[i]) / point
-      // Only what is fitted to the light at 5.7 degrees went in. The haze lights up a little too early when the Sun gets behind it.
-      expect(ratio, `${angles[i]}° in color ${color}`).toBeGreaterThan(0.75)
-      expect(ratio, `${angles[i]}° in color ${color}`).toBeLessThan(angles[i] < 155 ? 1.15 : 1.5)
-    })
+    const at = drawn('titan', color)
+    for (const [angle, point] of points) {
+      const ratio = at(angle) / point
+      expect(ratio, `${angle}° in color ${color}`).toBeGreaterThan(angle < 105 ? 0.9 : 0.74)
+      expect(ratio, `${angle}° in color ${color}`).toBeLessThan(angle < 160 ? 1.16 : 1.33)
+    }
   })
 })
 
+test('the disk has the measured brightness and color that the haze was fitted to', () => {
+  // If this fails after data:constants, data:haze has to run again.
+  for (const id of ['titan', 'venus'] as const) for (const color of [0, 1, 2]) {
+    expect(Math.abs(drawn(id, color)(AIRS[id]!.angle) / physical(id)!.color![color] - 1), `${id} in color ${color}`).toBeLessThan(0.02)
+  }
+})
+
 test('Venus gets darker with the angle to the Sun as measured from Earth and by SOHO', () => {
-  const at = brightness(hazeOf('venus', 1), sizeOf('venus'))
+  const at = drawn('venus', 1)
   // Equation 3 of Mallama and Hilton 2018, https://arxiv.org/abs/1808.01973, which holds up to 163.7 degrees.
   const magnitude = (a: number) => -1.044e-3 * a + 3.687e-4 * a ** 2 - 2.814e-6 * a ** 3 + 8.938e-9 * a ** 4
-  for (const angle of [15, 30, 60, 90, 120, 140, 150, 160]) {
+  for (const angle of [15, 30, 60, 90, 120, 140, 145, 150, 160]) {
     const ratio = at(angle) / (physical('venus')!.albedo! * 10 ** (-0.4 * magnitude(angle)))
     expect(ratio, `${angle}°`).toBeGreaterThan(0.8)
     expect(ratio, `${angle}°`).toBeLessThan(1.12)
@@ -113,10 +126,10 @@ function atRandom(haze: Haze, radius: number, degrees: number[], rays: number) {
   return light.map((x) => ((x / rays) * top * top) / radius ** 2)
 }
 
-test('light that is scattered often comes close to a calculation that follows single rays', () => {
+test('the haze is at most a third darker than a calculation that follows single rays', () => {
   const haze = { ...hazeOf('titan', 1), ground: 0 }
   const radius = sizeOf('titan')
-  const degrees = [15, 60, 90, 120, 150, 160]
+  const degrees = [15, 60, 90, 120, 130, 140, 150, 160]
   const at = brightness(haze, radius)
   const rays = atRandom(haze, radius, degrees, 30000)
   degrees.forEach((angle, i) => {
@@ -133,8 +146,8 @@ test('tiny drops scatter like air', () => {
 })
 
 test('haze makes a body look as wide as others have measured', () => {
-  // Titan: around 300 km, in the shadow that it threw on Saturn in 1995 (Karkoschka and Lorenz 1997, https://doi.org/10.1006/icar.1996.5621).
-  expect(Math.abs(outlineOf('titan') - radiusOf('titan') - 300)).toBeLessThan(25)
+  // Titan: 2,880 km in blue and 2,840 in red light, good to 25 km (Smith 1980, https://doi.org/10.1029/ja085ia11p05943). This is green.
+  expect(Math.abs(outlineOf('titan') - 2860)).toBeLessThan(25)
   // Venus: 79 km, in front of the Sun in 2012 (Reale 2015, https://arxiv.org/abs/1507.00195), good to 13 km.
   expect(Math.abs(outlineOf('venus') - radiusOf('venus') - 79)).toBeLessThan(13)
   expect(outlineOf('mars')).toBe(radiusOf('mars'))
