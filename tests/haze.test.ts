@@ -12,7 +12,7 @@ vi.setConfig({ testTimeout: 60_000 })
 
 const DEG = Math.PI / 180
 const [ROWS, COLUMNS] = [36, 32]
-const BODIES = ['titan', 'venus', 'mars'] as const
+const BODIES = ['titan', 'venus', 'mars', 'pluto'] as const
 const hazeOf = (id: (typeof BODIES)[number], color: number) => AIRS[id]!.of(COLORS[color], sizeOf(id), hazes[id].fit[color])
 const brightness = (haze: Haze, radius: number) => {
   const light = scatter(haze, ROWS, COLUMNS)
@@ -71,6 +71,26 @@ test('Mars gets darker with the angle to the Sun as the Viking orbiters saw it',
     expect(ratio, `${angle}°`).toBeGreaterThan(0.9)
     expect(ratio, `${angle}°`).toBeLessThan(angle < 130 ? 1.08 : angle < 135 ? 1.13 : 1.22)
   }
+})
+
+test('the haze beside Pluto is as bright as New Horizons measured', () => {
+  const radius = sizeOf('pluto')
+  /** At a height in km, halfway around between the side toward the Sun and the one away from it. */
+  const beside = (color: number, km: number, degrees: number) => seen(PLUTO[color].haze, PLUTO[color].light, COLUMNS, 0, radius + km, degrees * DEG)
+  const PLUTO = [0, 1, 2].map((color) => {
+    const haze = hazeOf('pluto', color)
+    return { haze, light: scatter(haze, 60, COLUMNS) }
+  })
+  // The camera MVIC: figure 17 of Kutsop 2021, corrected by Charon, the middle of the values at 166, 167 and 170 degrees. Red is at 620 nm there, blue at 475.
+  const measured = [[10, 0.1465, 0.3612], [30, 0.1192, 0.2834], [50, 0.0824, 0.1994], [70, 0.0556, 0.1365], [90, 0.039, 0.0952], [110, 0.0253, 0.0624], [130, 0.0159, 0.0414], [150, 0.0096, 0.0253]]
+  for (const [km, red, blue] of measured) for (const [color, value] of [[0, red], [2, blue]]) {
+    const ratio = beside(color, km, 167) / value
+    expect(ratio, `${km} km in color ${color}`).toBeGreaterThan(0.8)
+    expect(ratio, `${km} km in color ${color}`).toBeLessThan(1.25)
+  }
+  // The camera LORRI, which the fit has not seen, between the angles that the other one saw: table 4 of Cheng 2017, https://arxiv.org/abs/1702.07771, at 45 km.
+  expect(beside(0, 45, 148)).toBeGreaterThan(0.02 * 0.8)
+  expect(beside(0, 45, 148)).toBeLessThan(0.02 * 1.25)
 })
 
 test('grains that absorb light scatter as much of it as miepython 3.4.1 calculates', () => {
@@ -179,7 +199,7 @@ test('haze makes a body look as wide as others have measured', () => {
 
 test('the haze fades out before it ends, also with the Sun behind it', () => {
   // In steps of a screen that has 255: one cannot be seen on black.
-  for (const [id, color] of [['titan', 2], ['venus', 1], ['mars', 0]] as const) {
+  for (const [id, color] of [['titan', 2], ['venus', 1], ['mars', 0], ['pluto', 2]] as const) {
     const haze = hazeOf(id, color)
     const light = scatter(haze, ROWS, COLUMNS)
     for (const degrees of [120, 150, 165, 172]) expect(12.92 * 255 * seen(haze, light, COLUMNS, haze.top - 2, 0, degrees * DEG), `${id} at ${degrees}°`).toBeLessThan(1)

@@ -20,6 +20,13 @@ const between = (points: [number, number][]) => (x: number) => {
  */
 const DUST = 0.4
 
+/**
+ * The haze of Pluto at the ground, in blue (0.475 micrometers) and red (0.62): how much light large grains take per km, the
+ * mean cosine of the angle by which they turn it, and how much light is taken per km by grains so small that they scatter
+ * like air.
+ */
+const HAZE_OF_PLUTO = [[1.261e-4, 4.66e-5], [0.814, 0.794], [1.238e-4, 7.95e-5]]
+
 interface Air {
   /** The phase angle at which the disk was measured. */
   angle: number
@@ -99,6 +106,24 @@ export const AIRS: Partial<Record<BodyId, Air>> = {
       let column = 0
       for (let h = 0.05; h < 80; h += 0.1) column += thinner(h) * 0.1
       return { floor: radius, top: radius + 80, loss: (r) => (DUST / column) * thinner(r - radius), albedo: () => albedo, ...dust, ground: fit }
+    },
+  },
+  /**
+   * Haze that hides nothing, as New Horizons saw it beside the globe in July 2015 (Kutsop 2021, figure 17, corrected by Charon):
+   * in blue and red light, at eight angles and in steps of 20 km. `HAZE_OF_PLUTO` holds what was fitted to that, and
+   * so does how it thins out. It is taken to absorb nothing: that would hardly show in so thin a haze. What is fitted here is
+   * how light the ground below is.
+   */
+  pluto: {
+    angle: 0,
+    clear: true,
+    thins: 50,
+    range: [0.3, 1.2],
+    of(um, radius, fit) {
+      // The colors of a screen lie between the two, or almost.
+      const [ahead, turned, air] = HAZE_OF_PLUTO.map(([blue, red]) => blue * (red / blue) ** (Math.log(um / 0.475) / Math.log(0.62 / 0.475)))
+      const once = normal((c) => (ahead * (1 - turned ** 2)) / (1 + turned ** 2 - 2 * turned * c) ** 1.5 + air * 0.75 * (1 + c * c))
+      return { floor: radius, top: radius + 350, loss: (r) => (ahead + air) * Math.exp(-(r - radius) / 111 - ((r - radius) / 136) ** 2), albedo: () => 1, ...once, ground: fit }
     },
   },
 }

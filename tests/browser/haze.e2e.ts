@@ -10,13 +10,14 @@ const COLUMNS = 32
 
 /**
  * How many radii from the middle to look: on the disk, close to its edge, and for Titan also where the haze beside it is
- * thin, up to where nothing is left of it. On Mars only at the edge, where the dust hides most of the ground.
+ * thin, up to where nothing is left of it. On Mars only at the edge, where the dust hides most of the ground. The haze of
+ * Pluto only shows beside it: from here, a line of sight at 1.05 radii passes 30 km above the ground.
  */
-const PLACES = { titan: [0, 0.5, 0.85, 0.97, 1.06, 1.1, 1.14, 1.19, 1.25, 1.33], venus: [0, 0.5, 0.85, 0.97], mars: [0.98, 0.99] }
+const PLACES = { titan: [0, 0.5, 0.85, 0.97, 1.06, 1.1, 1.14, 1.19, 1.25, 1.33], venus: [0, 0.5, 0.85, 0.97], mars: [0.98, 0.99], pluto: [1.05, 1.08, 1.12, 1.17] }
 /** What the ground of Mars can be, compared with its average: the places are not looked up in the map. */
-const GROUNDS = { titan: [1], venus: [1], mars: [0.4, 1.6] }
+const GROUNDS = { titan: [1], venus: [1], mars: [0.4, 1.6], pluto: [1] }
 
-for (const id of ['titan', 'venus', 'mars'] as const) for (const turned of [25, 100, 155]) {
+for (const id of ['titan', 'venus', 'mars', 'pluto'] as const) for (const turned of [25, 100, 155]) {
   test(`the haze of ${id} looks as calculated in another way, ${turned}° from the Sun`, async ({ page }) => {
     test.slow()
     const radius = radiusOf(id)

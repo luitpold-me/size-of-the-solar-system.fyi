@@ -164,6 +164,8 @@ The measured brightness and color of Mars, and those of its map, are those of th
 
 The tests compare how Mars gets darker with the angle to the Sun with what the Viking orbiters saw in the same season. Relative to 30°, it is within 7% up to 125°, 11% too bright at 130°, and 21% at 135°. Without the dust, it would be about half as bright there. This does not prove that the amount of dust is right, because two errors work against each other: a calculation that follows single rays through the same dust makes Mars 8% brighter than it is here at 120°, and 12% at 130°.
 
+Pluto's haze is so thin that from above it takes less than 2% of the light. So here nothing about the grains has to be assumed. New Horizons measured how bright the haze is beside the globe, in blue and red light, for each 20 km of height and at eight angles to the Sun ([Kutsop 2021](https://doi.org/10.3847/PSJ/abdcaf)). A smooth curve was fitted to that: one part that sends light mostly straight on, and one that scatters it like air. Green lies between the two colors. The tests compare the result with these measurements, and with one of the other camera of New Horizons, which was not used for the fit and lies between those angles.
+
 ### Rings
 
 [`scripts/build-rings.ts`](../scripts/build-rings.ts), [`src/rings.ts`](../src/rings.ts)
