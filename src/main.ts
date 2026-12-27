@@ -1008,7 +1008,7 @@ async function start() {
     const aim = alive((camera.backs && hand.zoom?.back) || hand.zoom)
     const way = aim && sub(placeOf(aim), eyeInSpace())
     // A point in space is flown through, a surface is not.
-    const toward = aim && way && (aim.radius ? { direction: unit(way), km: Math.max(1e-3, length(way) - aim.radius), solid: true } : { direction: aim.ray, km: aim.open ? reach : Math.max(reach, dot(way, aim.ray)) })
+    const toward = aim && way && (aim.radius ? { direction: unit(way), km: Math.max(1e-3, length(way) - aim.radius) } : { direction: aim.ray, km: aim.open ? reach : Math.max(reach, dot(way, aim.ray)) })
     // Out leads back to where everything comes into view again, also when it all lies behind the eye.
     if (toward && camera.backs) {
       const globe = sub(system.position(near.id, t), eyeInSpace())
@@ -1016,11 +1016,9 @@ async function start() {
     }
     camera.fly(thrust, reach, dt, toward ?? undefined)
     if (!camera.flying) return
-    let eye = eyeInSpace()
-    if (length(eye) > MAX_HEIGHT) {
-      eye = scale(unit(eye), MAX_HEIGHT)
-      camera.forget()
-    }
+    const wanted = eyeInSpace()
+    let eye = wanted
+    if (length(eye) > MAX_HEIGHT) eye = scale(unit(eye), MAX_HEIGHT)
     for (const b of cast) {
       if (!system.exists(b.id, t)) continue
       const p = system.position(b.id, t)
@@ -1029,7 +1027,7 @@ async function start() {
       // Far from the Sun, the digits can run out so that the eye is exactly in the middle. From there, straight back.
       if (length(out) < closest) eye = add(p, scale(length(out) ? unit(out) : unit(scale(camera.basis().forward, -1)), closest))
     }
-    camera.setEye(sub(eye, targetPosition()))
+    if (eye !== wanted) camera.halt(sub(eye, targetPosition()))
     follow(ruler(eye))
     camera.setReach(nearestSurface(eye).km)
   }
@@ -1163,8 +1161,8 @@ async function start() {
     }
   }
 
-  function show(v: View) {
-    if (!smallMoons && needsRest(v)) return later(() => show(v))
+  function show(v: View, details = true) {
+    if (!smallMoons && needsRest(v)) return later(() => show(v, details))
     stopTour()
     leaveRow(null)
     endRide()
@@ -1205,7 +1203,7 @@ async function start() {
       return camera.restore('row', 0, 0, rowHeight(row!), [0, 0, 0])
     }
     target = v.at
-    open(v.card ? cardOf(v.card) : resting(), false)
+    open(v.card ? cardOf(v.card) : resting(), false, details)
     camera.restore(v.mode, v.yaw, v.pitch, v.mode === 'free' ? v.km : v.km * tallness(), v.offset)
     const whole = panel?.kind === 'vista' ? vistaOf(panel.id)!.middle : undefined
     Object.assign(settled, { at: target, offset: whole ?? (figure() ? v.offset : [0, 0, 0]), yaw: camera.yaw, pitch: camera.pitch })
@@ -1243,9 +1241,12 @@ async function start() {
 
   /** What had the focus before the title or the sheet took it. */
   let opener: Element | null = null
-  /** `focus` is off when something opens by itself: then it must not take the keyboard away from anything. */
-  function open(next: Subject | null, focus = true) {
-    const inside = titleBox.contains(document.activeElement) || panelBox.contains(document.activeElement)
+  /** Where the keyboard goes on with what is chosen: at the title and its buttons, unless the details cover them. */
+  const told = () => (sheet && layout !== 'wide' ? sheetBody : titleBox)
+  /** `focus` is off when something opens by itself: then it must not take the keyboard away from anything. `details` is whether those come along on a wide screen. */
+  function open(next: Subject | null, focus = true, details = true) {
+    const read = panelBox.contains(document.activeElement)
+    const inside = read || titleBox.contains(document.activeElement)
     // From stop to stop of a tour, the focus stays on the button.
     const stays = inside && next?.kind === 'guide' && panel?.kind === 'guide'
     if (!inside) opener = document.activeElement
@@ -1256,7 +1257,7 @@ async function start() {
       unnamed = ''
     }
     // On a wide screen, there is room for the details beside whatever is chosen. Closed, they stay closed until something else is.
-    if (other && layout === 'wide') sheet = 'details'
+    if (other && layout === 'wide') sheet = details ? 'details' : null
     // Elsewhere, open ones go along to whatever comes next. Lists close when somebody chooses something, but not by themselves.
     else if (sheet === 'details' ? !next || !('id' in next) : focus) sheet = null
     if (voyage && (panel?.kind !== 'body' || panel.id !== voyage.flight.to)) voyage = null
@@ -1264,7 +1265,7 @@ async function start() {
     render()
     if (next) {
       sheetBody.scrollTop = 0
-      if (focus && !stays) (sheet ? sheetBody : titleBox).focus({ preventScroll: true })
+      if (focus && !stays) (sheet && read ? sheetBody : told()).focus({ preventScroll: true })
     } else if (inside && opener instanceof HTMLButtonElement) opener.focus()
     measure()
   }
@@ -1439,7 +1440,8 @@ async function start() {
     }
     const about = figure()
     const far = about ? shapeOf(about, table).away.at(-1)! : system.distance(selected() ?? (target as BodyId), 'sun', t) / LY_KM
-    if (amongStars() < Math.max(GALAXY_LY, 6 * far)) return
+    // On a tall screen, the same width shows more from top to bottom.
+    if (amongStars() < Math.max(GALAXY_LY, 6 * far * Math.max(1, innerHeight / innerWidth))) return
     follow('sun')
     open(null, false)
   }
@@ -1503,13 +1505,13 @@ async function start() {
 
   // ---- back and forward -------------------------------------------------------------------
   /** One place in the browser's history. All of it stays in the browser. */
-  interface Entry { entry: number; view?: string; guide?: { id: string; step: number; open: boolean } | null }
+  interface Entry { entry: number; view?: string; guide?: { id: string; step: number; open: boolean } | null; /** Something is chosen, and its details, which would lie beside the view, are closed. */ closed?: boolean }
   let { entry = 0 } = (history.state ?? {}) as Partial<Entry>
   // From now on, a place without a state is a link that somebody has just opened. Nothing is written there until it has been read.
   if (!history.state) history.replaceState({ entry }, '')
   /** Places that somebody left by going back or ahead. By then, the browser no longer lets us write to them. */
   const kept = new Map<number, Entry>()
-  const entryNow = (): Entry => ({ entry, view: writeView(viewNow()), guide: guide && { id: guide.of.id, step: guide.step, open: panel?.kind === 'guide' } })
+  const entryNow = (): Entry => ({ entry, view: writeView(viewNow()), guide: guide && { id: guide.of.id, step: guide.step, open: panel?.kind === 'guide' }, closed: panel !== null && 'id' in panel && layout === 'wide' && sheet !== 'details' })
   /** What the place that somebody is about to leave looks like, until the next one has its address, or nothing has changed by the end of the trip. */
   let left: Entry | null = null
   /** While something happens that is no step of its own. */
@@ -1536,16 +1538,16 @@ async function start() {
   }
 
   /** Exactly the view that somebody left there. */
-  function goTo({ view, guide: at }: Entry) {
+  function goTo({ view, guide: at, closed }: Entry) {
     const [seen, of] = [readView(view ?? ''), [BASICS, ...GUIDES].find(({ id }) => id === at?.id)]
     if (menu.open) menu.close()
     search.close()
     if (sheet && layout === 'tall') showSheet(null, false)
     quietly(() => {
       if (!seen) return void (readAddress({ hash: '', pathname: location.pathname }) || overview())
-      if (!smallMoons && (of || needsRest(seen))) return later(() => goTo({ entry, view, guide: at }))
+      if (!smallMoons && (of || needsRest(seen))) return later(() => goTo({ entry, view, guide: at, closed }))
       sound.play('go', -5)
-      show(seen)
+      show(seen, !closed)
       if (!calm()) canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350)
       if (!of?.stops[at!.step]) return
       guide = stopOf(of, at!.step)
@@ -1575,7 +1577,7 @@ async function start() {
     const old = history.state as Entry | null
     if (!old) return readLink()
     const now = entryNow()
-    if (now.view !== old.view || now.guide?.step !== old.guide?.step || now.guide?.open !== old.guide?.open) history.replaceState(now, '')
+    if (now.view !== old.view || now.guide?.step !== old.guide?.step || now.guide?.open !== old.guide?.open || now.closed !== old.closed) history.replaceState(now, '')
   }
 
   /** Writes what is below a name, and how long light needs for that way. */
@@ -2696,7 +2698,7 @@ async function start() {
     letGo()
     sound.play('go')
     // The sign goes away now. The keyboard goes on where the chosen body is described.
-    if (document.activeElement?.matches('.sign')) (sheet ? sheetBody : titleBox).focus({ preventScroll: true })
+    if (document.activeElement?.matches('.sign')) told().focus({ preventScroll: true })
     // In the free view, something else can lead the camera than what is chosen.
     follow(selected() ?? (target === 'photon' ? 'sun' : target))
     // The Sun can be in focus and out of view, when somebody dragged it away.
@@ -2711,6 +2713,8 @@ async function start() {
     redraw = true
     const before = layout
     measure()
+    // Beside the view, the details may have opened by themselves. Nobody has asked for them to cover it.
+    if (before === 'wide' && layout !== 'wide' && sheet === 'details') showSheet(null, false)
     // Above the bar, or on top of everything: these two open one way or the other.
     if ((before === 'tall') !== (layout === 'tall')) {
       if (menu.open) menu.close()

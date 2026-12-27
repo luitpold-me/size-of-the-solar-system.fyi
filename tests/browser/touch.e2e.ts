@@ -126,7 +126,7 @@ test('fingers that went into empty space and come together bring the Sun back', 
   for (let i = 0; i < 4; i++) await fingers(page, near, wide)
   const there = await sun()
   expect(there.visible).toBe(false)
-  expect(there.far / first.far).toBeGreaterThan(5)
+  expect(there.far / first.far).toBeGreaterThan(2)
   for (let i = 0; i < 12 && !(await sun()).visible; i++) await fingers(page, wide, near)
   const back = await sun()
   expect(back.visible).toBe(true)

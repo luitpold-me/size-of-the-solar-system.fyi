@@ -149,6 +149,41 @@ for (const [where, x, y] of [['right of', 900, 300], ['above', 640, 120], ['left
   })
 }
 
+test('from a star of a constellation, the way back is the way in', async ({ page }) => {
+  await page.goto('/orion/')
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  await expect(title(page)).toHaveText('Orion')
+  await frames(page, 20)
+  // In time that stands still, or Earth moves on in the meantime.
+  await page.keyboard.press('Space')
+  const { x, y } = await place(page, 'star-rigel')
+  const home = await eyeFrom(page, 'earth')
+  await page.mouse.move(x, y)
+  await wheel(page, 8, -200)
+  expect(length(await eyeFrom(page, 'sun'))).toBeGreaterThan(1e15)
+  await wheel(page, 8, 200)
+  expect(length(sub(await eyeFrom(page, 'earth'), home)) / length(home)).toBeLessThan(0.01)
+})
+
+test('at the edge of the world, the way back begins at once', async ({ page }) => {
+  await start(page, 'free')
+  await page.keyboard.press('g')
+  await frames(page, 20)
+  const far = await eyeFrom(page, 'sgra')
+  await page.mouse.move(350, 250)
+  await wheel(page, 40, -200)
+  // Farther than this nobody gets, and whoever tries has not come any further.
+  expect(length(await eyeFrom(page, 'sun')) / MAX_HEIGHT).toBeCloseTo(1, 3)
+  // What the wheel has turned in vain counts for nothing, so the way back comes past the start.
+  let least = Infinity
+  for (let i = 0; i < 60 && least > 0.15; i++) {
+    await page.mouse.wheel(0, 100)
+    await frames(page, 1)
+    least = Math.min(least, length(sub(await eyeFrom(page, 'sgra'), far)) / length(far))
+  }
+  expect(least).toBeLessThan(0.15)
+})
+
 test('after a turn in empty space, zooming out goes straight back, until the Sun is in view', async ({ page }) => {
   await page.goto(EMPTY)
   await page.waitForFunction(() => window.app?.places.length && window.app.complete)

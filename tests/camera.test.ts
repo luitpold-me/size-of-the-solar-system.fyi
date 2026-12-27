@@ -75,9 +75,9 @@ test('zooming toward a surface never passes through it', () => {
 test('zooming out of empty space goes back the way it came, whatever is pointed at, until something else moves the view', () => {
   const c = flying()
   const start = c.eye
-  const zoom = (by: number, direction: Vec3, km: number, solid = false) => {
+  const zoom = (by: number, direction: Vec3, km: number) => {
     c.dolly(by)
-    for (let i = 0; i < 200; i++) c.fly([0, 0, 0], km, 1 / 60, { direction, km, solid })
+    for (let i = 0; i < 200; i++) c.fly([0, 0, 0], km, 1 / 60, { direction, km })
   }
   zoom(-2, [1, 0, 0], 1000)
   zoom(-3, unit([1, 2, 0]), 5000)
@@ -86,12 +86,12 @@ test('zooming out of empty space goes back the way it came, whatever is pointed 
   // Out by the last part, and then by the rest, in other pieces than on the way in.
   zoom(1, [0, 1, 0], 123)
   expect(length(sub(c.eye, turn)) / 7e4).toBeLessThan(1e-3)
-  zoom(0.7, [0, 1, 0], 9, true)
+  zoom(0.7, [0, 1, 0], 9)
   zoom(4.3, [0, 1, 0], 9)
   expect(length(sub(c.eye, start)) / 7e4).toBeLessThan(1e-3)
 
-  // From here on, out is straight back from what is pointed at. So it is after a turn, and after coming close to a surface.
-  for (const other of [() => c.turnHead(0.3, 0), () => c.slide(0.1, 0, 10), () => zoom(-1, [0, 0, 1], 50, true)]) {
+  // From here on, out is straight back from what is pointed at. So it is after a turn, a slide, and the ruler.
+  for (const other of [() => c.turnHead(0.3, 0), () => c.slide(0.1, 0, 10), () => c.rezoom(0)]) {
     zoom(-2, [1, 0, 0], 1000)
     other()
     const eye = c.eye
@@ -100,6 +100,27 @@ test('zooming out of empty space goes back the way it came, whatever is pointed 
     expect(way[1]).toBeLessThan(-500)
     expect(Math.abs(way[0]) + Math.abs(way[2])).toBeLessThan(1e-6)
   }
+})
+
+test('zooming against a wall is not zooming, and the way out begins at once', () => {
+  const c = flying()
+  const start = c.eye
+  // A wall 700 km ahead, toward a point 1000 km away. With reduced motion, each step takes one frame.
+  const wall = start[0] + 700
+  const step = (by: number) => {
+    c.dolly(by)
+    for (let i = 0; i < 100; i++) {
+      c.fly([0, 0, 0], 1, 1 / 60, { direction: [1, 0, 0], km: Math.max(1, start[0] + 1000 - c.eye[0]) })
+      if (c.eye[0] > wall) c.halt([wall, c.eye[1], c.eye[2]])
+    }
+  }
+  for (let i = 0; i < 30; i++) step(-0.4)
+  expect(c.eye[0]).toBeCloseTo(wall, 6)
+  step(0.2)
+  expect(wall - c.eye[0]).toBeGreaterThan(30)
+  // It takes as much to get back as the way to the wall took: a factor of 0.3.
+  step(-Math.log(0.3) - 0.2)
+  expect(Math.abs(c.eye[0] - start[0])).toBeLessThan(15)
 })
 
 test('the way out leads straight back, and around a globe that stands there', () => {

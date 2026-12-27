@@ -62,7 +62,7 @@ async function open(shot: ShotName, viewport = WINDOW): Promise<Page> {
   page.on('pageerror', (e) => fail(e.message))
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) fail(m.text()) })
   await page.addInitScript((borders) => {
-    localStorage.setItem('settings', JSON.stringify({ intro: false, dust: false, borders, clock: 'h23' }))
+    localStorage.setItem('settings', JSON.stringify({ intro: false, dust: false, corners: false, borders, clock: 'h23' }))
     // Whoever saves data does not get the music of the app.
     Object.assign(window, { filmBoxes: [], filmTitle: false, filmLoops: 0, filmMoons: false, filmSounds: [] })
     Object.defineProperty(navigator, 'connection', { value: { saveData: true } })

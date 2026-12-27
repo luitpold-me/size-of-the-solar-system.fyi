@@ -108,7 +108,8 @@ test('a double click on a name is one choice, and the keyboard goes on after let
   await label(page, 'Neptune').focus()
   await page.keyboard.press('Enter')
   await expect(title(page)).toHaveText('Neptune')
-  await expect(page.locator('#panel .body')).toBeFocused()
+  // At the title, one step before its buttons.
+  await expect(page.locator('#title')).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.locator('#panel')).toBeHidden()
   await page.getByRole('button', { name: 'Details' }).focus()

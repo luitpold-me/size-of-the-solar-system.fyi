@@ -1078,7 +1078,7 @@ export class SolarScene {
   /** From where to where the picture is seen, px from above. Beyond are bars that nobody can look through. */
   show(top: number, floor: number) {
     const { x, y } = pixels.value
-    const half = Math.min(2, devicePixelRatio) / 2
+    const half = y / innerHeight / 2
     this.middle.value.set(x / 2, y - (top + floor) * half)
     this.corner.value = Math.hypot(x / 2, (floor - top) * half)
   }

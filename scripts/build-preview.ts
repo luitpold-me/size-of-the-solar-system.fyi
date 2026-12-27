@@ -36,7 +36,7 @@ const browser = await chromium.launch({ args: ['--use-angle=gl-egl', '--ignore-g
 async function open(orbits = true) {
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, reducedMotion: 'reduce', deviceScaleFactor: 2 })
   // So small a picture has no room for the names of fifteen moons.
-  await page.addInitScript((orbits) => localStorage.setItem('settings', JSON.stringify({ intro: false, names: false, orbits })), orbits)
+  await page.addInitScript((orbits) => localStorage.setItem('settings', JSON.stringify({ intro: false, names: false, corners: false, orbits })), orbits)
   return page
 }
 

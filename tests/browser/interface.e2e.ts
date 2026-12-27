@@ -900,10 +900,42 @@ test('on a wide screen, the details open with whatever is chosen, and closed the
   await expect(panel).toBeHidden()
   // Without room beside the view, they would cover it.
   await page.setViewportSize({ width: 900, height: 800 })
+  // A search that opens before the page knows its new size closes again.
+  await frames(page)
   await search(page, 'jupiter')
   await expect(title(page)).toHaveText('Jupiter')
   await frames(page)
   await expect(panel).toBeHidden()
+})
+
+test('closed details stay closed on the way back and after a new start, and never cover a tablet that is turned', async ({ page }) => {
+  await start(page)
+  const panel = page.locator('#panel')
+  await search(page, 'saturn')
+  await page.locator('#panel .close').click()
+  await search(page, 'titan')
+  await expect(panel).toBeVisible()
+  await page.goBack()
+  await expect(title(page)).toHaveText('Saturn')
+  await expect(panel).toBeHidden()
+  await page.goForward()
+  await expect(title(page)).toHaveText('Titan')
+  await expect(panel).toBeVisible()
+  await page.locator('#panel .close').click()
+  // It is written down once a second.
+  await expect.poll(() => page.evaluate(() => (history.state as { closed?: boolean }).closed)).toBe(true)
+  await page.reload()
+  await expect(title(page)).toHaveText('Titan')
+  await frames(page)
+  await expect(panel).toBeHidden()
+
+  await page.setViewportSize({ width: 1180, height: 820 })
+  await frames(page)
+  await search(page, 'saturn')
+  await expect(panel).toBeVisible()
+  await page.setViewportSize({ width: 820, height: 1180 })
+  await expect(panel).toBeHidden()
+  await expect(title(page)).toHaveText('Saturn')
 })
 
 test('the words of a long name end before the details begin', async ({ page }) => {

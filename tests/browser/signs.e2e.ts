@@ -30,7 +30,7 @@ test('far from everything, signs point to the Sun and Earth and lead back into v
   await frames(page)
   await expect(signs(page)).toHaveCount(0)
   // Where the probe is described.
-  await expect(page.locator('#panel .body')).toBeFocused()
+  await expect(page.locator('#title')).toBeFocused()
   await expect(title(page)).toHaveText('New Horizons')
   for (const id of ['sun', 'newhorizons'] as const) expect((await place(page, id)).visible, id).toBe(true)
 })

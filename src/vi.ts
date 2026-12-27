@@ -264,6 +264,7 @@ const words: Record<string, string> = {
   'Go there': 'Đi đến đó',
   'Tap it again, or beside it': 'Chạm lại vào nó, hoặc bên cạnh nó',
   'Let go of it': 'Bỏ chọn',
+  'Close the details, then let go': 'Đóng chi tiết, rồi bỏ chọn',
   'Ruler': 'Thước đo',
   'Drag it to zoom': 'Kéo nó để thu phóng',
   'Back to the menu': 'Quay lại menu',

@@ -145,8 +145,10 @@ export class Camera {
   fovTo = FOV
   private flight: Flight | null = null
   private zoomLeft = 0
-  /** Free camera only: the way that zooming into empty space has led, piece by piece. Zooming out leads back on it, unless the view has gone elsewhere since. */
+  /** Free camera only: the way that zooming in has led, piece by piece. Zooming out leads back on it, unless the view has gone elsewhere since. */
   private trail: { zoom: number; way: Vec3 }[] = []
+  /** Whether the last frame has added a piece. */
+  private longer = false
   private anchor: { x: number; y: number; body: boolean } | null = null
   private velocity: Vec3 = [0, 0, 0]
   /** Where the eye was when `moved` was last asked, relative to the followed body. Nothing after a cut. */
@@ -246,7 +248,7 @@ export class Camera {
   }
 
   /** From here on, zooming out goes by what is in view, and not back on the way that led here. */
-  forget() {
+  private forget() {
     this.trail = []
   }
 
@@ -328,9 +330,9 @@ export class Camera {
   /**
    * One frame of flying. `reach` is the distance to the nearest surface: far from
    * everything you cross astronomical units, close to a planet you creep.
-   * `thrust` is the wanted direction: right, up, forward. `toward` is where zooming goes, `solid` if that has a surface.
+   * `thrust` is the wanted direction: right, up, forward. `toward` is where zooming goes.
    */
-  fly(thrust: Vec3, reach: number, dt: number, toward?: { direction: Vec3; km: number; solid?: boolean }) {
+  fly(thrust: Vec3, reach: number, dt: number, toward?: { direction: Vec3; km: number }) {
     if (length(thrust)) {
       this.flight = null
       this.pose = null
@@ -342,6 +344,7 @@ export class Camera {
     const { right, up, forward } = this.basis()
     const v = scale(this.velocity, reach * dt)
     let move = add(add(scale(right, v[0]), scale(up, v[1])), scale(forward, v[2]))
+    this.longer = false
     // Without anything to zoom at, forget it. Kept, it would all come with the next drag.
     if (!toward) this.zoomLeft = 0
     else if (Math.abs(this.zoomLeft) > 1e-4) {
@@ -349,10 +352,8 @@ export class Camera {
       this.zoomLeft -= step
       const [back, left] = this.retrace(step)
       const way = scale(toward.direction, toward.km * (1 - Math.exp(left)))
-      if (step < 0) {
-        if (toward.solid) this.forget()
-        else this.trail.push({ zoom: -step, way })
-      }
+      this.longer = step < 0
+      if (this.longer) this.trail.push({ zoom: -step, way })
       move = add(move, add(back, way))
     }
     this.offset = add(this.offset, move)
@@ -370,6 +371,17 @@ export class Camera {
       zoom -= share * last.zoom
     }
     return [back, zoom]
+  }
+
+  /** Something is in the way, so the eye ends up here instead. The trail only gets as much as it has really moved. */
+  halt(eye: Vec3) {
+    const last = this.longer && this.trail.pop()
+    if (last) {
+      const way = add(last.way, sub(eye, this.eye))
+      const share = Math.min(1, length(way) / length(last.way))
+      if (share > 1e-3) this.trail.push({ zoom: last.zoom * share, way })
+    }
+    this.setEye(eye)
   }
 
   /** Put the eye at a point relative to the followed body, without turning. */
