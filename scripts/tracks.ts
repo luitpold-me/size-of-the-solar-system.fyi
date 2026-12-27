@@ -1,4 +1,4 @@
-import { STRIDE, adaptive, jd, samples } from './samples.ts'
+import { STRIDE, adaptive, jd, reader, samples } from './samples.ts'
 
 /**
  * Everything stored piece by piece. Orbit lines show half an orbit to either side of the date,
@@ -30,6 +30,11 @@ export const TRACKS = [
   { id: 'eris', target: '136199;', center: sun, from: '1668-01-01', to: '2382-01-01', step: 20 },
   { id: 'haumea', target: '136108;', center: sun, from: '1805-01-01', to: '2245-01-01', step: 20 },
   { id: 'makemake', target: '136472;', center: sun, from: '1795-01-01', to: '2255-01-01', step: 20 },
+  // JPL's orbit rests on telescopes and ends before New Horizons came by. It is 21,700 km off there, and the probe would pass
+  // 25 minutes late. So it leads through the place where the navigators of the probe found it, in km and km per day, from the
+  // Sun along ecliptic J2000 axes: nh_recon_arrokoth_od147_v01.bsp at NASA NAIF on January 1, 2019, 5:33:22 UTC, read with SPICE.
+  { id: 'arrokoth', target: '486958;', center: sun, from: '1795-01-01', to: '2255-01-01', step: 20,
+    met: { t: 6939.732305369, p: [1801963391.785, -6214630595.482, 220709059.338], v: [377591.649188, 121245.717945, -10646.205458] } },
   { id: 'vesta', target: '4;', center: sun, from: '1948-01-01', to: '2102-01-01', step: 8 },
   { id: 'pallas', target: '2;', center: sun, from: '1947-06-01', to: '2102-08-01', step: 8 },
   { id: 'juno', target: '3;', center: sun, from: '1947-06-01', to: '2102-08-01', step: 8 },
@@ -142,9 +147,51 @@ async function nearPlanets(s: Float64Array, id: string, target: string) {
   return s
 }
 
+/** km^3 per day^2, from JPL DE440. */
+const SUN_GM = 132712440041.27942 * 86400 ** 2
+
+/**
+ * Leads an orbit through a place where somebody met the body. The difference is small, so it follows from how the pull of
+ * the Sun changes beside the old orbit. That of the planets changes less than a hundredth as much there.
+ */
+function through(s: Float64Array, { t, p, v }: { t: number; p: number[]; v: number[] }) {
+  const read = reader(s)
+  const place = (t: number) => [0, 1, 2].map((axis) => read(t, axis))
+  const [there, before, after] = [place(t), place(t - 1), place(t + 1)]
+  const start = [...p.map((x, i) => x - there[i]), ...v.map((x, i) => x - (after[i] - before[i]) / 2)]
+  /** How place and speed of the difference change in a day. */
+  const change = (t: number, d: number[]) => {
+    const r = place(t)
+    const far = Math.hypot(...r)
+    const along = (3 * (r[0] * d[0] + r[1] * d[1] + r[2] * d[2])) / far ** 2
+    return [d[3], d[4], d[5], ...r.map((x, i) => (-SUN_GM / far ** 3) * (d[i] - along * x))]
+  }
+  const step = (t: number, d: number[], days: number) => {
+    const plus = (k: number[], share: number) => d.map((x, i) => x + k[i] * days * share)
+    const a = change(t, d)
+    const b = change(t + days / 2, plus(a, 0.5))
+    const c = change(t + days / 2, plus(b, 0.5))
+    const e = change(t + days, plus(c, 1))
+    return d.map((x, i) => x + (days / 6) * (a[i] + 2 * b[i] + 2 * c[i] + e[i]))
+  }
+  const rows = Array.from({ length: s.length / STRIDE }, (_, i) => i * STRIDE)
+  const moved = s.slice()
+  for (const way of [rows.filter((i) => s[i] >= t), rows.filter((i) => s[i] < t).reverse()]) {
+    let [now, d] = [t, start]
+    for (const i of way) {
+      const steps = Math.max(1, Math.ceil(Math.abs(s[i] - now) / 5))
+      const days = (s[i] - now) / steps
+      for (let k = 0; k < steps; k++) d = step(now + k * days, d, days)
+      now = s[i]
+      d.forEach((x, k) => (moved[i + 1 + k] += x))
+    }
+  }
+  return moved
+}
+
 export async function load(t: (typeof TRACKS)[number]) {
   const s = await adaptive(t.target, t.center, t.from, t.to, t.step, t.tolKm ?? 1)
-  return nearPlanets(s, t.id, t.target)
+  return nearPlanets(t.met ? through(s, t.met) : s, t.id, t.target)
 }
 
 if (import.meta.main) {

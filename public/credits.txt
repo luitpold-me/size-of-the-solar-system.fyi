@@ -16,7 +16,8 @@ Positions, sizes, masses, rotation
   NASA NAIF and the missions Dawn, Hayabusa, Hayabusa2, and OSIRIS-REx (rotation of Ceres, Vesta, Itokawa, Ryugu, and
   Bennu), Lowry et al. 2014 (how sunlight speeds up Itokawa), Shepard et al. 2021 (rotation of Psyche), DAMIT (rotation
   of Pallas, Juno, Hygiea, and Kleopatra, see below under Shapes), ESA SPICE Service and the Rosetta mission (rotation of
-  Lutetia), M. Tiscareno 2013 and 2018 (rotation of Daphnis, Methone, Pallene, and Aegaeon, Cassini, via NASA NAIF),
+  Lutetia), New Horizons, NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute, via NASA
+  NAIF (rotation and place of Arrokoth), M. Tiscareno 2013 and 2018 (rotation of Daphnis, Methone, Pallene, and Aegaeon, Cassini, via NASA NAIF),
   Gomes-Júnior et al. 2020 (rotation of Phoebe), Ortiz et al. 2017 and 2026, Proudfoot et al. 2026 (rotation of Haumea)
   The articles of Wikipedia on each object, and the papers they name
   Gravity of the flat shapes of Jupiter (Durante et al. 2020), Saturn (Iess et al. 2019), Uranus (Jacobson 2014) and
@@ -114,6 +115,9 @@ Shapes (shape-*.bin, shapes.json)
                       2013, Shape Model of Asteroid 21 Lutetia, RO-A-OSINAC/OSIWAC-5-LUTETIA-SHAPE-V1.0, NASA Planetary
                       Data System (Rosetta, ESA/MPS for OSIRIS Team), via the ESA SPICE Service. License of their file,
                       and of shape-lutetia.bin: CC BY-NC 3.0 IGO, https://creativecommons.org/licenses/by-nc/3.0/igo/
+  Arrokoth            Porter, S. B., et al., 2026, The Shape of (486958) Arrokoth, https://arxiv.org/abs/2605.30069
+                      (New Horizons, NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research
+                      Institute)
   Psyche              Shepard, M. K., et al., 2021, The Planetary Science Journal 2, 125,
                       https://doi.org/10.3847/PSJ/abfdba, via the Psyche mission
   Ida                 Thomas, P. C., et al., 1996, Icarus 120, 20, https://doi.org/10.1006/icar.1996.0033 (Galileo, NASA).
@@ -174,6 +178,7 @@ Other colors and brightnesses
                       Filacchione et al. 2022, Pena et al. 2022, Grav et al. 2003 and 2004, DeColibus et al. 2026,
                       Hicks et al. 2022
   Dwarf planets       Hainaut et al. 2012
+  Arrokoth            Grundy et al. 2020, Hofgartner et al. 2021
   Asteroids           Hergenrother et al. 2013, Moskovitz et al. 2023, Reddy et al. 2022
   The eye             CIE 1931 colour-matching functions, 2 degree observer, International Commission on Illumination.
                       License: CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/

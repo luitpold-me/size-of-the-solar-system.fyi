@@ -200,7 +200,7 @@ function kinds() {
   for (const thing of THINGS) {
     const { kind } = thing
     const name = thing.id === 'sun' ? 'Sun and planets' : {
-      Planet: 'Sun and planets', 'Dwarf planet': 'Dwarf planets', Asteroid: 'Asteroids', Star: 'Stars', Constellation: 'Constellations',
+      Planet: 'Sun and planets', 'Dwarf planet': 'Dwarf planets', Asteroid: 'Asteroids and other small bodies', 'Kuiper belt object': 'Asteroids and other small bodies', Star: 'Stars', Constellation: 'Constellations',
       'Black hole': 'Center of the Milky Way', 'Star around a black hole': 'Center of the Milky Way',
       'Space probe': 'Spacecraft', 'Space telescope': 'Spacecraft', 'International Space Station': 'Spacecraft', Car: 'Spacecraft',
     }[kind] ?? (kind.startsWith('Moon of') ? kind.replace('Moon of', 'Moons of').replace('Moons of Earth', 'Moon of Earth') : 'Regions and borders')

@@ -37,7 +37,7 @@ It works on phones, by keyboard, and after the first visit even without a connec
 | Planets and dwarf planets | 8 and 5 |
 | Moons | 460, all that NASA's JPL has orbits for around the planets and Pluto |
 | Spacecraft | 22, and one of them is a Tesla Roadster |
-| Asteroids and other small bodies | 14 up close, and 27,090 as dots |
+| Asteroids and other small bodies | 15 up close, and 27,090 as dots |
 | Stars | 8,989 in space, 142 of them with a measured size |
 | Constellations | All 88 |
 | Milky Way | 7,204 stars, clusters, and star-forming regions, seven spiral arms, and 23 stars around the black hole in the center |

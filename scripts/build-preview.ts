@@ -24,8 +24,8 @@ const SATURN = '#at=saturn&view=free&km=362000&from=72748,53220,-19514&turn=125.
 
 // The only maps of the moons of Uranus show the side that the Sun lit when Voyager 2 was there. Today it lights the other one.
 const VOYAGER = '1986-01-24T18:00:00.000Z'
-// The Sun turns its largest group of spots this way. The path of Daphnis is only known until 2018, and this is when Cassini took its best picture.
-const WHEN: Partial<Record<Thing['id'], string>> = { sun: '2024-05-30T12:00:00.000Z', daphnis: '2017-01-16T13:05:00.000Z', miranda: VOYAGER, ariel: VOYAGER, umbriel: VOYAGER, titania: VOYAGER, oberon: VOYAGER }
+// The Sun turns its largest group of spots this way. The path of Daphnis is only known until 2018, and this is when Cassini took its best picture. The side of Arrokoth is only known for the flyby.
+const WHEN: Partial<Record<Thing['id'], string>> = { sun: '2024-05-30T12:00:00.000Z', daphnis: '2017-01-16T13:05:00.000Z', arrokoth: '2019-01-01T05:26:54.000Z', miranda: VOYAGER, ariel: VOYAGER, umbriel: VOYAGER, titania: VOYAGER, oberon: VOYAGER }
 
 // With all controls, as a visitor sees it.
 const README = {

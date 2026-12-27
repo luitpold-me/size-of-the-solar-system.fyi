@@ -101,6 +101,8 @@ export const COLORS: Partial<Record<NamedId, { source: SourceId; points: Point[]
   haumea: { source: 'mboss', points: indices(0.631, 0.37, 0.687) },
   makemake: { source: 'mboss', points: indices(0.828, undefined, 0.812) },
   eris: { source: 'mboss', points: indices(0.805, 0.389, 0.792) },
+  // 27% more light for every 100 nm, seen from 400 to 975 nm in three filters, and the same almost everywhere on it.
+  arrokoth: { source: 'grundy', points: at([450, 550, 700])([0.73, 1, 1.405]) },
   ceres: { source: 'gaia', points: gaia(1) },
   pallas: { source: 'gaia', points: gaia(2) },
   juno: { source: 'gaia', points: gaia(3) },

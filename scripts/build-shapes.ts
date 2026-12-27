@@ -10,7 +10,7 @@ import { BODIES, type BodyId, type NamedId } from '../src/bodies.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
 import type { ShapeInfo } from '../src/surface.ts'
 import { download } from './download.ts'
-import { meshOf, readShape, readTable, type Mesh } from './dsk.ts'
+import { meshOf, piecesOf, readShape, readTable, type Mesh } from './dsk.ts'
 
 const NAIF = 'https://naif.jpl.nasa.gov/pub/naif'
 interface Source {
@@ -30,6 +30,10 @@ interface Source {
    * them can stand far beside it, and would swing around while it turns. Its center of volume is moved there.
    */
   adrift?: true
+  /** Two bodies that touch. Each gets a net of its own, around its center of volume. */
+  two?: true
+  /** The smallest hollows that its makers could find, in km, if the triangles do not tell. */
+  detail?: number
   /** How many digits of its lengths mean something, if fewer than four. */
   digits?: number
 }
@@ -49,6 +53,8 @@ const SOURCES: Partial<Record<NamedId, Source>> = {
   kleopatra: { file: `${DAMIT}/6120/shape.txt`, columns: 192, digits: 3 },
   psyche: { file: 'PSYCHE/kernels/dsk/psyche_shepard2021_k003_v1.bds', columns: 96, digits: 3 },
   ida: { file: 'shape-src/ast-sat.thomas.shape-models_V1_0/data/243ida.tab', columns: 192, over: true, digits: 3 },
+  // Calculated from waves of which nine go around each half of a lobe.
+  arrokoth: { file: 'pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/data/dsk/mu69_porter_2024_v01.bds', columns: 96, two: true, detail: 3, digits: 3 },
   mimas: { file: 'shape-src/mimas_radius_g.tif', columns: 512 },
   phoebe: { file: 'shape-src/phoebe_radius_g.tif', columns: 512 },
   ...Object.fromEntries(['janus', 'epimetheus', 'prometheus', 'pandora', 'atlas', 'pan', 'telesto', 'calypso', 'helene', 'hyperion'].map((id) => [id, { file: `${MOONS}/${id}_30k_plt.tab`, columns: 192, digits: 3 }])),
@@ -166,7 +172,7 @@ function pack(heights: Float64Array, columns: number, least: number, step: numbe
     bytes[i] = folded & 0xff
     bytes[steps.length + i] = folded >> 8
   }
-  return gzipSync(bytes, { level: 9 })
+  return bytes
 }
 
 /** The center of the volume, and the angle around the axis at which the body is longest, both as if it were equally dense everywhere. */
@@ -190,18 +196,13 @@ function middleOf({ corners, triangles }: Mesh) {
 const only = process.argv.slice(2)
 const file = 'src/data/shapes.json'
 const made: Partial<Record<BodyId, ShapeInfo>> = {}
-for (const [name, { file: path, columns, middle = [0, 0, 0] as Vec3, over, adrift, digits = 4 }] of Object.entries(SOURCES)) {
+for (const [name, { file: path, columns, middle = [0, 0, 0] as Vec3, over, adrift, two, detail, digits = 4 }] of Object.entries(SOURCES)) {
   if (only.length && !only.includes(name)) continue
   const mesh = await load(path)
   if (over) for (let i = 0; i < mesh.corners.length; i++) if (i % 3) mesh.corners[i] *= -1
   const { center, longest } = middleOf(mesh)
   if (adrift) for (let i = 0; i < mesh.corners.length; i++) mesh.corners[i] -= center[i % 3]
-  const { far, folded } = outside(mesh, middle, columns * RAYS, (columns / 2) * RAYS)
-  const heights = average(far, columns)
   const round = (km: number, digits = 4) => Number(km.toPrecision(digits))
-  const [least, most, all] = heights.reduce(([low, high, sum], km) => [Math.min(low, km), Math.max(high, km), sum + km], [Infinity, 0, 0])
-  // Fine enough that rounding tilts the ground between two points by a third of a degree at most.
-  const step = round((2 * Math.PI * all) / heights.length / columns / 100, 3)
   const lengths = [[Math.cos(longest), Math.sin(longest), 0], [-Math.sin(longest), Math.cos(longest), 0], [0, 0, 1]].map(([x, y, z]) => {
     let [low, high] = [Infinity, -Infinity]
     for (let i = 0; i < mesh.corners.length; i += 3) {
@@ -212,9 +213,7 @@ for (const [name, { file: path, columns, middle = [0, 0, 0] as Vec3, over, adrif
   })
   let reach = 0
   for (let i = 0; i < mesh.corners.length; i += 3) reach = Math.max(reach, Math.hypot(mesh.corners[i], mesh.corners[i + 1], mesh.corners[i + 2]))
-  const packed = pack(heights, columns, least, step)
-  await writeFile(`src/data/shape-${name}.bin`, packed)
-  // The source has two triangles for each corner. The net is widest where it is farthest out.
+  // The source has two triangles for each corner.
   const ground = mesh.triangles.length / 3
   let area = 0
   for (let t = 0; t < ground; t++) {
@@ -222,25 +221,45 @@ for (const [name, { file: path, columns, middle = [0, 0, 0] as Vec3, over, adrif
     const [u, v] = [b, c].map((p) => p.map((x, j) => x - a[j]))
     area += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2
   }
-  const detail = 2 * Math.max((2 * Math.PI * most) / columns, Math.sqrt((2 * area) / ground))
-  made[name as BodyId] = { columns, middle, least: round(least, 7), step, lengths, longest: Math.round((longest * 180) / Math.PI), reach: round(reach), detail: round(detail, 2) }
 
-  // How far the net runs beside the real corners, along the line to the middle.
-  const rows = columns / 2
-  const off: number[] = []
-  for (let i = 0; i < mesh.corners.length; i += 3) {
-    const [x, y, z] = middle.map((m, j) => mesh.corners[i + j] - m)
-    const u = (Math.atan2(y, x) / (2 * Math.PI) + 0.5) * columns
-    const v = (0.5 - Math.atan2(z, Math.hypot(x, y)) / Math.PI) * rows
-    const [c, r] = [Math.floor(u), Math.min(rows - 1, Math.floor(v))]
-    const h = (row: number, column: number) => heights[row * columns + (column % columns)]
-    const net = (h(r, c) * (1 - u + c) + h(r, c + 1) * (u - c)) * (1 - v + r) + (h(r + 1, c) * (1 - u + c) + h(r + 1, c + 1) * (u - c)) * (v - r)
-    off.push(Math.abs(net - Math.hypot(x, y, z)))
+  const parts = two ? piecesOf(mesh).map((part) => ({ part, middle: middleOf(part).center.map((x) => round(x)) as Vec3 })) : [{ part: mesh, middle }]
+  if (two && parts.length !== 2) throw new Error(`${name} has ${parts.length} pieces`)
+  const pieces: ShapeInfo['pieces'] = []
+  const files: Buffer[] = []
+  const [off, rows] = [[] as number[], columns / 2]
+  let [layered, rays, farthest] = [0, 0, 0]
+  for (const { part, middle } of parts) {
+    const { far, folded } = outside(part, middle, columns * RAYS, rows * RAYS)
+    const heights = average(far, columns)
+    const [least, most, all] = heights.reduce(([low, high, sum], km) => [Math.min(low, km), Math.max(high, km), sum + km], [Infinity, 0, 0])
+    // Fine enough that rounding tilts the ground between two points by a third of a degree at most.
+    const step = round((2 * Math.PI * all) / heights.length / columns / 100, 3)
+    pieces.push({ middle, least: round(least, 7), step })
+    files.push(pack(heights, columns, least, step))
+    farthest = Math.max(farthest, most)
+    layered += folded.reduce((n, l) => n + (l > 2 ? 1 : 0), 0)
+    rays += folded.length
+    // How far the net runs beside the real corners, along the line to the middle.
+    for (let i = 0; i < part.corners.length; i += 3) {
+      const [x, y, z] = middle.map((m, j) => part.corners[i + j] - m)
+      const u = (Math.atan2(y, x) / (2 * Math.PI) + 0.5) * columns
+      const v = (0.5 - Math.atan2(z, Math.hypot(x, y)) / Math.PI) * rows
+      const [c, r] = [Math.floor(u), Math.min(rows - 1, Math.floor(v))]
+      const h = (row: number, column: number) => heights[row * columns + (column % columns)]
+      const net = (h(r, c) * (1 - u + c) + h(r, c + 1) * (u - c)) * (1 - v + r) + (h(r + 1, c) * (1 - u + c) + h(r + 1, c + 1) * (u - c)) * (v - r)
+      off.push(Math.abs(net - Math.hypot(x, y, z)))
+    }
   }
+  const packed = gzipSync(Buffer.concat(files), { level: 9 })
+  await writeFile(`src/data/shape-${name}.bin`, packed)
+  // The net is widest where it is farthest out.
+  const hollow = Math.max(detail ?? 0, 2 * Math.max((2 * Math.PI * farthest) / columns, Math.sqrt((2 * area) / ground)))
+  made[name as BodyId] = { columns, pieces, lengths, longest: Math.round((longest * 180) / Math.PI), reach: round(reach), detail: round(hollow, 2) }
+
   off.sort((a, b) => a - b)
   const m = (km: number) => `${(km * 1000).toPrecision(3)} m`
   console.log(name.padEnd(8), `${mesh.triangles.length / 3} triangles, ${columns} × ${rows}: ${(packed.length / 1024).toFixed(1)} KB`, lengths.join(' × '), 'km, reach', reach.toFixed(4),
-    `folded ${((100 * folded.reduce((n, l) => n + (l > 2 ? 1 : 0), 0)) / folded.length).toFixed(3)}%`, `off by ${m(off[off.length >> 1])}, 95% ${m(off[Math.floor(off.length * 0.95)])}, most ${m(off.at(-1)!)}`)
+    `folded ${((100 * layered) / rays).toFixed(3)}%`, `off by ${m(off[off.length >> 1])}, 95% ${m(off[Math.floor(off.length * 0.95)])}, most ${m(off.at(-1)!)}`)
 }
 const shapes = { ...JSON.parse(await readFile(file, 'utf8').catch(() => '{}')), ...made }
 await writeFile(file, `{\n${BODIES.filter(({ id }) => id in shapes).map(({ id }) => ` "${id}": ${JSON.stringify(shapes[id])}`).join(',\n')}\n}\n`)

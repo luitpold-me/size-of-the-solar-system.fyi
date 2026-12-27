@@ -14,7 +14,7 @@ const RAD = Math.PI / 180
 
 describe('measured shapes', () => {
   test.each(ids)('%s is as large as its source says', (id) => {
-    const { columns, lengths, longest, reach, middle } = SHAPES[id]!
+    const { columns, pieces, lengths, longest, reach } = SHAPES[id]!
     const { position } = surfaces.get(id)!
     let far = 0
     for (let i = 0; i < position.length; i += 3) far = Math.max(far, Math.hypot(position[i], position[i + 1], position[i + 2]))
@@ -37,7 +37,7 @@ describe('measured shapes', () => {
     // Nobody can say which way Hyperion points. Its card says so.
     expect(Boolean(physical(id)!.model), 'a shape without a rotation').toBe(id !== 'hyperion')
     // Longitudes on a map count from the center.
-    if (MAPS[id]) expect(middle).toEqual([0, 0, 0])
+    if (MAPS[id]) expect(pieces.map(({ middle }) => middle)).toEqual([[0, 0, 0]])
     expect(columns % 16).toBe(0)
   })
 
@@ -47,14 +47,14 @@ describe('measured shapes', () => {
   // Mimas, Phoebe, and Hyperion: balls of the average radius on JPL's page (https://ssd.jpl.nasa.gov/sats/phys_par/), which
   // for Hyperion is only known to 3%. Ida: Thomas 1996
   // (https://doi.org/10.1006/icar.1996.0033). Lutetia: Sierks 2011. Juno, Hygiea, and Kleopatra: the widths of balls that
-  // DAMIT gives. The other moons: the smooth bodies of the same volume by Thomas &
+  // DAMIT gives. Arrokoth: Porter 2026. The other moons: the smooth bodies of the same volume by Thomas &
   // Helfenstein 2020 (https://doi.org/10.1016/j.icarus.2019.06.016), whose sizes are on the cards. The one of Daphnis is
   // rounded to 0.1 km, which is 2% of its height.
   const ball = (radius: number) => (4 / 3) * Math.PI * radius ** 3
   const smooth = (['janus', 'epimetheus', 'prometheus', 'pandora', 'atlas', 'pan', 'daphnis', 'telesto', 'calypso', 'helene'] as BodyId[]).map((id): [BodyId, number] => [id, ball(Math.cbrt(physical(id)!.radii!.reduce((a, b) => a * b)))])
-  test.each([['vesta', 7.4970e7], ['pallas', (Math.PI / 6) * 513 ** 3], ['psyche', 5.75e6], ['phobos', 5741.5], ['deimos', 1017], ['eros', 2507.6], ['itokawa', 0.01773], ['ryugu', 0.377], ['bennu', 0.0615], ['mimas', ball(198.2)], ['phoebe', ball(106.5)], ['ida', 16100], ['hyperion', ball(135)], ['lutetia', 5e5], ['juno', ball(124)], ['hygiea', ball(217)], ['kleopatra', ball(62)], ...smooth] as [BodyId, number][])('%s has the published volume', (id, km3) => {
+  test.each([['vesta', 7.4970e7], ['pallas', (Math.PI / 6) * 513 ** 3], ['psyche', 5.75e6], ['phobos', 5741.5], ['deimos', 1017], ['eros', 2507.6], ['itokawa', 0.01773], ['ryugu', 0.377], ['bennu', 0.0615], ['mimas', ball(198.2)], ['phoebe', ball(106.5)], ['ida', 16100], ['hyperion', ball(135)], ['lutetia', 5e5], ['juno', ball(124)], ['hygiea', ball(217)], ['kleopatra', ball(62)], ['arrokoth', ball(19.896 / 2)], ...smooth] as [BodyId, number][])('%s has the published volume', (id, km3) => {
     const { position: p } = surfaces.get(id)!
-    const net = netOf(SHAPES[id]!.columns, 1)
+    const net = netOf(SHAPES[id]!, 1)
     let six = 0
     for (let t = 0; t < net.length; t += 3) {
       const [a, b, c] = [net[t] * 3, net[t + 1] * 3, net[t + 2] * 3]
@@ -138,6 +138,7 @@ describe('measured shapes', () => {
     ['juno', 4.6, [[105.5, -25.7, 138.5], [97.4, -10.8, 141.1], [186.3, -27, 135.2]]],
     ['hygiea', 2.2, [[218.8, 4.7, 225.2], [159.7, -10.2, 219.8], [88.9, -32.2, 227.1]]],
     ['kleopatra', 8.2, [[354, -23.9, 91.1], [152, 3.6, 84.8], [179.2, -18.9, 84.4]]],
+    ['arrokoth', 0.74, [[41.1, -6.1, 14.21], [202.9, -20, 14.11], [31.6, -13.2, 14.98]]],
     ['ida', 2.5, [[136, 20, 9.4], [136, 4, 15.71], [152, 12, 24.43]]],
     ['janus', 3.5, [[285, 3.8, 79.5], [110.5, 32.8, 81], [273.2, 5.2, 88.5]]],
     ['epimetheus', 3.1, [[329, -17.2, 69.9], [202, -44.9, 59.9], [150.6, -30, 57.4]]],
@@ -152,15 +153,22 @@ describe('measured shapes', () => {
     ['helene', 0.77, [[203.9, -21.6, 17.59], [296.5, -23, 20.04], [310.9, -20.7, 17.84]]],
   ]
   test.each(CORNERS)('%s stands the right way round, and any other way would be noticed', (id, most, corners) => {
-    const { columns } = SHAPES[id]!
+    const { columns, pieces } = SHAPES[id]!
     const heights = heightsOf(id)
-    const height = (east: number, north: number) => {
-      const [u, v] = [((((east + 180) % 360) + 360) % 360) * (columns / 360), (90 - north) * (columns / 360)]
-      const [c, r] = [Math.floor(u), Math.floor(v)]
-      const row = (y: number) => heights[y * columns + c] * (1 - u + c) + heights[y * columns + ((c + 1) % columns)] * (u - c)
-      return row(r) * (1 - v + r) + row(r + 1) * (v - r)
+    const size = columns * (columns / 2 + 1)
+    /** How far a place given like the corners is above the ground. */
+    const above = (east: number, north: number, km: number) => {
+      const p = [Math.cos(north * RAD) * Math.cos(east * RAD), Math.cos(north * RAD) * Math.sin(east * RAD), Math.sin(north * RAD)].map((x) => x * km)
+      return Math.min(...pieces.map(({ middle }, n) => {
+        const [x, y, z] = p.map((v, i) => v - middle[i])
+        const far = Math.hypot(x, y, z)
+        const [u, v] = [(((Math.atan2(y, x) / RAD + 540) % 360) * columns) / 360, ((90 - Math.asin(z / far) / RAD) * columns) / 360]
+        const [c, r] = [Math.floor(u) % columns, Math.min(columns / 2 - 1, Math.floor(v))]
+        const row = (y: number) => heights[n * size + y * columns + c] * (1 - u + c) + heights[n * size + y * columns + ((c + 1) % columns)] * (u - c)
+        return far - row(r) * (1 - v + r) - row(r + 1) * (v - r)
+      }))
     }
-    const off = (turn: (east: number, north: number) => [number, number]) => Math.max(...corners.map(([east, north, km]) => Math.abs(height(...turn(east, north)) - km)))
+    const off = (turn: (east: number, north: number) => [number, number]) => Math.max(...corners.map(([east, north, km]) => Math.abs(above(...turn(east, north), km))))
     expect(off((east, north) => [east, north])).toBeLessThan(most / 2)
     for (const mirrored of [1, -1]) for (const over of [1, -1]) for (const by of [0, 180]) {
       if (mirrored + over + by !== 2) expect(off((east, north) => [mirrored * east + by, over * north]), `${mirrored} ${over} ${by}`).toBeGreaterThan(most)
@@ -200,13 +208,15 @@ describe('measured shapes', () => {
     expect(position[2]).toBeCloseTo(1)
   })
 
-  test.each([1, 2, 4, 8])('a net of every %i. corner covers everything once', (stride) => {
-    const net = netOf(16, stride)
-    expect(net.length).toBe((16 / stride) * (8 / stride) * 6)
+  test.each([[1, 1], [2, 1], [4, 1], [8, 1], [1, 2], [8, 2]])('a net of every %i. corner covers everything once, on each of %i pieces', (stride, count) => {
+    const net = netOf({ columns: 16, pieces: Array.from({ length: count }, () => ({ middle: [0, 0, 0], least: 1, step: 1 })) }, stride)
+    expect(net.length).toBe((16 / stride) * (8 / stride) * 6 * count)
     const sides = new Map<string, number>()
     for (let t = 0; t < net.length; t += 3) for (let k = 0; k < 3; k++) {
       const [a, b] = [net[t + k], net[t + ((k + 1) % 3)]]
-      expect(Math.max(a, b)).toBeLessThan(17 * 9)
+      expect(Math.max(a, b)).toBeLessThan(17 * 9 * count)
+      // No triangle reaches from one piece to the other.
+      expect(Math.floor(a / 153)).toBe(Math.floor(b / 153))
       sides.set(`${a} ${b}`, (sides.get(`${a} ${b}`) ?? 0) + 1)
     }
     expect(Math.max(...sides.values())).toBe(1)
