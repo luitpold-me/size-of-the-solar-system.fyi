@@ -3,7 +3,7 @@ import { ROW_BASIS } from './camera.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { FAINT_RINGS } from './faint-rings.ts'
 import { axesOf } from './rotation.ts'
-import { dot, orbitKm, radiusOf, scale, type SolarSystem } from './system.ts'
+import { dot, orbitKm, outlineOf, radiusOf, scale, type SolarSystem } from './system.ts'
 
 /**
  * The Sun and the planets side by side. Their sizes, tilts and turns are true, and seen from one direction.
@@ -40,7 +40,7 @@ export function rowOf(down: boolean, system: SolarSystem, t: number): Row {
   const { gap, least, peek, beside } = LAYOUT[down ? 'down' : 'across']
   /** How far a ring of this size reaches in a direction, seen at its angle. */
   const across = (id: BodyId, ring: number, way: Vec3) => ring * Math.sqrt(1 - dot(axesOf(id, t, system)[2], way) ** 2)
-  const reach = (id: BodyId, way: Vec3) => Math.max(radiusOf(id), across(id, info(id).rings?.outer ?? 0, way))
+  const reach = (id: BodyId, way: Vec3) => Math.max(outlineOf(id), across(id, info(id).rings?.outer ?? 0, way))
   /** Of the faint rings, only the brightest have room. The others reach up to three times as far as the planet. */
   const faint = (id: BodyId, way: Vec3) => across(id, FAINT_RINGS[id]?.main ?? 0, way)
   const spots = new Map<BodyId, number>()

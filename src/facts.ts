@@ -10,7 +10,7 @@ import { heightOf, ringOf, spanOf, type Orbit } from './orbits.ts'
 import { CAR } from './paces.ts'
 import { axesOf } from './rotation.ts'
 import { SHAPES } from './shapes.ts'
-import { AU_KM, C_KM_S, dot, isPoint, length, LY_KM, physical, radiusOf, sub, unit, type SolarSystem } from './system.ts'
+import { AU_KM, C_KM_S, dot, isPoint, length, LY_KM, outlineOf, physical, radiusOf, sub, unit, type SolarSystem } from './system.ts'
 import { PARSEC_LY } from './star-files.ts'
 import { pairOf, partnerOf } from './pairs.ts'
 import type { Straight } from './stars.ts'
@@ -108,6 +108,14 @@ export const SOURCES = {
   psycheFile: { label: 'File of the shape, Psyche mission at NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/dsk/' },
   lowry: { label: 'How sunlight speeds up Itokawa, Lowry et al. 2014', url: 'https://doi.org/10.1051/0004-6361/201322602' },
   venusClouds: { label: 'Clouds of Venus, NASA/JPL-Caltech', url: 'https://science.nasa.gov/photojournal/venus-from-mariner-10/' },
+  venusHaze: { label: 'Haze above the clouds of Venus, García Muñoz & Mills 2012', url: 'https://arxiv.org/abs/1209.0558' },
+  venusDrops: { label: 'Droplets in the clouds of Venus, Hansen & Hovenier 1974', url: 'https://doi.org/10.1175/1520-0469(1974)031%3C1137:IOTPOV%3E2.0.CO;2' },
+  venusTransit: { label: 'How wide Venus was in front of the Sun, Reale et al. 2015', url: 'https://arxiv.org/abs/1507.00195' },
+  titanHaze: { label: 'Haze of Titan as Huygens measured it, West et al. 2014', url: 'https://ciclops.org/media/sp/2015/8014_19222_0.pdf' },
+  titanHeights: { label: 'How Titan’s haze thins out, Doose et al. 2016', url: 'https://doi.org/10.1016/j.icarus.2015.09.039' },
+  titanSize: { label: 'How wide Titan looked to Pioneer 11, Smith 1980', url: 'https://doi.org/10.1029/ja085ia11p05943' },
+  titanTwilight: { label: 'Titan brighter at twilight than in daylight, García Muñoz et al. 2017', url: 'https://arxiv.org/abs/1704.07460' },
+  titanLayer: { label: 'The seasons of Titan’s upper layer of haze, West et al. 2018', url: 'https://arxiv.org/abs/1804.10842' },
   photojournal: { label: 'Maps from spacecraft pictures, NASA/JPL-Caltech/SSI/LPI', url: 'https://photojournal.jpl.nasa.gov/' },
   messenger: { label: 'MESSENGER at Mercury', url: 'https://en.wikipedia.org/wiki/MESSENGER' },
   voyager1: { label: 'Voyager 1', url: 'https://en.wikipedia.org/wiki/Voyager_1' },
@@ -397,6 +405,9 @@ const turned = (degrees: number): Note => ({ text: tr`Small swings are left out.
 const CLOSE_TWIN: Note = { text: tr('A much fainter star circles it closely, within days. It is not shown.'), source: ['torres2022'] }
 const CLOSE_TWIN_ALULA: Note = { text: tr('A fainter star circles it closely, too. It is not shown.'), source: ['griffin1998'] }
 
+/** How much its haze adds to what is seen of a body, from side to side. */
+const wider = (id: BodyId, digits: number) => formatKm(2 * (outlineOf(id) - radiusOf(id)), digits)
+
 /** Everything else worth knowing about a picture, or the lack of one. The brightened night side is added where it applies. */
 const NOTES: Partial<Record<BodyId, Note[]>> = {
   'star-betelgeuse': [{ text: tr('Its distance is disputed. This one was measured with radio telescopes and the Hipparcos satellite. A model of how the star swells and shrinks puts it at about 550 light-years.'), source: ['harper', 'joyce'] }],
@@ -412,7 +423,10 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
     { text: tr`The rings are as dense as Cassini measured on December 8, 2008, and as bright as Hubble saw them on June 6, 2018. They are only about ${formatRange(0.005, 0.03, 2)} thick, so seen from the side they vanish. The faint D, F, G, and E rings are not shown.`, source: ['ringOpacity', 'opal', 'ringPhase', 'ringThickness'] },
   ],
   jupiter: [{ text: tr('Its four rings are clouds of dust so thin that of 200,000 rays of light from above, at most about one hits a grain. They are taken to be as dark as those of Uranus and brightened a lot, the faintest ones most, except in front of sunlit clouds. Their places are true.'), source: ['jupiterRings', 'jupiterRingTable', 'jupiterRingSheet', 'darkRings'] }],
-  venus: [{ text: tr('Its clouds hide the ground and are mostly white. Their well-known patterns come from pictures that include ultraviolet light.'), source: ['venusClouds'] }],
+  venus: [
+    { text: tr('Its clouds hide the ground and are mostly white. Their well-known patterns come from pictures that include ultraviolet light.'), source: ['venusClouds'] },
+    { text: tr`With the clouds and the thin haze above them, Venus looks about ${wider('venus', 2)} wider than the solid planet, whose size is given here. In front of the Sun, about ${formatKm(158, 2)} were measured. How they scatter light is calculated from the size of their droplets.`, source: ['venusHaze', 'venusTransit', 'venusDrops'] },
+  ],
   deimos: [NO_MAP],
   // At most, from 2004 to 2018. On the others it is a degree or less.
   epimetheus: [turned(7)],
@@ -434,7 +448,11 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   kleopatra: [{ text: tr('How it turns was worked out from Earth, between 1977 and 2016. The farther from those years, the less certain it is which side it shows.'), source: ['kleopatraSpin', 'kleopatraShape'] }, { text: tr('Its two small moons Alexhelios and Cleoselene are not shown.'), source: ['wikipedia'] }],
   lutetia: [{ text: tr('How it turns was measured until 2010. The farther from then, the less certain it is which side it shows.'), source: ['lutetiaSpin'] }],
   psyche: [{ text: tr('How it turns was worked out from Earth, until 2019. The farther from then, the less certain it is which side it shows.'), source: ['psycheShape'] }],
-  titan: [{ text: tr('An orange haze hides its ground.'), source: ['wikipedia'] }],
+  titan: [
+    { text: tr`An orange haze hides its ground. With it, Titan looks about ${wider('titan', 1)} wider than the solid moon, whose size is given here. How the haze scatters light is calculated from what the Huygens probe measured on its way down in 2005.`, source: ['titanHaze', 'titanHeights', 'titanSize'] },
+    { text: tr('With the Sun behind it, the haze lights up, and its thin edge gets brighter than the day side.'), source: ['titanTwilight'] },
+    { text: tr('A fainter layer of haze higher up is not shown. Its height changes with the seasons, and from 2012 to 2016 it was gone.'), source: ['titanLayer'] },
+  ],
   uranus: [
     { text: tr('Its faint clouds are not shown.'), source: ['wikipedia'] },
     { text: tr`Nine of its 13 rings are only a few ${KM} wide, and as dark as coal. Their places and oval shapes are true. All 13 are brightened, the faintest ones most, except in front of sunlit clouds, and none gets thinner than a pixel.`, source: ['uranusRings', 'uranusRingTable', 'uranusOuterRings', 'darkRings'] },
@@ -682,8 +700,8 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   } else {
     const share = b.albedos ? tr`${sig(b.albedos[0] * 100, 2)} to ${percent(b.albedos[1])}` : b.albedoBelow ? tr`less than ${percent(b.albedoBelow)}` : percent(b.albedo!)
     const why = b.albedoBelow ? tr('. Half of that is shown.') : b.albedosBy && { side: tr(', depending on the side. The middle is shown.'), study: tr(', depending on the study. The middle is shown.') }[b.albedosBy]
-    notes.push({ text: tr`${b.color ? tr('Without a map, it is drawn in the measured average color of its disk') : tr('Its color is not known here, so it is plain gray')}. Fully lit, it looks ${share} as bright as a white disk of its size${why ?? '.'}`, source: measured })
-    if (b.albedo! > 2 / 3) notes.push({ text: tr('It throws more light straight back than a matte white ball could, so it is drawn as bright as the screen allows.'), source: [b.from.albedo!] })
+    notes.push({ text: tr`${outlineOf(id) > radiusOf(id) ? tr('Seen as a whole, its disk has the measured brightness and color') : b.color ? tr('Without a map, it is drawn in the measured average color of its disk') : tr('Its color is not known here, so it is plain gray')}. Fully lit, it looks ${share} as bright as a white disk of its size${why ?? '.'}`, source: measured })
+    if (b.albedo! > 2 / 3 && outlineOf(id) === radiusOf(id)) notes.push({ text: tr('It throws more light straight back than a matte white ball could, so it is drawn as bright as the screen allows.'), source: [b.from.albedo!] })
   }
   if (EGGS[id]) notes.push(EGGS[id])
   notes.push(...more)
@@ -900,7 +918,7 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
   // The same way as on the light ride: from surface to surface.
   if (id === 'earth') {
     // Light that leaves in the last minutes of 2099 arrives after the data ends.
-    const aim = system.aimLight(id, t, radiusOf(id))
+    const aim = system.aimLight(id, t, outlineOf(id))
     addMain(tr('Sunlight needs'), aim ? tr`${formatDuration(aim.seconds)}, from surface to surface` : tr('No data'), 'horizons', 'light')
   }
   else {
