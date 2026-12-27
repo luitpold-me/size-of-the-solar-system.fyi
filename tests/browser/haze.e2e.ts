@@ -8,18 +8,27 @@ import { encode, look } from './light.ts'
 
 const COLUMNS = 32
 
-for (const id of ['titan', 'venus'] as const) for (const turned of [25, 100, 155]) {
+/**
+ * How many radii from the middle to look: on the disk, close to its edge, and for Titan also where the haze beside it is
+ * thin, up to where nothing is left of it. On Mars only at the edge, where the dust hides most of the ground.
+ */
+const PLACES = { titan: [0, 0.5, 0.85, 0.97, 1.06, 1.1, 1.14, 1.19, 1.25, 1.33], venus: [0, 0.5, 0.85, 0.97], mars: [0.98, 0.99] }
+/** What the ground of Mars can be, compared with its average: the places are not looked up in the map. */
+const GROUNDS = { titan: [1], venus: [1], mars: [0.4, 1.6] }
+
+for (const id of ['titan', 'venus', 'mars'] as const) for (const turned of [25, 100, 155]) {
   test(`the haze of ${id} looks as calculated in another way, ${turned}° from the Sun`, async ({ page }) => {
     test.slow()
     const radius = radiusOf(id)
     const { at, eye, sun, right, over } = await look(page, id, '2026-06-01', 0, turned, 4 * radius)
     const colors = COLORS.map((um, c) => {
-      const haze = AIRS[id]!.of(um, radius, hazes[id].fit[c])
-      return { haze, light: scatter(haze, 24, COLUMNS) }
+      return GROUNDS[id].map((ground) => {
+        const haze = AIRS[id]!.of(um, radius, hazes[id].fit[c] * ground)
+        return { haze, light: scatter(haze, 24, COLUMNS) }
+      })
     })
     const toSun = unit(sun)
-    // On the disk, close to its edge, and for Titan also where the haze beside it is thin, up to where nothing is left of it.
-    for (const far of [0, 0.5, 0.85, 0.97, ...(id === 'titan' ? [1.06, 1.1, 1.14, 1.19, 1.25, 1.33] : [])]) for (const around of [0, 70, 140, 180]) {
+    for (const far of PLACES[id]) for (const around of [0, 70, 140, 180]) {
       const [x, y] = [Math.cos((around * Math.PI) / 180), Math.sin((around * Math.PI) / 180)]
       const p = add(scale(right, x * far * radius), scale(over, y * far * radius))
       const way = unit(sub(p, eye))
@@ -30,10 +39,10 @@ for (const id of ['titan', 'venus'] as const) for (const turned of [25, 100, 155
       const toward = dot(middle, side)
       const across = Math.sqrt(Math.max(0, length(middle) ** 2 - toward ** 2))
       const drawn = at(p as Vec3, 0)
-      colors.forEach(({ haze, light }, c) => {
-        const expected = encode(seen(haze, light, COLUMNS, toward, across, angle))
+      colors.forEach((grounds, c) => {
+        const [least, most = least] = grounds.map(({ haze, light }) => encode(seen(haze, light, COLUMNS, toward, across, angle)))
         // A few steps instead of many.
-        expect(Math.abs(drawn[c] - expected), `${far} radii from the middle, ${around}° around, color ${c}: ${drawn[c].toFixed(0)} instead of ${expected.toFixed(0)}`).toBeLessThan(far > 1 || turned > 90 ? 12 : 8)
+        expect(Math.max(least - drawn[c], drawn[c] - most), `${far} radii from the middle, ${around}° around, color ${c}: ${drawn[c].toFixed(0)} instead of ${least.toFixed(0)} to ${most.toFixed(0)}`).toBeLessThan(far > 1 || turned > 90 ? 12 : 8)
       })
     }
   })

@@ -1,4 +1,4 @@
-/** The haze of bodies that nobody can see the ground of, loaded when somebody comes close enough to see them. Made by scripts/build-haze.ts. */
+/** Haze, clouds and dust around other worlds, loaded when somebody comes close enough to see them. Made by scripts/build-haze.ts. */
 import * as THREE from 'three'
 import type { BodyId } from './bodies.ts'
 import hazes from './data/haze.json'

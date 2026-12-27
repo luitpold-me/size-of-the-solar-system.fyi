@@ -185,6 +185,10 @@ Other colors and brightnesses
   Sun                 Hestroffer & Magnan 1998, Baumbach 1937
   Air of Earth        Bruneton 2017, Hillaire 2020
   Haze of Titan       Tomasko et al. 2008 and 2009 as given by West et al. 2014, Doose et al. 2016, García Muñoz et al. 2017
+  Dust of Mars        Chen-Chen et al. 2019, Lemmon et al. 2024, Määttänen et al. 2024, Montabone et al. 2015, Conrath 1975,
+                      Forget et al. 1999, Wolff et al. 2009 as given by Khuller et al. 2021.
+                      License of the last: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Changed: how dark the dust
+                      is was worked out from it.
   Clouds of Venus     Hansen & Hovenier 1974, García Muñoz & Mills 2012
 
 

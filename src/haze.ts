@@ -1,13 +1,17 @@
-/** Haze so thick that it hides what is below it: how light goes through it. The tables are made by scripts/build-haze.ts and loaded by hazes.ts. */
+/** Haze, clouds and dust around other worlds: how light goes through them. The tables are made by scripts/build-haze.ts and loaded by hazes.ts. */
 
 export interface HazeInfo {
   /** Between which heights the tables hold, km above the solid body. */
   floor: number
   top: number
-  /** Up to there, nothing can be seen through it. */
+  /** Up to there, nothing can be seen through it. 0 if the ground shows. */
   opaque: number
-  /** Where half of the light passes beside the globe: its edge, to the eye. */
+  /** Where half of the light passes beside the globe: its edge, to the eye. 0 if the ground shows. */
   edge: number
+  /** Over how many km it thins out by a factor of e. */
+  thins: number
+  /** How much of the contrast of the ground gets through, for each color. */
+  contrast: number[]
   /**
    * What happens to light depends on how it is counted. Relative to what light scattered often loses on its way, this is
    * what light scattered once loses, and what a picture of the background does, for each color.
@@ -35,7 +39,7 @@ export const HAZE_GLSL = /* glsl */ `
 // Not in low precision, which is what phones may take without this: straight ahead, the first goes up to 200.
 uniform highp sampler2D uCurve;
 uniform highp sampler2D uLit;
-uniform vec4 uShell;   // km from the center: the lowest and the highest place in the tables, the top of what is opaque, and the edge to the eye
+uniform vec4 uShell;   // km from the center: the lowest and the highest place in the tables, the top of what is opaque; and over how many km it thins out
 uniform float uReady;  // whether the tables are there
 uniform vec3 uSlim;
 uniform vec3 uFull;
@@ -43,10 +47,10 @@ uniform vec3 uFull;
 float columnOf(float up) { return (asinh(up / ${EVEN}) / ${WIDE.toFixed(6)} + 1.0) * 0.5 * (${COLUMNS} - 1.0) + 0.5; }
 
 // Light that comes from the haze and what is below it along a ray that passes the center at \`side\`; \`through\` is what gets
-// past. The viewer is at \`eye\`, counted along the ray from there, and may be in the haze. Loss and
-// light are put together exactly within each step. Against a fine sum, 10 steps down to the lowest place are off by 0.4 of
-// 255 brightness levels on average, and by 5 at worst.
-vec3 along(vec3 side, vec3 d, vec3 s, float eye, out vec3 through) {
+// past. The viewer is at \`eye\`, counted along the ray from there, and may be in the haze. \`ground\` is how light the ground is
+// where the ray ends, compared with its average. Loss and light are put together exactly within each step. Against a fine
+// sum, 10 steps down to the lowest place are off by 0.4 of 255 brightness levels on average, and by 5 at worst.
+vec3 along(vec3 side, vec3 d, vec3 s, float eye, vec3 ground, out vec3 through) {
   float aside = dot(side, side);
   float size = uShell.y - uShell.x;
   float reach = sqrt(max(uShell.y * uShell.y - aside, 0.0));
@@ -76,7 +80,7 @@ vec3 along(vec3 side, vec3 d, vec3 s, float eye, out vec3 through) {
   }
   if (ends) {
     vec3 q = side - d * sqrt(low);
-    sum += left * texture(uLit, vec2(columnOf(dot(q, s) / uShell.x) / (2.0 * ${COLUMNS}), (${ROWS} + 0.5) / (${ROWS} + 1.0))).rgb;
+    sum += left * ground * texture(uLit, vec2(columnOf(dot(q, s) / uShell.x) / (2.0 * ${COLUMNS}), (${ROWS} + 0.5) / (${ROWS} + 1.0))).rgb;
   }
   through = ends ? vec3(0.0) : exp(-taken * uFull);
   return sum;
@@ -84,16 +88,15 @@ vec3 along(vec3 side, vec3 d, vec3 s, float eye, out vec3 through) {
 
 // The same for a pixel \`wide\` km across. At the edge, the haze can be thinner than that: from one point alone, a ring of
 // light would break into dashes.
-vec3 hazelight(vec3 side, vec3 d, vec3 s, float eye, float wide, out vec3 through) {
+vec3 hazelight(vec3 side, vec3 d, vec3 s, float eye, float wide, vec3 ground, out vec3 through) {
   float aside = length(side);
-  // From the opaque part to the edge, the haze gets about ten times thinner.
-  int rays = aside + wide < uShell.z ? 1 : int(clamp(ceil(wide / (0.45 * (uShell.w - uShell.z))), 1.0, 5.0));
+  int rays = aside + wide < uShell.z ? 1 : int(clamp(ceil(wide / uShell.w), 1.0, 5.0));
   vec3 sum = vec3(0.0);
   through = vec3(0.0);
   for (int i = 0; i < rays; i++) {
     float r = aside + ((float(i) + 0.5) / float(rays) - 0.5) * wide;
     vec3 passed = vec3(1.0);
-    if (r < uShell.y) sum += along(rays == 1 ? side : side / aside * r, d, s, eye, passed);
+    if (r < uShell.y) sum += along(rays == 1 ? side : side / aside * r, d, s, eye, ground, passed);
     through += passed;
   }
   through /= float(rays);
