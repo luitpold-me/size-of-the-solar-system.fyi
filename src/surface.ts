@@ -10,6 +10,8 @@ export interface ShapeInfo {
   step: number
   /** From end to end along the body's own axes, in km, mountains included. */
   lengths: number[]
+  /** Degrees east of longitude 0 at which it is longest. */
+  longest: number
   /** How far the highest mountain is from the center, in km. */
   reach: number
   /** About as small as a hollow can be and still be there, in km: two steps of the net, or of the source if that is coarser. */

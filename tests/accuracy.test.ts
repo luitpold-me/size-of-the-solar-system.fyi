@@ -261,11 +261,11 @@ describe('rotation matches JPL Horizons', () => {
       ['daphnis', '2005-05-01T00:00', 283.18, 2.99], ['daphnis', '2010-07-05T06:00', 101.4, -3.16], ['daphnis', '2017-01-16T14:00', 293.87, 1.87],
       ['pan', '2005-05-01T00:00', 68.56, -5.71], ['pan', '2010-07-05T06:00', 10.79, -5.61], ['pan', '2017-01-16T14:00', 197.26, 5.94],
       ['atlas', '2005-05-01T00:00', 340.5, -3.23], ['atlas', '2010-07-05T06:00', 61.78, -6.03], ['atlas', '2017-01-16T14:00', 311.01, -0.05],
-      ['telesto', '2005-05-01T00:00', 232.79, 5.16], ['telesto', '2010-07-05T06:00', 171.45, 3.63], ['telesto', '2017-01-16T14:00', 30.48, -6.41],
-      ['calypso', '2005-05-01T00:00', 109.18, -1.22], ['calypso', '2010-07-05T06:00', 48.90, -6.31], ['calypso', '2017-01-16T14:00', 271.01, 3.55],
       ['methone', '2005-05-01T00:00', 151.63, 2.32], ['methone', '2010-07-05T06:00', 257.99, 5.14], ['methone', '2017-01-16T14:00', 157.65, 2.95],
       ['pallene', '2005-05-01T00:00', 132.81, 0.22], ['pallene', '2010-07-05T06:00', 214.08, 6.45], ['pallene', '2017-01-16T14:00', 287.05, 2.73],
       ['aegaeon', '2005-05-01T00:00', 308.34, 0.25], ['aegaeon', '2010-07-05T06:00', 62.43, -6.00], ['aegaeon', '2017-01-16T14:00', 137.52, 0.78],
+      ['telesto', '2005-05-01T00:00', 232.79, 5.16], ['telesto', '2010-07-05T06:00', 171.45, 3.63], ['telesto', '2017-01-16T14:00', 30.48, -6.41],
+      ['calypso', '2005-05-01T00:00', 109.18, -1.22], ['calypso', '2010-07-05T06:00', 48.90, -6.31], ['calypso', '2017-01-16T14:00', 271.01, 3.55],
       ['epimetheus', '2005-05-01T00:00', 279.80, 3.19], ['epimetheus', '2010-07-05T06:00', 21.45, -6.18], ['epimetheus', '2017-01-16T14:00', 75.00, -5.66],
     ]
     for (const [id, when, ra, dec] of rows) {
@@ -292,9 +292,13 @@ describe('rotation matches JPL Horizons', () => {
   // How DAMIT turns a shape (https://damit.cuni.cz/projects/damit/pages/documentation): where the pole points along and above
   // Earth's orbit, hours for a turn, and a day on which it had not turned yet. Ours comes from the other form that it is published
   // in there. For Pallas, the two agree only with a period of 7.813219 hours. Rounded as beside the first form, to 7.81322, it would
-  // be 3 degrees off in 2000. The pole of Hygiea is rounded to full degrees in one of them. For Juno and Kleopatra the two forms
-  // do not agree, and what telescopes saw says that ours is right, see the next test.
-  test.each([['pallas', 42, -15, 7.813219, 2433827.77154, 0.5], ['hygiea', 307, -29, 13.82559, 2434742, 1.5]] as const)('%s turns as the makers of its shape say', (id, along, above, hours, day, limit) => {
+  // be 3 degrees off in 2000. Poles are rounded to full degrees in one of them. The days are rounded, too. That of Juno is when its
+  // first light curve begins, 0.02 days or 25 degrees before the rounded one. For Kleopatra only the rounded one is known, good
+  // to 0.05 days or 80 degrees. That is enough to tell it from half a turn, which its light can hardly do.
+  test.each([
+    ['pallas', 42, -15, 7.813219, 2433827.77154, 0.5], ['hygiea', 307, -29, 13.82559, 2434742, 1.5],
+    ['juno', 105, 21, 7.20953, 2434752.77932, 1.5], ['kleopatra', 74, 20, 5.385282, 2444502.8, 80],
+  ] as const)('%s turns as the makers of its shape say', (id, along, above, hours, day, limit) => {
     const [turn, tilt] = [(along * Math.PI) / 180, ((90 - above) * Math.PI) / 180]
     const [start, now] = [day - 2451545, 9857]
     for (const t of [start, now]) {
@@ -336,7 +340,7 @@ describe('rotation matches JPL Horizons', () => {
   }
   test.each(fixtures.light)('$id dims and brightens as telescopes saw', ({ id, nights }) => {
     const light = lightOf(id)
-    /** How well five nights agree: 1 is perfect, 0 is chance. */
+    /** How well the nights agree: 1 is perfect, 0 is chance. */
     const agree = (turn: number, flip = [1, 1, 1]) => nights.reduce((sum, night) => {
       const [seen, mine] = [night.map(([, brightness]) => brightness), night.map(([t]) => light(t, turn, flip))]
       const [a, b] = [seen, mine].map((row) => row.map((v) => v - row.reduce((x, y) => x + y) / row.length))
@@ -344,16 +348,18 @@ describe('rotation matches JPL Horizons', () => {
     }, 0)
     const dotOf = (a: number[], b: number[]) => a.reduce((s, v, i) => s + v * b[i], 0)
     const right = agree(0)
-    expect(right).toBeGreaterThan({ juno: 0.95, kleopatra: 0.92 }[id as string] ?? 0.75)
-    for (const turn of [20, -20, 90]) expect(agree(turn), `${turn} degrees off`).toBeLessThan(right - 0.02)
-    for (const flip of [[1, -1, 1], [1, 1, -1], [1, -1, -1]]) expect(agree(0, flip), `turned over: ${flip}`).toBeLessThan(right - 0.02)
-    // The two ends of Kleopatra are so alike that its light cannot tell them apart. Its pictures can.
-    if (id !== 'kleopatra') expect(agree(180), 'half a turn off').toBeLessThan(right - 0.02)
+    expect(right).toBeGreaterThan(0.93)
+    for (const turn of [15, -15, 90]) expect(agree(turn), `${turn} degrees off`).toBeLessThan(right - 0.01)
+    // The ends of Kleopatra are so alike that its light can hardly tell them apart, nor north from south. For that, see the test before.
+    if (id === 'kleopatra') return
+    for (const flip of [[1, -1, 1], [1, 1, -1], [1, -1, -1]]) expect(agree(0, flip), `turned over: ${flip}`).toBeLessThan(right - 0.05)
+    expect(agree(180), 'half a turn off').toBeLessThan(right - 0.05)
   })
 
   test('Haumea points its long ends where three measurements say', () => {
-    // How far its light had come past the middle of its bright side, in degrees, see scripts/build-constants.ts. A quarter
-    // turn later, a long end points at Earth. The first and the second are good to 4 and 5 degrees.
+    // How far its light had come past the middle of its bright side, in degrees, see scripts/build-constants.ts. A quarter turn
+    // later, a long end points at Earth. The first two are good to 4 and 5 degrees. The paper of the last one does not say on
+    // which side of the middle it was. Only before it goes with the others.
     for (const [when, past] of [['2017-01-21T03:09:00Z', 75.6], ['2025-03-16T12:04:35Z', 32.1], ['2026-05-04T20:17:00Z', -25]] as const) {
       const t = fromUnix(Date.parse(when) / 1000)
       const earth = system.position('earth', t)

@@ -20,6 +20,7 @@ import { TRACKS, load } from './tracks.ts'
 
 const adding = process.argv[2] === '--add'
 const only = process.argv.slice(adding ? 3 : 2)
+if (adding && !only.length) throw new Error('Which ones?')
 const OUTER = adding ? [] : await outerMoons()
 for (const t of TRACKS) if (!adding || only.includes(t.id)) await load(t)
 if (!adding) for (const m of MOONS) await grids(m)

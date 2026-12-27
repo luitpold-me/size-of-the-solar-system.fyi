@@ -223,7 +223,7 @@ for (const [name, { file: path, columns, middle = [0, 0, 0] as Vec3, over, adrif
     area += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2
   }
   const detail = 2 * Math.max((2 * Math.PI * most) / columns, Math.sqrt((2 * area) / ground))
-  made[name as BodyId] = { columns, middle, least: round(least, 7), step, lengths, reach: round(reach), detail: round(detail, 2) }
+  made[name as BodyId] = { columns, middle, least: round(least, 7), step, lengths, longest: Math.round((longest * 180) / Math.PI), reach: round(reach), detail: round(detail, 2) }
 
   // How far the net runs beside the real corners, along the line to the middle.
   const rows = columns / 2

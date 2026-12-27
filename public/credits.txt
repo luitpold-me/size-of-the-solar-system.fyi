@@ -108,6 +108,8 @@ Shapes (shape-*.bin, shapes.json)
   Kleopatra           Hanuš, J., et al., 2017, Astronomy & Astrophysics 601, A114,
                       https://doi.org/10.1051/0004-6361/201629956, via DAMIT, model 1826. License, also of
                       shape-kleopatra.bin: CC BY 4.0
+                      The tests of this site compare Juno, Kleopatra, and Lutetia with measured light from DAMIT
+                      (tests/fixtures/horizons.json), CC BY 4.0, too. Changed: a few nights of it, with fewer points
   Lutetia             Sierks, H., et al., 2011, Science 334, 487, https://doi.org/10.1126/science.1207325. Farnham, T. L.,
                       2013, Shape Model of Asteroid 21 Lutetia, RO-A-OSINAC/OSIWAC-5-LUTETIA-SHAPE-V1.0, NASA Planetary
                       Data System (Rosetta, ESA/MPS for OSIRIS Team), via the ESA SPICE Service. License of their file,

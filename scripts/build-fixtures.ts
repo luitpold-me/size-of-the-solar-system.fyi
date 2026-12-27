@@ -100,8 +100,8 @@ for (const { id } of BODIES) {
     console.log(id, 'no orientation:', String(e).slice(0, 80))
   }
 }
-// How bright asteroids were while they turned, as telescopes measured it (DAMIT, CC BY 4.0): an end-to-end check of their
-// shapes, rotations, and places. From each, the five longest nights spread over the years, as days since 2000 and brightness.
+// How bright asteroids were while they turned, as telescopes on Earth measured it (DAMIT, CC BY 4.0): an end-to-end check of
+// their shapes, rotations, and places. Of each fifth of the years, the longest night, as days since 2000 and brightness.
 const LIGHT: Partial<Record<BodyId, number>> = { juno: 102, lutetia: 113, kleopatra: 1044 }
 const light: { id: string; nights: [t: number, brightness: number][][] }[] = []
 for (const [id, asteroid] of Object.entries(LIGHT).filter(([id]) => wanted(id))) {
@@ -109,13 +109,18 @@ for (const [id, asteroid] of Object.entries(LIGHT).filter(([id]) => wanted(id)))
   const nights: [number, number][][] = []
   for (let i = 0; i < lines.length;) {
     const count = Number(lines[i++].trim().split(/\s+/)[0])
-    // The times already leave out how long the light traveled.
-    const night = lines.slice(i, i += count).map((l) => l.trim().split(/\s+/).map(Number)).map(([jd, flux]): [number, number] => [Number((jd - J2000).toFixed(5)), Number(flux.toPrecision(5))])
-    if (count >= 15 && night.at(-1)![0] - night[0][0] < 1.5) nights.push(night)
+    // Days, which already leave out how long the light traveled, then brightness, and the way to the Sun and to the observer in au.
+    const rows = lines.slice(i, i += count).map((l) => l.trim().split(/\s+/).map(Number))
+    const [, , ...ways] = rows[0]
+    // Lutetia was also watched by a spacecraft.
+    const onEarth = Math.abs(Math.hypot(...[0, 1, 2].map((k) => ways[k] - ways[k + 3])) - 1) < 0.02
+    const long = rows.at(-1)![0] - rows[0][0]
+    if (onEarth && count >= 15 && long > 0.15 && long < 1.5) nights.push(rows.map(([jd, flux]) => [Number((jd - J2000).toFixed(5)), Number(flux.toPrecision(5))]))
   }
   const long = (night: [number, number][]) => night.at(-1)![0] - night[0][0]
-  const share = nights.length / 5
-  light.push({ id, nights: [0, 1, 2, 3, 4].map((k) => nights.slice(Math.floor(k * share), Math.floor((k + 1) * share)).reduce((a, b) => (long(b) > long(a) ? b : a)))
+  const [first, last] = [Math.min(...nights.map((n) => n[0][0])), Math.max(...nights.map((n) => n[0][0]))]
+  const fifth = (night: [number, number][]) => Math.min(4, Math.floor(((night[0][0] - first) / (last - first)) * 5))
+  light.push({ id, nights: [0, 1, 2, 3, 4].map((k) => nights.filter((n) => fifth(n) === k)).filter((all) => all.length).map((all) => all.reduce((a, b) => (long(b) > long(a) ? b : a)))
     .map((night) => night.filter((_, i) => i % Math.ceil(night.length / 25) === 0)) })
 }
 const before = only.length ? JSON.parse(await readFile(FILE, 'utf8')) as { positions: typeof positions; facing: typeof facing; orbits: typeof orbits; light: typeof light } : { positions: [], facing: [], orbits: [], light: [] }

@@ -934,12 +934,12 @@
    "radii": [
     1061,
     844,
-    518
+    514
    ],
    "from": {
-    "spin": "haumeaSpin",
+    "spin": "haumeaDay",
     "orbit": "sbdb",
-    "size": "wikipedia",
+    "size": "haumeaSpin",
     "mass": "wikipedia",
     "albedo": "wikipedia",
     "color": "mboss"

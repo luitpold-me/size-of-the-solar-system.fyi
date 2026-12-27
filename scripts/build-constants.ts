@@ -60,17 +60,18 @@ missions.push(...await Promise.all((Object.entries({
 missions.push(
   // ROS_LUTETIA_RSOC_V03.TPC has 94.2 degrees. The longitudes of the shape begin 164.7 degrees west of there, says ROS_LUTETIA_RSOC_V03.TF.
   { source: 'lutetiaSpin', data: steady(2000021, 51.8, 10.83, 94.2 - 164.7 + 360, 1057.751519) },
-  // Its long axis pointed 75.6 degrees past the middle of its bright side on January 21, 2017, 3:09 UTC (Proudfoot et al. 2026,
-  // from which the pole is, too), 32.1 degrees on March 16, 2025, 12:04 (Proudfoot et al. 2026, on its moon Namaka), and was
-  // expected 25 degrees before it on May 4, 2026, 20:17 (Ortiz et al. 2026, from its light in 2022). With the period of Ortiz et al. 2017,
-  // longitudes then began at 72.9, 60.1, and 69.2 degrees on J2000. This is the mean. Half a turn more would look the same.
-  { source: 'haumeaSpin', data: steady(2136108, 284.8, -9.7, 67.4, 360 / (3.915341 / 24)) },
+  // The pole is that of Proudfoot et al. 2026 (on its moons). On January 21, 2017, 3:09 UTC, its light was 75.6 degrees past
+  // the middle of its bright side (Proudfoot et al. 2026, from the star that it covered), and 32.1 degrees on March 16, 2025, 12:04
+  // (the paper on its moons, from its light). On May 4, 2026, 20:17, it was 25 degrees from there (Ortiz et al. 2026, from its light
+  // in 2022). That paper does not say on which side, and only before it goes with the other two. With the period of Ortiz et al.
+  // 2017, longitudes then began at 72.9, 60.1, and 69.2 degrees on J2000. This is the mean. Half a turn more would look the same.
+  { source: 'haumeaDay', data: steady(2136108, 284.8, -9.7, 67.4, 360 / (3.915341 / 24)) },
   // The general file agrees on the day that Cassini was there, but its period is 1.2 seconds too long. By 2017, when the
   // outline of Phoebe in front of a star gave it away, that was almost half a turn, and by 2026 it is three quarters.
   { source: 'phoebeSpin', data: steady(609, 356.9, 77.8, 125.56, 931.6717) },
   // Its axis and the turning of its longitudes in daphnis_mst2018.bpc, from 2004 to 2018. A line through them is at most 0.6 degrees off.
   { source: 'cassiniSpin', data: steady(635, 40.584, 83.537, 334.626, 605.978772) },
-  // The same for Methone, Pallene, and Aegaeon, in methone_mst2013.bpc and so on. They swing by up to 6.4, 1.7, and 4 degrees, see SWINGS.
+  // The same for Methone, Pallene, and Aegaeon, in methone_mst2013.bpc and so on. They swing by up to 6.4, 1.7, and 5.1 degrees, see SWINGS.
   { source: 'cassiniSpin', data: steady(632, 40.577, 83.537, 5.919, 356.585522) },
   { source: 'cassiniSpin', data: steady(633, 40.553, 83.531, 321.103, 312.027158) },
   { source: 'cassiniSpin', data: steady(653, 40.578, 83.537, 286.406, 445.481549) },
@@ -144,14 +145,15 @@ const SWINGS = new Set<BodyId>(['telesto', 'methone', 'pallene', 'aegaeon'])
  * Bianca and Puck all but Cressida) or from the idea that the shape follows gravity (Methone, Pallene, Aegaeon), and
  * those that a newer study could not confirm (Styx, Kerberos).
  */
-const ARTICLE: Partial<Record<BodyId, Partial<Physical>>> = {
+const ARTICLE: Partial<Record<BodyId, Partial<Physical> & { /** Where the size is from, if not from the article. */ sizeBy?: SourceId }>> = {
   mercury: { albedo: 0.142 },
   venus: { albedo: 0.689 },
   mars: { albedo: 0.17 },
   saturn: { spinDays: (10 + 33 / 60 + 38 / 3600) / 24 },
   pluto: { kg: 1.3025e22, albedo: 0.52 },
   ceres: { radii: half(966.42, 962, 891.86), albedo: 0.097 },
-  haumea: { radii: half(2122, 1688, 1036), kg: 3.952e21, massLabel: 'Mass with its moons', albedos: [0.51, 0.66], albedosBy: 'study' },
+  // Its article has a height of 1036 km. The paper that it names has 1028.
+  haumea: { radii: [1061, 844, 514], sizeBy: 'haumeaSpin', kg: 3.952e21, massLabel: 'Mass with its moons', albedos: [0.51, 0.66], albedosBy: 'study' },
   makemake: { kg: 2.69e21, albedo: 0.82 },
   eris: { radii: ball(1163), kg: 1.638e22, spinDays: 15.786, albedo: 0.96 },
   phobos: { radii: half(25.9, 22.6, 18.32), albedo: 0.071 },
@@ -355,7 +357,7 @@ async function physical(id: BodyId, parent?: BodyId): Promise<Physical> {
   if (a) {
     if (a.radii) {
       delete out.lengths
-      put('size', 'wikipedia', { radii: a.radii })
+      put('size', a.sizeBy ?? 'wikipedia', { radii: a.radii })
     }
     if (a.lengths) out.lengths = a.lengths
     if (a.kg !== undefined) put('mass', 'wikipedia', { kg: a.kg })

@@ -14,7 +14,7 @@ const RAD = Math.PI / 180
 
 describe('measured shapes', () => {
   test.each(ids)('%s is as large as its source says', (id) => {
-    const { columns, lengths, reach, middle } = SHAPES[id]!
+    const { columns, lengths, longest, reach, middle } = SHAPES[id]!
     const { position } = surfaces.get(id)!
     let far = 0
     for (let i = 0; i < position.length; i += 3) far = Math.max(far, Math.hypot(position[i], position[i + 1], position[i + 2]))
@@ -26,10 +26,10 @@ describe('measured shapes', () => {
       }
       return high - low
     }
-    // How long it is from every side, and how wide it is across that. One of these pairs has to be the one of the source, and close to the longest.
-    const sides = Array.from({ length: 90 }, (_, i) => i * 2 * RAD).map((a) => [extent(Math.cos(a), Math.sin(a), 0), extent(-Math.sin(a), Math.cos(a), 0)])
-    expect(Math.min(...sides.map(([long, wide]) => Math.max(Math.abs(long / lengths[0] - 1), Math.abs(wide / lengths[1] - 1))))).toBeLessThan(0.02)
-    expect(lengths[0] / Math.max(...sides.map(([long]) => long))).toBeGreaterThan(0.95)
+    const [cos, sin] = [Math.cos(longest * RAD), Math.sin(longest * RAD)]
+    ;[extent(cos, sin, 0), extent(-sin, cos, 0)].forEach((km, i) => expect(Math.abs(km / lengths[i] - 1)).toBeLessThan(0.02))
+    // Nowhere around its axis is it much longer than there.
+    expect(Math.max(...Array.from({ length: 36 }, (_, i) => i * 5 * RAD).map((a) => extent(Math.cos(a), Math.sin(a), 0))) / lengths[0]).toBeLessThan(1.05)
     expect(Math.abs(extent(0, 0, 1) / lengths[2] - 1)).toBeLessThan(0.02)
     expect(Math.abs(far - reach) / reach).toBeLessThan(0.01)
     // Nothing of it sticks out of the room that the camera and its shadow leave for it.
