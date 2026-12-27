@@ -125,7 +125,8 @@ void main() {
   // Maps count longitude and latitude as angles at the center, which are not even steps on a body that is not round.
   // Some count latitude by where the ground points instead.
   vec3 ground = position * uRadii;
-  float east = atan((uRadii.y - uRadii.x) * position.x * position.y, dot(uRadii.xy, position.xy * position.xy) + 1.0e-9);
+  // Not as atan(a, b): for a zero with a minus sign, some graphics drivers answer with half a turn.
+  float east = atan((uRadii.y - uRadii.x) * position.x * position.y / (dot(uRadii.xy, position.xy * position.xy) + 1.0e-9));
   float north = uGeodetic ? atan(position.z * uRadii.x, length(position.xy) * uRadii.z) : atan(ground.z, length(ground.xy));
   vUv = vec2(uv.x + east / (2.0 * PI), 0.5 - north / PI);
   vNormal = uAxes * (position / uRadii) * uRadii.x;
