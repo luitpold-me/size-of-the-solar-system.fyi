@@ -537,6 +537,13 @@ class Shade {
     this.uniforms.uShade.value = null
   }
 
+  /** Gives its memory back until it is drawn again. */
+  release() {
+    this.forget()
+    this.mesh.geometry = SMALL_GLOBE
+    this.target.dispose()
+  }
+
   /** `sun` points toward the Sun, in the body's own frame. */
   draw(renderer: THREE.WebGLRenderer, camera: THREE.Camera, ground: THREE.BufferGeometry, sun: Vec3) {
     if (ground === this.mesh.geometry && dot(sun, this.sun) > SHADE_AGAIN) return
@@ -664,6 +671,15 @@ export class Globe {
     this.uniforms.uRadii.value.set(1, 1, 1)
     // Until its size on the screen is asked for again.
     this.mesh.geometry = shape[0]
+  }
+
+  /** Back to the smooth body. */
+  dropShape() {
+    for (const net of this.shape) net.dispose()
+    this.shape = []
+    this.uniforms.uRadii.value.set(...this.radii)
+    this.mesh.geometry = GLOBE
+    this.shade!.release()
   }
 
   /** Called before anything else is drawn. */
@@ -1158,7 +1174,7 @@ export class SolarScene {
         g.setIndex(new THREE.BufferAttribute(net, 1))
         return g
       }), SHAPES[id]!.columns)
-    }, shapeFailed)
+    }, (id) => this.globes.get(id)!.dropShape(), shapeFailed)
     for (const { id } of BODIES) if (!isDeep(id)) this.globe(id)
     this.world.add(this.guides)
     const all = new THREE.BufferGeometry()

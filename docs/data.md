@@ -4,6 +4,15 @@ All data is part of the repository, so this is only needed to renew it.
 
 `npm run data:preview` draws the pictures for link previews and the README and the icons, with the development server running. For the rest, `npm run data:moons` first, then `data:ephemeris`, `data:constants`, `data:orbits`, `data:fixtures`, `data:shapes`, `data:images`, `data:rings`, `data:sky`, `data:stars`, `data:swarm`, `data:borders`, `data:flights`, `data:galaxy`, `data:center`, `data:hole`. All but `data:flights` and `data:hole` download from the original sources. The first ephemeris build asks JPL Horizons for about 300 MB, one request at a time as JPL wants it, and keeps the answers in `.cache`. The maps are another 2.4 GB, the shapes 330 MB. `node scripts/build-images.ts mars io` builds only these.
 
+`npm run data:shapes` also needs files whose server only lets people in, not scripts. Download them in a browser into `shape-src/`, which is not part of the repository:
+
+- [Saturn's small moons](https://doi.org/10.26033/ewy3-jy61), unpacked: `shape-src/saturn_satellite_shape_models/data/janus_30k_plt.tab` and so on
+- [Ida](https://doi.org/10.26033/g5e0-kh52), unpacked: `shape-src/ast-sat.thomas.shape-models_V1_0/data/243ida.tab`
+- [Mimas](https://doi.org/10.26033/y8wv-r303): `shape-src/mimas_radius_g.tif`
+- [Phoebe](https://doi.org/10.26033/3k3c-5713): `shape-src/phoebe_radius_g.tif`
+
+`node scripts/build-shapes.ts vesta eros` builds only these, and does without that folder.
+
 `npm run data:music` makes the music from the two albums as FLAC files in `audio-src/`, which is not part of the repository. It needs `ffmpeg` with `libfdk_aac`. Every track of an album gets the same gain, for -18 LUFS on average with peaks below -1.5 dBTP, and nothing is compressed. “Eternity” and its reprise are left out, because a voice in them reads from Carl Sagan's “Pale Blue Dot”, which the license of the music cannot cover.
 
 `npm run trailer -- --out trailer.mp4` films the trailer. It starts the app itself, stops its clock and draws one picture after the other, so the film never stutters and always comes out the same. It needs `ffmpeg` with `libx264`, the browser from `npx playwright install chromium`, and “Light Years” as a FLAC file in `audio-src/`. `--height 2160` makes it in 4K, and `--stills 5,20.5` draws only the pictures at these seconds, into the folder given with `--out`. `--pictures ''` draws the still pictures instead, for wallpapers and articles. What is shown when is in [`scripts/trailer/`](../scripts/trailer/).

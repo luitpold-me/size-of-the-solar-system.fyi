@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { addPart } from '../scripts/curves.ts'
 import { BODIES, STARS, info, isDeep, isProbe, type BodyId } from '../src/bodies.ts'
-import { Fall, Track, Waves, type Curve, type CurveMeta } from '../src/ephemeris.ts'
+import { Fall, Track, Waves, type Curve, type CurveMeta, type Vec3 } from '../src/ephemeris.ts'
 import { SOURCES, absence, facts, formatFar, noteOf, sourceUrl, yearLeft } from '../src/facts.ts'
 import { axesOf, bodyAxes } from '../src/rotation.ts'
 import { AU_KM, C_KM_S, LY_KM, SolarSystem, dot, length, physical, scale, sub } from '../src/system.ts'
@@ -171,9 +171,9 @@ describe('curves match JPL Horizons', () => {
 
 /**
  * Horizons takes these from other models than we do. It has 0 for where Itokawa's longitudes begin, which is a gap in
- * the general file and no measurement, and leaves out that sunlight speeds up Bennu. Its axis of Pallas is an older one.
+ * the general file and no measurement, and leaves out that sunlight speeds up Bennu. Its axis of Pallas and its period of Phoebe are older ones.
  */
-const OWN_TURN = new Set<BodyId>(['itokawa', 'bennu', 'pallas'])
+const OWN_TURN = new Set<BodyId>(['itokawa', 'bennu', 'pallas', 'phoebe'])
 
 describe('rotation matches JPL Horizons', () => {
   test('every body with a rotation model shows the right side to the Sun', () => {
@@ -237,6 +237,46 @@ describe('rotation matches JPL Horizons', () => {
       expect(apart((Math.atan2(dot(way, y), dot(way, x)) * 180) / Math.PI, east), when).toBeLessThan(1.3)
       expect(Math.abs((Math.asin(dot(way, z) / length(way)) * 180) / Math.PI - north), when).toBeLessThan(1)
     }
+  })
+
+  test('Ida showed the Sun the side that its image maps say', () => {
+    // From the list of the pictures by Galileo that comes with its shape: when, and the latitude and longitude below the Sun.
+    // They count from the other pole there, so here both have the other sign.
+    for (const [when, north, east] of [['1993-08-28T11:28:29.635', 15.59, 23.59], ['1993-08-28T16:52:53.290', 15.6, 83.68]] as [string, number, number][]) {
+      const t = fromUnix(Date.parse(`${when}Z`) / 1000)
+      const [p, [x, y, z]] = [system.position('ida', t), bodyAxes('ida', t)]
+      expect(apart((Math.atan2(-dot(p, y), -dot(p, x)) * 180) / Math.PI, -east), when).toBeLessThan(0.5)
+      expect((Math.asin(-dot(p, z) / length(p)) * 180) / Math.PI).toBeCloseTo(-north, 1)
+    }
+  })
+
+  test('small moons of Saturn face where the files of Cassini say', () => {
+    // Longitude 0 of daphnis_mst2018.bpc, pan_mst2018.bpc, and atlas_mst2018.bpc by M. Tiscareno, in right ascension and
+    // declination, read with NASA's SPICE. They include tiny swings that are left out here. https://naif.jpl.nasa.gov/pub/naif/CASSINI/kernels/pck/
+    const rows: [BodyId, string, number, number][] = [
+      ['daphnis', '2005-05-01T00:00', 283.18, 2.99], ['daphnis', '2010-07-05T06:00', 101.4, -3.16], ['daphnis', '2017-01-16T14:00', 293.87, 1.87],
+      ['pan', '2005-05-01T00:00', 68.56, -5.71], ['pan', '2010-07-05T06:00', 10.79, -5.61], ['pan', '2017-01-16T14:00', 197.26, 5.94],
+      ['atlas', '2005-05-01T00:00', 340.5, -3.23], ['atlas', '2010-07-05T06:00', 61.78, -6.03], ['atlas', '2017-01-16T14:00', 311.01, -0.05],
+    ]
+    for (const [id, when, ra, dec] of rows) {
+      const [x] = axesOf(id, fromUnix(Date.parse(`${when}Z`) / 1000), system)
+      const [a, d, tilt] = [ra, dec, 84381.448 / 3600].map((angle) => (angle * Math.PI) / 180)
+      const [north, over] = [Math.sin(d), Math.cos(d) * Math.sin(a)]
+      const toward: Vec3 = [Math.cos(d) * Math.cos(a), over * Math.cos(tilt) + north * Math.sin(tilt), north * Math.cos(tilt) - over * Math.sin(tilt)]
+      expect((Math.acos(Math.min(1, dot(x, toward))) * 180) / Math.PI, `${id}, ${when}`).toBeLessThan(1)
+    }
+  })
+
+  test('Phoebe showed Earth the side that hid a star in 2017', () => {
+    // Gomes-Júnior et al. 2020 (https://doi.org/10.1093/mnras/stz3463): on July 6, 2017, at 16:04 UTC, Earth stood over
+    // 22.3 degrees north and 126.5 degrees west, within 3.5 degrees. The older rotation would have had it over 330.5 west.
+    const t = fromUnix(Date.parse('2017-07-06T16:04:00Z') / 1000)
+    const earth = system.position('earth', t)
+    let emitted = t
+    for (let i = 0; i < 3; i++) emitted = t - length(sub(earth, system.position('phoebe', emitted))) / C_KM_S / 86400
+    const [way, [x, y, z]] = [sub(earth, system.position('phoebe', emitted)), bodyAxes('phoebe', emitted)]
+    expect(apart((Math.atan2(dot(way, y), dot(way, x)) * 180) / Math.PI, -126.5)).toBeLessThan(0.5)
+    expect((Math.asin(dot(way, z) / length(way)) * 180) / Math.PI).toBeCloseTo(22.3, 0)
   })
 
   test('Pallas turns as the makers of its shape say', () => {

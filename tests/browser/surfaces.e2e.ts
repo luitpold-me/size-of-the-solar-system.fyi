@@ -73,6 +73,33 @@ test('a shape that does not arrive says so, and the body stays smooth', async ({
   quiet.length = 0
 })
 
+test('shapes of bodies left behind make room for others, and come back', async ({ page }) => {
+  await page.addInitScript(() => {
+    // Two buffers of this size hold the corners of a shape with 512 columns, and which way the ground faces there.
+    const SIZE = 513 * 257 * 3 * 4
+    const [alive, proto] = [new Set<WebGLBuffer>(), WebGL2RenderingContext.prototype]
+    const shapes = Object.assign(window, { shapes: { sent: 0, kept: () => alive.size / 2 } }).shapes
+    const [bind, data, remove] = [proto.bindBuffer, proto.bufferData, proto.deleteBuffer]
+    let bound: WebGLBuffer | null = null
+    proto.bindBuffer = function (target, buffer) { bound = buffer; bind.call(this, target, buffer) }
+    proto.bufferData = function (this: WebGL2RenderingContext, ...all: unknown[]) {
+      if ((all[1] as Float32Array | null)?.byteLength === SIZE) shapes.sent += 1 / 2, alive.add(bound!)
+      Reflect.apply(data, this, all)
+    } as typeof data
+    proto.deleteBuffer = function (buffer) { alive.delete(buffer!); remove.call(this, buffer) }
+  })
+  const shapes = () => page.evaluate(() => { const { sent, kept } = (window as unknown as { shapes: { sent: number; kept: () => number } }).shapes; return { sent, kept: kept() } })
+  await start(page, 'free')
+  const visited: BodyId[] = ['bennu', 'ryugu', 'itokawa', 'eros', 'phobos', 'vesta', 'mimas', 'bennu']
+  for (const [i, id] of visited.entries()) {
+    await goTo(page, id)
+    await expect.poll(async () => (await shapes()).sent, id).toBe(i + 1)
+    await page.waitForTimeout(1100)
+  }
+  // Four, and the one before if it was still in view a moment ago.
+  expect((await shapes()).kept).toBeLessThan(6)
+})
+
 for (const [name, width, height, size] of [['a desktop', 1200, 800, 4096], ['a phone', 390, 844, 2048]] as const) {
   test(`${name} loads the small map first, then the one of ${size} pixels, and no other`, async ({ page }) => {
     await page.setViewportSize({ width, height })

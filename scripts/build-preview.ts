@@ -22,8 +22,8 @@ const SATURN = '#at=saturn&view=free&km=362000&from=72748,53220,-19514&turn=125.
 
 // The only maps of the moons of Uranus show the side that the Sun lit when Voyager 2 was there. Today it lights the other one.
 const VOYAGER = '1986-01-24T18:00:00.000Z'
-// The Sun turns its largest group of spots this way.
-const WHEN: Partial<Record<Thing['id'], string>> = { sun: '2024-05-30T12:00:00.000Z', miranda: VOYAGER, ariel: VOYAGER, umbriel: VOYAGER, titania: VOYAGER, oberon: VOYAGER }
+// The Sun turns its largest group of spots this way. The path of Daphnis is only known until 2018, and this is when Cassini was closest.
+const WHEN: Partial<Record<Thing['id'], string>> = { sun: '2024-05-30T12:00:00.000Z', daphnis: '2017-01-16T14:13:00.000Z', miranda: VOYAGER, ariel: VOYAGER, umbriel: VOYAGER, titania: VOYAGER, oberon: VOYAGER }
 
 // With all controls, as a visitor sees it.
 const README = {
@@ -86,7 +86,7 @@ const leaving = (page: Page, id: Thing['id']) => page.evaluate((id) => {
 
 /** Those with a map or a measured shape. */
 const GLOBES = new Set(['sun', 'mercury', 'venus', 'earth', 'moon', 'mars', 'phobos', 'deimos', 'jupiter', 'io', 'europa', 'ganymede', 'callisto', 'mimas', 'enceladus', 'tethys', 'dione', 'rhea',
-  'titan', 'iapetus', 'phoebe', 'uranus', 'miranda', 'ariel', 'umbriel', 'titania', 'oberon', 'neptune', 'triton', 'pluto', 'charon', 'ceres', 'vesta', 'pallas', 'psyche', 'eros', 'itokawa', 'ryugu', 'bennu'])
+  'titan', 'iapetus', 'phoebe', 'janus', 'epimetheus', 'prometheus', 'pandora', 'atlas', 'pan', 'daphnis', 'telesto', 'calypso', 'helene', 'uranus', 'miranda', 'ariel', 'umbriel', 'titania', 'oberon', 'neptune', 'triton', 'pluto', 'charon', 'ceres', 'vesta', 'pallas', 'psyche', 'ida', 'eros', 'itokawa', 'ryugu', 'bennu'])
 const todo = THINGS.filter(({ id }) => !only.length || only.includes(addressOf(id))).flatMap((thing) => {
   const { id } = thing
   const how = id === 'saturn' ? async () => SATURN : GLOBES.has(id) ? globe : 'leaving' in thing && thing.leaving ? leaving

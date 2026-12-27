@@ -5,23 +5,30 @@
  */
 import { readFile, writeFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
+import sharp from 'sharp'
 import { BODIES, type BodyId, type NamedId } from '../src/bodies.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
 import type { ShapeInfo } from '../src/surface.ts'
 import { download } from './download.ts'
-import { readShape, type Mesh } from './dsk.ts'
+import { meshOf, readShape, readTable, type Mesh } from './dsk.ts'
 
 const NAIF = 'https://naif.jpl.nasa.gov/pub/naif'
 interface Source {
-  /** Below NAIF's folder, or a complete address. */
+  /** Below NAIF's folder, a complete address, or a file in `shape-src/` that has to be downloaded by hand, see docs/data.md. */
   file: string
   /** Steps around the globe. More would only repeat what the file does not know. */
   columns: number
   /** Where the heights are measured from, if the center does not see all of the surface. */
   middle?: Vec3
+  /**
+   * It counts from the other end of the axis. In old files, north is the pole on the north side of the solar system, even
+   * on bodies that turn the other way. Longitude 0 stayed where it was, so half a turn around it leads to today's north.
+   */
+  over?: true
   /** How many digits of its lengths mean something, if fewer than four. */
   digits?: number
 }
+const MOONS = 'shape-src/saturn_satellite_shape_models/data'
 const SOURCES: Partial<Record<NamedId, Source>> = {
   phobos: { file: 'generic_kernels/dsk/satellites/phobos_2014_09_22.bds', columns: 512 },
   deimos: { file: 'MEX/kernels/dsk/DEIMOS_K005_THO_V02.BDS', columns: 144 },
@@ -31,10 +38,26 @@ const SOURCES: Partial<Record<NamedId, Source>> = {
   vesta: { file: 'DAWN/kernels/dsk/dawn_vesta_grv_icq0128_v1.bds', columns: 512 },
   pallas: { file: 'https://damit.cuni.cz/projects/damit/stored_files/open/51211/shape.txt', columns: 96, digits: 3 },
   psyche: { file: 'PSYCHE/kernels/dsk/psyche_shepard2021_k003_v1.bds', columns: 96, digits: 3 },
+  ida: { file: 'shape-src/ast-sat.thomas.shape-models_V1_0/data/243ida.tab', columns: 192, over: true },
+  mimas: { file: 'shape-src/mimas_radius_g.tif', columns: 512 },
+  phoebe: { file: 'shape-src/phoebe_radius_g.tif', columns: 512 },
+  ...Object.fromEntries(['janus', 'epimetheus', 'prometheus', 'pandora', 'atlas', 'pan', 'daphnis', 'telesto', 'calypso', 'helene'].map((id) => [id, { file: `${MOONS}/${id}_30k_plt.tab`, columns: 192 }])),
   bennu: { file: 'ORX/kernels/dsk/bennu_g_03250mm_alt_obj_0000n00000_v021.bds', columns: 512 },
 }
 /** Each height is the average of so many by so many rays. */
 const RAYS = 4
+
+async function load(path: string): Promise<Mesh> {
+  if (!path.startsWith('shape-src/')) return readShape(await download(path.startsWith('https:') ? path : `${NAIF}/${path}`))
+  const file = await readFile(path)
+  if (path.endsWith('.tif')) {
+    // Meters from the center, a pixel for each cell, eastward from longitude 0.
+    const { data, info } = await sharp(file).toColourspace('b-w').raw({ depth: 'float' }).toBuffer({ resolveWithObject: true })
+    const meters = new Float32Array(data.buffer, data.byteOffset, info.width * info.height)
+    return meshOf(Float64Array.from(meters, (m) => m / 1000), info.width, 180 / info.width, false)
+  }
+  return path.includes('_plt') ? readShape(file) : readTable(file)
+}
 
 /**
  * How far out the surface lies along each direction of a net, in km. `columns` go around eastward from 180 degrees west,
@@ -138,9 +161,10 @@ function pack(heights: Float64Array, columns: number, least: number, step: numbe
 const only = process.argv.slice(2)
 const file = 'src/data/shapes.json'
 const made: Partial<Record<BodyId, ShapeInfo>> = {}
-for (const [name, { file: path, columns, middle = [0, 0, 0] as Vec3, digits = 4 }] of Object.entries(SOURCES)) {
+for (const [name, { file: path, columns, middle = [0, 0, 0] as Vec3, over, digits = 4 }] of Object.entries(SOURCES)) {
   if (only.length && !only.includes(name)) continue
-  const mesh = readShape(await download(path.startsWith('https:') ? path : `${NAIF}/${path}`))
+  const mesh = await load(path)
+  if (over) for (let i = 0; i < mesh.corners.length; i++) if (i % 3) mesh.corners[i] *= -1
   const { far, folded } = outside(mesh, middle, columns * RAYS, (columns / 2) * RAYS)
   const heights = average(far, columns)
   const round = (km: number, digits = 4) => Number(km.toPrecision(digits))

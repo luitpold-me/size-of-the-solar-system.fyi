@@ -36,7 +36,13 @@ describe('measured shapes', () => {
   // Willner 2014, Gaskell 2008, Watanabe 2019, and Lauretta 2019 (https://doi.org/10.1038/s41586-019-1033-6). Ernst 2023
   // (https://doi.org/10.1186/s40623-023-01814-7) for the shape of Deimos by Thomas. Vesta: Russell 2012
   // (https://doi.org/10.1126/science.1219381). Shepard 2021, and Marsset 2020, who gives 513 km as the width of a ball.
-  test.each([['vesta', 7.4970e7], ['pallas', (Math.PI / 6) * 513 ** 3], ['psyche', 5.75e6], ['phobos', 5741.5], ['deimos', 1017], ['eros', 2507.6], ['itokawa', 0.01773], ['ryugu', 0.377], ['bennu', 0.0615]] as [BodyId, number][])('%s has the published volume', (id, km3) => {
+  // Mimas and Phoebe: balls of the average radius on JPL's page (https://ssd.jpl.nasa.gov/sats/phys_par/). Ida: Thomas 1996
+  // (https://doi.org/10.1006/icar.1996.0033). The other moons: the smooth bodies of the same volume by Thomas &
+  // Helfenstein 2020 (https://doi.org/10.1016/j.icarus.2019.06.016), whose sizes are on the cards. The one of Daphnis is
+  // rounded to 0.1 km, which is 2% of its height.
+  const ball = (radius: number) => (4 / 3) * Math.PI * radius ** 3
+  const smooth = (['janus', 'epimetheus', 'prometheus', 'pandora', 'atlas', 'pan', 'daphnis', 'telesto', 'calypso', 'helene'] as BodyId[]).map((id): [BodyId, number] => [id, ball(Math.cbrt(physical(id)!.radii!.reduce((a, b) => a * b)))])
+  test.each([['vesta', 7.4970e7], ['pallas', (Math.PI / 6) * 513 ** 3], ['psyche', 5.75e6], ['phobos', 5741.5], ['deimos', 1017], ['eros', 2507.6], ['itokawa', 0.01773], ['ryugu', 0.377], ['bennu', 0.0615], ['mimas', ball(198.2)], ['phoebe', ball(106.5)], ['ida', 16100], ...smooth] as [BodyId, number][])('%s has the published volume', (id, km3) => {
     const { position: p } = surfaces.get(id)!
     const net = netOf(SHAPES[id]!.columns, 1)
     let six = 0
@@ -45,7 +51,7 @@ describe('measured shapes', () => {
       six += p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) + p[a + 1] * (p[b + 2] * p[c] - p[b] * p[c + 2]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c])
     }
     // Were the triangles inside out, it would be negative.
-    expect(Math.abs(six / 6 / km3 - 1)).toBeLessThan(0.015)
+    expect(Math.abs(six / 6 / km3 - 1)).toBeLessThan(id === 'daphnis' ? 0.025 : 0.015)
   })
 
   test('the highest and the lowest place of Phobos are where its source says', () => {
@@ -91,7 +97,7 @@ describe('measured shapes', () => {
   }
   // Degrees east and north and the width in km from the IAU Gazetteer (https://planetarynames.wr.usgs.gov), and how deep
   // or high it is at least, compared with its width. The craters of Deimos are smaller than the steps of its source. Those of
-  // Psyche are from table 6 of Shepard 2021.
+  // Psyche are from table 6 of Shepard 2021. The Gazetteer counts westward on Ida, so here its longitudes are turned around.
   const PLACES: [BodyId, string, number, number, number, number][] = [
     ['phobos', 'Stickney', 311, 1, 9, -0.08], ['phobos', 'Limtoc', 306, -11, 2, -0.08], ['phobos', 'Clustril', 269, 60, 3.4, -0.08], ['phobos', 'Roche', 177, 53, 2.3, -0.08],
     ['eros', 'Leander', 149.7, 25.6, 1.4, -0.1], ['eros', 'Avtandil', 126.9, -22.5, 1.2, -0.1], ['eros', 'Tutanekai', 356.7, 56.4, 2.1, -0.1], ['eros', 'Tai-yü', 233.9, -47, 1.4, -0.1], ['eros', 'Psyche', 265.4, 31.6, 4.8, -0.2],
@@ -99,6 +105,9 @@ describe('measured shapes', () => {
     ['vesta', 'Marcia', 339.55, 8.98, 67.6, -0.08], ['vesta', 'Oppia', 99.08, -7.89, 36.7, -0.1], ['vesta', 'Numisia', 37.25, -7.48, 29.9, -0.1], ['vesta', 'Bellicia', 197.76, 37.73, 41.7, -0.1], ['vesta', 'Hortensia', 165.38, -46.85, 29.4, -0.1], ['vesta', 'Severina', 271.55, -75.41, 34.7, -0.1],
     ['psyche', 'Foxtrot', 0, 90, 50, -0.1], ['psyche', 'Panthia', 300, 40, 90, -0.07], ['psyche', 'Alpha', 270, 0, 80, -0.02],
     ['ryugu', 'Otohime Saxum', 274.4, -69.8, 0.16, 0.2], ['ryugu', 'Ejima Saxum', 101.1, -32, 0.07, 0.15], ['ryugu', 'Cendrillon', 350.5, 31.9, 0.22, -0.1], ['ryugu', 'Kibidango', 50, -31.2, 0.13, -0.1], ['ryugu', 'Urashima', 92.9, -8.1, 0.29, -0.05],
+    ['mimas', 'Herschel', 248.24, -1.38, 139, -0.06], ['mimas', 'Arthur', 163.96, -35.4, 64, -0.06], ['mimas', 'Morgan', 115.02, 24.21, 43, -0.08], ['mimas', 'Melyodas', 282.81, -74.93, 40, -0.08], ['mimas', 'Igraine', 128.79, -41.99, 38, -0.1], ['mimas', 'Pellinore', 224.55, 29.76, 36, -0.08],
+    ['phoebe', 'Jason', 42.3, 16.2, 101, -0.11], ['phoebe', 'Eurytus', 182.8, -39.7, 89, -0.08], ['phoebe', 'Mopsus', 250.9, 6.6, 37, -0.08], ['phoebe', 'Acastus', 211.5, 9.6, 34, -0.07], ['phoebe', 'Hylas', 5.5, 7.9, 30, -0.07],
+    ['ida', 'Azzurra', 142.8, 30.5, 9.6, -0.2], ['ida', 'Lascaux', 198.8, 0.8, 11.8, -0.13], ['ida', 'Undara', 246.2, 2, 8.5, -0.15], ['ida', 'Postojna', 0.1, -42.9, 6, -0.13],
     ['bennu', 'Benben Saxum', 127.59, -45.86, 0.052, 0.2], ['bennu', 'Dodo Saxum', 64.42, -32.68, 0.027, 0.15], ['bennu', 'Boobrie Saxum', 214.28, 48.08, 0.03, 0.15], ['bennu', 'Bralgah', 324.99, -44.36, 0.069, -0.07],
   ]
   const right = (id: BodyId, turn: (east: number, north: number) => [number, number]) => PLACES.filter(([body]) => body === id).every(([, , east, north, km, least]) => {
@@ -110,17 +119,26 @@ describe('measured shapes', () => {
     if (least < 0) expect(share).toBeLessThan(least)
     else expect(share).toBeGreaterThan(least)
   })
-  // The craters that telescopes found on Pallas are not in its shape. These are corners of its source: degrees east and
-  // north, and km from the center. In mirrored, turned and upside down versions, each of them is at least 15 km off.
-  test('Pallas stands the right way round', () => {
-    const { columns } = SHAPES.pallas!
-    const heights = heightsOf('pallas')
-    for (const [east, north, km] of [[320.7, -45.5, 230.4], [114.1, 36, 239.2], [271.4, 56.1, 248.5], [222.6, -39.2, 275.1]]) {
+  // The craters that telescopes found on Pallas are not in its shape, and Saturn's small moons have no named place with
+  // published coordinates. These are corners of their sources: degrees east and north, and km from the center. In mirrored,
+  // turned and upside down versions, each of them is off by at least 5% of the average, or by 15 km on Pallas.
+  const CORNERS: [BodyId, number, number[][]][] = [
+    ['pallas', 5, [[320.7, -45.5, 230.4], [114.1, 36, 239.2], [271.4, 56.1, 248.5], [222.6, -39.2, 275.1]]],
+    ['janus', 1.8, [[14.6, 26.8, 104.8], [45.7, -13.8, 87.2], [112.4, 48.5, 71]]], ['epimetheus', 1.2, [[32, -46.5, 66.1], [333.1, -15.4, 72.1], [66.9, -58.4, 62]]],
+    ['prometheus', 1, [[201.3, -17.2, 49.1], [231.4, 26.2, 46.2], [334.3, 29.8, 40.4]]], ['pandora', 0.8, [[196.6, 41.4, 33.3], [260.2, 12.8, 35.6], [243.7, -62.9, 29.7]]],
+    ['atlas', 0.5, [[351.4, 13.8, 16.6], [274.1, 14, 17.8], [309, -14.4, 17.7]]], ['pan', 0.3, [[341.4, 14.1, 16.3], [53.4, -13.9, 13.5], [9.3, -17.4, 14.7]]],
+    ['daphnis', 0.08, [[333.72, -18.32, 4.76], [9.3, -17.9, 4.15], [315.57, 22.13, 4.38]]], ['telesto', 0.25, [[311.2, -13.2, 11.5], [25.4, -13.9, 13.2], [231.1, 14.9, 14.6]]],
+    ['calypso', 0.2, [[187.4, 22.5, 12.7], [18.3, 18.4, 12.9], [112.5, -22, 10.1]]], ['helene', 0.36, [[201.8, 46.8, 19.6], [330.3, -13.6, 16.9], [35.6, 12.8, 21.3]]],
+  ]
+  test.each(CORNERS)('%s stands the right way round', (id, most, corners) => {
+    const { columns } = SHAPES[id]!
+    const heights = heightsOf(id)
+    for (const [east, north, km] of corners) {
       const [r, c] = [Math.round(((90 - north) / 360) * columns), Math.round((((east + 180) % 360) / 360) * columns) % columns]
-      expect(Math.abs(heights[r * columns + c] - km), `${east}° east`).toBeLessThan(5)
+      expect(Math.abs(heights[r * columns + c] - km), `${east}° east`).toBeLessThan(most)
     }
   })
-  test.each(ids.filter((id) => !['deimos', 'pallas'].includes(id)))('%s: a shape that is turned the wrong way would be noticed', (id) => {
+  test.each(ids.filter((id) => id !== 'deimos' && !CORNERS.some(([body]) => body === id)))('%s: a shape that is turned the wrong way would be noticed', (id) => {
     for (const off of [10, -10]) {
       expect(right(id, (east, north) => [east + off, north]), `${off} degrees east`).toBe(false)
       expect(right(id, (east, north) => [east, north + off]), `${off} degrees north`).toBe(false)

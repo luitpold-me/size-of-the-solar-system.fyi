@@ -16,11 +16,61 @@ const [DOUBLE, INTEGER] = [1, 2]
 /** Where a segment keeps its parts, counted from its start. */
 const [CORNERS, PLATES] = [34, 10]
 
-/** The other format is that of the DAMIT database: how many corners and triangles, then all of them, a line for each. */
+/** The DAMIT database and Peter Thomas have lists: how many corners and triangles, then all of them, a line for each. DAMIT counts the corners from 1, Thomas from 0. */
 function readList(file: Buffer): Mesh {
   const [count, plates, ...rest] = file.toString('latin1').trim().split(/\s+/).map(Number)
   if (rest.length !== (count + plates) * 3 || !rest.every(Number.isFinite)) throw new Error('Not a list of corners and triangles')
-  return { corners: Float64Array.from(rest.slice(0, count * 3)), triangles: Uint32Array.from(rest.slice(count * 3), (corner) => corner - 1) }
+  const triangles = Uint32Array.from(rest.slice(count * 3))
+  const [first, last] = triangles.reduce(([low, high], corner) => [Math.min(low, corner), Math.max(high, corner)], [Infinity, 0])
+  if (last - first !== count - 1 || first > 1) throw new Error('Not all corners are in use')
+  return { corners: Float64Array.from(rest.slice(0, count * 3)), triangles: triangles.map((corner) => corner - first) }
+}
+
+/**
+ * Distances from the center on an even net, in km, row by row from the north, and eastward from longitude `west` of the
+ * first column. With `poles`, the first and the last row are the poles, otherwise all rows stand for the middle of a cell.
+ */
+export function meshOf(km: ArrayLike<number>, columns: number, west: number, poles: boolean): Mesh {
+  const rows = km.length / columns
+  for (let i = 0; i < km.length; i++) if (!(km[i] > 0 && km[i] < 1e5)) throw new Error(`No height in row ${Math.floor(i / columns)}`)
+  const [step, skip] = [180 / (poles ? rows - 1 : rows), poles ? 1 : 0]
+  const rings = rows - 2 * skip
+  const corners = new Float64Array((rings * columns + 2) * 3)
+  for (let r = 0; r < rings; r++) for (let c = 0; c < columns; c++) {
+    const [lat, lon] = [90 - (r + (poles ? 1 : 0.5)) * step, west + (c * 360) / columns].map((x) => (x * Math.PI) / 180)
+    const far = km[(r + skip) * columns + c]
+    corners.set([far * Math.cos(lat) * Math.cos(lon), far * Math.cos(lat) * Math.sin(lon), far * Math.sin(lat)], (r * columns + c) * 3)
+  }
+  const [north, south] = [rings * columns, rings * columns + 1]
+  const mean = (row: number) => { let sum = 0; for (let c = 0; c < columns; c++) sum += km[row * columns + c]; return sum / columns }
+  corners[north * 3 + 2] = mean(0)
+  corners[south * 3 + 2] = -mean(rows - 1)
+  const triangles = new Uint32Array(rings * columns * 6)
+  let n = 0
+  for (let c = 0; c < columns; c++) {
+    const next = (c + 1) % columns
+    triangles.set([north, c, next, south, (rings - 1) * columns + next, (rings - 1) * columns + c], n)
+    n += 6
+    for (let r = 0; r < rings - 1; r++, n += 6) {
+      const [a, b] = [r * columns, (r + 1) * columns]
+      triangles.set([a + c, b + c, a + next, a + next, b + c, b + next], n)
+    }
+  }
+  return { corners, triangles }
+}
+
+/** Lines of latitude, longitude east, and km, from the north pole to the south pole, for each of them all around the globe. */
+export function readTable(file: Buffer): Mesh {
+  const lines = file.toString('latin1').trim().split('\n').map((line) => line.trim().split(/\s+/).map(Number))
+  const columns = lines.findIndex(([north]) => north !== 90)
+  const rows = Math.floor(lines.length / columns)
+  // Longitude 0 can come a second time, as 360.
+  const around = lines[columns - 1][1] === 360 ? columns - 1 : columns
+  lines.forEach(([north, east], i) => {
+    const [r, c] = [Math.floor(i / columns), i % columns]
+    if (Math.abs(north - 90 + (r * 180) / (rows - 1)) > 1e-3 || Math.abs(east - (c * 360) / around) > 1e-3) throw new Error(`Line ${i} is out of order`)
+  })
+  return meshOf(lines.filter((_, i) => i % columns < around).map(([, , km]) => km), around, 0, true)
 }
 
 export function readShape(file: Buffer): Mesh {

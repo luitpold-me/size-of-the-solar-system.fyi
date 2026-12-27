@@ -3152,14 +3152,14 @@
    ],
    "from": {
     "mass": "gm",
-    "spin": "pck",
+    "spin": "phoebeSpin",
     "size": "wikipedia",
     "orbit": "satellites",
     "albedo": "wikipedia",
     "color": "grav2003"
    },
    "gm": 0.5547860052791678,
-   "spinDays": 0.38641576833945335,
+   "spinDays": 0.3864022058413924,
    "model": {
     "poleRa": [
      356.9,
@@ -3172,8 +3172,8 @@
      0
     ],
     "pm": [
-     178.58,
-     931.639,
+     125.56,
+     931.6717,
      0
     ],
     "nutRa": [],
@@ -3289,29 +3289,66 @@
   },
   "daphnis": {
    "radii": [
-    3.862,
-    3.862,
-    3.862
+    4.9,
+    4.2,
+    2.8
    ],
    "from": {
+    "spin": "daphnisSpin",
     "size": "wikipedia",
     "orbit": "horizons",
     "mass": "wikipedia",
-    "spin": "wikipedia",
     "albedo": "wikipedia"
+   },
+   "spinDays": 0.5940799380466092,
+   "model": {
+    "poleRa": [
+     40.584,
+     0,
+     0
+    ],
+    "poleDec": [
+     83.537,
+     0,
+     0
+    ],
+    "pm": [
+     334.626,
+     605.978772,
+     0
+    ],
+    "nutRa": [],
+    "nutDec": [],
+    "nutPm": [],
+    "nutAngles": [
+     353.32,
+     75706.7,
+     28.72,
+     75706.7,
+     177.4,
+     -36505.5,
+     300,
+     -7225.9,
+     316.45,
+     506.2,
+     345.2,
+     -1016.3,
+     706.64,
+     151413.4,
+     57.44,
+     151413.4
+    ],
+    "nutDegree": [
+     1
+    ]
    },
    "orbitDays": 0.5940799380466092,
    "found": {
     "year": "2005",
     "by": "Cassini Imaging Science Team"
    },
-   "lengths": [
-    9.8,
-    8.4,
-    5.6
-   ],
+   "faces": true,
    "kg": 68000000000000,
-   "spinDays": 0.5940799380466092,
    "albedo": 0.91
   },
   "atlas": {

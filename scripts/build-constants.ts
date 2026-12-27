@@ -51,6 +51,11 @@ const steady = (naif: number, ra: number, dec: number, start: number, perDay: nu
 const [ra, dec, perDay, jd, angle] = (await download('https://damit.cuni.cz/projects/damit/stored_files/open/51209/IAUspin')).toString().trim().split(/\s+/).map(Number)
 missions.push(
   { source: 'pallasSpin', data: steady(2000002, ra, dec, angle - perDay * (jd - 2451545), perDay) },
+  // The general file agrees on the day that Cassini was there, but its period is 1.2 seconds too long. By 2017, when the
+  // outline of Phoebe in front of a star gave it away, that was almost half a turn, and by 2026 it is three quarters.
+  { source: 'phoebeSpin', data: steady(609, 356.9, 77.8, 125.56, 931.6717) },
+  // Its axis and the turning of its longitudes in daphnis_mst2018.bpc, from 2004 to 2018. A line through them is at most 0.6 degrees off.
+  { source: 'daphnisSpin', data: steady(635, 40.584, 83.537, 334.626, 605.978772) },
   // Shepard et al. 2021, table 5. NASA's kernel psyche_v01.tpc takes the pole from there, too, but still has the start of
   // longitudes of the shape of 2017. That is 4 degrees off from where the paper says that Earth and radar stood above it.
   { source: 'psycheShape', data: steady(2000016, 36.3, 6.1, 270.4, 360 / (4.195948 / 24)) },
@@ -178,7 +183,7 @@ const ARTICLE: Partial<Record<BodyId, Partial<Omit<Physical, 'spinDays'>> & { sp
   prometheus: { radii: half(137, 81, 56.2), kg: 1.5972e17, albedo: 1.05 },
   pandora: { radii: half(103, 79, 63), kg: 1.357e17, albedo: 0.99 },
   pan: { radii: half(34.6, 28.2, 21), kg: 4.3e15, albedo: 0.86 },
-  daphnis: { ...lump(9.8, 8.4, 5.6), kg: 6.8e13, spinDays: LOCKED, albedo: 0.91 },
+  daphnis: { radii: half(9.8, 8.4, 5.6), kg: 6.8e13, albedo: 0.91 },
   methone: { ...lump(3.88, 2.58, 2.42), kg: null, spinDays: LOCKED, albedo: 0.57 },
   pallene: { ...lump(5.76, 4.16, 3.68), kg: null, spinDays: LOCKED, albedo: 0.47 },
   polydeuces: { ...lump(3.5, 3.1, 2.62), albedo: 1.24 },
