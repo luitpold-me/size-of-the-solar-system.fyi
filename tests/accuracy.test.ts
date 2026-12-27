@@ -171,9 +171,9 @@ describe('curves match JPL Horizons', () => {
 
 /**
  * Horizons takes these from other models than we do. It has 0 for where Itokawa's longitudes begin, which is a gap in
- * the general file and no measurement, and leaves out that sunlight speeds up Bennu.
+ * the general file and no measurement, and leaves out that sunlight speeds up Bennu. Its axis of Pallas is an older one.
  */
-const OWN_TURN = new Set<BodyId>(['itokawa', 'bennu'])
+const OWN_TURN = new Set<BodyId>(['itokawa', 'bennu', 'pallas'])
 
 describe('rotation matches JPL Horizons', () => {
   test('every body with a rotation model shows the right side to the Sun', () => {
@@ -217,6 +217,37 @@ describe('rotation matches JPL Horizons', () => {
     const { poleRa, poleDec, pm } = physical('ryugu')!.model!
     expect([poleRa[0], poleDec[0], ...pm]).toEqual([96.43112, -66.38741, 274.16225, 1131.98280286, 0])
     expect(bodyAxes('ryugu', 7000)[2][2]).toBeLessThan(-0.9)
+  })
+
+  test('Psyche showed Earth the sides that those who worked out its shape have published', () => {
+    // Shepard 2021, tables 2 and 4: when, and the latitude and longitude below Earth. One of 22 is left out: it repeats
+    // the longitude of the line above. NASA's psyche_v01.tpc is 4 degrees off, because its longitudes begin where those of the older shape did.
+    const rows: [string, number, number][] = [
+      ['2005-11-12T05:51', -45, 181], ['2005-11-13T05:37', -45, 302], ['2005-11-16T07:00', -46, 126], ['2015-11-29T05:28', -47, 228], ['2015-12-03T04:42', -48, 337],
+      ['2015-12-07T04:48', -48, 12], ['2017-02-28T04:48', 37, 302], ['2017-03-02T04:48', 37, 144], ['2017-03-05T04:57', 36, 75], ['2019-07-30T06:19', -10, 37], ['2019-08-06T04:28', -8, 182],
+    ]
+    for (const [when, north, east] of rows) {
+      const t = fromUnix(Date.parse(`${when}Z`) / 1000)
+      const earth = system.position('earth', t)
+      let emitted = t
+      for (let i = 0; i < 3; i++) emitted = t - length(sub(earth, system.position('psyche', emitted))) / C_KM_S / 86400
+      const [way, [x, y, z]] = [sub(earth, system.position('psyche', emitted)), bodyAxes('psyche', emitted)]
+      expect(apart((Math.atan2(dot(way, y), dot(way, x)) * 180) / Math.PI, east), when).toBeLessThan(1.3)
+      expect(Math.abs((Math.asin(dot(way, z) / length(way)) * 180) / Math.PI - north), when).toBeLessThan(1)
+    }
+  })
+
+  test('Pallas turns as the makers of its shape say', () => {
+    // How DAMIT turns a shape (https://damit.cuni.cz/projects/damit/pages/documentation): pole at 42 degrees along and -15 above
+    // Earth's orbit, and no turn yet at the start of 1951. Ours comes from the other form that it is published in there.
+    const [turn, tilt] = [(42 * Math.PI) / 180, (105 * Math.PI) / 180]
+    const [start, now] = [2433827.77154 - 2451545, 9857]
+    for (const t of [start, now]) {
+      const spin = ((t - start) * 2 * Math.PI * 24) / 7.813219
+      const across = [Math.cos(tilt) * Math.cos(spin), Math.sin(spin), -Math.sin(tilt) * Math.cos(spin)]
+      const theirs = [Math.cos(turn) * across[0] - Math.sin(turn) * across[1], Math.sin(turn) * across[0] + Math.cos(turn) * across[1], across[2]] as [number, number, number]
+      expect((Math.acos(dot(bodyAxes('pallas', t)[0], theirs)) * 180) / Math.PI).toBeLessThan(0.5)
+    }
   })
 
   test('Itokawa points where both teams of Hayabusa say', () => {

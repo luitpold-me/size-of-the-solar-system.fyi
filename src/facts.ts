@@ -25,6 +25,7 @@ export const SOURCES = {
   dawn: { label: 'Rotation of Ceres and Vesta, NASA NAIF, Dawn mission', url: 'https://naif.jpl.nasa.gov/pub/naif/DAWN/kernels/pck/' },
   itokawaSpin: { label: 'Rotation of Itokawa that goes with its shape, NASA NAIF, Hayabusa mission', url: 'https://naif.jpl.nasa.gov/pub/naif/pds/data/hay-a-spice-6-v1.0/haysp_1000/data/pck/itokawa_gaskell_n3.tpc' },
   ryuguSpin: { label: 'Rotation of Ryugu, NASA NAIF, Hayabusa2 mission', url: 'https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/pck/ryugu_v10.tpc' },
+  pallasSpin: { label: 'Rotation and shape of Pallas, DAMIT (CC BY 4.0)', url: 'https://damit.cuni.cz/projects/damit/asteroid_models/view/4395' },
   bennuSpin: { label: 'Rotation of Bennu, NASA NAIF, OSIRIS-REx mission', url: 'https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/pck/bennu_v17.tpc' },
   gm: { label: 'JPL DE440 masses', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc' },
   gravity: { label: 'NIST CODATA', url: 'https://physics.nist.gov/cgi-bin/cuu/Value?bg' },
@@ -59,8 +60,11 @@ export const SOURCES = {
   marsAlbedo: { label: 'How light Mars is, Mars Global Surveyor, USGS and Christensen et al. 2001', url: 'https://astrogeology.usgs.gov/search/map/mars_mgs_tes_global_bolometric_albedo_map_7410m' },
   marsTint: { label: 'Tint of Mars, Tianwen-1, Liu et al. 2024 (CC BY 4.0)', url: 'https://doi.org/10.1016/j.scib.2024.04.045' },
   vestaMap: { label: 'Map of Vesta, NASA Trek, DLR and the Dawn team', url: 'https://trek.nasa.gov/vesta/TrekWS/rest/cat/metadata/fgdc/html?label=Vesta_Dawn_HAMO_TrueClr_DLR_global_74ppd_IAU' },
+  bennuMap: { label: 'Map of Bennu, Golish et al. 2021', url: 'https://doi.org/10.1016/j.icarus.2020.114133' },
+  ryuguMap: { label: 'Map of Ryugu, ISAS/JAXA', url: 'https://jlpeda.jaxa.jp/en/product/archive/detail_02/' },
+  ryuguAlbedo: { label: 'How light Ryugu is, Yokota et al. 2021', url: 'https://doi.org/10.3847/PSJ/ac14ba' },
   shapeFiles: { label: 'Files of the shapes, NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/dsk/' },
-  deimosFile: { label: 'File of the shape, ESA SPICE Service at NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/MEX/kernels/dsk/' },
+  deimosFile: { label: 'File of the shape, ESA SPICE Service at NASA NAIF (CC BY-NC 3.0 IGO)', url: 'https://naif.jpl.nasa.gov/pub/naif/MEX/kernels/dsk/' },
   ryuguFile: { label: 'File of the shape, Hayabusa2 at NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/dsk/' },
   bennuFile: { label: 'File of the shape, OSIRIS-REx at NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/dsk/' },
   phobosShape: { label: 'Shape of Phobos, Willner et al. 2014', url: 'https://doi.org/10.1016/j.pss.2013.12.006' },
@@ -68,6 +72,11 @@ export const SOURCES = {
   gaskell: { label: 'Shapes of Eros and Itokawa, Gaskell et al. 2008', url: 'https://hdl.handle.net/10150/656443' },
   ryuguShape: { label: 'Shape of Ryugu, Watanabe et al. 2019', url: 'https://doi.org/10.1126/science.aav8032' },
   bennuShape: { label: 'Shape of Bennu, Daly et al. 2020', url: 'https://doi.org/10.1126/sciadv.abd3649' },
+  vestaShape: { label: 'Shape of Vesta, Dawn gravity team, Park et al. 2025', url: 'https://doi.org/10.1038/s41550-025-02533-7' },
+  vestaFile: { label: 'File of the shape, Dawn at NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/DAWN/kernels/dsk/' },
+  pallasShape: { label: 'Shape of Pallas, Marsset et al. 2020', url: 'https://doi.org/10.1038/s41550-019-1007-5' },
+  psycheShape: { label: 'Shape and rotation of Psyche, Shepard et al. 2021', url: 'https://doi.org/10.3847/PSJ/abfdba' },
+  psycheFile: { label: 'File of the shape, Psyche mission at NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/dsk/' },
   lowry: { label: 'How sunlight speeds up Itokawa, Lowry et al. 2014', url: 'https://doi.org/10.1051/0004-6361/201322602' },
   venusClouds: { label: 'Clouds of Venus, NASA/JPL-Caltech', url: 'https://science.nasa.gov/photojournal/venus-from-mariner-10/' },
   photojournal: { label: 'Maps from spacecraft pictures, NASA/JPL-Caltech/SSI/LPI', url: 'https://photojournal.jpl.nasa.gov/' },
@@ -257,7 +266,7 @@ const VOYAGER_URANUS: Note = { text: tr('Put together from Voyager 2 pictures of
 const NEW_HORIZONS: Note = { text: tr('Put together from New Horizons pictures of July 2015, the only visit so far. Some places are much sharper than others.'), source: ['usgs', 'plutoFlyby'] }
 
 /** How the picture of each surface was made. `page` is where this very map comes from. */
-const SURFACES: Partial<Record<BodyId, Note & { page?: string }>> = {
+const SURFACES: Partial<Record<BodyId, Note & { page?: string; gap?: (share: string) => string }>> = {
   sun: { text: tr('Its spots are those of May 2024, put together from 28 daily pictures. They come and go within days to months, so on other dates there are others. The largest group brought Earth its biggest solar storm in over 20 years.'), source: ['sunPictures', 'sunspots', 'solarStorm'] },
   earth: { text: tr('Cloud-free satellite composite for December. The blue haze is sunlight scattered in the air, calculated from measured values, at its true height. Exposed like a photo. Clouds and seasons are not shown.'), source: ['blueMarble', 'air', 'ozone'] },
   moon: { text: tr('Color map from Lunar Reconnaissance Orbiter pictures.'), source: ['moonKit'] },
@@ -284,6 +293,11 @@ const SURFACES: Partial<Record<BodyId, Note & { page?: string }>> = {
   ceres: { text: tr('Put together from Dawn pictures of 2015. They were taken in different light, and shadows are part of the map.'), source: ['usgs'], page: `${USGS}/ceres_dawn_fc_global_mosaic_140m` },
   vesta: { text: tr('Put together from Dawn pictures of fall 2011, in natural color.'), source: ['vestaMap'] },
   eros: { text: tr('Put together from NEAR Shoemaker pictures, 2000 and 2001, in green light. The map shows how light the ground is, without shadows.'), source: ['usgs'], page: `${USGS}/near_msi_albedo_mosaics` },
+  ryugu: { text: tr('Put together from Hayabusa2 pictures of January 8, 2019, in green light, with the Sun straight behind the spacecraft. So the map shows how light the ground is, without shadows.'), source: ['ryuguMap', 'ryuguAlbedo'] },
+  bennu: {
+    text: tr('Put together from OSIRIS-REx pictures of March 7, 2019. The map shows how light the ground is.'), source: ['usgs', 'bennuMap'], page: `${USGS}/bennu_osiris_rex_ocams_global_albedo_mosaic_6_25cm`,
+    gap: (share) => tr`The plain parts, ${share} of the surface, are both poles and what lay in shadow. This map leaves them out.`,
+  },
 }
 
 /** Spacecraft were there and maps exist, but retouched by hand or without places that show whether they are turned right. */
@@ -297,6 +311,9 @@ const SHAPED: Partial<Record<BodyId, Note>> = {
   itokawa: { text: tr('Its shape was measured in pictures by Hayabusa.'), source: ['gaskell', 'shapeFiles'] },
   ryugu: { text: tr('Its shape was measured in pictures by Hayabusa2.'), source: ['ryuguShape', 'ryuguFile'] },
   bennu: { text: tr('Its shape was measured by a laser on OSIRIS-REx.'), source: ['bennuShape', 'bennuFile'] },
+  vesta: { text: tr('Its shape was measured in pictures by Dawn.'), source: ['vestaShape', 'vestaFile'] },
+  pallas: { text: tr`Its shape was worked out from Earth, with telescope pictures and from how its brightness changes. It is good to about ${formatKm(6, 1)}. The south is flattened.`, source: ['pallasShape', 'pallasSpin'] },
+  psyche: { text: tr`Its shape was worked out from Earth, with radar, telescope pictures, and stars that it passed in front of. It can be off by about ${formatKm(8, 1)}.`, source: ['psycheShape', 'psycheFile'] },
 }
 
 const CLOSE_TWIN: Note = { text: tr('A much fainter star circles it closely, within days. It is not shown.'), source: ['torres2022'] }
@@ -327,6 +344,8 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   itokawa: [NO_MAP, { text: tr('Sunlight slowly speeds up its rotation. That is included, as measured until 2013. The farther from then, the less certain it is which side it shows.'), source: ['itokawaSpin', 'lowry'] }],
   ryugu: [{ text: tr('How it turns was measured in 2018 and 2019. The farther from then, the less certain it is which side it shows.'), source: ['ryuguSpin'] }],
   bennu: [{ text: tr('Sunlight slowly speeds up its rotation. That is included, as measured until 2020. The farther from then, the less certain it is which side it shows.'), source: ['bennuSpin'] }],
+  pallas: [{ text: tr('How it turns was worked out from Earth, until 2019. The farther from then, the less certain it is which side it shows.'), source: ['pallasSpin', 'pallasShape'] }],
+  psyche: [{ text: tr('How it turns was worked out from Earth, until 2019. The farther from then, the less certain it is which side it shows.'), source: ['psycheShape'] }],
   titan: [{ text: tr('An orange haze hides its ground.'), source: ['wikipedia'] }],
   uranus: [
     { text: tr('Its faint clouds are not shown.'), source: ['wikipedia'] },
@@ -566,9 +585,9 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   const percent = (x: number) => `${sig(x * 100, x < 1 ? 2 : 3)}%`
   const measured = [...new Set([b.from.albedo!, b.from.color ?? b.from.albedo!])]
   if (map) {
-    const { text, source } = SURFACES[id]!
+    const { text, source, gap = (share) => tr`The plain part, ${share} of the surface, is where no good picture exists.` } = SURFACES[id]!
     notes.push({ text, source })
-    if (map.unseen > 0.001) notes.push({ text: tr`The plain part, ${percent(map.unseen)} of the surface, is where no good picture exists.`, source: [source[0]] })
+    if (map.unseen > 0.001) notes.push({ text: gap(percent(map.unseen)), source: [source[0]] })
     // The pictures of Earth and the Sun hold true values already.
     if (id !== 'earth' && id !== 'sun') notes.push({ text: tr`Its average brightness ${b.color ? tr('and color are the measured ones') : tr('is the measured one. Its color is not known here, so it stays gray')}.`, source: measured })
     if (map.dimmed < 0.99) notes.push({ text: tr`It is drawn at ${percent(map.dimmed)} of that, so that its lightest places do not turn plain white.`, source: [b.from.albedo!] })

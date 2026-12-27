@@ -6,6 +6,7 @@ These files are made from measurements by others and stay under their terms: see
 - `stars.bin`, `stars.json`, `figures.json`: CC BY-SA 4.0
 - `distances.bin`, `suns.json`, `pairs.json`: from ESA's Gaia and Hipparcos, not for commercial use
 - `borders.json`: the distances of the heliosphere are © 2021 The American Astronomical Society, all rights reserved
+- `shape-pallas.bin`: CC BY 4.0. `shape-deimos.bin`: CC BY-NC 3.0 IGO, from ESA, not for commercial use
 - everything else: named in the credits, one by one
 
 `npm run data:*` writes these files. Do not edit them by hand.

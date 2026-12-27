@@ -7,6 +7,7 @@ import type { SourceId } from '../src/facts.ts'
 import type { Physical } from '../src/system.ts'
 import { colorOf } from './color.ts'
 import { COLORS } from './colors.ts'
+import { download } from './download.ts'
 import { sheet } from './horizons.ts'
 import { MOONS } from './moons.ts'
 import { outerMoons } from './outer-moons.ts'
@@ -44,6 +45,16 @@ const missions = await Promise.all((Object.entries({
   const found = await Promise.all(files.map(async (file) => dataOf(await get(`https://naif.jpl.nasa.gov/pub/naif/${file}`)).match(/BODY\d+_(POLE_RA|POLE_DEC|PM)\s*=\s*\([^)]*\)/g)!))
   return { source, data: found.flat().join('\n') }
 }))
+/** Where the north pole points on J2000, where longitudes began then, and how far it turns in a day, all in degrees. */
+const steady = (naif: number, ra: number, dec: number, start: number, perDay: number) => `BODY${naif}_POLE_RA = (${ra} 0 0)\nBODY${naif}_POLE_DEC = (${dec} 0 0)\nBODY${naif}_PM = (${start} ${perDay} 0)`
+// The database with the shape of Pallas has the rotation that belongs to it: the pole, degrees per day, then a date and the angle on it.
+const [ra, dec, perDay, jd, angle] = (await download('https://damit.cuni.cz/projects/damit/stored_files/open/51209/IAUspin')).toString().trim().split(/\s+/).map(Number)
+missions.push(
+  { source: 'pallasSpin', data: steady(2000002, ra, dec, angle - perDay * (jd - 2451545), perDay) },
+  // Shepard et al. 2021, table 5. NASA's kernel psyche_v01.tpc takes the pole from there, too, but still has the start of
+  // longitudes of the shape of 2017. That is 4 degrees off from where the paper says that Earth and radar stood above it.
+  { source: 'psycheShape', data: steady(2000016, 36.3, 6.1, 270.4, 360 / (4.195948 / 24)) },
+)
 const data = [...missions.map((m) => m.data), dataOf(pck), dataOf(gm)].join('\n')
 
 function numbers(key: string, optional = false): number[] {
@@ -198,7 +209,7 @@ const ARTICLE: Partial<Record<BodyId, Partial<Omit<Physical, 'spinDays'>> & { sp
   vesta: { radii: half(569.24, 554.48, 452.46), albedo: 0.38 },
   juno: { radii: ball(127), lengths: [288, 250, 225], kg: 2.719e19, spinDays: 7.209531 / 24, albedo: 0.202 },
   hygiea: { radii: ball(216.5), lengths: [450, 430, 424], kg: 8.237e19, spinDays: 13.82559 / 24, albedo: 0.063 },
-  psyche: { kg: 2.395e19, spinDays: 4.195948 / 24, albedo: 0.16 },
+  psyche: { radii: half(278, 238, 171), kg: 2.395e19, albedo: 0.16 },
   ida: { radii: half(59.8, 25.4, 18.6) },
   itokawa: { kg: 3.51e10, albedo: 0.283 },
   ryugu: { radii: half(1.004, 1.004, 0.876), kg: 4.5e11 },

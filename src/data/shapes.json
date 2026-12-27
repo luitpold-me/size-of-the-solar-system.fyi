@@ -1,6 +1,9 @@
 {
  "phobos": {"columns":512,"middle":[0,0,0],"least":8.001533,"step":0.00129,"lengths":[26.14,23.37,19.5],"reach":13.92,"detail":0.34},
  "deimos": {"columns":144,"middle":[0,0,0],"least":3.588178,"step":0.00252,"lengths":[15.89,12.72,11.06],"reach":8.707,"detail":0.91},
+ "vesta": {"columns":512,"middle":[0,0,0],"least":212.6376,"step":0.0308,"lengths":[575.2,555.3,463.3],"reach":292.2,"detail":7.2},
+ "pallas": {"columns":96,"middle":[0,0,0],"least":203.9671,"step":0.16,"lengths":[560,523,433],"reach":289.5,"detail":46},
+ "psyche": {"columns":96,"middle":[0,0,0],"least":79.03281,"step":0.0667,"lengths":[279,238,170],"reach":142.3,"detail":20},
  "eros": {"columns":512,"middle":[0,0,0],"least":3.021351,"step":0.000836,"lengths":[32.67,16.89,11.96],"reach":17.63,"detail":0.43},
  "itokawa": {"columns":512,"middle":[0.119,0.001,0.028],"least":0.06944104,"step":0.000015,"lengths":[0.5626,0.3068,0.2439],"reach":0.3117,"detail":0.0095},
  "ryugu": {"columns":512,"middle":[0,0,0],"least":0.379806,"step":0.0000543,"lengths":[1.023,1.024,0.9506],"reach":0.528,"detail":0.013},

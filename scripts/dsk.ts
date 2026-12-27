@@ -1,6 +1,6 @@
 /**
- * Reads the triangles of a measured surface from a digital shape kernel (DSK, type 2), the binary format of NASA's NAIF.
- * Its layout: https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/das.html and dsk.html, and `dsk02.inc` of the toolkit.
+ * Reads the triangles of a measured surface, mostly from a digital shape kernel (DSK, type 2), the binary format of
+ * NASA's NAIF. Its layout: https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/das.html and dsk.html, and `dsk02.inc` of the toolkit.
  */
 export interface Mesh {
   /** x, y and z of each corner in km, in the frame that turns with the body. */
@@ -16,7 +16,15 @@ const [DOUBLE, INTEGER] = [1, 2]
 /** Where a segment keeps its parts, counted from its start. */
 const [CORNERS, PLATES] = [34, 10]
 
+/** The other format is that of the DAMIT database: how many corners and triangles, then all of them, a line for each. */
+function readList(file: Buffer): Mesh {
+  const [count, plates, ...rest] = file.toString('latin1').trim().split(/\s+/).map(Number)
+  if (rest.length !== (count + plates) * 3 || !rest.every(Number.isFinite)) throw new Error('Not a list of corners and triangles')
+  return { corners: Float64Array.from(rest.slice(0, count * 3)), triangles: Uint32Array.from(rest.slice(count * 3), (corner) => corner - 1) }
+}
+
 export function readShape(file: Buffer): Mesh {
+  if (/^\s*\d+\s+\d+\s/.test(file.toString('latin1', 0, 40))) return readList(file)
   if (file.toString('latin1', 0, 8) !== 'DAS/DSK ' || file.toString('latin1', 84, 92) !== 'LTL-IEEE') throw new Error('Not a shape kernel this can read')
   const int = (record: number, at: number) => file.readInt32LE((record - 1) * RECORD + at * 4)
   // Values of one type lie in runs of whole records. Directories name the runs in the order in which they follow.

@@ -13,11 +13,14 @@ import { readShape, type Mesh } from './dsk.ts'
 
 const NAIF = 'https://naif.jpl.nasa.gov/pub/naif'
 interface Source {
+  /** Below NAIF's folder, or a complete address. */
   file: string
   /** Steps around the globe. More would only repeat what the file does not know. */
   columns: number
   /** Where the heights are measured from, if the center does not see all of the surface. */
   middle?: Vec3
+  /** How many digits of its lengths mean something, if fewer than four. */
+  digits?: number
 }
 const SOURCES: Partial<Record<NamedId, Source>> = {
   phobos: { file: 'generic_kernels/dsk/satellites/phobos_2014_09_22.bds', columns: 512 },
@@ -25,6 +28,9 @@ const SOURCES: Partial<Record<NamedId, Source>> = {
   eros: { file: 'generic_kernels/dsk/asteroids/eros/near-a-msi-5-erosshape-v1_0_512q.bds', columns: 512 },
   itokawa: { file: 'generic_kernels/dsk/asteroids/itokawa/hay_a_amica_5_itokawashape_v1_0_512q.bds', columns: 512, middle: [0.119, 0.001, 0.028] },
   ryugu: { file: 'pds/pds4/hyb2/hyb2_spice/spice_kernels/dsk/ryugu_shape_spc_800k_v20200323.bds', columns: 512 },
+  vesta: { file: 'DAWN/kernels/dsk/dawn_vesta_grv_icq0128_v1.bds', columns: 512 },
+  pallas: { file: 'https://damit.cuni.cz/projects/damit/stored_files/open/51211/shape.txt', columns: 96, digits: 3 },
+  psyche: { file: 'PSYCHE/kernels/dsk/psyche_shepard2021_k003_v1.bds', columns: 96, digits: 3 },
   bennu: { file: 'ORX/kernels/dsk/bennu_g_03250mm_alt_obj_0000n00000_v021.bds', columns: 512 },
 }
 /** Each height is the average of so many by so many rays. */
@@ -132,9 +138,9 @@ function pack(heights: Float64Array, columns: number, least: number, step: numbe
 const only = process.argv.slice(2)
 const file = 'src/data/shapes.json'
 const made: Partial<Record<BodyId, ShapeInfo>> = {}
-for (const [name, { file: path, columns, middle = [0, 0, 0] as Vec3 }] of Object.entries(SOURCES)) {
+for (const [name, { file: path, columns, middle = [0, 0, 0] as Vec3, digits = 4 }] of Object.entries(SOURCES)) {
   if (only.length && !only.includes(name)) continue
-  const mesh = readShape(await download(`${NAIF}/${path}`))
+  const mesh = readShape(await download(path.startsWith('https:') ? path : `${NAIF}/${path}`))
   const { far, folded } = outside(mesh, middle, columns * RAYS, (columns / 2) * RAYS)
   const heights = average(far, columns)
   const round = (km: number, digits = 4) => Number(km.toPrecision(digits))
@@ -144,7 +150,7 @@ for (const [name, { file: path, columns, middle = [0, 0, 0] as Vec3 }] of Object
   const lengths = [0, 1, 2].map((j) => {
     let [low, high] = [Infinity, -Infinity]
     for (let i = j; i < mesh.corners.length; i += 3) [low, high] = [Math.min(low, mesh.corners[i]), Math.max(high, mesh.corners[i])]
-    return round(high - low)
+    return round(high - low, digits)
   })
   let reach = 0
   for (let i = 0; i < mesh.corners.length; i += 3) reach = Math.max(reach, Math.hypot(mesh.corners[i], mesh.corners[i + 1], mesh.corners[i + 2]))

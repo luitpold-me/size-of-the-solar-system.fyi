@@ -14,7 +14,8 @@ Positions, sizes, masses, rotation
 
   NASA/JPL Horizons, JPL Small-Body Database, JPL Solar System Dynamics (also the elements and the discovery of moons)
   NASA NAIF and the missions Dawn, Hayabusa, Hayabusa2, and OSIRIS-REx (rotation of Ceres, Vesta, Itokawa, Ryugu, and
-  Bennu), Lowry et al. 2014 (how sunlight speeds up Itokawa)
+  Bennu), Lowry et al. 2014 (how sunlight speeds up Itokawa), Shepard et al. 2021 (rotation of Psyche), DAMIT (rotation
+  of Pallas, see below under Shapes)
   The articles of Wikipedia on each object, and the papers they name
   Gravity of the flat shapes of Jupiter (Durante et al. 2020), Saturn (Iess et al. 2019), Uranus (Jacobson 2014) and
   Neptune (Jacobson 2009), for the motion of their outer moons
@@ -46,6 +47,13 @@ Maps
   Ceres               NASA/JPL-Caltech/UCLA/MPS/DLR/IDA (Dawn), via USGS
   Vesta               NASA/JPL-Caltech/UCLA/MPS/DLR/IDA (Dawn), via NASA Trek
   Eros                Golish et al. 2023, from NASA NEAR Shoemaker data, via USGS
+  Ryugu               ISAS/JAXA, Global Base Map Images of Ryugu, albedo map in the v band, by the Lunar and Planetary
+                      Exploration Data Analysis group, https://jlpeda.jaxa.jp/en/product/archive/detail_02/. Yokota et
+                      al. 2021, https://doi.org/10.3847/PSJ/ac14ba. Free to use with credit under the ISAS Data Policy,
+                      https://www.isas.jaxa.jp/en/researchers/data-policy/. Changed: size, file format, and brightness,
+                      places without a value filled with the average
+  Bennu               Golish et al. 2021, https://doi.org/10.1016/j.icarus.2020.114133 (OSIRIS-REx, NASA/University of
+                      Arizona), via USGS
   Jupiter, Saturn     Hubble OPAL program, see below
   Io, Europa,
   Ganymede, Callisto  NASA/JPL/USGS (Voyager, Galileo)
@@ -63,7 +71,8 @@ Maps
 
 Shapes (shape-*.bin, shapes.json)
 
-  All files are from NASA's Navigation and Ancillary Information Facility, https://naif.jpl.nasa.gov/pub/naif/
+  All files but that of Pallas are from NASA's Navigation and Ancillary Information Facility,
+  https://naif.jpl.nasa.gov/pub/naif/
   Changed: heights on an even net of longitudes and latitudes instead of triangles, with less detail and another format.
   What is wrong with them is the fault of this site and not of their makers.
 
@@ -71,7 +80,8 @@ Shapes (shape-*.bin, shapes.json)
                       https://doi.org/10.1016/j.pss.2013.12.006 (TU Berlin, DLR; Mars Express, ESA/DLR/FU Berlin, and
                       Viking, NASA)
   Deimos              Thomas, P. C., 1993, Icarus 105, 326, https://doi.org/10.1006/icar.1993.1130 (Viking, NASA),
-                      via the ESA SPICE Service
+                      via the ESA SPICE Service and the Mars Express team. License of their file, and of
+                      shape-deimos.bin: CC BY-NC 3.0 IGO, https://creativecommons.org/licenses/by-nc/3.0/igo/
   Eros                Gaskell, R. W., 2008, Gaskell Eros Shape Model V1.0, NEAR-A-MSI-5-EROSSHAPE-V1.0, NASA Planetary
                       Data System
   Itokawa             Gaskell, R., Saito, J., Ishiguro, M., Kubota, T., Hashimoto, T., Hirata, N., Abe, S., Barnouin-Jha,
@@ -82,6 +92,14 @@ Shapes (shape-*.bin, shapes.json)
   Bennu               OSIRIS-REx Altimetry Working Group, version 21, 2021 (NASA/University of Arizona, York University,
                       Johns Hopkins University Applied Physics Laboratory). Daly et al. 2020,
                       https://doi.org/10.1126/sciadv.abd3649
+  Vesta               Dawn Gravity Science Team, 2022 (NASA/JPL-Caltech). Park et al. 2025,
+                      https://doi.org/10.1038/s41550-025-02533-7
+  Pallas              Marsset, M., et al., 2020, Nature Astronomy 4, 569, https://doi.org/10.1038/s41550-019-1007-5, via
+                      DAMIT, Astronomical Institute of the Charles University, J. Durech, V. Sidorin, model 4395,
+                      https://damit.cuni.cz/projects/damit/. License: CC BY 4.0,
+                      https://creativecommons.org/licenses/by/4.0/. shape-pallas.bin is shared under the same license
+  Psyche              Shepard, M. K., et al., 2021, The Planetary Science Journal 2, 125,
+                      https://doi.org/10.3847/PSJ/abfdba, via the Psyche mission
 
 
 Hubble OPAL program: clouds of Jupiter and Saturn, brightness and color of the rings

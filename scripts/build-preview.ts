@@ -86,7 +86,7 @@ const leaving = (page: Page, id: Thing['id']) => page.evaluate((id) => {
 
 /** Those with a map or a measured shape. */
 const GLOBES = new Set(['sun', 'mercury', 'venus', 'earth', 'moon', 'mars', 'phobos', 'deimos', 'jupiter', 'io', 'europa', 'ganymede', 'callisto', 'mimas', 'enceladus', 'tethys', 'dione', 'rhea',
-  'titan', 'iapetus', 'phoebe', 'uranus', 'miranda', 'ariel', 'umbriel', 'titania', 'oberon', 'neptune', 'triton', 'pluto', 'charon', 'ceres', 'vesta', 'eros', 'itokawa', 'ryugu', 'bennu'])
+  'titan', 'iapetus', 'phoebe', 'uranus', 'miranda', 'ariel', 'umbriel', 'titania', 'oberon', 'neptune', 'triton', 'pluto', 'charon', 'ceres', 'vesta', 'pallas', 'psyche', 'eros', 'itokawa', 'ryugu', 'bennu'])
 const todo = THINGS.filter(({ id }) => !only.length || only.includes(addressOf(id))).flatMap((thing) => {
   const { id } = thing
   const how = id === 'saturn' ? async () => SATURN : GLOBES.has(id) ? globe : 'leaving' in thing && thing.leaving ? leaving

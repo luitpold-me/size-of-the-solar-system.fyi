@@ -53,6 +53,10 @@ interface ImageOptions {
   shadow?: number
   /** Damaged columns. */
   torn?: number[]
+  /** The light that the values 1 and 254 stand for, if it was stretched to fill the picture. */
+  stretch?: [least: number, most: number]
+  /** Black never means shadow here, only that there is no picture. */
+  marked?: boolean
 }
 
 /** Damaged columns repeat the one to their left. */
@@ -64,15 +68,15 @@ function mend(data: Buffer, width: number, height: number, channels: number, tor
 }
 
 /** An ordinary picture file. */
-const image = (url: string, west: number, { gamma = false, channel, black = false, limit = 90, shadow = 0, torn = [] }: ImageOptions = {}) => async (): Promise<Picture> => {
+const image = (url: string, west: number, { gamma = false, channel, black = false, limit = 90, shadow = 0, torn = [], stretch, marked }: ImageOptions = {}) => async (): Promise<Picture> => {
   const full = sharp(await download(url), { limitInputPixels: false })
   const { data, info } = await (channel === undefined ? full : full.extractChannel(channel)).raw().toBuffer({ resolveWithObject: true })
   const { width, height, channels } = info
   mend(data, width, height, channels, torn)
-  const light = gamma ? degamma : plain
+  const light = stretch ? plain.map((_, i) => stretch[0] + ((i - 1) / 253) * (stretch[1] - stretch[0])) : gamma ? degamma : plain
   const [first, last] = [(90 - limit) / 180, (90 + limit) / 180].map((share) => share * height * width * channels)
   return {
-    width, height, channels, west,
+    width, height, channels, west, marked,
     values: (at) => light[data[at]],
     empty: (at) => at < first || at >= last || (!black && data[at] <= shadow && (channels < 3 || (data[at + 1] <= shadow && data[at + 2] <= shadow))),
   }
@@ -249,12 +253,13 @@ async function mars(): Promise<Picture> {
   }
 }
 
-/** Only one file out of an archive of 2.6 GB: where it lies in there comes from the archive's list of contents. */
-async function eros(): Promise<Picture> {
-  const packed = await download('https://asc-pds-individual-investigations.s3.us-west-2.amazonaws.com/eros_global-albedo-maps_golish_2023/eros_global-albedo-maps_golish_2023.zip', [351299957, 542717017])
-  const { width, height, data } = await floats(inflateRawSync(packed))
-  return { width, height, channels: 1, west: 0, marked: true, values: (at) => data[at], empty: (at) => !(data[at] > 0) }
+/** How light the ground is, as measured. */
+const albedo = (load: () => Promise<Buffer>, west: number) => async (): Promise<Picture> => {
+  const { width, height, data } = await floats(await load())
+  return { width, height, channels: 1, west, marked: true, values: (at) => data[at], empty: (at) => !(data[at] > 0) }
 }
+/** Only one file out of an archive of 2.6 GB: where it lies in there comes from the archive's list of contents. */
+const eros = async () => inflateRawSync(await download('https://asc-pds-individual-investigations.s3.us-west-2.amazonaws.com/eros_global-albedo-maps_golish_2023/eros_global-albedo-maps_golish_2023.zip', [351299957, 542717017]))
 
 /** The limb correction of the source brightens the poles falsely, so they stay empty. */
 const JUPITER_LIMIT = 75
@@ -470,5 +475,8 @@ export const PICTURES: Partial<Record<NamedId, Source>> = {
   ceres: { load: halves('asteroid_belt/ceres_simp_cyl', 'Ceres_FC_global') },
   // Read as an even count of light, Vesta would reflect 1.5 times as much as measured.
   vesta: { load: trek('Vesta/EQ/Vesta_Dawn_HAMO_TrueClr_DLR_global_74ppd_IAU', 3, 'png', { gamma: true, torn: [3754, 3755, 3756, 4093, 4094, 4095, 0, 1, 2, 3], marked: true }) },
-  eros: { load: eros },
+  eros: { load: albedo(eros, 0) },
+  ryugu: { load: albedo(() => download('https://data.darts.isas.jaxa.jp/pub/hayabusa2/map_product/05_ONC_Normal_Albedo_v-band/v-band_Normal_albedo_map.tif'), 0) },
+  // The page of this map says 0.002 to 0.007. Its original, with a number for each pixel, has ten times as much.
+  bennu: { load: image(`${USGS}/Bennu/Bennu_global_ShapeV20_GndControl_ROLOphase_ALBEDO_8bit_v6.tif`, 0, { channel: 0, stretch: [0.02, 0.07], marked: true }) },
 }

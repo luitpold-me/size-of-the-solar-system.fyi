@@ -90,11 +90,15 @@ describe('maps of surfaces', () => {
     ['ceres', 'Occator', 239.3, 19.8, 1, 'light'], ['ceres', 'Haulani', 10.8, 5.8, 1, 'light'],
     ['vesta', 'Canuleia', 84.5, -33.6, 3, 'light'], ['vesta', 'Fabia', 55.8, 15.5, 3, 'light'], ['vesta', 'Octavia', 297.2, -3.3, 2, 'dark'],
     ['eros', 'Leander', 149.7, 25.6, 3, 'light'], ['eros', 'Orpheus', 183.3, 25.6, 1.5, 'light'],
+    ['bennu', 'Roc Saxum', 25.4, -23.5, 6, 'dark'], ['bennu', 'Boobrie Saxum', 214.3, 48.1, 2.8, 'dark'], ['bennu', 'Ciinkwia Saxum', 249.5, -5, 2, 'dark'], ['bennu', 'Huginn Saxum', 43.3, -29.8, 4.3, 'dark'],
+    ['ryugu', 'Cendrillon', 350.5, 31.9, 6, 'dark'], ['ryugu', 'Urashima', 92.9, -8.1, 6, 'dark'], ['ryugu', 'Momotaro', 51.9, -12.5, 6, 'dark'],
   ]
+  /** These two are almost equally dark everywhere, so little stands out much. */
+  const DARK: Partial<Record<BodyId, number>> = { bennu: 0.92, ryugu: 0.98 }
+  const isRight = (id: BodyId, share: number, look: 'dark' | 'light') => (look === 'dark' ? share < (DARK[id] ?? 0.81) : share > 1.2)
   test.each(PLACES)('%s: %s is where it belongs', async (id, _, east, north, radius, look) => {
     const share = (await light(id)).near(east, north, radius)
-    if (look === 'dark') expect(share).toBeLessThan(0.81)
-    else expect(share).toBeGreaterThan(1.2)
+    expect(isRight(id, share, look), `${share} of the average`).toBe(true)
   })
 
   // The lamps are from the same maker as the ground, and lie as it does.
@@ -109,10 +113,8 @@ describe('maps of surfaces', () => {
   const BY_EYE: BodyId[] = ['phobos', 'enceladus', 'jupiter', 'saturn']
   test.each(ids.filter((id) => !BY_EYE.includes(id)))('%s: a map that is turned the wrong way would be noticed', async (id) => {
     const { near } = await light(id)
-    const right = (turn: (east: number, north: number) => [number, number]) => PLACES.filter(([body]) => body === id).every(([, , east, north, radius, look]) => {
-      const share = near(...turn(east, north), radius)
-      return look === 'dark' ? share < 0.81 : share > 1.2
-    })
+    const right = (turn: (east: number, north: number) => [number, number]) => PLACES.filter(([body]) => body === id)
+      .every(([, , east, north, radius, look]) => isRight(id, near(...turn(east, north), radius), look))
     expect(right((east, north) => [east, north])).toBe(true)
     expect(right((east, north) => [-east, north]), 'mirrored').toBe(false)
     expect(right((east, north) => [east, -north]), 'upside down').toBe(false)

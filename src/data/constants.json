@@ -7487,29 +7487,29 @@
    "from": {
     "size": "sbdb",
     "mass": "gm",
-    "spin": "pck",
+    "spin": "pallasSpin",
     "orbit": "sbdb",
     "albedo": "sbdb",
     "color": "gaia"
    },
    "gm": 13.665878145967422,
-   "spinDays": 0.32555509857265796,
+   "spinDays": 0.32555078823301853,
    "orbitDays": 1683.504809564834,
    "albedo": 0.155,
    "model": {
     "poleRa": [
-     33,
+     44,
      0,
      0
     ],
     "poleDec": [
-     -3,
+     1,
      0,
      0
     ],
     "pm": [
-     38,
-     1105.8036,
+     41.7,
+     1105.818241,
      0
     ],
     "nutRa": [],
@@ -7591,27 +7591,46 @@
   },
   "psyche": {
    "radii": [
-    111,
-    111,
-    111
+    139,
+    119,
+    85.5
    ],
    "from": {
-    "size": "sbdb",
+    "size": "wikipedia",
     "mass": "wikipedia",
-    "spin": "wikipedia",
+    "spin": "psycheShape",
     "orbit": "sbdb",
     "albedo": "wikipedia",
     "color": "gaia"
    },
-   "lengths": [
-    278,
-    238,
-    171
-   ],
    "gm": 1.59849485,
    "spinDays": 0.17483116666666665,
    "orbitDays": 1827.87996016922,
    "albedo": 0.16,
+   "model": {
+    "poleRa": [
+     36.3,
+     0,
+     0
+    ],
+    "poleDec": [
+     6.1,
+     0,
+     0
+    ],
+    "pm": [
+     270.4,
+     2059.12942677078,
+     0
+    ],
+    "nutRa": [],
+    "nutDec": [],
+    "nutPm": [],
+    "nutAngles": [],
+    "nutDegree": [
+     1
+    ]
+   },
    "kg": 23950000000000000000,
    "sbdb": 16,
    "color": [

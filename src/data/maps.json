@@ -28,5 +28,7 @@
  "triton": {"widths":[1024,2048,4096],"light":[1.103,1.038,1.073],"geodetic":false,"unseen":0.3323,"dimmed":0.5692},
  "charon": {"widths":[1024,2048,4096],"light":[1.023,1.014,0.9703],"geodetic":false,"unseen":0.2616,"dimmed":0.9187},
  "vesta": {"widths":[1024,2048,4096],"light":[0.8523,0.9662,1.095],"geodetic":false,"unseen":0.0198,"dimmed":0.5967},
- "eros": {"widths":[1024,2048,4096],"light":[0.7393,0.6572,0.5379],"geodetic":false,"unseen":0.0007,"dimmed":1}
+ "eros": {"widths":[1024,2048,4096],"light":[0.7393,0.6572,0.5379],"geodetic":false,"unseen":0.0007,"dimmed":1},
+ "ryugu": {"widths":[1024,2048,4096],"light":[0.08172,0.07853,0.08633],"geodetic":false,"unseen":0.0056,"dimmed":1},
+ "bennu": {"widths":[1024,2048,4096],"light":[0.09551,0.09508,0.09616],"geodetic":false,"unseen":0.201,"dimmed":1}
 }

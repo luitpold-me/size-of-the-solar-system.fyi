@@ -34,8 +34,9 @@ describe('measured shapes', () => {
   })
 
   // Willner 2014, Gaskell 2008, Watanabe 2019, and Lauretta 2019 (https://doi.org/10.1038/s41586-019-1033-6). Ernst 2023
-  // (https://doi.org/10.1186/s40623-023-01814-7) for the shape of Deimos by Thomas.
-  test.each([['phobos', 5741.5], ['deimos', 1017], ['eros', 2507.6], ['itokawa', 0.01773], ['ryugu', 0.377], ['bennu', 0.0615]] as [BodyId, number][])('%s has the published volume', (id, km3) => {
+  // (https://doi.org/10.1186/s40623-023-01814-7) for the shape of Deimos by Thomas. Vesta: Russell 2012
+  // (https://doi.org/10.1126/science.1219381). Shepard 2021, and Marsset 2020, who gives 513 km as the width of a ball.
+  test.each([['vesta', 7.4970e7], ['pallas', (Math.PI / 6) * 513 ** 3], ['psyche', 5.75e6], ['phobos', 5741.5], ['deimos', 1017], ['eros', 2507.6], ['itokawa', 0.01773], ['ryugu', 0.377], ['bennu', 0.0615]] as [BodyId, number][])('%s has the published volume', (id, km3) => {
     const { position: p } = surfaces.get(id)!
     const net = netOf(SHAPES[id]!.columns, 1)
     let six = 0
@@ -89,11 +90,14 @@ describe('measured shapes', () => {
     return above / km - (0.165 * km) / Math.hypot(p[at], p[at + 1], p[at + 2])
   }
   // Degrees east and north and the width in km from the IAU Gazetteer (https://planetarynames.wr.usgs.gov), and how deep
-  // or high it is at least, compared with its width. The craters of Deimos are smaller than the steps of its source.
+  // or high it is at least, compared with its width. The craters of Deimos are smaller than the steps of its source. Those of
+  // Psyche are from table 6 of Shepard 2021.
   const PLACES: [BodyId, string, number, number, number, number][] = [
     ['phobos', 'Stickney', 311, 1, 9, -0.08], ['phobos', 'Limtoc', 306, -11, 2, -0.08], ['phobos', 'Clustril', 269, 60, 3.4, -0.08], ['phobos', 'Roche', 177, 53, 2.3, -0.08],
     ['eros', 'Leander', 149.7, 25.6, 1.4, -0.1], ['eros', 'Avtandil', 126.9, -22.5, 1.2, -0.1], ['eros', 'Tutanekai', 356.7, 56.4, 2.1, -0.1], ['eros', 'Tai-yü', 233.9, -47, 1.4, -0.1], ['eros', 'Psyche', 265.4, 31.6, 4.8, -0.2],
     ['itokawa', 'Komaba', 102, -10, 0.028, -0.06], ['itokawa', 'Miyabaru', 244, -40, 0.088, -0.06], ['itokawa', 'Fuchinobe', 269, 34, 0.037, -0.035],
+    ['vesta', 'Marcia', 339.55, 8.98, 67.6, -0.08], ['vesta', 'Oppia', 99.08, -7.89, 36.7, -0.1], ['vesta', 'Numisia', 37.25, -7.48, 29.9, -0.1], ['vesta', 'Bellicia', 197.76, 37.73, 41.7, -0.1], ['vesta', 'Hortensia', 165.38, -46.85, 29.4, -0.1], ['vesta', 'Severina', 271.55, -75.41, 34.7, -0.1],
+    ['psyche', 'Foxtrot', 0, 90, 50, -0.1], ['psyche', 'Panthia', 300, 40, 90, -0.07], ['psyche', 'Alpha', 270, 0, 80, -0.02],
     ['ryugu', 'Otohime Saxum', 274.4, -69.8, 0.16, 0.2], ['ryugu', 'Ejima Saxum', 101.1, -32, 0.07, 0.15], ['ryugu', 'Cendrillon', 350.5, 31.9, 0.22, -0.1], ['ryugu', 'Kibidango', 50, -31.2, 0.13, -0.1], ['ryugu', 'Urashima', 92.9, -8.1, 0.29, -0.05],
     ['bennu', 'Benben Saxum', 127.59, -45.86, 0.052, 0.2], ['bennu', 'Dodo Saxum', 64.42, -32.68, 0.027, 0.15], ['bennu', 'Boobrie Saxum', 214.28, 48.08, 0.03, 0.15], ['bennu', 'Bralgah', 324.99, -44.36, 0.069, -0.07],
   ]
@@ -106,8 +110,15 @@ describe('measured shapes', () => {
     if (least < 0) expect(share).toBeLessThan(least)
     else expect(share).toBeGreaterThan(least)
   })
-  test.each(ids.filter((id) => id !== 'deimos'))('%s: a shape that is turned the wrong way would be noticed', (id) => {
-    for (const off of [10, -10]) {
+  // Nothing on Pallas has a published place, but its south is flattened (Marsset 2020).
+  test('the south pole of Pallas is closer to its center than the north pole', () => {
+    const heights = heightsOf('pallas')
+    expect(heights.at(-1)! / heights[0]).toBeLessThan(0.95)
+  })
+  test.each(ids.filter((id) => !['deimos', 'pallas'].includes(id)))('%s: a shape that is turned the wrong way would be noticed', (id) => {
+    // The hollows of Psyche are wide and shallow.
+    const least = id === 'psyche' ? 40 : 10
+    for (const off of [least, -least]) {
       expect(right(id, (east, north) => [east + off, north]), `${off} degrees east`).toBe(false)
       expect(right(id, (east, north) => [east, north + off]), `${off} degrees north`).toBe(false)
     }
