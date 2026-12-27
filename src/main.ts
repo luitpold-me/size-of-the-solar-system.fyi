@@ -48,7 +48,7 @@ import { Sound } from './sound.ts'
 import { answers } from './answers.ts'
 import { Sky } from './sky.ts'
 import { LoadError, distances, readStars, starCurves } from './stars.ts'
-import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, LY_KM, orbitKm, physical, radiusOf, reachOf, scale, sub, unit } from './system.ts'
+import { AU_KM, C_KM_S, SolarSystem, add, closestTo, dot, isPoint, length, LY_KM, orbitKm, outlineOf, physical, radiusOf, scale, sub, unit } from './system.ts'
 import { RANGE, fromUnix, now, toUnix } from './time.ts'
 import { KM, formatKm, formatSize, formatSpeed, sig, us } from './units.ts'
 import { firstFlight } from './tour.ts'
@@ -268,7 +268,7 @@ async function start() {
     // The black hole up close, like the Sun, and its stars with their way around it.
     if (isDeep(id)) return isPoint(id) ? groupKm(id) : closeKm(id)
     if (isProbe(id)) return planet ? system.distance(id, planet, t) * 2.5 : 4e7
-    return isPoint(id) ? orbitKm(id) * 2.5 : Math.max(radiusOf(id) * 3.75, (info(id).rings?.outer ?? 0) * 2.9, (FAINT_RINGS[id]?.main ?? 0) * 2.4)
+    return isPoint(id) ? orbitKm(id) * 2.5 : Math.max(outlineOf(id) * 3.75, (info(id).rings?.outer ?? 0) * 2.9, (FAINT_RINGS[id]?.main ?? 0) * 2.4)
   }
 
   /** A star or the black hole with the Sun beside it. */
@@ -276,7 +276,7 @@ async function start() {
   /** The thing itself, with some space around it. */
   const closeKm = (id: BodyId) => {
     const { glow } = physical(id)!
-    return Math.max(radiusOf(id) * 3.75, glow ? glow.km * 1.3 : 0)
+    return Math.max(outlineOf(id) * 3.75, glow ? glow.km * 1.3 : 0)
   }
   /** What circles what, wherever on their orbits they are: a star and its partner, or a star and the black hole. That is shown with its best known star. 0 for a star that is alone. */
   const groupKm = (id: BodyId): number => {
@@ -794,7 +794,7 @@ async function start() {
   /** The bodies that matter in the current frame. Most moons are less than a few pixels away from their planet. */
   let cast: Body[] = MARKED
 
-  const toSurface = (id: BodyId, eye: Vec3) => ({ id, km: Math.max(1e-3, length(sub(eye, system.position(id, t))) - radiusOf(id)) })
+  const toSurface = (id: BodyId, eye: Vec3) => ({ id, km: Math.max(1e-3, length(sub(eye, system.position(id, t))) - outlineOf(id)) })
 
   /** The nearest surface, which sets the pace of flying. */
   function nearestSurface(eye: Vec3) {
@@ -844,7 +844,7 @@ async function start() {
       if (isPoint(id) || !system.exists(id, t)) continue
       const v = sub(system.position(id, t), eye)
       const km = dot(v, ray)
-      if (km > 0 && km < (first?.km ?? Infinity) && length(sub(v, scale(ray, km))) < radiusOf(id)) first = { id, km }
+      if (km > 0 && km < (first?.km ?? Infinity) && length(sub(v, scale(ray, km))) < outlineOf(id)) first = { id, km }
     }
     return first?.id
   }
@@ -881,7 +881,7 @@ async function start() {
     const { forward, right, up } = camera.basis()
     const ray = camera.rayAt(...pointAt(x, y))
     if (figure() && !fromHome()) return { base: 'sun', offset: scale(shapeOf(figure()!, table).toward, (shapeOf(figure()!, table).away.at(-1)! / 2) * LY_KM), radius: 0, ray }
-    const body = (id: BodyId): Grip => ({ base: id, offset: [0, 0, 0], radius: radiusOf(id), ray })
+    const body = (id: BodyId): Grip => ({ base: id, offset: [0, 0, 0], radius: outlineOf(id), ray })
     const under = !hand.finger ? nearest(x, y, 24) : use === 'turn' ? focused() : goalAt(x, y)
     if (under) {
       const sky = length(sub(system.position(under, t), eye)) > 1000 * length(sub(targetPosition(), eye))
@@ -902,7 +902,7 @@ async function start() {
         const v = sub(system.position(near, t), eye)
         const depth = dot(v, forward)
         const room = depth * camera.tan
-        const seen = depth > 0 && Math.abs(dot(v, right)) < (room * innerWidth) / innerHeight + radiusOf(near) && Math.abs(dot(v, up)) < room + radiusOf(near)
+        const seen = depth > 0 && Math.abs(dot(v, right)) < (room * innerWidth) / innerHeight + outlineOf(near) && Math.abs(dot(v, up)) < room + outlineOf(near)
         if (use === 'turn' && !seen) return null
         km = seen ? depth / dot(ray, forward) : null
       } else {
@@ -1012,7 +1012,7 @@ async function start() {
     // Out leads back to where everything comes into view again, also when it all lies behind the eye.
     if (toward && camera.backs) {
       const globe = sub(system.position(near.id, t), eyeInSpace())
-      toward.direction = scale(wayOut(scale(toward.direction, -1), globe, radiusOf(near.id), camera.basis().up), -1)
+      toward.direction = scale(wayOut(scale(toward.direction, -1), globe, outlineOf(near.id), camera.basis().up), -1)
     }
     camera.fly(thrust, reach, dt, toward ?? undefined)
     if (!camera.flying) return
@@ -1022,7 +1022,7 @@ async function start() {
     for (const b of cast) {
       if (!system.exists(b.id, t)) continue
       const p = system.position(b.id, t)
-      const closest = isPoint(b.id) ? 100 : reachOf(b.id) * 1.05
+      const closest = isPoint(b.id) ? 100 : closestTo(b.id)
       const out = sub(eye, p)
       // Far from the Sun, the digits can run out so that the eye is exactly in the middle. From there, straight back.
       if (length(out) < closest) eye = add(p, scale(length(out) ? unit(out) : unit(scale(camera.basis().forward, -1)), closest))
@@ -2540,9 +2540,9 @@ async function start() {
     const id = measured()
     // What lies behind the eye comes back into view. Away from it, there would never be anything to see.
     if (!facing(id)) return camera.flyTo(km, true, sub(system.position(id, t), targetPosition()))
-    const above = (far: number) => Math.max(1e-3, far - radiusOf(id))
+    const above = (far: number) => Math.max(1e-3, far - outlineOf(id))
     posed = null
-    hand.zoom = { base: id, offset: [0, 0, 0], radius: radiusOf(id), ray: unit(sub(system.position(id, t), eyeInSpace())) }
+    hand.zoom = { base: id, offset: [0, 0, 0], radius: outlineOf(id), ray: unit(sub(system.position(id, t), eyeInSpace())) }
     camera.rezoom(Math.log(above(km / (2 * camera.tan)) / above(awayFrom(id))))
     // What is larger is deeper.
   }, (power) => sound.play('notch', 7 - power))
@@ -2550,7 +2550,7 @@ async function start() {
     if (ride) return gauge.update(ride.startKm + (t - ride.t0) * DAY * C_KM_S, 0, 0)
     if (!camera.perspective) return gauge.update(camera.height, camera.minHeight, camera.maxHeight)
     const id = measured()
-    gauge.update(2 * camera.tan * awayFrom(id), 2 * camera.tan * (isPoint(id) ? 100 : reachOf(id) * 1.05), 2 * camera.tan * MAX_HEIGHT)
+    gauge.update(2 * camera.tan * awayFrom(id), 2 * camera.tan * (isPoint(id) ? 100 : closestTo(id)), 2 * camera.tan * MAX_HEIGHT)
   }
   function tellScale() {
     if (ride) return gauge.say('', tr('from the Sun'), '')
@@ -2804,14 +2804,14 @@ async function start() {
           globe.faint?.turn(axes, t)
         }
       }
-      const radius = w > 0 ? (radiusOf(b.id) * pxPerKm) / w : 0
+      const radius = w > 0 ? (outlineOf(b.id) * pxPerKm) / w : 0
       const marked = target === b.id || selected() === b.id || (!blurred(b.id) && !early(b))
       return { id: b.id, x: center.x + (v[0] * pxPerKm) / w, y: center.y - (v[1] * pxPerKm) / w, radius, visible: w > 1e-6 && marked }
     })
     // A marker behind a globe is hidden, like the object itself. Measured on the line of sight and not on the
     // screen, because close to the ground the center of the globe can lie beside or behind the eye.
     const big = cast.filter(({ id }) => !isPoint(id) && !blurred(id) && radiusOf(id) * pxPerKm > 6 * k * length(sub(system.position(id, t), eye)))
-      .map(({ id }) => ({ id, p: system.position(id, t), r: radiusOf(id) }))
+      .map(({ id }) => ({ id, p: system.position(id, t), r: outlineOf(id) }))
     const hidden = (id: BodyId, p = system.position(id, t)) => {
       const away = sub(eye, p)
       const km = length(away)
@@ -2861,7 +2861,7 @@ async function start() {
       const { rings } = info(id)
       const pole = rings && axesOf(id, t, system)[2]
       /** How far it reaches in a direction of the screen. Rings are seen at an angle. */
-      const reach = (way: Vec3) => (Math.max(radiusOf(id), pole ? rings.outer * Math.sqrt(1 - dot(pole, way) ** 2) : 0) * pxPerKm) / w
+      const reach = (way: Vec3) => (Math.max(outlineOf(id), pole ? rings.outer * Math.sqrt(1 - dot(pole, way) ** 2) : 0) * pxPerKm) / w
       const spot = { x, y, w: reach(basis.right), h: reach(basis.up) }
       const seen = x - spot.w > 0 && x + spot.w < innerWidth && y - spot.h > 0 && y + spot.h < innerHeight && !blocked.some((b) => x > b.l && x < b.r && y > b.t && y < b.b)
       if (seen) framed = id
@@ -3074,7 +3074,7 @@ async function start() {
       const v = toView(at, f.focus, f.basis)
       const px = pxPerKm / Math.max(1e-6, 1 + v[2] * f.k)
       const globe = scene.globes.get(id)!
-      const radius = radiusOf(id) * px
+      const radius = outlineOf(id) * px
       globe.show(px)
       const axes = axesOf(id, t, system)
       globe.place(v, axes, id === 'sun' ? [0, 0, 1] : toSun, seen)

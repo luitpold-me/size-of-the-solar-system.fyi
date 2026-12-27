@@ -179,6 +179,8 @@ Other colors and brightnesses
                       License: CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
   Sun                 Hestroffer & Magnan 1998, Baumbach 1937
   Air of Earth        Bruneton 2017, Hillaire 2020
+  Haze of Titan       Tomasko et al. 2008 and 2009 as given by West et al. 2014, Doose et al. 2016, García Muñoz et al. 2017
+  Clouds of Venus     Hansen & Hovenier 1974, García Muñoz & Mills 2012
 
 
 Invisible borders

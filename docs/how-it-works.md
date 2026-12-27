@@ -146,6 +146,16 @@ Measured darkening toward the edge, chromosphere up to 5,000 km, corona after Ba
 
 Earth's haze is sunlight scattered once, from measured densities, at its true height of 100 km.
 
+### Haze and clouds that hide the ground
+
+[`scripts/hazes.ts`](../scripts/hazes.ts), [`scripts/scatter.ts`](../scripts/scatter.ts), [`src/haze.ts`](../src/haze.ts), [`src/hazes.ts`](../src/hazes.ts)
+
+Nobody sees the ground of Titan or Venus from outside, but haze and clouds high above it. They make Titan look 602 km wider than its solid body and Venus 180 km. The cards give the size of the solid body, and distances count from there. The picture shows what the eye would see.
+
+How dense Titan's haze is, how it thins out with height, how much light it absorbs, and how large the loose clumps are that it is made of comes from what Huygens measured on its way down in 2005. For Venus it is the size of the droplets in its clouds and the height at which these clouds become opaque. In such haze, light is scattered many times before it gets out. So `npm run data:haze` works out ahead how much light there is at each height and for each height of the Sun, and the browser adds up what reaches the eye along each line of sight, in 8 to 16 steps. Light scattered once is exact, with the full curve of how the particles turn it. That is why Titan's edge lights up when the Sun is behind it.
+
+One number per color is fitted: how much light the haze absorbs, so that the whole disk has the measured brightness and color. For Titan, it ends up within 3% of what Huygens found. How the brightness changes with the angle to the Sun is not fitted, and the tests compare it with Cassini's measurements of Titan, those of Venus from Earth and SOHO, and a calculation that follows single rays of light at random.
+
 ### Rings
 
 [`scripts/build-rings.ts`](../scripts/build-rings.ts), [`src/rings.ts`](../src/rings.ts)

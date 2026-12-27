@@ -1,0 +1,269 @@
+/**
+ * Sunlight in a round shell of haze, for one color. Light is counted so that a white, matte surface facing the Sun
+ * sends back 1. What is scattered once is exact. What is scattered more often is taken to go on evenly to all sides,
+ * in a haze that is thinner by what goes almost straight on (similarity relations, van de Hulst 1980).
+ */
+export interface Haze {
+  /** Lowest and highest place that counts, km from the center. */
+  floor: number
+  top: number
+  /** What is lost of a ray of light, per km. */
+  loss: (r: number) => number
+  /** The share of that which is scattered and not absorbed. */
+  albedo: (r: number) => number
+  /** Light scattered by an angle with this cosine, compared with the average over all directions, and the mean cosine. */
+  phase: (cosine: number) => number
+  g: number
+  /** Of what lies below. */
+  ground: number
+}
+
+/**
+ * The share of the light, scattered once, that passes on as if nothing had been in its way: it left its direction by
+ * little. With 0, the ring around a globe with the Sun behind it gets too dark, because light scattered two or three
+ * times is still almost in line, and with `g` far too bright. This value comes closest to a calculation that follows single
+ * rays of light at random (tests/haze.test.ts) and to what Cassini measured at Titan (npm run data:haze prints it).
+ */
+export const AHEAD = 0.35
+
+const ZENITHS = 24
+const AZIMUTHS = 8
+const ROUNDS = 5000
+
+/** Where a cosine lies in a table, from 0 to 1: close together around the horizon. The same in haze.ts. */
+export const cosineAt = (x: number) => Math.sign(2 * x - 1) * (2 * x - 1) ** 2
+export const placeOf = (cosine: number) => (Math.sign(cosine) * Math.sqrt(Math.abs(cosine)) + 1) / 2
+
+/**
+ * Tables with a row for each height, evenly from the floor to the top, and in it the cosines of the angle between the
+ * Sun and straight up. `once` is the sunlight that arrives, `often` the light scattered evenly from there, for each loss.
+ */
+export function scatter(haze: Haze, rows: number, columns: number) {
+  const { floor, top, g } = haze
+  const dz = (top - floor) / (rows - 1)
+  const heights = Array.from({ length: rows }, (_, i) => Math.min(floor + i * dz, top - 1e-6))
+  const cosines = Array.from({ length: columns }, (_, j) => cosineAt(j / (columns - 1)))
+  /** The loss without what goes almost straight on, and the share of it that is scattered. */
+  const thin = (r: number) => haze.loss(r) * (1 - haze.albedo(r) * g)
+  const evenly = (r: number) => (haze.albedo(r) * (1 - g)) / (1 - haze.albedo(r) * g)
+  const step = (r: number, cosine: number) => Math.min(dz / Math.max(Math.abs(cosine), 0.1), 0.25 / thin(Math.max(floor, r - dz / 2)), 0.05 * r)
+
+  /** The share of sunlight that arrives at a place, where this much is lost per km. */
+  function arrives(r: number, mu: number, loss: (r: number) => number) {
+    const aside = r * Math.sqrt(1 - mu * mu)
+    if (mu < 0 && aside < floor) return 0
+    const way = -r * mu + Math.sqrt(Math.max(0, top * top - aside * aside))
+    let taken = 0
+    for (let s = 0; s < way - 1e-6 && taken < 30;) {
+      const here = Math.hypot(r * mu + s, aside)
+      const ds = Math.min(way - s, step(here, (r * mu + s) / here))
+      taken += loss(Math.hypot(r * mu + s + ds / 2, aside)) * ds
+      s += ds
+    }
+    return Math.exp(-taken)
+  }
+
+  // Each place gets light from the Sun, and from all other places and the ground, by the weights in this matrix.
+  const air = rows * columns
+  const all = air + columns
+  const weights = new Float64Array(all * all)
+  function along(row: number, r: number, mu: number, up: number, around: number, share: number) {
+    const toSun = up * mu + Math.sqrt(1 - up * up) * Math.cos(around) * Math.sqrt(1 - mu * mu)
+    for (let s = 0, left = share; left > 1e-5 * share;) {
+      const here = Math.sqrt(r * r + s * s + 2 * r * s * up)
+      if (here > top) return
+      if (here < floor) {
+        const x = Math.min(columns - 1.000001, placeOf((r * mu + s * toSun) / here) * (columns - 1))
+        const j = Math.floor(x)
+        weights[row + air + j] += left * (1 - x + j)
+        weights[row + air + j + 1] += left * (x - j)
+        return
+      }
+      const ds = step(here, (r * up + s) / here)
+      const mid = Math.sqrt(r * r + (s + ds / 2) ** 2 + 2 * r * (s + ds / 2) * up)
+      if (mid > top) return
+      const kept = Math.exp(-thin(mid) * ds)
+      const x = Math.min(columns - 1.000001, placeOf(Math.max(-1, Math.min(1, (r * mu + (s + ds / 2) * toSun) / mid))) * (columns - 1))
+      const y = Math.min(rows - 1.000001, Math.max(0, (mid - floor) / dz))
+      const [i, j] = [Math.floor(y), Math.floor(x)]
+      const [fy, fx, at, given] = [y - i, x - j, row + i * columns + j, left * (1 - kept)]
+      weights[at] += given * (1 - fy) * (1 - fx)
+      weights[at + 1] += given * (1 - fy) * fx
+      weights[at + columns] += given * fy * (1 - fx)
+      weights[at + columns + 1] += given * fy * fx
+      left *= kept
+      s += ds
+    }
+  }
+  /** Directions, closer together around the horizon, and the share of the sphere that each stands for. */
+  const ways = Array.from({ length: ZENITHS }, (_, a) => ({ up: cosineAt((a + 0.5) / ZENITHS), share: Math.abs((2 * (a + 0.5)) / ZENITHS - 1) }))
+  const sphere = ways.reduce((sum, { share }) => sum + share, 0)
+  for (let j = 0; j < columns; j++) for (let b = 0; b < AZIMUTHS; b++) {
+    const around = ((b + 0.5) / AZIMUTHS) * Math.PI
+    for (let i = 0; i < rows; i++) for (const { up, share } of ways) along((i * columns + j) * all, heights[i] + (i ? 0 : 1e-6), cosines[j], up, around, share / sphere / AZIMUTHS)
+    // The ground counts light by how steeply it comes in.
+    for (let a = 0; a < ZENITHS / 2; a++) along((air + j) * all, floor + 1e-6, cosines[j], Math.sqrt((a + 0.5) / (ZENITHS / 2)), around, 2 / ZENITHS / AZIMUTHS)
+  }
+  const returned = Float64Array.from({ length: all }, (_, i) => (i < air ? evenly(heights[Math.floor(i / columns)]) : haze.ground))
+  const direct = Float64Array.from({ length: all }, (_, i) => (i < air ? arrives(heights[Math.floor(i / columns)], cosines[i % columns], thin) / 4 : arrives(floor, cosines[i - air], thin) * Math.max(0, cosines[i - air])))
+  let light = returned.map((x, i) => x * direct[i])
+  // Each round changes less than the one before, by an even factor. So what is still to come can be told from it.
+  for (let round = 0, before = 1, rest = 1; rest > 2e-4; round++) {
+    if (round === ROUNDS) throw new Error('The light in the haze does not settle')
+    const last = light
+    light = last.map((_, i) => {
+      let sum = direct[i]
+      for (let j = 0, at = i * all; j < all; j++) sum += weights[at + j] * last[j]
+      return returned[i] * sum
+    })
+    const change = light.reduce((most, x, i) => Math.max(most, Math.abs(x - last[i])), 0) / Math.max(...light)
+    rest = change < before ? change / (1 - change / before) : 1
+    before = change
+  }
+  return {
+    once: Float64Array.from({ length: air }, (_, i) => arrives(heights[Math.floor(i / columns)], cosines[i % columns], (r) => haze.loss(r) * (1 - haze.albedo(r) * AHEAD))),
+    often: light.slice(0, air),
+    ground: light.slice(air),
+    thin,
+  }
+}
+
+/** A curve over the cosine, with its average over the sphere brought to 1, and its mean cosine. */
+export function normal(raw: (cosine: number) => number) {
+  const steps = 4000
+  let [sum, ahead] = [0, 0]
+  for (let i = 0; i < steps; i++) {
+    const u = (i + 0.5) / steps // close together where light goes almost straight on
+    const [cosine, share] = [1 - 2 * u ** 4, (4 * u ** 3) / steps]
+    sum += raw(cosine) * share
+    ahead += raw(cosine) * share * cosine
+  }
+  return { phase: (cosine: number) => raw(cosine) / sum, g: ahead / sum }
+}
+
+/**
+ * Loose clumps of `count` grains far smaller than the wave of light, as in Titan's haze: each grain scatters like air,
+ * and the structure of a clump with a fractal dimension of 2 decides how the waves add up (Fisher and Burford 1967).
+ */
+export function clumps(um: number, grainUm: number, count: number) {
+  const wide = grainUm * Math.sqrt(count / 1.3) // Sorensen 2011 for the factor
+  const q = ((2 * Math.PI * wide) / um) ** 2
+  return normal((c) => (1 + c * c) / (1 + (2 / 3) * q * (1 - c)))
+}
+
+/** Round drops, by Mie's theory, with sizes spread as in Hansen and Travis 1974, averaged over some wavelengths. */
+export function drops(waves: number[], index: number, radiusUm: number, spread: number) {
+  const sizes = 120
+  const angles = 800
+  const sum = new Float64Array(angles + 1)
+  for (let n = 0; n < sizes; n++) {
+    const r = ((n + 0.5) / sizes) * 4 * radiusUm
+    const many = r ** ((1 - 3 * spread) / spread) * Math.exp(-r / (radiusUm * spread))
+    for (const um of waves) {
+      const { a, b } = mie((2 * Math.PI * r) / um, index)
+      for (let i = 0; i <= angles; i++) {
+        const cosine = 1 - 2 * (i / angles) ** 4
+        let [s1r, s1i, s2r, s2i, before, pi] = [0, 0, 0, 0, 0, 1]
+        a.forEach(([ar, ai], k) => {
+          const order = k + 1
+          const tau = order * cosine * pi - (order + 1) * before
+          const f = (2 * order + 1) / (order * (order + 1))
+          const [br, bi] = b[k]
+          s1r += f * (ar * pi + br * tau); s1i += f * (ai * pi + bi * tau)
+          s2r += f * (ar * tau + br * pi); s2i += f * (ai * tau + bi * pi)
+          ;[before, pi] = [pi, ((2 * order + 1) * cosine * pi - (order + 1) * before) / order]
+        })
+        // The light of all angles together goes with the square of the wavelength.
+        sum[i] += many * um ** 2 * (s1r ** 2 + s1i ** 2 + s2r ** 2 + s2i ** 2)
+      }
+    }
+  }
+  return normal((c) => {
+    const x = Math.max(0, (1 - c) / 2) ** 0.25 * angles
+    const i = Math.min(angles - 1, Math.floor(x))
+    return sum[i] + (sum[i + 1] - sum[i]) * (x - i)
+  })
+}
+
+/** The coefficients of Mie's series for a drop that absorbs nothing, as real and imaginary parts (Bohren and Huffman 1983). */
+function mie(x: number, m: number) {
+  const orders = Math.ceil(x + 4 * Math.cbrt(x) + 2)
+  // The logarithmic derivative, from high orders down, because the other way errors grow.
+  const d = new Float64Array(Math.ceil(Math.max(orders, m * x)) + 16)
+  for (let n = d.length - 1; n > 0; n--) d[n - 1] = n / (m * x) - 1 / (d[n] + n / (m * x))
+  let [psi0, psi1, chi0, chi1] = [Math.cos(x), Math.sin(x), -Math.sin(x), Math.cos(x)]
+  const [a, b]: [number, number][][] = [[], []]
+  for (let n = 1; n <= orders; n++) {
+    const psi = ((2 * n - 1) / x) * psi1 - psi0
+    const chi = ((2 * n - 1) / x) * chi1 - chi0
+    for (const [list, f] of [[a, d[n] / m + n / x], [b, d[n] * m + n / x]] as const) {
+      // top / (top - i side)
+      const [top, side] = [f * psi - psi1, f * chi - chi1]
+      const size = top * top + side * side
+      list.push([(top * top) / size, (top * side) / size])
+    }
+    ;[psi0, psi1, chi0, chi1] = [psi1, psi, chi1, chi]
+  }
+  return { a, b }
+}
+
+export type Scattered = ReturnType<typeof scatter>
+
+/**
+ * How bright the haze is on a line of sight that passes the center at `x` km toward the Sun and `y` km across, for an
+ * angle in radians between the Sun and the viewer, both far away. In fine steps, unlike in the browser.
+ */
+export function seen(haze: Haze, { once, often, ground, thin }: Scattered, columns: number, x: number, y: number, angle: number, steps = 200) {
+  const { floor, top } = haze
+  const rows = once.length / columns
+  const aside = x * x + y * y
+  if (aside >= top * top) return 0
+  const cosineOf = (z: number, r: number) => (x * Math.sin(angle) + z * Math.cos(angle)) / r
+  const column = (cosine: number) => Math.min(columns - 1.000001, placeOf(Math.max(-1, Math.min(1, cosine))) * (columns - 1))
+  const look = (table: Float64Array, r: number, cosine: number) => {
+    const [u, v] = [column(cosine), Math.min(rows - 1.000001, Math.max(0, ((r - floor) / (top - floor)) * (rows - 1)))]
+    const [i, j] = [Math.floor(v), Math.floor(u)]
+    const at = i * columns + j
+    return (table[at] * (1 - u + j) + table[at + 1] * (u - j)) * (1 - v + i) + (table[at + columns] * (1 - u + j) + table[at + columns + 1] * (u - j)) * (v - i)
+  }
+  const from = Math.sqrt(top * top - aside)
+  const to = aside < floor * floor ? Math.sqrt(floor * floor - aside) : -from
+  const dz = (from - to) / steps
+  // Light that is scattered once has its own curve over the angle. The even part of it is in the other table already.
+  const single = haze.phase(-Math.cos(angle)) - (1 - haze.g)
+  let [sum, left, straight] = [0, 1, 1]
+  for (let i = 0; i < steps; i++) {
+    const z = from - (i + 0.5) * dz
+    const r = Math.sqrt(aside + z * z)
+    const [loss, even] = [haze.loss(r) * (1 - haze.albedo(r) * AHEAD) * dz, thin(r) * dz]
+    const [gone, taken] = [Math.exp(-loss), Math.exp(-even)]
+    sum += (straight * (1 - gone) * (haze.albedo(r) / (1 - haze.albedo(r) * AHEAD)) * single * look(once, r, cosineOf(z, r))) / 4
+    sum += left * (1 - taken) * look(often, r, cosineOf(z, r))
+    straight *= gone
+    left *= taken
+  }
+  if (aside < floor * floor) {
+    const u = column(cosineOf(to, floor))
+    const j = Math.floor(u)
+    sum += left * (ground[j] * (1 - u + j) + ground[j + 1] * (u - j))
+  }
+  return sum
+}
+
+/** Light of the whole globe, compared with a white disk of this radius that faces the Sun and the viewer. */
+export function whole(haze: Haze, light: Scattered, columns: number, angle: number, radius: number, lines = 40) {
+  // Rings of equal width in the angle from the middle, so that the thin edge gets its share, and there evenly up to the top.
+  let sum = 0
+  const add = (r: number, dr: number) => {
+    for (let k = 0; k < lines; k++) {
+      const turn = ((k + 0.5) / lines) * Math.PI
+      sum += (seen(haze, light, columns, r * Math.cos(turn), r * Math.sin(turn), angle) * 2 * r * dr) / lines
+    }
+  }
+  for (let i = 0; i < lines; i++) {
+    const a = ((i + 0.5) / lines) * (Math.PI / 2)
+    add(haze.floor * Math.sin(a), (haze.floor * Math.cos(a) * Math.PI) / 2 / lines)
+    add(haze.floor + ((i + 0.5) / lines) * (haze.top - haze.floor), (haze.top - haze.floor) / lines)
+  }
+  return sum / radius ** 2
+}
