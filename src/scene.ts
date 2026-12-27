@@ -10,7 +10,7 @@ import type { Path } from './paths.ts'
 import { RINGS, RINGS_FRAGMENT, RINGS_GLSL, ringLevels } from './rings.ts'
 import type { Axes } from './rotation.ts'
 import { SHAPES, ShapeLoader } from './shapes.ts'
-import { AU_KM, dot, physical, reachOf, type Light } from './system.ts'
+import { AU_KM, add, dot, physical, reachOf, scale, type Light } from './system.ts'
 
 export interface Frame {
   focus: Vec3
@@ -584,11 +584,14 @@ export class Globe {
   private uniforms
   private haloKm = 0
   private readonly reach: number
+  /** Where the smooth body is longest, eastward from longitude 0. */
+  private readonly longest: number
 
-  constructor(radii: number[], options: { light?: Light; glow?: { km: number }; corona?: boolean; air?: boolean; rings?: boolean; faint?: FaintRings; color?: number[]; reach?: number }) {
+  constructor(radii: number[], options: { light?: Light; glow?: { km: number }; corona?: boolean; air?: boolean; rings?: boolean; faint?: FaintRings; color?: number[]; reach?: number; longest?: number }) {
     const { light, corona, glow } = options
     this.radii = radii as Vec3
     this.reach = options.reach ?? 0
+    this.longest = options.longest ?? 0
     this.uniforms = {
       uCenter: { value: new THREE.Vector3() },
       uRadii: { value: new THREE.Vector3(...this.radii) },
@@ -709,8 +712,9 @@ export class Globe {
   place(center: Vec3, axes: Axes, toSun: Vec3, b: Basis) {
     this.uniforms.uCenter.value.set(...center)
     this.uniforms.uSun.value.set(dot(toSun, b.right), dot(toSun, b.up), dot(toSun, b.forward))
-    const [x, y, z] = axes
+    let [x, y, z] = axes
     if (this.shade) this.sun = [dot(toSun, x), dot(toSun, y), dot(toSun, z)]
+    if (this.longest && !this.shape.length) [x, y] = [add(scale(x, Math.cos(this.longest)), scale(y, Math.sin(this.longest))), add(scale(y, Math.cos(this.longest)), scale(x, -Math.sin(this.longest)))]
     this.uniforms.uAxes.value.set(
       dot(x, b.right), dot(y, b.right), dot(z, b.right),
       dot(x, b.up), dot(y, b.up), dot(z, b.up),
@@ -1197,7 +1201,7 @@ export class SolarScene {
     // A matte ball looks 2/3 as bright as its surface when fully lit, hence 3/2. Nothing on a screen is brighter than white.
     const { light, albedo = 0, color = [albedo, albedo, albedo] } = b
     const share = Math.min(1.5, 1 / Math.max(...color))
-    const g = new Globe(b.radii, { light, glow: b.glow, corona: id === 'sun', air: id === 'earth', rings: Boolean(info(id).rings), faint: FAINT_RINGS[id], color: color.map((c) => c * share), ...(SHAPES[id] && { reach: reachOf(id) }) })
+    const g = new Globe(b.radii, { light, glow: b.glow, corona: id === 'sun', air: id === 'earth', rings: Boolean(info(id).rings), faint: FAINT_RINGS[id], color: color.map((c) => c * share), ...(SHAPES[id] && { reach: reachOf(id), longest: MAPS[id] ? 0 : (SHAPES[id].longest * Math.PI) / 180 }) })
     this.globes.set(id, g)
     this.world.add(g.mesh)
     if (g.halo) this.world.add(g.halo)

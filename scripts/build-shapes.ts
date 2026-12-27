@@ -25,9 +25,15 @@ interface Source {
    * on bodies that turn the other way. Longitude 0 stayed where it was, so half a turn around it leads to today's north.
    */
   over?: true
+  /**
+   * Its zero point means nothing. Pictures and changes of brightness do not say where the middle is, so a shape made from
+   * them can stand far beside it, and would swing around while it turns. Its center of volume is moved there.
+   */
+  adrift?: true
   /** How many digits of its lengths mean something, if fewer than four. */
   digits?: number
 }
+const DAMIT = 'https://damit.cuni.cz/projects/damit/stored_files/open'
 const MOONS = 'shape-src/saturn_satellite_shape_models/data'
 const SOURCES: Partial<Record<NamedId, Source>> = {
   phobos: { file: 'generic_kernels/dsk/satellites/phobos_2014_09_22.bds', columns: 512 },
@@ -36,7 +42,11 @@ const SOURCES: Partial<Record<NamedId, Source>> = {
   itokawa: { file: 'generic_kernels/dsk/asteroids/itokawa/hay_a_amica_5_itokawashape_v1_0_512q.bds', columns: 512, middle: [0.119, 0.001, 0.028] },
   ryugu: { file: 'pds/pds4/hyb2/hyb2_spice/spice_kernels/dsk/ryugu_shape_spc_800k_v20200323.bds', columns: 512 },
   vesta: { file: 'DAWN/kernels/dsk/dawn_vesta_grv_icq0128_v1.bds', columns: 512 },
-  pallas: { file: 'https://damit.cuni.cz/projects/damit/stored_files/open/51211/shape.txt', columns: 96, digits: 3 },
+  lutetia: { file: 'https://spiftp.esac.esa.int/data/SPICE/ROSETTA/kernels/dsk/ROS_LU_K098_OSPCLAM_N_V1.BDS', columns: 512, digits: 3 },
+  pallas: { file: `${DAMIT}/51211/shape.txt`, columns: 96, digits: 3 },
+  juno: { file: `${DAMIT}/25/shape.txt`, columns: 96, adrift: true, digits: 3 },
+  hygiea: { file: `${DAMIT}/50790/shape.txt`, columns: 96, digits: 3 },
+  kleopatra: { file: `${DAMIT}/6120/shape.txt`, columns: 192, digits: 3 },
   psyche: { file: 'PSYCHE/kernels/dsk/psyche_shepard2021_k003_v1.bds', columns: 96, digits: 3 },
   ida: { file: 'shape-src/ast-sat.thomas.shape-models_V1_0/data/243ida.tab', columns: 192, over: true, digits: 3 },
   mimas: { file: 'shape-src/mimas_radius_g.tif', columns: 512 },
@@ -159,22 +169,45 @@ function pack(heights: Float64Array, columns: number, least: number, step: numbe
   return gzipSync(bytes, { level: 9 })
 }
 
+/** The center of the volume, and the angle around the axis at which the body is longest, both as if it were equally dense everywhere. */
+function middleOf({ corners, triangles }: Mesh) {
+  const sum = [0, 0, 0]
+  const spread = [0, 0, 0]
+  let volume = 0
+  for (let t = 0; t < triangles.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => corners.subarray(triangles[t + k] * 3, triangles[t + k] * 3 + 3))
+    const v = a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])
+    volume += v
+    const all = [0, 1, 2].map((j) => a[j] + b[j] + c[j])
+    all.forEach((s, j) => (sum[j] += (v * s) / 4))
+    ;[[0, 0], [1, 1], [0, 1]].forEach(([i, j], k) => (spread[k] += (v * (all[i] * all[j] + a[i] * a[j] + b[i] * b[j] + c[i] * c[j])) / 20))
+  }
+  const center = sum.map((s) => s / volume)
+  const [xx, yy, xy] = [spread[0] / volume - center[0] ** 2, spread[1] / volume - center[1] ** 2, spread[2] / volume - center[0] * center[1]]
+  return { center, longest: Math.atan2(2 * xy, xx - yy) / 2 }
+}
+
 const only = process.argv.slice(2)
 const file = 'src/data/shapes.json'
 const made: Partial<Record<BodyId, ShapeInfo>> = {}
-for (const [name, { file: path, columns, middle = [0, 0, 0] as Vec3, over, digits = 4 }] of Object.entries(SOURCES)) {
+for (const [name, { file: path, columns, middle = [0, 0, 0] as Vec3, over, adrift, digits = 4 }] of Object.entries(SOURCES)) {
   if (only.length && !only.includes(name)) continue
   const mesh = await load(path)
   if (over) for (let i = 0; i < mesh.corners.length; i++) if (i % 3) mesh.corners[i] *= -1
+  const { center, longest } = middleOf(mesh)
+  if (adrift) for (let i = 0; i < mesh.corners.length; i++) mesh.corners[i] -= center[i % 3]
   const { far, folded } = outside(mesh, middle, columns * RAYS, (columns / 2) * RAYS)
   const heights = average(far, columns)
   const round = (km: number, digits = 4) => Number(km.toPrecision(digits))
   const [least, most, all] = heights.reduce(([low, high, sum], km) => [Math.min(low, km), Math.max(high, km), sum + km], [Infinity, 0, 0])
   // Fine enough that rounding tilts the ground between two points by a third of a degree at most.
   const step = round((2 * Math.PI * all) / heights.length / columns / 100, 3)
-  const lengths = [0, 1, 2].map((j) => {
+  const lengths = [[Math.cos(longest), Math.sin(longest), 0], [-Math.sin(longest), Math.cos(longest), 0], [0, 0, 1]].map(([x, y, z]) => {
     let [low, high] = [Infinity, -Infinity]
-    for (let i = j; i < mesh.corners.length; i += 3) [low, high] = [Math.min(low, mesh.corners[i]), Math.max(high, mesh.corners[i])]
+    for (let i = 0; i < mesh.corners.length; i += 3) {
+      const along = mesh.corners[i] * x + mesh.corners[i + 1] * y + mesh.corners[i + 2] * z
+      ;[low, high] = [Math.min(low, along), Math.max(high, along)]
+    }
     return round(high - low, digits)
   })
   let reach = 0
@@ -190,7 +223,7 @@ for (const [name, { file: path, columns, middle = [0, 0, 0] as Vec3, over, digit
     area += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2
   }
   const detail = 2 * Math.max((2 * Math.PI * most) / columns, Math.sqrt((2 * area) / ground))
-  made[name as BodyId] = { columns, middle, least: round(least, 7), step, lengths, reach: round(reach), detail: round(detail, 2) }
+  made[name as BodyId] = { columns, middle, least: round(least, 7), step, lengths, longest: Math.round((longest * 180) / Math.PI), reach: round(reach), detail: round(detail, 2) }
 
   // How far the net runs beside the real corners, along the line to the middle.
   const rows = columns / 2

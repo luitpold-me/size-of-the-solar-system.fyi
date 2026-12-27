@@ -107,6 +107,8 @@ export const COLORS: Partial<Record<NamedId, { source: SourceId; points: Point[]
   vesta: { source: 'gaia', points: gaia(4) },
   hygiea: { source: 'gaia', points: gaia(10) },
   psyche: { source: 'gaia', points: gaia(16) },
+  lutetia: { source: 'gaia', points: gaia(21) },
+  kleopatra: { source: 'gaia', points: gaia(216) },
   ida: { source: 'gaia', points: gaia(243) },
   eros: { source: 'gaia', points: gaia(433) },
   ryugu: { source: 'gaia', points: gaia(162173) },

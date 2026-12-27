@@ -35,6 +35,8 @@ export const TRACKS = [
   { id: 'juno', target: '3;', center: sun, from: '1947-06-01', to: '2102-08-01', step: 8 },
   { id: 'hygiea', target: '10;', center: sun, from: '1947-01-01', to: '2103-01-01', step: 8 },
   { id: 'psyche', target: '16;', center: sun, from: '1947-01-01', to: '2103-01-01', step: 8 },
+  { id: 'lutetia', target: '21;', center: sun, from: '1947-06-01', to: '2102-08-01', step: 8 },
+  { id: 'kleopatra', target: '216;', center: sun, from: '1947-06-01', to: '2102-08-01', step: 8 },
   { id: 'ida', target: '243;', center: sun, from: '1947-06-01', to: '2102-08-01', step: 8 },
   { id: 'eros', target: '433;', center: sun, from: '1949-01-01', to: '2101-01-01', step: 4 },
   { id: 'itokawa', target: '25143;', center: sun, from: '1949-01-01', to: '2101-01-01', step: 4 },

@@ -932,14 +932,14 @@
   },
   "haumea": {
    "radii": [
-    772,
-    772,
-    772
+    1061,
+    844,
+    514
    ],
    "from": {
-    "spin": "wikipedia",
+    "spin": "haumeaDay",
     "orbit": "sbdb",
-    "size": "wikipedia",
+    "size": "haumeaSpin",
     "mass": "wikipedia",
     "albedo": "wikipedia",
     "color": "mboss"
@@ -948,11 +948,30 @@
    "orbitDays": 103208.1173403618,
    "gm": 263.768336,
    "albedo": 0.585,
-   "lengths": [
-    2122,
-    1688,
-    1036
-   ],
+   "model": {
+    "poleRa": [
+     284.8,
+     0,
+     0
+    ],
+    "poleDec": [
+     -9.7,
+     0,
+     0
+    ],
+    "pm": [
+     67.4,
+     2206.70434580283,
+     0
+    ],
+    "nutRa": [],
+    "nutDec": [],
+    "nutPm": [],
+    "nutAngles": [],
+    "nutDegree": [
+     1
+    ]
+   },
    "kg": 3.952e+21,
    "massLabel": "Mass with its moons",
    "albedos": [
@@ -3729,57 +3748,131 @@
   },
   "aegaeon": {
    "radii": [
-    0.3271,
-    0.3271,
-    0.3271
+    0.7,
+    0.25,
+    0.2
    ],
    "from": {
+    "spin": "cassiniSpin",
     "size": "wikipedia",
     "orbit": "horizons",
     "mass": "wikipedia",
-    "spin": "wikipedia",
     "albedo": "wikipedia"
+   },
+   "spinDays": 0.8080933112143215,
+   "model": {
+    "poleRa": [
+     40.578,
+     0,
+     0
+    ],
+    "poleDec": [
+     83.537,
+     0,
+     0
+    ],
+    "pm": [
+     286.406,
+     445.481549,
+     0
+    ],
+    "nutRa": [],
+    "nutDec": [],
+    "nutPm": [],
+    "nutAngles": [
+     353.32,
+     75706.7,
+     28.72,
+     75706.7,
+     177.4,
+     -36505.5,
+     300,
+     -7225.9,
+     316.45,
+     506.2,
+     345.2,
+     -1016.3,
+     706.64,
+     151413.4,
+     57.44,
+     151413.4
+    ],
+    "nutDegree": [
+     1
+    ]
    },
    "orbitDays": 0.8080933112143215,
    "found": {
     "year": "2008",
     "by": "Cassini Imaging Science Team"
    },
-   "lengths": [
-    1.4,
-    0.5,
-    0.4
-   ],
+   "faces": true,
    "kg": null,
-   "spinDays": 0.8080933112143215,
    "albedo": 0.075,
    "albedoBelow": 0.15
   },
   "methone": {
    "radii": [
-    1.447,
-    1.447,
-    1.447
+    1.94,
+    1.29,
+    1.21
    ],
    "from": {
+    "spin": "cassiniSpin",
     "size": "wikipedia",
     "orbit": "horizons",
     "mass": "wikipedia",
-    "spin": "wikipedia",
     "albedo": "wikipedia"
+   },
+   "spinDays": 1.009547324365458,
+   "model": {
+    "poleRa": [
+     40.577,
+     0,
+     0
+    ],
+    "poleDec": [
+     83.537,
+     0,
+     0
+    ],
+    "pm": [
+     5.919,
+     356.585522,
+     0
+    ],
+    "nutRa": [],
+    "nutDec": [],
+    "nutPm": [],
+    "nutAngles": [
+     353.32,
+     75706.7,
+     28.72,
+     75706.7,
+     177.4,
+     -36505.5,
+     300,
+     -7225.9,
+     316.45,
+     506.2,
+     345.2,
+     -1016.3,
+     706.64,
+     151413.4,
+     57.44,
+     151413.4
+    ],
+    "nutDegree": [
+     1
+    ]
    },
    "orbitDays": 1.009547324365458,
    "found": {
     "year": "2004",
     "by": "Cassini Imaging Science Team"
    },
-   "lengths": [
-    3.88,
-    2.58,
-    2.42
-   ],
+   "faces": true,
    "kg": null,
-   "spinDays": 1.009547324365458,
    "albedo": 0.57
   },
   "anthe": {
@@ -3794,29 +3887,66 @@
   },
   "pallene": {
    "radii": [
-    2.225,
-    2.225,
-    2.225
+    2.88,
+    2.08,
+    1.84
    ],
    "from": {
+    "spin": "cassiniSpin",
     "size": "wikipedia",
     "orbit": "horizons",
     "mass": "wikipedia",
-    "spin": "wikipedia",
     "albedo": "wikipedia"
+   },
+   "spinDays": 1.153745609683323,
+   "model": {
+    "poleRa": [
+     40.553,
+     0,
+     0
+    ],
+    "poleDec": [
+     83.531,
+     0,
+     0
+    ],
+    "pm": [
+     321.103,
+     312.027158,
+     0
+    ],
+    "nutRa": [],
+    "nutDec": [],
+    "nutPm": [],
+    "nutAngles": [
+     353.32,
+     75706.7,
+     28.72,
+     75706.7,
+     177.4,
+     -36505.5,
+     300,
+     -7225.9,
+     316.45,
+     506.2,
+     345.2,
+     -1016.3,
+     706.64,
+     151413.4,
+     57.44,
+     151413.4
+    ],
+    "nutDegree": [
+     1
+    ]
    },
    "orbitDays": 1.153745609683323,
    "found": {
     "year": "2004",
     "by": "Cassini Imaging Science Team"
    },
-   "lengths": [
-    5.76,
-    4.16,
-    3.68
-   ],
+   "faces": true,
    "kg": null,
-   "spinDays": 1.153745609683323,
    "albedo": 0.47
   },
   "telesto": {
@@ -7567,27 +7697,46 @@
   },
   "juno": {
    "radii": [
-    127,
-    127,
-    127
+    144,
+    125,
+    112.5
    ],
    "from": {
     "size": "wikipedia",
-    "spin": "wikipedia",
+    "spin": "junoSpin",
     "orbit": "sbdb",
     "albedo": "wikipedia",
     "mass": "wikipedia",
     "color": "gaia"
    },
-   "spinDays": 0.300397125,
+   "spinDays": 0.3003970833893108,
    "orbitDays": 1594.434579527149,
    "albedo": 0.202,
    "gm": 1.81474217,
-   "lengths": [
-    288,
-    250,
-    225
-   ],
+   "model": {
+    "poleRa": [
+     109,
+     0,
+     0
+    ],
+    "poleDec": [
+     43,
+     0,
+     0
+    ],
+    "pm": [
+     290.3,
+     1198.413766,
+     0
+    ],
+    "nutRa": [],
+    "nutDec": [],
+    "nutPm": [],
+    "nutAngles": [],
+    "nutDegree": [
+     1
+    ]
+   },
    "kg": 27190000000000000000,
    "sbdb": 3,
    "color": [
@@ -7598,27 +7747,46 @@
   },
   "hygiea": {
    "radii": [
-    216.5,
-    216.5,
-    216.5
+    225,
+    215,
+    212
    ],
    "from": {
     "size": "wikipedia",
     "mass": "wikipedia",
-    "spin": "wikipedia",
+    "spin": "hygieaSpin",
     "orbit": "sbdb",
     "albedo": "wikipedia",
     "color": "gaia"
    },
    "gm": 5.49762091,
-   "spinDays": 0.57606625,
+   "spinDays": 0.576066299239953,
    "orbitDays": 2042.987283349627,
    "albedo": 0.063,
-   "lengths": [
-    450,
-    430,
-    424
-   ],
+   "model": {
+    "poleRa": [
+     319,
+     0,
+     0
+    ],
+    "poleDec": [
+     -46,
+     0,
+     0
+    ],
+    "pm": [
+     116.5,
+     624.928069,
+     0
+    ],
+    "nutRa": [],
+    "nutDec": [],
+    "nutPm": [],
+    "nutAngles": [],
+    "nutDegree": [
+     1
+    ]
+   },
    "kg": 82370000000000000000,
    "sbdb": 10,
    "color": [
@@ -7675,6 +7843,105 @@
     0.1631,
     0.1597,
     0.1535
+   ]
+  },
+  "lutetia": {
+   "radii": [
+    60.5,
+    50.5,
+    37.5
+   ],
+   "from": {
+    "size": "wikipedia",
+    "mass": "sbdb",
+    "spin": "lutetiaSpin",
+    "orbit": "sbdb",
+    "albedo": "sbdb",
+    "color": "gaia"
+   },
+   "gm": 0.1134,
+   "spinDays": 0.3403445833293103,
+   "orbitDays": 1387.377230256674,
+   "albedo": 0.19,
+   "model": {
+    "poleRa": [
+     51.8,
+     0,
+     0
+    ],
+    "poleDec": [
+     10.83,
+     0,
+     0
+    ],
+    "pm": [
+     289.5,
+     1057.751519,
+     0
+    ],
+    "nutRa": [],
+    "nutDec": [],
+    "nutPm": [],
+    "nutAngles": [],
+    "nutDegree": [
+     1
+    ]
+   },
+   "sbdb": 21,
+   "color": [
+    0.1949,
+    0.1895,
+    0.1806
+   ]
+  },
+  "kleopatra": {
+   "radii": [
+    138,
+    47,
+    39
+   ],
+   "from": {
+    "size": "sbdb",
+    "spin": "kleopatraSpin",
+    "orbit": "sbdb",
+    "albedo": "wikipedia",
+    "mass": "wikipedia",
+    "color": "gaia"
+   },
+   "spinDays": 0.22438675003047467,
+   "orbitDays": 1707.00468764572,
+   "albedo": 0.152,
+   "model": {
+    "poleRa": [
+     69,
+     0,
+     0
+    ],
+    "poleDec": [
+     42,
+     0,
+     0
+    ],
+    "pm": [
+     42.2,
+     1604.372807,
+     0
+    ],
+    "nutRa": [],
+    "nutDec": [],
+    "nutPm": [],
+    "nutAngles": [],
+    "nutDegree": [
+     1
+    ]
+   },
+   "kg": 2970000000000000000,
+   "gm": 0.19822671,
+   "sbdb": 216,
+   "color": [
+    0.1572,
+    0.1512,
+    0.1448
    ]
   },
   "ida": {
