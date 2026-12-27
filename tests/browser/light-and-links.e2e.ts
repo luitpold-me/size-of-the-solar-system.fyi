@@ -6,11 +6,14 @@ const pose = (page: Page) => page.evaluate(() => {
   const { mode, yaw, pitch, height } = window.app.camera
   return { mode, yaw, pitch, height }
 })
+/** Returns the moment at which the light leaves. The clock runs from then on, and slow machines only get to the next line much later. */
 const flashFrom = async (page: Page, id: 'earth' | 'sun') => {
   await page.evaluate((id) => window.app.select(id), id)
   await openDetails(page)
+  await page.evaluate(() => addEventListener('click', () => Object.assign(window, { left: window.app.t }), true))
   await page.getByRole('button', { name: 'Send a flash' }).click()
   await expect(title(page)).toHaveText(id === 'sun' ? 'Flash from the Sun' : 'Flash from Earth')
+  return page.evaluate(() => (window as unknown as { left: number }).left)
 }
 const later = (page: Page, seconds: number) => page.evaluate((s) => window.app.setTime(window.app.t + s / 86400), seconds)
 
@@ -134,8 +137,10 @@ test('a paused view keeps its speed for later', async ({ page }) => {
 
 test('a flash of light meets the Moon, goes on and ends', async ({ page }) => {
   await start(page)
-  await flashFrom(page, 'earth')
-  await later(page, 1.5)
+  const left = await flashFrom(page, 'earth')
+  // The Moon after 1.3 seconds at most, the James Webb telescope only after 5.
+  await page.keyboard.press('Space')
+  await page.evaluate((t) => window.app.setTime(t), left + 1.5 / 86400)
   await expect(page.locator('#title .far')).toContainText(/Reaches .* in \d/)
   await openDetails(page)
   await expect(page.locator('#panel .body > dl')).toContainText('Moon, 1 of ')
@@ -159,9 +164,9 @@ test('a flash of light meets the Moon, goes on and ends', async ({ page }) => {
 
 test('the light stays where it left, and time running back takes it away', async ({ page }) => {
   await start(page)
-  await flashFrom(page, 'earth')
+  const left = await flashFrom(page, 'earth')
   await page.keyboard.press('Space')
-  await later(page, 7200)
+  await page.evaluate((t) => window.app.setTime(t), left + 7200 / 86400)
   await page.evaluate(() => { window.app.camera.jump(6e9) })
   await frames(page, 20)
   // Two light hours, seen from above, on a screen of 800 px. The circle crosses the row of its center twice.
