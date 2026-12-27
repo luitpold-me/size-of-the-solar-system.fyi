@@ -212,6 +212,8 @@ Sagittarius A*, with the mass and distance of GRAVITY 2024 and the motion of Rei
 
 Its light is calculated. The gas is the model of Broderick 2011, thin, hot, and as thick as it is wide, with the density, heat, and magnetic field that the Event Horizon Telescope derives from its own picture. Light is followed backward through it, along paths that the gravity of a black hole without spin bends, and the gas shines and holds back light at the frequency of that telescope. Where the gas comes closer, it is brighter. Then everything is blurred as much as that telescope blurs. That makes ten pictures, from above the axis of the gas to its edge, and the graphics chip blends the two that fit the line of sight of each pixel. The axis comes from flares that GRAVITY saw circling. From Earth, the ring in these pictures is about 51 millionths of an arcsecond wide, and the measured one 51.8, give or take 2.3. Its color and exposure are chosen. The black globe in it has the size of the shadow and only hides what is behind.
 
+Like the Sun and the planets, it is shown up close at first. A button leads out to the stars around it, then to a view with the Sun, and back in. For other stars it is the other way around: they start with the Sun beside them, because how far they are says the most about them.
+
 ## Moving around
 
 ### Free view

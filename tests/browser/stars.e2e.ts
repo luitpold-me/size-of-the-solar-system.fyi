@@ -600,9 +600,18 @@ test('from the whole galaxy, the way leads to the black hole in its center, and 
   await expect(label(page, 'Sagittarius A*')).toBeVisible()
   await page.getByRole('button', { name: 'To the center' }).click()
   await expect(title(page)).toHaveText('Sagittarius A*')
+  // Up close at once, like the Sun. One button leads out to the stars around it, then to the Sun, and back in.
+  const step = page.locator('#title .go')
+  await expect(step).toHaveText('The stars around it')
+  await step.click()
   for (const name of ['S2', 'S38', 'S55']) await expect(label(page, name)).toBeVisible()
-  // In a black sky, one step further in: its light, as calculated for whoever looks from here.
-  await page.getByRole('button', { name: 'Up close' }).click()
+  await expect(step).toHaveText('With the Sun')
+  await step.click()
+  await expect(label(page, 'Sun')).toBeVisible()
+  await expect(step).toHaveText('Up close')
+  await step.click()
+  await expect(step).toHaveText('The stars around it')
+  // In a black sky, its light, as calculated for whoever looks from here.
   await frames(page, 20)
   await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > :not(main), main > :not(canvas)')) el.style.opacity = '0' })
   await glowIsRight(page)

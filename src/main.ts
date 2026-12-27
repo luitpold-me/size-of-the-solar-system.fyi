@@ -265,7 +265,8 @@ async function start() {
       // From one star of a pair to the other, both stay in sight. Else with the Sun beside it, because how far that is says the most about it.
       return partner && stageOf(partner) ? groupKm(id) : mapKm(id)
     }
-    if (isDeep(id)) return groupKm(id)
+    // The black hole up close, like the Sun, and its stars with their way around it.
+    if (isDeep(id)) return isPoint(id) ? groupKm(id) : closeKm(id)
     if (isProbe(id)) return planet ? system.distance(id, planet, t) * 2.5 : 4e7
     return isPoint(id) ? orbitKm(id) * 2.5 : Math.max(radiusOf(id) * 3.75, (info(id).rings?.outer ?? 0) * 2.9, (FAINT_RINGS[id]?.main ?? 0) * 2.4)
   }
@@ -1907,14 +1908,19 @@ async function start() {
     return { el, update: now }
   }
 
-  /** One button for what is out among the stars, which leads one step further in, and from the last one back out. The keyboard stays on it. */
+  /**
+   * One button for what is out among the stars. A star is first seen with the Sun, so it leads one step further in, and from
+   * the last one back out. The black hole is first seen up close, so there it leads out, and from the last one back in. The
+   * keyboard stays on it.
+   */
   function visitOf(id: BodyId) {
     const steps = [
       { text: tr('With the Sun'), go: () => select(id, false, mapKm(id)) },
       ...(groupKm(id) ? [{ text: pairOf(id) ? tr('Both stars') : info(id).parent ? tr('Its orbit') : tr('The stars around it'), go: () => select(id, false, groupKm(id)) }] : []),
       ...(isPoint(id) ? [] : [{ text: tr('Up close'), go: () => select(id, false, closeKm(id)) }]),
     ]
-    const next = () => steps[(Math.min(stageOf(id), steps.length - 1) + 1) % steps.length]
+    const way = isStar(id) ? 1 : steps.length - 1
+    const next = () => steps[(Math.min(stageOf(id), steps.length - 1) + way) % steps.length]
     const el = button(next().text, () => next().go(), 'go')
     return { all: steps.length > 1 ? [el] : [], update: () => set(el, next().text) }
   }
