@@ -15,7 +15,8 @@ Positions, sizes, masses, rotation
   NASA/JPL Horizons, JPL Small-Body Database, JPL Solar System Dynamics (also the elements and the discovery of moons)
   NASA NAIF and the missions Dawn, Hayabusa, Hayabusa2, and OSIRIS-REx (rotation of Ceres, Vesta, Itokawa, Ryugu, and
   Bennu), Lowry et al. 2014 (how sunlight speeds up Itokawa), Shepard et al. 2021 (rotation of Psyche), DAMIT (rotation
-  of Pallas, see below under Shapes), M. Tiscareno 2018 (rotation of Daphnis, Cassini, via NASA NAIF)
+  of Pallas, see below under Shapes), M. Tiscareno 2018 (rotation of Daphnis, Cassini, via NASA NAIF), Gomes-Júnior et al.
+  2020 (rotation of Phoebe)
   The articles of Wikipedia on each object, and the papers they name
   Gravity of the flat shapes of Jupiter (Durante et al. 2020), Saturn (Iess et al. 2019), Uranus (Jacobson 2014) and
   Neptune (Jacobson 2009), for the motion of their outer moons

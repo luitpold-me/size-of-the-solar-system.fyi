@@ -77,10 +77,19 @@ test('shapes of bodies left behind make room for others, and come back', async (
   await page.addInitScript(() => {
     // Two buffers of this size hold the corners of a shape with 512 columns, and which way the ground faces there.
     const SIZE = 513 * 257 * 3 * 4
-    const [alive, proto] = [new Set<WebGLBuffer>(), WebGL2RenderingContext.prototype]
-    const shapes = Object.assign(window, { shapes: { sent: 0, kept: () => alive.size / 2 } }).shapes
-    const [bind, data, remove] = [proto.bindBuffer, proto.bufferData, proto.deleteBuffer]
+    // The shadows of a body are a picture as wide as this. Its depth is made in another way, and goes with it.
+    const WIDE = 1024
+    const [alive, pictures, proto] = [new Set<WebGLBuffer>(), new Set<WebGLTexture>(), WebGL2RenderingContext.prototype]
+    const shapes = Object.assign(window, { shapes: { sent: 0, kept: () => [alive.size / 2, pictures.size] } }).shapes
+    const [bind, data, remove, bindPicture, store, removePicture] = [proto.bindBuffer, proto.bufferData, proto.deleteBuffer, proto.bindTexture, proto.texStorage2D, proto.deleteTexture]
     let bound: WebGLBuffer | null = null
+    let picture: WebGLTexture | null = null
+    proto.bindTexture = function (target, texture) { picture = texture; bindPicture.call(this, target, texture) }
+    proto.texStorage2D = function (target, levels, format, width, height) {
+      if (width === WIDE && height === WIDE) pictures.add(picture!)
+      store.call(this, target, levels, format, width, height)
+    }
+    proto.deleteTexture = function (texture) { pictures.delete(texture!); removePicture.call(this, texture) }
     proto.bindBuffer = function (target, buffer) { bound = buffer; bind.call(this, target, buffer) }
     proto.bufferData = function (this: WebGL2RenderingContext, ...all: unknown[]) {
       if ((all[1] as Float32Array | null)?.byteLength === SIZE) shapes.sent += 1 / 2, alive.add(bound!)
@@ -88,7 +97,7 @@ test('shapes of bodies left behind make room for others, and come back', async (
     } as typeof data
     proto.deleteBuffer = function (buffer) { alive.delete(buffer!); remove.call(this, buffer) }
   })
-  const shapes = () => page.evaluate(() => { const { sent, kept } = (window as unknown as { shapes: { sent: number; kept: () => number } }).shapes; return { sent, kept: kept() } })
+  const shapes = () => page.evaluate(() => { const { sent, kept } = (window as unknown as { shapes: { sent: number; kept: () => number[] } }).shapes; return { sent, kept: kept() } })
   await start(page, 'free')
   const visited: BodyId[] = ['bennu', 'ryugu', 'itokawa', 'eros', 'phobos', 'vesta', 'mimas', 'bennu']
   for (const [i, id] of visited.entries()) {
@@ -97,7 +106,10 @@ test('shapes of bodies left behind make room for others, and come back', async (
     await page.waitForTimeout(1100)
   }
   // Four, and the one before if it was still in view a moment ago.
-  expect((await shapes()).kept).toBeLessThan(6)
+  const [bodies, shadows] = (await shapes()).kept
+  expect(bodies).toBeLessThan(6)
+  expect(shadows).toBeGreaterThan(3)
+  expect(shadows).toBeLessThan(6)
 })
 
 for (const [name, width, height, size] of [['a desktop', 1200, 800, 4096], ['a phone', 390, 844, 2048]] as const) {

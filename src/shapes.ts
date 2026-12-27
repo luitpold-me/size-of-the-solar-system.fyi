@@ -48,6 +48,7 @@ export class ShapeLoader {
     worker.onmessage = ({ data }: MessageEvent<Answer>) => {
       if ('failed' in data) return fail(data.failed)
       worker.terminate()
+      this.missing.delete(id)
       this.wear(id, data)
       this.worn.set(id, performance.now())
       for (const [old, at] of [...this.worn].slice(0, -KEPT)) {

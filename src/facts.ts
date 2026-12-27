@@ -78,7 +78,7 @@ export const SOURCES = {
   idaShape: { label: 'Shape of Ida, Thomas et al. 1996', url: 'https://doi.org/10.1006/icar.1996.0033' },
   idaFile: { label: 'File of the shape, Thomas et al., NASA PDS', url: 'https://doi.org/10.26033/g5e0-kh52' },
   phoebeSpin: { label: 'Rotation of Phoebe, Gomes-Júnior et al. 2020', url: 'https://doi.org/10.1093/mnras/stz3463' },
-  daphnisSpin: { label: 'Rotation of Daphnis, Tiscareno 2018, Cassini at NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/CASSINI/kernels/pck/' },
+  cassiniSpin: { label: 'Rotation of Saturn’s small moons, Tiscareno, Cassini at NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/CASSINI/kernels/pck/' },
   vestaShape: { label: 'Shape of Vesta, Dawn gravity team, Park et al. 2025', url: 'https://doi.org/10.1038/s41550-025-02533-7' },
   vestaFile: { label: 'File of the shape, Dawn at NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/DAWN/kernels/dsk/' },
   pallasShape: { label: 'Shape of Pallas, Marsset et al. 2020', url: 'https://doi.org/10.1038/s41550-019-1007-5' },
@@ -312,10 +312,13 @@ const NO_MAP: Note = { text: tr('No map of it is shown, because none could be ch
 
 /** What the published size of most of them is. */
 const FITTED = tr('The size above is that of a smooth body.')
-/** How the shapes were measured, what the size on the card is if it is something else, and what is missing beside small things. */
 const CASSINI = tr('Its shape was measured in pictures by Cassini.')
 /** `km` is how far off its makers say that it can be where they saw least. */
-const smallMoon = (km: number): Note => ({ text: tr`Its shape was measured in pictures by Cassini. Where they are poor, it can be off by about ${formatKm(km, 2)}.`, source: ['moonShapes'] })
+const smallMoon = (km: number): Note & { size: string } => ({
+  text: tr`Its shape was measured in pictures by Cassini. Where they are poor, it can be off by about ${formatKm(km, 2)}.`, source: ['moonShapes'],
+  size: tr('The size above is that of a smooth body of the same volume, so it can be longer or shorter.'),
+})
+/** How the shapes were measured, what the size on the card is if it is something else, and what is missing beside small things. */
 const SHAPED: Partial<Record<BodyId, Note & { size?: string; missing?: string }>> = {
   mimas: { text: CASSINI, source: ['mimasShape'] },
   phoebe: { text: CASSINI, source: ['phoebeShape'] },
@@ -341,6 +344,8 @@ const SHAPED: Partial<Record<BodyId, Note & { size?: string; missing?: string }>
   psyche: { text: tr`Its shape was worked out from Earth, with radar, telescope pictures, and stars that it passed in front of. It can be off by about ${formatKm(8, 1)}.`, source: ['psycheShape', 'psycheFile'], size: tr('The size above, from the paper about it, means the same.') },
 }
 
+/** Small swings around the direction to the planet, and of the axis. */
+const turned = (degrees: number): Note => ({ text: tr`Small swings are left out. While Cassini was there, it was turned by up to ${degrees}° from how it is shown here.`, source: ['cassiniSpin'] })
 const CLOSE_TWIN: Note = { text: tr('A much fainter star circles it closely, within days. It is not shown.'), source: ['torres2022'] }
 const CLOSE_TWIN_ALULA: Note = { text: tr('A fainter star circles it closely, too. It is not shown.'), source: ['griffin1998'] }
 
@@ -361,8 +366,12 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   jupiter: [{ text: tr('Its four rings are clouds of dust so thin that of 200,000 rays of light from above, at most about one hits a grain. They are taken to be as dark as those of Uranus and brightened a lot, the faintest ones most, except in front of sunlit clouds. Their places are true.'), source: ['jupiterRings', 'jupiterRingTable', 'jupiterRingSheet', 'darkRings'] }],
   venus: [{ text: tr('Its clouds hide the ground and are mostly white. Their well-known patterns come from pictures that include ultraviolet light.'), source: ['venusClouds'] }],
   deimos: [NO_MAP],
+  // At most, from 2004 to 2018. On the others it is a degree or less.
+  epimetheus: [turned(7)],
+  calypso: [turned(3)],
+  telesto: [turned(2)],
   phoebe: [{ text: tr('How it turns was measured between 2004 and 2019. The farther from those years, the less certain it is which side it shows.'), source: ['phoebeSpin'] }],
-  ida: [NO_MAP, { text: tr('How it turns was measured in 1993. The farther from then, the less certain it is which side it shows.'), source: ['pck'] }, { text: tr('Its small moon Dactyl is not shown.'), source: ['wikipedia'] }],
+  ida: [{ text: tr('No map of it is shown. The one made from Galileo’s pictures holds only fine detail, not how bright the ground is, and it has gaps.'), source: ['idaFile'] }, { text: tr('How it turns was measured until 1993. The farther from then, the less certain it is which side it shows.'), source: ['pck'] }, { text: tr('Its small moon Dactyl is not shown.'), source: ['wikipedia'] }],
   didymos: [{ text: tr('Its small moon Dimorphos is not shown.'), source: ['wikipedia'] }],
   eris: [{ text: tr('Its moon Dysnomia is not shown.'), source: ['wikipedia'] }],
   haumea: [{ text: tr('Its moons Hiʻiaka and Namaka are not shown, nor is its ring.'), source: ['wikipedia'] }],
@@ -625,7 +634,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   }
   notes.push(...more)
   if (WITH_DOTS.has(id)) notes.push({ text: tr('Moons whose size nobody has measured are dots. These appear from farther away, unless small bodies are switched off in the menu, and mark places, not sizes or brightnesses.'), source: ['horizons'] })
-  if (b.faces) notes.push({ text: tr`The published model of its rotation is too rough for 150 years. So its axis is from there, and the side that faces ${info(parent!).name} follows from its position.`, source: [b.from.spin!, 'horizons'] })
+  if (b.faces) notes.push({ text: tr`The published model of its rotation is not exact enough in the long run. So its axis is from there, and the side that faces ${info(parent!).name} follows from its position.`, source: [b.from.spin!, 'horizons'] })
   const shape = SHAPES[id]
   if (shape) {
     const { text, source, size = FITTED, missing = '' } = SHAPED[id]!

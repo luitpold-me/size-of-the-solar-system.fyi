@@ -3294,7 +3294,7 @@
     2.8
    ],
    "from": {
-    "spin": "daphnisSpin",
+    "spin": "cassiniSpin",
     "size": "wikipedia",
     "orbit": "horizons",
     "mass": "wikipedia",
@@ -3831,7 +3831,7 @@
     "orbit": "horizons",
     "albedo": "wikipedia"
    },
-   "spinDays": 1.8878023162549935,
+   "spinDays": 1.8878028430514273,
    "model": {
     "poleRa": [
      50.51,
@@ -3878,6 +3878,7 @@
     "year": "1980",
     "by": "B.A. Smith and 3 others"
    },
+   "faces": true,
    "albedo": 0.97
   },
   "calypso": {

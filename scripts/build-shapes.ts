@@ -38,10 +38,11 @@ const SOURCES: Partial<Record<NamedId, Source>> = {
   vesta: { file: 'DAWN/kernels/dsk/dawn_vesta_grv_icq0128_v1.bds', columns: 512 },
   pallas: { file: 'https://damit.cuni.cz/projects/damit/stored_files/open/51211/shape.txt', columns: 96, digits: 3 },
   psyche: { file: 'PSYCHE/kernels/dsk/psyche_shepard2021_k003_v1.bds', columns: 96, digits: 3 },
-  ida: { file: 'shape-src/ast-sat.thomas.shape-models_V1_0/data/243ida.tab', columns: 192, over: true },
+  ida: { file: 'shape-src/ast-sat.thomas.shape-models_V1_0/data/243ida.tab', columns: 192, over: true, digits: 3 },
   mimas: { file: 'shape-src/mimas_radius_g.tif', columns: 512 },
   phoebe: { file: 'shape-src/phoebe_radius_g.tif', columns: 512 },
-  ...Object.fromEntries(['janus', 'epimetheus', 'prometheus', 'pandora', 'atlas', 'pan', 'daphnis', 'telesto', 'calypso', 'helene'].map((id) => [id, { file: `${MOONS}/${id}_30k_plt.tab`, columns: 192 }])),
+  ...Object.fromEntries(['janus', 'epimetheus', 'prometheus', 'pandora', 'atlas', 'pan', 'telesto', 'calypso', 'helene'].map((id) => [id, { file: `${MOONS}/${id}_30k_plt.tab`, columns: 192, digits: 3 }])),
+  daphnis: { file: `${MOONS}/daphnis_30k_plt.tab`, columns: 192, digits: 2 },
   bennu: { file: 'ORX/kernels/dsk/bennu_g_03250mm_alt_obj_0000n00000_v021.bds', columns: 512 },
 }
 /** Each height is the average of so many by so many rays. */

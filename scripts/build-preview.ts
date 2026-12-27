@@ -10,6 +10,8 @@ import { runnerImport } from 'vite'
 import type { Thing } from '../src/addresses.ts'
 import type { BodyId } from '../src/bodies.ts'
 import { basisOf } from '../src/camera.ts'
+import maps from '../src/data/maps.json' with { type: 'json' }
+import shapes from '../src/data/shapes.json' with { type: 'json' }
 import { reachOf } from '../src/system.ts'
 import { fromUnix } from '../src/time.ts'
 
@@ -22,8 +24,8 @@ const SATURN = '#at=saturn&view=free&km=362000&from=72748,53220,-19514&turn=125.
 
 // The only maps of the moons of Uranus show the side that the Sun lit when Voyager 2 was there. Today it lights the other one.
 const VOYAGER = '1986-01-24T18:00:00.000Z'
-// The Sun turns its largest group of spots this way. The path of Daphnis is only known until 2018, and this is when Cassini was closest.
-const WHEN: Partial<Record<Thing['id'], string>> = { sun: '2024-05-30T12:00:00.000Z', daphnis: '2017-01-16T14:13:00.000Z', miranda: VOYAGER, ariel: VOYAGER, umbriel: VOYAGER, titania: VOYAGER, oberon: VOYAGER }
+// The Sun turns its largest group of spots this way. The path of Daphnis is only known until 2018, and this is when Cassini took its best picture.
+const WHEN: Partial<Record<Thing['id'], string>> = { sun: '2024-05-30T12:00:00.000Z', daphnis: '2017-01-16T13:05:00.000Z', miranda: VOYAGER, ariel: VOYAGER, umbriel: VOYAGER, titania: VOYAGER, oberon: VOYAGER }
 
 // With all controls, as a visitor sees it.
 const README = {
@@ -84,9 +86,8 @@ const leaving = (page: Page, id: Thing['id']) => page.evaluate((id) => {
   return `#at=sun&view=top&km=${system.distance(id as 'voyager1', 'sun', t) * 2.3}&turn=0,90&card=${id}`
 }, id)
 
-/** Those with a map or a measured shape. */
-const GLOBES = new Set(['sun', 'mercury', 'venus', 'earth', 'moon', 'mars', 'phobos', 'deimos', 'jupiter', 'io', 'europa', 'ganymede', 'callisto', 'mimas', 'enceladus', 'tethys', 'dione', 'rhea',
-  'titan', 'iapetus', 'phoebe', 'janus', 'epimetheus', 'prometheus', 'pandora', 'atlas', 'pan', 'daphnis', 'telesto', 'calypso', 'helene', 'uranus', 'miranda', 'ariel', 'umbriel', 'titania', 'oberon', 'neptune', 'triton', 'pluto', 'charon', 'ceres', 'vesta', 'pallas', 'psyche', 'ida', 'eros', 'itokawa', 'ryugu', 'bennu'])
+/** Those with a map or a measured shape, and those under clouds or haze. */
+const GLOBES = new Set<string>([...Object.keys(maps), ...Object.keys(shapes), 'venus', 'titan', 'uranus', 'neptune'])
 const todo = THINGS.filter(({ id }) => !only.length || only.includes(addressOf(id))).flatMap((thing) => {
   const { id } = thing
   const how = id === 'saturn' ? async () => SATURN : GLOBES.has(id) ? globe : 'leaving' in thing && thing.leaving ? leaving

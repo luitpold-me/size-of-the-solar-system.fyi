@@ -251,19 +251,22 @@ describe('rotation matches JPL Horizons', () => {
   })
 
   test('small moons of Saturn face where the files of Cassini say', () => {
-    // Longitude 0 of daphnis_mst2018.bpc, pan_mst2018.bpc, and atlas_mst2018.bpc by M. Tiscareno, in right ascension and
-    // declination, read with NASA's SPICE. They include tiny swings that are left out here. https://naif.jpl.nasa.gov/pub/naif/CASSINI/kernels/pck/
+    // Longitude 0 of daphnis_mst2018.bpc, telesto_mst2013.bpc and so on by M. Tiscareno, in right ascension and declination,
+    // read with NASA's SPICE. They include swings that are left out here. The cards of the last three say by how much they differ. https://naif.jpl.nasa.gov/pub/naif/CASSINI/kernels/pck/
     const rows: [BodyId, string, number, number][] = [
       ['daphnis', '2005-05-01T00:00', 283.18, 2.99], ['daphnis', '2010-07-05T06:00', 101.4, -3.16], ['daphnis', '2017-01-16T14:00', 293.87, 1.87],
       ['pan', '2005-05-01T00:00', 68.56, -5.71], ['pan', '2010-07-05T06:00', 10.79, -5.61], ['pan', '2017-01-16T14:00', 197.26, 5.94],
       ['atlas', '2005-05-01T00:00', 340.5, -3.23], ['atlas', '2010-07-05T06:00', 61.78, -6.03], ['atlas', '2017-01-16T14:00', 311.01, -0.05],
+      ['telesto', '2005-05-01T00:00', 232.79, 5.16], ['telesto', '2010-07-05T06:00', 171.45, 3.63], ['telesto', '2017-01-16T14:00', 30.48, -6.41],
+      ['calypso', '2005-05-01T00:00', 109.18, -1.22], ['calypso', '2010-07-05T06:00', 48.90, -6.31], ['calypso', '2017-01-16T14:00', 271.01, 3.55],
+      ['epimetheus', '2005-05-01T00:00', 279.80, 3.19], ['epimetheus', '2010-07-05T06:00', 21.45, -6.18], ['epimetheus', '2017-01-16T14:00', 75.00, -5.66],
     ]
     for (const [id, when, ra, dec] of rows) {
       const [x] = axesOf(id, fromUnix(Date.parse(`${when}Z`) / 1000), system)
       const [a, d, tilt] = [ra, dec, 84381.448 / 3600].map((angle) => (angle * Math.PI) / 180)
       const [north, over] = [Math.sin(d), Math.cos(d) * Math.sin(a)]
       const toward: Vec3 = [Math.cos(d) * Math.cos(a), over * Math.cos(tilt) + north * Math.sin(tilt), north * Math.cos(tilt) - over * Math.sin(tilt)]
-      expect((Math.acos(Math.min(1, dot(x, toward))) * 180) / Math.PI, `${id}, ${when}`).toBeLessThan(1)
+      expect((Math.acos(Math.min(1, dot(x, toward))) * 180) / Math.PI, `${id}, ${when}`).toBeLessThan({ epimetheus: 7, calypso: 3, telesto: 2 }[id as string] ?? 1)
     }
   })
 

@@ -55,7 +55,7 @@ missions.push(
   // outline of Phoebe in front of a star gave it away, that was almost half a turn, and by 2026 it is three quarters.
   { source: 'phoebeSpin', data: steady(609, 356.9, 77.8, 125.56, 931.6717) },
   // Its axis and the turning of its longitudes in daphnis_mst2018.bpc, from 2004 to 2018. A line through them is at most 0.6 degrees off.
-  { source: 'daphnisSpin', data: steady(635, 40.584, 83.537, 334.626, 605.978772) },
+  { source: 'cassiniSpin', data: steady(635, 40.584, 83.537, 334.626, 605.978772) },
   // Shepard et al. 2021, table 5. NASA's kernel psyche_v01.tpc takes the pole from there, too, but still has the start of
   // longitudes of the shape of 2017. That is 4 degrees off from where the paper says that Earth and radar stood above it.
   { source: 'psycheShape', data: steady(2000016, 36.3, 6.1, 270.4, 360 / (4.195948 / 24)) },
@@ -98,6 +98,8 @@ const IN_2015 = 'One rotation, in 2015'
 const ASSUMED = { spinLabel: 'One rotation, assumed' }
 /** Degrees that a rotation model may turn away from the planet in a century, beyond the slow swings it holds itself. With more, only its axis is used. */
 const DRIFT = 10
+/** Telesto swings back and forth along its orbit, which its model leaves out. Saturn would be up to 5 degrees off. In telesto_mst2013.bpc, NASA's file from Cassini's years, it stays within 0.04 degrees. */
+const SWINGS = new Set<BodyId>(['telesto'])
 
 /**
  * Newer measurements than the JPL tables have, read from the Wikipedia article of each body, which
@@ -321,7 +323,8 @@ async function physical(id: BodyId, parent?: BodyId): Promise<Physical> {
     if (curve.kind === 'fall') out.falls = true
     if (year) out.found = { year, by }
     const [spin, orbit] = [Math.abs(out.spinDays ?? 0), out.orbitDays!]
-    if (out.model && curve.kind === 'waves' && Math.abs(spin / orbit - 1) < 1e-3 && 360 * 36525 * Math.abs(1 / spin - 1 / orbit) > DRIFT + Math.max(0, ...out.model.nutPm.map(Math.abs))) {
+    const drift = 360 * 36525 * Math.abs(1 / spin - 1 / orbit)
+    if (out.model && curve.kind === 'waves' && Math.abs(spin / orbit - 1) < 1e-3 && (SWINGS.has(id) || drift > DRIFT + Math.max(0, ...out.model.nutPm.map(Math.abs)))) {
       out.faces = true
       out.spinDays = Math.sign(out.spinDays!) * orbit
     }
