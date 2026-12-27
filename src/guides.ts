@@ -1,5 +1,5 @@
 import { SEEN_LY } from './arms.ts'
-import type { BodyId } from './bodies.ts'
+import { info, type BodyId } from './bodies.ts'
 import { OORT, borderOf, type BorderId } from './borders.ts'
 import { formatDuration, lightTime, monthDay, type SourceId } from './facts.ts'
 import type { Mode } from './camera.ts'
@@ -8,7 +8,7 @@ import { CENTER_LY } from './galactic.ts'
 import { AU_KM, C_KM_S, LY_KM, length, physical, radiusOf, type SolarSystem } from './system.ts'
 import { RANGE, fromUnix, now } from './time.ts'
 import type { VistaId } from './vistas.ts'
-import { formatKm, formatPush, sig } from './units.ts'
+import { formatHeat, formatKm, formatPush, formatRange, formatSize, sig } from './units.ts'
 import { tr } from './words.ts'
 
 /** One stop of a guided tour. Its text is made for the date shown. */
@@ -60,6 +60,8 @@ const day = (date: string) => fromUnix(Date.parse(`${date}T00:00Z`) / 1000)
 const years = (t: number, since: string) => Math.floor((t - day(since)) / 365.25)
 /** What has not happened yet on the date shown is left out. */
 const since = (t: number, date: string, text: string) => (t < day(date) ? '' : ` ${text}`)
+/** What was never so may be so one day, so this is only said up to the present. */
+const soFar = (t: number, text: string) => (t < now() + 1 ? ` ${text}` : '')
 const sunlight = (id: BodyId, system: SolarSystem, t: number) => formatDuration(system.distance('sun', id, t) / C_KM_S)
 
 /** Around the Sun, with room for a circle through a body. */
@@ -71,6 +73,9 @@ function push(date: string, system: SolarSystem) {
   const at = (days: number) => system.speed('voyager2', day(date) + days)!
   return formatPush(at(-60), at(60), 2)
 }
+
+/** How many times heavier Jupiter is than all other planets together. */
+const lead = () => physical('jupiter')!.gm! / (['mercury', 'venus', 'earth', 'mars', 'saturn', 'uranus', 'neptune'] as const).reduce((sum, id) => sum + physical(id)!.gm!, 0)
 
 /** How many times larger the disk inside the orbit of a planet is than the disks of the Sun and all planets together. */
 function emptiness(id: BodyId, system: SolarSystem, t: number) {
@@ -86,6 +91,10 @@ const away = (id: BodyId, system: SolarSystem, t: number) => system.distance(id,
 /** A moon as large as the view allows. */
 const moon = (id: BodyId, title: string, text: string | ((t: number) => string), ...source: SourceId[]): Place =>
   ({ title, about: id, text: typeof text === 'string' ? () => text : (_, t) => text(t), source: ['wikipedia', ...source] })
+
+/** A planet as large as the view allows, and how long sunlight has been on its way there. */
+const planet = (id: BodyId, title: string, text: (light: string, t: number, system: SolarSystem) => string, ...source: SourceId[]): Place =>
+  ({ title, about: id, text: (system, t) => text(sunlight(id, system, t), t, system), source: ['horizons', 'light', 'wikipedia', ...source] })
 
 /** Neptune's orbit with some margin. */
 export const OVERVIEW_KM = 1.16e10
@@ -131,6 +140,29 @@ export const BASICS: Guide = {
 }
 
 export const GUIDES: Trip[] = [
+  {
+    id: 'planets', address: 'eight-planets-and-pluto', name: tr('Eight planets and Pluto'), about: tr('A visit to each, beginning at the Sun'), mode: 'free',
+    stops: [
+      {
+        title: tr('The Sun'), about: 'sun', source: ['wikipedia', 'pck', 'horizons', 'light'],
+        text: (system, t) => tr`The Sun has more than 99.8% of all the mass in the solar system and is as wide as ${sig(radiusOf('sun') / radiusOf('earth'), 3)} Earths. From here, this tour goes the way of its light, all the way to Pluto. Nothing is faster than light, and still it needs ${sunlight('pluto', system, t)} to get there.`,
+      },
+      planet('mercury', tr('Mercury'), (light) => tr`After ${light}, sunlight reaches the smallest of the eight planets. From one sunrise to the next, 176 Earth days go by there. In that time, Mercury circles the Sun twice.`, 'pck'),
+      planet('venus', tr('Venus'), (light) => tr`Sunlight needs ${light} to get here. Mercury is closer to the Sun, but no planet has hotter ground than Venus, at about ${formatHeat(737)}. Its dense air of carbon dioxide holds the heat, and its clouds hide everything below.`),
+      planet('earth', tr('Earth'), (light, t) => tr`Home. The light here left the Sun ${light} ago. No other world in the solar system has liquid water on its surface, and here it covers 71% of it.${soFar(t, tr('Nowhere else has anyone found life so far.'))}`),
+      planet('mars', tr('Mars'), (light) => tr`Sunlight needs ${light} to get here. Rust gives the ground its color. Mars is only about half as wide as Earth, but its volcano Olympus Mons is more than ${formatKm(21, 2)} high, over twice as high as Mount Everest.`, 'pck'),
+      planet('jupiter', tr('Jupiter'), (light) => tr`After ${light}, sunlight reaches the largest planet. Jupiter has ${sig(lead(), 2)} times as much mass as all other planets together, but no solid ground to stand on. It turns once in less than ten hours, faster than any other planet.`, 'gm', 'pck'),
+      planet('saturn', tr('Saturn'), (light) => tr`Sunlight needs ${light} to get here. The bright rings are ${formatSize(info('saturn').rings!.outer * 2, 3)} wide, but only about ${formatRange(0.005, 0.03, 2)} thick. They are countless pieces of ice, and each circles Saturn on its own.`, 'ringNames', 'ringThickness'),
+      planet('uranus', tr('Uranus'), (light) => tr`After ${light}, sunlight reaches a planet that lies on its side. It needs 84 years to circle the Sun. In that time, each of its poles has about 42 years of light, and then 42 years of night.`),
+      planet('neptune', tr('Neptune'), (light, t) => tr`Sunlight needs ${light} to get here. Something was pulling at Uranus, so astronomers calculated where another planet had to be. In 1846, they found Neptune there.${since(t, '2011-07-13', tr('Since then, it has been around the Sun only once.'))}`),
+      planet('pluto', tr('Pluto'), (light, t, system) => {
+        const was = t < day('2006-08-24') ? tr('Since 1930, it has counted as the ninth planet, although it is smaller than our Moon.') : tr('From 1930 to 2006, it counted as the ninth planet. Now it is a dwarf planet, smaller than our Moon.')
+        // From 1979 to 1999.
+        const inside = system.distance('pluto', 'sun', t) < system.distance('neptune', 'sun', t) ? ` ${tr('At the moment, it is closer to the Sun than Neptune.')}` : ''
+        return tr`After ${light}, sunlight reaches Pluto. ${was}${inside}${since(t, '2015-07-15', tr('New Horizons flew past in July 2015.') + soFar(t, tr('No other spacecraft has been here so far.')))}`
+      }, 'pck', 'plutoFlyby'),
+    ],
+  },
   {
     id: 'size', address: 'how-big-is-it', name: tr('How big is it?'), about: tr('From the Moon to where the Sun’s reach may end'), mode: 'top',
     stops: [
