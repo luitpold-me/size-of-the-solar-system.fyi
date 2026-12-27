@@ -47,15 +47,33 @@ const missions = await Promise.all((Object.entries({
 }))
 /** Where the north pole points on J2000, where longitudes began then, and how far it turns in a day, all in degrees. */
 const steady = (naif: number, ra: number, dec: number, start: number, perDay: number) => `BODY${naif}_POLE_RA = (${ra} 0 0)\nBODY${naif}_POLE_DEC = (${dec} 0 0)\nBODY${naif}_PM = (${start} ${perDay} 0)`
-// The database with the shape of Pallas has the rotation that belongs to it: the pole, degrees per day, then a date and the angle on it.
-const [ra, dec, perDay, jd, angle] = (await download('https://damit.cuni.cz/projects/damit/stored_files/open/51209/IAUspin')).toString().trim().split(/\s+/).map(Number)
+// The database with the shapes of Pallas, Juno, Hygiea, and Kleopatra has the rotations that belong to them: the pole, degrees per day, then a date and the angle on it.
+missions.push(...await Promise.all((Object.entries({
+  pallasSpin: [2000002, '51209/IAUspin'],
+  junoSpin: [2000003, '23/IAUspin.txt'],
+  hygieaSpin: [2000010, '50787/IAUspin'],
+  kleopatraSpin: [2000216, '6118/IAUspin.txt'],
+}) as [SourceId, [number, string]][]).map(async ([source, [naif, file]]) => {
+  const [ra, dec, perDay, jd, angle] = (await download(`https://damit.cuni.cz/projects/damit/stored_files/open/${file}`)).toString().trim().split(/\s+/).map(Number)
+  return { source, data: steady(naif, ra, dec, angle - perDay * (jd - 2451545), perDay) }
+})))
 missions.push(
-  { source: 'pallasSpin', data: steady(2000002, ra, dec, angle - perDay * (jd - 2451545), perDay) },
+  // ROS_LUTETIA_RSOC_V03.TPC has 94.2 degrees. The longitudes of the shape begin 164.7 degrees west of there, says ROS_LUTETIA_RSOC_V03.TF.
+  { source: 'lutetiaSpin', data: steady(2000021, 51.8, 10.83, 94.2 - 164.7 + 360, 1057.751519) },
+  // Its long axis pointed 75.6 degrees past the middle of its bright side on January 21, 2017, 3:09 UTC (Proudfoot et al. 2026,
+  // from which the pole is, too), 32.1 degrees on March 16, 2025, 12:04 (Proudfoot et al. 2026, on its moon Namaka), and was
+  // expected 25 degrees before it on May 4, 2026, 20:17 (Ortiz et al. 2026, from its light in 2022). With the period of Ortiz et al. 2017,
+  // longitudes then began at 72.9, 60.1, and 69.2 degrees on J2000. This is the mean. Half a turn more would look the same.
+  { source: 'haumeaSpin', data: steady(2136108, 284.8, -9.7, 67.4, 360 / (3.915341 / 24)) },
   // The general file agrees on the day that Cassini was there, but its period is 1.2 seconds too long. By 2017, when the
   // outline of Phoebe in front of a star gave it away, that was almost half a turn, and by 2026 it is three quarters.
   { source: 'phoebeSpin', data: steady(609, 356.9, 77.8, 125.56, 931.6717) },
   // Its axis and the turning of its longitudes in daphnis_mst2018.bpc, from 2004 to 2018. A line through them is at most 0.6 degrees off.
   { source: 'cassiniSpin', data: steady(635, 40.584, 83.537, 334.626, 605.978772) },
+  // The same for Methone, Pallene, and Aegaeon, in methone_mst2013.bpc and so on. They swing by up to 6.4, 1.7, and 4 degrees, see SWINGS.
+  { source: 'cassiniSpin', data: steady(632, 40.577, 83.537, 5.919, 356.585522) },
+  { source: 'cassiniSpin', data: steady(633, 40.553, 83.531, 321.103, 312.027158) },
+  { source: 'cassiniSpin', data: steady(653, 40.578, 83.537, 286.406, 445.481549) },
   // Shepard et al. 2021, table 5. NASA's kernel psyche_v01.tpc takes the pole from there, too, but still has the start of
   // longitudes of the shape of 2017. That is 4 degrees off from where the paper says that Earth and radar stood above it.
   { source: 'psycheShape', data: steady(2000016, 36.3, 6.1, 270.4, 360 / (4.195948 / 24)) },
@@ -75,12 +93,12 @@ function numbers(key: string, optional = false): number[] {
 const NAIF_ID: Partial<Record<BodyId, number>> = {
   ...Object.fromEntries([...MOONS, ...TRACKS, ...await outerMoons()].map(({ id, target }) => [id, Number(target)]).filter(([, n]) => Number(n) > 400 && !(Number(n) < 1000 && Number(n) % 100 === 99))),
   sun: 10, mercury: 199, venus: 299, earth: 399, moon: 301, mars: 499, jupiter: 599, saturn: 699, uranus: 799, neptune: 899, pluto: 999,
-  ceres: 2000001, pallas: 2000002, juno: 2000003, vesta: 2000004, hygiea: 2000010, psyche: 2000016,
+  ceres: 2000001, pallas: 2000002, juno: 2000003, vesta: 2000004, hygiea: 2000010, psyche: 2000016, lutetia: 2000021, kleopatra: 2000216, haumea: 2136108,
   ida: 2431010, eros: 2000433, itokawa: 2025143, ryugu: 2162173, bennu: 2101955,
 }
 /** Numbers in the JPL Small-Body Database. */
 const SBDB: Partial<Record<BodyId, number>> = {
-  ceres: 1, eris: 136199, haumea: 136108, makemake: 136472, vesta: 4, pallas: 2, juno: 3, hygiea: 10, psyche: 16,
+  ceres: 1, eris: 136199, haumea: 136108, makemake: 136472, vesta: 4, pallas: 2, juno: 3, hygiea: 10, psyche: 16, lutetia: 21, kleopatra: 216,
   ida: 243, eros: 433, itokawa: 25143, ryugu: 162173, bennu: 101955, didymos: 65803, apophis: 99942,
 }
 
@@ -91,7 +109,6 @@ const half = (...lengths: number[]) => lengths.map((x) => x / 2)
 const ball = (radius: number) => [radius, radius, radius]
 /** The same for bodies whose orientation is unknown: a ball of the same volume, with the lengths beside it. */
 const lump = (...lengths: number[]) => ({ radii: ball(Number((Math.cbrt(lengths[0] * lengths[1] * lengths[2]) / 2).toPrecision(4))), lengths })
-const LOCKED = 'like its orbit'
 /** They turn chaotically, so what New Horizons saw holds for its visit. */
 const IN_2015 = 'One rotation, in 2015'
 /** Nobody has seen these turn. The general file says that they are taken to face their planet, as all moons this close do. */
@@ -99,7 +116,7 @@ const ASSUMED = { spinLabel: 'One rotation, assumed' }
 /** Degrees that a rotation model may turn away from the planet in a century, beyond the slow swings it holds itself. With more, only its axis is used. */
 const DRIFT = 10
 /** Telesto swings back and forth along its orbit, which its model leaves out. Saturn would be up to 5 degrees off. In telesto_mst2013.bpc, NASA's file from Cassini's years, it stays within 0.04 degrees. */
-const SWINGS = new Set<BodyId>(['telesto'])
+const SWINGS = new Set<BodyId>(['telesto', 'methone', 'pallene', 'aegaeon'])
 
 /**
  * Newer measurements than the JPL tables have, read from the Wikipedia article of each body, which
@@ -112,7 +129,7 @@ const SWINGS = new Set<BodyId>(['telesto'])
  * (Enceladus), Tortora 2016 (Rhea), Corlies 2017 (Titan), Zubarev 2025 (Hyperion), Rambaux 2020 and
  * Miller 2011 (Phoebe), Jacobson & Park 2025, Showalter 2006, Karkoschka 2001, Assafin 2023 and
  * DeColibus 2026 (moons of Uranus), Karkoschka 2003 (Proteus), Li 2013 (Vesta), Vernazza 2021 and
- * Fuentes-Munoz 2025 (Juno, Hygiea), Shepard 2021 (Psyche), Belton 1996 (Ida), Fujiwara 2006 and
+ * Fuentes-Munoz 2025 (Juno, Hygiea), Shepard 2021 (Psyche), Marchis 2021 and Vernazza 2021 (Kleopatra), Sierks 2011 (Lutetia), Belton 1996 (Ida), Fujiwara 2006 and
  * Mueller 2011 (Itokawa, one of four values from 0.23 to 0.53), Watanabe 2019 (Ryugu), Cheng 2023
  * and Naidu 2020 (Didymos).
  *
@@ -127,14 +144,14 @@ const SWINGS = new Set<BodyId>(['telesto'])
  * Bianca and Puck all but Cressida) or from the idea that the shape follows gravity (Methone, Pallene, Aegaeon), and
  * those that a newer study could not confirm (Styx, Kerberos).
  */
-const ARTICLE: Partial<Record<BodyId, Partial<Omit<Physical, 'spinDays'>> & { spinDays?: number | typeof LOCKED }>> = {
+const ARTICLE: Partial<Record<BodyId, Partial<Physical>>> = {
   mercury: { albedo: 0.142 },
   venus: { albedo: 0.689 },
   mars: { albedo: 0.17 },
   saturn: { spinDays: (10 + 33 / 60 + 38 / 3600) / 24 },
   pluto: { kg: 1.3025e22, albedo: 0.52 },
   ceres: { radii: half(966.42, 962, 891.86), albedo: 0.097 },
-  haumea: { radii: ball(772), lengths: [2122, 1688, 1036], kg: 3.952e21, massLabel: 'Mass with its moons', spinDays: 3.915341 / 24, albedos: [0.51, 0.66], albedosBy: 'study' },
+  haumea: { radii: half(2122, 1688, 1036), kg: 3.952e21, massLabel: 'Mass with its moons', albedos: [0.51, 0.66], albedosBy: 'study' },
   makemake: { kg: 2.69e21, albedo: 0.82 },
   eris: { radii: ball(1163), kg: 1.638e22, spinDays: 15.786, albedo: 0.96 },
   phobos: { radii: half(25.9, 22.6, 18.32), albedo: 0.071 },
@@ -186,10 +203,10 @@ const ARTICLE: Partial<Record<BodyId, Partial<Omit<Physical, 'spinDays'>> & { sp
   pandora: { radii: half(103, 79, 63), kg: 1.357e17, albedo: 0.99 },
   pan: { radii: half(34.6, 28.2, 21), kg: 4.3e15, albedo: 0.86 },
   daphnis: { radii: half(9.8, 8.4, 5.6), kg: 6.8e13, albedo: 0.91 },
-  methone: { ...lump(3.88, 2.58, 2.42), kg: null, spinDays: LOCKED, albedo: 0.57 },
-  pallene: { ...lump(5.76, 4.16, 3.68), kg: null, spinDays: LOCKED, albedo: 0.47 },
+  methone: { radii: half(3.88, 2.58, 2.42), kg: null, albedo: 0.57 },
+  pallene: { radii: half(5.76, 4.16, 3.68), kg: null, albedo: 0.47 },
   polydeuces: { ...lump(3.5, 3.1, 2.62), albedo: 1.24 },
-  aegaeon: { ...lump(1.4, 0.5, 0.4), kg: null, spinDays: LOCKED, albedoBelow: 0.15 },
+  aegaeon: { radii: half(1.4, 0.5, 0.4), kg: null, albedoBelow: 0.15 },
   albiorix: { radii: ball(14.3), spinDays: 13.33 / 24, albedo: 0.062 },
   siarnaq: { radii: ball(19.65), spinDays: 10.18785 / 24, albedo: 0.05 },
   cordelia: { ...ASSUMED, radii: half(50, 36, 36), kg: 6.08e16, albedo: 0.056 },
@@ -214,9 +231,11 @@ const ARTICLE: Partial<Record<BodyId, Partial<Omit<Physical, 'spinDays'>> & { sp
   kerberos: { ...lump(19, 10, 9), kg: null, spinDays: 5.31, spinLabel: IN_2015, albedo: 0.56 },
   hydra: { ...lump(50.9, 36.1, 30.9), kg: 3.01e16, spinDays: 0.4295, spinLabel: IN_2015, albedo: 0.83 },
   vesta: { radii: half(569.24, 554.48, 452.46), albedo: 0.38 },
-  juno: { radii: ball(127), lengths: [288, 250, 225], kg: 2.719e19, spinDays: 7.209531 / 24, albedo: 0.202 },
-  hygiea: { radii: ball(216.5), lengths: [450, 430, 424], kg: 8.237e19, spinDays: 13.82559 / 24, albedo: 0.063 },
+  juno: { radii: half(288, 250, 225), kg: 2.719e19, albedo: 0.202 },
+  hygiea: { radii: half(450, 430, 424), kg: 8.237e19, albedo: 0.063 },
   psyche: { radii: half(278, 238, 171), kg: 2.395e19, albedo: 0.16 },
+  kleopatra: { kg: 2.97e18, albedo: 0.152 },
+  lutetia: { radii: half(121, 101, 75) },
   ida: { radii: half(59.8, 25.4, 18.6) },
   itokawa: { kg: 3.51e10, albedo: 0.283 },
   ryugu: { radii: half(1.004, 1.004, 0.876), kg: 4.5e11 },
@@ -343,7 +362,7 @@ async function physical(id: BodyId, parent?: BodyId): Promise<Physical> {
     if (a.kg && !parent) out.gm = a.kg * G
     if (a.massLabel) out.massLabel = a.massLabel
     if (a.spinLabel) out.spinLabel = a.spinLabel
-    put('spin', 'wikipedia', { spinDays: a.spinDays === LOCKED ? out.orbitDays : a.spinDays })
+    put('spin', 'wikipedia', { spinDays: a.spinDays })
     put('albedo', 'wikipedia', { albedo: a.albedo })
     if (a.albedoBelow) put('albedo', 'wikipedia', { albedo: a.albedoBelow / 2, albedoBelow: a.albedoBelow })
     if (a.albedos) put('albedo', 'wikipedia', { albedo: Number(((a.albedos[0] + a.albedos[1]) / 2).toFixed(3)), albedos: a.albedos, albedosBy: a.albedosBy })

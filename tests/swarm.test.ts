@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import manifest from '../src/data/swarm.json'
+import { BODIES } from '../src/bodies.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
 import { GROUPS } from '../src/groups.ts'
 import { PARTS } from '../src/parts.ts'
 import { EPOCH, advance, drift, stepAt, type Tugs } from '../src/swarm.ts'
-import { AU_KM } from '../src/system.ts'
+import { AU_KM, physical } from '../src/system.ts'
 import { RANGE } from '../src/time.ts'
+import { system } from './data.ts'
 
 const file = readFileSync('src/data/swarm.bin')
 const all = new Float32Array(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength))
@@ -28,6 +30,17 @@ test('the file holds what the list of groups says', () => {
   // Every moment is within reach of a step.
   expect(stepAt(RANGE.start, manifest.step)).toBeGreaterThanOrEqual(manifest.first)
   expect(stepAt(RANGE.end, manifest.step)).toBeLessThanOrEqual(manifest.first + manifest.steps)
+})
+
+test('no dot is one of the asteroids that are shown up close', () => {
+  const close = BODIES.filter((b) => physical(b.id)?.sbdb).map((b) => ({ id: b.id, there: system.position(b.id, EPOCH) }))
+  expect(close.length).toBeGreaterThan(10)
+  for (const { id, there } of close) {
+    let least = Infinity
+    // Dots count from the common center of the Sun and the three innermost planets, which is less than 1,000 km from the Sun.
+    for (let i = 0; i < bodies.length; i += 6) least = Math.min(least, Math.hypot(bodies[i] * AU_KM - there[0], bodies[i + 1] * AU_KM - there[1], bodies[i + 2] * AU_KM - there[2]))
+    expect(least, id).toBeGreaterThan(1e5)
+  }
 })
 
 test('small bodies are where JPL Horizons has them, from 1951 to 2098', () => {

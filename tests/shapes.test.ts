@@ -17,13 +17,20 @@ describe('measured shapes', () => {
     const { columns, lengths, reach, middle } = SHAPES[id]!
     const { position } = surfaces.get(id)!
     let far = 0
-    const [low, high] = [[0, 0, 0], [0, 0, 0]]
-    position.forEach((x, i) => {
-      low[i % 3] = Math.min(low[i % 3], x)
-      high[i % 3] = Math.max(high[i % 3], x)
-      if (i % 3 === 2) far = Math.max(far, Math.hypot(position[i - 2], position[i - 1], x))
-    })
-    lengths.forEach((l, j) => expect(Math.abs(high[j] - low[j] - l) / l).toBeLessThan(0.02))
+    for (let i = 0; i < position.length; i += 3) far = Math.max(far, Math.hypot(position[i], position[i + 1], position[i + 2]))
+    const extent = (x: number, y: number, z: number) => {
+      let [low, high] = [0, 0]
+      for (let i = 0; i < position.length; i += 3) {
+        const along = position[i] * x + position[i + 1] * y + position[i + 2] * z
+        ;[low, high] = [Math.min(low, along), Math.max(high, along)]
+      }
+      return high - low
+    }
+    // How long it is from every side, and how wide it is across that. One of these pairs has to be the one of the source, and close to the longest.
+    const sides = Array.from({ length: 90 }, (_, i) => i * 2 * RAD).map((a) => [extent(Math.cos(a), Math.sin(a), 0), extent(-Math.sin(a), Math.cos(a), 0)])
+    expect(Math.min(...sides.map(([long, wide]) => Math.max(Math.abs(long / lengths[0] - 1), Math.abs(wide / lengths[1] - 1))))).toBeLessThan(0.02)
+    expect(lengths[0] / Math.max(...sides.map(([long]) => long))).toBeGreaterThan(0.95)
+    expect(Math.abs(extent(0, 0, 1) / lengths[2] - 1)).toBeLessThan(0.02)
     expect(Math.abs(far - reach) / reach).toBeLessThan(0.01)
     // Nothing of it sticks out of the room that the camera and its shadow leave for it.
     expect(far).toBeLessThan(reachOf(id) * 1.01)
@@ -39,12 +46,13 @@ describe('measured shapes', () => {
   // (https://doi.org/10.1126/science.1219381). Shepard 2021, and Marsset 2020, who gives 513 km as the width of a ball.
   // Mimas, Phoebe, and Hyperion: balls of the average radius on JPL's page (https://ssd.jpl.nasa.gov/sats/phys_par/), which
   // for Hyperion is only known to 3%. Ida: Thomas 1996
-  // (https://doi.org/10.1006/icar.1996.0033). The other moons: the smooth bodies of the same volume by Thomas &
+  // (https://doi.org/10.1006/icar.1996.0033). Lutetia: Sierks 2011. Juno, Hygiea, and Kleopatra: the widths of balls that
+  // DAMIT gives. The other moons: the smooth bodies of the same volume by Thomas &
   // Helfenstein 2020 (https://doi.org/10.1016/j.icarus.2019.06.016), whose sizes are on the cards. The one of Daphnis is
   // rounded to 0.1 km, which is 2% of its height.
   const ball = (radius: number) => (4 / 3) * Math.PI * radius ** 3
   const smooth = (['janus', 'epimetheus', 'prometheus', 'pandora', 'atlas', 'pan', 'daphnis', 'telesto', 'calypso', 'helene'] as BodyId[]).map((id): [BodyId, number] => [id, ball(Math.cbrt(physical(id)!.radii!.reduce((a, b) => a * b)))])
-  test.each([['vesta', 7.4970e7], ['pallas', (Math.PI / 6) * 513 ** 3], ['psyche', 5.75e6], ['phobos', 5741.5], ['deimos', 1017], ['eros', 2507.6], ['itokawa', 0.01773], ['ryugu', 0.377], ['bennu', 0.0615], ['mimas', ball(198.2)], ['phoebe', ball(106.5)], ['ida', 16100], ['hyperion', ball(135)], ...smooth] as [BodyId, number][])('%s has the published volume', (id, km3) => {
+  test.each([['vesta', 7.4970e7], ['pallas', (Math.PI / 6) * 513 ** 3], ['psyche', 5.75e6], ['phobos', 5741.5], ['deimos', 1017], ['eros', 2507.6], ['itokawa', 0.01773], ['ryugu', 0.377], ['bennu', 0.0615], ['mimas', ball(198.2)], ['phoebe', ball(106.5)], ['ida', 16100], ['hyperion', ball(135)], ['lutetia', 5e5], ['juno', ball(124)], ['hygiea', ball(217)], ['kleopatra', ball(62)], ...smooth] as [BodyId, number][])('%s has the published volume', (id, km3) => {
     const { position: p } = surfaces.get(id)!
     const net = netOf(SHAPES[id]!.columns, 1)
     let six = 0
@@ -125,6 +133,11 @@ describe('measured shapes', () => {
   // as the least wrong of those below is off at one of the three corners.
   const CORNERS: [BodyId, number, [number, number, number][]][] = [
     ['pallas', 4, [[123.5, -18.7, 280.9], [348.9, 12, 284.2], [310.6, -36.5, 246.6]]],
+    ['lutetia', 2.5, [[205, -9.3, 53.1], [231.7, 19.1, 62.4], [90.1, 9, 63.9]]],
+    // From its center of volume, which lies at 4.16, 7.6, and 18.18 km in the file.
+    ['juno', 4.6, [[105.5, -25.7, 138.5], [97.4, -10.8, 141.1], [186.3, -27, 135.2]]],
+    ['hygiea', 2.2, [[218.8, 4.7, 225.2], [159.7, -10.2, 219.8], [88.9, -32.2, 227.1]]],
+    ['kleopatra', 8.2, [[354, -23.9, 91.1], [152, 3.6, 84.8], [179.2, -18.9, 84.4]]],
     ['ida', 2.5, [[136, 20, 9.4], [136, 4, 15.71], [152, 12, 24.43]]],
     ['janus', 3.5, [[285, 3.8, 79.5], [110.5, 32.8, 81], [273.2, 5.2, 88.5]]],
     ['epimetheus', 3.1, [[329, -17.2, 69.9], [202, -44.9, 59.9], [150.6, -30, 57.4]]],

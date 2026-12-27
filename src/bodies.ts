@@ -144,6 +144,8 @@ const TABLE = {
   juno: asteroid('Juno', { article: '3_Juno' }),
   hygiea: asteroid('Hygiea', { article: '10_Hygiea' }),
   psyche: asteroid('Psyche', { article: '16_Psyche' }),
+  lutetia: asteroid('Lutetia', { article: '21_Lutetia' }),
+  kleopatra: asteroid('Kleopatra', { article: '216_Kleopatra' }),
   ida: asteroid('Ida', { article: '243_Ida' }),
   eros: asteroid('Eros', { article: '433_Eros' }),
   itokawa: asteroid('Itokawa', { article: '25143_Itokawa' }),

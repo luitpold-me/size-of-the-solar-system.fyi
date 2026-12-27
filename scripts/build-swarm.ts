@@ -2,8 +2,9 @@
  * Asteroids and Kuiper belt objects as dots: where JPL says each was on one day, and the places of the planets that pull
  * them, so that the browser can calculate the rest. Every orbit is first compared with a finer calculation over all
  * 150 years. The orbits that the fast way cannot follow are left out.
+ * `node scripts/build-swarm.ts --drop lutetia` only takes out the dot of an asteroid that has become an object of its own.
  */
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { moonsOf, type BodyId } from '../src/bodies.ts'
 import data from '../src/data/constants.json' with { type: 'json' }
 import { J2000, type Vec3 } from '../src/ephemeris.ts'
@@ -58,6 +59,30 @@ const fine = tugs(FINE, PLANETS, SUN)
 /** The center of that mass, seen from the Sun, and its speed. */
 const middle = (t: number) => [0, 1, 2].map((i) => inner.reduce((sum, p) => sum + (p.gm / coarse.sun) * place(p.id, t)[i], 0))
 const shift = [...middle(EPOCH), ...middle(EPOCH + 0.5).map((x, i) => x - middle(EPOCH - 0.5)[i])]
+
+if (process.argv[2] === '--drop') {
+  const [bin, list, answers] = ['src/data/swarm.bin', 'src/data/swarm.json', 'tests/fixtures/swarm.json']
+  const manifest = JSON.parse(await readFile(list, 'utf8')) as { steps: number; groups: { id: string; shown: number }[] }
+  let truth = JSON.parse(await readFile(answers, 'utf8')) as { index: number }[]
+  let file = await readFile(bin)
+  const head = manifest.steps * (3 + 3 * outer.length) * 4
+  for (const id of process.argv.slice(3) as BodyId[]) {
+    const there = place(id, EPOCH)
+    const far = (i: number) => Math.hypot(...there.map((x, k) => x - shift[k] - file.readFloatLE(head + i * 24 + k * 4))) * AU_KM
+    const index = Array.from({ length: (file.length - head) / 24 }, (_, i) => i).filter((i) => far(i) < 1e4)
+    if (index.length !== 1 || truth.some((t) => t.index === index[0])) throw new Error(`${id}: dots ${index}`)
+    let end = 0
+    const group = manifest.groups.find((g) => index[0] < (end += g.shown))!
+    group.shown--
+    console.log(`${id} was dot ${index[0]}, off by ${far(index[0]).toFixed(0)} km. ${group.id} has ${group.shown} left`)
+    file = Buffer.concat([file.subarray(0, head + index[0] * 24), file.subarray(head + (index[0] + 1) * 24)])
+    truth = truth.map((t) => (t.index > index[0] ? { ...t, index: t.index - 1 } : t))
+  }
+  await writeFile(bin, file)
+  await writeFile(list, `${JSON.stringify(manifest, null, 1)}\n`)
+  await writeFile(answers, `${JSON.stringify(truth)}\n`)
+  process.exit()
+}
 
 type Row = { spk: string; name: string; epoch: number; e: number; a: number; i: number; om: number; w: number; ma: number; H: number; unsure: number }
 async function rows(classes: string, brighter?: number): Promise<Row[]> {

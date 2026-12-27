@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
 import { describe, expect, test } from 'vitest'
 import { addPart } from '../scripts/curves.ts'
 import { BODIES, STARS, info, isDeep, isProbe, type BodyId } from '../src/bodies.ts'
@@ -7,6 +8,8 @@ import { SOURCES, absence, facts, formatFar, noteOf, sourceUrl, yearLeft } from 
 import { axesOf, bodyAxes } from '../src/rotation.ts'
 import { AU_KM, C_KM_S, LY_KM, SolarSystem, dot, length, physical, scale, sub } from '../src/system.ts'
 import { RANGE, fromUnix, toUnix } from '../src/time.ts'
+import { SHAPES } from '../src/shapes.ts'
+import { netOf, readHeights, surfaceOf } from '../src/surface.ts'
 import { AWAY_BYTES, PARSEC_LY, SKY_BYTES, UNMEASURED } from '../src/star-files.ts'
 import { LoadError, NOWHERE, readStars } from '../src/stars.ts'
 import { curves, fixtures, stars, system } from './data.ts'
@@ -172,8 +175,9 @@ describe('curves match JPL Horizons', () => {
 /**
  * Horizons takes these from other models than we do. It has 0 for where Itokawa's longitudes begin, which is a gap in
  * the general file and no measurement, and leaves out that sunlight speeds up Bennu. Its axis of Pallas and its period of Phoebe are older ones.
+ * The longitudes of Lutetia's shape begin elsewhere.
  */
-const OWN_TURN = new Set<BodyId>(['itokawa', 'bennu', 'pallas', 'phoebe'])
+const OWN_TURN = new Set<BodyId>(['itokawa', 'bennu', 'pallas', 'phoebe', 'lutetia'])
 
 describe('rotation matches JPL Horizons', () => {
   test('every body with a rotation model shows the right side to the Sun', () => {
@@ -259,6 +263,9 @@ describe('rotation matches JPL Horizons', () => {
       ['atlas', '2005-05-01T00:00', 340.5, -3.23], ['atlas', '2010-07-05T06:00', 61.78, -6.03], ['atlas', '2017-01-16T14:00', 311.01, -0.05],
       ['telesto', '2005-05-01T00:00', 232.79, 5.16], ['telesto', '2010-07-05T06:00', 171.45, 3.63], ['telesto', '2017-01-16T14:00', 30.48, -6.41],
       ['calypso', '2005-05-01T00:00', 109.18, -1.22], ['calypso', '2010-07-05T06:00', 48.90, -6.31], ['calypso', '2017-01-16T14:00', 271.01, 3.55],
+      ['methone', '2005-05-01T00:00', 151.63, 2.32], ['methone', '2010-07-05T06:00', 257.99, 5.14], ['methone', '2017-01-16T14:00', 157.65, 2.95],
+      ['pallene', '2005-05-01T00:00', 132.81, 0.22], ['pallene', '2010-07-05T06:00', 214.08, 6.45], ['pallene', '2017-01-16T14:00', 287.05, 2.73],
+      ['aegaeon', '2005-05-01T00:00', 308.34, 0.25], ['aegaeon', '2010-07-05T06:00', 62.43, -6.00], ['aegaeon', '2017-01-16T14:00', 137.52, 0.78],
       ['epimetheus', '2005-05-01T00:00', 279.80, 3.19], ['epimetheus', '2010-07-05T06:00', 21.45, -6.18], ['epimetheus', '2017-01-16T14:00', 75.00, -5.66],
     ]
     for (const [id, when, ra, dec] of rows) {
@@ -282,17 +289,78 @@ describe('rotation matches JPL Horizons', () => {
     expect((Math.asin(dot(way, z) / length(way)) * 180) / Math.PI).toBeCloseTo(22.3, 0)
   })
 
-  test('Pallas turns as the makers of its shape say', () => {
-    // How DAMIT turns a shape (https://damit.cuni.cz/projects/damit/pages/documentation): pole at 42 degrees along and -15 above
-    // Earth's orbit, and no turn yet on a day in 1951. Ours comes from the other form that it is published in there. The two
-    // agree only with a period of 7.813219 hours. Rounded as beside the first form, to 7.81322, it would be 3 degrees off in 2000.
-    const [turn, tilt] = [(42 * Math.PI) / 180, (105 * Math.PI) / 180]
-    const [start, now] = [2433827.77154 - 2451545, 9857]
+  // How DAMIT turns a shape (https://damit.cuni.cz/projects/damit/pages/documentation): where the pole points along and above
+  // Earth's orbit, hours for a turn, and a day on which it had not turned yet. Ours comes from the other form that it is published
+  // in there. For Pallas, the two agree only with a period of 7.813219 hours. Rounded as beside the first form, to 7.81322, it would
+  // be 3 degrees off in 2000. The pole of Hygiea is rounded to full degrees in one of them. For Juno and Kleopatra the two forms
+  // do not agree, and what telescopes saw says that ours is right, see the next test.
+  test.each([['pallas', 42, -15, 7.813219, 2433827.77154, 0.5], ['hygiea', 307, -29, 13.82559, 2434742, 1.5]] as const)('%s turns as the makers of its shape say', (id, along, above, hours, day, limit) => {
+    const [turn, tilt] = [(along * Math.PI) / 180, ((90 - above) * Math.PI) / 180]
+    const [start, now] = [day - 2451545, 9857]
     for (const t of [start, now]) {
-      const spin = ((t - start) * 2 * Math.PI * 24) / 7.813219
+      const spin = ((t - start) * 2 * Math.PI * 24) / hours
       const across = [Math.cos(tilt) * Math.cos(spin), Math.sin(spin), -Math.sin(tilt) * Math.cos(spin)]
       const theirs = [Math.cos(turn) * across[0] - Math.sin(turn) * across[1], Math.sin(turn) * across[0] + Math.cos(turn) * across[1], across[2]] as [number, number, number]
-      expect((Math.acos(dot(bodyAxes('pallas', t)[0], theirs)) * 180) / Math.PI).toBeLessThan(0.5)
+      expect((Math.acos(dot(bodyAxes(id, t)[0], theirs)) * 180) / Math.PI).toBeLessThan(limit)
+    }
+  })
+
+  /** How bright an asteroid looks from Earth, up to a factor, by the rule that the makers of the shapes used, too. */
+  function lightOf(id: BodyId) {
+    const shape = SHAPES[id]!
+    const { position: p } = surfaceOf(readHeights(Uint8Array.from(gunzipSync(readFileSync(`src/data/shape-${id}.bin`))).buffer, shape), shape)
+    const net = netOf(shape.columns, shape.columns > 200 ? 8 : 2)
+    const faces: number[] = []
+    for (let i = 0; i < net.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => p.subarray(net[i + k] * 3, net[i + k] * 3 + 3))
+      const [u, v] = [b, c].map((q) => [q[0] - a[0], q[1] - a[1], q[2] - a[2]])
+      faces.push(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+    }
+    /** `turn` in degrees and `flip` along its three axes make a wrong version of it. */
+    return (t: number, turn: number, flip: number[]) => {
+      const [x, y, z] = bodyAxes(id, t)
+      const [cos, sin] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)]
+      const place = system.position(id, t)
+      const [sun, earth] = [scale(place, -1), sub(system.position('earth', t), place)].map((way) => {
+        const [a, b, c] = [x, y, z].map((axis) => dot(way, axis) / length(way))
+        return [(cos * a + sin * b) * flip[0], (cos * b - sin * a) * flip[1], c * flip[2]]
+      })
+      let sum = 0
+      for (let i = 0; i < faces.length; i += 3) {
+        const area = Math.hypot(faces[i], faces[i + 1], faces[i + 2])
+        const [lit, seen] = [sun, earth].map((way) => (faces[i] * way[0] + faces[i + 1] * way[1] + faces[i + 2] * way[2]) / area)
+        if (lit > 0 && seen > 0) sum += area * lit * seen * (1 / (lit + seen) + 0.1)
+      }
+      return sum
+    }
+  }
+  test.each(fixtures.light)('$id dims and brightens as telescopes saw', ({ id, nights }) => {
+    const light = lightOf(id)
+    /** How well five nights agree: 1 is perfect, 0 is chance. */
+    const agree = (turn: number, flip = [1, 1, 1]) => nights.reduce((sum, night) => {
+      const [seen, mine] = [night.map(([, brightness]) => brightness), night.map(([t]) => light(t, turn, flip))]
+      const [a, b] = [seen, mine].map((row) => row.map((v) => v - row.reduce((x, y) => x + y) / row.length))
+      return sum + dotOf(a, b) / Math.sqrt(dotOf(a, a) * dotOf(b, b)) / nights.length
+    }, 0)
+    const dotOf = (a: number[], b: number[]) => a.reduce((s, v, i) => s + v * b[i], 0)
+    const right = agree(0)
+    expect(right).toBeGreaterThan({ juno: 0.95, kleopatra: 0.92 }[id as string] ?? 0.75)
+    for (const turn of [20, -20, 90]) expect(agree(turn), `${turn} degrees off`).toBeLessThan(right - 0.02)
+    for (const flip of [[1, -1, 1], [1, 1, -1], [1, -1, -1]]) expect(agree(0, flip), `turned over: ${flip}`).toBeLessThan(right - 0.02)
+    // The two ends of Kleopatra are so alike that its light cannot tell them apart. Its pictures can.
+    if (id !== 'kleopatra') expect(agree(180), 'half a turn off').toBeLessThan(right - 0.02)
+  })
+
+  test('Haumea points its long ends where three measurements say', () => {
+    // How far its light had come past the middle of its bright side, in degrees, see scripts/build-constants.ts. A quarter
+    // turn later, a long end points at Earth. The first and the second are good to 4 and 5 degrees.
+    for (const [when, past] of [['2017-01-21T03:09:00Z', 75.6], ['2025-03-16T12:04:35Z', 32.1], ['2026-05-04T20:17:00Z', -25]] as const) {
+      const t = fromUnix(Date.parse(when) / 1000)
+      const earth = system.position('earth', t)
+      const emitted = t - length(sub(earth, system.position('haumea', t))) / C_KM_S / 86400
+      const [way, [x, y]] = [sub(earth, system.position('haumea', emitted)), bodyAxes('haumea', emitted)]
+      const off = 90 - (Math.atan2(dot(way, y), dot(way, x)) * 180) / Math.PI - past
+      expect(Math.abs(((off % 180) + 270) % 180 - 90), when).toBeLessThan(8)
     }
   })
 

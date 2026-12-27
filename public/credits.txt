@@ -15,8 +15,9 @@ Positions, sizes, masses, rotation
   NASA/JPL Horizons, JPL Small-Body Database, JPL Solar System Dynamics (also the elements and the discovery of moons)
   NASA NAIF and the missions Dawn, Hayabusa, Hayabusa2, and OSIRIS-REx (rotation of Ceres, Vesta, Itokawa, Ryugu, and
   Bennu), Lowry et al. 2014 (how sunlight speeds up Itokawa), Shepard et al. 2021 (rotation of Psyche), DAMIT (rotation
-  of Pallas, see below under Shapes), M. Tiscareno 2018 (rotation of Daphnis, Cassini, via NASA NAIF), Gomes-Júnior et al.
-  2020 (rotation of Phoebe)
+  of Pallas, Juno, Hygiea, and Kleopatra, see below under Shapes), ESA SPICE Service and the Rosetta mission (rotation of
+  Lutetia), M. Tiscareno 2013 and 2018 (rotation of Daphnis, Methone, Pallene, and Aegaeon, Cassini, via NASA NAIF),
+  Gomes-Júnior et al. 2020 (rotation of Phoebe), Ortiz et al. 2017 and 2026, Proudfoot et al. 2026 (rotation of Haumea)
   The articles of Wikipedia on each object, and the papers they name
   Gravity of the flat shapes of Jupiter (Durante et al. 2020), Saturn (Iess et al. 2019), Uranus (Jacobson 2014) and
   Neptune (Jacobson 2009), for the motion of their outer moons
@@ -72,8 +73,8 @@ Maps
 
 Shapes (shape-*.bin, shapes.json)
 
-  From NASA's Navigation and Ancillary Information Facility, https://naif.jpl.nasa.gov/pub/naif/, except for Pallas,
-  Ida, and the moons of Saturn.
+  From NASA's Navigation and Ancillary Information Facility, https://naif.jpl.nasa.gov/pub/naif/, except for Lutetia,
+  Pallas, Juno, Hygiea, Kleopatra, Ida, and the moons of Saturn.
   Changed: heights on an even net of longitudes and latitudes instead of triangles, with less detail and another format.
   What is wrong with them is the fault of this site and not of their makers.
 
@@ -99,6 +100,18 @@ Shapes (shape-*.bin, shapes.json)
                       DAMIT, Astronomical Institute of the Charles University, J. Durech, V. Sidorin, model 4395,
                       https://damit.cuni.cz/projects/damit/. License: CC BY 4.0,
                       https://creativecommons.org/licenses/by/4.0/. shape-pallas.bin is shared under the same license
+  Juno                Viikinkoski, M., et al., 2015, Astronomy & Astrophysics 581, L3,
+                      https://doi.org/10.1051/0004-6361/201526626, via DAMIT, model 786. License, also of
+                      shape-juno.bin: CC BY 4.0. Changed: moved to its center of volume
+  Hygiea              Vernazza, P., et al., 2020, Nature Astronomy 4, 136, https://doi.org/10.1038/s41550-019-0915-8,
+                      via DAMIT, model 4392. License, also of shape-hygiea.bin: CC BY 4.0
+  Kleopatra           Hanuš, J., et al., 2017, Astronomy & Astrophysics 601, A114,
+                      https://doi.org/10.1051/0004-6361/201629956, via DAMIT, model 1826. License, also of
+                      shape-kleopatra.bin: CC BY 4.0
+  Lutetia             Sierks, H., et al., 2011, Science 334, 487, https://doi.org/10.1126/science.1207325. Farnham, T. L.,
+                      2013, Shape Model of Asteroid 21 Lutetia, RO-A-OSINAC/OSIWAC-5-LUTETIA-SHAPE-V1.0, NASA Planetary
+                      Data System (Rosetta, ESA/MPS for OSIRIS Team), via the ESA SPICE Service. License of their file,
+                      and of shape-lutetia.bin: CC BY-NC 3.0 IGO, https://creativecommons.org/licenses/by-nc/3.0/igo/
   Psyche              Shepard, M. K., et al., 2021, The Planetary Science Journal 2, 125,
                       https://doi.org/10.3847/PSJ/abfdba, via the Psyche mission
   Ida                 Thomas, P. C., et al., 1996, Icarus 120, 20, https://doi.org/10.1006/icar.1996.0033 (Galileo, NASA).

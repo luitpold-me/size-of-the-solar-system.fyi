@@ -87,7 +87,7 @@ const leaving = (page: Page, id: Thing['id']) => page.evaluate((id) => {
 }, id)
 
 /** Those with a map or a measured shape, and those under clouds or haze. */
-const GLOBES = new Set<string>([...Object.keys(maps), ...Object.keys(shapes), 'venus', 'titan', 'uranus', 'neptune'])
+const GLOBES = new Set<string>([...Object.keys(maps), ...Object.keys(shapes), 'venus', 'titan', 'uranus', 'neptune', 'haumea', 'methone', 'pallene', 'aegaeon'])
 const todo = THINGS.filter(({ id }) => !only.length || only.includes(addressOf(id))).flatMap((thing) => {
   const { id } = thing
   const how = id === 'saturn' ? async () => SATURN : GLOBES.has(id) ? globe : 'leaving' in thing && thing.leaving ? leaving

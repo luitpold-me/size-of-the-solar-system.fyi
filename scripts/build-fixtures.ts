@@ -1,10 +1,11 @@
-/** Independent Horizons answers at arbitrary times, used only by the tests. */
-import { writeFile } from 'node:fs/promises'
-import { BODIES } from '../src/bodies.ts'
+/** Independent Horizons answers at arbitrary times, used only by the tests. `node scripts/build-fixtures.ts lutetia` asks only for these and keeps the others. */
+import { readFile, writeFile } from 'node:fs/promises'
+import { BODIES, type BodyId } from '../src/bodies.ts'
 import { ORBITS } from '../src/orbits.ts'
 import manifest from '../src/data/ephemeris.json' with { type: 'json' }
 import { J2000 } from '../src/ephemeris.ts'
 import { physical } from '../src/system.ts'
+import { download } from './download.ts'
 import { VECTORS, answer, parseState } from './horizons.ts'
 import { MOONS } from './moons.ts'
 import { outerMoons } from './outer-moons.ts'
@@ -19,6 +20,9 @@ function times(from: number, to: number, count: number, name: string) {
     return Number((from + ((i + seed / 2147483647) * (to - from)) / count).toFixed(5))
   })
 }
+const FILE = 'tests/fixtures/horizons.json'
+const only = process.argv.slice(2)
+const wanted = (id: string) => !only.length || only.includes(id)
 const day = (date: string) => Date.parse(`${date}T00:00Z`) / 86_400_000 + 2440587.5
 const sun = '500@10'
 /** What probes pass, as Horizons knows it: the planet itself, or the center of mass with its moons. */
@@ -60,7 +64,7 @@ cases.push(
 )
 
 const positions: { id: string; what: string; near?: string; t: number; p: number[] }[] = []
-for (const c of cases) {
+for (const c of cases.filter(({ id }) => wanted(id))) {
   const lines = await answer({ ...VECTORS, COMMAND: c.target, CENTER: c.center, TLIST: c.jds.join(' '), TLIST_TYPE: 'JD' })
   for (const l of lines) {
     const s = parseState(l)
@@ -70,7 +74,7 @@ for (const c of cases) {
 
 // Places of what is only shown as an orbit: they have to lie on it.
 const orbits: { id: string; t: number; p: number[] }[] = []
-for (const { id, target } of LOW) {
+for (const { id, target } of LOW.filter(({ id }) => wanted(id))) {
   const { knots, last } = ORBITS.find((o) => o.id === id)!
   const jds = times(knots[0][0] + J2000 + 1, last + J2000 - 1, 40, id)
   const lines = await answer({ ...VECTORS, COMMAND: target, CENTER: '500@399', TLIST: jds.join(' '), TLIST_TYPE: 'JD' })
@@ -81,7 +85,7 @@ for (const { id, target } of LOW) {
 const facing: { id: string; t: number; lon: number; lat: number }[] = []
 const PLANETS: Record<string, string> = { mercury: '199', venus: '299', earth: '399', mars: '499', jupiter: '599', saturn: '699', uranus: '799', neptune: '899', pluto: '999' }
 for (const { id } of BODIES) {
-  if (!physical(id)?.model || id === 'sun') continue
+  if (!physical(id)?.model || id === 'sun' || !wanted(id)) continue
   const target = PLANETS[id] ?? [...MOONS, ...TRACKS].find((t) => t.id === id)!.target
   try {
     const lines = await answer({
@@ -96,5 +100,25 @@ for (const { id } of BODIES) {
     console.log(id, 'no orientation:', String(e).slice(0, 80))
   }
 }
-await writeFile('tests/fixtures/horizons.json', JSON.stringify({ positions, facing, orbits }) + '\n')
+// How bright asteroids were while they turned, as telescopes measured it (DAMIT, CC BY 4.0): an end-to-end check of their
+// shapes, rotations, and places. From each, the five longest nights spread over the years, as days since 2000 and brightness.
+const LIGHT: Partial<Record<BodyId, number>> = { juno: 102, lutetia: 113, kleopatra: 1044 }
+const light: { id: string; nights: [t: number, brightness: number][][] }[] = []
+for (const [id, asteroid] of Object.entries(LIGHT).filter(([id]) => wanted(id))) {
+  const lines = (await download(`https://damit.cuni.cz/projects/damit/light_curves/exportAllForAsteroid/${asteroid}/plaintext`)).toString().trim().split('\n').slice(1)
+  const nights: [number, number][][] = []
+  for (let i = 0; i < lines.length;) {
+    const count = Number(lines[i++].trim().split(/\s+/)[0])
+    // The times already leave out how long the light traveled.
+    const night = lines.slice(i, i += count).map((l) => l.trim().split(/\s+/).map(Number)).map(([jd, flux]): [number, number] => [Number((jd - J2000).toFixed(5)), Number(flux.toPrecision(5))])
+    if (count >= 15 && night.at(-1)![0] - night[0][0] < 1.5) nights.push(night)
+  }
+  const long = (night: [number, number][]) => night.at(-1)![0] - night[0][0]
+  const share = nights.length / 5
+  light.push({ id, nights: [0, 1, 2, 3, 4].map((k) => nights.slice(Math.floor(k * share), Math.floor((k + 1) * share)).reduce((a, b) => (long(b) > long(a) ? b : a)))
+    .map((night) => night.filter((_, i) => i % Math.ceil(night.length / 25) === 0)) })
+}
+const before = only.length ? JSON.parse(await readFile(FILE, 'utf8')) as { positions: typeof positions; facing: typeof facing; orbits: typeof orbits; light: typeof light } : { positions: [], facing: [], orbits: [], light: [] }
+const others = <T extends { id: string }>(all: T[]) => all.filter(({ id }) => !wanted(id))
+await writeFile(FILE, JSON.stringify({ positions: [...others(before.positions), ...positions], facing: [...others(before.facing), ...facing], orbits: [...others(before.orbits), ...orbits], light: [...others(before.light ?? []), ...light] }) + '\n')
 console.log(positions.length, 'positions', facing.length, 'orientations of', new Set(facing.map((f) => f.id)).size, 'bodies')

@@ -26,6 +26,14 @@ export const SOURCES = {
   itokawaSpin: { label: 'Rotation of Itokawa that goes with its shape, NASA NAIF, Hayabusa mission', url: 'https://naif.jpl.nasa.gov/pub/naif/pds/data/hay-a-spice-6-v1.0/haysp_1000/data/pck/itokawa_gaskell_n3.tpc' },
   ryuguSpin: { label: 'Rotation of Ryugu, NASA NAIF, Hayabusa2 mission', url: 'https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/pck/ryugu_v10.tpc' },
   pallasSpin: { label: 'Rotation and shape of Pallas, DAMIT (CC BY 4.0)', url: 'https://damit.cuni.cz/projects/damit/asteroid_models/view/4395' },
+  junoSpin: { label: 'Rotation and shape of Juno, DAMIT (CC BY 4.0)', url: 'https://damit.cuni.cz/projects/damit/asteroid_models/view/786' },
+  hygieaSpin: { label: 'Rotation and shape of Hygiea, DAMIT (CC BY 4.0)', url: 'https://damit.cuni.cz/projects/damit/asteroid_models/view/4392' },
+  kleopatraSpin: { label: 'Rotation and shape of Kleopatra, DAMIT (CC BY 4.0)', url: 'https://damit.cuni.cz/projects/damit/asteroid_models/view/1826' },
+  lutetiaSpin: { label: 'Rotation of Lutetia, ESA SPICE Service, Rosetta mission', url: 'https://spiftp.esac.esa.int/data/SPICE/ROSETTA/kernels/pck/ROS_LUTETIA_RSOC_V03.TPC' },
+  haumeaSpin: { label: 'Size and direction of Haumea in 2017, Proudfoot et al. 2026', url: 'https://doi.org/10.3847/PSJ/ae77fa' },
+  haumeaLight: { label: 'How the light of Haumea changed in 2022, Ortiz et al. 2026', url: 'https://arxiv.org/abs/2603.15049' },
+  haumeaMoons: { label: 'Direction of Haumea in 2025, Proudfoot et al. 2026', url: 'https://doi.org/10.3847/2041-8213/aeace2' },
+  haumeaDay: { label: 'How long Haumea takes to turn, Ortiz et al. 2017', url: 'https://doi.org/10.1038/nature24051' },
   bennuSpin: { label: 'Rotation of Bennu, NASA NAIF, OSIRIS-REx mission', url: 'https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/pck/bennu_v17.tpc' },
   gm: { label: 'JPL DE440 masses', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc' },
   gravity: { label: 'NIST CODATA', url: 'https://physics.nist.gov/cgi-bin/cuu/Value?bg' },
@@ -82,6 +90,15 @@ export const SOURCES = {
   vestaShape: { label: 'Shape of Vesta, Dawn gravity team, Park et al. 2025', url: 'https://doi.org/10.1038/s41550-025-02533-7' },
   vestaFile: { label: 'File of the shape, Dawn at NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/DAWN/kernels/dsk/' },
   pallasShape: { label: 'Shape of Pallas, Marsset et al. 2020', url: 'https://doi.org/10.1038/s41550-019-1007-5' },
+  junoShape: { label: 'Shape of Juno, Viikinkoski et al. 2015', url: 'https://doi.org/10.1051/0004-6361/201526626' },
+  hygieaShape: { label: 'Shape of Hygiea, Vernazza et al. 2020', url: 'https://doi.org/10.1038/s41550-019-0915-8' },
+  kleopatraShape: { label: 'Shape of Kleopatra, Hanuš et al. 2017', url: 'https://doi.org/10.1051/0004-6361/201629956' },
+  kleopatraNew: { label: 'Newer pictures of Kleopatra, Marchis et al. 2021', url: 'https://doi.org/10.1051/0004-6361/202140874' },
+  largest: { label: 'Sizes of the largest asteroids, Vernazza et al. 2021', url: 'https://doi.org/10.1051/0004-6361/202141781' },
+  lutetiaShape: { label: 'Shape of Lutetia, Sierks et al. 2011', url: 'https://doi.org/10.1126/science.1207325' },
+  lutetiaSouth: { label: 'The south of Lutetia, Carry et al. 2012', url: 'https://doi.org/10.1016/j.pss.2011.12.018' },
+  lutetiaFile: { label: 'File of the shape, ESA SPICE Service (CC BY-NC 3.0 IGO)', url: 'https://spiftp.esac.esa.int/data/SPICE/ROSETTA/kernels/dsk/' },
+  eggs: { label: 'Shapes of Methone, Pallene, and Aegaeon, Thomas et al. 2013', url: 'https://doi.org/10.1016/j.icarus.2013.07.022' },
   psycheShape: { label: 'Shape and rotation of Psyche, Shepard et al. 2021', url: 'https://doi.org/10.3847/PSJ/abfdba' },
   psycheFile: { label: 'File of the shape, Psyche mission at NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/dsk/' },
   lowry: { label: 'How sunlight speeds up Itokawa, Lowry et al. 2014', url: 'https://doi.org/10.1051/0004-6361/201322602' },
@@ -348,7 +365,19 @@ const SHAPED: Partial<Record<BodyId, Note & { size?: string; missing?: string; s
   bennu: { text: tr('Its shape was measured by a laser on OSIRIS-REx.'), source: ['bennuShape', 'bennuFile'] },
   vesta: { text: tr('Its shape was measured in pictures by Dawn.'), source: ['vestaShape', 'vestaFile'] },
   pallas: { text: tr`Its shape was worked out from Earth, with telescope pictures and from how its brightness changes. It is good to about ${formatKm(6, 1)}.`, source: ['pallasShape', 'pallasSpin'], size: tr('The size above is that of a smooth body. It is larger, because the real one is flattened in the south.'), missing: tr('The 36 craters that telescopes found on it are missing, too.') },
+  lutetia: { text: tr`Its shape was measured in pictures by Rosetta. The far south was dark then, so there it comes from telescopes on Earth. From north to south, it can be off by about ${formatKm(13, 2)}.`, source: ['lutetiaShape', 'lutetiaSouth', 'lutetiaFile'] },
+  juno: { text: tr('Its shape was worked out from Earth, with telescope pictures, radio pictures, and from how its brightness changes.'), source: ['junoShape', 'junoSpin', 'largest'], size: tr('The size above is that of a smooth body, from newer pictures. It has about 8% more volume.') },
+  hygiea: { text: tr`Its shape was worked out from Earth, with telescope pictures and from how its brightness changes. It can be off by about ${formatKm(7, 1)}.`, source: ['hygieaShape', 'hygieaSpin', 'largest'] },
+  kleopatra: { text: tr('Its shape was worked out from Earth, with telescope pictures, stars that it passed in front of, and from how its brightness changes.'), source: ['kleopatraShape', 'kleopatraSpin', 'kleopatraNew'], size: tr('The size above, from radar, means the same. Newer pictures show the same length, but about 12% less volume.') },
   psyche: { text: tr`Its shape was worked out from Earth, with radar, telescope pictures, and stars that it passed in front of. It can be off by about ${formatKm(8, 1)}.`, source: ['psycheShape', 'psycheFile'], size: tr('The size above, from the paper about it, means the same.') },
+}
+
+/** Smooth bodies whose three lengths are nearly all there is to know about their shape. */
+const EGGS: Partial<Record<BodyId, Note>> = {
+  haumea: { text: tr('It turns so fast that it is stretched like an egg. It is shown as the smooth body that fits best how it covered a star in 2017 and how its brightness changes.'), source: ['haumeaSpin'] },
+  methone: { text: tr('Cassini found it as smooth as an egg, unlike any other small body seen until then. So it is shown as one, with the length, width, and height that were measured.'), source: ['eggs'] },
+  pallene: { text: tr('Cassini found it as smooth as an egg, unlike any other small body seen until then. So it is shown as one, with the length, width, and height that were measured.'), source: ['eggs'] },
+  aegaeon: { text: tr`Cassini saw it only a few pixels wide. It is shown as the smooth egg that fits those pictures best. Its length, width, and height can be off by up to ${formatKm(0.2, 1)}.`, source: ['eggs'] },
 }
 
 /** Small swings around the direction to the planet, and of the axis. */
@@ -381,12 +410,16 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   ida: [{ text: tr('No map of it is shown. The one made from Galileo’s pictures holds only fine detail, not how bright the ground is, and it has gaps.'), source: ['idaFile'] }, { text: tr('How it turns was measured until 1993. The farther from then, the less certain it is which side it shows.'), source: ['pck'] }, { text: tr('Its small moon Dactyl is not shown.'), source: ['wikipedia'] }],
   didymos: [{ text: tr('Its small moon Dimorphos is not shown.'), source: ['wikipedia'] }],
   eris: [{ text: tr('Its moon Dysnomia is not shown.'), source: ['wikipedia'] }],
-  haumea: [{ text: tr('Its moons Hiʻiaka and Namaka are not shown, nor is its ring.'), source: ['wikipedia'] }],
+  haumea: [{ text: tr('How it turns was worked out from Earth, between 2017 and 2025. The farther from those years, the less certain it is where its long ends point.'), source: ['haumeaSpin', 'haumeaMoons', 'haumeaLight', 'haumeaDay'] }, { text: tr('Its moons Hiʻiaka and Namaka are not shown, nor is its ring.'), source: ['wikipedia'] }],
   makemake: [{ text: tr('Its small moon is not shown.'), source: ['wikipedia'] }],
   itokawa: [NO_MAP, { text: tr('Sunlight slowly speeds up its rotation. That is included, as measured until 2013. The farther from then, the less certain it is which side it shows.'), source: ['itokawaSpin', 'lowry'] }],
   ryugu: [{ text: tr('How it turns was measured in 2018 and 2019. The farther from then, the less certain it is which side it shows.'), source: ['ryuguSpin'] }],
   bennu: [{ text: tr('Sunlight slowly speeds up its rotation. That is included, as measured until 2020. The farther from then, the less certain it is which side it shows.'), source: ['bennuSpin'] }],
   pallas: [{ text: tr('How it turns was worked out from Earth, between 1951 and 2019. The farther from those years, the less certain it is which side it shows.'), source: ['pallasSpin', 'pallasShape'] }],
+  juno: [{ text: tr('How it turns was worked out from Earth, between 1954 and 2015. The farther from those years, the less certain it is which side it shows.'), source: ['junoSpin', 'junoShape'] }],
+  hygiea: [{ text: tr('How it turns was worked out from Earth, between 1954 and 2018. The farther from those years, the less certain it is which side it shows.'), source: ['hygieaSpin', 'hygieaShape'] }],
+  kleopatra: [{ text: tr('How it turns was worked out from Earth, between 1977 and 2006. The farther from those years, the less certain it is which side it shows.'), source: ['kleopatraSpin', 'kleopatraShape'] }, { text: tr('Its two small moons Alexhelios and Cleoselene are not shown.'), source: ['wikipedia'] }],
+  lutetia: [{ text: tr('How it turns was measured until 2010. The farther from then, the less certain it is which side it shows.'), source: ['lutetiaSpin'] }],
   psyche: [{ text: tr('How it turns was worked out from Earth, until 2019. The farther from then, the less certain it is which side it shows.'), source: ['psycheShape'] }],
   titan: [{ text: tr('An orange haze hides its ground.'), source: ['wikipedia'] }],
   uranus: [
@@ -649,6 +682,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   } else if (b.lengths) notes.push({ text: tr('Its real shape is not round. Which way it points at a given time is not known here, so it is shown as a ball of the same volume.'), source: [b.from.size!] })
   // Only larger ones are made round by their own weight.
   else if (parent && !b.model && b.radii[0] === b.radii[2] && b.radii[0] < 200) notes.push({ text: tr('Only its average size is known well, not its shape. It is shown as a ball.'), source: [b.from.size!] })
+  else if (EGGS[id]) notes.push(EGGS[id])
   else if (b.model && b.radii[1] < b.radii[0] * 0.95) notes.push({ text: tr('Its real shape is irregular. It is shown as a smooth body with the same length, width, and height.'), source: [b.from.size!] })
   notes.push(...motion)
   return notes

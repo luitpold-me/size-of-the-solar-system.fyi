@@ -2,13 +2,14 @@
  * Builds src/data/ephemeris-*.bin from JPL Horizons data. The first run downloads about 300 MB,
  * one request at a time; later runs use .cache. Fitting runs on several processor cores.
  * With ids behind the command, only those curves are fitted again: `node scripts/build-ephemeris.ts webb@earth lucy`.
+ * `--add lutetia` puts new asteroids or probes behind what is in the files already, and asks JPL for nothing else.
  */
 import { execFile } from 'node:child_process'
 import { readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { gzipSync } from 'node:zlib'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import { info, type BodyId } from '../src/bodies.ts'
 import type { CurveMeta, EphemerisManifest, TrackMeta, WavesMeta } from '../src/ephemeris.ts'
 import { sways } from '../src/system.ts'
@@ -17,13 +18,14 @@ import { MOONS, grids } from './moons.ts'
 import { PLANETS, outerMoons, pathOf, pullsOf } from './outer-moons.ts'
 import { TRACKS, load } from './tracks.ts'
 
-const OUTER = await outerMoons()
-for (const t of TRACKS) await load(t)
-for (const m of MOONS) await grids(m)
+const adding = process.argv[2] === '--add'
+const only = process.argv.slice(adding ? 3 : 2)
+const OUTER = adding ? [] : await outerMoons()
+for (const t of TRACKS) if (!adding || only.includes(t.id)) await load(t)
+if (!adding) for (const m of MOONS) await grids(m)
 for (const m of OUTER) await pathOf(m)
 
 const run = promisify(execFile)
-const only = process.argv.slice(2)
 async function fit(ids: string[]) {
   const waiting = ids.filter((id) => !only.length || only.includes(id))
   await Promise.all(Array.from({ length: Math.max(1, availableParallelism() >> 1) }, async () => {
@@ -53,10 +55,14 @@ function fold({ pieces, groups }: TrackMeta, data: Buffer) {
 /** What the view of the whole system shows, and the moons without which its planets would stand a bit beside their places. */
 const isFirst = ({ id, center }: CurveMeta) => id === 'emb' || ['Planet', 'Dwarf planet'].includes(info(id as BodyId)?.kind) || (info(id as BodyId)?.parent !== undefined && sways(id as BodyId, { center }))
 
-const ids = [...TRACKS, ...MOONS, ...OUTER].map((x) => x.id)
-const curves: EphemerisManifest['curves'] = { first: [], rest: [] }
-const parts: Record<keyof typeof curves, Buffer[]> = { first: [], rest: [] }
-const sizes = { first: 0, rest: 0 }
+const manifestFile = 'src/data/ephemeris.json'
+const before = adding ? (JSON.parse(await readFile(manifestFile, 'utf8')) as EphemerisManifest) : null
+const old = async (part: string) => (adding ? [gunzipSync(await readFile(`src/data/ephemeris-${part}.bin`))] : [])
+const ids = adding ? only : [...TRACKS, ...MOONS, ...OUTER].map((x) => x.id)
+const curves: EphemerisManifest['curves'] = before?.curves ?? { first: [], rest: [] }
+if ([...curves.first, ...curves.rest].some(({ id }) => ids.includes(id))) throw new Error('Already in the files')
+const parts: Record<keyof typeof curves, Buffer[]> = { first: await old('first'), rest: await old('rest') }
+const sizes = { first: parts.first[0]?.byteLength ?? 0, rest: parts.rest[0]?.byteLength ?? 0 }
 for (const id of ids) {
   const meta = JSON.parse(await readFile(`${CACHE}fit/${id}.json`, 'utf8')) as CurveMeta
   const data = await readFile(`${CACHE}fit/${id}.bin`)
@@ -73,7 +79,7 @@ for (const id of ids) {
 }
 /** The day of the oldest answer from JPL that went into this. */
 const answers = await Promise.all((await readdir(`${CACHE}horizons`)).map((name) => stat(`${CACHE}horizons/${name}`)))
-const manifest: EphemerisManifest = {
+const manifest: EphemerisManifest = before ?? {
   source: 'https://ssd.jpl.nasa.gov/horizons/',
   retrieved: new Date(Math.min(...answers.map((a) => a.mtimeMs))).toISOString().slice(0, 10),
   frame: 'ICRF, ecliptic J2000 axes, geometric, TDB',
@@ -83,8 +89,9 @@ const manifest: EphemerisManifest = {
 }
 // Compressed here, because servers leave files alone that they do not know.
 for (const part of ['first', 'rest'] as const) {
+  if (adding && parts[part].length === 1) continue
   const file = gzipSync(Buffer.concat(parts[part]), { level: 9 })
   await writeFile(`src/data/ephemeris-${part}.bin`, file)
   console.log(`${part}: ${curves[part].length} curves, ${(file.length / 1024).toFixed(0)} KB`)
 }
-await writeFile('src/data/ephemeris.json', JSON.stringify(manifest) + '\n')
+await writeFile(manifestFile, JSON.stringify(manifest) + '\n')

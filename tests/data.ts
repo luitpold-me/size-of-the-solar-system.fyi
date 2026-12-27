@@ -16,4 +16,6 @@ export const fixtures = JSON.parse(readFileSync('tests/fixtures/horizons.json', 
   positions: { id: BodyId | 'emb'; what: 'curve' | 'position' | 'wobble' | 'flyby' | 'departure'; near?: BodyId; t: number; p: Vec3 }[]
   orbits: { id: OrbitId; t: number; p: Vec3 }[]
   facing: { id: BodyId; t: number; lon: number; lat: number }[]
+  /** Nights of measured brightness: days since 2000, and a number that means something only within its night. */
+  light: { id: BodyId; nights: [t: number, brightness: number][][] }[]
 }

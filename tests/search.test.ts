@@ -34,7 +34,7 @@ test('kinds match too, but after names, and nothing is cut off', () => {
   expect(names('probe').length).toBe(20)
   expect(names('juno').slice(0, 2)).toEqual(['Juno', 'Juno (probe)'])
   expect(names('moons').length).toBe(460)
-  expect(names('asteroids').length).toBe(12)
+  expect(names('asteroids').length).toBe(14)
   expect(names('xyz')).toEqual([])
 })
 
