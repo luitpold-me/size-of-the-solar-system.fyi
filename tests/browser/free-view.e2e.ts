@@ -3,8 +3,8 @@ import { MAX_HEIGHT } from '../../src/camera.ts'
 import { drag, expect, eyeFrom, frames, goTo, length, openDetails, openMenu, place, start, sub, test, title } from './app.ts'
 
 const EARTH = 6378
-/** The middle above the ruler, a bit to the right because of the words, px. */
-const middle = async (page: Page) => [1200 * 0.55, (await page.locator('#scale').boundingBox())!.y / 2]
+/** The middle above the ruler, px: a bit to the right because of the words, or beside the details. */
+const middle = async (page: Page) => [((await page.locator('#panel').boundingBox())?.x ?? 1200) * 0.55, (await page.locator('#scale').boundingBox())!.y / 2]
 
 test('dragging within the brackets turns around what they mark and keeps the distance', async ({ page }) => {
   await start(page, 'free')
@@ -22,11 +22,11 @@ test('dragging within the brackets turns around what they mark and keeps the dis
 test('dragging beside what is chosen turns around that spot, and a click there lets go of it', async ({ page }) => {
   await start(page, 'free')
   await goTo(page, 'earth')
-  const eye = await eyeFrom(page, 'earth')
-  await drag(page, [200, 300], [320, 300])
+  const [eye, there] = [await eyeFrom(page, 'earth'), await place(page, 'earth')]
+  await drag(page, [100, 300], [220, 300])
   const moved = await place(page, 'earth')
   // Earth moves around the spot, so it leaves its place and its distance changes.
-  expect(Math.abs(moved.x - 660)).toBeGreaterThan(15)
+  expect(Math.abs(moved.x - there.x)).toBeGreaterThan(15)
   expect(Math.abs(length(await eyeFrom(page, 'earth')) / length(eye) - 1)).toBeGreaterThan(0.01)
   await expect(title(page)).toHaveText('Earth')
   await openDetails(page)
@@ -45,6 +45,9 @@ test('dragging beside what is chosen turns around that spot, and a click there l
   await expect(page.locator('#title')).toBeHidden()
   // Escape does the same.
   await goTo(page, 'mars')
+  await expect(title(page)).toHaveText('Mars')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#panel')).toBeHidden()
   await expect(title(page)).toHaveText('Mars')
   await page.keyboard.press('Escape')
   await expect(page.locator('#title')).toBeHidden()
@@ -116,6 +119,75 @@ test('the wheel goes to the surface and no further, and out again', async ({ pag
   expect(await above()).toBeGreaterThan(EARTH * 0.049)
   await wheel(50, 300)
   await expect.poll(above).toBeGreaterThan(before * 2)
+})
+
+/** Turns the wheel so many steps, each in a frame of its own, and lets it rest, so that the next turn is a new one. */
+async function wheel(page: Page, steps: number, by: number) {
+  for (let i = 0; i < steps; i++) {
+    await page.mouse.wheel(0, by)
+    await frames(page, 1)
+  }
+  await page.waitForTimeout(300)
+}
+/** The whole system from an angle, on a date on which the planets always stand the same. */
+const EMPTY = '/#at=sun&view=free&km=8e9&turn=-45,25&time=2026-12-24T00:00:00Z&paused'
+const isBehind = (page: Page) => page.evaluate(() => { const { app } = window; const { forward } = app.camera.basis(); return app.eye().reduce((sum, x, i) => sum + x * forward[i], 0) > 0 })
+
+for (const [where, x, y] of [['right of', 900, 300], ['above', 640, 120], ['left below', 300, 600]] as const) {
+  test(`out of empty space, zooming out leads back on the way in, ${where} the Sun`, async ({ page }) => {
+    await page.goto(EMPTY)
+    await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+    const before = [await eyeFrom(page, 'sun'), await place(page, 'sun')] as const
+    await page.mouse.move(x, y)
+    await wheel(page, 25, -200)
+    // Past everything: the Sun is behind, and there is nothing left to see.
+    expect(await isBehind(page)).toBe(true)
+    await wheel(page, 25, 200)
+    const after = [await eyeFrom(page, 'sun'), await place(page, 'sun')] as const
+    expect(length(sub(after[0], before[0])) / length(before[0])).toBeLessThan(1e-6)
+    expect(Math.hypot(after[1].x - before[1].x, after[1].y - before[1].y)).toBeLessThan(0.1)
+  })
+}
+
+test('after a turn in empty space, zooming out goes straight back, until the Sun is in view', async ({ page }) => {
+  await page.goto(EMPTY)
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  await page.mouse.move(900, 300)
+  await wheel(page, 25, -200)
+  await page.keyboard.down('Control')
+  await drag(page, [600, 300], [700, 340])
+  await page.keyboard.up('Control')
+  expect(await isBehind(page)).toBe(true)
+  const away = length(await eyeFrom(page, 'sun'))
+  await page.mouse.move(500, 300)
+  await expect(async () => {
+    await wheel(page, 2, 200)
+    const { x, y, visible } = await place(page, 'sun')
+    expect(visible).toBe(true)
+    // Everything draws together where the pointer is.
+    expect(Math.hypot(x - 500, y - 300)).toBeLessThan(150)
+  }).toPass({ timeout: 20_000 })
+  expect(length(await eyeFrom(page, 'sun')) / away).toBeLessThan(100)
+})
+
+test('the ruler brings back what is behind the eye, and works for a probe', async ({ page }) => {
+  await page.goto(EMPTY)
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  await page.mouse.move(900, 300)
+  await wheel(page, 12, -200)
+  expect(await isBehind(page)).toBe(true)
+  const pull = async (dx: number) => {
+    const { y } = (await page.locator('#scale').boundingBox())!
+    await drag(page, [600, y + 6], [600 + dx, y + 6])
+  }
+  await pull(60)
+  await expect.poll(async () => (await place(page, 'sun')).visible).toBe(true)
+  await goTo(page, 'voyager1')
+  const far = length(await eyeFrom(page, 'voyager1'))
+  await pull(60)
+  await expect.poll(async () => length(await eyeFrom(page, 'voyager1')) / far).toBeGreaterThan(3)
+  await pull(-120)
+  await expect.poll(async () => length(await eyeFrom(page, 'voyager1')) / far).toBeLessThan(0.5)
 })
 
 test('the right button slides, Ctrl looks around in place', async ({ page }) => {

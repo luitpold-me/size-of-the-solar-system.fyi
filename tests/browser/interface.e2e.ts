@@ -168,7 +168,8 @@ test('names can be switched off, and come back for what is pointed at', async ({
   await frames(page)
   expect(await named(page)).toEqual([])
   await expect(page.locator('.leaders .brackets')).toBeVisible()
-  await expect(page.locator('.leaders .lead')).toBeVisible()
+  // Straight up from the name, it has no width, and for the test nothing without a width is visible.
+  await expect(page.locator('.leaders .lead')).not.toHaveCSS('display', 'none')
 })
 
 test.describe('on a phone', () => {
@@ -708,7 +709,7 @@ test('a button that goes away hands the keyboard on', async ({ page }) => {
   await start(page, 'free')
   await page.evaluate(() => window.app.select('saturn'))
   await expect.poll(async () => (await place(page, 'saturn')).radius).toBeGreaterThan(40)
-  await drag(page, [900, 200], [600, 500])
+  await drag(page, [780, 200], [480, 500])
   await page.locator('#center').focus()
   await page.keyboard.press('Enter')
   await expect(page.locator('#center')).toBeHidden()
@@ -874,3 +875,66 @@ for (const [width, height] of [[390, 780], [1200, 800], [780, 360]]) {
     await expect(ruler).toBeHidden()
   })
 }
+
+test('on a wide screen, the details open with whatever is chosen, and closed they wait for the next one', async ({ page }) => {
+  await start(page)
+  const panel = page.locator('#panel')
+  await expect(panel).toBeHidden()
+  await search(page, 'mars')
+  await expect(panel).toBeVisible()
+  await expect(page.locator('#title .details')).toHaveAttribute('aria-expanded', 'true')
+  await page.keyboard.press('Escape')
+  await expect(panel).toBeHidden()
+  await expect(title(page)).toHaveText('Mars')
+  await search(page, 'mars')
+  await frames(page)
+  await expect(panel).toBeHidden()
+  for (const name of ['hubble', 'kuiper belt', 'orion']) {
+    await search(page, name)
+    await expect(panel, name).toBeVisible()
+    await page.keyboard.press('Escape')
+  }
+  await search(page, 'moon')
+  await expect(panel).toBeVisible()
+  await page.keyboard.press('h')
+  await expect(panel).toBeHidden()
+  // Without room beside the view, they would cover it.
+  await page.setViewportSize({ width: 900, height: 800 })
+  await search(page, 'jupiter')
+  await expect(title(page)).toHaveText('Jupiter')
+  await frames(page)
+  await expect(panel).toBeHidden()
+})
+
+test('the words of a long name end before the details begin', async ({ page }) => {
+  await page.setViewportSize({ width: 950, height: 700 })
+  await start(page)
+  for (const name of ['Psyche (probe)', 'Triangulum Australe', 'Sagittarius A*']) {
+    await search(page, name)
+    await expect(page.locator('#title h1')).toHaveText(name)
+    const [left, right] = await page.evaluate(() => [document.querySelector('#panel')!.getBoundingClientRect().left, Math.max(...[...document.querySelectorAll('#title > *')].map((el) => el.getBoundingClientRect().right))])
+    expect(left, name).toBeGreaterThan(500)
+    expect(right, name).toBeLessThanOrEqual(left)
+  }
+})
+
+test('the numbers of several sources stand together, and each can be hit', async ({ page }) => {
+  await start(page)
+  await search(page, 'sun')
+  const groups = await page.locator('#panel sup').evaluateAll((all) => all.filter((el) => el.children.length > 2 && el.checkVisibility()).map((el) => [...el.children].map((a) => {
+    const range = document.createRange()
+    range.selectNodeContents(a)
+    const [box, text] = [a.getBoundingClientRect(), range.getBoundingClientRect()]
+    return { left: box.left, right: box.right, width: box.width, height: box.height, from: text.left, to: text.right }
+  })))
+  expect(groups.length).toBeGreaterThan(0)
+  for (const group of groups) group.forEach((a, i) => {
+    expect(a.width).toBeGreaterThan(12)
+    expect(a.height).toBeGreaterThanOrEqual(24)
+    if (!i) return
+    // Apart like words, and what can be hit ends where the next begins.
+    expect(a.from - group[i - 1].to).toBeGreaterThan(4)
+    expect(a.from - group[i - 1].to).toBeLessThan(8)
+    expect(a.left).toBeGreaterThanOrEqual(group[i - 1].right - 0.01)
+  })
+})

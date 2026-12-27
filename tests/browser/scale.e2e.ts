@@ -152,8 +152,9 @@ test.describe('with motion', () => {
       // In the free view, the height that the camera keeps belongs to whatever is nearest, and that can be Phobos.
       const shown = async () => (mode === 'free' ? 2 * TAN * length(await eyeFrom(page, 'mars')) : await height(page))
       await expect.poll(async () => Math.log10(await shown())).toBeCloseTo(2 + (at * DECADES) / width, 2)
-      // In the middle above the ruler, a bit to the right because of the words.
-      await expect.poll(async () => (await place(page, 'mars')).x).toBeCloseTo(660, 0)
+      // In the middle above the ruler and beside the details, a bit to the right because of the words.
+      const free = (await page.locator('#panel').boundingBox())!.x
+      await expect.poll(async () => (await place(page, 'mars')).x).toBeCloseTo(free * 0.55, 0)
       expect((await place(page, 'mars')).y).toBeCloseTo((await page.locator('#scale').boundingBox())!.y / 2, 0)
     })
   }

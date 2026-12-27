@@ -20,7 +20,7 @@ const words = (page: Page, shown: boolean) => page.evaluate((shown) => { for (co
 
 /** A map of an empty place between the planets. */
 async function nowhere(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, orbits: false, names: false, dots: false, belts: false, borders: false, ...JSON.parse(localStorage.getItem('settings') ?? '{}') })))
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, orbits: false, names: false, dots: false, belts: false, borders: false, corners: false, ...JSON.parse(localStorage.getItem('settings') ?? '{}') })))
   await page.goto('/#at=sun&view=top&km=300000000&turn=0,90')
   await page.waitForFunction(() => window.app?.complete)
   await page.evaluate(() => { const { camera } = window.app; camera.offset = [2e9, 2e9, 0] })

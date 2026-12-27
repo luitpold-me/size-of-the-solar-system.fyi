@@ -29,7 +29,8 @@ test('far from everything, signs point to the Sun and Earth and lead back into v
   await page.keyboard.press('Enter')
   await frames(page)
   await expect(signs(page)).toHaveCount(0)
-  await expect(page.locator('#title')).toBeFocused()
+  // Where the probe is described.
+  await expect(page.locator('#panel .body')).toBeFocused()
   await expect(title(page)).toHaveText('New Horizons')
   for (const id of ['sun', 'newhorizons'] as const) expect((await place(page, id)).visible, id).toBe(true)
 })
@@ -38,6 +39,8 @@ test('signs stay away where something else is in view', async ({ page }) => {
   await start(page)
   for (const id of ['mars', 'juno', 'webb', 'vesta'] as const) {
     await goTo(page, id)
+    // In so small a window, the details leave no room beside a long name, and things would lie behind it.
+    await page.locator('#panel .close').click()
     await expect(signs(page), id).toHaveCount(0)
   }
   await page.keyboard.press('4')

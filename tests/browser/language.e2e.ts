@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, frames, openMenu, place, search, start, test, title } from './app.ts'
+import { expect, frames, openDetails, openMenu, place, search, start, test, title } from './app.ts'
 
 /** The families of all typefaces that were loaded. */
 const typefaces = (page: Page) => page.evaluate(async () => {
@@ -46,7 +46,7 @@ test.describe('far from Greenwich', () => {
   test('the clock shows the time of the visitor, with 24 or 12 hours, and units can be changed', async ({ page }) => {
     const clock = page.locator('#clock time')
     const detail = async () => {
-      await page.getByRole('button', { name: 'Details' }).click()
+      await openDetails(page)
       return page.locator('#panel').innerText()
     }
     await page.goto('/#at=mars&view=top&km=20000&turn=0,90&card=mars&time=2026-07-04T22:05:00Z&paused')

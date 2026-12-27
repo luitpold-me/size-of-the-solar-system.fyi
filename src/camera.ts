@@ -82,6 +82,29 @@ export function topPose(height: number) {
   return { yaw: yaw + shortest(DISK.yaw - yaw) * share, pitch: pitch + (DISK.pitch - pitch) * share }
 }
 
+/** A way out keeps so many radii away from the middle of a globe that stands in it. */
+const CLEAR = 3
+/**
+ * The way out of a view: straight back, or around a globe that stands there. Its middle is at `globe`, seen from the eye.
+ * From close to its ground, the way also leads up. `up` decides the side if the globe is exactly behind.
+ */
+export function wayOut(back: Vec3, globe: Vec3, radius: number, up: Vec3): Vec3 {
+  const far = length(globe)
+  const along = dot(globe, back)
+  const beside = sub(scale(back, along), globe)
+  const clear = CLEAR * radius
+  if (along <= 0 || length(beside) >= clear) return back
+  const down = scale(globe, 1 / far)
+  /** Across the line to the middle of the globe, to the side on which the way back passes it already. */
+  const across = (v: Vec3) => sub(v, scale(down, dot(v, down)))
+  const side = unit(across(length(beside) > 0.02 * far ? beside : up))
+  if (far > clear) {
+    const sine = clear / far
+    return add(scale(side, sine), scale(down, Math.sqrt(1 - sine * sine)))
+  }
+  return unit(sub(side, scale(down, (clear - far) / (clear - radius))))
+}
+
 /** Smooth zoom-and-pan path (van Wijk and Nuij, 2003). `left` is the share of the way still to go. */
 function flightPath(distance: number, h0: number, h1: number) {
   const rho = 1.3
@@ -122,6 +145,8 @@ export class Camera {
   fovTo = FOV
   private flight: Flight | null = null
   private zoomLeft = 0
+  /** Free camera only: the way that zooming into empty space has led, piece by piece. Zooming out leads back on it, unless the view has gone elsewhere since. */
+  private trail: { zoom: number; way: Vec3 }[] = []
   private anchor: { x: number; y: number; body: boolean } | null = null
   private velocity: Vec3 = [0, 0, 0]
   /** Where the eye was when `moved` was last asked, relative to the followed body. Nothing after a cut. */
@@ -217,6 +242,12 @@ export class Camera {
   private stop() {
     this.velocity = [0, 0, 0]
     this.zoomLeft = 0
+    this.forget()
+  }
+
+  /** From here on, zooming out goes by what is in view, and not back on the way that led here. */
+  forget() {
+    this.trail = []
   }
 
   /** Free camera only: swing to the lit side, a little off the Sun's direction to keep some shadow. */
@@ -255,6 +286,7 @@ export class Camera {
     const from = this.persp === 1 ? toView(pivot, this.eye, this.basis()) : null
     this.pose = null
     this.flight = null
+    this.forget()
     this.yaw += yaw
     this.pitch = Math.max(-STEEPEST, Math.min(STEEPEST, this.pitch + pitch))
     if (!from) return
@@ -266,6 +298,7 @@ export class Camera {
   slide(dx: number, dy: number, depth: number) {
     this.pose = null
     this.flight = null
+    this.forget()
     const { right, up } = this.basis()
     this.offset = add(this.offset, add(scale(right, -dx * depth * this.tan), scale(up, dy * depth * this.tan)))
   }
@@ -273,6 +306,7 @@ export class Camera {
   private turnTo(yaw: number, pitch: number) {
     // While perspective still fades in, the eye is too far out to turn around it.
     const eye = this.persp === 1 ? this.eye : null
+    this.forget()
     this.yaw = yaw
     this.pitch = Math.max(-STEEPEST, Math.min(STEEPEST, pitch))
     if (eye) this.offset = add(eye, scale(this.basis().forward, 1 / this.k))
@@ -294,12 +328,13 @@ export class Camera {
   /**
    * One frame of flying. `reach` is the distance to the nearest surface: far from
    * everything you cross astronomical units, close to a planet you creep.
-   * `thrust` is the wanted direction: right, up, forward. `toward` is where zooming goes.
+   * `thrust` is the wanted direction: right, up, forward. `toward` is where zooming goes, `solid` if that has a surface.
    */
-  fly(thrust: Vec3, reach: number, dt: number, toward?: { direction: Vec3; km: number }) {
+  fly(thrust: Vec3, reach: number, dt: number, toward?: { direction: Vec3; km: number; solid?: boolean }) {
     if (length(thrust)) {
       this.flight = null
       this.pose = null
+      this.forget()
     }
     const s = 1 - Math.exp(-dt * 8)
     this.velocity = add(this.velocity, scale(sub(thrust, this.velocity), s))
@@ -312,9 +347,29 @@ export class Camera {
     else if (Math.abs(this.zoomLeft) > 1e-4) {
       const step = this.zoomLeft * (this.calm() ? 1 : s * 1.6)
       this.zoomLeft -= step
-      move = add(move, scale(toward.direction, toward.km * (1 - Math.exp(step))))
+      const [back, left] = this.retrace(step)
+      const way = scale(toward.direction, toward.km * (1 - Math.exp(left)))
+      if (step < 0) {
+        if (toward.solid) this.forget()
+        else this.trail.push({ zoom: -step, way })
+      }
+      move = add(move, add(back, way))
     }
     this.offset = add(this.offset, move)
+  }
+
+  /** The way back on the trail for so much zooming out, and how much zooming is left where the trail ends. */
+  private retrace(zoom: number): [Vec3, number] {
+    let back: Vec3 = [0, 0, 0]
+    while (zoom > 0 && this.trail.length) {
+      const last = this.trail.at(-1)!
+      const share = Math.min(1, zoom / last.zoom)
+      back = sub(back, scale(last.way, share))
+      if (share === 1) this.trail.pop()
+      else this.trail[this.trail.length - 1] = { zoom: last.zoom - zoom, way: scale(last.way, 1 - share) }
+      zoom -= share * last.zoom
+    }
+    return [back, zoom]
   }
 
   /** Put the eye at a point relative to the followed body, without turning. */
@@ -350,6 +405,7 @@ export class Camera {
     this.flight = null
     if (this.mode === 'free') this.pose = null
     this.anchor = null
+    this.forget()
     this.zoomLeft = logFactor
   }
 

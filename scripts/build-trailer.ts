@@ -70,6 +70,8 @@ async function open(shot: ShotName, viewport = WINDOW): Promise<Page> {
   }, shot === 'galaxy')
   await page.goto(address + LINKS[shot])
   await page.waitForFunction(() => window.app?.complete)
+  // The details open by themselves with whatever a link has chosen. In the film, only Saturn has them.
+  if (await page.locator('#panel').isVisible()) await page.locator('#panel .close').click()
   await page.evaluate(async ([file, shot]) => {
     const film: Film = await import(/* @vite-ignore */ file)
     Object.assign(window, { film })

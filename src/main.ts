@@ -13,7 +13,7 @@ import starsFile from './data/stars.bin?url'
 import distancesFile from './data/distances.bin?url'
 import { Belts } from './belts.ts'
 import { borderOf, type BorderId } from './borders.ts'
-import { basisOf, Camera, FOV, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toView, type Mode } from './camera.ts'
+import { basisOf, Camera, FOV, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toView, wayOut, type Mode } from './camera.ts'
 import { Dust } from './dust.ts'
 import { loadCurves, type Curve, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
 import { SOURCES, absence, facts, formatAu, formatDuration, formatFar, lightTime, monthOf, nightNotes, noteOf, orbitAbsence, orbitFacts, orbitNotes, roughly, shortDay, yearLeft, type Fact } from './facts.ts'
@@ -831,7 +831,9 @@ async function start() {
     radius: number
     /** Direction in which the point was seen. */
     ray: Vec3
-    /** What zooming out leads away from instead, when nothing near is in view. */
+    /** Nothing says how deep the point lies. Then the pace is that of flying, on the way in as on the way out. */
+    open?: boolean
+    /** What zooming out holds instead, when the body belongs to the sky. */
     back?: Grip
   }
   /** The first globe on a line of sight. Close to the ground it can fill the view while its center lies behind the eye. */
@@ -879,35 +881,40 @@ async function start() {
     const ray = camera.rayAt(...pointAt(x, y))
     if (figure() && !fromHome()) return { base: 'sun', offset: scale(shapeOf(figure()!, table).toward, (shapeOf(figure()!, table).away.at(-1)! / 2) * LY_KM), radius: 0, ray }
     const body = (id: BodyId): Grip => ({ base: id, offset: [0, 0, 0], radius: radiusOf(id), ray })
-    // Straight back would end in the ground of what is in focus, if that lies behind the eye.
-    const focus = sub(targetPosition(), eye)
-    const back = target !== 'photon' && dot(focus, forward) < 0 ? body(target) : undefined
     const under = !hand.finger ? nearest(x, y, 24) : use === 'turn' ? focused() : goalAt(x, y)
-    // What is a thousand times farther away belongs to the sky: one step back from a star would already lose the planet.
-    if (under) return back && length(sub(system.position(under, t), eye)) > 1000 * length(focus) ? { ...body(under), back } : body(under)
+    if (under) {
+      const sky = length(sub(system.position(under, t), eye)) > 1000 * length(sub(targetPosition(), eye))
+      // What is a thousand times farther away belongs to the sky: one step back from a star would already lose the planet.
+      return sky && use === 'zoom' ? { ...body(under), back: beside()! } : body(under)
+    }
 
     const box = lead.boxes[0]
     if (use === 'turn' && framed && box && x > box.l && x < box.r && y > box.t && y < box.b) return body(framed)
 
-    const near = selected() ?? (target === 'sun' || target === 'photon' ? null : target)
-    let km: number | null
-    if (near) {
-      const v = sub(system.position(near, t), eye)
-      const depth = dot(v, forward)
-      const room = depth * camera.tan
-      const seen = depth > 0 && Math.abs(dot(v, right)) < (room * innerWidth) / innerHeight + radiusOf(near) && Math.abs(dot(v, up)) < room + radiusOf(near)
-      if (use === 'turn' && !seen) return null
-      km = seen ? depth / dot(ray, forward) : null
-    } else {
-      // Out there, the plane of the galaxy.
-      const north = amongStars() < GALAXY_LY ? [0, 0, 1] as Vec3 : GALACTIC[2]
-      km = -dot(eye, north) / dot(ray, north)
-      const sun = -dot(eye, forward) / dot(ray, forward)
-      if (!(km > 0 && km < 3 * length(eye))) km = sun > 0 ? sun : null
+    return beside()
+
+    /** Where nothing is. */
+    function beside(): Grip | null {
+      const near = selected() ?? (target === 'sun' || target === 'photon' ? null : target)
+      let km: number | null
+      if (near) {
+        const v = sub(system.position(near, t), eye)
+        const depth = dot(v, forward)
+        const room = depth * camera.tan
+        const seen = depth > 0 && Math.abs(dot(v, right)) < (room * innerWidth) / innerHeight + radiusOf(near) && Math.abs(dot(v, up)) < room + radiusOf(near)
+        if (use === 'turn' && !seen) return null
+        km = seen ? depth / dot(ray, forward) : null
+      } else {
+        // Out there, the plane of the galaxy.
+        const north = amongStars() < GALAXY_LY ? [0, 0, 1] as Vec3 : GALACTIC[2]
+        km = -dot(eye, north) / dot(ray, north)
+        const sun = -dot(eye, forward) / dot(ray, forward)
+        if (!(km > 0 && km < 3 * length(eye))) km = sun > 0 ? sun : null
+      }
+      const base = target as BodyId
+      const offset = sub(add(eye, scale(ray, km ?? nearestSurface(eye).km)), system.position(base, t))
+      return { base, offset, radius: 0, ray, open: km === null }
     }
-    const base = target as BodyId
-    const offset = sub(add(eye, scale(ray, km ?? nearestSurface(eye).km)), system.position(base, t))
-    return { base, offset, radius: 0, ray, ...(km === null && back && { back }) }
   }
 
   /** What a hand holds. A finger covers what it points at, so it holds on to an object and never to an empty point beside it. */
@@ -995,15 +1002,24 @@ async function start() {
     const boost = held.has('shift') ? 4 : 1.2
     const thrust = scale([on('d') - on('a'), on('e') - on('q'), on('w') - on('s')], boost)
     if (!camera.flying && !length(thrust)) return
-    const reach = camera.flying ? nearestSurface(eyeInSpace()).km : camera.height
+    const near = nearestSurface(eyeInSpace())
+    const reach = camera.flying ? near.km : camera.height
     const aim = alive((camera.backs && hand.zoom?.back) || hand.zoom)
     const way = aim && sub(placeOf(aim), eyeInSpace())
     // A point in space is flown through, a surface is not.
-    const toward = aim && way && (aim.radius ? { direction: unit(way), km: Math.max(1e-3, length(way) - aim.radius) } : { direction: aim.ray, km: Math.max(reach, dot(way, aim.ray)) })
+    const toward = aim && way && (aim.radius ? { direction: unit(way), km: Math.max(1e-3, length(way) - aim.radius), solid: true } : { direction: aim.ray, km: aim.open ? reach : Math.max(reach, dot(way, aim.ray)) })
+    // Out leads back to where everything comes into view again, also when it all lies behind the eye.
+    if (toward && camera.backs) {
+      const globe = sub(system.position(near.id, t), eyeInSpace())
+      toward.direction = scale(wayOut(scale(toward.direction, -1), globe, radiusOf(near.id), camera.basis().up), -1)
+    }
     camera.fly(thrust, reach, dt, toward ?? undefined)
     if (!camera.flying) return
     let eye = eyeInSpace()
-    if (length(eye) > MAX_HEIGHT) eye = scale(unit(eye), MAX_HEIGHT)
+    if (length(eye) > MAX_HEIGHT) {
+      eye = scale(unit(eye), MAX_HEIGHT)
+      camera.forget()
+    }
     for (const b of cast) {
       if (!system.exists(b.id, t)) continue
       const p = system.position(b.id, t)
@@ -1232,13 +1248,16 @@ async function start() {
     // From stop to stop of a tour, the focus stays on the button.
     const stays = inside && next?.kind === 'guide' && panel?.kind === 'guide'
     if (!inside) opener = document.activeElement
+    const other = next !== null && 'id' in next && !isChosen(next.id)
     panel = next
     if (next) {
       dropped = null
       unnamed = ''
     }
-    // Open details go along to whatever comes next. Lists close when somebody chooses something, but not by themselves.
-    if (sheet === 'details' ? !next || !('id' in next) : focus) sheet = null
+    // On a wide screen, there is room for the details beside whatever is chosen. Closed, they stay closed until something else is.
+    if (other && layout === 'wide') sheet = 'details'
+    // Elsewhere, open ones go along to whatever comes next. Lists close when somebody chooses something, but not by themselves.
+    else if (sheet === 'details' ? !next || !('id' in next) : focus) sheet = null
     if (voyage && (panel?.kind !== 'body' || panel.id !== voyage.flight.to)) voyage = null
     hint()
     render()
@@ -1408,7 +1427,8 @@ async function start() {
   const GALAXY_LY = 10_000
   /** Lets go of what is chosen or followed once somebody has zoomed out so far that it is lost in the galaxy, and of the galaxy or the stars around us once the view is too small or too far away for them. */
   function outgrow() {
-    if (resting() || sheet || row || camera.travels || (!panel && target === 'sun')) return
+    // On a wide screen, the details came with what is chosen, and go with it. Elsewhere, somebody has opened them to read.
+    if (resting() || (sheet && layout !== 'wide') || row || camera.travels || (!panel && target === 'sun')) return
     if (panel?.kind === 'vista') {
       // Around what the camera follows, which may be far from the Sun.
       const ly = (camera.perspective ? 2 * TAN * length(camera.eye) : camera.height) / LY_KM
@@ -2136,6 +2156,7 @@ async function start() {
       music.setVolume(s.volume)
       if (changed === 'music') music.start()
       scene.brightNights = s.night
+      scene.corners = s.corners
       sound.on = s.sound
       redraw = true
       // Behind the open menu no time passes, and the clock and the buttons would wait for it.
@@ -2473,7 +2494,7 @@ async function start() {
     const right = sheet ? box(panelBox).left : innerWidth
     if (inRow || figure()) return part(0, top, right, title.top)
     // The title stands on the left, so the middle of the rest is a bit further right.
-    return part(sheet ? 0 : innerWidth * 0.1, 0, right, floor)
+    return part(right * 0.1, 0, right, floor)
   }
   /** How many km high the window is for each km on the shorter side of the free part. */
   const tallness = () => {
@@ -2509,9 +2530,11 @@ async function start() {
     if (camera.trip || (camera.mode === 'free' && !camera.perspective)) return camera.flyTo(km, true)
     if (camera.mode !== 'free') return camera.rezoom(Math.log(km / camera.height))
     const id = measured()
+    // What lies behind the eye comes back into view. Away from it, there would never be anything to see.
+    if (!facing(id)) return camera.flyTo(km, true, sub(system.position(id, t), targetPosition()))
     const above = (far: number) => Math.max(1e-3, far - radiusOf(id))
     posed = null
-    hand.zoom = { base: id, offset: [0, 0, 0], radius: radiusOf(id), ray: [0, 0, 0] }
+    hand.zoom = { base: id, offset: [0, 0, 0], radius: radiusOf(id), ray: unit(sub(system.position(id, t), eyeInSpace())) }
     camera.rezoom(Math.log(above(km / (2 * camera.tan)) / above(awayFrom(id))))
     // What is larger is deeper.
   }, (power) => sound.play('notch', 7 - power))
@@ -2540,6 +2563,9 @@ async function start() {
   function measure() {
     screen = { l: 0, r: innerWidth, t: 0, b: innerHeight }
     area = freeArea()
+    // On a phone, the time has a bar of its own above the view. Without controls, there are no bars at all.
+    const bare = tour !== null || clean
+    scene.show(bare || layout !== 'tall' ? 0 : area.top, bare ? innerHeight : $('#scale').getBoundingClientRect().top)
     cover()
     const chart = figure()
     wide = chart ? fovFor(chart, area) : FOV

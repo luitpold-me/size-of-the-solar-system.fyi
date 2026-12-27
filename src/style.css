@@ -185,9 +185,11 @@ input { -webkit-user-select: text; user-select: text; }
 @media (hover: hover) { .text:hover { color: var(--signal); } }
 .text[aria-pressed='true'] { background: var(--signal); color: #000; }
 .text:disabled, [data-icon]:disabled { color: var(--olive); cursor: default; }
-/* A small number, but wide enough to be hit. What it takes for that is not seen. */
-sup { margin: 0 -9px 0 -4px; font-size: 11px; line-height: 0; }
-sup a { padding: 9px; color: var(--soft); text-decoration: none; }
+/* A small number, but wide enough to be hit. What it takes for that is not seen. Several stand together like words, so there it is only the outer ones that reach that far to the side. */
+sup { --gap: 3px; margin: 0 -9px 0 -6px; font-size: 11px; line-height: 0; }
+sup a { padding: 9px var(--gap); color: var(--soft); text-decoration: none; }
+sup a:first-child { padding-left: 9px; }
+sup a:last-child { padding-right: 9px; }
 @media (hover: hover) { sup a:hover { color: var(--signal); } }
 
 /* ---- the ruler: how much space the screen shows ---- */
@@ -402,6 +404,9 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* The name and what to do next stand in space, so the details do without. For screen readers they keep their heading. */
   #panel .same { display: none; }
   #panel h1.same { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* The words end before the details begin. */
+  .open #title { max-width: calc(100vw - var(--side) - 2 * var(--text)); }
+  .open #title .huge { font-size: min(var(--most), 13vh, (100vw - var(--side) - 88px) / (var(--chars) * 0.55)); }
 }
 @media (min-width: 941px) and (max-width: 1100px) {
   :root { --touch: 44px; }
@@ -580,6 +585,8 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .label { height: 44px; margin-top: -22px; line-height: 44px; }
   /* Smaller to the eye than to the finger. */
   #title .act > button::after, #center::after { content: ''; position: absolute; inset: -5px 0; }
+  /* A finger needs more room between them. */
+  sup { --gap: 5px; }
   sup a { padding-block: 14px; }
   .stop::after { content: ''; position: absolute; inset: -6px 0; }
   #menu .links a { display: inline-block; padding: 12px 0; }

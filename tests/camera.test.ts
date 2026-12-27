@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
-import { Camera, FOV, toView } from '../src/camera.ts'
+import { Camera, FOV, toView, wayOut } from '../src/camera.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
-import { length, LY_KM, scale, sub, unit } from '../src/system.ts'
+import { add, dot, length, LY_KM, scale, sub, unit } from '../src/system.ts'
 
 const flying = () => {
   const c = new Camera()
@@ -70,6 +70,59 @@ test('zooming toward a surface never passes through it', () => {
     expect(length(sub(body, c.eye))).toBeGreaterThan(1000)
   }
   expect(length(sub(body, c.eye))).toBeLessThan(1001)
+})
+
+test('zooming out of empty space goes back the way it came, whatever is pointed at, until something else moves the view', () => {
+  const c = flying()
+  const start = c.eye
+  const zoom = (by: number, direction: Vec3, km: number, solid = false) => {
+    c.dolly(by)
+    for (let i = 0; i < 200; i++) c.fly([0, 0, 0], km, 1 / 60, { direction, km, solid })
+  }
+  zoom(-2, [1, 0, 0], 1000)
+  zoom(-3, unit([1, 2, 0]), 5000)
+  const turn = c.eye
+  zoom(-1, [0, 0, 1], 7e4)
+  // Out by the last part, and then by the rest, in other pieces than on the way in.
+  zoom(1, [0, 1, 0], 123)
+  expect(length(sub(c.eye, turn)) / 7e4).toBeLessThan(1e-3)
+  zoom(0.7, [0, 1, 0], 9, true)
+  zoom(4.3, [0, 1, 0], 9)
+  expect(length(sub(c.eye, start)) / 7e4).toBeLessThan(1e-3)
+
+  // From here on, out is straight back from what is pointed at. So it is after a turn, and after coming close to a surface.
+  for (const other of [() => c.turnHead(0.3, 0), () => c.slide(0.1, 0, 10), () => zoom(-1, [0, 0, 1], 50, true)]) {
+    zoom(-2, [1, 0, 0], 1000)
+    other()
+    const eye = c.eye
+    zoom(1, [0, 1, 0], 500)
+    const way = sub(c.eye, eye)
+    expect(way[1]).toBeLessThan(-500)
+    expect(Math.abs(way[0]) + Math.abs(way[2])).toBeLessThan(1e-6)
+  }
+})
+
+test('the way out leads straight back, and around a globe that stands there', () => {
+  const [radius, up]: [number, Vec3] = [1000, [0, 0, 1]]
+  // What is in front, or far enough to the side, changes nothing.
+  for (const globe of [[2000, 0, 0], [-9000, 3100, 0]] as Vec3[]) expect(wayOut([-1, 0, 0], globe, radius, up)).toEqual([-1, 0, 0])
+  for (const from of [1050, 1500, 3000, 7000, 1e6]) for (const back of [[-1, 0, 0], unit([-1, 0.1, 0.05]), unit([-1, 0, -0.2]), unit([-0.3, 1, 0])] as Vec3[]) {
+    let eye: Vec3 = [from, 0, 0]
+    let least = Infinity
+    let steps = 0
+    // As with a wheel: each step is a share of the way to the ground.
+    while (dot(eye, back) < 20 * radius && steps++ < 500) {
+      const way = wayOut(back, scale(eye, -1), radius, up)
+      expect(length(way)).toBeCloseTo(1, 9)
+      eye = add(eye, scale(way, 0.2 * (length(eye) - radius)))
+      least = Math.min(least, length(eye))
+    }
+    // The globe is in front of whoever looks the other way now, and it was never closer than at the start, or than two radii.
+    expect(steps, `${from} ${back}`).toBeLessThan(70)
+    expect(least).toBeGreaterThan(Math.min(from, 2.9 * radius) * 0.999)
+    // And from here on, nothing is in the way anymore.
+    expect(wayOut(back, scale(eye, -1), radius, up)).toBe(back)
+  }
 })
 
 test('entering and leaving the free view ends in the right projection', () => {

@@ -209,6 +209,8 @@ const words: Record<string, string> = {
   'The light of 1.7 billion faint stars, brighter than the eye sees it. In the free view, near the Sun.': 'Ánh sáng của 1,7 tỷ ngôi sao mờ, sáng hơn so với mắt thường. Trong góc nhìn tự do, gần Mặt Trời.',
   'Constellations': 'Các chòm sao',
   'Passing dust': 'Bụi lướt qua',
+  'Darker corners': 'Làm tối góc hình',
+  'The picture fades a little toward its corners. Only an effect: space does not.': 'Hình ảnh mờ tối dần một chút về phía các góc. Chỉ là hiệu ứng: không gian không như vậy.',
   'When you fly or zoom, so that you can feel it. Only an effect: this dust is not real.': 'Khi bạn bay hoặc thu phóng, để bạn cảm nhận được chuyển động. Chỉ là hiệu ứng: lớp bụi này không có thật.',
   'As star charts show them. They only look like this from near the Sun.': 'Như trên bản đồ sao. Chỉ khi nhìn từ gần Mặt Trời chúng mới trông như vậy.',
   'Detailed cards': 'Thẻ chi tiết',

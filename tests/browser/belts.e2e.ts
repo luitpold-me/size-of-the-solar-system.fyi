@@ -38,7 +38,8 @@ test('dots are drawn where the calculation has them, decades away and between it
   const sun = await place(page, 'sun')
   const px = await page.evaluate(() => innerHeight / window.app.camera.height)
   const spots = (days: number) => centaurs(step, days).map(([x, y]): [number, number] => [sun.x + x * px, sun.y - y * px])
-    .filter(([x, y]) => x > 70 && x < 1000 && y > 40 && y < 440)
+    // Clear of the controls, the title, and the open card.
+    .filter(([x, y]) => x > 70 && x < 840 && y > 60 && y < 440)
   expect(spots(days).length).toBeGreaterThan(40)
   // In the middle between four pixels, each of them gets only part of the light.
   const share = (all: number[]) => all.filter((v) => v > 60).length / all.length

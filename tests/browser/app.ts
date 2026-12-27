@@ -132,9 +132,10 @@ export async function look(page: Page, way: 'top' | 'iso' | 'free' | 'row') {
   if (await list.isVisible()) await list.click()
   await page.locator(`#modes [data-mode="${way}"]`).click()
 }
-/** Opens the details of what the title names. They stay open for what is chosen next. */
+/** Opens the details of what the title names. They stay open for what is chosen next. On a wide screen they open by themselves with whatever is chosen. */
 export async function openDetails(page: Page) {
-  await page.locator('#title .details').click()
+  const details = page.locator('#title .details')
+  if ((await details.getAttribute('aria-expanded')) === 'false') await details.click()
   await expect(page.locator('#panel')).toBeVisible()
 }
 export const length = (v: Vec3) => Math.hypot(...v)

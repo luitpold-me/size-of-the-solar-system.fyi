@@ -113,6 +113,26 @@ test('one finger turns the free view, a pinch comes closer, two fingers slide an
   expect(Math.abs((await yaw()) - yaw1)).toBeGreaterThan(0.3)
 })
 
+test('fingers that went into empty space and come together bring the Sun back', async ({ page }) => {
+  await page.goto('/#at=sun&view=free&km=8e9&turn=-45,25&time=2026-12-24T00:00:00Z&paused')
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  // Away from the Sun and everything around it.
+  await page.evaluate(() => window.app.camera.look(1.6, 0.9))
+  await frames(page)
+  const sun = async () => { const { visible } = await place(page, 'sun'); return { visible, far: length(await eyeFrom(page, 'sun')) } }
+  const first = await sun()
+  expect(first.visible).toBe(false)
+  const [near, wide] = [[[170, 300], [220, 300]], [[60, 300], [330, 300]]] as [Point[], Point[]]
+  for (let i = 0; i < 4; i++) await fingers(page, near, wide)
+  const there = await sun()
+  expect(there.visible).toBe(false)
+  expect(there.far / first.far).toBeGreaterThan(5)
+  for (let i = 0; i < 12 && !(await sun()).visible; i++) await fingers(page, wide, near)
+  const back = await sun()
+  expect(back.visible).toBe(true)
+  expect(back.far).toBeLessThan(there.far * 10)
+})
+
 test('a drag that starts on a name moves the map and selects nothing', async ({ page }) => {
   await start(page)
   // Which names find room depends on where the planets are today, and changes with the drag.

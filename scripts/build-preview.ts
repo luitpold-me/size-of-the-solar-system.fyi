@@ -44,6 +44,8 @@ async function draw(page: Page, path: string, name: string, words: string, file:
   await page.goto('about:blank')
   await page.goto(`http://localhost:5173/${path}`)
   await page.waitForFunction(() => window.app?.complete)
+  // In so wide a window, the details open by themselves.
+  if (await page.locator('#panel').isVisible()) await page.locator('#panel .close').click()
   // Only the title stays, with its line to what it names. The controls keep their room, so that the view stays as it is.
   await page.addStyleTag({ content: `
     #bar, #scale, #messages, #center, #title .act { visibility: hidden !important; }

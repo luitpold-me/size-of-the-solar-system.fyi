@@ -220,11 +220,19 @@ Its light is calculated. The gas is the model of Broderick 2011, thin, hot, and 
 
 Everything starts in this view, from an angle, because space seen from above looks like a map. A drag turns the view around what the hand holds: a body under the pointer or within its brackets, or else the point there, as deep in space as what is in focus. A small cross marks it. Speed follows the distance to the nearest surface, and near a body the camera travels with it.
 
+Zooming goes toward the pointer. Toward an object it stops at the ground. Between the objects there is nothing to stop at, so the view flies on, past everything. The camera remembers that way, and zooming out leads back on it, piece by piece, to where it began. After a drag, a trip, or anything else that moves the view, there is no such way, and out is straight back, away from the pointer. That always brings the Sun into view again, because everything draws together where the pointer is. If a globe stands behind the eye, as Earth does when somebody looks at a constellation, the way leads around it, about two radii above its ground (`wayOut` in `src/camera.ts`). The ruler brings its object back into the middle if that is behind the eye.
+
 ### Passing dust
 
 [`src/dust.ts`](../src/dust.ts)
 
 Between the planets there is nothing that could pass by, so a trip looked like standing still. Faint grains now show how the view moves. They are made up and stand for nothing, and the only thing here that does. Space is filled with cells of 1, 10, 100 km, and so on, with one grain at a random place in each, and those cells are drawn that suit the distance to what is closest. Each grain leaves a short trail as long as its way in 0.027 seconds. The grains rest beside the body that the camera follows, so time alone moves none, and neither does a ride of light. They fade out when the view stands still, and people who ask their system for less motion never see them.
+
+### Darker corners
+
+`SolarScene` in [`src/scene.ts`](../src/scene.ts)
+
+The picture fades toward its corners, as in a camera, by up to 30% of the values on the screen. Like the dust, this is only an effect, and the options say so and can turn it off. Up to half of the way to the corners nothing changes, so whatever is in the middle keeps the brightness that was measured. On a phone held upright, that is the whole width of the screen, and only what lies between the bars counts as the picture. The planets side by side go without it, because they are there to be compared.
 
 ### Fingers
 
@@ -256,7 +264,7 @@ One table of stops, each with a view, a text and its sources. Numbers in the tex
 
 [`src/main.ts`](../src/main.ts), [`src/style.css`](../src/style.css)
 
-The name of what is chosen stands large in space, with one line about it and what can be done next. If nothing is chosen, it is the name of what the view shows, such as the solar system. A click or tap beside everything, on the object, or on its small name lets go of it, and so does Escape. Then space has no large name until somebody picks something or the view comes to something else. The controls are icons with a word each, along the upper edge or, on a phone, the lower one, and everything else is behind Details. On a phone, the menu, the search, the views, and the list of light rides rise from the bar and leave it free: the button that opened one is yellow and closes it, and another one takes its place. Details and Sources cover everything until they are closed. Three layouts share this: a tall screen, a wide one, and a low one, such as a large page zoom. What lies over space is a little transparent, and only names on phones go without a blur, which would cost too much there. Whoever asks the system for less transparency or more contrast gets solid black, and with more contrast white words and lines, too. Hide, or the key U, leaves nothing but space: the camera still moves, and a tap, Escape, or anything that opens brings the rest back.
+The name of what is chosen stands large in space, with one line about it and what can be done next. If nothing is chosen, it is the name of what the view shows, such as the solar system. A click or tap beside everything, on the object, or on its small name lets go of it, and so does Escape. Then space has no large name until somebody picks something or the view comes to something else. The controls are icons with a word each, along the upper edge or, on a phone, the lower one, and everything else is behind Details. On a wide screen there is room for the details beside the view, so they open with whatever is chosen. Once closed, they stay closed until something else is chosen. On a phone, the menu, the search, the views, and the list of light rides rise from the bar and leave it free: the button that opened one is yellow and closes it, and another one takes its place. Details and Sources cover everything until they are closed. Three layouts share this: a tall screen, a wide one, and a low one, such as a large page zoom. What lies over space is a little transparent, and only names on phones go without a blur, which would cost too much there. Whoever asks the system for less transparency or more contrast gets solid black, and with more contrast white words and lines, too. Hide, or the key U, leaves nothing but space: the camera still moves, and a tap, Escape, or anything that opens brings the rest back.
 
 ### Ruler
 

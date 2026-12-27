@@ -20,12 +20,14 @@ const spots = (page: Page, ids: readonly string[]) => page.evaluate((ids) => {
   // The middle of the free part of the screen, from any object that has a name.
   const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
   const [phone, low] = [innerWidth <= 600, innerHeight < 500]
-  const [left, end, top, bottom] = [low ? box('#title').right : 0, innerWidth, box(phone ? '#time' : '#views').bottom, low ? box('#scale').top : box('#title').top]
+  // On a wide screen, the details lie open on the right.
+  const beside = !phone && !low && box('#panel').width > 0
+  const [left, end, top, bottom] = [low ? box('#title').right : 0, beside ? box('#panel').left : innerWidth, box(phone ? '#time' : '#views').bottom, low ? box('#scale').top : box('#title').top]
   return ids.map((id) => {
     const v = app.system.position(id as 'sun', app.t).map((x, i) => x - eye[i])
     const px = innerHeight / (2 * app.camera.tan * dot(v, forward))
     const [x, y] = [(left + end) / 2 + dot(v, right) * px, (top + bottom) / 2 - dot(v, up) * px]
-    return { x, y, free: dot(v, forward) > 0 && x > left && x < innerWidth && y > top && y < bottom }
+    return { x, y, free: dot(v, forward) > 0 && x > left && x < end && y > top && y < bottom }
   })
 }, ids)
 /** How far the eye is from the Sun, in light-years. */
@@ -164,6 +166,8 @@ test('a constellation looks as from Earth, falls apart, and comes together again
   await expect(words(page)).toContainText('seen from Earth')
   await expect.poll(() => away(page)).toBeLessThan(0.001)
   await page.keyboard.press('Escape')
+  await expect(page.locator('#panel')).toBeHidden()
+  await page.keyboard.press('Escape')
   await expect(page.locator('#title')).toBeHidden()
 })
 
@@ -216,20 +220,29 @@ test('looking away from a constellation or zooming out leaves a way back', async
   await expect(words(page)).not.toContainText('seen from Earth')
   await back.click()
   await expect(words(page)).toContainText('seen from Earth')
-  // Earth is right behind the eye, so out leads away from it and not into the ground.
+  // Earth is right behind the eye, so out leads around it and never into the ground, wherever the pointer is.
   const height = async () => length(await eyeFrom(page, 'earth'))
-  await expect.poll(async () => (await spots(page, ORION)).every((s) => s.free)).toBe(true)
-  const [star] = await spots(page, ORION)
-  let last = await height()
-  for (const [x, y] of [[1000, 200], [star.x, star.y], [600, 300]]) {
+  for (const at of ['beside', 'on a star', 'in the middle']) {
+    await search(page, 'orion')
+    await expect.poll(async () => (await spots(page, ORION)).every((s) => s.free)).toBe(true)
+    await frames(page, 20)
+    const [star] = await spots(page, ORION)
+    const { x, y } = at === 'on a star' ? star : at === 'beside' ? { x: 760, y: 200 } : await page.evaluate(() => ({ x: innerWidth / 2, y: innerHeight / 2 }))
     await page.mouse.move(x, y)
-    for (let i = 0; i < 4; i++) {
+    let least = Infinity
+    let seen = false
+    for (let i = 0; i < 40 && !seen; i++) {
+      const before = await height()
       await page.mouse.wheel(0, 100)
-      await expect.poll(height).toBeGreaterThan(last * 1.1)
-      const now = await height()
-      expect(now).toBeLessThan(last * 2)
-      last = now
+      await frames(page, 2)
+      least = Math.min(least, await height())
+      expect(await height(), at).toBeLessThan(before * 2.5)
+      const earth = await place(page, 'earth')
+      seen = earth.visible && earth.radius < 100
     }
+    // Then it is in front, as somebody sees it who has stepped back from it.
+    expect(seen, at).toBe(true)
+    expect(least, at).toBeGreaterThan(2 * 6378)
   }
 })
 
@@ -262,7 +275,10 @@ test('links keep a constellation, from Earth and pulled apart', async ({ page })
 test('an option draws all constellations with their names, and a name opens the card', async ({ page }) => {
   await start(page)
   await search(page, 'orion')
+  // Its details, and then its name.
   await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#title')).toBeHidden()
   await expect(label(page, 'Orion')).toHaveCount(0)
   await openMenu(page, 'Options')
   await page.getByRole('switch', { name: 'Constellations' }).click()
@@ -606,7 +622,7 @@ test('from the whole galaxy, the way leads to the black hole in its center, and 
   await search(page, 'S0-2')
   await expect(title(page)).toHaveText('S2')
   await expect(label(page, 'Sagittarius A*')).toBeVisible()
-  await page.getByRole('button', { name: 'Details' }).click()
+  await openDetails(page)
   await expect(page.locator('#panel')).toContainText('One orbit16.1 years')
   // Close to the black hole, the star still holds the camera, so its orbit is what shows now.
   await expect(page.locator('#title').getByRole('button', { name: 'With the Sun' })).toBeVisible()

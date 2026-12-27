@@ -1,4 +1,4 @@
-import { expect, goTo, start, test } from './app.ts'
+import { brightness, expect, goTo, start, test } from './app.ts'
 import { lightAt, noonOf } from './light.ts'
 
 test('the largest group of sunspots is where NOAA saw it, and other stars have none', async ({ page }) => {
@@ -52,3 +52,24 @@ for (const [name, width, height, size] of [['a desktop', 1200, 800, 4096], ['a p
     await expect.poll(() => asked).toEqual(['1024', String(size)])
   })
 }
+
+test('only the corners of the picture are darker, and the options turn that off', async ({ page }) => {
+  // Nothing but the bright middle of the Sun, from close up.
+  const bright = async () => {
+    await page.goto('about:blank')
+    await page.goto('/#at=sun&view=free&km=250000&turn=60,10&time=2024-05-30T12:00:00Z&paused&card=sun')
+    await page.waitForFunction(() => window.app?.places.length)
+    await page.waitForLoadState('networkidle')
+    await page.keyboard.press('u')
+    await expect(page.locator('#bar')).toBeHidden()
+    await page.waitForTimeout(500)
+    return brightness(page, [[600, 400], [600, 60], [280, 400], [900, 560], [4, 4], [1195, 4], [4, 795], [1195, 795]])
+  }
+  const faded = await bright()
+  await page.evaluate(() => localStorage.setItem('settings', '{"intro":false,"corners":false}'))
+  const plain = await bright()
+  const share = faded.map((x, i) => x / plain[i])
+  expect(Math.min(...plain)).toBeGreaterThan(150)
+  for (const x of share.slice(0, 4)) expect(x).toBeGreaterThan(0.96)
+  for (const x of share.slice(4)) expect(Math.abs(x - 0.7)).toBeLessThan(0.04)
+})

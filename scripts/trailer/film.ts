@@ -151,7 +151,7 @@ const take: Shot = {
     stand(sub(scale(earth, home), scale(basisOf({ yaw, pitch }).forward, km)), yaw, pitch)
     app.setTime(t - seconds / DAY)
   },
-  pointer: [{ s: 27.6, to: [1010, 520] }, { s: CLICK, to: '.label:text(Saturn)', press: true }, { s: CLICK + 1.2, to: [470, 420] }, { s: CLICK + 4, to: '#title .details', press: true }, { s: CLICK + 4.9, to: [1050, 400] }, { s: SOURCES, to: '#panel summary:text(Sources)', press: true }],
+  pointer: [{ s: 27.6, to: [1010, 520] }, { s: CLICK, to: '.label:text(Saturn)', press: true }, { s: CLICK + 1.2, to: [470, 420] }, { s: CLICK + 4.9, to: [1050, 400] }, { s: SOURCES, to: '#panel summary:text(Sources)', press: true }],
 }
 
 /** Voyager 2 at Neptune, with the hour per second that the app calls so. It was closest at 03:56 UTC. */

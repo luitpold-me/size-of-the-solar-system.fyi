@@ -42,12 +42,15 @@ out vec4 outColor;
 float depthOf(float z) {
   return 0.5 + 0.5 * sign(z) * log2(1.0 + abs(z) / uDepth) / log2(1.0 + 1.0e20 / uDepth);
 }
-// Linear light to sRGB, with half a step of noise so that soft gradients show no rings.
+// Half a step of noise, so that soft gradients show no rings.
+float dither() {
+  return (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+}
+// Linear light to sRGB.
 vec3 encode(vec3 c) {
   c = clamp(c, 0.0, 1.0);
   c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
-  float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  return c + (noise - 0.5) / 255.0;
+  return c + dither();
 }
 // Direction of the view ray through a point, not normalized: 1 km deeper per unit.
 vec3 rayThrough(vec3 v) {
@@ -801,8 +804,7 @@ export class Dots {
 const HAZE = /* glsl */ `
 const vec3 HAZE = vec3(0.62, 0.66, 0.76);
 float grain(float light) {
-  float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  return light + (noise - 0.5) / 255.0 / 0.66 * step(1.0e-4, light);
+  return light + dither() / 0.66 * step(1.0e-4, light);
 }
 `
 
@@ -967,7 +969,27 @@ export class Veil {
   }
 }
 
+/**
+ * The corners of the picture are darker by such a share, counted in the values of the screen. Up to such a share of the
+ * way there, everything keeps its brightness, so that what somebody looks at looks as it was measured.
+ */
+const [DARK, CLEAR_TO] = [0.3, 0.5]
+const CORNERS_VERTEX = /* glsl */ `
+in vec3 position;
+void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`
+
+const CORNERS_FRAGMENT = /* glsl */ `
+uniform vec2 uMiddle;   // of what no bar covers, in pixels
+uniform float uCorner;  // how far it is from there to the upper corners
+void main() {
+  float far = length(gl_FragCoord.xy - uMiddle) / uCorner;
+  float fade = smoothstep(${CLEAR_TO.toFixed(2)}, 1.0, far);
+  outColor = vec4(vec3(1.0 - ${DARK.toFixed(2)} * fade + dither()), 1.0);
+}`
+
 export class SolarScene {
+  /** Whether the corners of the picture are darker. */
+  corners = true
   readonly globes = new Map<BodyId, Globe>()
   readonly maps: MapLoader
   private renderer: THREE.WebGLRenderer
@@ -975,6 +997,9 @@ export class SolarScene {
   /** Everything but the globes and the stars. */
   private guides = new THREE.Group()
   private sky = new THREE.Scene()
+  private lens = new THREE.Scene()
+  private middle = { value: new THREE.Vector2() }
+  private corner = { value: 1 }
   private camera = new THREE.Camera()
   constructor(canvas: HTMLCanvasElement, mapFailed: (id: BodyId) => void) {
     // Dense screens do without edge smoothing: it doubles the work, and lines and air fade out on their own.
@@ -983,6 +1008,15 @@ export class SolarScene {
     this.maps = new MapLoader(this.renderer, (id, map) => this.globes.get(id)!.setMap(map, MAPS[id]!), mapFailed)
     for (const { id } of BODIES) if (!isDeep(id)) this.globe(id)
     this.world.add(this.guides)
+    const all = new THREE.BufferGeometry()
+    all.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
+    // Multiplies what is there, and leaves alone how much of the page shows through.
+    const corners = new THREE.Mesh(all, material(CORNERS_VERTEX, CORNERS_FRAGMENT, { uMiddle: this.middle, uCorner: this.corner }, {
+      depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending,
+      blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    }))
+    corners.frustumCulled = false
+    this.lens.add(corners)
     // Built ahead, so that the first globe does not stutter.
     this.renderer.compile(this.world, this.camera)
   }
@@ -1041,6 +1075,14 @@ export class SolarScene {
     dotSize.value = DOT * ratio
   }
 
+  /** From where to where the picture is seen, px from above. Beyond are bars that nobody can look through. */
+  show(top: number, floor: number) {
+    const { x, y } = pixels.value
+    const half = Math.min(2, devicePixelRatio) / 2
+    this.middle.value.set(x / 2, y - (top + floor) * half)
+    this.corner.value = Math.hypot(x / 2, (floor - top) * half)
+  }
+
   render(f: Frame, guides = true) {
     this.guides.visible = guides
     shared.uHalf.value.set((f.height / 2) * f.aspect, f.height / 2)
@@ -1050,5 +1092,7 @@ export class SolarScene {
     this.renderer.clear()
     this.renderer.render(this.sky, this.camera)
     this.renderer.render(this.world, this.camera)
+    // Side by side, the planets are there to be compared, the ones at the ends as well.
+    if (this.corners && guides) this.renderer.render(this.lens, this.camera)
   }
 }
