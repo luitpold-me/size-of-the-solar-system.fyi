@@ -47,6 +47,7 @@ const offline: Plugin = {
       const map = mapOf(name)
       return map !== null && Number(map[2]) > smallest.get(map[1])!
     }
+    for (const file of Object.values(bundle)) if (file.type === 'chunk' && file.code.includes('data:application/')) throw new Error(`The site's own security policy refuses to load what is packed into ${file.fileName}.`)
     const worker = bundle['sw.js']
     if (worker?.type !== 'chunk') throw new Error('The service worker is missing.')
     worker.code = worker.code
@@ -60,6 +61,8 @@ export default defineConfig({
   base: './',
   plugins: [pages, offline],
   build: {
+    // Small files would be packed into the code, from where the security policy in public/.htaccess lets only pictures load.
+    assetsInlineLimit: (file) => (file.endsWith('.bin') ? false : undefined),
     // The licenses of three.js and others ask that their text comes along with every copy.
     license: { fileName: 'licenses.txt' },
     rolldownOptions: {

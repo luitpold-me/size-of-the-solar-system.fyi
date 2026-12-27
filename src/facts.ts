@@ -291,9 +291,9 @@ const SURFACES: Partial<Record<BodyId, Note & { page?: string; gap?: (share: str
   pluto: { ...NEW_HORIZONS, page: `${USGS}/pluto_new_horizons_lorri_mvic_global_mosaic_300m` },
   charon: { ...NEW_HORIZONS, page: `${USGS}/charon_new_horizons_lorri_mvic_global_mosaic_300m` },
   ceres: { text: tr('Put together from Dawn pictures of 2015. They were taken in different light, and shadows are part of the map.'), source: ['usgs'], page: `${USGS}/ceres_dawn_fc_global_mosaic_140m` },
-  vesta: { text: tr('Put together from Dawn pictures of fall 2011, in natural color.'), source: ['vestaMap'] },
+  vesta: { text: tr('Put together from Dawn pictures of fall 2011, in natural color. Some of the light and shadow of its hills is part of the map.'), source: ['vestaMap'] },
   eros: { text: tr('Put together from NEAR Shoemaker pictures, 2000 and 2001, in green light. The map shows how light the ground is, without shadows.'), source: ['usgs'], page: `${USGS}/near_msi_albedo_mosaics` },
-  ryugu: { text: tr('Put together from Hayabusa2 pictures of January 8, 2019, in green light, with the Sun straight behind the spacecraft. So the map shows how light the ground is, without shadows.'), source: ['ryuguMap', 'ryuguAlbedo'] },
+  ryugu: { text: tr('Put together from Hayabusa2 pictures of January 8, 2019, in green light, with the Sun straight behind the spacecraft. So the map shows how light the ground is, with hardly any shadows.'), source: ['ryuguMap', 'ryuguAlbedo'] },
   bennu: {
     text: tr('Put together from OSIRIS-REx pictures of March 7, 2019. The map shows how light the ground is.'), source: ['usgs', 'bennuMap'], page: `${USGS}/bennu_osiris_rex_ocams_global_albedo_mosaic_6_25cm`,
     gap: (share) => tr`The plain parts, ${share} of the surface, are both poles and what lay in shadow. This map leaves them out.`,
@@ -303,17 +303,19 @@ const SURFACES: Partial<Record<BodyId, Note & { page?: string; gap?: (share: str
 /** Spacecraft were there and maps exist, but retouched by hand or without places that show whether they are turned right. */
 const NO_MAP: Note = { text: tr('No map of it is shown, because none could be checked.'), source: ['smallMaps'] }
 
-/** How the shapes were measured. */
-const SHAPED: Partial<Record<BodyId, Note>> = {
+/** What the published size of most of them is. */
+const FITTED = tr('The size above is that of a smooth body.')
+/** How the shapes were measured, what the size on the card is if it is something else, and what is missing beside small things. */
+const SHAPED: Partial<Record<BodyId, Note & { size?: string; missing?: string }>> = {
   phobos: { text: tr('Its shape was measured in pictures by Mars Express and the Viking orbiters.'), source: ['phobosShape', 'shapeFiles'] },
   deimos: { text: tr`Its shape was measured in pictures by the Viking orbiters. One side was seen poorly, so there it can be off by about ${formatKm(0.4, 1)}.`, source: ['deimosShape', 'deimosFile'] },
-  eros: { text: tr('Its shape was measured in pictures by NEAR Shoemaker.'), source: ['gaskell', 'shapeFiles'] },
+  eros: { text: tr('Its shape was measured in pictures by NEAR Shoemaker.'), source: ['gaskell', 'shapeFiles'], size: tr('The size above is a rougher one.') },
   itokawa: { text: tr('Its shape was measured in pictures by Hayabusa.'), source: ['gaskell', 'shapeFiles'] },
-  ryugu: { text: tr('Its shape was measured in pictures by Hayabusa2.'), source: ['ryuguShape', 'ryuguFile'] },
+  ryugu: { text: tr('Its shape was measured in pictures by Hayabusa2.'), source: ['ryuguShape', 'ryuguFile'], size: tr('The size above is its average width at the equator, and its height.') },
   bennu: { text: tr('Its shape was measured by a laser on OSIRIS-REx.'), source: ['bennuShape', 'bennuFile'] },
   vesta: { text: tr('Its shape was measured in pictures by Dawn.'), source: ['vestaShape', 'vestaFile'] },
-  pallas: { text: tr`Its shape was worked out from Earth, with telescope pictures and from how its brightness changes. It is good to about ${formatKm(6, 1)}. The south is flattened.`, source: ['pallasShape', 'pallasSpin'] },
-  psyche: { text: tr`Its shape was worked out from Earth, with radar, telescope pictures, and stars that it passed in front of. It can be off by about ${formatKm(8, 1)}.`, source: ['psycheShape', 'psycheFile'] },
+  pallas: { text: tr`Its shape was worked out from Earth, with telescope pictures and from how its brightness changes. It is good to about ${formatKm(6, 1)}.`, source: ['pallasShape', 'pallasSpin'], size: tr('The size above is that of a smooth body. It is larger, because the real one is flattened in the south.'), missing: tr('The 36 craters that telescopes found on it are missing, too.') },
+  psyche: { text: tr`Its shape was worked out from Earth, with radar, telescope pictures, and stars that it passed in front of. It can be off by about ${formatKm(8, 1)}.`, source: ['psycheShape', 'psycheFile'], size: tr('The size above, from the paper about it, means the same.') },
 }
 
 const CLOSE_TWIN: Note = { text: tr('A much fainter star circles it closely, within days. It is not shown.'), source: ['torres2022'] }
@@ -344,7 +346,7 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   itokawa: [NO_MAP, { text: tr('Sunlight slowly speeds up its rotation. That is included, as measured until 2013. The farther from then, the less certain it is which side it shows.'), source: ['itokawaSpin', 'lowry'] }],
   ryugu: [{ text: tr('How it turns was measured in 2018 and 2019. The farther from then, the less certain it is which side it shows.'), source: ['ryuguSpin'] }],
   bennu: [{ text: tr('Sunlight slowly speeds up its rotation. That is included, as measured until 2020. The farther from then, the less certain it is which side it shows.'), source: ['bennuSpin'] }],
-  pallas: [{ text: tr('How it turns was worked out from Earth, until 2019. The farther from then, the less certain it is which side it shows.'), source: ['pallasSpin', 'pallasShape'] }],
+  pallas: [{ text: tr('How it turns was worked out from Earth, between 1951 and 2019. The farther from those years, the less certain it is which side it shows.'), source: ['pallasSpin', 'pallasShape'] }],
   psyche: [{ text: tr('How it turns was worked out from Earth, until 2019. The farther from then, the less certain it is which side it shows.'), source: ['psycheShape'] }],
   titan: [{ text: tr('An orange haze hides its ground.'), source: ['wikipedia'] }],
   uranus: [
@@ -602,8 +604,8 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   if (b.faces) notes.push({ text: tr`The published model of its rotation is too rough for 150 years. So its axis is from there, and the side that faces ${info(parent!).name} follows from its position.`, source: [b.from.spin!, 'horizons'] })
   const shape = SHAPES[id]
   if (shape) {
-    const { text, source } = SHAPED[id]!
-    notes.push({ text: tr`${text} With all its hills, it is ${formatSides(shape.lengths)} from end to end. The size above is that of a smooth body. Hills and craters smaller than about ${formatKm(shape.detail, 1)} are missing.`, source })
+    const { text, source, size = FITTED, missing = '' } = SHAPED[id]!
+    notes.push({ text: tr`${text} With all its hills, it is ${formatSides(shape.lengths)} from end to end. ${size} Hills and craters smaller than about ${formatKm(shape.detail, 1)} are missing. ${missing}`.trim(), source })
   } else if (b.lengths) notes.push({ text: tr('Its real shape is not round. Which way it points at a given time is not known here, so it is shown as a ball of the same volume.'), source: [b.from.size!] })
   // Only larger ones are made round by their own weight.
   else if (parent && !b.model && b.radii[0] === b.radii[2] && b.radii[0] < 200) notes.push({ text: tr('Only its average size is known well, not its shape. It is shown as a ball.'), source: [b.from.size!] })

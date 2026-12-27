@@ -171,7 +171,7 @@ test('a constellation looks as from Earth, falls apart, and comes together again
   await expect(page.locator('#title')).toBeHidden()
 })
 
-test('among the planets, no other star has a name or gets in the way of a finger', async ({ page }) => {
+test('among the planets, no other star has a name or gets in the way of a click', async ({ page }) => {
   const named = () => page.evaluate(() => window.app.places.filter(({ id }) => id.startsWith('star-')).length)
   // Jupiter's moons, with Orion behind them.
   await page.goto('/#at=jupiter&view=free&km=5e6&turn=264,25&time=2026-12-26T12:00:00Z&paused&card=jupiter')

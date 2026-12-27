@@ -220,8 +220,10 @@ describe('rotation matches JPL Horizons', () => {
   })
 
   test('Psyche showed Earth the sides that those who worked out its shape have published', () => {
-    // Shepard 2021, tables 2 and 4: when, and the latitude and longitude below Earth. One of 22 is left out: it repeats
-    // the longitude of the line above. NASA's psyche_v01.tpc is 4 degrees off, because its longitudes begin where those of the older shape did.
+    // Shepard 2021, tables 2 and 4: when, and the latitude and longitude below Earth, for 11 of 56 moments. Of all 56, three
+    // do not fit: one repeats the longitude of the line above, one is 6 degrees off, but not in table 1 of the same paper,
+    // and one is 4 degrees off. NASA's psyche_v01.tpc is 4 degrees off everywhere, because its longitudes begin where those
+    // of the older shape did.
     const rows: [string, number, number][] = [
       ['2005-11-12T05:51', -45, 181], ['2005-11-13T05:37', -45, 302], ['2005-11-16T07:00', -46, 126], ['2015-11-29T05:28', -47, 228], ['2015-12-03T04:42', -48, 337],
       ['2015-12-07T04:48', -48, 12], ['2017-02-28T04:48', 37, 302], ['2017-03-02T04:48', 37, 144], ['2017-03-05T04:57', 36, 75], ['2019-07-30T06:19', -10, 37], ['2019-08-06T04:28', -8, 182],
@@ -239,7 +241,8 @@ describe('rotation matches JPL Horizons', () => {
 
   test('Pallas turns as the makers of its shape say', () => {
     // How DAMIT turns a shape (https://damit.cuni.cz/projects/damit/pages/documentation): pole at 42 degrees along and -15 above
-    // Earth's orbit, and no turn yet at the start of 1951. Ours comes from the other form that it is published in there.
+    // Earth's orbit, and no turn yet on a day in 1951. Ours comes from the other form that it is published in there. The two
+    // agree only with a period of 7.813219 hours. Rounded as beside the first form, to 7.81322, it would be 3 degrees off in 2000.
     const [turn, tilt] = [(42 * Math.PI) / 180, (105 * Math.PI) / 180]
     const [start, now] = [2433827.77154 - 2451545, 9857]
     for (const t of [start, now]) {

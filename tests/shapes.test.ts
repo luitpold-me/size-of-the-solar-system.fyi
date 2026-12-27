@@ -110,15 +110,18 @@ describe('measured shapes', () => {
     if (least < 0) expect(share).toBeLessThan(least)
     else expect(share).toBeGreaterThan(least)
   })
-  // Nothing on Pallas has a published place, but its south is flattened (Marsset 2020).
-  test('the south pole of Pallas is closer to its center than the north pole', () => {
+  // The craters that telescopes found on Pallas are not in its shape. These are corners of its source: degrees east and
+  // north, and km from the center. In mirrored, turned and upside down versions, each of them is at least 15 km off.
+  test('Pallas stands the right way round', () => {
+    const { columns } = SHAPES.pallas!
     const heights = heightsOf('pallas')
-    expect(heights.at(-1)! / heights[0]).toBeLessThan(0.95)
+    for (const [east, north, km] of [[320.7, -45.5, 230.4], [114.1, 36, 239.2], [271.4, 56.1, 248.5], [222.6, -39.2, 275.1]]) {
+      const [r, c] = [Math.round(((90 - north) / 360) * columns), Math.round((((east + 180) % 360) / 360) * columns) % columns]
+      expect(Math.abs(heights[r * columns + c] - km), `${east}° east`).toBeLessThan(5)
+    }
   })
   test.each(ids.filter((id) => !['deimos', 'pallas'].includes(id)))('%s: a shape that is turned the wrong way would be noticed', (id) => {
-    // The hollows of Psyche are wide and shallow.
-    const least = id === 'psyche' ? 40 : 10
-    for (const off of [least, -least]) {
+    for (const off of [10, -10]) {
       expect(right(id, (east, north) => [east + off, north]), `${off} degrees east`).toBe(false)
       expect(right(id, (east, north) => [east, north + off]), `${off} degrees north`).toBe(false)
     }

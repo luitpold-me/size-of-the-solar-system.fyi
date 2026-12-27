@@ -2834,9 +2834,9 @@ async function start() {
     const wanted = (s: (typeof STARS)[number]) => !casted.has(s.id) && (!chart || chart.stars.includes(s.at))
     const spoken = stop?.stars
     // Among the planets they have no name, or a finger that misses a moon would land light-years away. Only a constellation
-    // or a tour that is about them names them there. In the whole galaxy, all of them stand in one spot.
-    const starry = chart || spoken || surroundings().kind !== 'system'
-    if (settings.names && tour === null && starry && amongStars() < GALAXY_LY) places.push(...sky.brightest(t, f, atHome && !chart ? 5 : 30, wanted).filter(({ id }) => !hidden(id)).map(({ id, x, y }, i) => (
+    // names its own there. In the whole galaxy, all of them stand in one spot.
+    const starry = chart || surroundings().kind !== 'system'
+    if (settings.names && tour === null && starry && amongStars() < GALAXY_LY) places.push(...sky.brightest(t, f, 30, wanted).filter(({ id }) => !hidden(id)).map(({ id, x, y }, i) => (
       { id, x: center.x + (x * innerHeight) / 2, y: center.y - (y * innerHeight) / 2, radius: 0, visible: true, rank: (spoken?.includes(id) ? 2 : 1) - i / 100, first: spoken?.includes(id), ...bare })))
     pointOut()
     labels.update([...places, ...drawLoops(), ...drawBorders(), ...nameSky(), ...nameTraces()], selected() ?? orbit() ?? border() ?? armNow(), titled(), screen, [...taken, ...lead.boxes], dt)
