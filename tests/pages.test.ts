@@ -99,7 +99,10 @@ describe('pages', () => {
       expect(file).toMatch(/^\d+\.\d+\.\d+\.md$/)
       const text = readFileSync(`docs/releases/${file}`, 'utf8')
       expect(text, file).toMatch(/^\*\*(New|Better)\*\*$/m)
-      for (const [, path] of text.matchAll(/https:\/\/size-of-the-solar-system\.fyi\/([^\s)#]*)/g)) expect(paths.has(path), `${file}: ${path}`).toBe(true)
+      for (const [, path, hash] of text.matchAll(/https:\/\/size-of-the-solar-system\.fyi\/([^\s)#]*)(#[^\s)]+)?/g)) {
+        expect(paths.has(path), `${file}: ${path}`).toBe(true)
+        if (hash) expect(readView(hash), `${file}: ${hash}`).not.toBeNull()
+      }
       // As they were for this version, and not as they are today.
       expect(text, file).toContain(`/blob/v${file.slice(0, -3)}/docs/known-limits.md)`)
     }

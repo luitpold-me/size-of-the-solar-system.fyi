@@ -1,4 +1,5 @@
 import { defineConfig, runnerImport, type Plugin } from 'vite'
+import { version } from './package.json' with { type: 'json' }
 
 /** Gives every object its page, see scripts/pages.ts. It needs the modules of the app, so Vite has to load it. */
 const load = () => runnerImport<typeof import('./scripts/pages.ts')>('./scripts/pages.ts', { logLevel: 'error' }).then(({ module }) => module)
@@ -34,6 +35,9 @@ const pages: Plugin = {
   },
 }
 
+/** What is on main can be ahead of the site, so its pages lead to the docs of their own version. */
+const docs: Plugin = { name: 'docs', transformIndexHtml: (html) => html.replaceAll('/blob/main/docs/', `/blob/v${version}/docs/`) }
+
 /** Tells the service worker which files there are. */
 const offline: Plugin = {
   name: 'offline',
@@ -59,7 +63,7 @@ const offline: Plugin = {
 export default defineConfig({
   // Works at any address, also in a folder.
   base: './',
-  plugins: [pages, offline],
+  plugins: [pages, docs, offline],
   build: {
     // Small files would be packed into the code, from where the security policy in public/.htaccess lets only pictures load.
     assetsInlineLimit: (file) => (file.endsWith('.bin') ? false : undefined),
