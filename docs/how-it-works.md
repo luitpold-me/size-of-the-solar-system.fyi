@@ -206,7 +206,7 @@ The lines of star charts between the same stars. Chosen in the search or on a to
 
 [`scripts/build-sky.ts`](../scripts/build-sky.ts), [`src/milky-way.ts`](../src/milky-way.ts)
 
-Behind the stars of the free view stands NASA's picture of the light of 1.7 billion much fainter ones that Gaia measured, both Magellanic Clouds among them. It is linear light, shown at 30% of the strength NASA gave it so that names and stars stay readable, and still far brighter than the eye sees it. It is the sky as seen from here, so it fades out between 100 and 1,500 light-years from the Sun. Its name stands where the center of the galaxy is, and leads to the view from outside. The map views leave it out: there, a cloud of stars would look like something between the planets.
+Behind the stars of the free view stands NASA's picture of the light of 1.7 billion much fainter ones that Gaia measured, both Magellanic Clouds among them. It is linear light, shown at 30% of the strength NASA gave it so that names and stars stay readable, and still far brighter than the eye sees it. It is the sky as seen from here, so it fades out between 100 and 1,500 light-years from the Sun. It has no name in the sky, because a tap on it would lead out of the solar system. The map views leave the band out: there, a cloud of stars would look like something between the planets.
 
 ### Milky Way from outside
 
@@ -300,7 +300,7 @@ It leads from the name to brackets around what is named. The bright piece that r
 
 [`src/labels.ts`](../src/labels.ts)
 
-At a stop of a tour, probes, asteroids, and borders that its text is not about go without a name. Planets always get theirs if there is room, everything else by importance until the screen has enough, about 11 names on a phone. Other stars have none until the view is 3 light-years high, unless the view is about a constellation: a finger that misses a moon would hit one and leave the solar system. A name comes or goes only after its place has been free or taken for a fifth of a second, or names would flash while the view flies. The Sun, the planets, and the center of the galaxy are bold, and what is only a point here, like all other stars, is gray. Dots can be switched off, then only names and lines lead to what is too small to see.
+At a stop of a tour, probes, asteroids, and borders that its text is not about go without a name. Planets always get theirs if there is room, everything else by importance until the screen has enough, about 11 names on a phone. Other stars and the Milky Way have none until the view is 3 light-years high, unless the view is about a constellation: a finger that misses a moon would hit one and leave the solar system. A name comes or goes only after its place has been free or taken for a fifth of a second, or names would flash while the view flies. The Sun, the planets, and the center of the galaxy are bold, and what is only a point here, like all other stars, is gray. Dots can be switched off, then only names and lines lead to what is too small to see.
 
 ### Details
 

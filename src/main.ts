@@ -20,7 +20,7 @@ import { SOURCES, absence, facts, formatAu, formatDuration, formatFar, lightTime
 import { FIGURES, figureOf, meaning, shapeOf, sideOf, type Figure, type FigureId } from './figures.ts'
 import { FAINT_RINGS } from './faint-rings.ts'
 import { closeStarOf } from './center.ts'
-import { CENTER, GALACTIC } from './galactic.ts'
+import { GALACTIC } from './galactic.ts'
 import { groupOf, type GroupId } from './groups.ts'
 import { cross } from './elements.ts'
 import { flashFrom, radiusAt, type Flash } from './flash.ts'
@@ -2895,17 +2895,16 @@ async function start() {
       })
     }
 
-    /** Names in the sky as seen from here: the constellations where they have their lines, and the Milky Way where it is brightest, which leads to the view from outside. */
+    /** Names of the constellations as seen from here, where they have their lines. The Milky Way has none in the sky: a tap on it would lead out of the solar system. */
     function nameSky(): Placement<LabelId>[] {
-      if (!settings.names || plain || !fromHome()) return []
-      const all: { id: LabelId; toward: Vec3; rank: number }[] = settings.figures ? FIGURES.map((of) => ({ id: of.id, toward: shapeOf(of, table).toward, rank: 1.2 })) : []
-      if (settings.band) all.push({ id: 'galaxy', toward: unit(CENTER), rank: 1.3 })
-      return all.flatMap(({ id, toward, rank }) => {
+      if (!settings.names || !settings.figures || plain || !fromHome()) return []
+      return FIGURES.flatMap((of) => {
+        const { toward } = shapeOf(of, table)
         const v = toView(toward, [0, 0, 0], basis)
         // Behind the edge of the screen, or behind a globe.
         if (v[2] < 0.2 || globeOn(toward, eye)) return []
         const px = innerHeight / (2 * camera.tan * v[2])
-        return { id, x: center.x + v[0] * px, y: center.y - v[1] * px, radius: 0, visible: true, bare: true, rank }
+        return { id: of.id, x: center.x + v[0] * px, y: center.y - v[1] * px, radius: 0, visible: true, bare: true, rank: 1.2 }
       })
     }
 

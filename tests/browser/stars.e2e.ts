@@ -517,7 +517,7 @@ test('the line of the chosen arm stands out, and coming close to something lets 
   expect(await page.evaluate(() => window.app.camera.height / 9.4607304725808e12)).toBeLessThan(10_000)
 })
 
-test('far out, the galaxy takes the place of what was chosen, and from here, its name in the sky leads there', async ({ page }) => {
+test('far out, the galaxy takes the place of what was chosen, and from here, it has no name in the sky that would lead there', async ({ page }) => {
   await start(page)
   await search(page, 'earth')
   await expect(title(page)).toHaveText('Earth')
@@ -531,9 +531,13 @@ test('far out, the galaxy takes the place of what was chosen, and from here, its
     // A bit to the side, because the Sun is in the middle of the view.
     window.app.camera.look(Math.atan2(-CENTER[1], -CENTER[0]) + 0.25, Math.asin(-CENTER[2] / Math.hypot(...CENTER)))
   })
-  const name = label(page, 'Milky Way')
-  await expect(name).toBeVisible()
-  await name.click()
+  // The names of constellations stand in the same sky.
+  await openMenu(page, 'Options')
+  await page.getByRole('switch', { name: 'Constellations' }).click()
+  await page.keyboard.press('Escape')
+  await expect(label(page, 'Scorpius')).toBeVisible()
+  await expect(label(page, 'Milky Way').filter({ visible: true })).toHaveCount(0)
+  await page.keyboard.press('g')
   await expect(title(page)).toHaveText('Milky Way')
   // Which of them have room depends on the way there.
   await expect.poll(() => page.locator('#labels .label').filter({ hasText: / Arm$/, visible: true }).count()).toBeGreaterThan(2)
