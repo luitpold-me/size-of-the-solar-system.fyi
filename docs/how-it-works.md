@@ -148,7 +148,7 @@ Measured darkening toward the edge, chromosphere up to 5,000 km, corona after Ba
 
 Earth's haze is sunlight scattered once, from measured densities, at its true height of 100 km.
 
-### Haze and clouds that hide the ground
+### Haze, clouds, and dust
 
 [`scripts/hazes.ts`](../scripts/hazes.ts), [`scripts/scatter.ts`](../scripts/scatter.ts), [`src/haze.ts`](../src/haze.ts), [`src/hazes.ts`](../src/hazes.ts)
 
@@ -157,6 +157,12 @@ Nobody sees the ground of Titan or Venus from outside, but haze and clouds high 
 How dense Titan's haze is, how it thins out with height, how much light it absorbs, and how large the loose clumps are that it is made of comes from what Huygens measured on its way down in 2005. For Venus it is the size of the droplets in its clouds and the height at which these clouds become opaque. In such haze, light is scattered many times before it gets out. So `npm run data:haze` works out ahead how much light there is at each height and for each height of the Sun, and the browser adds up what reaches the eye along each line of sight, in 10 to 20 steps. Light scattered once follows the full curve of how the particles turn it, which goes mostly straight on. That is why Titan's edge lights up when the Sun is behind it. Light scattered more often is taken to go on evenly to all sides.
 
 Two things are fitted. One is a number for each color of each body: what share of the light the particles scatter instead of absorbing it, so that the whole disk has the measured brightness and color. For Titan it ends up within 3% of what Huygens found. The other is a single number for both: how much of the light that a particle turns by little counts as not turned at all. It was chosen so that Titan with the Sun behind it is about as bright as Cassini measured. So there, that measurement is no independent check, but those of Venus from Earth and SOHO are. The tests compare both, and Titan also with a calculation that follows single rays of light at random.
+
+The dust of Mars is calculated in the same way, but the ground shows through it. It is the dust of a calm day, with an optical depth of 0.4: 0.15 in infrared light, the average that Mars Express found in the calm half of the year ([Määttänen 2024](https://doi.org/10.1007/s11214-024-01092-z)), times the factor of 2.6 for visible light that Montabone and others use ([2015](https://arxiv.org/abs/1409.4841)). How it spreads light was measured by Curiosity in the sky above it, in red. How that differs in green and blue follows from round grains with a radius of 1.5 micrometers, and so does how much they absorb. Here Wolff's measurements from orbit go in, worked out from what Khuller and others published with them. At 500 and 700 nm this gives 85% and 98% of the light scattered, where [another paper](https://www.hou.usra.edu/meetings/lpsc2017/pdf/1635.pdf) gives 85% and 97% for Wolff. Straight ahead, dust sends on more blue than red light. That is why sunsets on Mars are blue.
+
+The measured brightness and color of Mars, and those of its map, are those of the ground with the dust above it. So for Mars it is not the haze that is fitted, but how light the ground is: with the dust, the whole disk has to come out as measured. The dust also takes some of the contrast of the map, about an eighth in the middle of the disk, so the ground gets that much more. There, regions differ as they do in the map, and the dust shows at the edge and where day turns to night.
+
+The tests compare how Mars gets darker with the angle to the Sun with what the Viking orbiters saw in the same season. Relative to 30°, it is within 7% up to 125°, 11% too bright at 130°, and 21% at 135°. Without the dust, it would be about half as bright there. This does not prove that the amount of dust is right, because two errors work against each other: a calculation that follows single rays through the same dust makes Mars 8% brighter than it is here at 120°, and 12% at 130°.
 
 ### Rings
 

@@ -80,7 +80,7 @@ async function start() {
   // What index.html says itself.
   for (const el of document.querySelectorAll('main > [aria-label], #bar [aria-label]')) el.ariaLabel = tr(el.ariaLabel!)
   for (const el of document.querySelectorAll('button small, #modes span, #skip, #sideways')) el.textContent = tr(el.textContent)
-  const scene = new SolarScene(canvas, (id) => say(tr`The picture of ${called(id)} could not be loaded.`), (id) => say(tr`The shape of ${called(id)} could not be loaded.`), (id) => say(tr`The haze of ${called(id)} could not be loaded.`))
+  const scene = new SolarScene(canvas, (id) => say(tr`The picture of ${called(id)} could not be loaded.`), (id) => say(tr`The shape of ${called(id)} could not be loaded.`), (id) => say(tr`The air of ${called(id)} could not be loaded.`))
   const [ephemeris, stars, away, rings] = await Promise.all([load(firstFile, true), load(starsFile), load(distancesFile), load(ringsFile)])
   const table = readStars(stars, away)
   const starsAway = distances(table)

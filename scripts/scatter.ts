@@ -152,16 +152,25 @@ export function clumps(um: number, grainUm: number, count: number) {
   return normal((c) => (1 + c * c) / (1 + (2 / 3) * q * (1 - c)))
 }
 
-/** Round drops, by Mie's theory, with sizes spread as in Hansen and Travis 1974, averaged over some wavelengths. */
-export function drops(waves: number[], index: number, radiusUm: number, spread: number) {
+/**
+ * Round grains or drops, by Mie's theory, with sizes spread as in Hansen and Travis 1974, averaged over some wavelengths.
+ * `index` says how strongly they bend light, and `dark` how strongly they absorb it. `albedo` is what share they scatter.
+ */
+export function drops(waves: number[], index: number, radiusUm: number, spread: number, dark = 0) {
   const sizes = 120
   const angles = 800
   const sum = new Float64Array(angles + 1)
+  let [scattered, lost] = [0, 0]
   for (let n = 0; n < sizes; n++) {
     const r = ((n + 0.5) / sizes) * 4 * radiusUm
     const many = r ** ((1 - 3 * spread) / spread) * Math.exp(-r / (radiusUm * spread))
     for (const um of waves) {
-      const { a, b } = mie((2 * Math.PI * r) / um, index)
+      const { a, b } = mie((2 * Math.PI * r) / um, [index, dark])
+      a.forEach(([ar, ai], k) => {
+        const [br, bi] = b[k]
+        scattered += many * um ** 2 * (2 * k + 3) * (ar * ar + ai * ai + br * br + bi * bi)
+        lost += many * um ** 2 * (2 * k + 3) * (ar + br)
+      })
       for (let i = 0; i <= angles; i++) {
         const cosine = 1 - 2 * (i / angles) ** 4
         let [s1r, s1i, s2r, s2i, before, pi] = [0, 0, 0, 0, 0, 1]
@@ -179,29 +188,40 @@ export function drops(waves: number[], index: number, radiusUm: number, spread: 
       }
     }
   }
-  return normal((c) => {
+  const curve = normal((c) => {
     const x = Math.max(0, (1 - c) / 2) ** 0.25 * angles
     const i = Math.min(angles - 1, Math.floor(x))
     return sum[i] + (sum[i + 1] - sum[i]) * (x - i)
   })
+  return { ...curve, albedo: scattered / lost }
 }
 
-/** The coefficients of Mie's series for a drop that absorbs nothing, as real and imaginary parts (Bohren and Huffman 1983). */
-function mie(x: number, m: number) {
+/** Products and quotients of numbers with a real and an imaginary part. */
+type Complex = [number, number]
+const times = ([a, b]: Complex, [c, d]: Complex): Complex => [a * c - b * d, a * d + b * c]
+const over = ([a, b]: Complex, [c, d]: Complex): Complex => [(a * c + b * d) / (c * c + d * d), (b * c - a * d) / (c * c + d * d)]
+
+/** The coefficients of Mie's series for a ball, as real and imaginary parts (Bohren and Huffman 1983). */
+function mie(x: number, m: Complex) {
   const orders = Math.ceil(x + 4 * Math.cbrt(x) + 2)
+  const inside = times(m, [x, 0])
   // The logarithmic derivative, from high orders down, because the other way errors grow.
-  const d = new Float64Array(Math.ceil(Math.max(orders, m * x)) + 16)
-  for (let n = d.length - 1; n > 0; n--) d[n - 1] = n / (m * x) - 1 / (d[n] + n / (m * x))
+  const d: Complex[] = Array(Math.ceil(Math.max(orders, Math.hypot(...inside))) + 17).fill([0, 0])
+  for (let n = d.length - 1; n > 0; n--) {
+    const share = over([n, 0], inside)
+    const [re, im] = over([1, 0], [d[n][0] + share[0], d[n][1] + share[1]])
+    d[n - 1] = [share[0] - re, share[1] - im]
+  }
   let [psi0, psi1, chi0, chi1] = [Math.cos(x), Math.sin(x), -Math.sin(x), Math.cos(x)]
-  const [a, b]: [number, number][][] = [[], []]
+  const [a, b]: Complex[][] = [[], []]
   for (let n = 1; n <= orders; n++) {
     const psi = ((2 * n - 1) / x) * psi1 - psi0
     const chi = ((2 * n - 1) / x) * chi1 - chi0
-    for (const [list, f] of [[a, d[n] / m + n / x], [b, d[n] * m + n / x]] as const) {
-      // top / (top - i side)
-      const [top, side] = [f * psi - psi1, f * chi - chi1]
-      const size = top * top + side * side
-      list.push([(top * top) / size, (top * side) / size])
+    for (const [list, [re, im]] of [[a, over(d[n], m)], [b, times(d[n], m)]] as const) {
+      const f: Complex = [re + n / x, im]
+      const top: Complex = [f[0] * psi - psi1, f[1] * psi]
+      const side = times(f, [psi, -chi])
+      list.push(over(top, [side[0] - psi1, side[1] + chi1]))
     }
     ;[psi0, psi1, chi0, chi1] = [psi1, psi, chi1, chi]
   }

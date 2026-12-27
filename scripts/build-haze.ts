@@ -1,16 +1,17 @@
 /**
- * The light in the haze of Titan and the clouds of Venus: how much of it is where, worked out ahead from what probes measured.
- * One number for each color is not taken from there but fitted: how much the haze absorbs, so that the disk is as bright, and has the
- * color, that was measured. For another one, see `AHEAD` in scatter.ts.
+ * The light in the haze of Titan, the clouds of Venus and the dust of Mars: how much of it is where, worked out ahead from
+ * what probes measured. One number for each color is not taken from there but fitted: how much the haze absorbs, or how
+ * light the ground below is, so that the disk is as bright, and has the color, that was measured. For another one, see
+ * `AHEAD` in scatter.ts. `node scripts/build-haze.ts mars` builds only this one.
  */
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { DataUtils } from 'three'
 import type { BodyId } from '../src/bodies.ts'
 import { CURVE, LIT, type HazeInfo } from '../src/haze.ts'
 import { physical } from '../src/system.ts'
 import { AIRS, COLORS, sizeOf } from './hazes.ts'
-import { AHEAD, finer, scatter, whole, type Haze, type Scattered } from './scatter.ts'
+import { AHEAD, finer, scatter, seen, whole, type Haze, type Scattered } from './scatter.ts'
 
 const DEG = Math.PI / 180
 /** Fewer than in the file, because the work grows with the square of it. */
@@ -66,25 +67,33 @@ function colorOf(id: BodyId, c: number) {
   const ground = finer(light.ground, LIT.columns)
   lit.push(...ground, ...ground)
   const kept = 1 - haze.albedo(top) * g
+  // What share of the light from the middle of the disk comes straight from the ground there.
+  const bare = { ...light, ground: light.ground.map(() => 0) }
+  const contrast = 1 - seen(haze, bare, COLUMNS, 0, 0, 0) / seen(haze, light, COLUMNS, 0, 0, 0)
+  const edge = passes(haze, haze.floor) < 0.5 ? heightOf(haze, radius, 0.5) : 0
   return {
-    curve, lit, fit, slim: (1 - haze.albedo(top) * AHEAD) / kept, full: 1 / kept, floor: floor - radius, top: top - radius,
+    curve, lit, fit, contrast, slim: (1 - haze.albedo(top) * AHEAD) / kept, full: 1 / kept, floor: floor - radius, top: top - radius,
     // Up to there, nothing can be seen through it. And where half of the light passes.
-    opaque: heightOf(haze, radius, 0.005), edge: heightOf(haze, radius, 0.5),
-    text: `${id} at ${um} µm: fitted ${fit.toFixed(4)}, scatters ${haze.albedo(top).toFixed(4)}, mean cosine ${g.toFixed(3)}, half passes at ${heightOf(haze, radius, 0.5).toFixed(0)} km\n  brightness by phase angle: ${ANGLES.map((a) => `${a}° ${bright(haze, light, a).toFixed(4)}`).join(', ')}`,
+    opaque: air.clear ? 0 : heightOf(haze, radius, 0.005), edge,
+    text: `${id} at ${um} µm: fitted ${fit.toFixed(4)}, scatters ${haze.albedo(top).toFixed(4)}, mean cosine ${g.toFixed(3)}, half passes at ${edge.toFixed(0)} km, contrast ${contrast.toFixed(3)}\n  brightness by phase angle: ${ANGLES.map((a) => `${a}° ${bright(haze, light, a).toFixed(4)}`).join(', ')}`,
   }
 }
 
 if (isMainThread) {
   // Each color takes a while, so they are worked out side by side.
   const infos: Partial<Record<BodyId, HazeInfo>> = {}
-  await Promise.all((Object.keys(AIRS) as BodyId[]).map(async (id) => {
+  const only = process.argv.slice(2)
+  if (only.length) Object.assign(infos, JSON.parse(await readFile('src/data/haze.json', 'utf8')))
+  await Promise.all((Object.keys(AIRS) as BodyId[]).filter((id) => !only.length || only.includes(id)).map(async (id) => {
     const colors = await Promise.all(COLORS.map((_, c) => new Promise<ReturnType<typeof colorOf>>((done, failed) => {
       new Worker(new URL(import.meta.url), { workerData: { id, c } }).on('message', done).on('error', failed)
     })))
     const digits = (x: number, n: number) => Number(x.toFixed(n))
     infos[id] = {
       floor: digits(colors[0].floor, 1), top: digits(colors[0].top, 1),
-      opaque: Math.floor(Math.min(...colors.map((x) => x.opaque))), edge: Math.round(colors[1].edge),
+      opaque: Math.floor(Math.min(...colors.map((x) => x.opaque))), edge: Math.round(colors[1].edge), thins: AIRS[id]!.thins,
+      // Where no ground shows, there is none to compare.
+      contrast: colors.map((x) => (AIRS[id]!.clear ? digits(x.contrast, 4) : 1)),
       slim: colors.map((x) => digits(x.slim, 4)), full: colors.map((x) => digits(x.full, 4)), fit: colors.map((x) => digits(x.fit, 5)),
     }
     // Red, green and blue of each value side by side.
