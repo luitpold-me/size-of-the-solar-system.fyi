@@ -83,7 +83,8 @@ For normal and large tasks, after your own checks pass and before calling the wo
      to `main`. If `main` has moved on by then, begin again with what is new there.
   5. Look at the live site and at the release. The version in the menu leads there.
 - **If shipping fails:** start the workflow "Deploy" by hand. It tries the same commit again. The next push to `main`
-  does that, too. If the version cannot go online as it is, fix it and take the next number.
+  does that, too. If the version cannot go online as it is, fix it and take the next number. If "Deploy" says that the
+  commit of the number lacks its notes or the version before, set the number back, and then again on top of `main`.
 - **Going back:** revert the commit of the version on `main` and start "Deploy" by hand. That copies the version before
   from its tag.
 - Finds outside the task go into the report, not silently into the code.

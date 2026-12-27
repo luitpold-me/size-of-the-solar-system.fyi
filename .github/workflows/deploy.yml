@@ -48,10 +48,15 @@ jobs:
             new=false ref="refs/tags/v$number"
             echo "::notice::Version $number has its release already. A new number in package.json puts the site online."
           else
-            highest=$(printf '%s\n' "$tags" "v$number" | sort -V | tail -n 1)
-            if [ "$highest" != "v$number" ]; then echo "::error::Version $number is lower than $highest."; exit 1; fi
+            last=$(sort -V <<< "$tags" | tail -n 1)
+            highest=$(printf '%s\n' "$last" "v$number" | sort -V | tail -n 1)
+            if [ "$highest" != "v$number" ]; then echo "::error::Version $number is lower than $last."; exit 1; fi
             new=true ref=$(git log -1 --first-parent --format=%H -S"\"version\": \"$number\"" -- package.json)
             if [ -z "$ref" ]; then echo "::error::No commit has set version $number."; exit 1; fi
+            # A number that was set on a branch, before main was merged into it, would take newer things off the site.
+            again="Set the number back, and then again in a commit on top of main."
+            if ! git merge-base --is-ancestor "$last" "$ref"; then echo "::error::The commit that has set $number does not contain $last. $again"; exit 1; fi
+            if ! git cat-file -e "$ref:docs/releases/$number.md"; then echo "::error::The commit that has set $number has no docs/releases/$number.md. $again"; exit 1; fi
             echo "::notice::Version $number is new and goes online, as of $ref."
           fi
           printf '%s\n' "number=$number" "new=$new" "ref=$ref" >> "$GITHUB_OUTPUT"
