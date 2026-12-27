@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { DataUtils } from 'three'
 import { expect, test, vi } from 'vitest'
-import { AIRS, COLORS, sizeOf } from '../scripts/hazes.ts'
+import { AIRS, COLORS, HAZE_OF_PLUTO, hazeOfPluto, sizeOf, THINS_OF_PLUTO } from '../scripts/hazes.ts'
+import { around, compared, misfit } from '../scripts/pluto-seen.ts'
 import { drops, scatter, seen, whole, type Haze } from '../scripts/scatter.ts'
 import hazes from '../src/data/haze.json'
 import { CURVE, LIT } from '../src/haze.ts'
@@ -73,24 +74,28 @@ test('Mars gets darker with the angle to the Sun as the Viking orbiters saw it',
   }
 })
 
-test('the haze beside Pluto is as bright as New Horizons measured', () => {
+test.each(['blue', 'red'] as const)('the haze beside Pluto is as bright as New Horizons measured in %s, and no other fits better', (color) => {
   const radius = sizeOf('pluto')
-  /** At a height in km, halfway around between the side toward the Sun and the one away from it. */
-  const beside = (color: number, km: number, degrees: number) => seen(PLUTO[color].haze, PLUTO[color].light, COLUMNS, 0, radius + km, degrees * DEG)
-  const PLUTO = [0, 1, 2].map((color) => {
-    const haze = hazeOf('pluto', color)
-    return { haze, light: scatter(haze, 60, COLUMNS) }
-  })
-  // The camera MVIC: figure 17 of Kutsop 2021, corrected by Charon, the middle of the values at 166, 167 and 170 degrees. Red is at 620 nm there, blue at 475.
-  const measured = [[10, 0.1465, 0.3612], [30, 0.1192, 0.2834], [50, 0.0824, 0.1994], [70, 0.0556, 0.1365], [90, 0.039, 0.0952], [110, 0.0253, 0.0624], [130, 0.0159, 0.0414], [150, 0.0096, 0.0253]]
-  for (const [km, red, blue] of measured) for (const [color, value] of [[0, red], [2, blue]]) {
-    const ratio = beside(color, km, 167) / value
-    expect(ratio, `${km} km in color ${color}`).toBeGreaterThan(0.8)
-    expect(ratio, `${km} km in color ${color}`).toBeLessThan(1.25)
+  const values = HAZE_OF_PLUTO.map((pair) => pair[color === 'blue' ? 0 : 1])
+  const look = (values: number[], thins = THINS_OF_PLUTO) => {
+    const haze = hazeOfPluto(radius, values, thins, hazes.pluto.fit[color === 'blue' ? 2 : 0])
+    const light = scatter(haze, ROWS, COLUMNS)
+    return { haze, light, ratios: compared(haze, light, COLUMNS, color) }
   }
-  // The camera LORRI, which the fit has not seen, between the angles that the other one saw: table 4 of Cheng 2017, https://arxiv.org/abs/1702.07771, at 45 km.
-  expect(beside(0, 45, 148)).toBeGreaterThan(0.02 * 0.8)
-  expect(beside(0, 45, 148)).toBeLessThan(0.02 * 1.25)
+  const { haze, light, ratios } = look(values)
+  // The limits that docs/known-limits.md names.
+  for (const { km, degrees, ratio } of ratios) {
+    const [least, most] = degrees > 90 ? (km < 140 ? [0.8, 1.2] : [0.7, 1.9]) : km > 20 ? [0.6, 1.7] : [0.7, 3.5]
+    expect(ratio, `${km} km at ${degrees}°`).toBeGreaterThan(least)
+    expect(ratio, `${km} km at ${degrees}°`).toBeLessThan(most)
+  }
+  for (const [i, change] of [0.12, 0.03, 0.12].entries()) for (const sign of [1, -1]) {
+    const other = values.map((x, j) => (i === j ? x * (1 + sign * change) : x))
+    expect(misfit(look(other).ratios), `value ${i} by ${sign * change}`).toBeGreaterThan(misfit(ratios))
+  }
+  for (const sign of [1, -1]) expect(misfit(look(values, THINS_OF_PLUTO.map((x) => x * (1 + sign * 0.12))).ratios)).toBeGreaterThan(misfit(ratios))
+  // The camera LORRI, which the fit has not seen, at an angle between those above: table 4 of Cheng 2017, https://arxiv.org/abs/1702.07771.
+  if (color === 'red') expect(Math.abs(around(haze, light, COLUMNS, 45, 148) / 0.02 - 1)).toBeLessThan(0.15)
 })
 
 test('grains that absorb light scatter as much of it as miepython 3.4.1 calculates', () => {
@@ -223,7 +228,7 @@ test.each(BODIES)('the file of %s was made with the values that the code has now
 
 test('the files hold what the shader reads', () => {
   for (const id of BODIES) {
-    expect(readFileSync(`src/data/haze-${id}.bin`).byteLength).toBe(2 * 3 * (CURVE.width * 2 + LIT.columns * 2 * (LIT.rows + 1)))
+    expect(readFileSync(`src/data/haze-${id}.bin`).byteLength).toBe(2 * 3 * (CURVE.width * 2 + LIT.columns * 3 * (LIT.rows + 1)))
     const { floor, top, opaque, edge } = hazes[id]
     expect([floor, opaque, edge, top]).toEqual([floor, opaque, edge, top].sort((a, b) => a - b))
   }

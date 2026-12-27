@@ -24,7 +24,7 @@ export interface HazeInfo {
 
 /** One row over the angle by which light is turned, and one over the height. */
 export const CURVE = { width: 181 }
-/** A row for each height and one for the ground, a column for each height of the Sun: first for light scattered once, then for light scattered often. */
+/** A row for each height and one for the ground, and a column for each height of the Sun, three times: see `scatter` in scripts/scatter.ts. */
 export const LIT = { rows: 40, columns: 96 }
 /** The cosines of the angle between the Sun and straight up lie evenly in the table around the horizon up to about this, and farther apart above. */
 const EVEN = 0.05
@@ -43,8 +43,15 @@ uniform vec4 uShell;   // km from the center: the lowest and the highest place i
 uniform float uReady;  // whether the tables are there
 uniform vec3 uSlim;
 uniform vec3 uFull;
+uniform float uDimmed; // as much as the map, so that the haze is not too bright beside it
 
 float columnOf(float up) { return (asinh(up / ${EVEN}) / ${WIDE.toFixed(6)} + 1.0) * 0.5 * (${COLUMNS} - 1.0) + 0.5; }
+
+// How many km a place is outside of the shadow of the body, or less than zero inside of it.
+float shadow(vec3 q, vec3 s) {
+  float toward = dot(q, s);
+  return toward > 0.0 ? uShell.y : length(q - s * toward) - uShell.x;
+}
 
 // Light that comes from the haze and what is below it along a ray that passes the center at \`side\`; \`through\` is what gets
 // past. The viewer is at \`eye\`, counted along the ray from there, and may be in the haze. \`ground\` is how light the ground is
@@ -65,22 +72,28 @@ vec3 along(vec3 side, vec3 d, vec3 s, float eye, vec3 ground, out vec3 through) 
   vec3 left = vec3(1.0);
   vec3 straight = vec3(1.0);
   vec3 sum = vec3(0.0);
+  // How far each place is from the shadow of the body, which has the shape of a pipe, changes evenly enough along a step.
+  float before = shadow(side + d * from, s);
   for (int i = 0; i < steps; i++) {
     vec3 q = side + d * (from + (float(i) + 0.5) * dt);
+    float after = shadow(side + d * (from + float(i + 1) * dt), s);
+    float lit = clamp(0.5 + 0.5 * (before + after) / max(abs(after - before), 1.0), 0.0, 1.0);
+    before = after;
     float r = length(q);
     float h = clamp((r - uShell.x) / size, 0.0, 1.0);
     vec2 at = vec2(columnOf(dot(q, s) / r), (h * (${ROWS} - 1.0) + 0.5) / (${ROWS} + 1.0));
     taken += texture(uCurve, vec2((h * ${(CURVE.width - 1).toFixed(1)} + 0.5) / ${CURVE.width.toFixed(1)}, 0.75)).rgb * dt / size;
     vec3 leftNow = exp(-taken);
     vec3 straightNow = exp(-taken * uSlim);
-    sum += (straight - straightNow) / uSlim * once * texture(uLit, vec2(at.x / (2.0 * ${COLUMNS}), at.y)).rgb;
-    sum += (left - leftNow) * texture(uLit, vec2((at.x + ${COLUMNS}) / (2.0 * ${COLUMNS}), at.y)).rgb;
+    sum += (straight - straightNow) / uSlim * once * lit * texture(uLit, vec2(at.x / (3.0 * ${COLUMNS}), at.y)).rgb;
+    sum += (left - leftNow) * (lit * texture(uLit, vec2((at.x + ${COLUMNS}) / (3.0 * ${COLUMNS}), at.y)).rgb
+      + texture(uLit, vec2((at.x + 2.0 * ${COLUMNS}) / (3.0 * ${COLUMNS}), at.y)).rgb);
     left = leftNow;
     straight = straightNow;
   }
   if (ends) {
     vec3 q = side - d * sqrt(low);
-    sum += left * ground * texture(uLit, vec2(columnOf(dot(q, s) / uShell.x) / (2.0 * ${COLUMNS}), (${ROWS} + 0.5) / (${ROWS} + 1.0))).rgb;
+    sum += left * ground * texture(uLit, vec2(columnOf(dot(q, s) / uShell.x) / (3.0 * ${COLUMNS}), (${ROWS} + 0.5) / (${ROWS} + 1.0))).rgb;
   }
   through = ends ? vec3(0.0) : exp(-taken * uFull);
   return sum;
@@ -93,7 +106,7 @@ vec3 hazelight(vec3 side, vec3 d, vec3 s, float eye, float wide, vec3 ground, ou
   float aside = max(length(side), 1e-3);
   float low = aside - 0.5 * wide;
   float high = aside + 0.5 * wide;
-  if (high <= uShell.z || wide < 1e-3) return along(side, d, s, eye, ground, through);
+  if (high <= uShell.z || wide < 1e-3) return uDimmed * along(side, d, s, eye, ground, through);
   float from = max(low, uShell.z);
   float to = min(high, uShell.y);
   int rays = int(clamp(ceil((to - from) / uShell.w), 1.0, 8.0));
@@ -110,6 +123,6 @@ vec3 hazelight(vec3 side, vec3 d, vec3 s, float eye, float wide, vec3 ground, ou
     sum += share * along(side / aside * 0.5 * (low + uShell.z), d, s, eye, ground, passed);
     through += share * passed;
   }
-  return sum;
+  return uDimmed * sum;
 }
 `

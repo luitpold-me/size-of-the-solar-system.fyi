@@ -34,7 +34,10 @@ const ROUNDS = 5000
 
 /**
  * Tables with a row for each height, evenly from the floor to the top, and in it the cosines of the angle between the
- * Sun and straight up. `once` is the sunlight that arrives, `often` the light scattered evenly from there, for each loss.
+ * Sun and straight up. `once` is the sunlight that arrives, and the others are what is scattered evenly from there, for each
+ * loss: `first` of light straight from the Sun, `often` of light that was scattered before. Where the body is in the way of
+ * the Sun, `once` and `first` go on as at the edge of its shadow, because between two rows that edge would turn into steps.
+ * So whoever reads them has to leave out what lies in the shadow.
  */
 export function scatter(haze: Haze, rows: number, columns: number) {
   const { floor, top, g } = haze
@@ -121,9 +124,15 @@ export function scatter(haze: Haze, rows: number, columns: number) {
     rest = change < before ? change / (1 - change / before) : 1
     before = change
   }
+  const lit = (i: number, loss: (r: number) => number) => {
+    const r = heights[Math.floor(i / columns)]
+    return arrives(r, Math.max(cosines[i % columns], 1e-9 - Math.sqrt(1 - (floor / r) ** 2)), loss)
+  }
+  const table = (value: (i: number) => number) => Float64Array.from({ length: air }, (_, i) => value(i))
   return {
-    once: Float64Array.from({ length: air }, (_, i) => arrives(heights[Math.floor(i / columns)], cosines[i % columns], (r) => haze.loss(r) * (1 - haze.albedo(r) * AHEAD))),
-    often: light.slice(0, air),
+    once: table((i) => lit(i, (r) => haze.loss(r) * (1 - haze.albedo(r) * AHEAD))),
+    first: table((i) => (returned[i] * lit(i, thin)) / 4),
+    often: table((i) => light[i] - returned[i] * direct[i]),
     ground: light.slice(air),
     thin,
   }
@@ -230,11 +239,14 @@ function mie(x: number, m: Complex) {
 
 export type Scattered = ReturnType<typeof scatter>
 
+/** Whether the Sun is seen from there, or the body is in the way. */
+const sunny = (floor: number, r: number, cosine: number) => (cosine > 0 || r * Math.sqrt(1 - cosine * cosine) > floor ? 1 : 0)
+
 /**
  * How bright the haze is on a line of sight that passes the center at `x` km toward the Sun and `y` km across, for an
  * angle in radians between the Sun and the viewer, both far away. In fine steps, unlike in the browser.
  */
-export function seen(haze: Haze, { once, often, ground, thin }: Scattered, columns: number, x: number, y: number, angle: number, steps = 200) {
+export function seen(haze: Haze, { once, often, first, ground, thin }: Scattered, columns: number, x: number, y: number, angle: number, steps = 200) {
   const { floor, top } = haze
   const rows = once.length / columns
   const aside = x * x + y * y
@@ -250,7 +262,7 @@ export function seen(haze: Haze, { once, often, ground, thin }: Scattered, colum
   const from = Math.sqrt(top * top - aside)
   const to = aside < floor * floor ? Math.sqrt(floor * floor - aside) : -from
   const dz = (from - to) / steps
-  // Light that is scattered once has its own curve over the angle. The even part of it is in the other table already.
+  // Light that is scattered once has its own curve over the angle. The even part of it has a table of its own.
   const single = haze.phase(-Math.cos(angle)) - (1 - haze.g)
   let [sum, left, straight] = [0, 1, 1]
   for (let i = 0; i < steps; i++) {
@@ -258,8 +270,10 @@ export function seen(haze: Haze, { once, often, ground, thin }: Scattered, colum
     const r = Math.sqrt(aside + z * z)
     const [loss, even] = [haze.loss(r) * (1 - haze.albedo(r) * AHEAD) * dz, thin(r) * dz]
     const [gone, taken] = [Math.exp(-loss), Math.exp(-even)]
-    sum += (straight * (1 - gone) * (haze.albedo(r) / (1 - haze.albedo(r) * AHEAD)) * single * look(once, r, cosineOf(z, r))) / 4
-    sum += left * (1 - taken) * look(often, r, cosineOf(z, r))
+    const cosine = cosineOf(z, r)
+    const lit = sunny(floor, r, cosine)
+    sum += (straight * (1 - gone) * (haze.albedo(r) / (1 - haze.albedo(r) * AHEAD)) * single * lit * look(once, r, cosine)) / 4
+    sum += left * (1 - taken) * (look(often, r, cosine) + lit * look(first, r, cosine))
     straight *= gone
     left *= taken
   }

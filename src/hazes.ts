@@ -18,7 +18,7 @@ function hazeTables(file: ArrayBuffer) {
     map.needsUpdate = true
     return map
   }
-  return { curve: picture(0, CURVE.width, 2), lit: picture(CURVE.width * 2 * 3, LIT.columns * 2, LIT.rows + 1) }
+  return { curve: picture(0, CURVE.width, 2), lit: picture(CURVE.width * 2 * 3, LIT.columns * 3, LIT.rows + 1) }
 }
 
 export type HazeTables = ReturnType<typeof hazeTables>

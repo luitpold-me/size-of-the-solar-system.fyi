@@ -473,7 +473,7 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   ],
   moon: [{ text: tr('The color is that of its near side, measured from Earth.'), source: ['rolo', 'apollo'] }],
   charon: [{ text: tr('Its color rests on two filters.'), source: ['mboss'] }],
-  pluto: [{ text: tr('Its thin blue haze is shown as New Horizons measured it in July 2015, on all dates and everywhere alike. With the Sun behind Pluto, it is a bright ring. About 20 fine layers in it are not shown, nor that there was more of it in the north.'), source: ['plutoHaze', 'plutoLayers'] }, { text: tr('Pluto and Charon both circle a point outside Pluto. The small ring is Pluto’s way around it. The long line is the way of that point around the Sun.'), source: ['horizons'] }],
+  pluto: [{ text: tr('Its thin blue haze is shown as New Horizons measured it in July 2015, dimmed like the ground, on all dates and everywhere alike. With the Sun behind Pluto, it is a bright ring. About 20 fine layers in it are not shown, nor that there was more of it in the north.'), source: ['plutoHaze', 'plutoLayers'] }, { text: tr('Pluto and Charon both circle a point outside Pluto. The small ring is Pluto’s way around it. The long line is the way of that point around the Sun.'), source: ['horizons'] }],
   apophis: [{ text: tr`On April 13, 2029, it passes about ${formatKm(31600, 3)} above the ground, closer than some satellites. Radar shows a long shape, about ${formatKm(0.45, 2)} by ${formatKm(0.17, 2)}. It is shown as a ball.`, source: ['wikipedia'] }],
 }
 

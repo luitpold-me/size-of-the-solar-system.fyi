@@ -1,6 +1,6 @@
 /**
- * The light in the haze of Titan, the clouds of Venus and the dust of Mars: how much of it is where, worked out ahead from
- * what probes measured. One number for each color is not taken from there but fitted: how much the haze absorbs, or how
+ * The light in the haze of Titan and Pluto, the clouds of Venus and the dust of Mars: how much of it is where, worked out
+ * ahead from what probes measured. One number for each color is not taken from there but fitted: how much the haze absorbs, or how
  * light the ground below is, so that the disk is as bright, and has the color, that was measured. For another one, see
  * `AHEAD` in scatter.ts. `node scripts/build-haze.ts mars` builds only this one.
  */
@@ -55,17 +55,17 @@ function colorOf(id: BodyId, c: number) {
   const light = scatter(haze, LIT.rows, COLUMNS)
   const { floor, top, g } = haze
   const [curve, lit]: [number[], number[]] = [[], []]
-  // The light scattered once, without the even part of it, which is in the table already.
+  // The light scattered once, without the even part of it, which has a table of its own.
   for (let i = 0; i < CURVE.width; i++) curve.push(haze.phase(Math.cos((i / (CURVE.width - 1)) * Math.PI)) - (1 - g))
   for (let i = 0; i < CURVE.width; i++) curve.push(light.thin(floor + (i / (CURVE.width - 1)) * (top - floor)) * (top - floor))
   for (let i = 0; i < LIT.rows; i++) {
     const r = Math.min(floor + (i / (LIT.rows - 1)) * (top - floor), top - 1e-6)
     const row = (table: Float64Array) => finer(table.subarray(i * COLUMNS, (i + 1) * COLUMNS), LIT.columns)
     for (const x of row(light.once)) lit.push((x * haze.loss(r) * haze.albedo(r)) / light.thin(r) / 4)
-    lit.push(...row(light.often))
+    lit.push(...row(light.first), ...row(light.often))
   }
   const ground = finer(light.ground, LIT.columns)
-  lit.push(...ground, ...ground)
+  lit.push(...ground, ...ground, ...ground)
   const kept = 1 - haze.albedo(top) * g
   // What share of the light from the middle of the disk comes straight from the ground there.
   const bare = { ...light, ground: light.ground.map(() => 0) }

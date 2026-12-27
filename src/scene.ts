@@ -238,7 +238,7 @@ uniform float uNight;
 #ifdef HAS_AIR
 uniform sampler2D uLights;
 #elif defined(HAS_HAZE)
-uniform vec3 uMean;      // color of the whole disk
+uniform vec3 uMean;      // color of the whole disk, dimmed as it is drawn
 uniform vec3 uContrast;
 #else
 uniform vec3 uSun;
@@ -349,7 +349,7 @@ void main() {
   vec3 through;
   vec3 light = hazelight(side, d, s, eye, wide, vec3(1.0), through);
   float passed = dot(through, vec3(1.0 / 3.0));
-  light += uMean * uNight * (1.0 - max(dot(side / aside, s), 0.0)) * (1.0 - passed);
+  light += uMean * uNight * (1.0 - max(dot(side / aside, s), 0.0)) * (1.0 - through);
   outColor = vec4(encode(light), passed);
   gl_FragDepth = depthOf(uCenter.z + closest(vView, ray, uCenter).z);
 }`
@@ -671,7 +671,7 @@ export class Globe {
       ...(haze && {
         uCurve: { value: BLACK as THREE.Texture }, uLit: { value: BLACK as THREE.Texture }, uSlim: { value: haze.slim }, uFull: { value: haze.full },
         uShell: { value: new THREE.Vector4(radii[0] + haze.floor, radii[0] + haze.top, radii[0] + haze.opaque, haze.thins) }, uReady: { value: 0 },
-        uMean: { value: new THREE.Color().fromArray(options.color!) }, uContrast: { value: haze.contrast },
+        uMean: { value: new THREE.Color().fromArray(options.color!) }, uContrast: { value: haze.contrast }, uDimmed: { value: 1 },
       }),
     }
     if (options.reach) {
@@ -738,13 +738,15 @@ export class Globe {
     this.faint?.show(pxPerKm)
   }
 
-  setMap([map, lights]: Worn, { light, geodetic }: MapInfo) {
-    const { uMap, uLights, uWhite, uColor, uGeodetic } = this.uniforms
+  setMap([map, lights]: Worn, { light, geodetic, dimmed }: MapInfo) {
+    const { uMap, uLights, uWhite, uColor, uGeodetic, uMean, uDimmed } = this.uniforms
     uMap.value = map
     if (uLights && lights) uLights.value = lights
     // A star has a color of its own.
     if (uWhite) uWhite.value = light[0]
     else uColor.value.fromArray(light)
+    // The larger map comes later, but is dimmed as much.
+    if (uMean && uDimmed) uMean.value.multiplyScalar(dimmed / uDimmed.value), uDimmed.value = dimmed
     uGeodetic.value = geodetic
   }
 
