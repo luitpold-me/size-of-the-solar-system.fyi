@@ -1,10 +1,9 @@
-import { test } from '@playwright/test'
 import { AIRS, COLORS } from '../../scripts/hazes.ts'
 import { scatter, seen } from '../../scripts/scatter.ts'
 import hazes from '../../src/data/haze.json' with { type: 'json' }
 import type { Vec3 } from '../../src/ephemeris.ts'
 import { add, dot, length, radiusOf, scale, sub, unit } from '../../src/system.ts'
-import { expect } from './app.ts'
+import { expect, test } from './app.ts'
 import { encode, look } from './light.ts'
 
 const COLUMNS = 32
