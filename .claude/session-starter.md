@@ -5,7 +5,7 @@ this file is the procedure. `CLAUDE.md` binds everything below. Adapted from the
 
 ## 1. Size of a task
 
-- **Small:** one value, a wording, a fix in one file with nothing open. Do it, check it, ship it. No review.
+- **Small:** one value, a wording, a fix in one file with nothing open. Do it, check it, commit it. No review.
 - **Normal:** everything else. Full verification and one independent review.
 - **Large:** a new kind of object, a new data source, a new view, or anything that touches more than about ten files.
   Plan first, then split (section 3). Several reviewers with separate areas.
@@ -67,10 +67,25 @@ For normal and large tasks, after your own checks pass and before calling the wo
 ## 6. Ship
 
 - Commit and push after every iteration, on the working branch. The message says what changed and why.
-- A push to `main` puts the site online by itself, so every merge needs a yes from the user first. So do changes to
-  other repos and to lui.vn.
-- Before a merge: a new version in `package.json` and the complete browser run on the final code. Afterwards: look at
-  the live site, and create a release, because the version in the menu leads there.
+- Merging and shipping are two steps. Each needs a yes from the user first, and a yes to one is none to the other.
+  Changes to other repos and to lui.vn need one, too.
+- **Merging:** a push to `main` runs the checks and puts nothing online. Whatever is there goes along with the next
+  version, so it has to be finished. Leave the version alone: another session may be about to take the same number.
+- **Shipping:** a number in `package.json` that has no tag yet puts the site online, as of the commit that has set it,
+  and then creates the tag and the release. Never create those by hand before. Usually once a day at most, but a fix for
+  something broken does not have to wait for that.
+  1. Get the newest `main` and do the complete browser run on it.
+  2. Pick the number: `1.7.0` if there is something new to see, `1.6.1` if there are only fixes, `2.0.0` if it is
+     basically a new site.
+  3. Write the notes for visitors into `docs/releases/1.7.0.md`, about everything since the last tag
+     (`git log v1.6.0..`), in the style of the ones before. Without them, the checks fail.
+  4. Set the number with `npm version 1.7.0 --no-git-tag-version`. Commit it with the notes and nothing else, and push
+     to `main`. If `main` has moved on by then, begin again with what is new there.
+  5. Look at the live site and at the release. The version in the menu leads there.
+- **If shipping fails:** start the workflow "Deploy" by hand. It tries the same commit again. The next push to `main`
+  does that, too. If the version cannot go online as it is, fix it and take the next number.
+- **Going back:** revert the commit of the version on `main` and start "Deploy" by hand. That copies the version before
+  from its tag.
 - Finds outside the task go into the report, not silently into the code.
 
 ## 7. Lessons

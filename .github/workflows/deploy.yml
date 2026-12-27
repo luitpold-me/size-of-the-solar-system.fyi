@@ -1,4 +1,8 @@
-# Builds the site and copies it to Hostinger, after every push to main.
+# Puts a new version online: builds the site, copies it to Hostinger, and creates the release with the notes from
+# docs/releases. A version is new until it has a tag. What goes online is the commit that has set its number, and
+# nothing that was merged after it. A push to main that keeps a number with a tag changes nothing on the site.
+#
+# Started by hand, it does the same: it tries a new version again, or copies one with a tag once more.
 #
 # Needs the secrets SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS, SSH_HOST, SSH_PORT and SSH_USER. It only lists what it would copy
 # until the repository variable DEPLOY_DRY_RUN is set to `false`.
@@ -15,15 +19,55 @@ permissions:
 concurrency:
   group: deploy
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  deploy:
+  version:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: production
+    timeout-minutes: 5
+    outputs:
+      number: ${{ steps.look.outputs.number }}
+      new: ${{ steps.look.outputs.new }}
+      ref: ${{ steps.look.outputs.ref }}
     steps:
       - uses: actions/checkout@v7
         with:
+          # All commits and tags.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Look for the tag
+        id: look
+        run: |
+          number=$(jq -er .version package.json)
+          tags=$(git tag --list 'v*')
+          if [ -z "$tags" ]; then echo "::error::The tags are missing, so nobody can say what is new."; exit 1; fi
+          if grep -qxF "v$number" <<< "$tags"; then
+            new=false ref="refs/tags/v$number"
+            echo "::notice::Version $number has its release already. A new number in package.json puts the site online."
+          else
+            highest=$(printf '%s\n' "$tags" "v$number" | sort -V | tail -n 1)
+            if [ "$highest" != "v$number" ]; then echo "::error::Version $number is lower than $highest."; exit 1; fi
+            new=true ref=$(git log -1 --first-parent --format=%H -S"\"version\": \"$number\"" -- package.json)
+            if [ -z "$ref" ]; then echo "::error::No commit has set version $number."; exit 1; fi
+            echo "::notice::Version $number is new and goes online, as of $ref."
+          fi
+          printf '%s\n' "number=$number" "new=$new" "ref=$ref" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: version
+    if: needs.version.outputs.new == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    outputs:
+      copied: ${{ steps.copy.outputs.copied }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.ref }}
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -44,6 +88,7 @@ jobs:
       # Files with their content in their name go first, pages after them, so that no page asks for a file that is not
       # there yet. Nothing is deleted: somebody may still have the version before open, and it loads its files late.
       - name: Copy
+        id: copy
         env:
           HOST: ${{ secrets.SSH_HOST }}
           PORT: ${{ secrets.SSH_PORT }}
@@ -56,3 +101,30 @@ jobs:
           ssh="ssh -p $PORT -i $HOME/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=20 -o ConnectionAttempts=5"
           rsync -rlvzc $DRY -e "$ssh" dist/assets "$to"
           rsync -rlvzc $DRY -e "$ssh" --delay-updates --exclude /assets dist/ "$to"
+          [ "$DRY" != " " ] || echo "copied=true" >> "$GITHUB_OUTPUT"
+
+  # The only job that may write to the repository. It runs no code from packages, and the key of the server is not there.
+  release:
+    needs: [version, deploy]
+    if: needs.version.outputs.new == 'true' && needs.deploy.outputs.copied == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.ref }}
+          persist-credentials: false
+      # GitHub refuses this if .github/workflows has changed on main after that commit.
+      - name: Create the tag and the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ needs.version.outputs.number }}
+          REF: ${{ needs.version.outputs.ref }}
+        run: |
+          gh release create "v$NUMBER" --target "$REF" --title "$NUMBER" --notes-file "docs/releases/$NUMBER.md" --latest || {
+            echo "::error::Version $NUMBER is online, but has no release. Create it by hand: https://github.com/$GH_REPO/releases/new?tag=v$NUMBER&target=$REF&title=$NUMBER"
+            exit 1
+          }

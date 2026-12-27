@@ -396,9 +396,9 @@ The pictures that other sites show for a link are drawn by the app itself, at tr
 
 ### On the server
 
-[`public/.htaccess`](../public/.htaccess), [`404.html`](../404.html), [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml)
+[`public/.htaccess`](../public/.htaccess), [`404.html`](../404.html), [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml), [`docs/releases`](releases)
 
-Hostinger's web server keeps files with their content in their name for a year and has everything else asked for again. A security policy makes the browser refuse anything from other servers. After a push to `main`, GitHub runs the checks, builds the site, and copies it there.
+Hostinger's web server keeps files with their content in their name for a year and has everything else asked for again. A security policy makes the browser refuse anything from other servers. After a push to `main` with a new number in `package.json`, GitHub runs the checks, builds the site, copies it there, and creates the release with the notes from `docs/releases`. A number is new until it has a tag, and what goes online is the commit that has set it. Any other push to `main` only runs the checks, so what is there can be ahead of the site. The pages therefore link to these docs as they were for their version.
 
 ### Feedback
 
