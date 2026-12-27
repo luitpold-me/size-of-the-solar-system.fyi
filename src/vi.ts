@@ -6,7 +6,7 @@
 const words: Record<string, string> = {
   // Interface
   'The shape of {0} could not be loaded.': 'Không tải được hình dạng của {0}.',
-  'The haze of {0} could not be loaded.': 'Không tải được lớp sương của {0}.',
+  'The air of {0} could not be loaded.': 'Không tải được khí quyển của {0}.',
   'The picture of {0} could not be loaded.': 'Không tải được hình ảnh của {0}.',
   'The asteroids and icy bodies could not be loaded.': 'Không tải được các tiểu hành tinh và thiên thể băng.',
   'The music could not be loaded.': 'Không tải được nhạc.',

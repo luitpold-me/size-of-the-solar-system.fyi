@@ -11,7 +11,7 @@ import type { BodyId } from '../src/bodies.ts'
 import { CURVE, LIT, type HazeInfo } from '../src/haze.ts'
 import { physical } from '../src/system.ts'
 import { AIRS, COLORS, sizeOf } from './hazes.ts'
-import { AHEAD, finer, scatter, whole, type Haze, type Scattered } from './scatter.ts'
+import { AHEAD, finer, scatter, seen, whole, type Haze, type Scattered } from './scatter.ts'
 
 const DEG = Math.PI / 180
 /** Fewer than in the file, because the work grows with the square of it. */
@@ -67,14 +67,15 @@ function colorOf(id: BodyId, c: number) {
   const ground = finer(light.ground, LIT.columns)
   lit.push(...ground, ...ground)
   const kept = 1 - haze.albedo(top) * g
-  // How much the disk brightens if the ground does by a tenth.
-  const lighter = { ...haze, ground: haze.ground * 1.1 }
-  const contrast = (bright(lighter, scatter(lighter, LIT.rows, COLUMNS), 0) / bright(haze, light, 0) - 1) / 0.1
+  // What share of the light from the middle of the disk comes straight from the ground there.
+  const bare = { ...light, ground: light.ground.map(() => 0) }
+  const contrast = 1 - seen(haze, bare, COLUMNS, 0, 0, 0) / seen(haze, light, COLUMNS, 0, 0, 0)
+  const edge = passes(haze, haze.floor) < 0.5 ? heightOf(haze, radius, 0.5) : 0
   return {
     curve, lit, fit, contrast, slim: (1 - haze.albedo(top) * AHEAD) / kept, full: 1 / kept, floor: floor - radius, top: top - radius,
     // Up to there, nothing can be seen through it. And where half of the light passes.
-    opaque: air.clear ? 0 : heightOf(haze, radius, 0.005), edge: air.clear ? 0 : heightOf(haze, radius, 0.5),
-    text: `${id} at ${um} µm: fitted ${fit.toFixed(4)}, scatters ${haze.albedo(top).toFixed(4)}, mean cosine ${g.toFixed(3)}, half passes at ${heightOf(haze, radius, 0.5).toFixed(0)} km, contrast ${contrast.toFixed(3)}\n  brightness by phase angle: ${ANGLES.map((a) => `${a}° ${bright(haze, light, a).toFixed(4)}`).join(', ')}`,
+    opaque: air.clear ? 0 : heightOf(haze, radius, 0.005), edge,
+    text: `${id} at ${um} µm: fitted ${fit.toFixed(4)}, scatters ${haze.albedo(top).toFixed(4)}, mean cosine ${g.toFixed(3)}, half passes at ${edge.toFixed(0)} km, contrast ${contrast.toFixed(3)}\n  brightness by phase angle: ${ANGLES.map((a) => `${a}° ${bright(haze, light, a).toFixed(4)}`).join(', ')}`,
   }
 }
 

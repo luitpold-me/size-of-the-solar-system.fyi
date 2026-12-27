@@ -8,6 +8,7 @@ export const COLORS = [0.6114, 0.5491, 0.4642]
 
 /** A line through measured points. */
 const between = (points: [number, number][]) => (x: number) => {
+  if (x < points[0][0] || x > points.at(-1)![0]) throw new Error(`Nothing is known at ${x}`)
   const i = Math.max(1, points.findIndex(([at]) => at >= x))
   const [[a, from], [b, to]] = [points[i - 1], points[i]]
   return from + ((to - from) * (x - a)) / (b - a)
@@ -83,18 +84,18 @@ export const AIRS: Partial<Record<BodyId, Air>> = {
     }),
   },
   /**
-   * Dust on a calm day. It thins out by a factor of e over 13 km (Lemmon 2024). Higher up it does so faster, because the air,
+   * Dust on a calm day. It thins out by a factor of e over 12 km (Thomas 2025). Higher up it does so faster, because the air,
    * which thins out over 11 km, can no longer carry it (Conrath 1975, with the number of Forget 1999). What is fitted is how
    * light the ground below is.
    */
   mars: {
     angle: 0,
     clear: true,
-    thins: 13,
+    thins: 12,
     range: [0.02, 0.8],
     of(um, radius, fit) {
       const { albedo, ...dust } = dustOf(um)
-      const thinner = (h: number) => Math.exp(-h / 13 + 0.007 * (1 - Math.exp(h / 11)))
+      const thinner = (h: number) => Math.exp(-h / 12 + 0.007 * (1 - Math.exp(h / 11)))
       let column = 0
       for (let h = 0.05; h < 80; h += 0.1) column += thinner(h) * 0.1
       return { floor: radius, top: radius + 80, loss: (r) => (DUST / column) * thinner(r - radius), albedo: () => albedo, ...dust, ground: fit }
@@ -115,12 +116,14 @@ function kept<T>(make: (um: number) => T) {
 const dropsOfVenus = kept((um) => drops([-0.04, -0.02, 0, 0.02, 0.04].map((off) => um + off), 1.44, 1.05, 0.07))
 
 /**
- * Round grains with a radius of 1.5 micrometers (Määttänen 2024), as dark as the dust of Mars. How strongly that absorbs was
- * measured from orbit (Wolff 2009). Here it is worked out from what Khuller and others published with it in 2021: how much
- * light 1.8 micrometer grains of it absorb in snow.
+ * Round grains with a radius of 1.5 micrometers (Määttänen 2024), spread as in Chen-Chen 2019 and as dark as the dust of Mars.
+ * How strongly that absorbs, by wavelength, was measured from orbit (Wolff 2009). Here it is what gives the albedo that
+ * Khuller and others published in 2021 for a thick layer of such dust, with their equations A18 to A28. How strongly the
+ * grains bend light is 1.5 (Martikainen 2023).
  */
 const grains = kept((um) => drops([um - 0.03, um, um + 0.03], 1.5, 1.5, 0.3, between([
-  [0.43, 0.00845], [0.46, 0.00718], [0.48, 0.0062], [0.5, 0.00552], [0.54, 0.00425], [0.56, 0.00347], [0.58, 0.00249], [0.6, 0.00161], [0.62, 0.00132], [0.65, 0.00103],
+  [0.43, 0.00804], [0.46, 0.00708], [0.49, 0.00582], [0.52, 0.00464], [0.55, 0.00354], [0.57, 0.00279], [0.59, 0.00203],
+  [0.6, 0.00166], [0.61, 0.00152], [0.63, 0.00124], [0.65, 0.00117], [0.68, 0.00102], [0.7, 0.00089], [0.73, 0.00096],
 ])(um)))
 
 /**

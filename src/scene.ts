@@ -332,7 +332,7 @@ const HAZE_FRAGMENT = /* glsl */ `
 in vec3 vNormal;
 in vec3 vView;
 in vec2 vUv;
-uniform vec3 uColor;
+uniform vec3 uMean;
 uniform float uNight;
 void main() {
   vec3 ray = rayThrough(vView);
@@ -349,12 +349,12 @@ void main() {
   vec3 through;
   vec3 light = hazelight(side, d, s, eye, wide, vec3(1.0), through);
   float passed = dot(through, vec3(1.0 / 3.0));
-  light += uColor * uNight * (1.0 - max(dot(side / aside, s), 0.0)) * (1.0 - passed);
+  light += uMean * uNight * (1.0 - max(dot(side / aside, s), 0.0)) * (1.0 - passed);
   outColor = vec4(encode(light), passed);
   gl_FragDepth = depthOf(uCenter.z + closest(vView, ray, uCenter).z);
 }`
 
-/** Hides lines and dots from the edge of the haze on. They come after it, so it cannot dim them. */
+/** Hides lines and dots behind haze that lets less than half of their light pass. They come after it, so it cannot dim them. */
 const COVER_FRAGMENT = /* glsl */ `
 in vec3 vNormal;
 in vec3 vView;
@@ -632,7 +632,9 @@ export class Globe {
   private radius = 0
   /** Air, haze, corona or the light around a black hole, drawn only when it would cover at least a pixel. */
   readonly halo: THREE.Mesh | null = null
-  /** Hides what is behind the edge of haze. */
+  /** Whether nobody can see its ground. */
+  private readonly hidden: boolean
+  /** Hides what is behind dense haze. */
   readonly cover: THREE.Mesh | null = null
   /** How large the globe itself is drawn, compared with the solid body. */
   private readonly ball = { value: 1 }
@@ -651,6 +653,7 @@ export class Globe {
     const { light, corona, glow, haze } = options
     this.radii = radii as Vec3
     this.reach = options.reach ?? 0
+    this.hidden = Boolean(haze?.opaque)
     this.longest = options.longest ?? 0
     this.uniforms = {
       uCenter: { value: new THREE.Vector3() },
@@ -706,7 +709,7 @@ export class Globe {
       }))
     this.halo.frustumCulled = false
     if (!haze?.edge) return
-    this.ball.value = 1 + haze.edge / radii[0]
+    if (haze.opaque) this.ball.value = 1 + haze.edge / radii[0]
     this.cover = new THREE.Mesh(SMALL_GLOBE, material(HALO_VERTEX, COVER_FRAGMENT, { ...this.uniforms, uHalo: { value: 1 + haze.edge / radii[0] } }, { transparent: true, colorWrite: false }))
     this.cover.frustumCulled = false
     // After rings, and before the lines.
@@ -725,8 +728,8 @@ export class Globe {
     this.mesh.visible = radius > 0.25
     this.mesh.geometry = this.shape.length ? this.shape[Math.min(this.shape.length - 1, Math.max(0, Math.ceil(Math.log2(this.finest / radius / density))))]
       // Haze is calculated for each pixel anew, and those along the edges of a net more than once. So the net is coarse where
-      // haze hides the ground, and elsewhere as long as it is off by less than a third of a pixel.
-      : this.cover || radius < (this.uniforms.uReady ? 250 / density : SMALL_PX) ? SMALL_GLOBE : GLOBE
+      // haze hides the ground, and elsewhere as long as it is off by at most 0.6 pixels.
+      : this.hidden || radius < (this.uniforms.uReady ? 250 / density : SMALL_PX) ? SMALL_GLOBE : GLOBE
     // Only globes that are drawn get a place. From where the Sun is a point, its corona is far too faint to see.
     // With the Sun behind it, haze sends more light than the globe.
     if (this.halo) this.halo.visible = this.mesh.visible && (this.uniforms.uReady !== undefined || this.haloKm * pxPerKm > 0.5)

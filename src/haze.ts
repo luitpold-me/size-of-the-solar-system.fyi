@@ -6,11 +6,11 @@ export interface HazeInfo {
   top: number
   /** Up to there, nothing can be seen through it. 0 if the ground shows. */
   opaque: number
-  /** Where half of the light passes beside the globe: its edge, to the eye. 0 if the ground shows. */
+  /** Where half of the light passes beside the globe: the edge of a body whose ground does not show. 0 if more passes everywhere. */
   edge: number
   /** Over how many km it thins out by a factor of e. */
   thins: number
-  /** How much of the contrast of the ground gets through, for each color. */
+  /** How much of the contrast of the ground gets through in the middle of the disk, for each color. */
   contrast: number[]
   /**
    * What happens to light depends on how it is counted. Relative to what light scattered often loses on its way, this is
@@ -87,19 +87,29 @@ vec3 along(vec3 side, vec3 d, vec3 s, float eye, vec3 ground, out vec3 through) 
 }
 
 // The same for a pixel \`wide\` km across. At the edge, the haze can be thinner than that: from one point alone, a ring of
-// light would break into dashes.
+// light would break into dashes. So several rays go through the part of the pixel that shows haze, and one through what is
+// inside of it.
 vec3 hazelight(vec3 side, vec3 d, vec3 s, float eye, float wide, vec3 ground, out vec3 through) {
-  float aside = length(side);
-  int rays = aside + wide < uShell.z ? 1 : int(clamp(ceil(wide / uShell.w), 1.0, 5.0));
+  float aside = max(length(side), 1e-3);
+  float low = aside - 0.5 * wide;
+  float high = aside + 0.5 * wide;
+  if (high <= uShell.z || wide < 1e-3) return along(side, d, s, eye, ground, through);
+  float from = max(low, uShell.z);
+  float to = min(high, uShell.y);
+  int rays = int(clamp(ceil((to - from) / uShell.w), 1.0, 8.0));
+  float share = max(to - from, 0.0) / wide / float(rays);
   vec3 sum = vec3(0.0);
-  through = vec3(0.0);
-  for (int i = 0; i < rays; i++) {
-    float r = aside + ((float(i) + 0.5) / float(rays) - 0.5) * wide;
-    vec3 passed = vec3(1.0);
-    if (r < uShell.y) sum += along(rays == 1 ? side : side / aside * r, d, s, eye, ground, passed);
-    through += passed;
+  vec3 passed;
+  through = vec3(max(high - max(low, uShell.y), 0.0) / wide);
+  if (share > 0.0) for (int i = 0; i < rays; i++) {
+    sum += share * along(side / aside * mix(from, to, (float(i) + 0.5) / float(rays)), d, s, eye, ground, passed);
+    through += share * passed;
   }
-  through /= float(rays);
-  return sum / float(rays);
+  if (low < uShell.z) {
+    share = (uShell.z - low) / wide;
+    sum += share * along(side / aside * 0.5 * (low + uShell.z), d, s, eye, ground, passed);
+    through += share * passed;
+  }
+  return sum;
 }
 `

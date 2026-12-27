@@ -26,7 +26,7 @@ export type HazeTables = ReturnType<typeof hazeTables>
 /** Addresses of the files, each with a name after its content. */
 const FILES = import.meta.glob<string>('./data/haze-*.bin', { eager: true, query: '?url', import: 'default' })
 
-/** Loads the tables when somebody comes close enough to see a globe. Until they are there, it is a plain ball as large as its haze. */
+/** Loads the tables when somebody comes close enough to see a globe. Until they are there, it is a plain ball, as large as the haze if that hides the ground. */
 export class HazeLoader {
   private readonly asked = new Set<BodyId>()
   /** Those that did not arrive so far. */

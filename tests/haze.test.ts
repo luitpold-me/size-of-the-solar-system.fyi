@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { DataUtils } from 'three'
 import { expect, test, vi } from 'vitest'
 import { AIRS, COLORS, sizeOf } from '../scripts/hazes.ts'
 import { drops, scatter, seen, whole, type Haze } from '../scripts/scatter.ts'
@@ -64,11 +65,11 @@ test('Venus gets darker with the angle to the Sun as measured from Earth and by 
 test('Mars gets darker with the angle to the Sun as the Viking orbiters saw it', () => {
   const at = drawn('mars', 1)
   // Thorpe 1977 at 532 nm, read from figure 10 of https://arxiv.org/abs/2612.04525. Closer to the Sun's direction, the ground
-  // throws back more light than a matte ball does here.
+  // throws back more light than a matte ball does here. This would notice clearly more dust than there is, but not less.
   for (const [angle, point] of [[40, 0.561], [50, 0.494], [60, 0.427], [70, 0.369], [110, 0.165], [115, 0.142], [125, 0.107], [130, 0.092], [135, 0.077]]) {
     const ratio = at(angle) / at(30) / (point / 0.632)
     expect(ratio, `${angle}°`).toBeGreaterThan(0.9)
-    expect(ratio, `${angle}°`).toBeLessThan(angle < 130 ? 1.1 : 1.25)
+    expect(ratio, `${angle}°`).toBeLessThan(angle < 130 ? 1.08 : angle < 135 ? 1.13 : 1.22)
   }
 })
 
@@ -182,6 +183,21 @@ test('the haze fades out before it ends, also with the Sun behind it', () => {
     const haze = hazeOf(id, color)
     const light = scatter(haze, ROWS, COLUMNS)
     for (const degrees of [120, 150, 165, 172]) expect(12.92 * 255 * seen(haze, light, COLUMNS, haze.top - 2, 0, degrees * DEG), `${id} at ${degrees}°`).toBeLessThan(1)
+  }
+})
+
+test.each(BODIES)('the file of %s was made with the values that the code has now', (id) => {
+  const file = new Uint16Array(new Uint8Array(readFileSync(`src/data/haze-${id}.bin`)).buffer)
+  for (const color of [0, 1, 2]) {
+    const haze = hazeOf(id, color)
+    const { thin } = scatter(haze, 4, 4)
+    for (let i = 0; i < CURVE.width; i += 9) {
+      const share = i / (CURVE.width - 1)
+      const [curve, loss] = [0, CURVE.width].map((row) => DataUtils.fromHalfFloat(file[(row + i) * 3 + color]))
+      const height = haze.top - haze.floor
+      expect(curve / (haze.phase(Math.cos(share * Math.PI)) - (1 - haze.g)), `curve at ${i} in color ${color}`).toBeCloseTo(1, 1)
+      if (loss > 1e-6) expect(loss / (thin(haze.floor + share * height) * height), `loss at ${i} in color ${color}`).toBeCloseTo(1, 1)
+    }
   }
 })
 

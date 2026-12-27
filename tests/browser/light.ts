@@ -53,9 +53,9 @@ export const encode = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 *
  * Looks at a planet from a height above its rings in degrees, turned away from the Sun by another angle, and measures
  * places. These are in km from its center: toward the Sun along the rings, sideways, and north.
  */
-export async function look(page: Page, planet: BodyId, date: string, high: number, turned: number, heightKm: number) {
-  // The brightened shadows, the lines, and the Milky Way would mix with what is measured here.
-  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, night: false, orbits: false, band: false })))
+export async function look(page: Page, planet: BodyId, date: string, high: number, turned: number, heightKm: number, night = false) {
+  // The brightened shadows, the lines, and the Milky Way would mix with what is measured here. `night` brings back the first.
+  await page.addInitScript((night) => localStorage.setItem('settings', JSON.stringify({ intro: false, night, orbits: false, band: false })), night)
   await start(page, 'free')
   await page.addStyleTag({ content: 'body > :not(main), main > :not(canvas) { opacity: 0 !important }' })
   await page.evaluate((t) => window.app.setTime(t), (Date.parse(`${date}T00:00Z`) - Date.UTC(2000, 0, 1, 12)) / 864e5)

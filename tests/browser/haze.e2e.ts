@@ -2,7 +2,7 @@ import { AIRS, COLORS } from '../../scripts/hazes.ts'
 import { scatter, seen } from '../../scripts/scatter.ts'
 import hazes from '../../src/data/haze.json' with { type: 'json' }
 import type { Vec3 } from '../../src/ephemeris.ts'
-import { add, dot, length, radiusOf, scale, sub, unit } from '../../src/system.ts'
+import { add, dot, length, physical, radiusOf, scale, sub, unit } from '../../src/system.ts'
 import { expect, test } from './app.ts'
 import { encode, look } from './light.ts'
 
@@ -47,3 +47,20 @@ for (const id of ['titan', 'venus', 'mars'] as const) for (const turned of [25, 
     }
   })
 }
+
+test('the brightened night side of Mars fades out at its edge, in its own color', async ({ page }) => {
+  const radius = radiusOf('mars')
+  const { at, sun, right, over } = await look(page, 'mars', '2026-06-01', 0, 140, 4 * radius, true)
+  const away = dot(right, sun) > 0 ? -1 : 1
+  // Night sides are brightened to 4.5% of what full sunlight would show.
+  const average = encode(1.5 * physical('mars')!.color![0] * 0.045)
+  for (const around of [-40, 0, 40]) {
+    const [x, y] = [Math.cos((around * Math.PI) / 180), Math.sin((around * Math.PI) / 180)]
+    const [edge, outside] = [1.025, 1.06].map((far) => at(add(scale(right, away * x * far * radius), scale(over, y * far * radius)) as Vec3, 0))
+    expect(edge[0]).toBeGreaterThan(average / 2)
+    expect(edge[0]).toBeLessThan(average + 3)
+    // Brown, not gray or blue.
+    expect(edge[2]).toBeLessThan(edge[0])
+    expect(Math.max(...outside)).toBeLessThan(6)
+  }
+})
