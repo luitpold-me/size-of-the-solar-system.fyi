@@ -574,6 +574,9 @@ test('Hill radii match published values', () => {
   expect(system.hill('neptune', 0) / 1e6).toBeLessThan(120)
   expect(system.hill('moon', 0)).toBeGreaterThan(5.5e4)
   expect(system.hill('moon', 0)).toBeLessThan(6.6e4)
+  // Nobody has measured the mass of Arrokoth. The camera has to stay with it while New Horizons passes in 3,538 km.
+  expect(system.hill('arrokoth', 6940)).toBeGreaterThan(2e4)
+  expect(system.hill('newhorizons', 6940)).toBe(0)
 })
 
 describe('facts', () => {

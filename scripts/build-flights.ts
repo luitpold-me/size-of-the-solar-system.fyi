@@ -75,6 +75,7 @@ function flightsTo(to: BodyId) {
 
 const FILE = 'src/data/flights.json'
 const only = process.argv.slice(2)
+for (const id of only) if (!isGoal(id as BodyId)) throw new Error(`No flights to ${id}`)
 const before = (only.length ? JSON.parse(await readFile(FILE, 'utf8')) : {}) as Partial<Record<BodyId, number[][]>>
 const out: typeof before = {}
 for (const { id } of BODIES) {

@@ -194,6 +194,7 @@ function middleOf({ corners, triangles }: Mesh) {
 }
 
 const only = process.argv.slice(2)
+for (const id of only) if (!(id in SOURCES)) throw new Error(`No shape of ${id}`)
 const file = 'src/data/shapes.json'
 const made: Partial<Record<BodyId, ShapeInfo>> = {}
 for (const [name, { file: path, columns, middle = [0, 0, 0] as Vec3, over, adrift, two, detail, digits = 4 }] of Object.entries(SOURCES)) {

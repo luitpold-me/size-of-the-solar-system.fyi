@@ -69,7 +69,7 @@ if (process.argv[2] === '--drop') {
   for (const id of process.argv.slice(3) as BodyId[]) {
     const there = place(id, EPOCH)
     const far = (i: number) => Math.hypot(...there.map((x, k) => x - shift[k] - file.readFloatLE(head + i * 24 + k * 4))) * AU_KM
-    const index = Array.from({ length: (file.length - head) / 24 }, (_, i) => i).filter((i) => far(i) < 1e5)
+    const index = Array.from({ length: (file.length - head) / 24 }, (_, i) => i).filter((i) => far(i) < 1e4)
     if (index.length !== 1 || truth.some((t) => t.index === index[0])) throw new Error(`${id}: dots ${index}`)
     let end = 0
     const group = manifest.groups.find((g) => index[0] < (end += g.shown))!
