@@ -1,6 +1,7 @@
 import { info, isDeep, isProbe, moonsOf, type BodyId } from './bodies.ts'
 import { CLOSE_STARS, GLOW, HOLE } from './center.ts'
 import data from './data/constants.json' with { type: 'json' } // also read by the build scripts
+import shapes from './data/shapes.json' with { type: 'json' }
 import suns from './data/suns.json' with { type: 'json' }
 import { cross } from './elements.ts'
 import type { Curve, Track, Vec3 } from './ephemeris.ts'
@@ -26,7 +27,7 @@ export const unit = (a: Vec3): Vec3 => scale(a, 1 / length(a))
 export interface Physical {
   /** Number in the JPL Small-Body Database. */
   sbdb?: number
-  /** Semi-axes in km, as drawn. A body whose orientation nobody can tell is a ball of the same volume. Missing: never measured. */
+  /** Semi-axes in km, as drawn, or of the smooth body that stands for a measured shape. A body whose orientation nobody can tell is a ball of the same volume. Missing: never measured. */
   radii?: number[]
   /** Measured full lengths in km, where the drawn shape is simpler. */
   lengths?: number[]
@@ -95,6 +96,8 @@ export const physical = (id: BodyId): Physical | undefined => PHYSICAL[id]
 
 /** Largest radius, km. Probes and moons of unknown size are points. */
 export const radiusOf = (id: BodyId) => physical(id)?.radii?.[0] ?? 0
+/** How far from the center its highest ground is, km. */
+export const reachOf = (id: BodyId) => Math.max(radiusOf(id), (shapes as Partial<Record<BodyId, { reach: number }>>)[id]?.reach ?? 0)
 
 /** Something whose place is known, but not its size, or that is far too small to matter. */
 export const isPoint = (id: BodyId) => !radiusOf(id)

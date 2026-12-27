@@ -1,7 +1,7 @@
 /** Collects size, mass, rotation and brightness of every body, each with its source, and calculates colors from spectra. */
 import { writeFile } from 'node:fs/promises'
 import manifest from '../src/data/ephemeris.json' with { type: 'json' }
-import { BODIES, isProbe, isStar, type BodyId } from '../src/bodies.ts'
+import { BODIES, isDeep, isProbe, isStar, type BodyId } from '../src/bodies.ts'
 import type { EphemerisManifest } from '../src/ephemeris.ts'
 import type { SourceId } from '../src/facts.ts'
 import type { Physical } from '../src/system.ts'
@@ -20,9 +20,7 @@ const get = async (url: string) => {
   return res.text()
 }
 
-const [ceres, vesta, pck, gm, lsk, planetPage] = await Promise.all([
-  get('https://naif.jpl.nasa.gov/pub/naif/DAWN/kernels/pck/dawn_ceres_grv171219_v1.tpc'),
-  get('https://naif.jpl.nasa.gov/pub/naif/DAWN/kernels/pck/dawn_vesta_grv221108_v1.tpc'),
+const [pck, gm, lsk, planetPage] = await Promise.all([
   get(`${NAIF}/pck/pck00011.tpc`),
   get(`${NAIF}/pck/gm_de440.tpc`),
   get(`${NAIF}/lsk/naif0012.tls`),
@@ -33,11 +31,20 @@ const [ceres, vesta, pck, gm, lsk, planetPage] = await Promise.all([
 const dataOf = (kernel: string) =>
   [...kernel.matchAll(/^\s*\\begindata\s*$([\s\S]*?)(?=^\s*\\begintext\s*$|$(?![\s\S]))/gm)].map((m) => m[1]).join('\n')
 /**
- * How Ceres and Vesta turn was measured better by the Dawn mission than in the general file. The first match counts.
- * Tiny wobbles of Vesta's axis, less than 0.001 degrees, are left out.
+ * Missions measured better than the general file how the bodies they went to turn. The first match counts. A measured
+ * shape also needs the rotation that it was made with: the general file has 0 for where Itokawa's longitudes begin, and
+ * nothing about Bennu and Ryugu. Tiny wobbles of Vesta's axis, less than 0.001 degrees, are left out.
  */
-const dawn = (dataOf(ceres) + dataOf(vesta)).match(/BODY\d+_(POLE_RA|POLE_DEC|PM)\s*=\s*\([^)]*\)/g)!.join('\n')
-const data = `${dawn}\n` + dataOf(pck) + dataOf(gm)
+const missions = await Promise.all((Object.entries({
+  dawn: ['DAWN/kernels/pck/dawn_ceres_grv171219_v1.tpc', 'DAWN/kernels/pck/dawn_vesta_grv221108_v1.tpc'],
+  itokawaSpin: ['pds/data/hay-a-spice-6-v1.0/haysp_1000/data/pck/itokawa_gaskell_n3.tpc'],
+  ryuguSpin: ['pds/pds4/hyb2/hyb2_spice/spice_kernels/pck/ryugu_v10.tpc'],
+  bennuSpin: ['ORX/kernels/pck/bennu_v17.tpc'],
+}) as [SourceId, string[]][]).map(async ([source, files]) => {
+  const found = await Promise.all(files.map(async (file) => dataOf(await get(`https://naif.jpl.nasa.gov/pub/naif/${file}`)).match(/BODY\d+_(POLE_RA|POLE_DEC|PM)\s*=\s*\([^)]*\)/g)!))
+  return { source, data: found.flat().join('\n') }
+}))
+const data = [...missions.map((m) => m.data), dataOf(pck), dataOf(gm)].join('\n')
 
 function numbers(key: string, optional = false): number[] {
   const m = data.match(new RegExp(`\\b${key}\\s*=\\s*(?:\\(([^)]*)\\)|(\\S+))`))
@@ -53,7 +60,7 @@ const NAIF_ID: Partial<Record<BodyId, number>> = {
   ...Object.fromEntries([...MOONS, ...TRACKS, ...await outerMoons()].map(({ id, target }) => [id, Number(target)]).filter(([, n]) => Number(n) > 400 && !(Number(n) < 1000 && Number(n) % 100 === 99))),
   sun: 10, mercury: 199, venus: 299, earth: 399, moon: 301, mars: 499, jupiter: 599, saturn: 699, uranus: 799, neptune: 899, pluto: 999,
   ceres: 2000001, pallas: 2000002, juno: 2000003, vesta: 2000004, hygiea: 2000010, psyche: 2000016,
-  ida: 2431010, eros: 2000433, itokawa: 2025143,
+  ida: 2431010, eros: 2000433, itokawa: 2025143, ryugu: 2162173, bennu: 2101955,
 }
 /** Numbers in the JPL Small-Body Database. */
 const SBDB: Partial<Record<BodyId, number>> = {
@@ -194,7 +201,7 @@ const ARTICLE: Partial<Record<BodyId, Partial<Omit<Physical, 'spinDays'>> & { sp
   psyche: { kg: 2.395e19, spinDays: 4.195948 / 24, albedo: 0.16 },
   ida: { radii: half(59.8, 25.4, 18.6) },
   itokawa: { kg: 3.51e10, albedo: 0.283 },
-  ryugu: { radii: ball(0.448), lengths: [1.004, 1.004, 0.876], kg: 4.5e11 },
+  ryugu: { radii: half(1.004, 1.004, 0.876), kg: 4.5e11 },
   didymos: { radii: ball(0.3825), lengths: [0.851, 0.849, 0.62], kg: 5.4e11, massLabel: 'Mass with its moon', spinDays: 2.26 / 24, albedo: 0.15 },
 }
 
@@ -216,6 +223,16 @@ async function small(id: BodyId) {
     lengths: value('extent')?.split('x').map(Number),
     orbitDays: Number(res.orbit.elements.find((e) => e.name === 'per')!.value),
   }
+}
+
+/**
+ * Sunlight pushes unevenly on small bodies. Bennu's file includes how that speeds up its rotation, Itokawa's does not.
+ * Lowry et al. 2014 measured it from 2001 to 2013, and their period for the first night is that of the file. Degrees per
+ * day squared, that night, and the middle of the time Hayabusa was there, for which the file has the right side: nothing
+ * changes then. Days are counted from the year 2000.
+ */
+const SPED_UP: Partial<Record<BodyId, { by: number; from: number; right: number }>> = {
+  itokawa: { by: (3.54e-8 * 180) / Math.PI, from: 2452143.4815 - 2451545, right: Date.UTC(2005, 9, 12) / 864e5 - 10957.5 },
 }
 
 const curves = new Map(Object.values((manifest as unknown as EphemerisManifest).curves).flat().map((c) => [c.id, c]))
@@ -253,7 +270,7 @@ async function physical(id: BodyId, parent?: BodyId): Promise<Physical> {
     const [radii, mass, pm] = [UNSURE.has(id) ? [] : numbers(`BODY${naif}_RADII`, true), numbers(`BODY${naif}_GM`, true)[0], numbers(`BODY${naif}_PM`, true)]
     if (mass) put('mass', naif === 2000433 ? 'pck' : 'gm', { gm: mass })
     if (pm.length) {
-      put('spin', dawn.includes(`BODY${naif}_PM`) ? 'dawn' : 'pck', { spinDays: 360 / pm[1] })
+      put('spin', missions.find((m) => m.data.includes(`BODY${naif}_PM`))?.source ?? 'pck', { spinDays: 360 / pm[1] })
       const system = naif < 1000 && naif > 100 ? Math.floor(naif / 100) : 0
       const degree = numbers(`BODY${system}_MAX_PHASE_DEGREE`, true)[0] ?? 1
       out.model = {
@@ -261,6 +278,11 @@ async function physical(id: BodyId, parent?: BodyId): Promise<Physical> {
         nutRa: numbers(`BODY${naif}_NUT_PREC_RA`, true), nutDec: numbers(`BODY${naif}_NUT_PREC_DEC`, true), nutPm: numbers(`BODY${naif}_NUT_PREC_PM`, true),
         // Each angle is a polynomial in time; most systems use two terms, Mars three.
         nutAngles: system ? numbers(`BODY${system}_NUT_PREC_ANGLES`, true) : [], nutDegree: [degree],
+      }
+      const sped = SPED_UP[id]
+      if (sped) {
+        const { by, from, right } = sped
+        out.model.pm = [pm[0] + (by / 2) * (from ** 2 - (right - from) ** 2), pm[1] - by * from, by / 2].map((x) => Number(x.toPrecision(13)))
       }
       if (radii.length) {
         delete out.lengths
@@ -315,7 +337,7 @@ async function physical(id: BodyId, parent?: BodyId): Promise<Physical> {
 }
 
 const bodies: Record<string, Physical> = {}
-for (const b of BODIES) if (!isProbe(b.id) && !isStar(b.id)) bodies[b.id] = await physical(b.id, b.parent)
+for (const b of BODIES) if (!isProbe(b.id) && !isStar(b.id) && !isDeep(b.id)) bodies[b.id] = await physical(b.id, b.parent)
 /**
  * Seen under an angle whose cosine is mu, the Sun shines as mu to the power of -0.023 + 0.292 / wavelength in micrometers
  * (see sources: limbDarkening). These are the wavelengths that stand for the red, green and blue of a screen.

@@ -9,6 +9,7 @@ import { MAPS } from './maps.ts'
 import { heightOf, ringOf, spanOf, type Orbit } from './orbits.ts'
 import { CAR } from './paces.ts'
 import { axesOf } from './rotation.ts'
+import { SHAPES } from './shapes.ts'
 import { AU_KM, C_KM_S, dot, isPoint, length, LY_KM, physical, radiusOf, sub, unit, type SolarSystem } from './system.ts'
 import { PARSEC_LY } from './star-files.ts'
 import { pairOf, partnerOf } from './pairs.ts'
@@ -22,6 +23,9 @@ export const SOURCES = {
   horizons: { label: 'JPL Horizons. Distances, speeds, light times, and orbits are calculated from its positions, some brightnesses are from its data sheets', url: 'https://ssd.jpl.nasa.gov/horizons/' },
   pck: { label: 'NASA NAIF pck00011', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc' },
   dawn: { label: 'Rotation of Ceres and Vesta, NASA NAIF, Dawn mission', url: 'https://naif.jpl.nasa.gov/pub/naif/DAWN/kernels/pck/' },
+  itokawaSpin: { label: 'Rotation of Itokawa that goes with its shape, NASA NAIF, Hayabusa mission', url: 'https://naif.jpl.nasa.gov/pub/naif/pds/data/hay-a-spice-6-v1.0/haysp_1000/data/pck/itokawa_gaskell_n3.tpc' },
+  ryuguSpin: { label: 'Rotation of Ryugu, NASA NAIF, Hayabusa2 mission', url: 'https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/pck/ryugu_v10.tpc' },
+  bennuSpin: { label: 'Rotation of Bennu, NASA NAIF, OSIRIS-REx mission', url: 'https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/pck/bennu_v17.tpc' },
   gm: { label: 'JPL DE440 masses', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc' },
   gravity: { label: 'NIST CODATA', url: 'https://physics.nist.gov/cgi-bin/cuu/Value?bg' },
   planets: { label: 'JPL planetary parameters', url: 'https://ssd.jpl.nasa.gov/planets/phys_par.html' },
@@ -55,6 +59,13 @@ export const SOURCES = {
   marsAlbedo: { label: 'How light Mars is, Mars Global Surveyor, USGS and Christensen et al. 2001', url: 'https://astrogeology.usgs.gov/search/map/mars_mgs_tes_global_bolometric_albedo_map_7410m' },
   marsTint: { label: 'Tint of Mars, Tianwen-1, Liu et al. 2024 (CC BY 4.0)', url: 'https://doi.org/10.1016/j.scib.2024.04.045' },
   vestaMap: { label: 'Map of Vesta, NASA Trek, DLR and the Dawn team', url: 'https://trek.nasa.gov/vesta/TrekWS/rest/cat/metadata/fgdc/html?label=Vesta_Dawn_HAMO_TrueClr_DLR_global_74ppd_IAU' },
+  shapeFiles: { label: 'Files of the shapes, NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/dsk/' },
+  phobosShape: { label: 'Shape of Phobos, Willner et al. 2014', url: 'https://doi.org/10.1016/j.pss.2013.12.006' },
+  deimosShape: { label: 'Shape of Deimos, Thomas 1993', url: 'https://doi.org/10.1006/icar.1993.1130' },
+  gaskell: { label: 'Shapes of Eros and Itokawa, Gaskell et al. 2008', url: 'https://hdl.handle.net/10150/656443' },
+  ryuguShape: { label: 'Shape of Ryugu, Watanabe et al. 2019', url: 'https://doi.org/10.1126/science.aav8032' },
+  bennuShape: { label: 'Shape of Bennu, Daly et al. 2020', url: 'https://doi.org/10.1126/sciadv.abd3649' },
+  lowry: { label: 'How sunlight speeds up Itokawa, Lowry et al. 2014', url: 'https://doi.org/10.1051/0004-6361/201322602' },
   venusClouds: { label: 'Clouds of Venus, NASA/JPL-Caltech', url: 'https://science.nasa.gov/photojournal/venus-from-mariner-10/' },
   photojournal: { label: 'Maps from spacecraft pictures, NASA/JPL-Caltech/SSI/LPI', url: 'https://photojournal.jpl.nasa.gov/' },
   messenger: { label: 'MESSENGER at Mercury', url: 'https://en.wikipedia.org/wiki/MESSENGER' },
@@ -275,6 +286,16 @@ const SURFACES: Partial<Record<BodyId, Note & { page?: string }>> = {
 /** Spacecraft were there and maps exist, but retouched by hand or without places that show whether they are turned right. */
 const NO_MAP: Note = { text: tr('No map of it is shown, because none could be checked.'), source: ['smallMaps'] }
 
+/** How the shapes were measured. */
+const SHAPED: Partial<Record<BodyId, Note>> = {
+  phobos: { text: tr('Its shape was measured in pictures by Mars Express and the Viking orbiters.'), source: ['phobosShape', 'shapeFiles'] },
+  deimos: { text: tr`Its shape was measured in pictures by the Viking orbiters. One side was seen poorly, so there it can be off by about ${formatKm(0.4, 1)}.`, source: ['deimosShape', 'shapeFiles'] },
+  eros: { text: tr('Its shape was measured in pictures by NEAR Shoemaker.'), source: ['gaskell', 'shapeFiles'] },
+  itokawa: { text: tr('Its shape was measured in pictures by Hayabusa.'), source: ['gaskell', 'shapeFiles'] },
+  ryugu: { text: tr('Its shape was measured in pictures by Hayabusa2.'), source: ['ryuguShape', 'shapeFiles'] },
+  bennu: { text: tr('Its shape was measured by a laser on OSIRIS-REx.'), source: ['bennuShape', 'shapeFiles'] },
+}
+
 const CLOSE_TWIN: Note = { text: tr('A much fainter star circles it closely, within days. It is not shown.'), source: ['torres2022'] }
 const CLOSE_TWIN_ALULA: Note = { text: tr('A fainter star circles it closely, too. It is not shown.'), source: ['griffin1998'] }
 
@@ -300,7 +321,9 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   eris: [{ text: tr('Its moon Dysnomia is not shown.'), source: ['wikipedia'] }],
   haumea: [{ text: tr('Its moons Hiʻiaka and Namaka are not shown, nor is its ring.'), source: ['wikipedia'] }],
   makemake: [{ text: tr('Its small moon is not shown.'), source: ['wikipedia'] }],
-  itokawa: [NO_MAP],
+  itokawa: [NO_MAP, { text: tr('Sunlight slowly speeds up its rotation. That is included, as measured until 2013. The farther from then, the less certain it is which side it shows.'), source: ['itokawaSpin', 'lowry'] }],
+  ryugu: [{ text: tr('How it turns was measured in 2018 and 2019. The farther from then, the less certain it is which side it shows.'), source: ['ryuguSpin'] }],
+  bennu: [{ text: tr('Sunlight slowly speeds up its rotation. That is included, as measured until 2020. The farther from then, the less certain it is which side it shows.'), source: ['bennuSpin'] }],
   titan: [{ text: tr('An orange haze hides its ground.'), source: ['wikipedia'] }],
   uranus: [
     { text: tr('Its faint clouds are not shown.'), source: ['wikipedia'] },
@@ -470,7 +493,7 @@ export function borderNotes({ id, planet }: Border): Note[] {
 }
 
 /** Which paper says how much the flat shape of a planet pulls. */
-const SHAPES: Partial<Record<BodyId, SourceId>> = { jupiter: 'jupiterShape', saturn: 'saturnShape', uranus: 'uranusShape', neptune: 'neptuneShape' }
+const GRAVITY: Partial<Record<BodyId, SourceId>> = { jupiter: 'jupiterShape', saturn: 'saturnShape', uranus: 'uranusShape', neptune: 'neptuneShape' }
 
 const WITH_DOTS = new Set(BODIES.filter((b) => b.dot).map((b) => b.parent))
 
@@ -530,7 +553,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   const parent = info(id).parent
   const motion: Note[] = b.falls ? [{
     text: tr`Between positions from JPL that lie years apart, its motion is calculated here, with the pull of ${info(parent!).name} and its large moons, the Sun, and the other giant planets.`,
-    source: ['horizons', 'laskar', SHAPES[parent!]!],
+    source: ['horizons', 'laskar', GRAVITY[parent!]!],
   }] : []
   if (!b.radii) return [
     { text: tr('Nobody has measured its size, only guessed it from its brightness. So just its position is shown.'), source: ['wikipedia'] }, ...more, ...motion,
@@ -555,7 +578,11 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   notes.push(...more)
   if (WITH_DOTS.has(id)) notes.push({ text: tr('Moons whose size nobody has measured are dots. These appear from farther away, unless small bodies are switched off in the menu, and mark places, not sizes or brightnesses.'), source: ['horizons'] })
   if (b.faces) notes.push({ text: tr`The published model of its rotation is too rough for 150 years. So its axis is from there, and the side that faces ${info(parent!).name} follows from its position.`, source: [b.from.spin!, 'horizons'] })
-  if (b.lengths) notes.push({ text: tr('Its real shape is not round. Which way it points at a given time is not known here, so it is shown as a ball of the same volume.'), source: [b.from.size!] })
+  const shape = SHAPES[id]
+  if (shape) {
+    const { text, source } = SHAPED[id]!
+    notes.push({ text: tr`${text} With all its hills, it is ${formatSides(shape.lengths)} from end to end. The size above is that of a smooth body. Hills and craters smaller than about ${formatKm(shape.detail, 1)} are missing.`, source })
+  } else if (b.lengths) notes.push({ text: tr('Its real shape is not round. Which way it points at a given time is not known here, so it is shown as a ball of the same volume.'), source: [b.from.size!] })
   // Only larger ones are made round by their own weight.
   else if (parent && !b.model && b.radii[0] === b.radii[2] && b.radii[0] < 200) notes.push({ text: tr('Only its average size is known well, not its shape. It is shown as a ball.'), source: [b.from.size!] })
   else if (b.model && b.radii[1] < b.radii[0] * 0.95) notes.push({ text: tr('Its real shape is irregular. It is shown as a smooth body with the same length, width, and height.'), source: [b.from.size!] })

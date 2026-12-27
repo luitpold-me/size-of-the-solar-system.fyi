@@ -32,7 +32,11 @@ What is missing, simplified, or not exact, and by how much. The card of an objec
 ## Shape and rotation
 
 - Hyperion, Haumea and several asteroids are not round, but which way they point at a given time is unknown or not included. They are drawn as balls of the same volume, and their card says so.
-- Phobos and Eros have the right length, width and height, but a smooth shape. Craters are only in the picture.
+- Phobos, Deimos, Eros, Itokawa, Ryugu and Bennu have their measured shape. Everything smaller than two steps of its net is missing: about 340 m on Phobos, 900 m on Deimos, 430 m on Eros, 13 m on Ryugu, 9 m on Itokawa and 7 m on Bennu. Vesta, Amalthea, Janus and other small moons with a known rotation are smooth bodies of the right length, width and height.
+- The sizes on the cards are those of smooth bodies that fit best. From end to end the shapes measure something else, and the cards say what. The shape of Phobos (Willner 2014) has 1% more volume than the newest one (Ernst 2023), that of Deimos (Thomas 1993) 2% less, with a typical difference of 170 m. The newest ones are not used, because no license stands beside their files. On the side of Deimos that trails and the one away from Mars, the older shape can be off by 400 m.
+- Hills and craters throw shadows on their own body, but not on others, and the ground lights up no other ground. The edge of a shadow is as soft as one step of the net. In reality it is sharper on small bodies.
+- Itokawa folds over itself in 0.05% of the directions, at its neck. The gap below is filled there, by up to 18 m.
+- How Bennu, Ryugu and Itokawa turn was measured over a few years only. The sunlight that speeds up Bennu and Itokawa is included, but how strongly it does so is only known to 5% and 11%. So the side that Bennu shows is right to about 1° in 2026, 65° in 1950 and 90° in 2100, and that of Itokawa to about 10°, 40° and 140°. For Ryugu, nobody has measured whether sunlight changes its rotation.
 - Saturn is turned by the radio period of the IAU model, its card shows the newer one from waves in the rings. Its bands are the same all around, so no difference can be seen.
 - Vesta's axis wobbles by less than 0.001°, which is left out.
 - Earth's rotation follows the IAU model and stays within 0.4° of Horizons.
@@ -40,7 +44,7 @@ What is missing, simplified, or not exact, and by how much. The card of an objec
 ## Maps, color, and light
 
 - Maps are pictures of one time: clouds on Jupiter and volcanoes on Io have changed since. Most were made to show the ground, not to measure it: contrasts are often stronger than in reality, and shadows are part of the picture.
-- No map is shown of Venus, Titan, Uranus and Neptune (their clouds or haze show hardly anything to the eye), of Deimos, Ida and Itokawa (the maps found are retouched by hand or cannot be checked against named places), and of Proteus, Pallas, Ryugu and Bennu (none found, or no rotation to go with it).
+- No map is shown of Venus, Titan, Uranus and Neptune (their clouds or haze show hardly anything to the eye), of Deimos, Ida and Itokawa (the maps found are retouched by hand or cannot be checked against named places), of Proteus and Pallas (none found, or no rotation to go with it), and of Ryugu and Bennu (none chosen yet).
 - Mars is put together from three sources, because none is right in everything. The contrast of the Viking mosaic was raised until dark regions looked black and blue, as NASA says itself, so it only gives the detail. How light each region of half a degree is comes from the albedo measured by Mars Global Surveyor, up to 65° north and south; toward the poles Viking's own contrast has to do. The tint comes from the true-color map of Tianwen-1, from the figure in its paper, because the license of the full data could not be found. The strength of its colors is adjusted until their average is the measured color of the whole disk, while white ice stays white.
 - Most maps of moons do not state how their values relate to light. They are read as even counts of light. Read as pictures for screens, Osiris on Ganymede would return half as much light again as it gets.
 - Paul Schenk's maps of Tethys, Dione, Rhea and Iapetus are taken to count latitude by where the ground points. Their makers do not say so; it follows from comparing them with other maps.

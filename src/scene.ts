@@ -9,7 +9,8 @@ import { MAPS, MapLoader, RETRY_MS, loadPicture, type MapInfo, type Worn } from 
 import type { Path } from './paths.ts'
 import { RINGS, RINGS_FRAGMENT, RINGS_GLSL, ringLevels } from './rings.ts'
 import type { Axes } from './rotation.ts'
-import { AU_KM, dot, physical, type Light } from './system.ts'
+import { SHAPES, ShapeLoader } from './shapes.ts'
+import { AU_KM, dot, physical, reachOf, type Light } from './system.ts'
 
 export interface Frame {
   focus: Vec3
@@ -101,6 +102,8 @@ function globe(columns = 256, rows = 128) {
   }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  // On a ball, the ground faces away from the middle.
+  g.setAttribute('normal', g.getAttribute('position'))
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   g.setIndex(index)
   return g
@@ -113,6 +116,7 @@ const SMALL_PX = 30
 
 const GLOBE_VERTEX = /* glsl */ `
 in vec3 position;
+in vec3 normal;
 in vec2 uv;
 uniform vec3 uCenter;
 uniform vec3 uRadii;
@@ -121,6 +125,11 @@ out vec3 vNormal;
 out vec3 vView;
 uniform bool uGeodetic;
 out vec2 vUv;
+#ifdef HAS_SHAPE
+uniform mat3 uFromSun;
+uniform float uLift;    // km
+out vec3 vFromSun;
+#endif
 void main() {
   // Maps count longitude and latitude as angles at the center, which are not even steps on a body that is not round.
   // Some count latitude by where the ground points instead.
@@ -129,8 +138,12 @@ void main() {
   float east = atan((uRadii.y - uRadii.x) * position.x * position.y / (dot(uRadii.xy, position.xy * position.xy) + 1.0e-9));
   float north = uGeodetic ? atan(position.z * uRadii.x, length(position.xy) * uRadii.z) : atan(ground.z, length(ground.xy));
   vUv = vec2(uv.x + east / (2.0 * PI), 0.5 - north / PI);
-  vNormal = uAxes * (position / uRadii) * uRadii.x;
+  vNormal = uAxes * (normal / uRadii) * uRadii.x;
   vView = uCenter + uAxes * (position * uRadii);
+#ifdef HAS_SHAPE
+  // A little above the ground, or it would hide itself.
+  vFromSun = uFromSun * (ground + normalize(normal / uRadii) * uLift) * 0.5 + 0.5;
+#endif
   gl_Position = toClip(vView);
 }`
 
@@ -227,14 +240,31 @@ uniform vec3 uSun;
 uniform vec3 uCenter;
 uniform mat3 uAxes;
 #endif
+#ifdef HAS_SHAPE
+uniform highp sampler2DShadow uShade;
+uniform float uSoft;
+in vec3 vFromSun;
+const vec2 AROUND[4] = vec2[](vec2(-0.3, -0.9), vec2(0.9, -0.3), vec2(0.3, 0.9), vec2(-0.9, 0.3));
+#endif
 void main() {
   vec3 surface = texture(uMap, vUv).rgb * uColor;
   float day = max(dot(normalize(vNormal), uSun), 0.0);
+#ifdef HAS_SHAPE
+  // Also where the ground faces the Sun, a hill or the rest of the body can stand in the way. The edge of such a shadow
+  // is only known to about one step of the net, so it is that soft.
+  float seen = 0.0;
+  for (int i = 0; i < 4; i++) seen += texture(uShade, vFromSun + vec3(AROUND[i] * uSoft, 0.0));
+  day *= seen / 4.0;
+#endif
 #ifdef HAS_RINGS
   day *= throughRings(vView - uCenter, uAxes[2], uSun);
 #endif
   vec3 light = surface * day;
   vec3 dark = surface * uNight * (1.0 - day);
+#ifdef HAS_SHAPE
+  // As if this light came from the viewer. Otherwise the night side would be a flat patch.
+  dark *= abs(dot(normalize(vNormal), normalize(rayThrough(vView))));
+#endif
 #ifdef HAS_AIR
   vec3 p = toAir(vView - uCenter);
   vec3 d = normalize(toAir(rayThrough(vView)));
@@ -461,8 +491,68 @@ const plain = (value: number) => {
 }
 const [WHITE, BLACK] = [plain(255), plain(0)]
 
+/** Pixels along each side of what the Sun sees of a body. That is finer than the net of any measured shape. */
+const SHADE_PX = 1024
+const SHADE_VERTEX = /* glsl */ `
+in vec3 position;
+uniform vec3 uRadii;
+uniform mat3 uFromSun;
+void main() { gl_Position = vec4(uFromSun * (position * uRadii), 1.0); }`
+/** Cosine of how far the Sun may move, seen from the ground, before its shadows are drawn again: a tenth of a degree. */
+const SHADE_AGAIN = Math.cos(Math.PI / 1800)
+
+/** What lies in the shadow of a body itself: how far the ground closest to the Sun is, as a picture seen from there. */
+class Shade {
+  readonly uniforms
+  private readonly target: THREE.WebGLRenderTarget
+  private readonly scene = new THREE.Scene()
+  private readonly mesh: THREE.Mesh
+  private readonly reach: number
+  /** Where the Sun stood in the last picture. */
+  private sun: Vec3 = [0, 0, 0]
+
+  constructor(uRadii: THREE.IUniform, reach: number) {
+    this.reach = reach
+    const depth = new THREE.DepthTexture(SHADE_PX, SHADE_PX, THREE.UnsignedIntType)
+    depth.compareFunction = THREE.LessEqualCompare
+    depth.minFilter = depth.magFilter = THREE.LinearFilter
+    this.target = new THREE.WebGLRenderTarget(SHADE_PX, SHADE_PX, { depthTexture: depth, format: THREE.RedFormat, generateMipmaps: false })
+    this.uniforms = { uShade: { value: depth }, uFromSun: { value: new THREE.Matrix3() }, uLift: { value: (7 * reach) / SHADE_PX }, uSoft: { value: 2.5 / SHADE_PX } }
+    this.mesh = new THREE.Mesh(SMALL_GLOBE, new THREE.RawShaderMaterial({
+      glslVersion: THREE.GLSL3, vertexShader: `precision highp float;${SHADE_VERTEX}`, fragmentShader: 'void main() {}',
+      uniforms: { uRadii, uFromSun: this.uniforms.uFromSun }, side: THREE.DoubleSide, colorWrite: false,
+    }))
+    this.mesh.frustumCulled = false
+    this.scene.add(this.mesh)
+  }
+
+  /** `sun` points toward the Sun, in the body's own frame. */
+  draw(renderer: THREE.WebGLRenderer, camera: THREE.Camera, ground: THREE.BufferGeometry, sun: Vec3) {
+    if (ground === this.mesh.geometry && dot(sun, this.sun) > SHADE_AGAIN) return
+    this.mesh.geometry = ground
+    this.sun = sun
+    const [x, y, z] = sun
+    const flat = Math.hypot(x, y)
+    // Any two directions across. Above a pole, all longitudes are one.
+    const [east, north]: [Vec3, Vec3] = flat > 1e-6 ? [[-y / flat, x / flat, 0], [(-x * z) / flat, (-y * z) / flat, flat]] : [[1, 0, 0], [0, 1, 0]]
+    this.uniforms.uFromSun.value.set(...east, ...north, -x, -y, -z).multiplyScalar(1 / (1.01 * this.reach))
+    renderer.setRenderTarget(this.target)
+    renderer.clear()
+    renderer.render(this.scene, camera)
+    renderer.setRenderTarget(null)
+  }
+}
+
 export class Globe {
   readonly mesh: THREE.Mesh
+  /** Only bodies whose shape was measured throw shadows on themselves. The others are too smooth for that. */
+  private readonly shade: Shade | null = null
+  /** Toward the Sun, in the body's own frame. */
+  private sun: Vec3 = [0, 0, 1]
+  /** Its measured surface with fewer and fewer corners, once it has arrived. */
+  private shape: THREE.BufferGeometry[] = []
+  /** The radius in pixels down to which every corner counts. */
+  private finest = 0
   /** Air, corona or the light around a black hole, drawn only when it would cover at least a pixel. */
   readonly halo: THREE.Mesh | null = null
   readonly rings: THREE.Mesh[] = []
@@ -472,10 +562,12 @@ export class Globe {
   readonly radii: Vec3
   private uniforms
   private haloKm = 0
+  private readonly reach: number
 
-  constructor(radii: number[], options: { light?: Light; glow?: { km: number }; corona?: boolean; air?: boolean; rings?: boolean; faint?: FaintRings; color?: number[] }) {
+  constructor(radii: number[], options: { light?: Light; glow?: { km: number }; corona?: boolean; air?: boolean; rings?: boolean; faint?: FaintRings; color?: number[]; reach?: number }) {
     const { light, corona, glow } = options
     this.radii = radii as Vec3
+    this.reach = options.reach ?? 0
     this.uniforms = {
       uCenter: { value: new THREE.Vector3() },
       uRadii: { value: new THREE.Vector3(...this.radii) },
@@ -490,9 +582,15 @@ export class Globe {
       uSunlight: { value: options.air ? sunlightTexture(radii[0]) : null },
       uRings: { value: null as THREE.Texture | null },
     }
+    if (options.reach) {
+      this.shade = new Shade(this.uniforms.uRadii, options.reach)
+      Object.assign(this.uniforms, this.shade.uniforms)
+    }
+    const define = this.shade ? '#define HAS_SHAPE\n' : ''
     const surface = light ? STAR_FRAGMENT : options.air ? `#define HAS_AIR\n${AIR_GLSL}${PLANET_FRAGMENT}`
-      : options.rings ? `#define HAS_RINGS\n${RINGS_GLSL}${PLANET_FRAGMENT}` : PLANET_FRAGMENT
-    this.mesh = new THREE.Mesh(GLOBE, material(GLOBE_VERTEX, surface, this.uniforms))
+      : options.rings ? `#define HAS_RINGS\n${RINGS_GLSL}${PLANET_FRAGMENT}` : define + PLANET_FRAGMENT
+    // So many corners pay off only if the far side is left out before it is painted.
+    this.mesh = new THREE.Mesh(GLOBE, material(define + GLOBE_VERTEX, surface, this.uniforms, this.shade ? { side: THREE.FrontSide } : {}))
     this.mesh.frustumCulled = false
     if (options.rings) {
       // After the globes and before the lines, which are hidden behind dense rings by the second mesh.
@@ -519,14 +617,15 @@ export class Globe {
 
   /** Radius with everything around it. */
   get reachKm() {
-    return this.faint?.outer ?? (this.rings.length ? RINGS.outer : this.radii[0] + this.haloKm)
+    return this.faint?.outer ?? (this.rings.length ? RINGS.outer : Math.max(this.radii[0] + this.haloKm, this.reach))
   }
 
   /** Draws only what covers enough of a pixel to be seen. `pxPerKm` is measured at the body's own distance. */
   show(pxPerKm: number) {
     const radius = this.radii[0] * pxPerKm
     this.mesh.visible = radius > 0.25
-    this.mesh.geometry = radius > SMALL_PX ? GLOBE : SMALL_GLOBE
+    this.mesh.geometry = this.shape.length ? this.shape[Math.min(this.shape.length - 1, Math.max(0, Math.ceil(Math.log2(this.finest / radius))))]
+      : radius > SMALL_PX ? GLOBE : SMALL_GLOBE
     // Only globes that are drawn get a place. From where the Sun is a point, its corona is far too faint to see.
     if (this.halo) this.halo.visible = this.mesh.visible && this.haloKm * pxPerKm > 0.5
     for (const mesh of this.rings) mesh.visible = this.mesh.visible && this.uniforms.uRings.value !== null
@@ -543,6 +642,21 @@ export class Globe {
     uGeodetic.value = geodetic
   }
 
+  /** Puts the measured surface in place of the smooth one. Its corners are in km already. */
+  setShape(shape: THREE.BufferGeometry[], columns: number) {
+    this.shape = shape
+    // From there on, half as many still leave less than three pixels between two of them.
+    this.finest = 0.2 * columns
+    this.uniforms.uRadii.value.set(1, 1, 1)
+    // Until its size on the screen is asked for again.
+    this.mesh.geometry = shape[0]
+  }
+
+  /** Called before anything else is drawn. */
+  drawShade(renderer: THREE.WebGLRenderer, camera: THREE.Camera) {
+    if (this.mesh.visible) this.shade?.draw(renderer, camera, this.mesh.geometry, this.sun)
+  }
+
   setRings(file: ArrayBuffer) {
     const levels = ringLevels(file).map((data) => ({ data: halfFloats(data), width: data.length / 4, height: 1 }))
     const map = new THREE.DataTexture(levels[0].data, levels[0].width, 1, THREE.RGBAFormat, THREE.HalfFloatType)
@@ -557,6 +671,7 @@ export class Globe {
     this.uniforms.uCenter.value.set(...center)
     this.uniforms.uSun.value.set(dot(toSun, b.right), dot(toSun, b.up), dot(toSun, b.forward))
     const [x, y, z] = axes
+    if (this.shade) this.sun = [dot(toSun, x), dot(toSun, y), dot(toSun, z)]
     this.uniforms.uAxes.value.set(
       dot(x, b.right), dot(y, b.right), dot(z, b.right),
       dot(x, b.up), dot(y, b.up), dot(z, b.up),
@@ -992,7 +1107,8 @@ export class SolarScene {
   /** Whether the corners of the picture are darker. */
   corners = true
   readonly globes = new Map<BodyId, Globe>()
-  readonly maps: MapLoader
+  private readonly maps: MapLoader
+  private readonly shapes: ShapeLoader
   private renderer: THREE.WebGLRenderer
   private world = new THREE.Scene()
   /** Everything but the globes and the stars. */
@@ -1002,11 +1118,22 @@ export class SolarScene {
   private middle = { value: new THREE.Vector2() }
   private corner = { value: 1 }
   private camera = new THREE.Camera()
-  constructor(canvas: HTMLCanvasElement, mapFailed: (id: BodyId) => void) {
+  constructor(canvas: HTMLCanvasElement, mapFailed: (id: BodyId) => void, shapeFailed: (id: BodyId) => void) {
     // Dense screens do without edge smoothing: it doubles the work, and lines and air fade out on their own.
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' })
     this.renderer.autoClear = false
     this.maps = new MapLoader(this.renderer, (id, map) => this.globes.get(id)!.setMap(map, MAPS[id]!), mapFailed)
+    this.shapes = new ShapeLoader((id, { position, normal, uv, nets }) => {
+      const [corners, facing, places] = [new THREE.BufferAttribute(position, 3), new THREE.BufferAttribute(normal, 3), new THREE.BufferAttribute(uv, 2)]
+      this.globes.get(id)!.setShape(nets.map((net) => {
+        const g = new THREE.BufferGeometry()
+        g.setAttribute('position', corners)
+        g.setAttribute('normal', facing)
+        g.setAttribute('uv', places)
+        g.setIndex(new THREE.BufferAttribute(net, 1))
+        return g
+      }), SHAPES[id]!.columns)
+    }, shapeFailed)
     for (const { id } of BODIES) if (!isDeep(id)) this.globe(id)
     this.world.add(this.guides)
     const all = new THREE.BufferGeometry()
@@ -1029,7 +1156,7 @@ export class SolarScene {
     // A matte ball looks 2/3 as bright as its surface when fully lit, hence 3/2. Nothing on a screen is brighter than white.
     const { light, albedo = 0, color = [albedo, albedo, albedo] } = b
     const share = Math.min(1.5, 1 / Math.max(...color))
-    const g = new Globe(b.radii, { light, glow: b.glow, corona: id === 'sun', air: id === 'earth', rings: Boolean(info(id).rings), faint: FAINT_RINGS[id], color: color.map((c) => c * share) })
+    const g = new Globe(b.radii, { light, glow: b.glow, corona: id === 'sun', air: id === 'earth', rings: Boolean(info(id).rings), faint: FAINT_RINGS[id], color: color.map((c) => c * share), ...(SHAPES[id] && { reach: reachOf(id) }) })
     this.globes.set(id, g)
     this.world.add(g.mesh)
     if (g.halo) this.world.add(g.halo)
@@ -1037,6 +1164,12 @@ export class SolarScene {
     if (g.faint) this.world.add(g.faint.mesh)
     if (b.glow) this.light(g)
     return g
+  }
+
+  /** Loads what a globe in view looks like up close. `radius` is in pixels of the screen. */
+  need(id: BodyId, radius: number) {
+    this.maps.need(id, radius)
+    this.shapes.need(id, radius)
   }
 
   /** Without this picture, there is nothing to see. So it is tried again until it arrives. */
@@ -1090,6 +1223,7 @@ export class SolarScene {
     shared.uK.value = f.k
     shared.uShift.value.set(...f.shift)
     shared.uDepth.value = Math.max(f.height * 1e-3, 1e-3)
+    for (const g of this.globes.values()) g.drawShade(this.renderer, this.camera)
     this.renderer.clear()
     this.renderer.render(this.sky, this.camera)
     this.renderer.render(this.world, this.camera)

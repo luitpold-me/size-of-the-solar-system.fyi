@@ -13,7 +13,8 @@ use only.
 Positions, sizes, masses, rotation
 
   NASA/JPL Horizons, JPL Small-Body Database, JPL Solar System Dynamics (also the elements and the discovery of moons)
-  NASA NAIF and the Dawn mission (rotation of Ceres and Vesta)
+  NASA NAIF and the missions Dawn, Hayabusa, Hayabusa2, and OSIRIS-REx (rotation of Ceres, Vesta, Itokawa, Ryugu, and
+  Bennu), Lowry et al. 2014 (how sunlight speeds up Itokawa)
   The articles of Wikipedia on each object, and the papers they name
   Gravity of the flat shapes of Jupiter (Durante et al. 2020), Saturn (Iess et al. 2019), Uranus (Jacobson 2014) and
   Neptune (Jacobson 2009), for the motion of their outer moons
@@ -58,6 +59,29 @@ Maps
   Triton              NASA/JPL-Caltech/Lunar and Planetary Institute, P. Schenk (Voyager 2), via USGS
   Pluto, Charon       NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute/
                       Lunar and Planetary Institute (New Horizons), via USGS
+
+
+Shapes (shape-*.bin, shapes.json)
+
+  All files are from NASA's Navigation and Ancillary Information Facility, https://naif.jpl.nasa.gov/pub/naif/
+  Changed: heights on an even net of longitudes and latitudes instead of triangles, with less detail and another format.
+  What is wrong with them is the fault of this site and not of their makers.
+
+  Phobos              Willner, K., Shi, X., Oberst, J., 2014, Planetary and Space Science 102, 51,
+                      https://doi.org/10.1016/j.pss.2013.12.006 (TU Berlin, DLR; Mars Express, ESA/DLR/FU Berlin, and
+                      Viking, NASA)
+  Deimos              Thomas, P. C., 1993, Icarus 105, 326, https://doi.org/10.1006/icar.1993.1130 (Viking, NASA),
+                      via the ESA SPICE Service
+  Eros                Gaskell, R. W., 2008, Gaskell Eros Shape Model V1.0, NEAR-A-MSI-5-EROSSHAPE-V1.0, NASA Planetary
+                      Data System
+  Itokawa             Gaskell, R., Saito, J., Ishiguro, M., Kubota, T., Hashimoto, T., Hirata, N., Abe, S., Barnouin-Jha,
+                      O., Scheeres, D., 2008, Gaskell Itokawa Shape Model V1.0, HAY-A-AMICA-5-ITOKAWASHAPE-V1.0, NASA
+                      Planetary Data System (Hayabusa, JAXA)
+  Ryugu               Hayabusa2 Shape Model Team, 2020 (N. Hirata, S. Tanaka, N. Nishikawa, Kobe University, and others;
+                      JAXA). Watanabe et al. 2019, https://doi.org/10.1126/science.aav8032
+  Bennu               OSIRIS-REx Altimetry Working Group, version 21, 2021 (NASA/University of Arizona, York University,
+                      Johns Hopkins University Applied Physics Laboratory). Daly et al. 2020,
+                      https://doi.org/10.1126/sciadv.abd3649
 
 
 Hubble OPAL program: clouds of Jupiter and Saturn, brightness and color of the rings

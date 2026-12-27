@@ -5,6 +5,7 @@
  */
 const words: Record<string, string> = {
   // Interface
+  'The shape of {0} could not be loaded.': 'Không tải được hình dạng của {0}.',
   'The picture of {0} could not be loaded.': 'Không tải được hình ảnh của {0}.',
   'The asteroids and icy bodies could not be loaded.': 'Không tải được các tiểu hành tinh và thiên thể băng.',
   'The music could not be loaded.': 'Không tải được nhạc.',
@@ -553,6 +554,16 @@ const words: Record<string, string> = {
   'It throws more light straight back than a matte white ball could, so it is drawn as bright as the screen allows.': 'Nó phản chiếu ngược thẳng lại còn nhiều ánh sáng hơn cả một quả cầu trắng nhám, nên nó được vẽ sáng hết mức màn hình cho phép.',
   'Moons whose size nobody has measured are dots. These appear from farther away, unless small bodies are switched off in the menu, and mark places, not sizes or brightnesses.': 'Những vệ tinh chưa ai đo kích thước là các chấm. Chúng hiện ra khi nhìn từ xa hơn, trừ khi thiên thể nhỏ bị tắt trong menu, và chỉ đánh dấu vị trí, không phải kích thước hay độ sáng.',
   'The published model of its rotation is too rough for 150 years. So its axis is from there, and the side that faces {0} follows from its position.': 'Mô hình tự quay đã công bố của nó quá thô cho 150 năm. Vì vậy trục quay lấy từ đó, còn mặt hướng về {0} được suy ra từ vị trí của nó.',
+  'Its shape was measured in pictures by Mars Express and the Viking orbiters.': 'Hình dạng của nó được đo từ ảnh của Mars Express và các tàu quỹ đạo Viking.',
+  'Its shape was measured in pictures by the Viking orbiters. One side was seen poorly, so there it can be off by about {0}.': 'Hình dạng của nó được đo từ ảnh của các tàu quỹ đạo Viking. Có một phía không được chụp rõ, nên ở đó có thể lệch khoảng {0}.',
+  'Its shape was measured in pictures by NEAR Shoemaker.': 'Hình dạng của nó được đo từ ảnh của NEAR Shoemaker.',
+  'Its shape was measured in pictures by Hayabusa.': 'Hình dạng của nó được đo từ ảnh của Hayabusa.',
+  'Its shape was measured in pictures by Hayabusa2.': 'Hình dạng của nó được đo từ ảnh của Hayabusa2.',
+  'Its shape was measured by a laser on OSIRIS-REx.': 'Hình dạng của nó được đo bằng laser trên OSIRIS-REx.',
+  '{0} With all its hills, it is {1} from end to end. The size above is that of a smooth body. Hills and craters smaller than about {2} are missing.': '{0} Tính cả các gò cao, nó đo được {1} từ đầu này đến đầu kia. Kích thước ở trên là của một khối nhẵn. Các gò và hố nhỏ hơn khoảng {2} không có trong hình.',
+  'Sunlight slowly speeds up its rotation. That is included, as measured until 2013. The farther from then, the less certain it is which side it shows.': 'Ánh sáng Mặt Trời làm nó tự quay nhanh dần. Điều đó đã được tính vào, theo số đo đến năm 2013. Càng xa thời điểm đó, càng khó biết chắc nó quay mặt nào về phía ta.',
+  'Sunlight slowly speeds up its rotation. That is included, as measured until 2020. The farther from then, the less certain it is which side it shows.': 'Ánh sáng Mặt Trời làm nó tự quay nhanh dần. Điều đó đã được tính vào, theo số đo đến năm 2020. Càng xa thời điểm đó, càng khó biết chắc nó quay mặt nào về phía ta.',
+  'How it turns was measured in 2018 and 2019. The farther from then, the less certain it is which side it shows.': 'Cách nó tự quay được đo năm 2018 và 2019. Càng xa thời điểm đó, càng khó biết chắc nó quay mặt nào về phía ta.',
   'Its real shape is not round. Which way it points at a given time is not known here, so it is shown as a ball of the same volume.': 'Hình dạng thật của nó không tròn. Vào một thời điểm nhất định, nó hướng về đâu thì ở đây chưa rõ, nên nó được vẽ thành quả cầu có cùng thể tích.',
   'Only its average size is known well, not its shape. It is shown as a ball.': 'Chỉ kích thước trung bình của nó được biết rõ, còn hình dạng thì không. Nó được vẽ thành quả cầu.',
   'Its real shape is irregular. It is shown as a smooth body with the same length, width, and height.': 'Hình dạng thật của nó không đều. Nó được vẽ thành một khối nhẵn có cùng chiều dài, chiều rộng và chiều cao.',

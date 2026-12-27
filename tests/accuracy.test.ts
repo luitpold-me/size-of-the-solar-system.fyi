@@ -169,9 +169,15 @@ describe('curves match JPL Horizons', () => {
   })
 })
 
+/**
+ * Horizons takes these from other models than we do. It has 0 for where Itokawa's longitudes begin, which is a gap in
+ * the general file and no measurement, and leaves out that sunlight speeds up Bennu.
+ */
+const OWN_TURN = new Set<BodyId>(['itokawa', 'bennu'])
+
 describe('rotation matches JPL Horizons', () => {
   test('every body with a rotation model shows the right side to the Sun', () => {
-    const rows = [...new Set(fixtures.facing.map((f) => f.id))].map((id) => {
+    const rows = [...new Set(fixtures.facing.map((f) => f.id))].filter((id) => !OWN_TURN.has(id)).map((id) => {
       const [a, b, c] = physical(id)!.radii!
       const of = (sign: number) => Math.max(...fixtures.facing.filter((f) => f.id === id).map((r) => {
         const emitted = r.t - length(system.position(id, r.t)) / C_KM_S / 86400
@@ -190,6 +196,35 @@ describe('rotation matches JPL Horizons', () => {
     })
     console.log(rows.map((r) => `${r.id} ${r.worst.toFixed(3)}`).join(', '))
     expect(rows.filter((r) => !(r.worst < 0.4))).toEqual([])
+  })
+
+  /** Longitude of a body on which the Sun shines from above, when its light arrives. */
+  const noon = (id: BodyId, t: number) => {
+    const emitted = t - length(system.position(id, t)) / C_KM_S / 86400
+    const [p, [x, y]] = [system.position(id, emitted), bodyAxes(id, emitted)]
+    return (Math.atan2(-dot(p, y), -dot(p, x)) * 180) / Math.PI
+  }
+  const apart = (a: number, b: number) => Math.abs((((a - b) % 360) + 540) % 360 - 180)
+
+  test('Bennu shows the right side to the Sun while OSIRIS-REx was there', () => {
+    // From JPL Horizons, as for all others. It uses a steady rotation that holds for these years: January 1, 2019, and October 21, 2020.
+    expect(apart(noon('bennu', 2458484.5 - 2451545), 216.52852)).toBeLessThan(0.05)
+    expect(apart(noon('bennu', 2459143.5 - 2451545), 189.924)).toBeLessThan(0.05)
+  })
+
+  test('Itokawa points where both teams of Hayabusa say', () => {
+    // Ours is that of Gaskell. The University of Aizu found the other one with its own shape, see itokawa_aizu504.tpc
+    // beside our source. Their longitudes begin 8 degrees apart.
+    const t = Date.UTC(2005, 9, 12) / 864e5 - 10957.5
+    const { model } = physical('itokawa')!
+    const { pm: [w0, w1, w2], poleRa, poleDec } = model!
+    expect(apart(w0 + w1 * t + w2 * t * t, 138 + 712.143761102 * t)).toBeLessThan(9)
+    expect(Math.hypot((poleRa[0] - 90.5253) * Math.cos((poleDec[0] * Math.PI) / 180), poleDec[0] + 66.2944)).toBeLessThan(1)
+    // Lowry 2014: since August 21, 2001, sunlight has turned it by half of 3.54e-8 rad per day squared more than a steady rotation would.
+    const more = (d: number) => w0 + w1 * d + w2 * d * d - 129.73 - 712.1437611 * d
+    const [from, to] = [2452143.4815 - 2451545, 2461400.5 - 2451545]
+    expect(more(to) - more(from)).toBeCloseTo(((3.54e-8 / 2) * (to - from) ** 2 * 180) / Math.PI, 1)
+    expect(more(t)).toBeCloseTo(0, 5)
   })
 
   test('moons that always face their planet do so', () => {

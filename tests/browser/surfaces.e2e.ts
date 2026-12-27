@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test'
+import type { BodyId } from '../../src/bodies.ts'
 import { brightness, expect, goTo, start, test } from './app.ts'
 import { lightAt, noonOf } from './light.ts'
 
@@ -39,6 +41,40 @@ test('the dark side of Iapetus leads the way around Saturn', async ({ page }) =>
     light[name] = await lightAt(page, 'iapetus', east, 0)
   }
   expect(light.trailing).toBeGreaterThan(light.leading * 1.8)
+})
+
+/** Lets time pass until the Sun stands above this longitude of a body that turns once in so many days. */
+const shine = async (page: Page, id: BodyId, east: number, days: number) => {
+  const off = (((((await noonOf(page, id)) - east) % 360) + 360) % 360) / 360
+  await page.evaluate((days) => window.app.setTime(window.app.t + days), off * days)
+}
+
+/** How light the floor of Stickney is, 9 km wide on Phobos, at noon and while the Sun stands 20 degrees high. */
+const stickney = async (page: Page) => {
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, night: false })))
+  await start(page, 'free')
+  await goTo(page, 'phobos')
+  const light: number[] = []
+  for (const away of [0, 70]) {
+    await shine(page, 'phobos', 311 + away, 0.3189)
+    await page.waitForLoadState('networkidle')
+    light.push(await lightAt(page, 'phobos', 311, 1))
+  }
+  expect(light[0]).toBeGreaterThan(40)
+  return light[1] / light[0]
+}
+
+test('the largest crater of Phobos lies in the shadow of its own rim while the Sun is low', async ({ page }) => {
+  expect(await stickney(page)).toBeLessThan(0.1)
+})
+
+test('a shape that does not arrive says so, and the body stays smooth', async ({ page, quiet }) => {
+  await page.route((url) => /shape-phobos[^/]*\.bin$/.test(url.pathname) && !/[?&](url|import)/.test(url.search), (r) => r.fulfill({ status: 500 }))
+  await start(page, 'free')
+  await goTo(page, 'phobos')
+  await expect(page.locator('#status')).toHaveText('The shape of Phobos could not be loaded.')
+  expect(await stickney(page)).toBeGreaterThan(0.4)
+  quiet.length = 0
 })
 
 for (const [name, width, height, size] of [['a desktop', 1200, 800, 4096], ['a phone', 390, 844, 2048]] as const) {

@@ -7727,28 +7727,28 @@
    "from": {
     "size": "pck",
     "mass": "wikipedia",
-    "spin": "pck",
+    "spin": "itokawaSpin",
     "orbit": "sbdb",
     "albedo": "wikipedia"
    },
    "gm": 2.3426793e-9,
-   "spinDays": 0.5055164482414346,
+   "spinDays": 0.5055159079733178,
    "orbitDays": 556.4884171058932,
    "model": {
     "poleRa": [
-     90.53,
+     90.02564,
      0,
      0
     ],
     "poleDec": [
-     -66.3,
+     -67.02704,
      0,
      0
     ],
     "pm": [
-     0,
-     712.143,
-     0
+     127.7747270277,
+     712.1425472176,
+     0.000001014135297382
     ],
     "nutRa": [],
     "nutDec": [],
@@ -7764,27 +7764,46 @@
   },
   "ryugu": {
    "radii": [
-    0.448,
-    0.448,
-    0.448
+    0.502,
+    0.502,
+    0.438
    ],
    "from": {
     "size": "wikipedia",
     "mass": "wikipedia",
-    "spin": "sbdb",
+    "spin": "ryuguSpin",
     "orbit": "sbdb",
     "albedo": "sbdb",
     "color": "gaia"
    },
    "gm": 3.003435e-8,
-   "spinDays": 0.31802583333333334,
+   "spinDays": 0.3180260328076059,
    "orbitDays": 474.7027265420688,
    "albedo": 0.045,
-   "lengths": [
-    1.004,
-    1.004,
-    0.876
-   ],
+   "model": {
+    "poleRa": [
+     96.43112,
+     0,
+     0
+    ],
+    "poleDec": [
+     -66.38741,
+     0,
+     0
+    ],
+    "pm": [
+     274.16225,
+     1131.98280286,
+     0
+    ],
+    "nutRa": [],
+    "nutDec": [],
+    "nutPm": [],
+    "nutAngles": [],
+    "nutDegree": [
+     1
+    ]
+   },
    "kg": 450000000000,
    "sbdb": 162173,
    "color": [
@@ -7795,27 +7814,46 @@
   },
   "bennu": {
    "radii": [
-    0.24222,
-    0.24222,
-    0.24222
+    0.25235,
+    0.2459,
+    0.22835
    ],
    "from": {
     "size": "sbdb",
     "mass": "sbdb",
-    "spin": "sbdb",
+    "spin": "bennuSpin",
     "orbit": "sbdb",
     "albedo": "sbdb",
     "color": "hergenrother"
    },
-   "lengths": [
-    0.5047,
-    0.4918,
-    0.4567
-   ],
    "gm": 4.8904e-9,
-   "spinDays": 0.17900254166666665,
+   "spinDays": 0.17900268130452937,
    "orbitDays": 436.6487281120201,
    "albedo": 0.044,
+   "model": {
+    "poleRa": [
+     85.45864,
+     0,
+     0
+    ],
+    "poleDec": [
+     -60.36468,
+     0,
+     0
+    ],
+    "pm": [
+     150.48977,
+     2011.143058731885,
+     0.000002
+    ],
+    "nutRa": [],
+    "nutDec": [],
+    "nutPm": [],
+    "nutAngles": [],
+    "nutDegree": [
+     1
+    ]
+   },
    "sbdb": 101955,
    "color": [
     0.0441,

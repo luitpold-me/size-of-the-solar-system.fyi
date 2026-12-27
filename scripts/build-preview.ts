@@ -8,7 +8,9 @@ import { chromium, type Page } from '@playwright/test'
 import sharp from 'sharp'
 import { runnerImport } from 'vite'
 import type { Thing } from '../src/addresses.ts'
+import type { BodyId } from '../src/bodies.ts'
 import { basisOf } from '../src/camera.ts'
+import { reachOf } from '../src/system.ts'
 import { fromUnix } from '../src/time.ts'
 
 // Node alone does not read the data files the way the app imports them.
@@ -66,15 +68,15 @@ async function draw(page: Page, path: string, name: string, words: string, file:
   await sharp(await page.screenshot()).resize(1200, 630).jpeg({ quality: 76, mozjpeg: true }).toFile(`public/${file}`)
 }
 
-/** A globe on the right, most of its lit side toward us. */
+/** A globe on the right, most of its lit side toward us. The clock stands still, or Phobos would leave the picture within seconds. */
 async function globe(page: Page, id: Thing['id']) {
-  const time = WHEN[id]
-  const t = fromUnix((time ? Date.parse(time) : Date.now()) / 1000)
-  const [radius, x, y] = await page.evaluate(([id, t]) => [window.app.radius(id as 'sun'), ...window.app.system.position(id as 'sun', t)], [id, t] as const)
+  const time = WHEN[id] ?? new Date().toISOString()
+  const t = fromUnix(Date.parse(time) / 1000)
+  const [x, y] = await page.evaluate(([id, t]) => window.app.system.position(id as 'sun', t), [id, t] as const)
   const [yaw, pitch] = [Math.atan2(-y, -x) + 42 * DEG, 14 * DEG]
-  const km = (2 * radius) / 0.66
+  const km = (2 * reachOf(id as BodyId)) / 0.66
   const aside = basisOf({ yaw, pitch }).right.map((r) => -r * km * 0.42)
-  return `#at=${id}&view=free&km=${km}&from=${aside.join(',')}&turn=${yaw / DEG},${pitch / DEG}${time ? `&time=${time}&paused` : ''}`
+  return `#at=${id}&view=free&km=${km}&from=${aside.join(',')}&turn=${yaw / DEG},${pitch / DEG}&time=${time}&paused`
 }
 /** The path of a probe that leaves, with the planets around the Sun. */
 const leaving = (page: Page, id: Thing['id']) => page.evaluate((id) => {
@@ -82,11 +84,12 @@ const leaving = (page: Page, id: Thing['id']) => page.evaluate((id) => {
   return `#at=sun&view=top&km=${system.distance(id as 'voyager1', 'sun', t) * 2.3}&turn=0,90&card=${id}`
 }, id)
 
-const MAPPED = new Set(['sun', 'mercury', 'venus', 'earth', 'moon', 'mars', 'phobos', 'jupiter', 'io', 'europa', 'ganymede', 'callisto', 'mimas', 'enceladus', 'tethys', 'dione', 'rhea',
-  'titan', 'iapetus', 'phoebe', 'uranus', 'miranda', 'ariel', 'umbriel', 'titania', 'oberon', 'neptune', 'triton', 'pluto', 'charon', 'ceres', 'vesta', 'eros'])
+/** Those with a map or a measured shape. */
+const GLOBES = new Set(['sun', 'mercury', 'venus', 'earth', 'moon', 'mars', 'phobos', 'deimos', 'jupiter', 'io', 'europa', 'ganymede', 'callisto', 'mimas', 'enceladus', 'tethys', 'dione', 'rhea',
+  'titan', 'iapetus', 'phoebe', 'uranus', 'miranda', 'ariel', 'umbriel', 'titania', 'oberon', 'neptune', 'triton', 'pluto', 'charon', 'ceres', 'vesta', 'eros', 'itokawa', 'ryugu', 'bennu'])
 const todo = THINGS.filter(({ id }) => !only.length || only.includes(addressOf(id))).flatMap((thing) => {
   const { id } = thing
-  const how = id === 'saturn' ? async () => SATURN : MAPPED.has(id) ? globe : 'leaving' in thing && thing.leaving ? leaving
+  const how = id === 'saturn' ? async () => SATURN : GLOBES.has(id) ? globe : 'leaving' in thing && thing.leaving ? leaving
     : !('look' in thing) && !['iss', 'hubble'].includes(id) || id === 'sgra' ? async () => addressOf(id) + '/' : null
   return how ? [{ thing, how }] : []
 })

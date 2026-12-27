@@ -48,7 +48,7 @@ import { Sound } from './sound.ts'
 import { answers } from './answers.ts'
 import { Sky } from './sky.ts'
 import { LoadError, distances, readStars, starCurves } from './stars.ts'
-import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, LY_KM, orbitKm, physical, radiusOf, scale, sub, unit } from './system.ts'
+import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, LY_KM, orbitKm, physical, radiusOf, reachOf, scale, sub, unit } from './system.ts'
 import { RANGE, fromUnix, now, toUnix } from './time.ts'
 import { KM, formatKm, formatSize, formatSpeed, sig, us } from './units.ts'
 import { firstFlight } from './tour.ts'
@@ -80,7 +80,7 @@ async function start() {
   // What index.html says itself.
   for (const el of document.querySelectorAll('main > [aria-label], #bar [aria-label]')) el.ariaLabel = tr(el.ariaLabel!)
   for (const el of document.querySelectorAll('button small, #modes span, #skip, #sideways')) el.textContent = tr(el.textContent)
-  const scene = new SolarScene(canvas, (id) => say(tr`The picture of ${called(id)} could not be loaded.`))
+  const scene = new SolarScene(canvas, (id) => say(tr`The picture of ${called(id)} could not be loaded.`), (id) => say(tr`The shape of ${called(id)} could not be loaded.`))
   const [ephemeris, stars, away, rings] = await Promise.all([load(firstFile, true), load(starsFile), load(distancesFile), load(ringsFile)])
   const table = readStars(stars, away)
   const starsAway = distances(table)
@@ -320,7 +320,7 @@ async function start() {
     if (camera.mode === 'free' && id !== 'sun') camera.faceDay(scale(unit(system.position(id, t)), -1))
     const height = km * tallness()
     camera.flyTo(height)
-    scene.maps.need(id, screenPx(radiusOf(id) * (innerHeight / height)))
+    scene.need(id, screenPx(radiusOf(id) * (innerHeight / height)))
   }
 
   /** For what is not there on this date. The view stays, except that the row says nothing about anything else. */
@@ -350,7 +350,7 @@ async function start() {
     if (mode === 'free' && center !== 'sun') camera.faceDay(scale(unit(system.position(center, t)), -1))
     const height = km * tallness()
     camera.flyTo(height, false, aside)
-    scene.maps.need(center, screenPx(radiusOf(center) * (innerHeight / height)))
+    scene.need(center, screenPx(radiusOf(center) * (innerHeight / height)))
   }
   const overview = () => around(OVERVIEW_KM)
   /** The first view, at once. From an angle, so that nobody takes space for a map. */
@@ -619,7 +619,7 @@ async function start() {
       open(card, false)
       row = rowOf(tall(), system, t)
       // Ahead of the first frame in which they are large enough to need one.
-      for (const { id } of ROW) scene.maps.need(id, 2)
+      for (const { id } of ROW) scene.need(id, 2)
       // A planet on the screen stays in its place, and the others come to it. Without one, or from so far out that
       // nothing would be seen for seconds, the whole row comes closer.
       const far = rowHeight(row) * 4
@@ -784,7 +784,7 @@ async function start() {
     follow(ruler(eye))
     camera.setReach(nearestSurface(eye).km)
     // They come into view within a second, and have to be there by then.
-    for (const id of Object.keys(flight.arrives) as BodyId[]) scene.maps.need(id, innerHeight / 4)
+    for (const id of Object.keys(flight.arrives) as BodyId[]) scene.need(id, innerHeight / 4)
     // The first look at a path takes a while. All at once, they would hold up the arrival, so each gets a frame of the empty way after Saturn.
     const next = elapsed > flight.leaves.saturn && MARKED.find(({ id }) => id !== 'sun' && !lines.has(id) && system.exists(id, t))
     if (next) lineOf(next.id).path.at(t, system.anchor(next.id, t), [0, 0, 0], OVERVIEW_KM, false)
@@ -1022,7 +1022,7 @@ async function start() {
     for (const b of cast) {
       if (!system.exists(b.id, t)) continue
       const p = system.position(b.id, t)
-      const closest = isPoint(b.id) ? 100 : radiusOf(b.id) * 1.05
+      const closest = isPoint(b.id) ? 100 : reachOf(b.id) * 1.05
       const out = sub(eye, p)
       // Far from the Sun, the digits can run out so that the eye is exactly in the middle. From there, straight back.
       if (length(out) < closest) eye = add(p, scale(length(out) ? unit(out) : unit(scale(camera.basis().forward, -1)), closest))
@@ -2550,7 +2550,7 @@ async function start() {
     if (ride) return gauge.update(ride.startKm + (t - ride.t0) * DAY * C_KM_S, 0, 0)
     if (!camera.perspective) return gauge.update(camera.height, camera.minHeight, camera.maxHeight)
     const id = measured()
-    gauge.update(2 * camera.tan * awayFrom(id), 2 * camera.tan * (isPoint(id) ? 100 : radiusOf(id) * 1.05), 2 * camera.tan * MAX_HEIGHT)
+    gauge.update(2 * camera.tan * awayFrom(id), 2 * camera.tan * (isPoint(id) ? 100 : reachOf(id) * 1.05), 2 * camera.tan * MAX_HEIGHT)
   }
   function tellScale() {
     if (ride) return gauge.say('', tr('from the Sun'), '')
@@ -2797,7 +2797,7 @@ async function start() {
       if (globe) {
         // Behind the eye nothing is drawn, except what is close enough to reach around it.
         globe.show(!inView(v, globe.reachKm) ? 0 : w > 0 ? pxPerKm / w : length(sub(p, eye)) < radiusOf(b.id) * 20 ? Infinity : 0)
-        if (globe.mesh.visible) scene.maps.need(b.id, w > 0 ? screenPx((radiusOf(b.id) * pxPerKm) / w) : Infinity)
+        if (globe.mesh.visible) scene.need(b.id, w > 0 ? screenPx((radiusOf(b.id) * pxPerKm) / w) : Infinity)
         if (globe.mesh.visible) {
           const axes = axesOf(b.id, t, system)
           globe.place(v, axes, b.id === 'sun' ? [0, 0, 1] : scale(p, -1 / length(p)), basis)
@@ -3080,7 +3080,7 @@ async function start() {
       globe.faint?.turn(axes, t, true)
       // The corona and the thin red layer below it: around so large a Sun, their glow would cover all of the row.
       if (id === 'sun') globe.halo!.visible = false
-      scene.maps.need(id, screenPx(radius))
+      scene.need(id, screenPx(radius))
       return { id, x: center.x + v[0] * px, y: center.y - v[1] * px, radius, visible: true }
     })
     labels.names = settings.names
