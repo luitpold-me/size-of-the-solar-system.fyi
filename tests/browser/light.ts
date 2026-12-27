@@ -4,8 +4,11 @@ import type { BodyId } from '../../src/bodies.ts'
 import type { Vec3 } from '../../src/ephemeris.ts'
 import { expect, frames, goTo, place, start } from './app.ts'
 
-/** Looks straight down on a place of a body from where the whole globe fits the view, and measures how light it is there. */
-export async function lightAt(page: Page, id: BodyId, east: number, north: number) {
+/**
+ * Looks straight down on a place of a body from where the whole globe fits the view, and measures how light it is there.
+ * Its map gets some frames to arrive. A test that looks again until it is there needs only a few.
+ */
+export async function lightAt(page: Page, id: BodyId, east: number, north: number, count = 20) {
   await page.evaluate(async ({ id, east, north }) => {
     const { app } = window
     const { bodyAxes } = await import('/src/rotation.ts' as string) as typeof import('../../src/rotation.ts')
@@ -20,7 +23,7 @@ export async function lightAt(page: Page, id: BodyId, east: number, north: numbe
     const distance = height / (2 * Math.tan(Math.PI / 8))
     camera.setEye([up[0] * distance, up[1] * distance, up[2] * distance])
   }, { id, east, north })
-  await frames(page, 20)
+  await frames(page, count)
   const { x, y, radius } = await place(page, id)
   const size = Math.round(radius / 4)
   const picture = await page.screenshot({ clip: { x: Math.round(x - size / 2), y: Math.round(y - size / 2), width: size, height: size } })

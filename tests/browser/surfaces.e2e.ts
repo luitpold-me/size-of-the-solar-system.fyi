@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { BodyId } from '../../src/bodies.ts'
-import { brightness, expect, goTo, start, test } from './app.ts'
+import { brightness, expect, goTo, openMenu, start, test } from './app.ts'
 import { lightAt, noonOf } from './light.ts'
 
 test('the largest group of sunspots is where NOAA saw it, and other stars have none', async ({ page }) => {
@@ -11,21 +11,31 @@ test('the largest group of sunspots is where NOAA saw it, and other stars have n
   expect((await lightAt(page, 'star-proximacentauri', 348, -19)) / (await lightAt(page, 'star-proximacentauri', 348, 40))).toBeCloseTo(1, 2)
 })
 
-test('at midnight the cities of India outshine the bright sand of the Sahara, but only while night sides are brightened', async ({ page }) => {
-  await start(page, 'free')
-  await goTo(page, 'earth')
-  const [india, sahara] = [[78, 26], [15, 23]] as const
-  const see = async ([east, north]: readonly [number, number], hour: number) => {
-    const noon = await noonOf(page, 'earth')
-    await page.evaluate((days) => window.app.setTime(window.app.t + days), ((((noon - east + (hour - 12) * 15) % 360) + 360) % 360) / 360)
-    return lightAt(page, 'earth', east, north)
-  }
-  expect(await see(sahara, 12)).toBeGreaterThan(await see(india, 12))
-  await expect.poll(async () => (await see(india, 0)) / (await see(sahara, 0))).toBeGreaterThan(1.2)
-  await page.evaluate(() => localStorage.setItem('settings', JSON.stringify({ intro: false, night: false })))
-  await start(page, 'free')
-  await goTo(page, 'earth')
-  expect(await see(india, 0)).toBeLessThan(4)
+test.describe('in a small window', () => {
+  // Without a graphics card, Earth’s air takes long to draw.
+  test.use({ viewport: { width: 800, height: 300 } })
+  test('at midnight the cities of India outshine the bright sand of the Sahara, but only while night sides are brightened', async ({ page }) => {
+    // On some days, the orbit of the ISS would cross the places that are measured.
+    await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, orbits: false })))
+    await start(page, 'free')
+    await goTo(page, 'earth')
+    const [india, sahara] = [[78, 26], [15, 23]] as const
+    const see = async ([east, north]: readonly [number, number], hour: number) => {
+      const noon = await noonOf(page, 'earth')
+      await page.evaluate((days) => window.app.setTime(window.app.t + days), ((((noon - east + (hour - 12) * 15) % 360) + 360) % 360) / 360)
+      return lightAt(page, 'earth', east, north, 4)
+    }
+    // The map and the lamps arrive a moment later. The time limit includes the looking, which takes seconds on a slow computer.
+    const outshines = (one: typeof india | typeof sahara, other: typeof india | typeof sahara, hour: number) =>
+      expect.poll(async () => (await see(one, hour)) / (await see(other, hour)), { timeout: 60_000 }).toBeGreaterThan(1.1)
+    await outshines(sahara, india, 12)
+    // 1.16 to 1.21, depending on the season. Without the lamps, it would be 0.55.
+    await outshines(india, sahara, 0)
+    await openMenu(page, 'Options')
+    await page.getByRole('switch', { name: 'Brighten night sides' }).click()
+    await page.keyboard.press('Escape')
+    expect(await see(india, 0)).toBeLessThan(4)
+  })
 })
 
 test('the dark side of Iapetus leads the way around Saturn', async ({ page }) => {
