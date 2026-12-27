@@ -490,6 +490,10 @@ describe('facts', () => {
     }
   })
 
+  test('the card of Hyperion says first that its direction means nothing', () => {
+    expect(noteOf('hyperion', system)[0].text).toContain('stands still')
+  })
+
   test('what is missing on a date says why', () => {
     const at = (year: number, month = 0) => fromUnix(Date.UTC(year, month, 1) / 1000)
     expect(absence('cassini', at(1990), system).text).toBe('Before October 15, 1997, Cassini was still on the ground.')

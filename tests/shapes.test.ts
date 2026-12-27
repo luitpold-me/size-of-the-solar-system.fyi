@@ -27,7 +27,8 @@ describe('measured shapes', () => {
     expect(Math.abs(far - reach) / reach).toBeLessThan(0.01)
     // Nothing of it sticks out of the room that the camera and its shadow leave for it.
     expect(far).toBeLessThan(reachOf(id) * 1.01)
-    expect(physical(id)!.model, 'a shape without a rotation').toBeDefined()
+    // Nobody can say which way Hyperion points. Its card says so.
+    expect(Boolean(physical(id)!.model), 'a shape without a rotation').toBe(id !== 'hyperion')
     // Longitudes on a map count from the center.
     if (MAPS[id]) expect(middle).toEqual([0, 0, 0])
     expect(columns % 16).toBe(0)
@@ -36,13 +37,14 @@ describe('measured shapes', () => {
   // Willner 2014, Gaskell 2008, Watanabe 2019, and Lauretta 2019 (https://doi.org/10.1038/s41586-019-1033-6). Ernst 2023
   // (https://doi.org/10.1186/s40623-023-01814-7) for the shape of Deimos by Thomas. Vesta: Russell 2012
   // (https://doi.org/10.1126/science.1219381). Shepard 2021, and Marsset 2020, who gives 513 km as the width of a ball.
-  // Mimas and Phoebe: balls of the average radius on JPL's page (https://ssd.jpl.nasa.gov/sats/phys_par/). Ida: Thomas 1996
+  // Mimas, Phoebe, and Hyperion: balls of the average radius on JPL's page (https://ssd.jpl.nasa.gov/sats/phys_par/), which
+  // for Hyperion is only known to 3%. Ida: Thomas 1996
   // (https://doi.org/10.1006/icar.1996.0033). The other moons: the smooth bodies of the same volume by Thomas &
   // Helfenstein 2020 (https://doi.org/10.1016/j.icarus.2019.06.016), whose sizes are on the cards. The one of Daphnis is
   // rounded to 0.1 km, which is 2% of its height.
   const ball = (radius: number) => (4 / 3) * Math.PI * radius ** 3
   const smooth = (['janus', 'epimetheus', 'prometheus', 'pandora', 'atlas', 'pan', 'daphnis', 'telesto', 'calypso', 'helene'] as BodyId[]).map((id): [BodyId, number] => [id, ball(Math.cbrt(physical(id)!.radii!.reduce((a, b) => a * b)))])
-  test.each([['vesta', 7.4970e7], ['pallas', (Math.PI / 6) * 513 ** 3], ['psyche', 5.75e6], ['phobos', 5741.5], ['deimos', 1017], ['eros', 2507.6], ['itokawa', 0.01773], ['ryugu', 0.377], ['bennu', 0.0615], ['mimas', ball(198.2)], ['phoebe', ball(106.5)], ['ida', 16100], ...smooth] as [BodyId, number][])('%s has the published volume', (id, km3) => {
+  test.each([['vesta', 7.4970e7], ['pallas', (Math.PI / 6) * 513 ** 3], ['psyche', 5.75e6], ['phobos', 5741.5], ['deimos', 1017], ['eros', 2507.6], ['itokawa', 0.01773], ['ryugu', 0.377], ['bennu', 0.0615], ['mimas', ball(198.2)], ['phoebe', ball(106.5)], ['ida', 16100], ['hyperion', ball(135)], ...smooth] as [BodyId, number][])('%s has the published volume', (id, km3) => {
     const { position: p } = surfaces.get(id)!
     const net = netOf(SHAPES[id]!.columns, 1)
     let six = 0
@@ -51,7 +53,7 @@ describe('measured shapes', () => {
       six += p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) + p[a + 1] * (p[b + 2] * p[c] - p[b] * p[c + 2]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c])
     }
     // Were the triangles inside out, it would be negative.
-    expect(Math.abs(six / 6 / km3 - 1)).toBeLessThan(id === 'daphnis' ? 0.025 : 0.015)
+    expect(Math.abs(six / 6 / km3 - 1)).toBeLessThan({ daphnis: 0.025, hyperion: 0.03 }[id as string] ?? 0.015)
   })
 
   test('the highest and the lowest place of Phobos are where its source says', () => {
@@ -133,6 +135,7 @@ describe('measured shapes', () => {
     ['daphnis', 0.15, [[5.5, -18.4, 4.22], [344.7, -21.2, 4.68], [90, 11.4, 4.76]]],
     ['telesto', 0.61, [[15.7, -5.1, 14.48], [136.2, -10.9, 13.65], [1.7, 31.2, 14.36]]],
     ['calypso', 0.56, [[5.3, 14.8, 14.7], [5.3, -10.9, 13.8], [183.7, 28, 12.22]]],
+    ['hyperion', 6.1, [[353.3, -63.2, 134.3], [183.2, 53.2, 139.4], [153.7, -39.9, 158.7]]],
     ['helene', 0.77, [[203.9, -21.6, 17.59], [296.5, -23, 20.04], [310.9, -20.7, 17.84]]],
   ]
   test.each(CORNERS)('%s stands the right way round, and any other way would be noticed', (id, most, corners) => {

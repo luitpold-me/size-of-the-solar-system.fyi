@@ -318,8 +318,11 @@ const smallMoon = (km: number): Note & { size: string } => ({
   text: tr`Its shape was measured in pictures by Cassini. Where they are poor, it can be off by about ${formatKm(km, 2)}.`, source: ['moonShapes'],
   size: tr('The size above is that of a smooth body of the same volume, so it can be longer or shorter.'),
 })
-/** How the shapes were measured, what the size on the card is if it is something else, and what is missing beside small things. */
-const SHAPED: Partial<Record<BodyId, Note & { size?: string; missing?: string }>> = {
+/**
+ * How the shapes were measured, what the size on the card is if it is something else, and what is missing beside small
+ * things. `still` is for those whose direction is not known. It is the first thing that the card says about the picture.
+ */
+const SHAPED: Partial<Record<BodyId, Note & { size?: string; missing?: string; still?: string }>> = {
   mimas: { text: CASSINI, source: ['mimasShape'] },
   phoebe: { text: CASSINI, source: ['phoebeShape'] },
   janus: smallMoon(1.3),
@@ -332,6 +335,10 @@ const SHAPED: Partial<Record<BodyId, Note & { size?: string; missing?: string }>
   telesto: smallMoon(0.35),
   calypso: smallMoon(1.4),
   helene: smallMoon(0.3),
+  hyperion: {
+    ...smallMoon(6), size: tr('The size above is that of a smooth body, from a newer study.'),
+    still: tr('It tumbles so chaotically that nobody can say which way it points on a given day. So here it stands still, in a direction that means nothing. Its shape is measured.'),
+  },
   ida: { text: tr('Its shape was measured in pictures by Galileo.'), source: ['idaShape', 'idaFile'] },
   phobos: { text: tr('Its shape was measured in pictures by Mars Express and the Viking orbiters.'), source: ['phobosShape', 'shapeFiles'] },
   deimos: { text: tr`Its shape was measured in pictures by the Viking orbiters. One side was seen poorly, so there it can be off by about ${formatKm(0.4, 1)}.`, source: ['deimosShape', 'deimosFile'] },
@@ -395,7 +402,6 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   charon: [{ text: tr('Its color rests on two filters.'), source: ['mboss'] }],
   pluto: [{ text: tr('Pluto and Charon both circle a point outside Pluto. The small ring is Pluto’s way around it. The long line is the way of that point around the Sun.'), source: ['horizons'] }],
   apophis: [{ text: tr`On April 13, 2029, it passes about ${formatKm(31600, 3)} above the ground, closer than some satellites. Radar shows a long shape, about ${formatKm(0.45, 2)} by ${formatKm(0.17, 2)}. It is shown as a ball.`, source: ['wikipedia'] }],
-  hyperion: [{ text: tr('It tumbles so chaotically that nobody can say which side it shows on a given day.'), source: ['pck'] }],
 }
 
 /** What there is to say about a probe besides its position. All dates are UTC. */
@@ -596,7 +602,8 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   if (isStar(id)) return [...starNotes(id, system), ...(NOTES[id] ?? [])]
   if (isDeep(id)) return closeStarOf(id) ? closeNotes(closeStarOf(id)!) : HOLE_NOTES
   const more = NOTES[id] ?? []
-  const notes: Note[] = []
+  const { still } = SHAPED[id] ?? {}
+  const notes: Note[] = still ? [{ text: still, source: ['pck'] }] : []
   if (isProbe(id)) {
     const { path, patched } = FLIGHTS[id]!
     if (path) notes.push(path)

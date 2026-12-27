@@ -110,7 +110,7 @@ Shapes (shape-*.bin, shapes.json)
   Phoebe              Weirich, J. R., Gaskell, R. W., Palmer, E. E., Domingue Lorin, D., Hare, T., 2023, Phoebe SPC Shape
                       Model and Assessment Products Bundle V1.0, NASA Planetary Data System,
                       https://doi.org/10.26033/3k3c-5713 (Cassini, NASA)
-  Janus, Epimetheus, Prometheus, Pandora, Atlas, Pan, Daphnis, Telesto, Calypso, Helene
+  Janus, Epimetheus, Prometheus, Pandora, Atlas, Pan, Daphnis, Telesto, Calypso, Helene, Hyperion
                       Thomas, P., Joseph, J., Ansty, T., 2018, Saturn Small Moon Shape Models V1.0, NASA Planetary Data
                       System, https://doi.org/10.26033/ewy3-jy61 (Cassini, NASA)
 

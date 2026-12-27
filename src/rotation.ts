@@ -27,7 +27,8 @@ function around(z: Vec3): Axes {
 
 /**
  * IAU rotation model, as published in NASA's pck00011 kernel or by the mission that was there. Bodies without one are
- * drawn as plain spheres, so that nothing on screen claims to know which way they face.
+ * drawn as plain spheres, so that nothing on screen claims to know which way they face. Hyperion has its shape without
+ * one. It stands still, and its card says first that its direction means nothing.
  */
 export function bodyAxes(id: BodyId, t: number): Axes {
   const { model: m, glow } = physical(id) ?? {}

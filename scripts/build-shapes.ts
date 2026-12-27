@@ -41,7 +41,7 @@ const SOURCES: Partial<Record<NamedId, Source>> = {
   ida: { file: 'shape-src/ast-sat.thomas.shape-models_V1_0/data/243ida.tab', columns: 192, over: true, digits: 3 },
   mimas: { file: 'shape-src/mimas_radius_g.tif', columns: 512 },
   phoebe: { file: 'shape-src/phoebe_radius_g.tif', columns: 512 },
-  ...Object.fromEntries(['janus', 'epimetheus', 'prometheus', 'pandora', 'atlas', 'pan', 'telesto', 'calypso', 'helene'].map((id) => [id, { file: `${MOONS}/${id}_30k_plt.tab`, columns: 192, digits: 3 }])),
+  ...Object.fromEntries(['janus', 'epimetheus', 'prometheus', 'pandora', 'atlas', 'pan', 'telesto', 'calypso', 'helene', 'hyperion'].map((id) => [id, { file: `${MOONS}/${id}_30k_plt.tab`, columns: 192, digits: 3 }])),
   daphnis: { file: `${MOONS}/daphnis_30k_plt.tab`, columns: 192, digits: 2 },
   bennu: { file: 'ORX/kernels/dsk/bennu_g_03250mm_alt_obj_0000n00000_v021.bds', columns: 512 },
 }
