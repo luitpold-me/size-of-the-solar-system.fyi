@@ -285,7 +285,11 @@ void main() {
 #else
 #ifdef HAS_HAZE
   vec3 through;
-  if (uShell.w > 0.5) light = hazelight(toAir(vView - uCenter), normalize(toAir(rayThrough(vView))), normalize(toAir(uSun)), through);
+  vec3 d = normalize(toAir(rayThrough(vView)));
+  vec3 side = toAir(vView - uCenter);
+  side -= d * dot(side, d);
+  float wide = fwidth(length(side));
+  if (uShell.w > 0.5) light = hazelight(side, d, normalize(toAir(uSun)), wide, through);
 #endif
   light += dark;
 #endif
@@ -325,16 +329,17 @@ uniform vec3 uColor;
 uniform float uNight;
 void main() {
   vec3 ray = rayThrough(vView);
-  if (uShell.w < 0.5 || dot(vNormal, ray) < 0.0) discard;
-  vec3 p = toAir(vView - uCenter);
   vec3 d = normalize(toAir(ray));
   vec3 s = normalize(toAir(uSun));
-  vec3 side = p - d * dot(p, d);
+  vec3 side = toAir(vView - uCenter);
+  side -= d * dot(side, d);
   float aside = length(side);
+  float wide = fwidth(aside);
+  if (uShell.w < 0.5 || dot(vNormal, ray) < 0.0) discard;
   // What is well inside of the opaque part is behind it. Being a polygon, the globe leaves slivers of it open.
-  if (aside > uShell.y || aside < uShell.z * 0.998) discard;
+  if (aside > uShell.y + wide * 0.5 || aside < uShell.z * 0.998 - wide) discard;
   vec3 through;
-  vec3 light = hazelight(p, d, s, through);
+  vec3 light = hazelight(side, d, s, wide, through);
   float gone = dot(through, vec3(1.0 / 3.0));
   light += uColor * uNight * (1.0 - max(dot(side / aside, s), 0.0)) * (1.0 - gone);
   outColor = vec4(encode(light), gone);

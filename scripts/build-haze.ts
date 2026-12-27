@@ -9,9 +9,11 @@ import type { BodyId } from '../src/bodies.ts'
 import { CURVE, LIT, type HazeInfo } from '../src/haze.ts'
 import { physical } from '../src/system.ts'
 import { AIRS, COLORS, sizeOf } from './hazes.ts'
-import { AHEAD, scatter, whole, type Haze, type Scattered } from './scatter.ts'
+import { AHEAD, finer, scatter, whole, type Haze, type Scattered } from './scatter.ts'
 
 const DEG = Math.PI / 180
+/** Fewer than in the file, because the work grows with the square of it. */
+const COLUMNS = 40
 /** What is printed, to compare with measurements. */
 const ANGLES = [0, 15, 30, 60, 90, 120, 140, 150, 160, 165]
 
@@ -42,13 +44,13 @@ const heightOf = (haze: Haze, radius: number, share: number) => find((h) => pass
 function colorOf(id: BodyId, c: number) {
   const air = AIRS[id]!
   const [um, radius] = [COLORS[c], sizeOf(id)]
-  const bright = (haze: Haze, light: Scattered, angle: number) => whole(haze, light, LIT.columns, angle * DEG, radius, 24)
+  const bright = (haze: Haze, light: Scattered, angle: number) => whole(haze, light, COLUMNS, angle * DEG, radius, 24)
   const fit = find((x) => {
     const haze = air.of(um, radius, x)
-    return bright(haze, scatter(haze, LIT.rows, LIT.columns), air.angle)
+    return bright(haze, scatter(haze, LIT.rows, COLUMNS), air.angle)
   }, air.range, physical(id)!.color![c])
   const haze = air.of(um, radius, fit)
-  const light = scatter(haze, LIT.rows, LIT.columns)
+  const light = scatter(haze, LIT.rows, COLUMNS)
   const { floor, top, g } = haze
   const [curve, lit]: [number[], number[]] = [[], []]
   // The light scattered once, without the even part of it, which is in the table already.
@@ -56,11 +58,12 @@ function colorOf(id: BodyId, c: number) {
   for (let i = 0; i < CURVE.width; i++) curve.push(light.thin(floor + (i / (CURVE.width - 1)) * (top - floor)) * (top - floor))
   for (let i = 0; i < LIT.rows; i++) {
     const r = Math.min(floor + (i / (LIT.rows - 1)) * (top - floor), top - 1e-6)
-    const row = (table: Float64Array) => table.slice(i * LIT.columns, (i + 1) * LIT.columns)
+    const row = (table: Float64Array) => finer(table.subarray(i * COLUMNS, (i + 1) * COLUMNS), LIT.columns)
     for (const x of row(light.once)) lit.push((x * haze.loss(r) * haze.albedo(r)) / light.thin(r) / 4)
     lit.push(...row(light.often))
   }
-  lit.push(...light.ground, ...light.ground)
+  const ground = finer(light.ground, LIT.columns)
+  lit.push(...ground, ...ground)
   const kept = 1 - haze.albedo(top) * g
   return {
     curve, lit, fit, slim: (1 - haze.albedo(top) * AHEAD) / kept, full: 1 / kept, floor: floor - radius, top: top - radius,

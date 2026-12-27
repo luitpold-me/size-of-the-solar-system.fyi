@@ -3,6 +3,8 @@
  * sends back 1. What is scattered once is exact. What is scattered more often is taken to go on evenly to all sides,
  * in a haze that is thinner by what goes almost straight on (similarity relations, van de Hulst 1980).
  */
+import { cosineAt, placeOf } from '../src/haze.ts'
+
 export interface Haze {
   /** Lowest and highest place that counts, km from the center. */
   floor: number
@@ -29,10 +31,6 @@ export const AHEAD = 0.35
 const ZENITHS = 24
 const AZIMUTHS = 8
 const ROUNDS = 5000
-
-/** Where a cosine lies in a table, from 0 to 1: close together around the horizon. The same in haze.ts. */
-export const cosineAt = (x: number) => Math.sign(2 * x - 1) * (2 * x - 1) ** 2
-export const placeOf = (cosine: number) => (Math.sign(cosine) * Math.sqrt(Math.abs(cosine)) + 1) / 2
 
 /**
  * Tables with a row for each height, evenly from the floor to the top, and in it the cosines of the angle between the
@@ -96,7 +94,10 @@ export function scatter(haze: Haze, rows: number, columns: number) {
     }
   }
   /** Directions, closer together around the horizon, and the share of the sphere that each stands for. */
-  const ways = Array.from({ length: ZENITHS }, (_, a) => ({ up: cosineAt((a + 0.5) / ZENITHS), share: Math.abs((2 * (a + 0.5)) / ZENITHS - 1) }))
+  const ways = Array.from({ length: ZENITHS }, (_, a) => {
+    const x = (2 * (a + 0.5)) / ZENITHS - 1
+    return { up: Math.sign(x) * x * x, share: Math.abs(x) }
+  })
   const sphere = ways.reduce((sum, { share }) => sum + share, 0)
   for (let j = 0; j < columns; j++) for (let b = 0; b < AZIMUTHS; b++) {
     const around = ((b + 0.5) / AZIMUTHS) * Math.PI
@@ -266,4 +267,21 @@ export function whole(haze: Haze, light: Scattered, columns: number, angle: numb
     add(haze.floor + ((i + 0.5) / lines) * (haze.top - haze.floor), (haze.top - haze.floor) / lines)
   }
   return sum / radius ** 2
+}
+
+/** Reads a row of a table at more columns than it has, along a smooth curve: straight lines would show as streaks across the globe. */
+export function finer(row: ArrayLike<number>, columns: number) {
+  const last = row.length - 1
+  const at = (i: number) => row[Math.max(0, Math.min(last, i))]
+  return Array.from({ length: columns }, (_, k) => {
+    const x = (k / (columns - 1)) * last
+    const i = Math.min(last - 1, Math.floor(x))
+    const [f, a, b] = [x - i, at(i), at(i + 1)]
+    // As Fritsch and Carlson do, so that it never swings beyond the values themselves.
+    const slope = (j: number) => {
+      const [before, after] = [at(j) - at(j - 1), at(j + 1) - at(j)]
+      return before * after > 0 ? (2 * before * after) / (before + after) : 0
+    }
+    return a + (b - a) * f * f * (3 - 2 * f) + slope(i) * f * (1 - f) ** 2 - slope(i + 1) * f * f * (1 - f)
+  })
 }
