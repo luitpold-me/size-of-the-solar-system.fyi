@@ -113,6 +113,7 @@ export const SOURCES = {
   venusTransit: { label: 'How wide Venus was in front of the Sun, Reale et al. 2015', url: 'https://arxiv.org/abs/1507.00195' },
   titanHaze: { label: 'Haze of Titan as Huygens measured it, West et al. 2014', url: 'https://ciclops.org/media/sp/2015/8014_19222_0.pdf' },
   titanHeights: { label: 'How Titan’s haze thins out, Doose et al. 2016', url: 'https://doi.org/10.1016/j.icarus.2015.09.039' },
+  titanSize: { label: 'How wide Titan looked to Pioneer 11, Smith 1980', url: 'https://doi.org/10.1029/ja085ia11p05943' },
   titanTwilight: { label: 'Titan brighter at twilight than in daylight, García Muñoz et al. 2017', url: 'https://arxiv.org/abs/1704.07460' },
   titanLayer: { label: 'The seasons of Titan’s upper layer of haze, West et al. 2018', url: 'https://arxiv.org/abs/1804.10842' },
   photojournal: { label: 'Maps from spacecraft pictures, NASA/JPL-Caltech/SSI/LPI', url: 'https://photojournal.jpl.nasa.gov/' },
@@ -424,7 +425,7 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   jupiter: [{ text: tr('Its four rings are clouds of dust so thin that of 200,000 rays of light from above, at most about one hits a grain. They are taken to be as dark as those of Uranus and brightened a lot, the faintest ones most, except in front of sunlit clouds. Their places are true.'), source: ['jupiterRings', 'jupiterRingTable', 'jupiterRingSheet', 'darkRings'] }],
   venus: [
     { text: tr('Its clouds hide the ground and are mostly white. Their well-known patterns come from pictures that include ultraviolet light.'), source: ['venusClouds'] },
-    { text: tr`With the clouds and the thin haze above them, Venus looks about ${wider('venus', 2)} wider than the solid planet, whose size is given here. How they scatter light is calculated from the size of their droplets.`, source: ['venusHaze', 'venusDrops', 'venusTransit'] },
+    { text: tr`With the clouds and the thin haze above them, Venus looks about ${wider('venus', 2)} wider than the solid planet, whose size is given here. In front of the Sun, about ${formatKm(158, 2)} were measured. How they scatter light is calculated from the size of their droplets.`, source: ['venusHaze', 'venusTransit', 'venusDrops'] },
   ],
   deimos: [NO_MAP],
   // At most, from 2004 to 2018. On the others it is a degree or less.
@@ -448,7 +449,7 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   lutetia: [{ text: tr('How it turns was measured until 2010. The farther from then, the less certain it is which side it shows.'), source: ['lutetiaSpin'] }],
   psyche: [{ text: tr('How it turns was worked out from Earth, until 2019. The farther from then, the less certain it is which side it shows.'), source: ['psycheShape'] }],
   titan: [
-    { text: tr`An orange haze hides its ground. With it, Titan looks about ${wider('titan', 1)} wider than the solid moon, whose size is given here. How the haze scatters light is calculated from what the Huygens probe measured on its way down in 2005.`, source: ['titanHaze', 'titanHeights'] },
+    { text: tr`An orange haze hides its ground. With it, Titan looks about ${wider('titan', 1)} wider than the solid moon, whose size is given here. How the haze scatters light is calculated from what the Huygens probe measured on its way down in 2005.`, source: ['titanHaze', 'titanHeights', 'titanSize'] },
     { text: tr('With the Sun behind it, the haze lights up, and its thin edge gets brighter than the day side.'), source: ['titanTwilight'] },
     { text: tr('A fainter layer of haze higher up is not shown. Its height changes with the seasons, and from 2012 to 2016 it was gone.'), source: ['titanLayer'] },
   ],
