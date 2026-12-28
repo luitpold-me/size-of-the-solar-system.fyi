@@ -192,9 +192,9 @@ test or the code has made needless.
 - Two quick taps must neither wait for frames in between nor come with no gap at all.
 - Test the first visit with empty storage and read the address bar. Being offline is only honest with the server
   stopped. Drawing without a graphics card can drop tiles, so compare with the canvas before hunting a fault.
-- Without a graphics card, some browser tests run right at their limit of 90 seconds. Run a new failure alone, and on the
-  last commit, before searching the code.
-- `npm run data:preview readme` opens eight pages first that it does not need. On a slow computer, that is too much for it.
+- Without a graphics card, some browser tests need up to 90 seconds, and 13 fail whatever the code does. Run a new
+  failure alone, and on the last commit, before searching the code.
+- `npm run data:preview readme` opens eight pages first that it does not need, which is too much for a slow computer.
 - Real files show what placeholders hide: the music came in 96 kHz.
 - Leave `src` alone while browser tests, reviewers or the user's phone are on the development server. Unit tests with
   time limits do not run beside browser tests, and GitHub's machines are slower.
