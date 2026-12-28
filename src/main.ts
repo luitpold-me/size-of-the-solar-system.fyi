@@ -36,7 +36,7 @@ import { Outlines } from './outlines.ts'
 import { PACES } from './paces.ts'
 import { circle, pathOf, swingOf, type Line } from './paths.ts'
 import { pairOf, partnerOf } from './pairs.ts'
-import { axesOf } from './rotation.ts'
+import { axesOf, bendOf } from './rotation.ts'
 import { ROW, rowOf, systemKm, type Row } from './row.ts'
 import { Scale, type Stop } from './scale.ts'
 import { PathLine, SolarScene, type Frame } from './scene.ts'
@@ -2869,7 +2869,7 @@ async function start() {
         if (solid.mesh.visible) scene.need(b.id, w > 0 ? screenPx((radiusOf(b.id) * pxPerKm) / w) : Infinity)
         if (solid.mesh.visible) {
           const axes = axesOf(b.id, t, system)
-          solid.place(v, axes, b.id === 'sun' ? [0, 0, 1] : scale(p, -1 / length(p)), basis, t)
+          solid.place(v, axes, b.id === 'sun' ? [0, 0, 1] : scale(p, -1 / length(p)), basis, t, bendOf(b.id, t, axes, system))
           solid.faint?.turn(axes, t)
         }
       }

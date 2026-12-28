@@ -91,6 +91,22 @@ export const SOURCES = {
   ulyssesBuilt: { label: 'ESA, how Ulysses is built', url: 'https://sci.esa.int/web/ulysses/31016-engineering' },
   ulyssesEnd: { label: 'NASA, Ulysses', url: 'https://science.nasa.gov/mission/ulysses/' },
   ulyssesWires: { label: 'NASA, the start of the mission of Ulysses', url: 'https://pds.nasa.gov/data/pds3/releases/latest/2020/202007-ppi/ULY-J-COSPIN-AT-4-FLUX-256SEC-V1.0_ULY_MISSION.CAT' },
+  clipperModel: { label: 'Model of Europa Clipper, NASA Visualization Technology Applications and Development', url: 'https://science.nasa.gov/resource/europa-clipper-3d-model/' },
+  clipperCraft: { label: 'JPL, how Europa Clipper is built', url: 'https://www.jpl.nasa.gov/press-kits/europa-clipper/mission/spacecraft/' },
+  clipperTurned: { label: 'How Europa Clipper is turned, JPL', url: 'https://naif.jpl.nasa.gov/pub/naif/EUROPACLIPPER/kernels/ck/' },
+  clipperShade: { label: 'The antenna of Europa Clipper as a sunshade, NASA 2023', url: 'https://tfaws.nasa.gov/wp-content/uploads/TFAWS23-PT-36-Presentation.pdf' },
+  clipperBoom: { label: 'The boom of Europa Clipper', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12630285/' },
+  clipperRadar: { label: 'JPL, November 25, 2024', url: 'https://www.jpl.nasa.gov/news/nasas-europa-clipper-millions-of-miles-down-instruments-deploying/' },
+  parkerModel: { label: 'Model of Parker Solar Probe, NASA Visualization Technology Applications and Development', url: 'https://science.nasa.gov/resource/parker-solar-probe-3d-model/' },
+  parkerCraft: { label: 'Parker Solar Probe press kit, NASA 2018', url: 'https://www.nasa.gov/wp-content/uploads/2018/02/parkersolarprobe_presskit_august2018_final.pdf' },
+  parkerTurned: { label: 'How Parker Solar Probe is turned, APL and NASA', url: 'https://spdf.gsfc.nasa.gov/pub/data/psp/ephemeris/spice/' },
+  parkerHeat: { label: 'How Parker Solar Probe keeps its temperature, 2019', url: 'https://tfaws.nasa.gov/wp-content/uploads/TFAWS19-AT-07-Paper.pdf' },
+  messengerModel: { label: 'Model of MESSENGER, NASA', url: 'https://science.nasa.gov/3d-resources/mercury-surface-space-environment-geochemistry-and-ranging-messenger/' },
+  messengerCraft: { label: 'MESSENGER press kit, NASA 2004', url: 'https://www.jhuapl.edu/sites/default/files/2023-03/MESSENGER_Launch_Press_Kit.pdf' },
+  messengerTurned: { label: 'The way of MESSENGER to Mercury, APL', url: 'https://ntrs.nasa.gov/citations/20080012711' },
+  messengerLast: { label: 'The Planetary Society, June 21, 2006', url: 'https://www.planetary.org/articles/0615' },
+  messengerPanels: { label: 'How MESSENGER was flown, APL', url: 'https://www.jhuapl.edu/sites/default/files/2024-09/34-01-Bedini.pdf' },
+  messengerBoom: { label: 'Spaceflight Now, March 8, 2005', url: 'https://spaceflightnow.com/news/n0503/08messenger/' },
   webbShield: { label: 'Webb’s sunshield, NASA', url: 'https://science.nasa.gov/mission/webb/webbs-sunshield/' },
   webbView: { label: 'Where Webb can look, Space Telescope Science Institute', url: 'https://jwst-docs.stsci.edu/jwst-observatory-characteristics/jwst-target-viewing-constraints/jwst-field-of-regard-for' },
   webbUnfolded: { label: 'Webb is unfolded, ESA', url: 'https://www.esa.int/Science_Exploration/Space_Science/Webb/Webb_deployment_complete' },
@@ -603,6 +619,30 @@ const CRAFT: Record<ModelId, { by: SourceId; size: Omit<Fact, 'main'>; notes: No
     notes: [
       { text: tr('Its antenna points to Earth, because that is how the probe stayed in touch. All of it spins around that line 5 times a minute, which is not shown. After the last contact in June 2009 nobody knows where it points. Only the direction of the antenna is real here, not how far the probe is turned around it.'), source: ['ulyssesBuilt', 'ulyssesEnd'] },
       { text: tr('Two wires as thin as a ribbon stick out to the sides. They came out in November 1990, four weeks after the launch, and are here from the start.'), source: ['ulyssesBuilt', 'ulyssesWires'] },
+    ],
+  },
+  clipper: {
+    by: 'clipperModel',
+    size: { label: tr('Panels, from tip to tip'), value: formatSize(0.0305, 3), source: ['clipperCraft'] },
+    notes: [
+      { text: tr('Closer to the Sun than about twice as far as Earth, its antenna points to the Sun and shades the rest: until May 2025, and from April 2026 to March 2027. Otherwise, it points to Earth. The panels turn to the Sun, but from September to November 2026, they were turned away from it. What comes after December 5, 2026, is the plan, and how it will turn from May 2030 on is not known here.'), source: ['clipperTurned', 'clipperShade'] },
+      { text: tr('The boom came out on November 5, 2024. The radar antennas on the panels followed in the weeks after. They are shown from November 25 on, when NASA said that they were out.'), source: ['clipperBoom', 'clipperRadar'] },
+    ],
+  },
+  parker: {
+    by: 'parkerModel',
+    size: { label: tr('Width of its heat shield'), value: formatSize(0.0023, 2), source: ['parkerCraft'] },
+    notes: [
+      { text: tr('Close to the Sun, its shield always points there. Until early 2021, when its orbit still led farther out, it leaned to the side by up to 45° out there, and later by less, because the rest needed some warmth. For some of these times, only the plan is known here. Short turns are not shown.'), source: ['parkerTurned', 'parkerHeat'] },
+      { text: tr('The closer it comes, the farther it folds its wings back, until only their tips are in the light. In flight, their temperature decides how far. The angles here are from the plan.'), source: ['parkerTurned', 'parkerCraft', 'parkerHeat'] },
+    ],
+  },
+  messenger: {
+    by: 'messengerModel',
+    size: { label: tr('Panels, from tip to tip'), value: formatSize(0.006, 1), source: ['messengerCraft'] },
+    notes: [
+      { text: tr('Its sunshade points to the Sun. Three times before June 2006, when it was about as far out as Earth, it flew with its back to the Sun to stay warm. Close to Mercury, its panels were turned away from the Sun, by angles that are not known here. Only the direction of the shade is real here, not how far the probe is turned around it.'), source: ['messengerTurned', 'messengerLast', 'messengerPanels'] },
+      { text: tr('The boom came out on March 8, 2005. Before that it was folded, and is not shown.'), source: ['messengerBoom'] },
     ],
   },
   webb: {

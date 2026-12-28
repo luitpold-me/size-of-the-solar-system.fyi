@@ -1,4 +1,4 @@
-import { BODIES, info, isDeep, isProbe, moonsOf, type BodyId } from './bodies.ts'
+import { BODIES, info, isDeep, isProbe, moonsOf, type BodyId, type ModelId } from './bodies.ts'
 import { CLOSE_STARS, GLOW, HOLE } from './center.ts'
 import craft from './data/craft.json' with { type: 'json' }
 import data from './data/constants.json' with { type: 'json' } // also read by the build scripts
@@ -97,7 +97,11 @@ for (const { ids, days, from } of PAIRS) for (const id of ids as BodyId[]) PHYSI
 // A black hole hides what is behind its shadow, which is wider than its horizon. So that is what one can come close to, point at, and see.
 PHYSICAL.sgra = { radii: Array(3).fill(HOLE.shadowKm), gm: HOLE.gm, glow: { km: GLOW.reach * HOLE.horizonKm, axis: HOLE.axis }, color: [0, 0, 0], from: { mass: 'centerOrbits', size: 'horizon' } }
 for (const { id, days, from } of CLOSE_STARS) PHYSICAL[id] = { orbitDays: days, from: { orbit: from[0] } }
-for (const { id, model } of BODIES) if (model) PHYSICAL[id] = { radii: Array(3).fill(craft[model].core), reach: (craft[model] as HullInfo).frame ?? craft[model].reach, from: {} }
+for (const { id, model } of BODIES) {
+  // The script that builds a new model reads this file, too, before there is anything about it.
+  const hull = model && (craft as unknown as Partial<Record<ModelId, HullInfo>>)[model]
+  if (hull) PHYSICAL[id] = { radii: Array(3).fill(hull.core), reach: hull.frame ?? hull.reach, from: {} }
+}
 export const physical = (id: BodyId): Physical | undefined => PHYSICAL[id]
 /** How far from its middle something reaches, km, with the booms of a spacecraft, but not with wires that are far longer. */
 export const wholeOf = (id: BodyId) => physical(id)?.reach ?? outlineOf(id)

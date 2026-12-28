@@ -628,7 +628,8 @@ export interface Solid {
   need?(reach: number): void
   /** Draws only what covers enough of a pixel to be seen. `pxPerKm` is measured at its own distance. */
   show(pxPerKm: number): void
-  place(center: Vec3, axes: Axes, toSun: Vec3, b: Basis, t: number): void
+  /** `bend` is how far its moving parts are turned, in degrees. */
+  place(center: Vec3, axes: Axes, toSun: Vec3, b: Basis, t: number, bend: number): void
   /** Called before anything else is drawn. */
   drawShade(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void
   /** The shadows have to be drawn again. */

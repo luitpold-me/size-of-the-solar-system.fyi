@@ -9,7 +9,7 @@ import sharp from 'sharp'
 import { MeshoptSimplifier } from 'three/examples/jsm/libs/meshopt_simplifier.module.js'
 import type { ModelId } from '../src/bodies.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
-import { UV_STEPS, type HullInfo, type HullPart } from '../src/hull.ts'
+import { UV_STEPS, type Hinge, type HullInfo, type HullPart } from '../src/hull.ts'
 import { cross } from '../src/elements.ts'
 import { add, dot, length, scale, sub, unit } from '../src/system.ts'
 import { fromUnix } from '../src/time.ts'
@@ -34,14 +34,18 @@ interface Source {
   /** A length that was published, and the same one measured in the model, both in meters. They bring it to its true size. */
   published: number
   measure: (parts: Part[]) => number
-  /** Pieces that were only there for a while. A piece is everything that hangs together. */
-  dated?: { pick: (path: string[], piece: Bounds) => boolean; from?: string; until?: string }[]
+  /** Pieces that were only there for a while. A piece is everything that hangs together. `spot` is the middle of a triangle, where that is too much. */
+  dated?: { pick: (path: string[], piece: Bounds, spot: Vec3) => boolean; from?: string; until?: string }[]
   /** Pieces from a file for 3D printing, which has no colors. `scale` leads to the units of the model. */
   more?: { url: string; scale: number; pick: (piece: Bounds) => boolean; color: number[]; from?: string; until?: string }[]
   /** Colors that went wrong on the way into the file, by the name of the material. */
   paint?: Record<string, number[]>
   /** Moves what is too long or too short to where it belongs, in meters along the axes of the model. */
   mend?: (p: Vec3) => Vec3
+  /** Whose picture shows hardly more than plain colors. Each triangle takes the one in its middle, and there is no picture. */
+  bake?: (p: Part) => boolean
+  /** What turns against the rest. The place is in our axes, in meters of the model. */
+  hinges?: (Hinge & { pick: (path: string[], piece: Bounds, name: string) => boolean })[]
   /** Rods that are too short: which part, and their published length in meters. */
   rods?: { pick: (p: Part) => boolean; length: number }
   /** About how far the surface may move, in meters, so that fewer triangles are enough. */
@@ -142,6 +146,56 @@ const SOURCES: Record<ModelId, Source> = {
     published: 1.65, measure: wide(0, (p) => p.material.name === 'AO_dish'),
     mend: ([x, y, z]) => [stretch(stretch(x, 1.4, 38.49, 36.25), -1.4, -38.45, -36.25), stretch(y, -0.7, -10.04, -8.2), z],
   },
+  clipper: {
+    url: `${PAGES}/c/clipper_spacecraft.glb`,
+    without: () => false,
+    // Its own axes, https://naif.jpl.nasa.gov/pub/naif/EUROPACLIPPER/kernels/fk/clipper_v17.tf. The first one points south of Earth's orbit.
+    turn: ([x, y, z]) => [-z, x, -y],
+    middle: [-1.9, 0, 0], core: 3.2,
+    // The panels, from tip to tip: https://www.jpl.nasa.gov/press-kits/europa-clipper/mission/spacecraft/
+    published: 30.5, measure: wide(0, (p) => p.material.name === 'clipper_solar_cells_chassis'),
+    dated: [
+      // https://pmc.ncbi.nlm.nih.gov/articles/PMC12630285/. Its foil hangs together with that of the body.
+      { pick: (path, _, [x, y, z]) => path.at(-1) === 'magnetometer' || (path.at(-1) === 'blanket_hideable' && y < -0.65 && z < 0.5 && Math.abs(x - 0.15) < 0.5), from: '2024-11-05T19:23:00Z' },
+      // The day on which NASA said that they are out: https://www.jpl.nasa.gov/news/nasas-europa-clipper-millions-of-miles-down-instruments-deploying/
+      { pick: (path) => path.at(-1) === 'reason', from: '2024-11-25T12:00:00Z' },
+    ],
+    // The panels, with the radar antennas on them.
+    hinges: [{ pick: (_, __, name) => ['clipper_solar_cells', 'clipper_solar_cells_chassis', 'clipper_reason'].includes(name), at: [-1.76, 0, 0], about: 1, by: 1, zero: 90 }],
+    bake: (p) => !/solar_cells$|blanket/.test(p.material.name),
+    slack: 0.008,
+  },
+  parker: {
+    url: `${PAGES}/p/s/PSP.glb`,
+    without: (p) => p.material.name === '',
+    // Its own axes, too: where it flies, south, and to the Sun. https://spdf.gsfc.nasa.gov/pub/data/psp/ephemeris/spice/frame_kernel/spp_v300.tf
+    turn: ([x, y, z]) => [y, x, -z],
+    middle: [0, 0, -0.1], core: 2,
+    // One of the panels: https://www.nasa.gov/wp-content/uploads/2018/02/parkersolarprobe_presskit_august2018_final.pdf
+    published: 1.12, measure: (parts) => parts.filter((p) => p.material.name === 'shiny_panel').flatMap((p) => Array.from(p.position).filter((x, i) => i % 3 === 0 && x > 0)).reduce(([low, high], x) => [Math.min(low, x), Math.max(high, x)], [9, 0]).reduce((low, high) => high - low),
+    dated: [
+      // https://science.nasa.gov/blogs/parker-solar-probe/2018/08/17/parker-solar-probe-marks-first-mission-milestones-on-voyage-to-sun/
+      { pick: (path) => path.includes('boom'), from: '2018-08-13T12:00:00Z' },
+      // https://science.nasa.gov/blogs/parker-solar-probe/2018/09/05/parker-solar-probe-continues-successful-commissioning-operations/
+      { pick: (path) => path.at(-1) === 'electricAntennas', from: '2018-09-02T12:00:00Z' },
+    ],
+    // From the root of the arm on, on both sides.
+    hinges: ([1, -1] as const).map((side) => ({
+      pick: (path: string[], { low, high }: Bounds, name: string) => (path.includes('solarArray_arms') || ((name === 'PSP' || name === 'shiny_panel') && low[1] > -0.5 && high[1] < 0.5)) && (side > 0 ? low[0] > 0.5 : high[0] < -0.5),
+      at: [0, side * 0.56, -0.04], about: 0, by: -side as 1 | -1, zero: 0,
+    })),
+  },
+  messenger: {
+    url: model('MErcury Surface, Space ENvironment, GEochemistry, and Ranging (MESSENGER)'),
+    without: (p) => p.material.name === '',
+    turn: ([x, y, z]) => [y, z, x],
+    middle: [0, 0, -0.1], core: 1.7,
+    // The panels, from tip to tip: https://www.jhuapl.edu/sites/default/files/2023-03/MESSENGER_Launch_Press_Kit.pdf. The boom is 3.6 m long there.
+    published: 6, measure: wide(2, () => true),
+    mend: ([x, y, z]) => [stretch(x, -0.95, -3.737, -4.55), y, z],
+    // The second hinge opened about an hour and a half after the turn: https://spaceflightnow.com/news/n0503/08messenger/
+    dated: [{ pick: (_, { low }) => low[0] < -1.3, from: '2005-03-08T18:15:00Z' }],
+  },
   webb: {
     url: 'https://raw.githubusercontent.com/nasa/NASA-3D-Resources/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models/James%20Webb%20Space%20Telescope%20(A)/James%20Webb%20Space%20Telescope%20(A).glb',
     // The flap at its end has three parts side by side. One of them hangs in space four meters away, turned the wrong way. The gap
@@ -219,11 +273,11 @@ function simpler({ places, look, index }: Net, slack: number): Net {
  * The same for what has pictures. They stay in place, because corners are only left out and never moved or joined. How the
  * light falls and what the pictures show count like lengths: a picture that slips by a hundredth of its width is as bad as `slack`.
  */
-function thinner(net: Net, slack: number): Net {
+function thinner(net: Net, slack: number, steps: number): Net {
   const count = net.look.length
   const extra = Float32Array.from({ length: count * 5 }, (_, i) => {
     const [c, k] = [Math.floor(i / 5), i % 5]
-    return k < 3 ? net.facing[c * 3 + k] / 127 : net.uv[c * 2 + k - 3] / UV_STEPS
+    return k < 3 ? net.facing[c * 3 + k] / 127 : net.uv[c * 2 + k - 3] / steps
   })
   const extent = MeshoptSimplifier.getScale(Float32Array.from(net.places), 3) as number
   const [bend, slip] = [slack / 0.5 / extent, slack / 0.01 / extent]
@@ -251,10 +305,13 @@ function lengthen(p: Part, meters: number): Part {
 /** No picture is wider, in pixels. Even up close, none is seen larger. */
 const WIDEST = 1024
 
+const spotOf = ({ position, index }: Part, i: number) => [0, 1, 2].map((a) => (position[index[i] * 3 + a] + position[index[i + 1] * 3 + a] + position[index[i + 2] * 3 + a]) / 3) as Vec3
+
 const moment = (date?: string) => date && Number(fromUnix(Date.parse(date) / 1000).toFixed(6))
 const lookOf = ({ color }: Material, metal: number, rough: number) => [...color, metal, rough].map((x) => Number(x.toFixed(3)))
-/** Metal or not, and four steps of how rough: finer ones could not be told apart, and each needs corners of its own. */
-const STEPS = { metal: 1, rough: 4 }
+/** Metal or not, four steps of how rough, and five of each color: finer ones could hardly be told apart, and each needs corners of its own. */
+const STEPS = { metal: 1, rough: 4, color: 5 }
+const linear = (x: number) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)
 
 async function build(id: ModelId) {
   const source = SOURCES[id]
@@ -263,7 +320,7 @@ async function build(id: ModelId) {
   const mirrored = (values: Float32Array) => values.map((x, i) => (i % 3 === 2 ? -x : x))
   if (source.twice) parts.push(...parts.filter(source.twice).map((p) => ({ ...p, position: mirrored(p.position), normal: mirrored(p.normal) })))
   const size = source.published / source.measure(parts)
-  const { rods, mend, more = [], paint = {} } = source
+  const { rods, mend, more = [], paint: painted = {} } = source
   if (rods) parts = parts.map((p) => (rods.pick(p) ? lengthen(p, rods.length / size) : p))
   if (mend) for (const { position } of parts) for (let i = 0; i < position.length; i += 3) position.set(scale(mend(scale(Array.from(position.subarray(i, i + 3)) as Vec3, size)), 1 / size), i)
   /** When each part is there that has come from somewhere else. */
@@ -289,6 +346,9 @@ async function build(id: ModelId) {
     return files.get(key)!
   }
 
+  // The solar cells of some repeat their picture more often than there is room for in the finest steps.
+  const steps = parts.some((p) => p.uv?.some((x) => Math.abs(x) >= 32767 / UV_STEPS)) ? UV_STEPS / 4 : UV_STEPS
+
   // Corners that agree in everything are one. Triangles come together by what is drawn at once.
   const looks: number[][] = []
   // What is drawn at once: everything with the same pictures that is there at the same time.
@@ -299,23 +359,29 @@ async function build(id: ModelId) {
   }
   for (const p of parts) {
     const { metal, rough, gloss, name } = p.material
-    if (paint[name]) p.material = { ...p.material, color: paint[name] }
-    const shine = gloss === undefined ? null : await sharp(pictures[gloss]).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+    if (painted[name]) p.material = { ...p.material, color: painted[name] }
     const plain = known(lookOf(p.material, metal, rough))
-    /** What the picture says about the gloss in the middle of a triangle. */
+    const open = (at?: number) => (at === undefined ? null : sharp(pictures[at]).removeAlpha().toColorspace('srgb').raw().toBuffer({ resolveWithObject: true }))
+    const baked = source.bake?.(p) ?? false
+    const [shine, paint] = [await open(gloss), baked ? await open(p.material.picture) : null]
+    /** What the pictures say about the gloss, and the color if that is all there is to see, in the middle of a triangle. */
     const lookAt = (i: number) => {
-      if (!shine) return plain
-      const { data, info: { width, height, channels } } = shine
+      if (!shine && !paint) return plain
       const [u, v] = [0, 1].map((k) => [0, 1, 2].reduce((sum, c) => sum + p.uv![p.index[i + c] * 2 + k] / 3, 0))
-      const spot = (Math.floor((v - Math.floor(v)) * height) * width + Math.floor((u - Math.floor(u)) * width)) * channels
-      const step = (x: number, steps: number) => Math.round((x / 255) * steps) / steps
-      return known(lookOf(p.material, metal * step(data[spot + 2], STEPS.metal), rough * Math.max(0.25, step(data[spot + 1], STEPS.rough))))
+      const read = ({ data, info: { width, height, channels } }: NonNullable<typeof shine>, steps: number[]) => {
+        const spot = (Math.floor((v - Math.floor(v)) * height) * width + Math.floor((u - Math.floor(u)) * width)) * channels
+        return steps.map((n, c) => Math.round((data[spot + c] / 255) * n) / n)
+      }
+      const [, r, m] = shine ? read(shine, [1, STEPS.rough, STEPS.metal]) : [1, 1, 1]
+      const color = paint ? read(paint, [STEPS.color, STEPS.color, STEPS.color]).map((x, c) => linear(x) * p.material.color[c]) : p.material.color
+      return known(lookOf({ ...p.material, color }, metal * m, rough * Math.max(0.25, r)))
     }
-    const pieces = source.dated && piecesOf(p)
-    const [colors, dents] = [await picture(p.material.picture, false), await picture(p.material.dents, true)]
+    const pieces = (source.dated || source.hinges) && piecesOf(p)
+    const [colors, dents] = baked ? [] : [await picture(p.material.picture, false), await picture(p.material.dents, true)]
     for (let i = 0; i < p.index.length; i += 3) {
-      const dated = times.get(p) ?? (pieces && source.dated!.find((d) => d.pick(p.path, pieces[i / 3])))
-      const part = { ...(colors && { picture: colors }), ...(dents && { dents, deep: p.material.deep }), ...(dated?.from && { from: moment(dated.from) as number }), ...(dated?.until && { until: moment(dated.until) as number }) }
+      const dated = times.get(p) ?? (pieces && source.dated?.find((d) => d.pick(p.path, pieces[i / 3], spotOf(p, i))))
+      const hinge = pieces && source.hinges?.find((h) => h.pick(p.path, pieces[i / 3], name))
+      const part = { ...(colors && { picture: colors }), ...(dents && { dents, deep: p.material.deep }), ...(dated?.from && { from: moment(dated.from) as number }), ...(dated?.until && { until: moment(dated.until) as number }), ...(hinge && { hinge: { at: hinge.at.map((x, a) => Number((((x - source.middle[a]) * size) / 1000).toPrecision(5))), about: hinge.about, by: hinge.by, zero: hinge.zero } }) }
       const key = JSON.stringify(part)
       if (!groups.has(key)) groups.set(key, { part, corners: new Map(), places: [], facing: [], uv: [], look: [], index: [] })
       const g = groups.get(key)!
@@ -325,7 +391,7 @@ async function build(id: ModelId) {
         const take = (from: Float32Array) => source.turn(Array.from(from.subarray(c * 3, c * 3 + 3)) as Vec3)
         const place = take(p.position).map((x, a) => (x - source.middle[a]) * size)
         const facing = take(p.normal).map((x) => Math.round(x * 127))
-        const uv = colors || dents ? Array.from(p.uv!.subarray(c * 2, c * 2 + 2), (x) => Math.round(x * UV_STEPS)) : [0, 0]
+        const uv = colors || dents ? Array.from(p.uv!.subarray(c * 2, c * 2 + 2), (x) => Math.round(x * steps)) : [0, 0]
         const name = [...place.map((x) => Math.round(x * 1e4)), ...facing, ...uv, at].join()
         if (!g.corners.has(name)) {
           g.corners.set(name, g.corners.size)
@@ -337,7 +403,7 @@ async function build(id: ModelId) {
     }
   }
 
-  const packed = [...groups.values()].map((g) => ({ part: g.part, ...(!source.slack ? g : g.part.picture || g.part.dents ? thinner(g, source.slack) : simpler(g, source.slack)) }))
+  const packed = [...groups.values()].map((g) => ({ part: g.part, ...(!source.slack ? g : g.part.picture || g.part.dents ? thinner(g, source.slack, steps) : simpler(g, source.slack)) }))
 
   // All corners in the order in which triangles use them for the first time.
   const [places, facing, uv, look, codes]: number[][] = [[], [], [], [], []]
@@ -369,7 +435,7 @@ async function build(id: ModelId) {
   ]), { level: 9 })
   await writeFile(`src/data/craft-${id}.bin`, file)
   const info: HullInfo = {
-    corners: next, step, core: Number((source.core * size / 1000).toPrecision(4)), reach: Number((reach / 1000).toPrecision(4)), ...(source.frame && { frame: source.frame / 1000 }), looks,
+    corners: next, step, core: Number((source.core * size / 1000).toPrecision(4)), reach: Number((reach / 1000).toPrecision(4)), ...(source.frame && { frame: source.frame / 1000 }), ...(steps !== UV_STEPS && { steps }), looks,
     parts: packed.map((g) => ({ triangles: g.index.length / 3, ...g.part })),
   }
   console.log(id.padEnd(8), `${codes.length / 3} of ${parts.reduce((n, p) => n + p.index.length / 3, 0)} triangles, ${next} corners, ${packed.length} parts, ${(file.length / 1024).toFixed(0)} KB, ${files.size} pictures, sized by ${size.toFixed(4)}, reaches ${reach.toFixed(1)} m`)

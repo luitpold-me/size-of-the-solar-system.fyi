@@ -13,7 +13,7 @@ import { dot } from './system.ts'
 const MODELS = models as unknown as Record<ModelId, HullInfo>
 /** Addresses of the files, each with a name after its content. */
 const FILES = import.meta.glob<string>('./data/craft-*.bin', { eager: true, query: '?url', import: 'default' })
-/** One takes up to 30 MB of graphics memory, most of it for pictures. */
+/** One takes up to 45 MB of graphics memory, most of it for pictures. */
 const KEPT = 2
 /** Loading that takes longer than this is said. Otherwise, there would be brackets around nothing, without a word. */
 const SLOW_MS = 800
@@ -21,7 +21,7 @@ const SLOW_MS = 800
 const [DRAWN, LOADED] = [1.5, 0.5]
 
 /** From where each of them is seen first, along its own axes: where most of it can be made out. */
-export const SIDES: Record<ModelId, Vec3> = { voyager: [1.3, 1, 0.7], cassini: [1.3, 1, 0.7], webb: [1, -1.3, 0.6], pioneer: [1.3, 1, 0.7], newhorizons: [1, 1.3, 0.7], galileo: [1.3, 0.6, 0.5], juno: [1, 1.2, 0.9], ulysses: [1.2, 1, 0.8] }
+export const SIDES: Record<ModelId, Vec3> = { voyager: [1.3, 1, 0.7], cassini: [1.3, 1, 0.7], webb: [1, -1.3, 0.6], clipper: [1.2, 0.5, 0.9], parker: [1.1, 0.7, 0.8], messenger: [1.1, 0.7, 0.8], pioneer: [1.3, 1, 0.7], newhorizons: [1, 1.3, 0.7], galileo: [1.3, 0.6, 0.5], juno: [1, 1.2, 0.9], ulysses: [1.2, 1, 0.8] }
 /** The lamp for what the Sun does not reach, compared with the one for globes. Most of Webb never sees the Sun. */
 const LAMP = 3
 
@@ -93,7 +93,7 @@ export class Hangar {
   }
 }
 
-const vertex = (looks: number) => /* glsl */ `
+const vertex = ({ looks: { length: looks }, steps = UV_STEPS }: HullInfo) => /* glsl */ `
 in vec3 position;
 in vec3 normal;
 in vec2 uv;
@@ -118,7 +118,7 @@ void main() {
   // A little closer to the Sun than the surface, or it would hide itself. Thin sheets have only one direction, and that can be the other one.
   vec3 lift = uFromSun * normalize(normal) * uLift;
   vFromSun = (uFromSun * place + (lift.z > 0.0 ? -lift : lift)) * 0.5 + 0.5;
-  vUv = uv / ${UV_STEPS.toFixed(1)};
+  vUv = uv / ${steps.toFixed(1)};
   int at = int(look + 0.5);
   vLook = uLooks[at];
   vRough = uRough[at];
@@ -202,6 +202,32 @@ void main() {
 
 const NOTHING = new THREE.BufferGeometry()
 
+/** Turns the parts that have a hinge. Without one, nothing is copied. */
+function bent(hull: Pick<Hull, 'position' | 'normal'>, nets: Uint32Array[], { parts, step }: HullInfo, bend: number) {
+  if (!parts.some((p) => p.hinge)) return hull
+  const [position, normal] = [hull.position.slice(), hull.normal.slice()]
+  parts.forEach(({ hinge }, i) => {
+    if (!hinge) return
+    const angle = ((hinge.by * bend + hinge.zero) * Math.PI) / 180
+    const [sin, cos] = [Math.sin(angle), Math.cos(angle)]
+    const [a, b] = [(hinge.about + 1) % 3, (hinge.about + 2) % 3]
+    const [ma, mb] = [hinge.at[a] / step, hinge.at[b] / step]
+    // Parts share no corners, but the triangles of one do.
+    let next = nets[i][0]
+    for (const c of nets[i]) {
+      if (c < next) continue
+      next = c + 1
+      const [x, y] = [hull.position[c * 3 + a] - ma, hull.position[c * 3 + b] - mb]
+      position[c * 3 + a] = Math.round(ma + x * cos - y * sin)
+      position[c * 3 + b] = Math.round(mb + x * sin + y * cos)
+      const [u, v] = [hull.normal[c * 3 + a], hull.normal[c * 3 + b]]
+      normal[c * 3 + a] = Math.round(u * cos - v * sin)
+      normal[c * 3 + b] = Math.round(u * sin + v * cos)
+    }
+  })
+  return { position, normal }
+}
+
 export class Craft implements Solid {
   readonly model: ModelId
   readonly reachKm: number
@@ -242,7 +268,7 @@ export class Craft implements Solid {
     this.shown = ''
     const picture = (name?: string) => ({ value: (name && loaded.pictures.get(name)) || WHITE })
     this.mesh.material = this.info.parts.map(({ picture: colors, dents, deep = 1 }) =>
-      material(vertex(this.info.looks.length), `${dents ? '#define HAS_DENTS\n' : ''}${FRAGMENT}`, { ...this.uniforms, uMap: picture(colors), uDents: picture(dents), uDeep: { value: deep } }))
+      material(vertex(this.info), `${dents ? '#define HAS_DENTS\n' : ''}${FRAGMENT}`, { ...this.uniforms, uMap: picture(colors), uDents: picture(dents), uDeep: { value: deep } }))
   }
 
   undress() {
@@ -264,9 +290,9 @@ export class Craft implements Solid {
     this.mesh.visible = this.loaded !== null && reach > DRAWN
   }
 
-  place(center: Vec3, [x, y, z]: Axes, toSun: Vec3, b: Basis, t: number) {
+  place(center: Vec3, [x, y, z]: Axes, toSun: Vec3, b: Basis, t: number, bend: number) {
     if (!this.mesh.visible) return
-    this.fit(t)
+    this.fit(t, Math.round(bend))
     this.uniforms.uCenter.value.set(...center)
     this.uniforms.uSun.value.set(dot(toSun, b.right), dot(toSun, b.up), dot(toSun, b.forward))
     this.sun = [dot(toSun, x), dot(toSun, y), dot(toSun, z)]
@@ -277,12 +303,14 @@ export class Craft implements Solid {
     )
   }
 
-  /** Puts together what is there at a moment. */
-  private fit(t: number) {
+  /** Puts together what is there at a moment, with everything turned as it was then, to a degree. */
+  private fit(t: number, bend: number) {
     const there = partsAt(this.info, t)
-    if (there.join() === this.shown) return
-    this.shown = there.join()
-    const { position, normal, uv, look, nets } = this.loaded!.hull
+    const key = [bend, ...there].join()
+    if (key === this.shown) return
+    this.shown = key
+    const { uv, look, nets, ...plain } = this.loaded!.hull
+    const { position, normal } = bent(plain, nets, this.info, bend)
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(position, 3))
     g.setAttribute('normal', new THREE.BufferAttribute(normal, 3, true))

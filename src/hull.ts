@@ -8,10 +8,21 @@ export interface HullPart {
   dents?: string
   /** How deep the dents are, if not as in the picture. */
   deep?: number
+  hinge?: Hinge
   /** It was only there from or until then, days since J2000. */
   from?: number
   until?: number
 }
+/** What turns against the rest: around one of the axes of the spacecraft, at a place in km. */
+export interface Hinge {
+  at: number[]
+  about: 0 | 1 | 2
+  /** Which way it goes, if two wings turn against each other. */
+  by: 1 | -1
+  /** Degrees that lead from the model to where the angle is 0. */
+  zero: number
+}
+
 export interface HullInfo {
   corners: number
   /** Km for one step of a coordinate. */
@@ -21,6 +32,8 @@ export interface HullInfo {
   reach: number
   /** How much of it the view shows at first, km, if not all: long wires would leave the rest too small. */
   frame?: number
+  /** Steps of a place in a picture, if they are not as fine as UV_STEPS. */
+  steps?: number
   /** Linear red, green and blue, how metallic, and how rough. */
   looks: number[][]
   parts: HullPart[]

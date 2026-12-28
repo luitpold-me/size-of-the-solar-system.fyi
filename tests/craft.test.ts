@@ -6,10 +6,10 @@ import models from '../src/data/craft.json'
 import type { Vec3 } from '../src/ephemeris.ts'
 import { facts, noteOf } from '../src/facts.ts'
 import { partsAt, readHull, type HullInfo } from '../src/hull.ts'
-import { axesOf } from '../src/rotation.ts'
+import { axesOf, bendOf } from '../src/rotation.ts'
 import { readView, writeView } from '../src/share.ts'
 import { cross } from '../src/elements.ts'
-import { dot, isPoint, length, sub, unit, wholeOf } from '../src/system.ts'
+import { add, dot, isPoint, length, scale, sub, unit, wholeOf } from '../src/system.ts'
 import { fromUnix } from '../src/time.ts'
 import { system } from './data.ts'
 
@@ -40,6 +40,8 @@ describe('spacecraft up close', () => {
       expect(net.reduce((m, c) => Math.max(m, c), 0)).toBeLessThan(corners)
     })
     expect(look.reduce((m, l) => Math.max(m, l), 0)).toBeLessThan(looks.length)
+    // Two numbers each go to the graphics chip, and some have no room for more than 256.
+    expect(looks.length).toBeLessThan(100)
     let [far, crooked] = [0, 0]
     for (let i = 0; i < corners * 3; i += 3) {
       far = Math.max(far, Math.hypot(position[i], position[i + 1], position[i + 2]) * step)
@@ -77,6 +79,14 @@ describe('spacecraft up close', () => {
     // The probe of Galileo: https://science.nasa.gov/mission/galileo/. This one is the farthest off.
     const dropped = MODELS.galileo.parts.map((p) => p.until! > at('1995-01-01'))
     expect(wide(cornersOf('galileo', (part) => dropped[part]), 0) / 1.27).toBeCloseTo(1.16, 1)
+    // The boom of Europa Clipper, 8.5 m, and its antenna, 3 m: https://www.jpl.nasa.gov/press-kits/europa-clipper/mission/spacecraft/
+    const mast = cornersOf('clipper', (part) => MODELS.clipper.parts[part].from !== undefined && !MODELS.clipper.parts[part].hinge)
+    near(length(sub(mast.reduce((a, b) => (b[2] > a[2] ? b : a)), mast.reduce((a, b) => (b[2] < a[2] ? b : a)))) / 8.5)
+    // The heat shield of Parker, 2.3 m: https://www.nasa.gov/wp-content/uploads/2018/02/parkersolarprobe_presskit_august2018_final.pdf
+    near(wide(cornersOf('parker', (_, __, p) => p[2] > 1.55), 0) / 2.3)
+    // The sunshade of MESSENGER, 2.5 m tall, and one of its panels, 1.5 m wide: https://www.jhuapl.edu/sites/default/files/2023-03/MESSENGER_Launch_Press_Kit.pdf
+    expect(wide(cornersOf('messenger', (part) => part === 0), 0) / 2.5).toBeGreaterThan(5 / 6)
+    near((3 - cornersOf('messenger', (part, _, p) => part === 8 && p[1] > 1).reduce((m, p) => Math.min(m, p[1]), 9)) / 1.5)
     // The wires of Ulysses are brought to their length on their own, and so is the boom behind it: https://sci.esa.int/web/ulysses/31016-engineering
     expect(wide(cornersOf('ulysses'), 1)).toBeCloseTo(72.5, 1)
     // The antennas of Voyager for radio waves, brought to their 10 m on their own: https://ntrs.nasa.gov/citations/19830056890
@@ -102,6 +112,14 @@ describe('spacecraft up close', () => {
     expect(reach(stuck)[0]).toBeGreaterThan(2 * reach(stuck)[1])
   })
 
+  test('what came out later is not there from the start', () => {
+    const later = (id: ModelId, before: string, after: string) => [before, after].map((date) => partsAt(MODELS[id], at(date)).filter(Boolean).length)
+    for (const [id, before, after] of [['clipper', '2024-11-05', '2024-11-07'], ['clipper', '2024-11-07', '2024-11-26'], ['parker', '2018-08-12', '2018-08-14'], ['parker', '2018-08-20', '2018-09-03'], ['messenger', '2005-03-01', '2005-03-10']] as const) {
+      const [few, more] = later(id, before, after)
+      expect(more, `${id} ${after}`).toBeGreaterThan(few)
+    }
+  })
+
   test('Cassini has its boom from August 1999, and Huygens until Christmas 2004', () => {
     const there = (date: string) => {
       const shown = partsAt(MODELS.cassini, at(date))
@@ -122,11 +140,52 @@ describe('where they point', () => {
     ['voyager1', '1977-10-20', 'sun'], ['voyager2', '1977-11-02', 'earth'], ['cassini', '1998-06-01', 'sun'], ['cassini', '1999-01-05', 'earth'], ['cassini', '1999-08-18', 'sun'], ['cassini', '2000-01-31', 'sun'], ['cassini', '2000-02-02', 'earth'], ['cassini', '2009-08-11', 'earth'],
     ['pioneer10', '1973-12-04', 'earth'], ['pioneer11', '1979-09-01', 'earth'], ['newhorizons', '2010-01-01', 'earth'], ['ulysses', '1995-03-13', 'earth'],
     ['galileo', '1990-02-10', 'sun'], ['galileo', '1991-10-01', 'earth'], ['galileo', '1992-10-01', 'sun'], ['galileo', '1995-12-08', 'earth'],
+    ['clipper', '2025-04-01', 'sun'], ['clipper', '2025-06-01', 'earth'], ['clipper', '2026-12-28', 'sun'], ['clipper', '2028-01-01', 'earth'],
+    ['parker', '2018-11-06', 'sun'], ['parker', '2024-12-24', 'sun'], ['messenger', '2005-04-01', 'sun'], ['messenger', '2008-01-14', 'sun'],
     ['junocraft', '2011-09-01', 'sun'], ['junocraft', '2012-09-01', 'earth'], ['junocraft', '2013-10-09', 'sun'], ['junocraft', '2020-01-01', 'earth'],
   ]
   test.each(ANTENNA)('the antenna of %s on %s points to %s', (id, date, to) => {
     const t = at(date)
     expect(dot(axesOf(id, t, system)[2], toward(id, to, t))).toBeCloseTo(1, 12)
+  })
+
+  test('MESSENGER flew with its back to the Sun, and Parker leaned to the side far out', () => {
+    for (const date of ['2004-10-01', '2005-07-01', '2006-04-01']) expect(dot(axesOf('messenger', at(date), system)[2], toward('messenger', 'sun', at(date)))).toBeCloseTo(-1, 9)
+    const t = at('2019-01-20')
+    const [x, , z] = axesOf('parker', t, system)
+    const sun = toward('parker', 'sun', t)
+    // The Sun stands 45° from the shield, on the side that is not ahead: "tilted … and is maintained in the X-Z plane", https://tfaws.nasa.gov/wp-content/uploads/TFAWS19-AT-07-Paper.pdf
+    expect(dot(z, sun)).toBeCloseTo(Math.SQRT1_2, 6)
+    expect(dot(x, sun)).toBeCloseTo(-Math.SQRT1_2, 6)
+    const flight = unit(sub(system.position('parker', t + 0.01), system.position('parker', t)))
+    expect(dot(x, flight)).toBeGreaterThan(0)
+  })
+
+  test('the panels of Europa Clipper look at the Sun, and Parker folds its own back', () => {
+    const [, wing] = [0, MODELS.clipper.parts.findIndex((p) => p.hinge && p.picture)]
+    const { hinge } = MODELS.clipper.parts[wing]
+    /** Where its cells look along the axes of the spacecraft, turned like in src/craft.ts. */
+    const cells = (bend: number) => {
+      const c = hulls.clipper.nets[wing][0] * 3
+      const [x, , z] = [0, 1, 2].map((k) => hulls.clipper.normal[c + k] / 127)
+      const angle = ((hinge!.by * bend + hinge!.zero) * Math.PI) / 180
+      return [z * Math.sin(angle) + x * Math.cos(angle), 0, z * Math.cos(angle) - x * Math.sin(angle)]
+    }
+    const lookAt = (date: string) => {
+      const axes = axesOf('clipper', at(date), system)
+      const [a, , b] = cells(bendOf('clipper', at(date), axes, system))
+      return dot(add(scale(axes[0], a), scale(axes[2], b)), toward('clipper', 'sun', at(date)))
+    }
+    for (const date of ['2025-01-01', '2025-09-01', '2028-06-01']) expect(lookAt(date), date).toBeGreaterThan(0.99)
+    expect(lookAt('2026-10-15')).toBeCloseTo(Math.cos((72 * Math.PI) / 180), 2)
+    const folded = (date: string) => bendOf('parker', at(date), axesOf('parker', at(date), system), system)
+    expect(folded('2018-09-10')).toBe(1)
+    expect(folded('2024-12-24T11:53:00Z')).toBeGreaterThan(75)
+    // So close, nothing but the last quarter of a meter of each wing is in the light: "leaving only a small segment exposed", says the press kit.
+    const { at: root } = MODELS.parker.parts.find((p) => p.hinge?.by === -1)!.hinge!
+    const tip = root[1] * 1000 + (cornersOf('parker', (part) => MODELS.parker.parts[part].hinge?.by === -1).reduce((m, p) => Math.max(m, p[1]), 0) - root[1] * 1000) * Math.cos((75 * Math.PI) / 180)
+    expect(tip).toBeLessThan(1.15)
+    expect(tip).toBeGreaterThan(0.85)
   })
 
   test('the antenna is open toward where it points', () => {
@@ -200,8 +259,8 @@ test('a card says what is a model, and what is only a point', () => {
     expect(text.includes('far too small to see'), id).toBe(!model)
     expect(text.includes('chosen by artists'), id).toBe(Boolean(model))
     if (!model) continue
-    expect(text, id).toMatch(/Only the direction of the antenna is real|is looking at is not shown/)
-    expect(facts(id, at('2003-03-03') < system.span(id).start ? at('2023-03-03') : at('2003-03-03'), system).some((f) => f.source.length && /antenna|Sunshield|boom|Wires/.test(f.label)), id).toBe(true)
+    expect(text, id).toMatch(/is real here, not how|not shown|is not known here/)
+    expect(facts(id, (system.span(id).start + system.span(id).end) / 2, system).some((f) => f.source.length && /antenna|Sunshield|boom|Wires|shield|Panels/.test(f.label)), id).toBe(true)
     expect(wholeOf(id)).toBeLessThan(0.02)
   }
 })

@@ -15,7 +15,7 @@ const asteroid = (name: string, more = {}) => ({ name, kind: 'Asteroid', look: '
 const probe = (name: string, more = {}) => ({ name, kind: 'Space probe', also: 'Spacecraft', look: 'probe' as Look, rank: 2.6, ...more })
 const leaving = (name: string, more = {}) => probe(name, { rank: 3, leaving: true, ...more })
 /** Spacecraft that can be seen up close. The two Voyagers are the same. */
-export type ModelId = 'voyager' | 'cassini' | 'webb' | 'pioneer' | 'newhorizons' | 'galileo' | 'juno' | 'ulysses'
+export type ModelId = 'voyager' | 'cassini' | 'webb' | 'pioneer' | 'newhorizons' | 'galileo' | 'juno' | 'ulysses' | 'clipper' | 'parker' | 'messenger'
 
 interface Entry {
   /** Moons keep theirs in every language, but not our own. */
@@ -166,10 +166,10 @@ const TABLE = {
   pioneer11: leaving('Pioneer 11', { model: 'pioneer' }),
   newhorizons: leaving('New Horizons', { model: 'newhorizons' }),
   webb: probe('James Webb', { kind: 'Space telescope', model: 'webb', article: 'James_Webb_Space_Telescope' }),
-  parker: probe('Parker Solar Probe'),
+  parker: probe('Parker Solar Probe', { model: 'parker' }),
   solarorbiter: probe('Solar Orbiter'),
   bepicolombo: probe('BepiColombo'),
-  messenger: probe('MESSENGER'),
+  messenger: probe('MESSENGER', { model: 'messenger' }),
   mariner2: probe('Mariner 2'),
   roadster: probe('Tesla Roadster', { called: 'the Tesla Roadster', kind: 'Car', rank: 1.5, article: 'Elon_Musk%27s_Tesla_Roadster' }),
   hera: probe('Hera', { article: 'Hera_(space_mission)' }),
@@ -178,7 +178,7 @@ const TABLE = {
   lucy: probe('Lucy', { article: 'Lucy_(spacecraft)' }),
   galileo: probe('Galileo', { model: 'galileo', article: 'Galileo_(spacecraft)' }),
   junocraft: probe('Juno (probe)', { model: 'juno', called: 'Juno', article: 'Juno_(spacecraft)' }),
-  clipper: probe('Europa Clipper'),
+  clipper: probe('Europa Clipper', { model: 'clipper' }),
   juice: probe('Juice', { article: 'Jupiter_Icy_Moons_Explorer' }),
   ulysses: probe('Ulysses', { model: 'ulysses', article: 'Ulysses_(spacecraft)' }),
   cassini: probe('Cassini', { model: 'cassini', article: 'Cassini%E2%80%93Huygens' }),
