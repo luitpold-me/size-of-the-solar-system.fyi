@@ -109,7 +109,7 @@ test('an empty search shows the planets, and says what else there is', async ({ 
   const more = page.locator('#search .more')
   await expect(page.locator('#found li')).toHaveCount(11)
   await expect(page.locator('#found li').nth(1)).toContainText('Mercury')
-  await expect(more).toHaveText('Also here: moons, probes, asteroids, stars, and constellations.')
+  await expect(more).toHaveText('Also here: moons, probes, asteroids, stars, and constellations. Most stars go by a number, like HIP 418.')
   await page.keyboard.type('ti')
   await expect(more).toBeHidden()
   await page.keyboard.type('xyz')
