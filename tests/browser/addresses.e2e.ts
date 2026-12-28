@@ -11,8 +11,10 @@ test('the address of an object opens it, and then goes along with what is chosen
   await ready(page)
   await expect(title(page)).toHaveText('Saturn')
   await expect(page.locator('#tour')).toBeHidden()
-  // Its words were for those without the app.
-  await expect(page.locator('#text')).toHaveCount(0)
+  // Its words are for those without the app, and for search engines, which read the page after the app has started.
+  await expect(page.locator('#text')).toBeHidden()
+  await expect(page.locator('#text')).toContainText('Diameter')
+  await expect(page.locator('#text a[href="titan/"]')).toHaveCount(1)
   expect(await path(page)).toBe('/saturn/')
 
   for (const [name, address] of [['voyager 1', '/voyager-1/'], ['hydra', '/hydra/'], ['kuiper', '/kuiper-belt/'], ['iss', '/iss/'], ['orion', '/orion/'], ['milky way', '/milky-way/']]) {
