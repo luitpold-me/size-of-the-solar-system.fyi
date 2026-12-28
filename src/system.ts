@@ -1,5 +1,6 @@
-import { info, isDeep, isProbe, moonsOf, type BodyId } from './bodies.ts'
+import { BODIES, info, isDeep, isProbe, moonsOf, type BodyId } from './bodies.ts'
 import { CLOSE_STARS, GLOW, HOLE } from './center.ts'
+import craft from './data/craft.json' with { type: 'json' }
 import data from './data/constants.json' with { type: 'json' } // also read by the build scripts
 import hazes from './data/haze.json' with { type: 'json' }
 import shapes from './data/shapes.json' with { type: 'json' }
@@ -69,6 +70,8 @@ export interface Physical {
   light?: Light
   /** Hot gas shines around it: how far from its middle that is shown, km, and what the gas turns around. */
   glow?: { km: number; axis: Vec3 }
+  /** Of a spacecraft, how far its farthest part reaches out, km. `radii` then only say how close one can come. */
+  reach?: number
   /** Known planets of a star. */
   planets?: number
   from: Partial<Record<'size' | 'mass' | 'spin' | 'orbit' | 'albedo' | 'color' | 'heat', SourceId>>
@@ -93,9 +96,12 @@ for (const { ids, days, from } of PAIRS) for (const id of ids as BodyId[]) PHYSI
 // A black hole hides what is behind its shadow, which is wider than its horizon. So that is what one can come close to, point at, and see.
 PHYSICAL.sgra = { radii: Array(3).fill(HOLE.shadowKm), gm: HOLE.gm, glow: { km: GLOW.reach * HOLE.horizonKm, axis: HOLE.axis }, color: [0, 0, 0], from: { mass: 'centerOrbits', size: 'horizon' } }
 for (const { id, days, from } of CLOSE_STARS) PHYSICAL[id] = { orbitDays: days, from: { orbit: from[0] } }
+for (const { id, model } of BODIES) if (model) PHYSICAL[id] = { radii: Array(3).fill(craft[model].core), reach: craft[model].reach, from: {} }
 export const physical = (id: BodyId): Physical | undefined => PHYSICAL[id]
+/** How far from its middle something reaches, km, with the booms of a spacecraft. */
+export const wholeOf = (id: BodyId) => physical(id)?.reach ?? outlineOf(id)
 
-/** Largest radius, km. Probes and moons of unknown size are points. */
+/** Largest radius, km. Most probes and moons of unknown size are points. */
 export const radiusOf = (id: BodyId) => physical(id)?.radii?.[0] ?? 0
 /** Radius of what the eye sees, km. Thick haze hides the ground and makes a body look wider. */
 export const outlineOf = (id: BodyId) => {
@@ -287,7 +293,7 @@ export class SolarSystem {
   /**
    * Hill radius, km: how far a body's gravity rules over that of what it circles,
    * a * cbrt(m / 3M). Inside it the free camera travels along with the body. Nobody has measured the masses of Arrokoth and
-   * Apophis. For the camera they count as if they were as loose as snow. This is shown nowhere.
+   * Apophis, and those of spacecraft are not here. For the camera they count as if they were as loose as snow. This is shown nowhere.
    */
   hill(id: BodyId, t: number) {
     if (id === 'sun') return Infinity

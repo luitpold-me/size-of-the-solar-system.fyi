@@ -71,7 +71,7 @@ const shared = { uHalf: { value: new THREE.Vector2() }, uK: { value: 0 }, uDepth
 
 /** Light added to the night side so that a whole globe can be seen, as a share of full sunlight. */
 const NIGHT = 0.045
-const night = { value: NIGHT }
+export const night = { value: NIGHT }
 /** Light of the brightest cities, on the same scale. */
 const LAMPS = 1
 
@@ -546,7 +546,7 @@ const plain = (value: number) => {
   map.needsUpdate = true
   return map
 }
-const [WHITE, BLACK] = [plain(255), plain(0)]
+export const [WHITE, BLACK] = [plain(255), plain(0)]
 
 /** Pixels of the screen for each one of the page. */
 let density = 1
@@ -563,7 +563,7 @@ const SHADE_AGAIN = Math.cos(Math.PI / 1800)
 const SHADE_LEAST = 4
 
 /** What lies in the shadow of a body itself: how far the ground closest to the Sun is, as a picture seen from there. */
-class Shade {
+export class Shade {
   readonly uniforms
   private readonly target: THREE.WebGLRenderTarget
   private readonly scene = new THREE.Scene()
@@ -618,7 +618,24 @@ class Shade {
   }
 }
 
-export class Globe {
+/** Something that covers more than a pixel up close: a globe, or a spacecraft. */
+export interface Solid {
+  readonly mesh: THREE.Mesh
+  /** Radius with everything around it, km. */
+  readonly reachKm: number
+  readonly faint?: Faint | null
+  /** Loads what it looks like up close, if that is its own work. `reach` is in pixels of the screen. */
+  need?(reach: number): void
+  /** Draws only what covers enough of a pixel to be seen. `pxPerKm` is measured at its own distance. */
+  show(pxPerKm: number): void
+  place(center: Vec3, axes: Axes, toSun: Vec3, b: Basis, t: number): void
+  /** Called before anything else is drawn. */
+  drawShade(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void
+  /** The shadows have to be drawn again. */
+  forgetShade(): void
+}
+
+export class Globe implements Solid {
   readonly mesh: THREE.Mesh
   /** Only bodies whose shape was measured throw shadows on themselves. The others are too smooth for that. */
   private readonly shade: Shade | null = null
@@ -1243,6 +1260,8 @@ export class SolarScene {
   /** Whether the corners of the picture are darker. */
   corners = true
   readonly globes = new Map<BodyId, Globe>()
+  /** All that can be seen up close, the globes and the spacecraft. */
+  readonly solids = new Map<BodyId, Solid>()
   private readonly maps: MapLoader
   private readonly shapes: ShapeLoader
   private readonly hazes: HazeLoader
@@ -1260,7 +1279,7 @@ export class SolarScene {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' })
     this.renderer.autoClear = false
     // While the page is in the background, the graphics memory can be taken away. Maps and shapes are sent there again, but not what was drawn.
-    canvas.addEventListener('webglcontextrestored', () => { for (const g of this.globes.values()) g.forgetShade() })
+    canvas.addEventListener('webglcontextrestored', () => { for (const s of this.solids.values()) s.forgetShade() })
     this.maps = new MapLoader(this.renderer, (id, map) => this.globes.get(id)!.setMap(map, MAPS[id]!), mapFailed)
     this.shapes = new ShapeLoader((id, { position, normal, uv, nets }) => {
       const [corners, facing, places] = [new THREE.BufferAttribute(position, 3), new THREE.BufferAttribute(normal, 3), new THREE.BufferAttribute(uv, 2)]
@@ -1274,7 +1293,7 @@ export class SolarScene {
       }), SHAPES[id]!.columns * SHAPES[id]!.pieces.length)
     }, (id) => this.globes.get(id)!.dropShape(), shapeFailed)
     this.hazes = new HazeLoader((id, tables) => this.globes.get(id)!.setHaze(tables), hazeFailed)
-    for (const { id } of BODIES) if (!isDeep(id)) this.globe(id)
+    for (const { id } of BODIES) if (!isDeep(id)) this.solid(id)
     this.world.add(this.guides)
     const all = new THREE.BufferGeometry()
     all.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
@@ -1290,15 +1309,15 @@ export class SolarScene {
   }
 
   /** Other stars and the black hole get theirs when somebody comes close to them. There are many, and all look like the Sun to the graphics chip. */
-  globe(id: BodyId) {
+  solid(id: BodyId): Solid | undefined {
     const b = physical(id)
-    if (this.globes.has(id) || !b?.radii) return this.globes.get(id)
+    if (this.solids.has(id) || !b?.radii || info(id).model) return this.solids.get(id)
     // A matte ball looks 2/3 as bright as its surface when fully lit, hence 3/2. Nothing on a screen is brighter than white.
     const { light, albedo = 0, color = [albedo, albedo, albedo] } = b
     const share = Math.min(1.5, 1 / Math.max(...color))
     const g = new Globe(b.radii, { light, glow: b.glow, corona: id === 'sun', air: id === 'earth', rings: Boolean(info(id).rings), faint: FAINT_RINGS[id], haze: HAZES[id], color: color.map((c) => c * share), ...(SHAPES[id] && { reach: reachOf(id), longest: MAPS[id] ? 0 : (SHAPES[id].longest * Math.PI) / 180 }) })
     this.globes.set(id, g)
-    this.world.add(g.mesh)
+    this.board(id, g)
     if (g.halo) this.world.add(g.halo)
     if (g.cover) this.world.add(g.cover)
     if (g.rings.length) this.world.add(...g.rings)
@@ -1307,8 +1326,14 @@ export class SolarScene {
     return g
   }
 
+  board(id: BodyId, solid: Solid) {
+    this.solids.set(id, solid)
+    this.world.add(solid.mesh)
+  }
+
   /** Loads what a globe in view looks like up close. `radius` is in pixels of the screen. */
   need(id: BodyId, radius: number) {
+    this.solids.get(id)?.need?.(radius)
     this.maps.need(id, radius)
     this.shapes.need(id, radius)
     this.hazes.need(id, radius)
@@ -1329,8 +1354,8 @@ export class SolarScene {
   }
 
   /** A picture that is not on a globe. */
-  picture(name: string) {
-    return loadPicture(name, this.renderer)
+  picture(name: string, colors = true) {
+    return loadPicture(name, this.renderer, colors)
   }
 
   add({ mesh }: { mesh: THREE.Object3D }) {
@@ -1366,7 +1391,7 @@ export class SolarScene {
     shared.uK.value = f.k
     shared.uShift.value.set(...f.shift)
     shared.uDepth.value = Math.max(f.height * 1e-3, 1e-3)
-    for (const g of this.globes.values()) g.drawShade(this.renderer, this.camera)
+    for (const s of this.solids.values()) s.drawShade(this.renderer, this.camera)
     this.renderer.clear()
     this.renderer.render(this.sky, this.camera)
     this.renderer.render(this.world, this.camera)

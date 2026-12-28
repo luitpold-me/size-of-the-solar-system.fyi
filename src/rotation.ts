@@ -1,4 +1,4 @@
-import { info } from './bodies.ts'
+import { info, type ModelId } from './bodies.ts'
 import { cross } from './elements.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { dot, length, physical, scale, sub, unit, type BodyId, type SolarSystem } from './system.ts'
@@ -69,10 +69,28 @@ export function equatorOf(t: number): Axes {
 }
 
 /**
+ * What a spacecraft keeps its z axis turned to, and from when on, in days since J2000. How far it is turned around that is
+ * not known here, and neither is what it did for a few hours. Its card says so.
+ */
+const AIMS: Record<ModelId, { from?: number; at: BodyId; away?: true }[]> = {
+  voyager: [{ at: 'earth' }],
+  // Closer to the Sun, its antenna was its sunshade. The turn to Earth: February 1, 2000, 12:00 UTC.
+  cassini: [{ at: 'sun' }, { from: 31, at: 'earth' }],
+  // This axis stands on the sunshield. The telescope looks along the x axis, at a right angle to it.
+  webb: [{ at: 'sun', away: true }],
+}
+function aimed(id: BodyId, model: ModelId, t: number, system: SolarSystem) {
+  const { at, away } = AIMS[model].findLast(({ from = -Infinity }) => t >= from)!
+  return around(scale(unit(sub(system.position(at, t), system.position(id, t))), away ? -1 : 1))
+}
+
+/**
  * Which way a body faces. The published models of many small moons turn a little too fast or too slowly, and after
  * some decades they look away from the planet they are locked to. Those take only the axis from the model.
  */
 export function axesOf(id: BodyId, t: number, system: SolarSystem): Axes {
+  const { model } = info(id)
+  if (model) return aimed(id, model, t, system)
   const axes = bodyAxes(id, t)
   if (!physical(id)?.faces) return axes
   const [, , z] = axes

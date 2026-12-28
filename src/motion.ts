@@ -112,6 +112,11 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [{ part: 0, ms: 360, frames: bump((x) => `translateY(${-2.4 * x}px) rotate(${-5 * x}deg)`) }],
     voice: [{ air: [1000, 2400], start: 0, length: 0.42, loud: 0.09 }, { air: [1900, 1000], start: 0.38, length: 0.34, loud: 0.05 }, { knock: 1300, start: 0.7, loud: 0.09 }],
   },
+  // The wings unfold.
+  craft: {
+    moves: [{ part: 1, ms: 460, frames: leap((x) => `scaleX(${1 + 0.16 * x})`) }],
+    voice: [{ air: [900, 1700], start: 0, length: 0.4, loud: 0.07 }, [494, 0.2, 0.3, 0.045, 587, -0.4], [587, 0.32, 0.4, 0.05, 784, 0.4]],
+  },
   // The brackets close around the middle.
   center: {
     moves: [{ part: 0, ms: 420, frames: bump(grow(-0.2)) }, { part: 1, ms: 300, late: 120, frames: bump(grow(0.3)) }],

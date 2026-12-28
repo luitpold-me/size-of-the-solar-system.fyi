@@ -459,12 +459,12 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #title.read .huge { font-size: min(30px, (100vw - 48px) / (var(--chars) * 0.55)); }
   #title.read .far { font-size: 14px; }
   #title .act { --button: 36px; gap: 6px; margin-top: 10px; font-size: 13px; }
-  #title .act > button { gap: 8px; padding-inline: 12px; }
+  #title .act > button { gap: 8px; padding-inline: 11px; }
   #title .act [data-icon] { padding: 0; }
   #title .act svg { width: 16px; height: 16px; }
   /* In line with the buttons of the title, which leave it the room. */
   #title .act { padding-right: 42px; }
-  #center { bottom: calc(var(--zone) + var(--above)); gap: 8px; height: 36px; padding: 0 12px; font-size: 13px; }
+  #center { bottom: calc(var(--zone) + var(--above)); gap: 8px; height: 36px; padding: 0 11px; font-size: 13px; }
   #center > svg { width: 16px; height: 16px; }
 
   /* The ruler runs below the flag, which stays in the middle, under the thumb. */

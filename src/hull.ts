@@ -1,0 +1,63 @@
+/** The packed form of a spacecraft that scripts/build-craft.ts makes, and how to read it. */
+
+/** One picture, or none, for everything in it. */
+export interface HullPart {
+  triangles: number
+  /** Names of files among the textures: colors, and dents as directions of the surface. */
+  picture?: string
+  dents?: string
+  /** It was only there from or until then, days since J2000. */
+  from?: number
+  until?: number
+}
+export interface HullInfo {
+  corners: number
+  /** Km for one step of a coordinate. */
+  step: number
+  /** Around the middle, km: how close one can come, and how far its farthest part reaches out. */
+  core: number
+  reach: number
+  /** Linear red, green and blue, how metallic, and how rough. */
+  looks: number[][]
+  parts: HullPart[]
+}
+
+/** Steps of a place in a picture. It can lie beyond the edge, where the picture repeats. */
+export const UV_STEPS = 4096
+
+/**
+ * All numbers of one kind stand together, each as the difference from the one before, because that packs well. A corner of
+ * a triangle is counted back from the next new one, so each new one is a 0.
+ */
+export function readHull(file: ArrayBuffer, { corners, parts }: HullInfo) {
+  const triangles = parts.reduce((sum, p) => sum + p.triangles, 0)
+  const index = new Uint32Array(file, 0, triangles * 3)
+  let at = index.byteLength
+  const rows = <T extends Int16Array | Int8Array | Uint8Array>(Kind: new (file: ArrayBuffer, at: number, length: number) => T, width: number, room: new (length: number) => T) => {
+    const packed = new Kind(file, at, corners * width)
+    at += packed.byteLength
+    const out = new room(corners * width)
+    for (let c = 0; c < width; c++) {
+      let value = 0
+      for (let i = 0; i < corners; i++) out[i * width + c] = value += packed[c * corners + i]
+    }
+    return out
+  }
+  const position = rows(Int16Array, 3, Int16Array) as Int16Array<ArrayBuffer>
+  const uv = rows(Int16Array, 2, Int16Array) as Int16Array<ArrayBuffer>
+  const normal = rows(Int8Array, 3, Int8Array) as Int8Array<ArrayBuffer>
+  const look = rows(Uint8Array, 1, Uint8Array) as Uint8Array<ArrayBuffer>
+  if (at !== file.byteLength) throw new Error('A hull of another size')
+  let next = 0
+  const nets = parts.map((p) => new Uint32Array(p.triangles * 3))
+  let k = 0
+  for (const net of nets) {
+    for (let i = 0; i < net.length; i++) {
+      const back = index[k++]
+      net[i] = next - back
+      if (!back) next++
+    }
+  }
+  return { position, normal, uv, look, nets }
+}
+export type Hull = ReturnType<typeof readHull>

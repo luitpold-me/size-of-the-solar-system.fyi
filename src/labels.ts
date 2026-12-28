@@ -1,6 +1,6 @@
 import { accentOf } from './accents.ts'
 import { traceOf, type TraceId } from './arms.ts'
-import { MARKED, info, type BodyId } from './bodies.ts'
+import { MARKED, info, isProbe, type BodyId } from './bodies.ts'
 import { BORDERS, borderOf, type BorderId } from './borders.ts'
 import { figureOf, type FigureId } from './figures.ts'
 import { ORBITS, orbitOf, type OrbitId } from './orbits.ts'
@@ -126,7 +126,7 @@ export class Labels {
     el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.hovered = id })
     el.addEventListener('pointerleave', () => { if (this.hovered === id) this.hovered = null })
     this.root.append(el)
-    const kind = about(id).rank >= MAIN ? 'main' : isPoint(id as BodyId) ? 'faint' : ''
+    const kind = about(id).rank >= MAIN ? 'main' : isPoint(id as BodyId) || isProbe(id as BodyId) ? 'faint' : ''
     if (kind) el.classList.add(kind)
     const group = svg('g', kind)
     for (const part of [el, group]) part.style.setProperty('--c', accentOf(id))

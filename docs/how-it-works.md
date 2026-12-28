@@ -4,7 +4,7 @@ How each part is calculated and drawn, and where its code is. What is missing or
 
 ## What is shown
 
-The Sun, eight planets, five dwarf planets, 460 moons, 14 asteroids, the icy body Arrokoth, 22 spacecraft, and 27,090 smaller objects of the asteroid belt and beyond as dots, from 1950 to 2100. The moons are all that JPL has orbits for around the planets and Pluto. Nobody has measured the size of 383 of them: the outer 375 are dots, too, and eight only have a marker. The spacecraft are the five probes leaving the solar system, the James Webb telescope, Cassini, Galileo, Juno, Ulysses, Parker Solar Probe and others, each from its launch to the end of JPL's data, and the Tesla Roadster. Of the ISS and Hubble only the orbit is shown. What nobody can see has a faint outline: the magnetic fields of six planets, the heliosphere and the Oort cloud. Top, tilted and free view, a ruler of sizes along the lower edge, the planets side by side, a first flight from the Sun to Pluto, five guided tours, the flybys of every probe as buttons, time control, light ride, flashes of light, search, links to any view, sounds, a menu with options. Saturn has its main rings, and Jupiter, Uranus and Neptune have their 4, 13 and 5 faint ones, brightened. Surface maps of 32 bodies ([`src/data/maps.json`](../src/data/maps.json)). Titan and Venus look as their haze and clouds scatter light. The others are plain, in their measured brightness and color.
+The Sun, eight planets, five dwarf planets, 460 moons, 14 asteroids, the icy body Arrokoth, 22 spacecraft, and 27,090 smaller objects of the asteroid belt and beyond as dots, from 1950 to 2100. The moons are all that JPL has orbits for around the planets and Pluto. Nobody has measured the size of 383 of them: the outer 375 are dots, too, and eight only have a marker. The spacecraft are the five probes leaving the solar system, the James Webb telescope, Cassini, Galileo, Juno, Ulysses, Parker Solar Probe and others, each from its launch to the end of JPL's data, and the Tesla Roadster. The Voyagers, Cassini, and James Webb can be seen up close, the others are points. Of the ISS and Hubble only the orbit is shown. What nobody can see has a faint outline: the magnetic fields of six planets, the heliosphere and the Oort cloud. Top, tilted and free view, a ruler of sizes along the lower edge, the planets side by side, a first flight from the Sun to Pluto, five guided tours, the flybys of every probe as buttons, time control, light ride, flashes of light, search, links to any view, sounds, a menu with options. Saturn has its main rings, and Jupiter, Uranus and Neptune have their 4, 13 and 5 faint ones, brightened. Surface maps of 32 bodies ([`src/data/maps.json`](../src/data/maps.json)). Titan and Venus look as their haze and clouds scatter light. The others are plain, in their measured brightness and color.
 
 ## Data and positions
 
@@ -129,6 +129,18 @@ A shape loads when its globe is 3 pixels wide. Until then, and if it does not ar
 Longitudes are checked against the published places of craters and boulders, and maps against the shapes below them: their fine detail fits only when neither is turned. Deimos has no named place large enough, so its outline was compared with the pictures that HiRISE took from Mars in 2009, and the named craters of Pallas are not in its shape, see [Rotation](#rotation). Those of Lutetia, Juno, Hygiea and Kleopatra follow from their light, see there, too. The small moons of Saturn have no places with published coordinates. The archive lists for every picture from where Cassini saw them and where the Sun stood, so the shapes were drawn from there and laid beside the photos: outlines and shadows match, those of mirrored shapes do not. For Janus and Epimetheus, the shapes that Philip Stooke made from Voyager pictures agree, too. Longitudes of Mimas and Phoebe fit the craters of the Gazetteer and the maps. Longitudes of moons begin where Saturn stands overhead.
 
 The file of Ida counts from the other pole. When it was made, north was always the pole on the north side of the solar system. On asteroids, it is today the pole from which they turn counterclockwise, and Ida turns the other way. The list of its pictures says that the Sun stood over 15.6° north on the day Galileo flew past. By the rotation used today, it was 15.6° south. So the shape is turned over by half a circle. Seen from Galileo's places, its outline and shadows then match the photos. The Gazetteer counts from the old pole, too, and the craters named there are too fine for this shape.
+
+### Spacecraft up close
+
+[`scripts/build-craft.ts`](../scripts/build-craft.ts), [`scripts/glb.ts`](../scripts/glb.ts), [`src/craft.ts`](../src/craft.ts), [`src/hull.ts`](../src/hull.ts), [`src/rotation.ts`](../src/rotation.ts)
+
+The two Voyagers, Cassini, and the James Webb telescope have a model by NASA. “Up close” leads from the path of a spacecraft, millions of km wide, to a view of a few meters, and “Its path” leads back. A spacecraft has a middle that the view turns around, a core that nobody can enter, and a reach to its farthest boom. The core counts as its radius, so everything that works with globes works with it as well. What the camera follows is counted from itself, because at the distance of Voyager 1 the 64-bit places end at 4 mm.
+
+Each model is brought to its size by one published length: the antenna of Voyager (3.66 m) and Cassini (4 m), and the width of Webb's sunshield (14.162 m). Tests compare other lengths. Webb comes with 490,000 triangles. A quarter of them is enough to keep the surface within 4 mm. In NASA's file, one of the three parts of the flap at its end hangs in space, so the mirror image of the one across from it takes its place. The files are 80 to 660 KB, and the pictures for Voyager and Cassini 160 and 320 KB. A model loads when it would be a pixel wide, and never before. The two that were needed last stay.
+
+Where they point follows from one rule each. Voyager's antenna points to Earth. Cassini's pointed to the Sun until February 1, 2000, and then to Earth. The side of Webb's sunshield that faces away from the telescope points to the Sun, and the telescope looks at a right angle to it. How far they are turned around that line is not known here, so it follows the plane of Earth's orbit. Each card says what is left out. Parts can have dates: Cassini gets its boom on August 16, 1999, and loses Huygens on December 25, 2004.
+
+A white surface that faces the Sun is as bright as the screen gets, like on all other bodies. How metal, foil, and paint shine follows the usual formulas for such models (Cook and Torrance, with the terms of Trowbridge and Reitz, Smith, and Schlick). They throw shadows on themselves in the same way as small bodies. What the Sun does not reach is brightened three times as much as the night side of a globe, because most of Webb never sees the Sun. Up close, the path of the spacecraft is not drawn.
 
 ### Maps
 
@@ -316,7 +328,7 @@ How much space the screen shows from top to bottom, on a logarithmic ruler along
 
 [`src/signs.ts`](../src/signs.ts)
 
-Where nothing but the marker of the chosen object is on the screen, signs at the edge give the direction of the Sun and Earth, and how far they are from it. A tap zooms out until both ends are in view.
+Where nothing but the marker of the chosen object is on the screen, or a spacecraft up close, signs at the edge give the direction of the Sun and Earth, and how far they are from it. A tap zooms out until both ends are in view.
 
 ### Line to the object
 
@@ -382,7 +394,7 @@ The planets, their large moons and the stars come first, about 1.5 MB. The paths
 
 [`src/service-worker.ts`](../src/service-worker.ts)
 
-After the first visit, the browser keeps the files of the site, 9 MB with a small map of every surface and all shapes. Larger maps are kept once seen. The page itself is always asked for first, so that an update shows right away. Browsers set to save data are left alone.
+After the first visit, the browser keeps the files of the site, 9 MB with a small map of every surface and all shapes. Larger maps and the models of spacecraft are kept once seen. The page itself is always asked for first, so that an update shows right away. Browsers set to save data are left alone.
 
 ### Links
 

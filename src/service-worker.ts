@@ -4,7 +4,7 @@
  */
 /** What the site needs to work, with a small map of every surface. */
 declare const NEEDED: string[]
-/** The larger maps, kept once somebody has seen them. */
+/** The larger maps and the models of spacecraft, kept once somebody has seen them. */
 declare const LARGE: string[]
 
 interface Extendable extends Event { waitUntil(work: Promise<unknown>): void }

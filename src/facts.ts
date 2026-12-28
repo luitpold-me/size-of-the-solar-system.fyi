@@ -1,5 +1,5 @@
 import { figureOf } from './figures.ts'
-import { BODIES, called, info, isDeep, isProbe, isStar, moonsOf, starOf, type BodyId } from './bodies.ts'
+import { BODIES, called, info, isDeep, isProbe, isStar, moonsOf, starOf, type BodyId, type ModelId } from './bodies.ts'
 import { OORT, SOUNDED, fieldOf, type Border } from './borders.ts'
 import type { Mark } from './galaxy.ts'
 import { CLOSE_STARS, HOLE, closeStarOf, type CloseStar } from './center.ts'
@@ -58,6 +58,17 @@ export const SOURCES = {
   pioneer11: { label: 'NASA, Pioneer 11', url: 'https://science.nasa.gov/mission/pioneer-11/' },
   newhorizons: { label: 'NASA, New Horizons', url: 'https://science.nasa.gov/mission/new-horizons/' },
   voyager: { label: 'NASA Voyager fact sheet', url: 'https://science.nasa.gov/mission/voyager/fact-sheet/' },
+  voyagerModel: { label: 'Model of Voyager, NASA Visualization Technology Applications and Development', url: 'https://science.nasa.gov/resource/voyager-3d-model/' },
+  cassiniModel: { label: 'Model of Cassini, NASA Visualization Technology Applications and Development', url: 'https://science.nasa.gov/resource/cassini-3d-model/' },
+  webbModel: { label: 'Model of Webb, NASA/Goddard Space Flight Center', url: 'https://science.nasa.gov/3d-resources/james-webb-space-telescope-a/' },
+  voyagerCraft: { label: 'NASA, how Voyager is built', url: 'https://science.nasa.gov/mission/voyager/spacecraft/' },
+  voyagerRadio: { label: 'Voyager Telecommunications, Ludwig & Taylor 2013', url: 'https://descanso.jpl.nasa.gov/DPSummary/Descanso4--Voyager_new.pdf' },
+  cassiniRadio: { label: 'Cassini Orbiter/Huygens Probe Telecommunications, Taylor 2002', url: 'https://descanso.jpl.nasa.gov/DPSummary/Descanso3--Cassini2.pdf' },
+  cassiniBoom: { label: 'Cassini in the week of August 20, 1999, NASA', url: 'https://science.nasa.gov/missions/cassini/significant-event-report-for-week-ending-8201999/' },
+  huygensAway: { label: 'Huygens leaves Cassini, ESA', url: 'https://sci.esa.int/web/cassini-huygens/34956-huygens-probe-separation' },
+  webbShield: { label: 'Webb’s sunshield, NASA', url: 'https://science.nasa.gov/mission/webb/webbs-sunshield/' },
+  webbView: { label: 'Where Webb can look, Space Telescope Science Institute', url: 'https://jwst-docs.stsci.edu/jwst-observatory-characteristics/jwst-target-viewing-constraints/jwst-field-of-regard-for' },
+  webbUnfolded: { label: 'Webb is unfolded, ESA', url: 'https://www.esa.int/Science_Exploration/Space_Science/Webb/Webb_deployment_complete' },
   light: { label: 'BIPM, definition of the meter', url: 'https://www.bipm.org/en/si-base-units/metre' },
   au: { label: 'Astronomical unit', url: 'https://en.wikipedia.org/wiki/Astronomical_unit' },
   blueMarble: { label: 'NASA Earth Observatory, Blue Marble, December 2004', url: 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/' },
@@ -520,6 +531,33 @@ const FLIGHTS: Partial<Record<BodyId, Flight>> = {
   cassini: { launched: 'October 15, 1997', over: path(tr('Cassini burned up in Saturn’s atmosphere on September 15, 2017.')) },
 }
 
+/** What there is to say about a spacecraft up close: a size that people can picture, and how it is turned. */
+const CRAFT: Record<ModelId, { by: SourceId; size: Omit<Fact, 'main'>; notes: Note[] }> = {
+  voyager: {
+    by: 'voyagerModel',
+    size: { label: tr('Width of its antenna'), value: formatSize(0.00366, 3), source: ['voyagerRadio'] },
+    notes: [
+      { text: tr('Its antenna points to Earth here, because that is how the probe stays in touch. In its first 80 days it used a smaller one, and after the last contact nobody will know where it points. How far it is turned around that line is not known here.'), source: ['voyagerCraft', 'voyagerRadio'] },
+    ],
+  },
+  cassini: {
+    by: 'cassiniModel',
+    size: { label: tr('Width of its antenna'), value: formatSize(0.004, 1), source: ['cassiniRadio'] },
+    notes: [
+      { text: tr('Its antenna points to Earth here, as it did while Cassini sent its data. How far it is turned around that line is not known here. Until February 2000, it was turned to the Sun most of the time and kept the probe in its shade. To look at something, all of Cassini had to turn, and that is not shown.'), source: ['cassiniRadio'] },
+      { text: tr('The long boom came out in August 1999. On December 25, 2004, the lander Huygens left, the golden disk on its side.'), source: ['cassiniBoom', 'huygensAway'] },
+    ],
+  },
+  webb: {
+    by: 'webbModel',
+    size: { label: tr('Sunshield'), value: formatSides([0.0212, 0.0142]), source: ['webbShield'] },
+    notes: [
+      { text: tr('Its sunshield always stands between the Sun and the telescope. Here, the telescope looks at a right angle to the Sun. In reality, it can look up to 5° closer to the Sun or 45° farther away, and in any direction around that. What it is looking at is not shown.'), source: ['webbShield', 'webbView'] },
+      { text: tr('Until January 8, 2022, two weeks after its launch, it was still unfolding.'), source: ['webbUnfolded'] },
+    ],
+  },
+}
+
 const inUTC = (options: Intl.DateTimeFormatOptions) => (t: number) => dateIn(new Date(toUnix(t) * 1000), options)
 export const monthOf = inUTC({ month: 'long', year: 'numeric' })
 const dayOf = inUTC({ month: 'long', day: 'numeric', year: 'numeric' })
@@ -680,7 +718,11 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   if (isProbe(id)) {
     const { path, patched } = FLIGHTS[id]!
     if (path) notes.push(path)
-    notes.push({ text: tr('Only its position is shown. At true scale it is far too small to see.'), source: ['horizons'] })
+    const { model } = info(id)
+    if (model) notes.push(
+      { text: tr('Up close you see a model by NASA, at its true size. Its colors and how it shines were chosen by artists, not measured.'), source: [CRAFT[model].by] },
+      ...CRAFT[model].notes)
+    else notes.push({ text: tr('Only its position is shown. At true scale it is far too small to see.'), source: ['horizons'] })
     if (patched) notes.push({ text: tr('JPL has two slightly different paths for its flybys, one around the Sun and one around the planet. Close to a planet the second is used, with a slow change between them over the months before and after.'), source: ['horizons'] })
     const jump = system.jump(id)
     if (jump) notes.push({ text: tr`JPL’s path was put together from several solutions and jumps where they meet, by up to ${formatKm(jump.km)}, on ${dayOf(jump.t)}.`, source: ['horizons'] })
@@ -730,7 +772,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
 
 /** What is added to a card while night sides are brightened. */
 export const nightNotes = (id: BodyId): Note[] => [
-  { text: SHAPES[id] ? tr('The night side and all shadows are brightened, as if by a lamp where you are.') : info(id).rings ? tr('The night side, all shadows, and the unlit side of the rings are brightened to show the whole planet.') : tr('The night side is brightened to show the whole globe.'), source: [] },
+  { text: info(id).model ? tr('The side away from the Sun and all shadows are brightened, as if by a lamp where you are.') : SHAPES[id] ? tr('The night side and all shadows are brightened, as if by a lamp where you are.') : info(id).rings ? tr('The night side, all shadows, and the unlit side of the rings are brightened to show the whole planet.') : tr('The night side is brightened to show the whole globe.'), source: [] },
   ...(MAPS[id]?.lights ? [{ text: tr('Its lights are those of 2016, brightened far more. NASA’s map of them has no color.'), source: ['nightLights'] } as Note] : []),
 ]
 
@@ -940,6 +982,8 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
   if (speed !== null) (isProbe(id) ? addMain : add)(parent ? tr`Speed around ${info(parent).name}` : isProbe(id) ? tr('Speed relative to the Sun') : tr('Speed around the Sun'), formatSpeed(speed), 'horizons')
   if (isProbe(id)) {
     const { launched, by } = FLIGHTS[id]!
+    const { model } = info(id)
+    if (model) out.push(CRAFT[model].size)
     add(tr('Launched'), written(launched), by ?? 'horizons')
     const pass = PASSES[id]
     if (pass) {
