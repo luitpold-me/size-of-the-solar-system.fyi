@@ -23,7 +23,7 @@ Zoom out far enough, and you see next to nothing. The planets are all there, the
 - **Go anywhere**, from the craters of [Phobos](https://size-of-the-solar-system.fyi/phobos/) to the whole [Milky Way](https://size-of-the-solar-system.fyi/milky-way/), without a break in between.
 - **Pick any day** between 1950 and 2100. Planets, moons, and spacecraft are where they were then, or where NASA expects them to be.
 - **Ride along with sunlight** at its true speed. It needs about four hours to reach Neptune, but you may fast-forward.
-- **Follow 22 spacecraft** and be there for their flybys, like [Voyager 2](https://size-of-the-solar-system.fyi/voyager-2/) at Neptune.
+- **Follow 22 spacecraft** and be there for their flybys, like [Voyager 2](https://size-of-the-solar-system.fyi/voyager-2/) at Neptune. See the Voyagers, Cassini, and James Webb up close, a few meters away.
 - **Pull a [constellation](https://size-of-the-solar-system.fyi/orion/) apart** and see how far its stars are from each other.
 - **Line up the [planets side by side](https://size-of-the-solar-system.fyi/sizes/).** It's the only view without true distances, and it says so.
 - **Take a tour**, or start with the flight from the Sun to Pluto.

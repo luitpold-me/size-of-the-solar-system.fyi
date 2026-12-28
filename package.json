@@ -21,6 +21,7 @@
     "data:borders": "node scripts/build-borders.ts",
     "data:center": "node scripts/build-center.ts",
     "data:constants": "node scripts/build-constants.ts",
+    "data:craft": "node scripts/build-craft.ts",
     "data:ephemeris": "node scripts/build-ephemeris.ts",
     "data:fixtures": "node scripts/build-fixtures.ts",
     "data:flights": "node scripts/build-flights.ts",

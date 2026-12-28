@@ -28,12 +28,12 @@ export const RETRY_MS = 10_000
 const FILES = import.meta.glob<string>('./textures/*.webp', { eager: true, query: '?url', import: 'default' })
 
 /** Unpacked in the background and sent to the graphics chip right away, so that arriving there hardly stutters. */
-export async function loadPicture(name: string, renderer: THREE.WebGLRenderer) {
+export async function loadPicture(name: string, renderer: THREE.WebGLRenderer, colors = true) {
   const response = await fetch(FILES[`./textures/${name}.webp`])
   if (!response.ok) throw new Error(`Picture ${name}: ${response.status}`)
   const picture = new THREE.Texture(await createImageBitmap(await response.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
   picture.flipY = false
-  picture.colorSpace = THREE.SRGBColorSpace
+  if (colors) picture.colorSpace = THREE.SRGBColorSpace
   picture.wrapS = THREE.RepeatWrapping
   picture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   picture.needsUpdate = true

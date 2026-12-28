@@ -14,6 +14,7 @@ import distancesFile from './data/distances.bin?url'
 import { Belts } from './belts.ts'
 import { borderOf, type BorderId } from './borders.ts'
 import { basisOf, Camera, FOV, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toView, wayOut, type Mode } from './camera.ts'
+import { Craft, Hangar, SIDES } from './craft.ts'
 import { Dust } from './dust.ts'
 import { loadCurves, type Curve, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
 import { SOURCES, absence, facts, formatAu, formatDuration, formatFar, lightTime, monthOf, nightNotes, noteOf, orbitAbsence, orbitFacts, orbitNotes, roughly, shortDay, yearLeft, type Fact } from './facts.ts'
@@ -48,7 +49,7 @@ import { Sound } from './sound.ts'
 import { answers } from './answers.ts'
 import { Sky } from './sky.ts'
 import { LoadError, distances, readStars, starCurves } from './stars.ts'
-import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, LY_KM, orbitKm, outlineOf, physical, radiusOf, reachOf, scale, sub, unit } from './system.ts'
+import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, LY_KM, orbitKm, outlineOf, physical, radiusOf, reachOf, scale, sub, unit, wholeOf } from './system.ts'
 import { RANGE, fromUnix, now, toUnix } from './time.ts'
 import { KM, formatKm, formatSize, formatSpeed, sig, us } from './units.ts'
 import { firstFlight } from './tour.ts'
@@ -89,6 +90,16 @@ async function start() {
   const sky = new Sky(table, (name) => scene.picture(name))
   scene.addSky(sky)
   scene.globes.get('saturn')!.setRings(rings)
+  const hangar = new Hangar((name, colors) => scene.picture(name, colors))
+  for (const { id, model } of BODIES) {
+    if (!model) continue
+    const loading = tr`Loading the model of ${called(id)}`
+    scene.board(id, new Craft(model, hangar, {
+      slow: () => say(loading),
+      there: () => { if (status.textContent === loading) status.classList.remove('on') },
+      failed: () => say(tr`The model of ${called(id)} could not be loaded.`),
+    }))
+  }
 
   const belts = new Belts(scene, () => say(tr('The asteroids and icy bodies could not be loaded.')))
   const outlines = new Outlines(scene, system)
@@ -275,8 +286,8 @@ async function start() {
   const mapKm = (id: BodyId) => system.distance(id, 'sun', t) * 2.5
   /** The thing itself, with some space around it. */
   const closeKm = (id: BodyId) => {
-    const { glow } = physical(id)!
-    return Math.max(outlineOf(id) * 3.75, glow ? glow.km * 1.3 : 0)
+    const { glow, reach } = physical(id)!
+    return Math.max(outlineOf(id) * 3.75, glow ? glow.km * 1.3 : 0, reach ? reach * 1.3 : 0)
   }
   /** What circles what, wherever on their orbits they are: a star and its partner, or a star and the black hole. That is shown with its best known star. 0 for a star that is alone. */
   const groupKm = (id: BodyId): number => {
@@ -288,7 +299,7 @@ async function start() {
   /** How far into it the view goes: 0 for the map, 1 for what circles there, 2 for the globe. */
   function stageOf(id: BodyId) {
     if (target !== id) return 0
-    return !isPoint(id) && camera.bound < closeKm(id) * 300 ? 2 : camera.bound < groupKm(id) * 30 ? 1 : 0
+    return isNear(id, camera.bound) ? 2 : camera.bound < groupKm(id) * 30 ? 1 : 0
   }
 
   /** From CSS pixels to those the canvas has. */
@@ -298,6 +309,16 @@ async function start() {
     if (id === 'photon') return 10
     // Stop where the maps run out of detail, or the places run out of digits.
     return isPoint(id) ? Math.max(1000, length(system.position(id, t)) * 1e-12) : radiusOf(id) * 0.3
+  }
+
+  const isNear = (id: BodyId, km: number) => !isPoint(id) && km < closeKm(id) * 300
+
+  /** Turns to the side of something that shows the most: the day, or for a spacecraft up close the one chosen for it. */
+  function faceBest(id: BodyId, km: number) {
+    const { model } = info(id)
+    if (!model || !isNear(id, km)) return camera.faceDay(scale(unit(system.position(id, t)), -1))
+    const from = axesOf(id, t, system).map((axis, i) => scale(axis, SIDES[model][i])).reduce(add)
+    camera.face(scale(unit(from), -1))
   }
 
   function select(id: BodyId, focus = true, size?: number) {
@@ -317,7 +338,7 @@ async function start() {
     if (before) camera.setMode(before)
     open({ kind: 'body', id }, focus)
     follow(id)
-    if (camera.mode === 'free' && id !== 'sun') camera.faceDay(scale(unit(system.position(id, t)), -1))
+    if (camera.mode === 'free' && id !== 'sun') faceBest(id, km)
     const height = km * tallness()
     camera.flyTo(height)
     scene.need(id, screenPx(radiusOf(id) * (innerHeight / height)))
@@ -813,13 +834,19 @@ async function start() {
     for (const b of cast) {
       if (b.id === 'sun' || !system.exists(b.id, t)) continue
       // A body the user has chosen holds the camera a bit farther out than its gravity would.
-      const chosen = selected() !== b.id ? 0 : isDeep(b.id) ? mapKm(b.id) * 2.5 : isPoint(b.id) ? viewKm(b.id) * 2.5 : radiusOf(b.id) * 50
+      const chosen = selected() !== b.id ? 0 : isDeep(b.id) ? mapKm(b.id) * 2.5 : isPoint(b.id) || isProbe(b.id) ? viewKm(b.id) * 2.5 : radiusOf(b.id) * 50
       let reach = Math.max(chosen, system.hill(b.id, t))
       // Around the black hole, a chosen star comes before the hole. From farther out, only the star holds the camera.
       if (b.deep && b.parent && length(sub(eye, system.position(b.parent, t))) < system.hill(b.parent, t)) reach = Math.min(reach, 0.999 * system.hill(b.parent, t))
       if (reach < best.reach && length(sub(eye, system.position(b.id, t))) < reach) best = { id: b.id, reach }
     }
-    return best.id
+    const craft = craftSeen()
+    return craft && length(sub(eye, system.position(craft, t))) < 0.2 * length(sub(eye, system.position(best.id, t))) ? craft : best.id
+  }
+  /** The spacecraft with a model that somebody looks at. Its own gravity is next to nothing, so much closer to it than to a planet, the view goes along with it. */
+  function craftSeen(): BodyId | null {
+    const id = selected() ?? target
+    return id !== 'photon' && info(id).model && system.exists(id, t) ? id : null
   }
 
   const eyeInSpace = () => add(targetPosition(), camera.eye)
@@ -980,7 +1007,7 @@ async function start() {
     follow(at)
     if (camera.mode === 'free') {
       if (at === 'sun' || length(offset)) camera.face(basisOf(settled).forward)
-      else camera.faceDay(scale(unit(system.position(at, t)), -1))
+      else faceBest(at, km)
     }
     camera.flyTo(Math.max(km, minHeight(at) * 2), false, offset)
   }
@@ -1019,10 +1046,17 @@ async function start() {
     const wanted = eyeInSpace()
     let eye = wanted
     if (length(eye) > MAX_HEIGHT) eye = scale(unit(eye), MAX_HEIGHT)
+    const craft = craftSeen()
     for (const b of cast) {
       if (!system.exists(b.id, t)) continue
       const p = system.position(b.id, t)
-      const closest = isPoint(b.id) ? 100 : reachOf(b.id) * 1.05
+      let closest = isPoint(b.id) ? 100 : reachOf(b.id) * 1.05
+      // Some spacecraft came closer than that. The view may go as close as they did, but not into the ground.
+      if (craft && craft !== b.id) {
+        const place = system.position(craft, t)
+        const low = length(sub(place, p))
+        closest = Math.min(closest, Math.max(low - length(sub(eye, place)), Math.min(reachOf(b.id) * 1.001, low * 0.999)))
+      }
       const out = sub(eye, p)
       // Far from the Sun, the digits can run out so that the eye is exactly in the middle. From there, straight back.
       if (length(out) < closest) eye = add(p, scale(length(out) ? unit(out) : unit(scale(camera.basis().forward, -1)), closest))
@@ -1677,6 +1711,7 @@ async function start() {
         const { id } = about
         const { name, parent } = info(id)
         const visit = isDeep(id) ? visitOf(id) : null
+        const craft = isProbe(id) && !isPoint(id) ? craftButton(id) : null
         const content = [heading(name, 'huge'), far, act(...actions(...(visit?.all ?? (id === 'sun' ? [] : [rideButton(id)]))))]
         // From up close to a moon, its planet is hard to find.
         if (parent && parent !== 'sun') {
@@ -1684,9 +1719,11 @@ async function start() {
           up.ariaLabel = tr`Go to ${called(parent)}`
           content[2].append(up)
         }
+        if (craft) content[2].append(craft.el)
         return {
           content,
           update() {
+            craft?.update()
             const km = system.distance(id === 'earth' ? 'moon' : id, 'earth', t)
             visit?.update()
             if (isDeep(id)) return tell(far, tr`${formatFar(km, id, system)} from Earth. The light we see left it ${yearLeft(id, t, system)}.`)
@@ -1925,6 +1962,24 @@ async function start() {
     const next = () => steps[(Math.min(stageOf(id), steps.length - 1) + way) % steps.length]
     const el = button(next().text, () => next().go(), 'go')
     return { all: steps.length > 1 ? [el] : [], update: () => set(el, next().text) }
+  }
+
+  /** From the path of a spacecraft to itself, and back. */
+  function craftButton(id: BodyId) {
+    const near = () => stageOf(id) === 2
+    const el = mainButton('craft', '', () => select(id, false, near() ? undefined : closeKm(id)), 'up')
+    // Both words take their room at all times. Otherwise, another button could slip under the finger.
+    const [there, back] = [node('span', '', tr('Up close')), node('span', '', tr('Its path'))]
+    const words = el.querySelector('span')!
+    words.className = 'either'
+    words.append(there, back)
+    return {
+      el,
+      update() {
+        there.classList.toggle('off', near())
+        back.classList.toggle('off', !near())
+      },
+    }
   }
 
   function bodyPanel(id: BodyId) {
@@ -2568,6 +2623,18 @@ async function start() {
   const solid = ['#panel', '#center', '#views', '#links', '#time', '#search', '#status', '#hint', '#playing', '#tour'].map((s) => $(s))
   /** Where the large name is, for the line that starts there. Null while there is none. */
   let nameBox: Box | null = null
+  const wayBack = $('#center')
+  /** Its width with its word, px. */
+  let worded = 0
+  /** On a narrow phone, up to three buttons of the title stand beside it. Then its icon has to be enough. */
+  function fitWayBack() {
+    if (wayBack.hidden) return
+    if (!wayBack.classList.contains('brief')) worded = wayBack.offsetWidth
+    // Without buttons, it is the text that stands beside it.
+    const last = titleBox.checkVisibility({ visibilityProperty: true }) ? titleBox.querySelector('.act')?.lastElementChild ?? titleBox.lastElementChild : null
+    const [beside, own] = [last?.getBoundingClientRect(), wayBack.getBoundingClientRect()]
+    wayBack.classList.toggle('brief', Boolean(beside) && beside!.bottom > own.top && beside!.right + 6 > own.right - worded)
+  }
   function measure() {
     screen = { l: 0, r: innerWidth, t: 0, b: innerHeight }
     area = freeArea()
@@ -2575,6 +2642,7 @@ async function start() {
     const bare = tour !== null || clean
     scene.show(bare || layout !== 'tall' ? 0 : area.top, bare ? innerHeight : $('#scale').getBoundingClientRect().top)
     cover()
+    fitWayBack()
     const chart = figure()
     wide = chart ? fovFor(chart, area) : FOV
     gauge.measure()
@@ -2629,9 +2697,9 @@ async function start() {
     }
     // With nothing to hold on to, the head turns to where the hand goes, as in games.
     if (ride || how === 'look' || !grip) return turn(-x * LOOK, y * LOOK, null)
-    // Close to a surface, turn just enough that the ground sticks to the hand.
+    // Close to a surface, turn just enough that the ground sticks to the hand. A spacecraft has no ground.
     const above = length(sub(placeOf(grip), eyeInSpace())) - grip.radius
-    const speed = grip.radius && camera.perspective ? Math.min(TURN, (above * TAN) / grip.radius) : TURN
+    const speed = grip.radius && !info(grip.base).model && camera.perspective ? Math.min(TURN, (above * TAN) / grip.radius) : TURN
     turn(-x * speed, y * speed, grip)
   }
 
@@ -2775,36 +2843,38 @@ async function start() {
     // From out here, the Sun and all of its planets are one point, and one name is enough.
     const far = amongStars() > 0.3 || length(focus) > LY_KM
     /** A star on the screen that is more than a dot: a globe, or on an orbit that is wide enough. What others circle marks the center of the galaxy as soon as that shows. */
-    const isNear = (id: BodyId) => {
+    const isWide = (id: BodyId) => {
       if (moonsOf(id).length) return sky.galaxy.shown >= 0.9
       if (isPoint(id) && !system.reachKm(id, t)) return false
       const p = system.position(id, t)
       return (radiusOf(id) * pxPerKm > 0.25 * k * length(sub(p, eye)) || orbitPx(id) > APART) && inView(toView(p, focus, basis), radiusOf(id) + 2 * system.reachKm(id, t))
     }
-    cast = BODIES.filter((b) => (!plain || b.rank >= 4) && (chosen(b.id) || b.id === 'sun' || (b.deep ? far && isNear(b.id) : !far && !b.dot)) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || orbitPx(b.id) > APART))
+    cast = BODIES.filter((b) => (!plain || b.rank >= 4) && (chosen(b.id) || b.id === 'sun' || (b.deep ? far && isWide(b.id) : !far && !b.dot)) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || orbitPx(b.id) > APART))
     /** A stop of a tour shows only what its text is about. */
     const stop = panel?.kind === 'guide' ? guide!.of.stops[guide!.step] : null
     /** Asteroids and most probes wait until the camera is among them: seen from far out, their names would hide the planets. Arrokoth circles outside of the planets, so its name comes as early as theirs. */
     const early = ({ id, minor, leaving }: Body) => (minor || isProbe(id)) &&
       (stop && !leaving ? !chosen(id) && id !== guide!.of.probe : !system.around(id, t) && orbitPx(id) < 250)
     const casted = new Set(cast.map((b) => b.id))
-    for (const [id, globe] of scene.globes) if (!casted.has(id)) globe.show(0)
+    for (const [id, solid] of scene.solids) if (!casted.has(id)) solid.show(0)
     const seen = cast.map((b) => {
       const p = system.position(b.id, t)
-      const v = toView(p, focus, basis)
+      // What the camera follows is counted from it. Far from the Sun, the digits of the places end at a few millimeters, and a spacecraft would tremble.
+      const v = b.id === target ? toView(scale(camera.offset, -1), [0, 0, 0], basis) : toView(p, focus, basis)
       const w = 1 + v[2] * camera.k
-      const globe = scene.globe(b.id)
-      if (globe) {
+      const solid = scene.solid(b.id)
+      if (solid) {
         // Behind the eye nothing is drawn, except what is close enough to reach around it.
-        globe.show(!inView(v, globe.reachKm) ? 0 : w > 0 ? pxPerKm / w : length(sub(p, eye)) < radiusOf(b.id) * 20 ? Infinity : 0)
-        if (globe.mesh.visible) scene.need(b.id, w > 0 ? screenPx((radiusOf(b.id) * pxPerKm) / w) : Infinity)
-        if (globe.mesh.visible) {
+        solid.show(!inView(v, solid.reachKm) ? 0 : w > 0 ? pxPerKm / w : length(sub(p, eye)) < radiusOf(b.id) * 20 ? Infinity : 0)
+        if (solid.mesh.visible) scene.need(b.id, w > 0 ? screenPx((radiusOf(b.id) * pxPerKm) / w) : Infinity)
+        if (solid.mesh.visible) {
           const axes = axesOf(b.id, t, system)
-          globe.place(v, axes, b.id === 'sun' ? [0, 0, 1] : scale(p, -1 / length(p)), basis)
-          globe.faint?.turn(axes, t)
+          solid.place(v, axes, b.id === 'sun' ? [0, 0, 1] : scale(p, -1 / length(p)), basis, t)
+          solid.faint?.turn(axes, t)
         }
       }
-      const radius = w > 0 ? (outlineOf(b.id) * pxPerKm) / w : 0
+      // Until its model is there, a spacecraft keeps its marker.
+      const radius = w > 0 && !(b.model && !solid?.mesh.visible) ? (outlineOf(b.id) * pxPerKm) / w : 0
       const marked = target === b.id || selected() === b.id || (!blurred(b.id) && !early(b))
       return { id: b.id, x: center.x + (v[0] * pxPerKm) / w, y: center.y - (v[1] * pxPerKm) / w, radius, visible: w > 1e-6 && marked }
     })
@@ -2826,7 +2896,9 @@ async function start() {
     labels.names = settings.names
     labels.dots = settings.dots
     const fade = calm() ? 1 : 1 - Math.exp(-dt * 10)
-    const taken = signs.update(lost() ? LANDMARKS.filter((id) => casted.has(id)).map(wayTo) : [], center, screen, blocked)
+    // Where a sign has no room beside a spacecraft, the view of that comes first.
+    const close = places.filter((p) => p.radius > SEEN && isProbe(p.id as BodyId)).map(({ x, y, radius: r }): Box => ({ l: x - r, r: x + r, t: y - r, b: y + r }))
+    const taken = signs.update(lost() ? LANDMARKS.filter((id) => casted.has(id)).map(wayTo) : [], center, screen, [...blocked, ...close])
     // Stars get the room that is left.
     const atHome = length(eye) < 0.1 * LY_KM
     // Neighbors are few and faint, so they are marked like planets. Farther out, the stars show themselves.
@@ -2861,7 +2933,7 @@ async function start() {
       const { rings } = info(id)
       const pole = rings && axesOf(id, t, system)[2]
       /** How far it reaches in a direction of the screen. Rings are seen at an angle. */
-      const reach = (way: Vec3) => (Math.max(outlineOf(id), pole ? rings.outer * Math.sqrt(1 - dot(pole, way) ** 2) : 0) * pxPerKm) / w
+      const reach = (way: Vec3) => (Math.max(wholeOf(id), pole ? rings.outer * Math.sqrt(1 - dot(pole, way) ** 2) : 0) * pxPerKm) / w
       const spot = { x, y, w: reach(basis.right), h: reach(basis.up) }
       const seen = x - spot.w > 0 && x + spot.w < innerWidth && y - spot.h > 0 && y + spot.h < innerHeight && !blocked.some((b) => x > b.l && x < b.r && y > b.t && y < b.b)
       if (seen) framed = id
@@ -2873,7 +2945,8 @@ async function start() {
       if (plain || ride || camera.travels) return false
       const seen = ({ visible, x, y, radius: r }: Placement) => visible && x + r > 0 && x - r < innerWidth && y + r > 0 && y - r < innerHeight &&
         (r > SEEN || !blocked.some((b) => x > b.l && x < b.r && y > b.t && y < b.b))
-      return !places.some((p) => seen(p) && (p.radius > SEEN || LANDMARKS.includes(p.id) || (p.id !== target && p.id !== selected())))
+      // Up close to a spacecraft, too: they show what its antenna points to.
+      return !places.some((p) => seen(p) && ((p.radius > SEEN && !isProbe(p.id as BodyId)) || LANDMARKS.includes(p.id) || (p.id !== target && p.id !== selected())))
     }
     /** With the distance from what is chosen, as on its card. Without that, from where one is. */
     function wayTo(id: BodyId) {
@@ -2980,7 +3053,8 @@ async function start() {
       const whole = chosen(id)
       // Even the longest orbit stays within twice its middle distance.
       const near = () => inView(toView(system.anchor(of, t), focus, basis), 2 * system.reachKm(of, t))
-      const shown = aids > 0 && settings.orbits && !chart && orbitPx(of) * (partner?.share ?? 1) > 24 && (whole || (!b.minor && !early(b))) && near()
+      // Up close, the path of a spacecraft would only be a stroke through the middle of it.
+      const shown = aids > 0 && settings.orbits && !chart && !(b.model && stageOf(id) === 2) && orbitPx(of) * (partner?.share ?? 1) > 24 && (whole || (!b.minor && !early(b))) && near()
       if (!shown || (!whole && !lines.has(lineName(id, partner)) && performance.now() > patience)) return
       const line = lineOf(id, partner)
       const { path, drawn } = line
@@ -3063,7 +3137,7 @@ async function start() {
     const left = togo(0)
     const seen = basisOf({ yaw: POSES.row.yaw + opening.yaw * left, pitch: POSES.row.pitch + opening.pitch * left })
     const toSun = add(add(scale(seen.right, light[0]), scale(seen.up, light[1])), scale(seen.forward, light[2]))
-    for (const [id, globe] of scene.globes) if (!spots.has(id)) globe.show(0)
+    for (const [id, solid] of scene.solids) if (!spots.has(id)) solid.show(0)
     const first = ROW.findIndex(({ id }) => id === opening.from)
     const [aside, long] = [down ? scale(ROW_BASIS.up, -1) : ROW_BASIS.right, row!.long]
     places = [...spots].map(([id, spot], i) => {

@@ -23,6 +23,8 @@ const ICONS = {
   flash: '<circle cx="12" cy="12" r="3.6"/><path d="M4.6 4.6 6.7 6.7a7.5 7.5 0 0 0 0 10.6l-2.1 2.1a10.5 10.5 0 0 1 0-14.8zM19.4 4.6a10.5 10.5 0 0 1 0 14.8l-2.1-2.1a7.5 7.5 0 0 0 0-10.6z"/>',
   share: '<path d="M3 7h7v3H6v8h12v-4h3v7H3z"/><path d="M12.5 3H21v8.5l-3-3-5.8 5.8-2.5-2.5L15.5 6z"/>',
   details: '<path fill-rule="evenodd" d="M3 3h18v18H3zM7 7h10v2H7zM7 11h10v2H7zM7 15h6v2H7z"/>',
+  // A spacecraft with a wing on each side.
+  craft: '<path d="M8.5 6h7v12h-7z"/><g><path d="M0 8.5h7v7H0z"/><path d="M17 8.5h7v7h-7z"/></g>',
   // The brackets around what is chosen.
   center: '<path d="M2 2h7v3H5v4H2zM15 2h7v7h-3V5h-4zM2 15h3v4h4v3H2zM19 15h3v7h-7v-3h4z"/><circle cx="12" cy="12" r="3.2"/>',
   close: '<path d="m5 2.8 7 7 7-7L21.2 5l-7 7 7 7-2.2 2.2-7-7-7 7L2.8 19l7-7-7-7z"/>',

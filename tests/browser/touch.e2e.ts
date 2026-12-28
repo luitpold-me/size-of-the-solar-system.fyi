@@ -429,14 +429,16 @@ test('the way back to the middle keeps clear of the ruler and of the other butto
   await page.setViewportSize({ width: 360, height: 661 })
   await start(page, 'free')
   const center = page.locator('#center')
-  for (const id of ['saturn', 'enceladus'] as const) {
+  // On the narrow one, the third button of a moon goes to a line of its own. On the wide one, all three stand beside this button.
+  for (const [id, width] of [['saturn', 360], ['enceladus', 360], ['saturn', 412], ['enceladus', 412]] as const) {
+    await page.setViewportSize({ width, height: 661 })
     await goTo(page, id)
     await fingers(page, [[80, 200]], [[300, 320]])
     await expect(center).toBeVisible()
     const box = (await center.boundingBox())!
     for (const other of await page.locator('#title .act > *, #scale .flag p').all()) {
       const b = (await other.boundingBox())!
-      expect(b.x + b.width <= box.x || b.y + b.height <= box.y || b.y >= box.y + box.height, `${id}: ${await other.textContent()}`).toBe(true)
+      expect(b.x + b.width <= box.x || b.y + b.height <= box.y || b.y >= box.y + box.height, `${id} at ${width} px: ${await other.textContent()}`).toBe(true)
     }
     expect(await center.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
     await center.tap()

@@ -48,6 +48,8 @@ const offline: Plugin = {
     const smallest = new Map<string, number>()
     for (const map of files.map(mapOf)) if (map) smallest.set(map[1], Math.min(smallest.get(map[1]) ?? Infinity, Number(map[2])))
     const isLarge = (name: string) => {
+      // Few people fly up close to all spacecraft.
+      if (name.startsWith('assets/craft-')) return true
       const map = mapOf(name)
       return map !== null && Number(map[2]) > smallest.get(map[1])!
     }

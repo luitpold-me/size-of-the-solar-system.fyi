@@ -40,9 +40,9 @@ export function formatSize(km: number, digits: number) {
 }
 
 /** Length, width, and height, all in the unit that fits the longest. */
-export function formatSides(sides: number[]) {
+export function formatSides(sides: number[], digits = 4) {
   const [unit, km] = us ? (sides[0] < MILE_KM ? ['ft', FOOT_KM] as const : [KM, MILE_KM] as const) : sides[0] < 1 ? ['m', 0.001] as const : ['km', 1] as const
-  return `${sides.map((side) => sig(side / km)).join(' × ')} ${unit}`
+  return `${sides.map((side) => sig(side / km, digits)).join(' × ')} ${unit}`
 }
 
 /** From one length to another, as rough as the source gives them. */

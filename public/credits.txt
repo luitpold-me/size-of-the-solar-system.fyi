@@ -134,6 +134,18 @@ Shapes (shape-*.bin, shapes.json)
                       System, https://doi.org/10.26033/ewy3-jy61 (Cassini, NASA)
 
 
+Models of spacecraft (craft-*.bin, craft-*.webp, craft.json)
+
+  Voyager, Cassini    NASA Visualization Technology Applications and Development (VTAD),
+                      https://science.nasa.gov/resource/voyager-3d-model/ and
+                      https://science.nasa.gov/resource/cassini-3d-model/
+  James Webb          NASA/Goddard Space Flight Center,
+                      https://science.nasa.gov/3d-resources/james-webb-space-telescope-a/
+  Changed: size, file format, colors, and shine. The two long antennas of Voyager are brought to their real length.
+  Cassini is split into parts that were there at different times. James Webb has fewer triangles, and one part of the
+  flap at its end is replaced by the mirror image of another.
+
+
 Hubble OPAL program: clouds of Jupiter and Saturn, brightness and color of the rings
 
   NASA, ESA, A. A. Simon, M. H. Wong. License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/

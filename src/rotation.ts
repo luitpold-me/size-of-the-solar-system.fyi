@@ -2,6 +2,7 @@ import { info } from './bodies.ts'
 import { cross } from './elements.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { dot, length, physical, scale, sub, unit, type BodyId, type SolarSystem } from './system.ts'
+import { fromUnix } from './time.ts'
 
 const RAD = Math.PI / 180
 /** Obliquity Horizons uses for its ecliptic J2000 axes: 84381.448 arcseconds. */
@@ -68,11 +69,33 @@ export function equatorOf(t: number): Axes {
   return [x, cross(pole, x), pole]
 }
 
+const since = (date: string) => fromUnix(Date.parse(date) / 1000)
+
+/**
+ * What a spacecraft keeps its z axis turned to, and from when on, in days since J2000. How far it is turned around that
+ * is not used here, and neither is what it did for a few hours. Its card says so.
+ */
+const AIMS: Partial<Record<BodyId, { from?: number; at: BodyId; away?: true }[]>> = {
+  // In their first weeks, the Voyagers kept their antenna about 15° beside the Sun. The moments of the turns are from JPL's files
+  // of how the probes were turned: https://naif.jpl.nasa.gov/pub/naif/VOYAGER/kernels/ck/ and .../CASSINI/kernels/ck/.
+  voyager1: [{ at: 'sun' }, { from: since('1977-11-09T20:30Z'), at: 'earth' }],
+  voyager2: [{ at: 'sun' }, { from: since('1977-10-31T23:00Z'), at: 'earth' }],
+  // Close to the Sun, its antenna was its sunshade. Only while Earth stood nearly in the same direction, it could point there.
+  cassini: [{ at: 'sun' }, { from: since('1998-12-28T05:00Z'), at: 'earth' }, { from: since('1999-01-21T19:30Z'), at: 'sun' }, { from: since('2000-02-01T21:45Z'), at: 'earth' }],
+  // This axis stands on the sunshield. The telescope looks along the x axis, at a right angle to it.
+  webb: [{ at: 'sun', away: true }],
+}
+function aimed(id: BodyId, t: number, system: SolarSystem) {
+  const { at, away } = AIMS[id]!.findLast(({ from = -Infinity }) => t >= from)!
+  return around(scale(unit(sub(system.position(at, t), system.position(id, t))), away ? -1 : 1))
+}
+
 /**
  * Which way a body faces. The published models of many small moons turn a little too fast or too slowly, and after
  * some decades they look away from the planet they are locked to. Those take only the axis from the model.
  */
 export function axesOf(id: BodyId, t: number, system: SolarSystem): Axes {
+  if (AIMS[id]) return aimed(id, t, system)
   const axes = bodyAxes(id, t)
   if (!physical(id)?.faces) return axes
   const [, , z] = axes

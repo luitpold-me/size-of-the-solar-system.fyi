@@ -13,7 +13,9 @@ const dwarf = (name: string, more = {}) => ({ name, kind: 'Dwarf planet', look: 
 const moon = (name: string, parent: string, rank = 2, more = {}) => ({ name, kind: `Moon of ${parent}`, look: 'moon' as Look, rank, parent: parent.toLowerCase(), ...more })
 const asteroid = (name: string, more = {}) => ({ name, kind: 'Asteroid', look: 'moon' as Look, rank: 1.5, minor: true, ...more })
 const probe = (name: string, more = {}) => ({ name, kind: 'Space probe', also: 'Spacecraft', look: 'probe' as Look, rank: 2.6, ...more })
-const leaving = (name: string) => probe(name, { rank: 3, leaving: true })
+const leaving = (name: string, more = {}) => probe(name, { rank: 3, leaving: true, ...more })
+/** Spacecraft that can be seen up close. The two Voyagers are the same. */
+export type ModelId = 'voyager' | 'cassini' | 'webb'
 
 interface Entry {
   /** Moons keep theirs in every language, but not our own. */
@@ -35,6 +37,8 @@ interface Entry {
   minor?: boolean
   /** On its way out of the solar system. */
   leaving?: boolean
+  /** What it looks like up close. */
+  model?: ModelId
   /** Out among the stars, where distances are light-years. */
   deep?: boolean
   /** One of hundreds of moons of unknown size: a dot, with a marker only while it is chosen or pointed at. */
@@ -156,12 +160,12 @@ const TABLE = {
   bennu: asteroid('Bennu', { article: '101955_Bennu' }),
   didymos: asteroid('Didymos', { article: '65803_Didymos' }),
   apophis: asteroid('Apophis', { article: '99942_Apophis', rank: 1.6 }),
-  voyager1: leaving('Voyager 1'),
-  voyager2: leaving('Voyager 2'),
+  voyager1: leaving('Voyager 1', { model: 'voyager' }),
+  voyager2: leaving('Voyager 2', { model: 'voyager' }),
   pioneer10: leaving('Pioneer 10'),
   pioneer11: leaving('Pioneer 11'),
   newhorizons: leaving('New Horizons'),
-  webb: probe('James Webb', { kind: 'Space telescope', article: 'James_Webb_Space_Telescope' }),
+  webb: probe('James Webb', { kind: 'Space telescope', model: 'webb', article: 'James_Webb_Space_Telescope' }),
   parker: probe('Parker Solar Probe'),
   solarorbiter: probe('Solar Orbiter'),
   bepicolombo: probe('BepiColombo'),
@@ -177,7 +181,7 @@ const TABLE = {
   clipper: probe('Europa Clipper'),
   juice: probe('Juice', { article: 'Jupiter_Icy_Moons_Explorer' }),
   ulysses: probe('Ulysses', { article: 'Ulysses_(spacecraft)' }),
-  cassini: probe('Cassini', { article: 'Cassini%E2%80%93Huygens' }),
+  cassini: probe('Cassini', { model: 'cassini', article: 'Cassini%E2%80%93Huygens' }),
   sgra: { name: 'Sagittarius A*', kind: 'Black hole', also: 'Sgr A* Center of the Milky Way', look: 'hole' as Look, rank: 4, deep: true, article: 'Sagittarius_A*' },
 } satisfies Record<string, Entry>
 
