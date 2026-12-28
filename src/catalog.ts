@@ -2,19 +2,22 @@
  * The stars that have no name of their own and go by a number. There are thousands, so each is only a dot until somebody
  * points at it, looks for it, or comes close. Then it becomes an object like all others. Made by scripts/build-catalog.ts.
  */
-import { STARS, info, meet, type Body, type BodyId } from './bodies.ts'
+import { STARS, info, isStar, meet, type Body, type BodyId } from './bodies.ts'
 import type { SourceId } from './facts.ts'
 import { wayOf, type StarTable } from './stars.ts'
 import { learn, type Physical, type SolarSystem } from './system.ts'
 import { tr } from './words.ts'
 
 type Numbers = [at: number, hip: number, hr: number, hd: number, letter: string, gliese: string, con: string, type: string, planets: number]
-/** Radius in km, how far off it may be as a share of it, temperature in kelvin and how far off that may be, color and edge as a place in `looks`, sources as places in theirs, and 1 if it may be two stars, or pulsate. */
-type Size = [km: number, off: number, kelvin: number, kelvinOff: number, look: number, size: number, heat: number, doubtful: number]
-type Row = Numbers | [...Numbers, dot: 'double' | 'disagree'] | [...Numbers, ...Size]
+/** Why there is no size, and whose estimates that concerns. */
+type Dot = [why: 'double' | 'disagree', ...from: number[]]
+/** Radius in km, how far off it may be as a share of it, temperature in kelvin and how far off that may be, color and edge as a place in `looks`, and who says how large and how hot it is, as places in `sources`. */
+type Size = [km: number, off: number, kelvin: number, kelvinOff: number, look: number, size: number, heat: number, kind: 0 | 1 | 2]
+/** What `kind` means: an estimate, one that is doubtful because the star may be two, or pulsate, and a measured size. */
+const KINDS = ['plain', 'doubtful', undefined] as const
+type Row = [...Numbers, ...([] | Dot | Size)]
 export interface CatalogFile {
-  sizes: SourceId[]
-  heats: SourceId[]
+  sources: SourceId[]
   /** Red, green, and blue of the middle, and how each of them fades toward the edge. */
   looks: number[][]
   stars: Row[]
@@ -23,9 +26,14 @@ export interface CatalogFile {
 }
 
 /** Whether a link leads to one of these stars, by their short names below. */
-export const isNumbered = (link: string) => /(?:^#?|[=&/])(?:hip|hr|gl)-\d/.test(link)
+export const isNumbered = (link: string) => /(?:^#?|[=&/])(?:hip|hr|gl)-\d/i.test(link)
 const idOf = ([, hip, hr, , , gliese]: Row) => (hip ? `hip-${hip}` : gliese ? `gl-${gliese.replace(/^Gliese |\s/g, '').toLowerCase()}` : `hr-${hr}`) as BodyId
 
+/** "Gliese 65 A" as people type it: gliese65a, gj65a, gl65a. */
+const typed = (number: string) => {
+  const own = number.toLowerCase().replace(/[^a-z0-9]/g, '')
+  return own.startsWith('gliese') ? [own, own.replace('gliese', 'gj'), own.replace('gliese', 'gl')] : [own]
+}
 const numbersOf = (hip: number, hr: number, hd: number, gliese: string) => [gliese, hr && `HR ${hr}`, hip && `HIP ${hip}`, hd && `HD ${hd}`].filter((x) => x) as string[]
 
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -39,6 +47,8 @@ export class Catalog {
   /** Every star with a card, by its place in the table. */
   private readonly ids = new Map<number, BodyId>(STARS.map((s) => [s.at, s.id]))
   private readonly met = new Set<BodyId>()
+  /** Links by number also lead to those with a name. */
+  private readonly named = new Map<string, BodyId>()
   /** What the search looks through, made when it is first needed. */
   private index: { id: BodyId; at: number; name: string; numbers: string[]; words: string[] }[] | null = null
 
@@ -50,6 +60,10 @@ export class Catalog {
       this.rows.set(idOf(row), row)
       this.ids.set(row[0], idOf(row))
     }
+    for (const [at, hip, hr] of file.named) {
+      if (hip) this.named.set(`hip-${hip}`, this.ids.get(at)!)
+      if (hr) this.named.set(`hr-${hr}`, this.ids.get(at)!)
+    }
   }
 
   /** The star at a place in the table, as an object with a card. A few companions have no number, and so no card. */
@@ -59,10 +73,11 @@ export class Catalog {
   }
 
   /** The same by its short name, like `hip-418`. */
-  known(id: string): BodyId | undefined {
-    const row = this.rows.get(id as BodyId)
-    if (row && !this.met.has(id as BodyId)) this.greet(id as BodyId, row)
-    return row || STARS.some((s) => s.id === id) ? (id as BodyId) : undefined
+  known(link: string): BodyId | undefined {
+    const id = link.toLowerCase() as BodyId
+    const row = this.rows.get(id)
+    if (row && !this.met.has(id)) this.greet(id, row)
+    return row || isStar(id) ? id : this.named.get(id)
   }
 
   private namesOf([, hip, hr, hd, letter, gliese]: Row) {
@@ -73,25 +88,31 @@ export class Catalog {
   }
 
   private greet(id: BodyId, row: Row) {
-    const [at, , , , , , con, type, planets] = row
+    const [at, hip, hr, hd, , gliese, con, type, planets] = row
     const { name, numbers } = this.namesOf(row)
     const { magnitude, older } = this.table
+    const from: SourceId[] = [...(hip ? ['hipparcos'] as const : []), ...(hr || hd ? ['brightStars'] as const : []), ...(gliese ? ['neighborSizes'] as const : [])]
     this.met.add(id)
     learn(id, this.physicalOf(row, planets))
-    const record = `https://simbad.cds.unistra.fr/simbad/sim-id?Ident=${encodeURIComponent((numbers.find((x) => x.startsWith('HIP')) ?? numbers[0]).replace('Gliese', 'GJ'))}`
-    meet({ id, name, at, con, mag: magnitude[at] / 1000, article: 'Star', numbers: numbers.join(', '), ...(type && { type }), ...(older[at] === 2 && { across: true }) }, record)
+    const record = `https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=${encodeURIComponent((numbers.find((x) => x.startsWith('HIP')) ?? numbers[0]).replace('Gliese', 'GJ'))}`
+    meet({ id, name, at, con, mag: magnitude[at] / 1000, article: 'Star', numbers: { text: numbers.join(', '), from, type: hr ? 'brightStars' : 'neighborSizes' }, ...(type && { type }), ...(older[at] === 2 && { across: true }) }, record)
     this.system.add(id, wayOf(id, at, this.table))
   }
 
   private physicalOf(row: Row, planets: number): Physical {
     const more = planets ? { planets } : {}
-    if (row.length === 9) return { ...more, from: {} }
-    if (row.length === 10) return { ...more, dot: row[9], from: {} }
-    const [km, off, kelvin, kelvinOff, look, size, heat, doubtful] = row.slice(9) as Size
-    const [r, g, b, ...edge] = this.file.looks[look]
+    const rest = row.slice(9) as [] | Dot | Size
+    const { sources, looks } = this.file
+    if (!rest.length) return { ...more, from: {} }
+    if (typeof rest[0] === 'string') {
+      const [why, ...from] = rest as Dot
+      return { ...more, dot: { why, from: from.map((i) => sources[i]) }, from: {} }
+    }
+    const [km, off, kelvin, kelvinOff, look, size, heat, kind] = rest as Size
+    const [r, g, b, ...edge] = looks[look]
     return {
-      ...more, radii: [km, km, km], from: { size: this.file.sizes[size], heat: this.file.heats[heat] },
-      light: { color: [r, g, b], edge, kelvin: [kelvin], off, guess: doubtful ? 'doubtful' : 'plain', ...(kelvinOff && { kelvinOff }) },
+      ...more, radii: [km, km, km], from: { size: sources[size], heat: sources[heat] },
+      light: { color: [r, g, b], edge, kelvin: [kelvin], off, guess: KINDS[kind], ...(kelvinOff && { kelvinOff }) },
     }
   }
 
@@ -111,7 +132,7 @@ export class Catalog {
       }),
     ]
     return this.index.flatMap(({ id, at, name, numbers, words: own }) => {
-      const number = numbers.find((x) => (x.startsWith('Gliese') ? ['Gliese', 'GJ', 'Gl'] : [x]).some((short) => wordsIn(x.replace('Gliese', short)).join('') === all))
+      const number = /\d/.test(all) && numbers.find((x) => typed(x).includes(all))
       if (!number && !(own.length && words.every((w) => own.some((x) => x.startsWith(w))))) return []
       return [{ id, name, kind: number && number !== name ? `${tr('Star')}, ${number}` : 'Star', magnitude: this.table.magnitude[at] }]
     }).sort((a, b) => a.magnitude - b.magnitude)

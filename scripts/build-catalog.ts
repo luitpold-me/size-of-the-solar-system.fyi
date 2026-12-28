@@ -3,7 +3,7 @@
  * their own, and for all whose size nobody has measured, the size that a catalog estimates.
  *
  * estimates.json is for the stars with a name and belongs to the first picture. catalog.json is for all others and follows later.
- * Nothing in them comes from HYG, or the licenses would not allow it: stars.bin only says where to look.
+ * Nothing in them comes from HYG, or the licenses would not allow it: stars.bin only says where to look, and for how bright a star.
  */
 import { readFile, writeFile } from 'node:fs/promises'
 import { STARS } from '../src/bodies.ts'
@@ -17,7 +17,7 @@ import { gaia, paper } from './download.ts'
 import { GREEK, OF } from './letters.ts'
 import { planetsOf } from './planets.ts'
 import { edgeOf, lightOf } from './starlight.ts'
-import { bright, heatOf, middle, round } from './suns.ts'
+import { bright, fromTables, heatOf, middle, round } from './suns.ts'
 
 const RAD = Math.PI / 180
 const SUN_KM = 695700
@@ -78,14 +78,22 @@ function match<T extends Entry>(name: string, entries: T[], year: number, arcsec
   console.log(`${name}: ${found.size} of ${ours.length} stars`)
   return found
 }
-/** The closest one of about the same brightness. */
-const alike = (magnitudes: number) => ({ mag }: Ours, entry: Entry, away: number) => (entry.mag !== undefined && Math.abs(entry.mag - mag) > magnitudes ? null : away)
+/** The two stars of a pair stand next to each other, so brightness has to tell them apart: a magnitude counts as much as six arcseconds. The catalogs of single stars and of pairs differ by up to 0.75, for two that are alike. */
+const alike = ({ mag }: Ours, entry: Entry, away: number) => {
+  const off = entry.mag === undefined ? 0.5 : Math.abs(entry.mag - mag)
+  return off > 1 ? null : away / 6 + off
+}
 
 // ---- numbers and names -------------------------------------------------------------------
-const hip = match('Hipparcos', (await gaia('SELECT p.hip, p.ra, p.dec, p.hp_mag FROM public.hipparcos_newreduction AS p WHERE (p.hp_mag < 7.5 OR p.plx > 90)'))
-  .map((r) => ({ hip: +r.hip, ra: +r.ra * RAD, dec: +r.dec * RAD, mag: +r.hp_mag })), 1991.25, 8, alike(1.2))
+const hip = match('Hipparcos', (await paper('I/239/hip_main', ['HIP', 'HD', 'Vmag', '_RAJ2000', '_DEJ2000'], '&Vmag=%3C16')).filter((r) => r[3])
+  .map(([number, hd, mag, ra, dec]) => ({ hip: +number, hd: +hd, ra: +ra * RAD, dec: +dec * RAD, mag: mag === '' ? undefined : +mag })), 2000, 40, alike)
 const brightStars = match('Bright Star Catalogue', (await paper('V/50/catalog', ['HR', 'Name', 'HD', 'Vmag', 'SpType', '_RAJ2000', '_DEJ2000'])).filter((r) => r[5])
-  .map(([hr, name, hd, mag, type, ra, dec]) => ({ hr: +hr, name, hd: +hd, type, ra: +ra * RAD, dec: +dec * RAD, mag: mag === '' ? undefined : +mag })), 2000, 12, alike(0.8))
+  .map(([hr, name, hd, mag, type, ra, dec]) => ({ hr: +hr, name, hd: +hd, type, ra: +ra * RAD, dec: +dec * RAD, mag: mag === '' ? undefined : +mag })), 2000, 40, (star, entry, away) => {
+  // Where both catalogs give a number of Henry Draper, it says for sure who is who.
+  const hd = hip.get(star.at)?.hd
+  return hd && entry.hd && hd !== entry.hd ? null : alike(star, entry, away)
+})
+const hdOf = (star: Ours) => hip.get(star.at)?.hd || brightStars.get(star.at)?.hd || 0
 /** "33 Piscium" from "33    Psc", "Kappa-1 Sculptoris" from "Kap1Scl", and the letter alone where there is a number, too. */
 function designation(name: string) {
   const [, number, letter, nth, con] = /^\s*(\d+)?\s*([A-Z][a-z]{1,2})?\s*(\d)?\s*([A-Z][A-Za-z]{2})$/.exec(name) ?? []
@@ -96,16 +104,32 @@ function designation(name: string) {
 /** Neighbors within 10 parsecs. The table follows each of them in up to three ways, with the same size and heat. */
 interface Near extends Entry { gliese: string; type: string; kind: string; ly: number[]; suns: number; off: number; kelvin: number; kelvinOff: number }
 const neighbors = new Map<string, Near>()
-for (const r of await gaia('SELECT gliese, common_name, objtype, sptype, ra, dec, parallax, g_mag, radius, radius_error, teff, teff_error FROM gaiadr4.nearest_stars_dynamics')) {
+for (const r of await gaia('SELECT gliese, common_name, objtype, sptype, ra, dec, parallax, g_mag, bp_rp, radius, radius_error, teff, teff_error FROM gaiadr4.nearest_stars_dynamics')) {
   if (!r.ra || !r.parallax) continue
   const [key, ly] = [`${r.gliese} ${r.common_name}`, (1000 / +r.parallax) * PARSEC_LY]
   const known = neighbors.get(key)
   if (known) known.ly.push(ly)
-  else neighbors.set(key, { gliese: r.gliese, type: r.sptype, kind: r.objtype, ly: [ly], suns: +r.radius, off: +r.radius_error / +r.radius, kelvin: +r.teff, kelvinOff: +r.teff_error, ra: +r.ra * RAD, dec: +r.dec * RAD, mag: r.g_mag ? +r.g_mag : undefined })
+  else {
+    // From Gaia's magnitude to that of the eye, by color, as in the documentation of its third data release. Without a color, that of a red dwarf.
+    const x = r.bp_rp ? +r.bp_rp : r.objtype === 'WD' ? 0.3 : 2.6
+    const mag = r.g_mag ? +r.g_mag + 0.02704 - 0.01424 * x + 0.2156 * x ** 2 - 0.01426 * x ** 3 : undefined
+    neighbors.set(key, { gliese: r.gliese, type: r.sptype, kind: r.objtype, ly: [ly], suns: +r.radius, off: +r.radius_error / +r.radius, kelvin: +r.teff, kelvinOff: +r.teff_error, ra: +r.ra * RAD, dec: +r.dec * RAD, mag })
+  }
 }
-/** Old places of faint stars can be off by a minute of arc, but the distance gives them away. Of two that belong together, brightness tells which is which: red dwarfs are about 1.3 magnitudes brighter for Gaia. */
-const nearest = match('Nearest stars', [...neighbors.values()], 2017.5, 120, (star, near, away) =>
-  (Math.min(...near.ly.map((ly) => Math.abs(ly / star.ly - 1))) > 0.02 ? null : away / 10 + (near.mag === undefined ? 1 : Math.abs(star.mag - near.mag - 1.3))))
+const letterOf = (name = '') => / ([A-D])$/.exec(name)?.[1]
+/** Old places of faint stars can be off by a minute of arc, but the distance gives them away. Of two that belong together, the letter tells which is which, or else the brightness. */
+const nearest = match('Nearest stars', [...neighbors.values()], 2017.5, 120, (star, near, away) => {
+  const [ours, theirs] = [letterOf(names.get(star.at)?.name), letterOf(near.gliese)]
+  if (Math.min(...near.ly.map((ly) => Math.abs(ly / star.ly - 1))) > 0.02 || (ours && theirs && ours !== theirs)) return null
+  return away / 60 + (near.mag === undefined ? 2 : Math.abs(near.mag - star.mag))
+})
+const systemOf = ({ gliese }: Near) => gliese.replace(/\s*[A-D]+$/, '')
+/** Neighbors that stand for two stars here, because the second one, less than an arcsecond away, is not in our list. */
+const [known_, blended] = [new Set(nearest.values()), new Set<number>()]
+for (const [at, near] of nearest) for (const other of neighbors.values()) {
+  if (other === near || known_.has(other) || !other.gliese || systemOf(other) !== systemOf(near)) continue
+  if (Math.hypot((other.ra - near.ra) * Math.cos(near.dec), other.dec - near.dec) < (1 / 3600) * RAD) blended.add(at)
+}
 
 // Roman 1987: which constellation a place belongs to, for the sky as it was in 1875.
 const borders = (await paper('VI/42/data', ['RA_low', 'RA_up', 'DE_low', 'const'])).map(([from, to, low, con]) => ({ from: +from, to: +to, low: +low, con }))
@@ -125,10 +149,20 @@ function constellationOf({ ra, dec }: Entry) {
 /** JMMC Stellar Diameters Catalogue, Chelli 2016 and Bourges 2014, from brightness in visible and infrared light. Two of its flags: a double closer than an arcsecond, and a kind of star that may be a double or pulsate. */
 const [DOUBLE, DOUBTFUL] = [2, 4]
 const jmmc = match('JMMC', (await paper('II/346/jsdc_v2', ['Vmag', 'LDD', 'e_LDD', 'CalFlag', '_RAJ2000', '_DEJ2000'], '&Vmag=%3C7')).filter((r) => +r[1])
-  .map(([mag, mas, off, flag, ra, dec]) => ({ mag: +mag, mas: +mas, off: +off / +mas, flag: +flag, ra: +ra * RAD, dec: +dec * RAD })), 2000, 5, alike(0.5))
-/** Doubles closer than an arcsecond, from the Washington Double Star Catalog, for the stars that JMMC does not have. */
-const doubles = match('Close doubles', (await paper('B/wds/wds', ['_RAJ2000', '_DEJ2000', 'mag1'], '&sep2=%3C1')).filter((r) => r[0] && r[2])
-  .map(([ra, dec, mag]) => ({ ra: +ra * RAD, dec: +dec * RAD, mag: +mag })), 2000, 10, alike(1))
+  .map(([mag, mas, off, flag, ra, dec]) => ({ mag: +mag, mas: +mas, off: +off / +mas, flag: +flag, ra: +ra * RAD, dec: +dec * RAD })), 2000, 10, (star, entry, away) => (Math.abs(entry.mag - star.mag) > 0.5 ? null : alike(star, entry, away)))
+/** Doubles closer than an arcsecond, from the Washington Double Star Catalog. A pair with the note X was seen once and never again, and what is 7 magnitudes fainter adds no light. That includes a planet, the one of Beta Pictoris. */
+const pairs = new Map<string, Entry & { mag: number; real: boolean }>()
+for (const [system, comp, sep, mag1, mag2, notes, ra, dec] of await paper('B/wds/wds', ['WDS', 'Comp', 'sep2', 'mag1', 'mag2', 'Notes', '_RAJ2000', '_DEJ2000'], '&sep2=%3C1')) {
+  if (!ra || !mag1 || !sep) continue
+  // "BC" and "Ba,Bb" are about B.
+  const key = `${system} ${comp[0] ?? 'A'}`
+  const real = !notes.includes('X') && !(+mag2 - +mag1 > 7)
+  const known = pairs.get(key)
+  pairs.set(key, { ra: +ra * RAD, dec: +dec * RAD, mag: Math.min(+mag1, known?.mag ?? Infinity), real: real || (known?.real ?? false) })
+}
+const doubles = match('Close doubles', [...pairs.values()], 2000, 20, alike)
+/** Whether it is two stars or more. JMMC took this from the same catalog in 2017, so that counts only for what is not in it now. */
+const isDouble = (star: Ours) => blended.has(star.at) || (doubles.get(star.at)?.real ?? Boolean((jmmc.get(star.at)?.flag ?? 0) & DOUBLE))
 
 interface Seen { kelvin: number; kelvinOff?: number; suns?: number; off?: number }
 /** Gaia's own estimates, from the colors of its light and, if there is no such size, from its spectra. */
@@ -138,7 +172,21 @@ const seen = new Map((await gaia(`SELECT h.original_ext_source_id AS hip, g.ruwe
     return [+r.hip, { kelvin: +r.teff_esphs || +r.teff_gspspec || +r.teff_gspphot, ...(suns && { suns, off: (high - low) / 2 / suns }) }]
   }))
 
-const measured = new Map(Object.entries(suns as unknown as Record<string, Physical>).filter(([, s]) => s.radii).map(([id, s]) => [id, s]))
+/** Radius in Suns from the width in the sky, in thousandths of an arcsecond. */
+const sunsOf = (mas: number, { ly }: Ours) => ((mas / 2 / 3.6e6) * RAD * ly * LY_KM) / SUN_KM
+/** Radii in Suns of what telescopes have measured, under the same conditions with a name and without. Null for the flat ones, whose size depends on the side. */
+interface Known { suns: number | null; off: number; gravity: number; from: SourceId; heat: Heat }
+const measured = new Map<number, Known>()
+for (const star of ours) {
+  if (star.id) {
+    const s = (suns as unknown as Record<string, Physical>)[star.id]
+    if (s?.radii) measured.set(star.at, { suns: s.radii[0] === s.radii[2] ? s.radii[0] / SUN_KM : null, off: s.light!.off!, gravity: 4, from: s.from.size!, heat: { kelvin: s.light!.kelvin[0], from: s.from.heat! } })
+    continue
+  }
+  const hd = hdOf(star)
+  const m = hd ? fromTables({ hd: String(hd), ra: star.ra, dec: star.dec }) : undefined
+  if (m) measured.set(star.at, { suns: sunsOf(m.mas, star), off: Math.hypot(m.off / m.mas, star.error), gravity: m.gravity, from: m.size, heat: { kelvin: m.kelvin, off: m.kelvinOff, from: m.heat } })
+}
 /** Swells and shrinks by so much that one size would be wrong: Mira, and Eta Aquilae within a week. */
 const UNSTEADY = new Set(['star-mira', 'star-pagru'])
 /** Two estimates may differ by as much as a distance may be off. */
@@ -150,51 +198,69 @@ const HOTTEST = 46000
 
 type From = 'jmmc' | 'dr4' | 'neighborSizes'
 interface Guess { suns: number; off: number; from: From }
-/** What each catalog says, as radius in Suns at the distance shown here. */
+/** Spectral type, as far as a catalog gives one. */
+const typeOf = (star: Ours) => brightStars.get(star.at)?.type || nearest.get(star.at)?.type || ''
+/** What each catalog says, as radius in Suns at the distance shown here. Gaia takes the coolest giants for about half as wide as they are measured. */
 function guessesOf(star: Ours): Guess[] {
   const out: Guess[] = []
   const near = nearest.get(star.at)
   // For larger stars, this table uses a formula beyond what it was made for.
   if (near?.suns && near.kind !== '*') out.push({ suns: near.suns, off: near.off, from: 'neighborSizes' })
   const j = jmmc.get(star.at)
-  if (j) out.push({ suns: (((j.mas / 2 / 3.6e6) * RAD) * star.ly * LY_KM) / SUN_KM, off: j.off, from: 'jmmc' })
+  if (j) out.push({ suns: sunsOf(j.mas, star), off: j.off, from: 'jmmc' })
   // Where its distance is not good enough to be used here, neither is the size that follows from it.
   const g = star.from === 'dr4' ? seen.get(hip.get(star.at)?.hip ?? -1) : undefined
-  if (g?.suns) out.push({ suns: g.suns, off: g.off!, from: 'dr4' })
+  if (g?.suns && !/[CSN]|M[5-9]/.test(typeOf(star))) out.push({ suns: g.suns, off: g.off!, from: 'dr4' })
   return out
 }
 
 const share = (values: number[], part: number) => values.toSorted((a, b) => a - b)[Math.min(values.length - 1, Math.ceil(part * values.length) - 1)]
+/** From where to where each catalog could be tested, in kelvin. */
+const tried = new Map<From, [number, number]>()
 /** How close each catalog comes to what was measured. */
 const tests = Object.fromEntries((['jmmc', 'dr4', 'neighborSizes'] as const).map((from) => {
   const off = ours.flatMap((star) => {
-    const real = star.id && measured.get(star.id)
-    const guess = real && real.radii![0] === real.radii![2] && guessesOf(star).find((g) => g.from === from)
-    return guess ? [{ id: star.id, off: guess.suns / (real.radii![0] / SUN_KM) - 1 }] : []
+    const real = measured.get(star.at)?.suns
+    const guess = real && guessesOf(star).find((g) => g.from === from)
+    return guess ? [{ id: star.id ?? `HR ${brightStars.get(star.at)?.hr}`, off: guess.suns / real - 1, kelvin: measured.get(star.at)!.heat.kelvin }] : []
   })
   const sizes = off.map((x) => Math.abs(x.off))
   console.log(from, off.length, 'tested, half within', share(sizes, 0.5).toFixed(3), 'two thirds', share(sizes, 0.68).toFixed(3), 'nine in ten', share(sizes, 0.9).toFixed(3),
     off.toSorted((a, b) => Math.abs(b.off) - Math.abs(a.off)).slice(0, 6).map((x) => `${x.id} ${x.off.toFixed(2)}`).join(', '))
+  const heats = off.map((x) => x.kelvin)
+  console.log(`${from} was tested from ${Math.min(...heats)} to ${Math.max(...heats)} K`)
+  // Up to a tenth beyond that, or nobody knows how good it is.
+  tried.set(from, [Math.min(...heats) / 1.1, Math.max(...heats) * 1.1])
   return [from, { stars: off.length, usual: round(share(sizes, 0.68), 2), most: round(share(sizes, 0.9), 2) }]
 })) as Record<From, { stars: number; usual: number; most: number }>
 
 // ---- temperatures ------------------------------------------------------------------------
 /** McDonald 2012: temperatures that fit how bright a star is in all colors, from ultraviolet to infrared. */
 const colors = new Map((await paper('J/MNRAS/427/343/table2', ['HIP', 'Teff'])).map(([number, kelvin]) => [+number, +kelvin]))
-/** Roughly from where to where each spectral type goes, giants included. Colors alone take a hot star behind dust for a cool one. */
-const TYPES: Record<string, [low: number, high: number]> = { W: [25000, 2e5], O: [27000, 6e4], B: [9300, 33000], A: [6800, 11500], F: [5500, 8000], G: [4300, 6600], K: [3300, 5700], M: [0, 4300] }
+/** Temperatures of the types from O5 to M8, for dwarfs and for giants, after Pecaut & Mamajek 2013 and van Belle 2021. Only to sort out what cannot be: colors alone take a hot star behind dust for a cool one. */
+const TYPES: [type: number, dwarf: number, giant: number][] = [[5, 41000, 39000], [10, 31000, 27000], [13, 17000, 16500], [15, 15500, 14500], [20, 9700, 9800], [25, 8100, 8100], [30, 7200, 7100], [35, 6550, 6500], [40, 5950, 5500], [45, 5650, 5000], [50, 5280, 4750], [55, 4450, 3980], [60, 3850, 3820], [65, 3030, 3420], [68, 2570, 3100]]
+function belongs(type: string, kelvin: number) {
+  const [, letter, step] = /([OBAFGKM])(\d(?:\.\d)?)?/.exec(type) ?? []
+  // The letters of white dwarfs, as in "DA3", mean something else.
+  if (!letter || type.startsWith('D')) return true
+  const at = 'OBAFGKM'.indexOf(letter) * 10 + (step ? +step : 5)
+  const next = Math.max(1, TYPES.findIndex(([x]) => x >= at))
+  const [low, high] = [TYPES[next - 1], TYPES[next] ?? TYPES.at(-1)!]
+  const share = Math.max(0, Math.min(1, (at - low[0]) / (high[0] - low[0])))
+  const usual = [1, 2].map((k) => low[k] ** (1 - share) * high[k] ** share)
+  // Of peculiar stars, the lines in the spectrum say less about the heat.
+  const room = step && !type.includes('p') ? 1.2 : 1.5
+  return kelvin > Math.min(...usual) / room && kelvin < Math.max(...usual) * room
+}
 interface Heat { kelvin: number; off?: number; from: SourceId }
-/** What the sources say, best first. */
-function heatsOf(star: Ours) {
+/** What the best source says that goes with the type. */
+function heatIn(star: Ours): Heat | null {
   const [spectra, near, number] = [heatOf(star), nearest.get(star.at), hip.get(star.at)?.hip ?? -1]
-  const [low, high] = TYPES[/[OBAFGKMW]/.exec(brightStars.get(star.at)?.type ?? '')?.[0] ?? ''] ?? [0, Infinity]
-  const out: Heat[] = []
-  if (spectra) out.push({ kelvin: spectra.kelvin, off: spectra.kelvinOff, from: 'pastel' })
-  if (near?.kelvin) out.push({ kelvin: near.kelvin, off: near.kelvinOff, from: 'neighborSizes' })
-  for (const [from, kelvin] of [['dr4', seen.get(number)?.kelvin], ['mcdonald2012', colors.get(number)]] as const) {
-    if (kelvin && kelvin >= low && kelvin <= high) out.push({ kelvin, off: kelvin * usual(from, kelvin), from })
-  }
-  return out
+  const all = [
+    spectra && { kelvin: spectra.kelvin, off: spectra.kelvinOff, from: 'pastel' }, near?.kelvin && { kelvin: near.kelvin, off: near.kelvinOff, from: 'neighborSizes' },
+    ...([['dr4', seen.get(number)?.kelvin], ['mcdonald2012', colors.get(number)]] as const).map(([from, kelvin]) => kelvin && { kelvin, off: kelvin * usual(from, kelvin), from }),
+  ] as (Heat | 0 | null | undefined)[]
+  return all.find((h): h is Heat => Boolean(h) && belongs(typeOf(star), (h as Heat).kelvin)) || null
 }
 /** How far they usually are from what spectra say, as a share of the temperature. */
 const scatter: { from: string; low: number; high: number; usual: number }[] = []
@@ -218,47 +284,61 @@ function gravityOf(size: number, kelvin: number) {
   const mass = Math.max(0.1, Math.min(25, (size ** 2 * (kelvin / SUN_KELVIN) ** 4) ** 0.25))
   return Math.max(0, Math.min(5, 4.44 + Math.log10(mass / size ** 2)))
 }
-const heats = new Map(ours.map((star) => [star.at, heatsOf(star)]))
+const heats = new Map(ours.map((star) => [star.at, heatIn(star)]))
 /** How much light the eye gets from each piece of a surface, next to the Sun, in steps of 1% of the temperature. */
 const shine = new Map<number, number>()
 const stepOf = (kelvin: number) => Math.round(Math.log(Math.min(HOTTEST, kelvin)) * 100)
 {
   const visible = ([r, g, b]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b
   const sun = visible(await lightOf(SUN_KELVIN, 4.44))
-  for (const step of new Set([...heats.values()].flat().flatMap((h) => [stepOf(h.kelvin), stepOf(h.kelvin) + WARMER]))) shine.set(step, visible(await lightOf(Math.exp(step / 100), 3.5)) / sun)
+  for (const step of new Set([...heats.values()].flatMap((h) => h ? [stepOf(h.kelvin), stepOf(h.kelvin) + WARMER] : []))) shine.set(step, visible(await lightOf(Math.exp(step / 100), 3.5)) / sun)
 }
 const magnitudes = (light: number) => 2.5 * Math.log10(light)
 /**
  * Size, heat, and distance together say how bright a star has to look. Dust can only take away from that: about 1.8 magnitudes
- * in 3,260 light-years, and less for most. What is still off by as much as 30% in size or 5% in heat would make it is wrong somewhere.
+ * in 3,260 light-years, but hardly ever more than one for stars that the eye can see. What is still off by as much as 30% in size or 5% in heat would make it is wrong somewhere.
  * This finds the hottest stars of all, which Gaia takes for several times as wide as they are.
  */
 function fits(star: Ours, size: number, kelvin: number) {
+  // Gaia sees red dwarfs in other light than the eye, so the faintest neighbors cannot be compared.
+  const magnitude = brightStars.get(star.at)?.mag ?? hip.get(star.at)?.mag
+  if (magnitude === undefined) return true
   const [light, warmer] = [shine.get(stepOf(kelvin))!, shine.get(stepOf(kelvin) + WARMER)!]
   const expected = 4.81 - 5 * Math.log10(size) - magnitudes(light) + 5 * Math.log10(star.ly / PARSEC_LY / 10)
-  const [dimmer, room] = [star.mag - expected, 5 * Math.log10(1 + LIMIT) + magnitudes(warmer / light)]
-  return dimmer > -room && dimmer < room + (1.8 * star.ly) / 3260
+  const [dimmer, room] = [magnitude - expected, 5 * Math.log10(1 + LIMIT) + magnitudes(warmer / light)]
+  return dimmer > -room && dimmer < room + Math.min(1, (1.8 * star.ly) / 3260)
 }
 
 type Why = 'double' | 'disagree'
 const count: Record<string, number> = {}
 const tally = (what: string) => { count[what] = (count[what] ?? 0) + 1 }
-function sizeOf(star: Ours): { suns: number; off: number; from: From; heat: Heat; doubtful: boolean } | Why | null {
-  if (star.id && (measured.has(star.id) || UNSTEADY.has(star.id))) return null
+/** White dwarfs have a physics of their own, and a formula that is only for them. */
+const small = (g: Guess) => g.suns < 0.05
+interface Dot { why: Why; from: SourceId[] }
+interface Sized { suns: number; off: number; from: SourceId; heat: Heat; gravity: number; kind: Kind }
+/** As in src/catalog.ts. */
+type Kind = 0 | 1 | 2
+const [PLAIN, DOUBTFUL_SIZE, MEASURED] = [0, 1, 2] as const
+function sizeOf(star: Ours): Sized | Dot | null {
+  const real = measured.get(star.at)
+  if (star.id && (real || UNSTEADY.has(star.id))) return null
+  if (real) return tally(`measured, ${real.from}`), { ...real, suns: real.suns!, kind: MEASURED }
   const guesses = guessesOf(star)
   const [best] = guesses
   if (!best) return tally('no size'), null
   // The table of neighbors has the two stars of a pair one by one. All others take their light for that of one star.
   const flag = jmmc.get(star.at)?.flag
-  if (best.from !== 'neighborSizes' && (flag === undefined ? doubles.has(star.at) : flag & DOUBLE)) return tally(flag === undefined ? 'double by WDS only' : 'double by JMMC'), 'double'
-  if (guesses.some((g) => Math.max(g.suns, best.suns) / Math.min(g.suns, best.suns) > 1 + LIMIT)) return 'disagree'
+  if (best.from === 'neighborSizes' ? blended.has(star.at) : isDouble(star)) return tally('double'), { why: 'double', from: [best.from === 'neighborSizes' ? best.from : 'wds'] }
+  if (guesses.some((g) => Math.max(g.suns, best.suns) / Math.min(g.suns, best.suns) > 1 + LIMIT)) return tally('disagree'), { why: 'disagree', from: guesses.map((g) => g.from) }
   const off = Math.hypot(Math.max(best.off, tests[best.from].usual), star.error)
   if (off > LIMIT) return tally('too uncertain'), null
-  const some = heats.get(star.at)!
-  if (!some.length) return tally('no temperature'), null
-  const h = some.find(({ kelvin }) => fits(star, best.suns, kelvin))
-  if (!h) return tally(`does not fit, ${best.from}`), 'disagree'
-  return { suns: best.suns, off, from: best.from, heat: h, doubtful: Boolean((flag ?? 0) & DOUBTFUL) }
+  const h = heats.get(star.at)
+  if (!h) return tally('no temperature'), null
+  const [low, high] = tried.get(best.from)!
+  if (!small(best) && (h.kelvin < low || h.kelvin > high)) return tally(`beyond the test, ${best.from}`), null
+  if (!fits(star, best.suns, h.kelvin)) return tally(`does not fit, ${best.from}`), { why: 'disagree', from: guesses.map((g) => g.from) }
+  tally(best.from)
+  return { suns: best.suns, off, from: best.from, heat: h, gravity: gravityOf(best.suns, h.kelvin), kind: (flag ?? 0) & DOUBTFUL ? DOUBTFUL_SIZE : PLAIN }
 }
 
 /** Color and edge for a temperature and a gravity. */
@@ -275,22 +355,21 @@ async function lookOf(kelvin: number, gravity: number) {
 }
 
 const found = new Map(ours.map((star) => [star.at, sizeOf(star)]))
-for (const s of found.values()) if (s) tally(typeof s === 'string' ? s : s.from)
-const hosts = ours.filter((s) => !s.id).map((s) => ({ id: String(s.at), hip: String(hip.get(s.at)?.hip ?? ''), hd: String(brightStars.get(s.at)?.hd ?? ''), ra: s.ra, dec: s.dec, east: s.east, north: s.north }))
+const hosts = ours.filter((s) => !s.id).map((s) => ({ id: String(s.at), hip: String(hip.get(s.at)?.hip ?? ''), hd: String(hdOf(s) || ''), ra: s.ra, dec: s.dec, east: s.east, north: s.north }))
 const planets = await planetsOf(hosts)
 
 const estimates: Record<string, object> = {}
 for (const star of ours) {
   const s = found.get(star.at)
   if (!star.id || !s) continue
-  if (typeof s === 'string') {
+  if ('why' in s) {
     estimates[star.id] = { dot: s }
     continue
   }
-  const { color, edge } = looks.get(await lookOf(s.heat.kelvin, gravityOf(s.suns, s.heat.kelvin)))!
+  const { color, edge } = looks.get(await lookOf(s.heat.kelvin, s.gravity))!
   estimates[star.id] = {
     radii: [1, 1, 1].map(() => round(s.suns * SUN_KM, 4)),
-    light: { color, edge, kelvin: [Math.round(s.heat.kelvin)], ...(s.heat.off && { kelvinOff: Math.round(s.heat.off) }), off: round(s.off, 2), guess: s.doubtful ? 'doubtful' : 'plain' },
+    light: { color, edge, kelvin: [Math.round(s.heat.kelvin)], ...(s.heat.off && { kelvinOff: Math.round(s.heat.off) }), off: round(s.off, 2), guess: s.kind === DOUBTFUL_SIZE ? 'doubtful' : 'plain' },
     from: { size: s.from, heat: s.heat.from },
   }
 }
@@ -302,9 +381,12 @@ for (const { at } of ours) {
   if (name) byName.set(name, (byName.get(name) ?? 0) + 1)
 }
 const glieseOf = (star: Ours) => nearest.get(star.at)?.gliese.replace(/\.0$/, '').replace(/^(GJ|Gl)\s*/, 'Gliese ').replace(/\s+/g, ' ') ?? ''
-const HEATS: SourceId[] = ['pastel', 'neighborSizes', 'dr4', 'mcdonald2012']
-const SIZES: From[] = ['jmmc', 'dr4', 'neighborSizes']
+/** Every source that a size or a temperature comes from. */
+const sources: SourceId[] = []
+const placeOf = (source: SourceId) => (sources.includes(source) || sources.push(source), sources.indexOf(source))
 const keys: string[] = []
+/** How long a row is that has a size. */
+const WHOLE = 17
 const nameless: number[] = []
 const list: (string | number)[][] = []
 for (const star of ours) {
@@ -319,28 +401,30 @@ for (const star of ours) {
     continue
   }
   const s = found.get(star.at)
-  const row: (string | number)[] = [star.at, h, b?.hr ?? 0, b?.hd ?? 0, own || (letter && `~${letter}`), gliese, constellationOf(star), (b?.type || n?.type || '').replace(/\s+/g, ' ').trim(), planets[star.at] ?? 0]
-  if (typeof s === 'string') row.push(s)
+  const row: (string | number)[] = [star.at, h, b?.hr ?? 0, hdOf(star), own || (letter && `~${letter}`), gliese, constellationOf(star), ((b ? b.type : n?.type) ?? '').replace(/\s+/g, ' ').trim(), planets[star.at] ?? 0]
+  if (s && 'why' in s) row.push(s.why, ...s.from.map(placeOf))
   else if (s) {
-    const key = await lookOf(s.heat.kelvin, gravityOf(s.suns, s.heat.kelvin))
+    const key = await lookOf(s.heat.kelvin, s.gravity)
     if (!keys.includes(key)) keys.push(key)
-    row.push(round(s.suns * SUN_KM, 4), round(s.off, 2), Math.round(s.heat.kelvin), Math.round(s.heat.off ?? 0), keys.indexOf(key), SIZES.indexOf(s.from), HEATS.indexOf(s.heat.from), +s.doubtful)
+    row.push(round(s.suns * SUN_KM, 4), round(s.off, 2), Math.round(s.heat.kelvin), Math.round(s.heat.off ?? 0), keys.indexOf(key), placeOf(s.from), placeOf(s.heat.from), s.kind)
   }
   list.push(row)
 }
 
 /** For the search, the numbers of those with a name. */
-const named = ours.filter((s) => s.id).map((s) => [s.at, hip.get(s.at)?.hip ?? 0, brightStars.get(s.at)?.hr ?? 0, brightStars.get(s.at)?.hd ?? 0, glieseOf(s)]).filter((r) => r.slice(1).some((x) => x))
+const named = ours.filter((s) => s.id).map((s) => [s.at, hip.get(s.at)?.hip ?? 0, brightStars.get(s.at)?.hr ?? 0, hdOf(s), glieseOf(s)]).filter((r) => r.slice(1).some((x) => x))
+const kinds = list.filter((r) => r.length === WHOLE).map((r) => r.at(-1))
+const others = { measured: kinds.filter((k) => k === MEASURED).length, estimated: kinds.filter((k) => k !== MEASURED).length }
 const lines = (items: unknown[]) => `[\n${items.map((x) => JSON.stringify(x)).join(',\n')}\n]`
 await Promise.all([
-  writeFile('src/data/estimates.json', `{"tests":${JSON.stringify(tests)},"others":${list.filter((r) => r.length > 10).length},\n"stars":{\n${Object.entries(estimates).map(([id, x]) => `${JSON.stringify(id)}:${JSON.stringify(x)}`).join(',\n')}\n}}\n`),
-  writeFile('src/data/catalog.json', `{"sizes":${JSON.stringify(SIZES)},"heats":${JSON.stringify(HEATS)},\n"looks":${lines(keys.map((key) => [...looks.get(key)!.color, ...looks.get(key)!.edge]))},\n"named":${JSON.stringify(named)},\n"stars":${lines(list)}}\n`),
+  writeFile('src/data/estimates.json', `{"tests":${JSON.stringify(tests)},"others":${JSON.stringify(others)},\n"stars":{\n${Object.entries(estimates).map(([id, x]) => `${JSON.stringify(id)}:${JSON.stringify(x)}`).join(',\n')}\n}}\n`),
+  writeFile('src/data/catalog.json', `{"sources":${JSON.stringify(sources)},\n"looks":${lines(keys.map((key) => [...looks.get(key)!.color, ...looks.get(key)!.edge]))},\n"named":${JSON.stringify(named)},\n"stars":${lines(list)}}\n`),
 ])
-console.log(`${Object.values(estimates).filter((x) => 'radii' in x).length} stars with a name have an estimated size, ${list.filter((r) => r.length > 10).length} of ${list.length} others`, count)
+console.log(`${Object.values(estimates).filter((x) => 'radii' in x).length} stars with a name have an estimated size, of ${list.length} others ${others.measured} have a measured one and ${others.estimated} an estimated one`, count)
 console.log('Without any number:', nameless.length, nameless.slice(0, 20).map((at) => `${at} V${table.magnitude[at] / 1000}`).join(', '))
 const wrong = STARS.filter((s) => ours.some((o) => o.at === s.at && constellationOf(o) !== s.con))
 console.log('In another constellation than HYG says:', wrong.map((s) => `${s.name} ${s.con}`).join(', ') || 'none')
-const known = ours.filter((s) => s.id && measured.has(s.id) && heats.get(s.at)!.length)
-const odd = known.filter((s) => !heats.get(s.at)!.some(({ kelvin }) => fits(s, measured.get(s.id!)!.radii![0] / SUN_KM, kelvin)))
-console.log(`Of ${known.length} measured stars, ${odd.length} do not fit their brightness: ${odd.map((s) => s.id).join(', ')}`)
-console.log('Neighbors that do not fit:', ours.filter((s) => s.ly < 33 && found.get(s.at) === 'disagree').map((s) => nearest.get(s.at)?.gliese).join(', '))
+const known = ours.filter((s) => measured.get(s.at)?.suns && heats.get(s.at))
+const odd = known.filter((s) => !fits(s, measured.get(s.at)!.suns!, heats.get(s.at)!.kelvin))
+console.log(`Of ${known.length} measured stars, ${odd.length} do not fit their brightness: ${odd.map((s) => s.id ?? brightStars.get(s.at)?.name).join(', ')}`)
+console.log('Neighbors that do not fit:', ours.filter((s) => s.ly < 33 && nearest.has(s.at) && 'why' in (found.get(s.at) ?? {})).map((s) => `${nearest.get(s.at)!.gliese} ${(found.get(s.at) as Dot).why}`).join(', '))

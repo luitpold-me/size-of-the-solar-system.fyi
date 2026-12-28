@@ -113,7 +113,7 @@ function vistaAbout(id: VistaId, table: StarTable): About {
       ],
       notes: [
         [note(tr('Each star stands where it was measured, and moves as measured. Its dot is as bright as the star would look from here. The farther out you go, the fewer of them the eye would see, so more than 100 light-years away from the Sun all are brightened.'), 'hyg', 'dr4', 'hipparcos')],
-        [note(tr`Up close, ${count.format(sized(false))} of them are globes of their measured size, and ${count.format(sized(true) + estimates.others)} of an estimated one. The others stay dots. Point at a star to see its name or its number.`, 'jmmc', 'dr4')],
+        [note(tr`Up close, ${count.format(sized(false) + estimates.others.measured)} of them are globes of their measured size, and ${count.format(sized(true) + estimates.others.estimated)} of an estimated one. The others stay dots. Point at a bright one to see its name or its number.`, 'jmmc', 'dr4')],
         [note(tr('The band of the Milky Way behind them is the light of 1.7 billion stars that only telescopes see one by one, brighter than the eye sees it. It is a picture of the sky here, so it fades out on the way to other stars.'), 'deepStars')],
         [note(tr`The map views show a cube around the middle, as deep as it is high. ${count.format(table.count - away.length)} stars are only in the sky near the Sun, because nobody has measured their distance to within 30%. Shown all the same are ${count.format(faintOnes(table))} stars within 33 light-years that are too faint for the eye. The nearest of all, Proxima Centauri, is one of them.`)],
       ],

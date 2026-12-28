@@ -232,17 +232,23 @@ Real places in space, with their motion and with the light they would send to wh
 
 [`scripts/suns.ts`](../scripts/suns.ts), [`scripts/starlight.ts`](../scripts/starlight.ts), [`src/scene.ts`](../src/scene.ts)
 
-142 stars are globes because their size has been measured, and 7,235 because it can be [estimated](#stars-with-an-estimated-size). All others stay dots. Telescopes far apart see together how wide a star is in the sky; with its distance that is a size. Two such instruments can disagree by far more than their stated errors, so a size from the large tables only counts if the temperature that follows from it is within 3% of what spectra say. Color and darker edge come from models of the atmospheres of stars, on a screen where the Sun is white. Seven that turn fast are flat and hotter at the poles, as their papers have it.
+193 stars are globes because their size has been measured, and 6,859 because it can be [estimated](#stars-with-an-estimated-size). All others stay dots. Telescopes far apart see together how wide a star is in the sky; with its distance that is a size. Two such instruments can disagree by far more than their stated errors, so a size from the large tables only counts if the temperature that follows from it is within 3% of what spectra say. Color and darker edge come from models of the atmospheres of stars, on a screen where the Sun is white. Seven that turn fast are flat and hotter at the poles, as their papers have it.
 
 ### Stars with an estimated size
 
 [`scripts/build-catalog.ts`](../scripts/build-catalog.ts)
 
-A star of a known color sends out a known amount of light from each piece of its surface, so how bright it looks says how wide it is in the sky. The JMMC catalog does this for 6,683 of the stars here, from visible and infrared light. For 381 others, the size is the one that Gaia's team derived, and for 171 neighbors the one collected in Gaia's table of the nearest stars, which has the two stars of a pair one by one. Each source was tested on the stars that were measured: nine in ten came out right to within 14%, 15%, and 10%. The error on a card is never smaller than what two thirds of these stars were off by, even if the source claims less.
+A star of a known color sends out a known amount of light from each piece of its surface, so how bright it looks says how wide it is in the sky. The JMMC catalog does this for 6,433 of the stars here, from visible and infrared light. For 254 others, the size is the one that Gaia's team derived, and for 172 neighbors the one collected in Gaia's table of the nearest stars, which has the two stars of a pair one by one. Each source was tested on the stars that were measured: nine in ten came out right to within 14%, 14%, and 7%. It counts only for temperatures at which it could be tested. The error on a card is never smaller than what two thirds of these stars were off by, even if the source claims less.
 
-A star stays a dot if two sources differ by more than 30%, if the Washington catalog has it as two stars less than an arcsecond apart, or if its size does not fit its light: size, temperature, and distance together say how bright it has to look, give or take the dust in between. All but one of the measured stars pass that last test. It finds what goes wrong with the hottest stars, which Gaia takes for several times as wide as they are. Of a few hundred, the JMMC catalog says that they may be doubles or pulsate, and their cards pass that on.
+A star stays a dot in these cases:
 
-Temperatures are those of spectra where there are some, then those of Gaia, then those that fit the light in all colors (McDonald 2012). From there on, color and edge are made like those of the measured stars.
+- 611 are two stars or more less than an arcsecond apart, by the Washington catalog, without the pairs that it calls dubious. The estimates take the light of all for that of one.
+- For 174, two sources differ by more than 30%, or the size does not fit the light: size, temperature, and distance together say how bright a star has to look, give or take the dust in between. All but 2 of 185 measured stars pass that. It finds what goes wrong with hot stars, which Gaia takes for several times as wide as they are.
+- For the others, there is no size, no temperature that goes with the spectral type, or no test.
+
+Of 661 stars, the JMMC catalog says that they may be doubles or pulsate, and their cards pass that on.
+
+Temperatures are those of spectra where there are some, then those of Gaia, then those that fit the light in all colors (McDonald 2012). One that cannot belong to the spectral type is left out, because dust makes a hot star look like a cool one. From there on, color and edge are made like those of the measured stars.
 
 ### Stars without a name
 

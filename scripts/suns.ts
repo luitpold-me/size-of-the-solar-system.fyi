@@ -1,6 +1,6 @@
 /**
  * The stars whose size has been measured. Telescopes far apart see together how wide a star is in the sky: a few thousandths
- * of an arcsecond. With its distance that is a size in km. Without such a measurement a star stays a dot.
+ * of an arcsecond. With its distance that is a size in km. Without such a measurement there may be an estimate, see build-catalog.ts.
  */
 import type { SourceId } from '../src/facts.ts'
 import type { Physical } from '../src/system.ts'
@@ -56,7 +56,7 @@ for (const [hd, mas, off, kelvin, kelvinOff] of await paper('J/ApJ/746/101/targe
 const AGREE = 0.03
 /** Eta Aquilae has no steady size: it swells and shrinks within a week. */
 const UNSTEADY = 'pagru'
-function fromTables(star: Placed): Measured | undefined {
+export function fromTables(star: Pick<Placed, 'hd' | 'ra' | 'dec'>): Measured | undefined {
   const heat = heatOf(star)
   for (const { mas, off, kelvin, kelvinOff, spectrum, gravity = 4.4, source } of byNumber.get(star.hd) ?? []) {
     if (Math.abs(kelvin / (heat?.kelvin ?? spectrum ?? NaN) - 1) > AGREE || off / mas > 0.1) continue

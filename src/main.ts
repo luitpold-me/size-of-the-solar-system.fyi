@@ -154,13 +154,20 @@ async function start() {
   let coming: Promise<void> | null = null
   /** What somebody asked for before its path was there. The last wish counts, unless they go on without it. */
   let wish: (() => void) | null = null
-  const loadRest = () => (coming ??= Promise.all([load(restFile, true), load(catalogFile)]).then(([file, numbers]) => {
+  const loadRest = () => (coming ??= load(restFile, true).then((file) => {
     system.take(loadCurves(manifest, 'rest', file, curves))
-    catalog = new Catalog(JSON.parse(new TextDecoder().decode(numbers)) as CatalogFile, table, system)
     smallMoons = new SmallMoons(scene, system)
   }).catch(() => {
     coming = null
     say(tr('The small moons, asteroids, and probes could not be loaded.'))
+  }))
+  let numbers: Promise<void> | null = null
+  const loadCatalog = () => (numbers ??= load(catalogFile).then((file) => {
+    catalog = new Catalog(JSON.parse(new TextDecoder().decode(file)) as CatalogFile, table, system)
+    search.refresh()
+  }).catch(() => {
+    numbers = null
+    say(tr('The stars without a name could not be loaded.'))
   }))
   // The card of the Oort cloud says when Voyager 1 gets there.
   const LATE = new Set([...manifest.curves.rest.map(({ id }) => id.split('@')[0]), 'oort'])
@@ -169,12 +176,14 @@ async function start() {
   /** The same for a link to a star that is not there yet. Until then, nobody can tell it from a damaged one. */
   const needsCatalog = (link: string) => !catalog && isNumbered(link)
   /** Tries again if they could not be loaded. */
-  function later(go: () => void) {
-    say(tr('Loading small moons, asteroids, and probes'))
+  const later = (go: () => void) => wait(go, tr('Loading small moons, asteroids, and probes'), loadRest, () => smallMoons !== null)
+  const whenNumbered = (go: () => void) => wait(go, tr('Loading the stars without a name'), loadCatalog, () => catalog !== null)
+  function wait(go: () => void, says: string, bring: () => Promise<void>, there: () => boolean) {
+    say(says)
     wish = go
     const how = quiet
-    loadRest().then(() => {
-      if (!smallMoons || wish !== go) return
+    bring().then(() => {
+      if (!there() || wish !== go) return
       status.classList.remove('on')
       if (how) quietly(go)
       else go()
@@ -1595,7 +1604,7 @@ async function start() {
 
   /** Exactly the view that somebody left there. */
   function goTo({ view, guide: at, closed }: Entry) {
-    if (needsCatalog(view ?? '')) return later(() => goTo({ entry, view, guide: at, closed }))
+    if (needsCatalog(view ?? '')) return whenNumbered(() => goTo({ entry, view, guide: at, closed }))
     const [seen, of] = [readView(view ?? ''), [BASICS, ...GUIDES].find(({ id }) => id === at?.id)]
     if (menu.open) menu.close()
     search.close()
@@ -2342,7 +2351,12 @@ async function start() {
       watchBack()
     },
     stays: () => layout === 'tall',
-    others: (query) => catalog?.find(query) ?? [],
+    others(query) {
+      if (catalog) return catalog.find(query)
+      // Once more, if they could not be loaded.
+      loadCatalog()
+      return null
+    },
   })
   /** Whether a globe can be on the screen, or its edge. */
   function facing(id: BodyId) {
@@ -2885,7 +2899,7 @@ async function start() {
     // Who comes close to a star without a name sees more than a dot. Even the largest is one from half a light-year away.
     const beside = far ? sky.closest(t, camera.perspective ? eye : focus, 0.5) : undefined
     if (beside !== undefined) catalog?.at(beside)
-    const isCast = (b: Body) => (!plain || b.rank >= 4) && (chosen(b.id) || b.id === 'sun' || (b.deep ? far && isWide(b.id) : !far && !b.dot)) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || orbitPx(b.id) > APART)
+    const isCast = (b: Body) => (!plain || b.rank >= 4 || (chart && b.deep && b.id === labels.hovered)) && (chosen(b.id) || b.id === 'sun' || (b.deep ? far && isWide(b.id) : !far && !b.dot)) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || orbitPx(b.id) > APART)
     cast = BODIES.filter(isCast)
     for (const b of MET) if (isCast(b)) cast.push(b)
     /** A stop of a tour shows only what its text is about. */
@@ -3364,7 +3378,8 @@ async function start() {
 
   const before = history.state as Entry | null
   const asked = readView(before?.view ?? location.hash)
-  if (asked ? needsRest(asked) : needsCatalog(before?.view ?? location.hash)) await loadRest()
+  if (asked && needsRest(asked)) await loadRest()
+  if (needsCatalog(before?.view ?? location.hash)) await loadCatalog()
   render()
   measure()
   Object.assign(center, middle())
@@ -3373,7 +3388,7 @@ async function start() {
   function readAddress({ hash, pathname }: { hash: string; pathname: string }): boolean {
     if (needsCatalog(hash)) {
       addressed = ''
-      later(() => readAddress({ hash, pathname }))
+      whenNumbered(() => readAddress({ hash, pathname }))
       return true
     }
     const view = readView(hash)
@@ -3402,7 +3417,7 @@ async function start() {
   }
   // Going back can change this part of the address, too.
   addEventListener('hashchange', () => { if (!history.state) readLink() })
-  loadRest().then(() => {
+  Promise.all([loadRest(), loadCatalog()]).then(() => {
     // Keeps the site on the device.
     if (import.meta.env.PROD && !saveData) navigator.serviceWorker?.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {})
   })
@@ -3430,7 +3445,7 @@ async function start() {
   })
 
   if (import.meta.env.DEV) {
-    Object.assign(window, { app: { camera, system, belts, radius: radiusOf, select, startRide, eye: eyeInSpace, setTime: (x: number) => (t = x), get t() { return t }, get places() { return places }, get complete() { return smallMoons !== null } } })
+    Object.assign(window, { app: { camera, system, belts, radius: radiusOf, select, startRide, eye: eyeInSpace, setTime: (x: number) => (t = x), get t() { return t }, get places() { return places }, get complete() { return smallMoons !== null }, get met() { return catalog && MET } } })
   }
 }
 

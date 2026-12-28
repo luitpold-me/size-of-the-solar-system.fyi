@@ -77,7 +77,7 @@ export interface Physical {
   /** Known planets of a star. */
   planets?: number
   /** Why the size of a star is not shown although there are estimates: it is two stars, or they do not agree. */
-  dot?: 'double' | 'disagree'
+  dot?: { why: 'double' | 'disagree'; from: SourceId[] }
   from: Partial<Record<'size' | 'mass' | 'spin' | 'orbit' | 'albedo' | 'color' | 'heat', SourceId>>
 }
 /** How a star shines. */
@@ -170,6 +170,8 @@ const SNOW = 6.6743e-20 * 0.2e12 * (4 / 3) * Math.PI
 export class SolarSystem {
   /** One for everything but some probes, in order of time. */
   private readonly legs = new Map<BodyId, Leg[]>()
+  /** Stars that somebody has met on the way. */
+  private readonly added = new Map<BodyId, Curve>()
   /** For each planet, the moons that swing it around, with their share of the system's mass. */
   private readonly pulls = new Map<BodyId, { curve: Curve; share: number }[]>()
   /** For a planet that circles a point outside of itself: the moon that does this to it, and how much of the way to that moon the point is away. */
@@ -185,6 +187,7 @@ export class SolarSystem {
   /** Once more when more curves have arrived. */
   take(curves: Map<string, Curve>) {
     this.legs.clear()
+    for (const [id, curve] of this.added) this.legs.set(id, [{ curve }])
     for (const [key, curve] of curves) {
       const [name, planet] = key.split('@')
       const id = bodyOf(name)
@@ -198,8 +201,9 @@ export class SolarSystem {
     }
   }
 
-  /** One more star. */
+  /** One more star. It stays when other curves arrive later. */
   add(id: BodyId, curve: Curve) {
+    this.added.set(id, curve)
     this.legs.set(id, [{ curve }])
   }
 

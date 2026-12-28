@@ -234,7 +234,7 @@ export class Labels {
       item.room = false
       item.free = Math.max(0, item.free - dt)
       // Of these there are thousands, and a pointer may pass over many.
-      if (!item.free && isMet(id) && item.el !== focused) this.forget(id, item)
+      if (!item.free && isMet(id) && item.el !== focused && !places.some((p) => p.id === id)) this.forget(id, item)
     }
     for (const p of shown) {
       const item = this.item(p.id)

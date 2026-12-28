@@ -46,8 +46,8 @@ export interface SearchActions {
   toggled(open: boolean): void
   /** Whether it stays when the keyboard of a phone goes away. */
   stays(): boolean
-  /** What else fits, from lists that are too long to look at. */
-  others(query: string): Hit[]
+  /** What else fits, from lists that are too long to look at. Null while they are still on their way. */
+  others(query: string): Hit[] | null
 }
 
 /** A field that finds an object by its name or kind. It is there only while somebody searches. The list follows the ARIA combobox pattern. */
@@ -117,6 +117,11 @@ export class Search {
     this.input.blur()
   }
 
+  /** Looks again when more has arrived. */
+  refresh() {
+    if (this.open) this.update()
+  }
+
   private leave() {
     this.close()
     if (this.pressed) this.opener.focus()
@@ -136,7 +141,8 @@ export class Search {
 
   private update() {
     const found = find(this.input.value, this.bodies)
-    this.found = [...found, ...this.on.others(this.input.value).filter(({ id }) => !found.some((b) => b.id === id))]
+    const others = this.on.others(this.input.value)
+    this.found = [...found, ...(others ?? []).filter(({ id }) => !found.some((b) => b.id === id))]
     this.list.replaceChildren(...this.found.map((b, i) => {
       const el = node('li', '', node('span', '', b.name), node('small', '', tr(b.kind)))
       el.id = `found-${i}`
@@ -145,7 +151,7 @@ export class Search {
       el.addEventListener('click', () => this.choose(b.id))
       return el
     }))
-    const nothing = tr('Nothing by this name.')
+    const nothing = others ? tr('Nothing by this name.') : tr('The stars without a name are still on their way.')
     const more = tr('Also here: moons, probes, asteroids, stars, and constellations. Most stars go by a number, like HIP 418.')
     if (!this.found.length) this.list.append(node('li', 'none', nothing))
     this.more.textContent = this.found.length && this.input.value ? '' : more

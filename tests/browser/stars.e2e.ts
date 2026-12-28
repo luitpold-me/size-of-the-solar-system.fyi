@@ -86,6 +86,7 @@ test('a star without a name is found by its number, is a globe up close, and has
   await listenToClipboard(page)
   await start(page)
   await page.keyboard.press('/')
+  await page.waitForFunction(() => window.app.met)
   await page.keyboard.type('hd 146233')
   await expect(page.locator('#found li')).toHaveText(['18 ScorpiiStar, HD 146233'])
   await page.keyboard.press('Enter')
@@ -93,7 +94,7 @@ test('a star without a name is found by its number, is a globe up close, and has
   await expect(page).toHaveURL(/\/#hip-79672$/)
   await openDetails(page)
   await expect(page.locator('#panel')).toContainText(/Estimated diameter1\.3 million km, 0\.97 times the Sun, give or take 9\.8%/)
-  await expect(page.locator('#panel a', { hasText: '18 Scorpii in SIMBAD' })).toHaveAttribute('href', 'https://simbad.cds.unistra.fr/simbad/sim-id?Ident=HIP%2079672')
+  await expect(page.locator('#panel a', { hasText: '18 Scorpii in SIMBAD' })).toHaveAttribute('href', 'https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=HIP%2079672')
   await words(page).getByRole('button', { name: 'Up close' }).click()
   await expect.poll(async () => (await place(page, 'hip-79672')).radius).toBeGreaterThan(50)
   await frames(page, 20)
@@ -132,6 +133,7 @@ test('a star without a name is found by its number, is a globe up close, and has
 
 test('a star without a name opens when somebody points at its dot, and there is room to tap beside it', async ({ page }) => {
   await start(page, 'free')
+  await page.waitForFunction(() => window.app.met)
   await page.evaluate(() => window.app.camera.restore('free', 0.6, 0.5, 150 * 9.46e12, [0, 0, 0]))
   await frames(page, 20)
   /** The dots that answer to the pointer, on a net over the part of the screen without controls. */
@@ -150,7 +152,7 @@ test('a star without a name opens when somebody points at its dot, and there is 
   const dots = over.filter((s, i) => !over.slice(0, i).some((o) => Math.hypot(o.x - s.x, o.y - s.y) < 20))
   expect(dots.length).toBeGreaterThan(5)
   // Those that have become objects because somebody has pointed at them.
-  const numbered = await page.evaluate(async (file) => ((await import(file)) as typeof import('../../src/bodies.ts')).MET.map((b) => b.name), '/src/bodies.ts')
+  const numbered = await page.evaluate(() => window.app.met!.map((b) => b.name))
   expect(numbered.length).toBeGreaterThan(0)
   let met = ''
   for (const { x, y } of dots) {
@@ -166,6 +168,73 @@ test('a star without a name opens when somebody points at its dot, and there is 
   expect(numbered).toContain(met)
   await expect(title(page)).toHaveText(met)
   await expect(words(page)).toContainText('light-years from Earth')
+})
+
+test('the search says that the stars without a name are still on their way, and shows them once they are there', async ({ page }) => {
+  let arrive = () => {}
+  const wait = new Promise<void>((go) => { arrive = go })
+  await page.route(/catalog\.json$/, async (route) => { await wait; await route.continue() })
+  await start(page)
+  await page.keyboard.press('/')
+  await page.keyboard.type('hip 418')
+  await expect(page.locator('#found')).toHaveText('The stars without a name are still on their way.')
+  arrive()
+  await expect(page.locator('#found li')).toHaveText(['HR 9110Star, HIP 418'])
+  await page.keyboard.press('Enter')
+  await expect(title(page)).toHaveText('HR 9110')
+})
+
+test.describe('without the numbers of the stars', () => {
+  // The browser says itself that the file is missing.
+  test.use({ quiet: async ({}, use) => use([]) })
+  test('the small moons are there, and a link to a star says what is missing', async ({ page }) => {
+    await page.route(/catalog\.json$/, (route) => route.abort())
+    await page.goto('/#hip-418')
+    await expect(page.locator('#status')).toContainText('The stars without a name could not be loaded.')
+    await page.waitForFunction(() => window.app.complete)
+    await search(page, 'pan')
+    await expect(title(page)).toHaveText('Pan')
+  })
+})
+
+test('pointed at in a constellation, a star without a name says which one it is, and a click opens that one', async ({ page }) => {
+  await page.goto('/aquarius/')
+  await expect(words(page)).toContainText('seen from Earth')
+  await page.waitForFunction(() => window.app.met)
+  await frames(page, 20)
+  /** The first dot that turns out to be a star without a name. */
+  const spot = await page.evaluate(() => {
+    const view = document.querySelector('#view')!
+    for (let x = 100; x < innerWidth - 100; x += 5) for (let y = 100; y < innerHeight * 0.7; y += 5) {
+      view.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse', bubbles: true }))
+      if (window.app.met!.length) return { x, y, name: window.app.met![0].name }
+    }
+    return null
+  })
+  expect(spot).not.toBeNull()
+  const { x, y, name } = spot!
+  await page.mouse.move(5, 300)
+  await page.mouse.move(x, y)
+  await expect(label(page, name)).toBeVisible()
+  await page.mouse.click(x, y)
+  await expect(title(page)).toHaveText(name)
+})
+
+test('off the screen, the label of a star without a name is not made anew in every picture', async ({ page }) => {
+  await page.goto('/#at=hip-79672&view=free&km=1e14&turn=0,20&card=hip-79672')
+  await page.waitForFunction(() => window.app?.complete)
+  await expect(title(page)).toHaveText('18 Scorpii')
+  await page.evaluate(() => window.app.camera.restore('free', 0.3, 0.2, 1e14, [6e14, 9e14, 0]))
+  await frames(page)
+  const added = await page.evaluate(async () => {
+    let added = 0
+    const watch = new MutationObserver((list) => { for (const { addedNodes } of list) added += addedNodes.length })
+    watch.observe(document.querySelector('#labels')!, { childList: true })
+    for (let i = 0; i < 10; i++) await new Promise(requestAnimationFrame)
+    watch.disconnect()
+    return added
+  })
+  expect(added).toBe(0)
 })
 
 test('two stars of a pair circle each other, each with its name and card', async ({ page }) => {

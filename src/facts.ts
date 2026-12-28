@@ -276,6 +276,7 @@ export const SOURCES = {
   starEdges: { label: 'Modeled edges of stars, Claret & Bloemen 2011', url: 'https://doi.org/10.1051/0004-6361/201116451' },
   wds: { label: 'Washington Double Star Catalog, U.S. Naval Observatory', url: 'https://crf.usno.navy.mil/wds' },
   brightStars: { label: 'Bright Star Catalogue, Hoffleit & Warren 1991', url: 'https://heasarc.gsfc.nasa.gov/w3browse/star-catalog/bsc5p.html' },
+  roman1987: { label: 'Which constellation a place belongs to, Roman 1987', url: 'https://doi.org/10.1086/132034' },
   jmmc: { label: 'Estimated sizes of stars, JMMC Stellar Diameters Catalogue, Chelli 2016', url: 'https://arxiv.org/abs/1604.07700' },
   neighborSizes: { label: 'Stars within 10 parsecs, collected in Gaia data release 4', url: 'https://gea.esac.esa.int/archive/' },
   mcdonald2012: { label: 'Temperatures of stars from their light in all colors, McDonald 2012', url: 'https://arxiv.org/abs/1208.2037' },
@@ -831,7 +832,7 @@ const WITH_DOTS = new Set(BODIES.filter((b) => b.dot).map((b) => b.parent))
 function estimated(source: keyof typeof estimates.tests, doubtful: boolean, distance: SourceId): Note[] {
   const { stars, most } = estimates.tests[source]
   return [
-    { text: tr('Its size is an estimate, because no telescope has measured it well enough. It follows from how bright the star looks, from its color or temperature, and from its distance.'), source: [source, distance] },
+    { text: tr('Its size is an estimate, because the measurements used here do not include it, or not one that is good enough. It follows from how bright the star looks, from its color or temperature, and from its distance.'), source: [source, distance] },
     { text: tr`This was tested on ${stars} stars whose size is measured: nine in ten came out right to within ${sig(most * 100, 2)}%.`, source: [source] },
     ...(doubtful ? [{ text: tr('This one may be two stars close together, or it may pulsate. Then it is really smaller, or it has no steady size.'), source: [source] } as Note] : []),
   ]
@@ -848,8 +849,8 @@ function starNotes(id: BodyId, system: SolarSystem): Note[] {
   }] : []
   if (!b?.radii) return [
     { text: tr`Its place is shown, but not its size. What you see is ${dot}`, source: ['hyg'] },
-    ...(b?.dot === 'double' ? [{ text: tr('It is really two stars, less than an arcsecond apart in our sky. Estimates of its size take the light of both for that of one.'), source: ['wds'] } as Note] : []),
-    ...(b?.dot === 'disagree' ? [{ text: tr('There are estimates of its size, but they are more than 30% apart, or do not fit how bright it looks.'), source: ['jmmc', 'dr4'] } as Note] : []),
+    ...(b?.dot?.why === 'double' ? [{ text: tr('It is really two stars or more, less than an arcsecond apart in our sky. Estimates of its size take the light of all for that of one.'), source: b.dot.from }] : []),
+    ...(b?.dot?.why === 'disagree' ? [{ text: tr('There are estimates of its size, but they are more than 30% apart, or do not fit how bright it looks.'), source: b.dot.from }] : []),
     ...twins,
   ]
   const { radii, light, from } = b
@@ -1055,7 +1056,7 @@ function starFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fa
   const out: Fact[] = [
     { label: tr('From Earth'), value: `${formatFar(far, id, system)}${all ? ` (${trillions(far)})` : ''}`, source: [measured], main: true },
     { label: tr('The light we see left it'), value: yearLeft(id, t, system), source: [measured, 'light'], main: true },
-    { label: tr('Constellation'), value: figureOf(`figure-${star.con.toLowerCase()}`)!.name, source: [star.numbers ? 'constellationBorders' : 'hyg'] },
+    { label: tr('Constellation'), value: figureOf(`figure-${star.con.toLowerCase()}`)!.name, source: [star.numbers ? 'roman1987' : 'hyg'] },
     { label: tr('Brightness from Earth'), value: tr`Magnitude ${sig(star.mag, 3)}${star.varies ? tr(', but it varies') : ''}`, source: ['hyg'] },
     ...heatOf(id, all),
     { label: tr('The Sun from there'), value: sunFrom(id, t, system), source: [measured, 'sunMagnitude'] },
@@ -1069,8 +1070,8 @@ function starFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fa
   // What is known to one part in a hundred needs no warning on the simple card.
   out.splice(2, 0, ...starSize(id, all, measured))
   if (all || error > 0.01) out.splice(1, 0, { label: tr('Give or take'), value: off < 0.01 ? tr('less than 0.01 light-years') : tr`${sig(off, 2)} light-years`, source: [measured], main: true })
-  if (all && star.type) out.push({ label: tr('Spectral type'), value: star.type.replace(/\+?\.+$/, ''), source: [star.numbers ? 'brightStars' : 'hyg'] })
-  if (star.numbers) out.push({ label: tr('In catalogs'), value: star.numbers, source: ['hipparcos', 'brightStars'] })
+  if (all && star.type) out.push({ label: tr('Spectral type'), value: star.type.replace(/\+?\.+$/, ''), source: [star.numbers?.type ?? 'hyg'] })
+  if (star.numbers) out.push({ label: tr('In catalogs'), value: star.numbers.text, source: star.numbers.from })
   return out
 }
 

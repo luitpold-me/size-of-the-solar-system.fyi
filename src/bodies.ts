@@ -3,6 +3,7 @@
 import { CLOSE_STARS } from './center.ts'
 import list from './data/moons.json' with { type: 'json' } // also read by the build scripts
 import stars from './data/stars.json' with { type: 'json' }
+import type { SourceId } from './facts.ts'
 import { RINGS } from './rings.ts'
 import { tr } from './words.ts'
 
@@ -218,8 +219,8 @@ export interface Star {
   /** Nobody has measured how fast it comes closer or moves away, only its motion across the sky. */
   across?: boolean
   article: string
-  /** Of a star without a name: all its numbers in catalogs. */
-  numbers?: string
+  /** Of a star without a name: all its numbers in catalogs, and who gives them and its type. */
+  numbers?: { text: string; from: SourceId[]; type: SourceId }
 }
 /** The stars with a name. */
 export const STARS: Star[] = stars.map((s) => ({ ...s, id: `star-${s.id}` }))
