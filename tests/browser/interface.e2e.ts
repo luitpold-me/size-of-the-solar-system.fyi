@@ -164,7 +164,8 @@ test('names can be switched off, and come back for what is pointed at', async ({
   await frames(page)
   // The title leads to what is chosen, so it needs no second name.
   expect(await named(page)).toEqual([])
-  await page.evaluate(() => window.app.select('voyager1'))
+  // A point, which the brackets show.
+  await page.evaluate(() => window.app.select('roadster'))
   await frames(page)
   expect(await named(page)).toEqual([])
   await expect(page.locator('.leaders .brackets')).toBeVisible()

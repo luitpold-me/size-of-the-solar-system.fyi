@@ -97,7 +97,11 @@ async function start() {
     scene.board(id, new Craft(model, hangar, {
       slow: () => say(loading),
       there: () => { if (status.textContent === loading) status.classList.remove('on') },
-      failed: () => say(tr`The model of ${called(id)} could not be loaded.`),
+      failed: () => {
+        say(tr`The model of ${called(id)} could not be loaded.`)
+        // Up close, there would be nothing to see.
+        if (stageOf(id) === 2) camera.flyTo(pathKm(id) * tallness())
+      },
     }))
   }
 
@@ -270,7 +274,6 @@ async function start() {
 
   /** View height after flying to a body, km: the whole globe with some space around it. Of a moon without a size, its way around the planet. */
   const viewKm = (id: BodyId): number => {
-    const planet = system.around(id, t)
     if (isStar(id)) {
       const partner = partnerOf(id) as BodyId | undefined
       // From one star of a pair to the other, both stay in sight. Else with the Sun beside it, because how far that is says the most about it.
@@ -278,10 +281,15 @@ async function start() {
     }
     // The black hole up close, like the Sun, and its stars with their way around it.
     if (isDeep(id)) return isPoint(id) ? groupKm(id) : closeKm(id)
-    if (isProbe(id)) return planet ? system.distance(id, planet, t) * 2.5 : 4e7
+    if (isProbe(id)) return isPoint(id) || hangar.lacks(info(id).model!) ? pathKm(id) : closeKm(id)
     return isPoint(id) ? orbitKm(id) * 2.5 : Math.max(outlineOf(id) * 3.75, (info(id).rings?.outer ?? 0) * 2.9, (FAINT_RINGS[id]?.main ?? 0) * 2.4)
   }
 
+  /** A spacecraft with the planet it circles, or else with a piece of its path. */
+  const pathKm = (id: BodyId) => {
+    const planet = system.around(id, t)
+    return planet ? system.distance(id, planet, t) * 2.5 : 4e7
+  }
   /** A star or the black hole with the Sun beside it. */
   const mapKm = (id: BodyId) => system.distance(id, 'sun', t) * 2.5
   /** The thing itself, with some space around it. */
@@ -835,7 +843,7 @@ async function start() {
     for (const b of cast) {
       if (b.id === 'sun' || !system.exists(b.id, t)) continue
       // A body the user has chosen holds the camera a bit farther out than its gravity would.
-      const chosen = selected() !== b.id ? 0 : isDeep(b.id) ? mapKm(b.id) * 2.5 : isPoint(b.id) || isProbe(b.id) ? viewKm(b.id) * 2.5 : radiusOf(b.id) * 50
+      const chosen = selected() !== b.id ? 0 : isDeep(b.id) ? mapKm(b.id) * 2.5 : isProbe(b.id) ? pathKm(b.id) * 2.5 : isPoint(b.id) ? viewKm(b.id) * 2.5 : radiusOf(b.id) * 50
       let reach = Math.max(chosen, system.hill(b.id, t))
       // Around the black hole, a chosen star comes before the hole. From farther out, only the star holds the camera.
       if (b.deep && b.parent && length(sub(eye, system.position(b.parent, t))) < system.hill(b.parent, t)) reach = Math.min(reach, 0.999 * system.hill(b.parent, t))
@@ -1965,10 +1973,10 @@ async function start() {
     return { all: steps.length > 1 ? [el] : [], update: () => set(el, next().text) }
   }
 
-  /** From the path of a spacecraft to itself, and back. */
+  /** From a spacecraft to its path, and back. */
   function craftButton(id: BodyId) {
     const near = () => stageOf(id) === 2
-    const el = mainButton('craft', '', () => select(id, false, near() ? undefined : closeKm(id)), 'up')
+    const el = mainButton('craft', '', () => select(id, false, near() ? pathKm(id) : closeKm(id)), 'up')
     // Both words take their room at all times. Otherwise, another button could slip under the finger.
     const [there, back] = [node('span', '', tr('Up close')), node('span', '', tr('Its path'))]
     const words = el.querySelector('span')!

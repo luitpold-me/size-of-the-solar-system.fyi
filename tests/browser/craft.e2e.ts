@@ -38,16 +38,13 @@ const lookFrom = async (page: Page, id: BodyId, to: 'sun' | 'earth', behind = fa
   await frames(page)
 }
 
-test('a spacecraft is loaded when somebody comes close, and a button leads there and back', async ({ page }) => {
+test('a spacecraft is seen up close first, and a button leads to its path and back', async ({ page }) => {
   const models: string[] = []
   page.on('request', (r) => { if (isModel(new URL(r.url()))) models.push(/craft-([a-z]+)/.exec(r.url())![1]) })
   await start(page, 'free')
-  await goTo(page, 'voyager1')
-  const far = await height(page)
-  expect(far).toBeGreaterThan(1e7)
+  await goTo(page, 'jupiter')
   expect(models).toEqual([])
-  await expect(up(page)).toHaveText('Up close', { useInnerText: true })
-  await up(page).click()
+  await goTo(page, 'voyager1')
   await expect(up(page)).toHaveText('Its path', { useInnerText: true })
   await expect.poll(() => height(page), { timeout: 15_000 }).toBeLessThan(0.1)
   await expect.poll(() => models).toEqual(['voyager'])
@@ -57,9 +54,11 @@ test('a spacecraft is loaded when somebody comes close, and a button leads there
   await up(page).click()
   await expect(up(page)).toHaveText('Up close', { useInnerText: true })
   await expect.poll(() => height(page), { timeout: 15_000 }).toBeGreaterThan(1e7)
+  await up(page).click()
+  await expect(up(page)).toHaveText('Its path', { useInnerText: true })
+  await expect.poll(() => height(page), { timeout: 15_000 }).toBeLessThan(0.1)
   // Its twin looks the same.
   await goTo(page, 'voyager2')
-  await up(page).click()
   await expect.poll(() => height(page), { timeout: 15_000 }).toBeLessThan(0.1)
   await lookFrom(page, 'voyager2', 'earth')
   await expect.poll(async () => (await lightOn(page, 'voyager2', [[0.9, 0.9, 1]]))[0], { timeout: 15_000 }).toBeGreaterThan(120)
@@ -76,7 +75,6 @@ for (const [id, model, date] of DATES) test(`the model of ${id} comes, with the 
   await start(page, 'free')
   await page.evaluate((date) => window.app.setTime(Date.parse(date) / 864e5 - 10957.5), date)
   await goTo(page, id)
-  await up(page).click()
   await expect.poll(() => height(page), { timeout: 15_000 }).toBeLessThan(0.1)
   await expect.poll(() => models, { timeout: 15_000 }).toEqual([model])
   // Its sunlit side hides the dark sky.
@@ -97,7 +95,6 @@ test('parts of a spacecraft throw shadows on others', async ({ page }) => {
   // Cassini had just turned its antenna to Earth, and the Sun stood 20° beside it. So the small mirror in front of the dish throws its shadow to one side.
   await page.evaluate(() => window.app.setTime(50))
   await goTo(page, 'cassini')
-  await up(page).click()
   await expect.poll(() => height(page), { timeout: 15_000 }).toBeLessThan(0.1)
   // Close enough that the shadow is wider than the few pixels that are read at once.
   await page.evaluate(() => window.app.camera.flyTo(0.009))
@@ -122,7 +119,6 @@ test('the side of Webb that faces the Sun is lit', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, names: false, orbits: false, band: false })))
   await start(page, 'free')
   await goTo(page, 'webb')
-  await up(page).click()
   await expect.poll(() => height(page), { timeout: 15_000 }).toBeLessThan(0.1)
   await lookFrom(page, 'webb', 'sun')
   // The wings of its sunshield are thin sheets, which must not take themselves for something in their way.
@@ -135,19 +131,27 @@ test('a model that takes its time says so, until it is there', async ({ page }) 
   await page.route(isModel, async (route) => { await wait; await route.continue() })
   await start(page, 'free')
   await goTo(page, 'webb')
-  await up(page).click()
   await expect(page.locator('#status.on')).toHaveText('Loading the model of James Webb')
   go()
   await expect(page.locator('#status.on')).toHaveCount(0, { timeout: 5_000 })
 })
 
-test('a model that does not arrive says so', async ({ page, quiet }) => {
+test('a model that does not arrive says so, and leaves the path to look at', async ({ page, quiet }) => {
   await page.route(isModel, (r) => r.fulfill({ status: 500 }))
   await start(page, 'free')
   await page.evaluate(() => window.app.setTime(3500))
   await goTo(page, 'cassini')
-  await up(page).click()
   await expect(page.locator('#status')).toHaveText('The model of Cassini could not be loaded.')
+  // There is nothing to see up close, but its path is there, now and the next time.
+  await expect.poll(() => height(page), { timeout: 15_000 }).toBeGreaterThan(1e3)
+  await expect(up(page)).toHaveText('Up close', { useInnerText: true })
+  await goTo(page, 'saturn')
+  await goTo(page, 'cassini')
+  await expect(up(page)).toHaveText('Up close', { useInnerText: true })
+  // Once it can be loaded, the button leads there.
+  await page.unroute(isModel)
+  await up(page).click()
+  await expect.poll(async () => (await lightOn(page, 'cassini', [[0, 0, 0]]))[0], { timeout: 30_000 }).toBeGreaterThan(10)
   expect(quiet.splice(0).length).toBeGreaterThan(0)
 })
 
@@ -157,7 +161,6 @@ test('no planet takes the view away from a spacecraft', async ({ page }) => {
   for (const [id, date] of [['webb', '2026-10-13T00:00Z'], ['voyager1', '1979-03-05T12:04Z'], ['cassini', '2017-09-15T10:28Z']] as const) {
     await page.evaluate((t) => { window.app.select('sun'); window.app.setTime(t) }, Date.parse(date) / 864e5 - 10957.5)
     await goTo(page, id)
-    await up(page).last().click()
     await frames(page, 8)
     expect(await distance(page, id), id).toBeLessThan(0.1)
     await expect(up(page).last()).toHaveText('Its path', { useInnerText: true })
@@ -167,7 +170,6 @@ test('no planet takes the view away from a spacecraft', async ({ page }) => {
 test('a spacecraft turns with the hand, however close it is', async ({ page }) => {
   await start(page, 'free')
   await goTo(page, 'webb')
-  await up(page).click()
   await expect.poll(() => distance(page, 'webb'), { timeout: 15_000 }).toBeLessThan(0.1)
   await page.evaluate(() => window.app.camera.flyTo(0.0075))
   await frames(page, 3)
@@ -184,7 +186,6 @@ test('a spacecraft turns with the hand, however close it is', async ({ page }) =
 test('nobody gets inside of a spacecraft', async ({ page }) => {
   await start(page, 'free')
   await goTo(page, 'voyager1')
-  await up(page).click()
   await expect.poll(() => height(page), { timeout: 15_000 }).toBeLessThan(0.1)
   const { x, y } = await place(page, 'voyager1')
   await page.mouse.move(x, y)

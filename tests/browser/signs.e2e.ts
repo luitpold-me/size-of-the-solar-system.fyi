@@ -39,6 +39,11 @@ test('signs stay away where something else is in view', async ({ page }) => {
   await start(page)
   for (const id of ['mars', 'juno', 'webb', 'vesta'] as const) {
     await goTo(page, id)
+    // Up close, nothing else would be in view.
+    if (id === 'webb') {
+      await page.locator('#title .up').click()
+      await frames(page)
+    }
     // In so small a window, the details leave no room beside a long name, and things would lie behind it.
     await page.locator('#panel .close').click()
     await expect(signs(page), id).toHaveCount(0)
@@ -89,13 +94,24 @@ test.describe('on a phone', () => {
     await start(page)
     for (const id of ['newhorizons', 'voyager1', 'voyager2', 'pioneer10'] as const) {
       await goTo(page, id)
-      await expect(sun(page), id).toBeVisible()
-      await expect(sun(page), id).toContainText('Earth, ')
-      const { x, y, width, height } = (await sun(page).boundingBox())!
-      expect(x).toBeGreaterThanOrEqual(0)
-      expect(x + width).toBeLessThanOrEqual(360)
-      expect(y).toBeGreaterThan(48)
-      expect(y + height).toBeLessThan((await page.locator('#title').boundingBox())!.y)
+      const fits = async (view: string) => {
+        await expect(sun(page), view).toBeVisible()
+        await expect(sun(page), view).toContainText('Earth, ')
+        const sign = (await sun(page).boundingBox())!
+        expect(sign.x, view).toBeGreaterThanOrEqual(0)
+        expect(sign.x + sign.width, view).toBeLessThanOrEqual(360)
+        expect(sign.y, view).toBeGreaterThan(48)
+        expect(sign.y + sign.height, view).toBeLessThan((await page.locator('#title').boundingBox())!.y)
+        return sign
+      }
+      const close = await fits(`${id} up close`)
+      // It does not lie on the body of the probe, only on its booms.
+      const body = await place(page, id)
+      expect(body.radius, id).toBeGreaterThan(10)
+      expect(body.x + body.radius < close.x || body.x - body.radius > close.x + close.width || body.y + body.radius < close.y || body.y - body.radius > close.y + close.height, id).toBe(true)
+      await page.locator('#title .up').click()
+      await frames(page)
+      const { x, y, width, height } = await fits(`path of ${id}`)
       // It does not lie on the marks around the probe.
       const marks = (await page.locator('.leaders .brackets').boundingBox())!
       expect(marks.x > x + width || marks.x + marks.width < x || marks.y > y + height || marks.y + marks.height < y, id).toBe(true)
