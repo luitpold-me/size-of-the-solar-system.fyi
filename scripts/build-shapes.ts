@@ -32,6 +32,8 @@ interface Source {
   adrift?: true
   /** Two bodies that touch. Each gets a net of its own, around its center of volume. */
   two?: true
+  /** How many km one unit of the file is, if not one. */
+  unit?: number
   /** The smallest hollows that its makers could find, in km, if the triangles do not tell. */
   detail?: number
   /** How many digits of its lengths mean something, if fewer than four. */
@@ -59,6 +61,9 @@ const SOURCES: Partial<Record<NamedId, Source>> = {
   phoebe: { file: 'shape-src/phoebe_radius_g.tif', columns: 512 },
   ...Object.fromEntries(['janus', 'epimetheus', 'prometheus', 'pandora', 'atlas', 'pan', 'telesto', 'calypso', 'helene', 'hyperion'].map((id) => [id, { file: `${MOONS}/${id}_30k_plt.tab`, columns: 192, digits: 3 }])),
   daphnis: { file: `${MOONS}/daphnis_30k_plt.tab`, columns: 192, digits: 2 },
+  // The file makes it exactly twice as long as its own description does, and twice as wide as its published volume. Its waves are like those of
+  // Arrokoth: a ninth of the way around is 14 km.
+  nix: { file: 'https://ndownloader.figshare.com/files/24176543', columns: 96, unit: 0.5, adrift: true, detail: 14, digits: 3 },
   bennu: { file: 'ORX/kernels/dsk/bennu_g_03250mm_alt_obj_0000n00000_v021.bds', columns: 512 },
 }
 /** Each height is the average of so many by so many rays. */
@@ -197,9 +202,10 @@ const only = process.argv.slice(2)
 for (const id of only) if (!(id in SOURCES)) throw new Error(`No shape of ${id}`)
 const file = 'src/data/shapes.json'
 const made: Partial<Record<BodyId, ShapeInfo>> = {}
-for (const [name, { file: path, columns, middle = [0, 0, 0] as Vec3, over, adrift, two, detail, digits = 4 }] of Object.entries(SOURCES)) {
+for (const [name, { file: path, columns, middle = [0, 0, 0] as Vec3, over, adrift, two, unit = 1, detail, digits = 4 }] of Object.entries(SOURCES)) {
   if (only.length && !only.includes(name)) continue
   const mesh = await load(path)
+  if (unit !== 1) mesh.corners.forEach((x, i) => (mesh.corners[i] = x * unit))
   if (over) for (let i = 0; i < mesh.corners.length; i++) if (i % 3) mesh.corners[i] *= -1
   const { center, longest } = middleOf(mesh)
   if (adrift) for (let i = 0; i < mesh.corners.length; i++) mesh.corners[i] -= center[i % 3]

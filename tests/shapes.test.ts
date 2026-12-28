@@ -34,8 +34,8 @@ describe('measured shapes', () => {
     expect(Math.abs(far - reach) / reach).toBeLessThan(0.01)
     // Nothing of it sticks out of the room that the camera and its shadow leave for it.
     expect(far).toBeLessThan(reachOf(id) * 1.01)
-    // Nobody can say which way Hyperion points. Its card says so.
-    expect(Boolean(physical(id)!.model), 'a shape without a rotation').toBe(id !== 'hyperion')
+    // Which way these point is not known. Their cards say so.
+    expect(Boolean(physical(id)!.model), 'a shape without a rotation').toBe(!['hyperion', 'nix'].includes(id))
     // Longitudes on a map count from the center.
     if (MAPS[id]) expect(pieces.map(({ middle }) => middle)).toEqual([[0, 0, 0]])
     expect(columns % 16).toBe(0)
@@ -47,12 +47,13 @@ describe('measured shapes', () => {
   // Mimas, Phoebe, and Hyperion: balls of the average radius on JPL's page (https://ssd.jpl.nasa.gov/sats/phys_par/), which
   // for Hyperion is only known to 3%. Ida: Thomas 1996
   // (https://doi.org/10.1006/icar.1996.0033). Lutetia: Sierks 2011. Juno, Hygiea, and Kleopatra: the widths of balls that
-  // DAMIT gives. Arrokoth: Porter 2026. The other moons: the smooth bodies of the same volume by Thomas &
-  // Helfenstein 2020 (https://doi.org/10.1016/j.icarus.2019.06.016), whose sizes are on the cards. The one of Daphnis is
-  // rounded to 0.1 km, which is 2% of its height.
+  // DAMIT gives. Arrokoth: Porter 2026. Nix: Porter & Canup 2023 (https://arxiv.org/abs/2306.08602), without which it could
+  // have the double size of its file. The other moons: the smooth bodies of the same volume by Thomas & Helfenstein 2020
+  // (https://doi.org/10.1016/j.icarus.2019.06.016), whose sizes are on the cards. The one of Daphnis is rounded to 0.1 km,
+  // which is 2% of its height.
   const ball = (radius: number) => (4 / 3) * Math.PI * radius ** 3
   const smooth = (['janus', 'epimetheus', 'prometheus', 'pandora', 'atlas', 'pan', 'daphnis', 'telesto', 'calypso', 'helene'] as BodyId[]).map((id): [BodyId, number] => [id, ball(Math.cbrt(physical(id)!.radii!.reduce((a, b) => a * b)))])
-  test.each([['vesta', 7.4970e7], ['pallas', (Math.PI / 6) * 513 ** 3], ['psyche', 5.75e6], ['phobos', 5741.5], ['deimos', 1017], ['eros', 2507.6], ['itokawa', 0.01773], ['ryugu', 0.377], ['bennu', 0.0615], ['mimas', ball(198.2)], ['phoebe', ball(106.5)], ['ida', 16100], ['hyperion', ball(135)], ['lutetia', 5e5], ['juno', ball(124)], ['hygiea', ball(217)], ['kleopatra', ball(62)], ['arrokoth', ball(19.896 / 2)], ...smooth] as [BodyId, number][])('%s has the published volume', (id, km3) => {
+  test.each([['vesta', 7.4970e7], ['pallas', (Math.PI / 6) * 513 ** 3], ['psyche', 5.75e6], ['phobos', 5741.5], ['deimos', 1017], ['eros', 2507.6], ['itokawa', 0.01773], ['ryugu', 0.377], ['bennu', 0.0615], ['mimas', ball(198.2)], ['phoebe', ball(106.5)], ['ida', 16100], ['hyperion', ball(135)], ['lutetia', 5e5], ['juno', ball(124)], ['hygiea', ball(217)], ['kleopatra', ball(62)], ['arrokoth', ball(19.896 / 2)], ['nix', ball(36.5 / 2)], ...smooth] as [BodyId, number][])('%s has the published volume', (id, km3) => {
     const { position: p } = surfaces.get(id)!
     const net = netOf(SHAPES[id]!, 1)
     let six = 0
@@ -150,6 +151,7 @@ describe('measured shapes', () => {
     ['telesto', 0.61, [[15.7, -5.1, 14.48], [136.2, -10.9, 13.65], [1.7, 31.2, 14.36]]],
     ['calypso', 0.56, [[5.3, 14.8, 14.7], [5.3, -10.9, 13.8], [183.7, 28, 12.22]]],
     ['hyperion', 6.1, [[353.3, -63.2, 134.3], [183.2, 53.2, 139.4], [153.7, -39.9, 158.7]]],
+    ['nix', 1.1, [[153.2, 6.9, 22.68], [181.6, -18.5, 24.06], [30.2, -26.3, 21.46]]],
     ['helene', 0.77, [[203.9, -21.6, 17.59], [296.5, -23, 20.04], [310.9, -20.7, 17.84]]],
   ]
   const placeOf = (east: number, north: number, km: number) => [Math.cos(north * RAD) * Math.cos(east * RAD), Math.cos(north * RAD) * Math.sin(east * RAD), Math.sin(north * RAD)].map((x) => x * km)

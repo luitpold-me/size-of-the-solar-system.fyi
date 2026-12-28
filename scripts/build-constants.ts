@@ -113,7 +113,7 @@ const half = (...lengths: number[]) => lengths.map((x) => x / 2)
 const ball = (radius: number) => [radius, radius, radius]
 /** The same for bodies whose orientation is unknown: a ball of the same volume, with the lengths beside it. */
 const lump = (...lengths: number[]) => ({ radii: ball(Number((Math.cbrt(lengths[0] * lengths[1] * lengths[2]) / 2).toPrecision(4))), lengths })
-/** They turn chaotically, so what New Horizons saw holds for its visit. */
+/** Nobody knows whether they keep turning like that, so what New Horizons saw holds for its visit. */
 const IN_2015 = 'One rotation, in 2015'
 /** Nobody has seen these turn. The general file says that they are taken to face their planet, as all moons this close do. */
 const ASSUMED = { spinLabel: 'One rotation, assumed' }
@@ -232,7 +232,8 @@ const ARTICLE: Partial<Record<BodyId, Partial<Physical> & { /** Where the size i
   galatea: { ...ASSUMED, radii: half(204, 184, 144), kg: 2.12e18, albedo: 0.079 },
   larissa: { ...ASSUMED, radii: half(216, 204, 168), kg: null, albedo: 0.091 },
   styx: { ...lump(16, 9, 8), kg: null, spinDays: 3.24, spinLabel: IN_2015, albedo: 0.65 },
-  nix: { ...lump(49.8, 33.2, 31.1), kg: 2.6e16, spinDays: 1.829, spinLabel: IN_2015, albedo: 0.56 },
+  // As large as a ball of its volume, which Porter & Canup 2023 give (https://arxiv.org/abs/2306.08602). An egg of these lengths has 6% more.
+  nix: { radii: ball(18.25), lengths: [48.4, 33.8, 31.4], sizeBy: 'nixShape', kg: 2.6e16, spinDays: 1.829, spinLabel: IN_2015, albedo: 0.56 },
   kerberos: { ...lump(19, 10, 9), kg: null, spinDays: 5.31, spinLabel: IN_2015, albedo: 0.56 },
   hydra: { ...lump(50.9, 36.1, 30.9), kg: 3.01e16, spinDays: 0.4295, spinLabel: IN_2015, albedo: 0.83 },
   vesta: { radii: half(569.24, 554.48, 452.46), albedo: 0.38 },

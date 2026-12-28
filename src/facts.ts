@@ -171,6 +171,8 @@ export const SOURCES = {
   lutetiaShape: { label: 'Shape of Lutetia, Sierks et al. 2011', url: 'https://doi.org/10.1126/science.1207325' },
   lutetiaSouth: { label: 'The south of Lutetia, Carry et al. 2012', url: 'https://doi.org/10.1016/j.pss.2011.12.018' },
   lutetiaFile: { label: 'File of the shape, ESA SPICE Service (CC BY-NC 3.0 IGO)', url: 'https://spiftp.esac.esa.int/data/SPICE/ROSETTA/kernels/dsk/' },
+  nixShape: { label: 'Shape of Nix, Porter 2021 (CC BY 4.0)', url: 'https://doi.org/10.6084/m9.figshare.12779948' },
+  nixSeen: { label: 'Pluto’s small moons as New Horizons saw them, Weaver et al. 2016', url: 'https://arxiv.org/abs/1604.05366' },
   arrokothShape: { label: 'Shape of Arrokoth, Porter et al. 2026', url: 'https://arxiv.org/abs/2605.30069' },
   arrokothFile: { label: 'File of the shape, New Horizons at NASA NAIF', url: 'https://naif.jpl.nasa.gov/pub/naif/pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/data/dsk/' },
   eggs: { label: 'Shapes of Methone, Pallene, and Aegaeon, Thomas et al. 2013', url: 'https://doi.org/10.1016/j.icarus.2013.07.022' },
@@ -452,6 +454,11 @@ const SHAPED: Partial<Record<BodyId, Note & { size?: string; missing?: string; f
     text: tr`Its shape was measured in pictures by New Horizons, which saw only its southern half up close. The other half lay in the dark, so there it is mostly a mirror image. From north to south, it can be off by about ${formatKm(1, 1)}.`,
     source: ['arrokothShape', 'arrokothFile'], size: tr('The size above, from the paper about it, means the same.'), missing: tr('Even its largest crater, Sky, is smoother here than in reality.'),
     first: { text: tr('It shows the right side only around the flyby of New Horizons on January 1, 2019. Two studies disagree by half an hour about how long it takes to turn, and the newer one is shown. So on other dates, it can be turned any way around its axis.'), source: ['arrokothSpin', 'buie'] },
+  },
+  nix: {
+    text: tr('Its shape was measured in pictures by New Horizons. They show most of its southern half and its equator, but of the north little more than the outline.'), source: ['nixShape', 'nixSeen'],
+    size: tr('The size above, from the same source, means the same.'), missing: tr('The ground around its largest crater is redder than the rest, which is not shown.'),
+    first: { text: tr('New Horizons measured how it turned in 2015, but not precisely enough to say which way it points on other days. So here it stands still, in a direction that means nothing. Its shape is measured.'), source: ['nixSeen'] },
   },
   ida: { text: tr('Its shape was measured in pictures by Galileo.'), source: ['idaShape', 'idaFile'] },
   phobos: { text: tr('Its shape was measured in pictures by Mars Express and the Viking orbiters.'), source: ['phobosShape', 'shapeFiles'] },
@@ -903,8 +910,10 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   if (b.faces) notes.push({ text: tr`A steady rotation would not keep it facing ${info(parent!).name} exactly. So only its axis is from the published one, and the side that faces ${info(parent!).name} follows from its position.`, source: [b.from.spin!, 'horizons'] })
   const shape = SHAPES[id]
   if (shape) {
+    // One digit would turn 14 km into 10.
+    const digits = /^[0.]*1/.test(String(shape.detail)) ? 2 : 1
     const { text, source, size = FITTED, missing = '' } = SHAPED[id]!
-    notes.push({ text: tr`${text} With all its hills, it is ${formatSides(shape.lengths)} from end to end. ${size} Hills and craters smaller than about ${formatKm(shape.detail, 1)} are missing. ${missing}`.trim(), source })
+    notes.push({ text: tr`${text} With all its hills, it is ${formatSides(shape.lengths)} from end to end. ${size} Hills and craters smaller than about ${formatKm(shape.detail, digits)} are missing. ${missing}`.trim(), source })
   } else if (b.lengths) notes.push({ text: tr('Its real shape is not round. Which way it points at a given time is not known here, so it is shown as a ball of the same volume.'), source: [b.from.size!] })
   // Only larger ones are made round by their own weight.
   else if (parent && !b.model && b.radii[0] === b.radii[2] && b.radii[0] < 200) notes.push({ text: tr('Only its average size is known well, not its shape. It is shown as a ball.'), source: [b.from.size!] })

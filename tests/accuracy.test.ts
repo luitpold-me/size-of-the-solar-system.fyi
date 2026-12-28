@@ -602,8 +602,8 @@ describe('facts', () => {
     }
   })
 
-  test('the card of Hyperion says first that its direction means nothing', () => {
-    expect(noteOf('hyperion', system)[0].text).toContain('stands still')
+  test.each(['hyperion', 'nix'] as const)('the card of %s says first that its direction means nothing', (id) => {
+    expect(noteOf(id, system)[0].text).toContain('stands still, in a direction that means nothing')
   })
 
   test('what is missing on a date says why', () => {
