@@ -2568,6 +2568,16 @@ async function start() {
   const solid = ['#panel', '#center', '#views', '#links', '#time', '#search', '#status', '#hint', '#playing', '#tour'].map((s) => $(s))
   /** Where the large name is, for the line that starts there. Null while there is none. */
   let nameBox: Box | null = null
+  const wayBack = $('#center')
+  /** Its width with its word, px. */
+  let worded = 0
+  /** On a narrow phone, up to three buttons of the title stand beside it. Then its icon has to be enough. */
+  function fitWayBack() {
+    if (wayBack.hidden) return
+    if (!wayBack.classList.contains('brief')) worded = wayBack.offsetWidth
+    const last = titleBox.checkVisibility({ visibilityProperty: true }) ? titleBox.querySelector('.act')?.lastElementChild : null
+    wayBack.classList.toggle('brief', Boolean(last) && last!.getBoundingClientRect().right + 6 > wayBack.getBoundingClientRect().right - worded)
+  }
   function measure() {
     screen = { l: 0, r: innerWidth, t: 0, b: innerHeight }
     area = freeArea()
@@ -2575,6 +2585,7 @@ async function start() {
     const bare = tour !== null || clean
     scene.show(bare || layout !== 'tall' ? 0 : area.top, bare ? innerHeight : $('#scale').getBoundingClientRect().top)
     cover()
+    fitWayBack()
     const chart = figure()
     wide = chart ? fovFor(chart, area) : FOV
     gauge.measure()
