@@ -145,14 +145,15 @@ body:has(> #search:not([hidden])) :is(#title, .lead, .ray) { visibility: hidden;
 #search input::placeholder { color: var(--dim); opacity: 1; }
 .lists { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; font-size: 16px; }
 .lists ul { list-style: none; }
-.lists .edge { height: 1px; }
-.lists .note { padding: 6px 18px 10px; color: var(--dim); font-size: 14px; }
-.lists > .note { padding-top: 12px; }
+.lists .edge { height: 1px; margin-bottom: -1px; }
+/* Every line, tile, and title has a rule below it. What follows a rule keeps the same distance from it everywhere. */
+.lists .note { padding: 12px 18px; color: var(--dim); font-size: 14px; line-height: 1.35; }
+.shelves h3 + .note { padding-top: 0; }
 .lists > .note:empty { display: none; }
 .lists small { color: var(--dim); font-size: 13px; }
 #found li, .entry { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 7px 18px; line-height: 1.35; text-align: left; }
-#found li { cursor: pointer; }
-#found li + li, .shelves li + li, .shelves ul + .entry { border-top: 1px solid var(--rule); }
+#found li { align-items: center; min-height: 40px; cursor: pointer; }
+#found li, .entry, .shelves .head, .ways { border-bottom: 1px solid var(--rule); }
 #found li > small, .entry > small { flex: none; max-width: 55%; text-align: right; }
 #found [aria-selected='true'] { background: var(--signal); color: #000; }
 #found [aria-selected='true'] small { color: inherit; }
@@ -170,9 +171,8 @@ body:has(> #search:not([hidden])) :is(#title, .lead, .ray) { visibility: hidden;
   :is(.entry, .shelf):hover { background: var(--signal); color: #000; }
   :is(.entry, .shelf):hover small { color: inherit; }
 }
-.shelves section { padding-bottom: 8px; }
-.shelves h3 { padding: 14px 18px 4px; color: var(--soft); font-size: 15px; font-weight: 500; }
-.shelves .head { display: flex; align-items: center; gap: 4px; padding: 6px 18px 0 6px; }
+.shelves h3 { padding: 20px 18px 6px; color: var(--soft); font-size: 15px; font-weight: 500; }
+.shelves .head { display: flex; align-items: center; gap: 4px; min-height: 60px; padding: 6px 18px 6px 6px; }
 .shelves h2 { flex: 1; font-size: 28px; font-weight: 200; line-height: 1.2; }
 .shelves .head small { font-size: 15px; }
 /* Everything there is, on eight shelves. */
@@ -181,7 +181,7 @@ body:has(> #search:not([hidden])) :is(#title, .lead, .ray) { visibility: hidden;
 .shelf:nth-child(odd) { border-right: 1px solid var(--rule); }
 .shelf b { font-size: 28px; font-weight: 200; line-height: 1.1; }
 .shelf:focus-visible { outline-offset: -2px; }
-.ways { display: flex; flex-wrap: wrap; padding: 2px 8px 8px; }
+.ways { display: flex; flex-wrap: wrap; padding: 6px 8px; }
 .ways button { min-height: 36px; padding: 0 10px; color: var(--dim); font-size: 15px; }
 .ways button[aria-pressed='true'] { background: var(--signal); color: #000; }
 .ways button[aria-pressed='true'] small { color: inherit; }

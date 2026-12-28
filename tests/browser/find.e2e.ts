@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, frames, openDetails, search, start, test, title } from './app.ts'
+import { expect, eyeFrom, frames, length, openDetails, search, start, sub, test, title } from './app.ts'
 
 const shelf = (page: Page, id: string) => page.locator(`[data-shelf=${id}]`)
 const way = (page: Page, id: string) => page.locator(`[data-way="${id}"]`)
@@ -335,4 +335,68 @@ test.describe('on a phone', () => {
       }
     })
   }
+})
+
+test('the wheel scrolls the lists, and the view behind them stays where it is', async ({ page }) => {
+  await start(page, 'free')
+  const before = await eyeFrom(page, 'jupiter')
+  await page.locator('#find-button').click()
+  const middle = async (what: string) => {
+    const box = (await page.locator(what).first().boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  }
+  const turns = async (what: string) => {
+    await middle(what)
+    await page.mouse.wheel(0, 400)
+    await expect.poll(() => top(page)).toBeGreaterThan(50)
+    await page.locator('.lists').evaluate((el) => { el.scrollTop = 0 })
+  }
+  await turns('.shelf')
+  await shelf(page, 'moons').click()
+  await turns('.shelves h2')
+  await turns('.entry')
+  await field(page).fill('moon')
+  await turns('#found li')
+  // There is nothing to scroll in the field, and still it is not the view that somebody means.
+  await middle('#search input')
+  await page.mouse.wheel(0, 400)
+  await frames(page, 30)
+  expect(length(sub(await eyeFrom(page, 'jupiter'), before)) / length(before)).toBeLessThan(1e-6)
+})
+
+test('every line ends with a rule, and what follows one keeps its distance', async ({ page }) => {
+  await start(page)
+  await search(page, 'jupiter')
+  await page.locator('#find-button').click()
+  const look = () => page.locator('.lists').evaluate((lists) => {
+    const all = [...lists.querySelectorAll<HTMLElement>('.entry, .shelf, .head, .ways, #found li')].filter((el) => el.checkVisibility())
+    const text = (el: Element) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return range.getBoundingClientRect().top
+    }
+    const gaps = [...lists.querySelectorAll('h3')].filter((el) => el.checkVisibility()).map((el) => {
+      const above = Math.max(lists.getBoundingClientRect().top - lists.scrollTop, ...all.map((x) => x.getBoundingClientRect().bottom).filter((y) => y <= el.getBoundingClientRect().top + 1))
+      return text(el) - above
+    })
+    return { bare: all.filter((el) => parseFloat(getComputedStyle(el).borderBottomWidth) < 0.5).map((el) => el.textContent), lines: all.length, gaps }
+  })
+  const seen: number[] = []
+  const check = async () => {
+    const { bare, lines, gaps } = await look()
+    expect(bare).toEqual([])
+    expect(lines).toBeGreaterThan(3)
+    seen.push(...gaps)
+  }
+  await check()
+  for (const id of ['planets', 'craft', 'stars']) {
+    await shelf(page, id).click()
+    await check()
+    await page.getByRole('button', { name: 'Everything' }).click()
+  }
+  await field(page).fill('mars')
+  await check()
+  expect(seen.length).toBeGreaterThan(5)
+  // Browsers put a line on whole pixels, and the text on parts of them.
+  expect(Math.max(...seen) - Math.min(...seen)).toBeLessThan(1)
 })
