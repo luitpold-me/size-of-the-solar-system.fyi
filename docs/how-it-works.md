@@ -418,7 +418,7 @@ Going to another object, a ride, the sizes, or the next stop of a tour is a step
 
 [`scripts/pages.ts`](../scripts/pages.ts), [`src/about.ts`](../src/about.ts), `objects/`
 
-The build writes a page for each address, and one that lists them all. It is the same app, with the facts of the card and their sources as text and as data for search engines, screen readers, and anyone without 3D. What changes with time stands under the minute it was calculated for. `sitemap.xml` comes from the same list and gives that minute, too; [`public/llms.txt`](../public/llms.txt) explains the links to programs that read.
+The build writes a page for each address, and one that lists them all. It is the same app, with the facts of the card and their sources as text and as data for search engines, screen readers, and anyone without 3D. Once the app has started, that text is hidden, but stays in the page, because Google starts the app before it reads. What changes with time stands under the minute it was calculated for. `sitemap.xml` comes from the same list and gives that minute, too; [`public/llms.txt`](../public/llms.txt) explains the links to programs that read.
 
 ### Previews
 

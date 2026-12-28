@@ -3378,7 +3378,8 @@ async function start() {
   for (const type of ['pointerdown', 'keydown', 'wheel']) addEventListener(type, fadeHint, { once: true })
   requestAnimationFrame((ms) => {
     tick(ms)
-    $('#text').remove()
+    // Not removed: search engines start the app, too, and read what is in the page afterward.
+    $('#text').hidden = true
     const loading = $('#loading')
     loading.classList.add('done')
     setTimeout(() => loading.remove(), 700)
