@@ -4,6 +4,7 @@ import craft from './data/craft.json' with { type: 'json' }
 import data from './data/constants.json' with { type: 'json' } // also read by the build scripts
 import hazes from './data/haze.json' with { type: 'json' }
 import shapes from './data/shapes.json' with { type: 'json' }
+import estimates from './data/estimates.json' with { type: 'json' }
 import suns from './data/suns.json' with { type: 'json' }
 import { cross } from './elements.ts'
 import type { Curve, Track, Vec3 } from './ephemeris.ts'
@@ -75,6 +76,8 @@ export interface Physical {
   reach?: number
   /** Known planets of a star. */
   planets?: number
+  /** Why the size of a star is not shown although there are estimates: it is two stars, or they do not agree. */
+  dot?: 'double' | 'disagree'
   from: Partial<Record<'size' | 'mass' | 'spin' | 'orbit' | 'albedo' | 'color' | 'heat', SourceId>>
 }
 /** How a star shines. */
@@ -88,11 +91,14 @@ export interface Light {
   kelvinOff?: number
   /** How far off its size may be, as a share of it. Most of that is the distance. */
   off?: number
+  /** Its size is only an estimate. It is a doubtful one if the star may be two, or pulsate. */
+  guess?: 'plain' | 'doubtful'
   /** The equator of a flat star, compared with `color` at the poles. In between, the change follows the sine of the latitude to the power of `rise`. */
   belt?: number[]
   rise?: number
 }
 const PHYSICAL = { ...data.bodies, ...suns } as unknown as Partial<Record<BodyId, Physical>>
+for (const [id, b] of Object.entries(estimates.stars) as [BodyId, Physical][]) PHYSICAL[id] = { ...b, ...PHYSICAL[id], from: { ...b.from, ...PHYSICAL[id]?.from } }
 for (const { ids, days, from } of PAIRS) for (const id of ids as BodyId[]) PHYSICAL[id] = { ...PHYSICAL[id], orbitDays: days, from: { ...PHYSICAL[id]?.from, orbit: from[0] } }
 // A black hole hides what is behind its shadow, which is wider than its horizon. So that is what one can come close to, point at, and see.
 PHYSICAL.sgra = { radii: Array(3).fill(HOLE.shadowKm), gm: HOLE.gm, glow: { km: GLOW.reach * HOLE.horizonKm, axis: HOLE.axis }, color: [0, 0, 0], from: { mass: 'centerOrbits', size: 'horizon' } }
@@ -104,6 +110,8 @@ for (const { id, model } of BODIES) {
   if (hull) PHYSICAL[id] = { radii: Array(3).fill(hull.core), reach: hull.frame ?? hull.reach, from: {} }
 }
 export const physical = (id: BodyId): Physical | undefined => PHYSICAL[id]
+/** For what somebody has just met. */
+export const learn = (id: BodyId, b: Physical) => { PHYSICAL[id] = b }
 /** How far from its middle something reaches, km, with the booms of a spacecraft, but not with wires that are far longer. */
 export const wholeOf = (id: BodyId) => physical(id)?.reach ?? outlineOf(id)
 /** How far a spacecraft sticks out both upward and downward at a moment, km, 0 for everything else. */
@@ -188,6 +196,11 @@ export class SolarSystem {
       const moon = moons.find((m) => shareOf(m) * orbitKm(m) > radiusOf(planet))
       if (moon) this.partners.set(planet, { moon, share: shareOf(moon) })
     }
+  }
+
+  /** One more star. */
+  add(id: BodyId, curve: Curve) {
+    this.legs.set(id, [{ curve }])
   }
 
   /** Whether the data of a body has arrived, for whatever dates it is. */

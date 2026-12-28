@@ -232,7 +232,23 @@ Real places in space, with their motion and with the light they would send to wh
 
 [`scripts/suns.ts`](../scripts/suns.ts), [`scripts/starlight.ts`](../scripts/starlight.ts), [`src/scene.ts`](../src/scene.ts)
 
-142 stars whose size has been measured are globes, all others stay dots. Telescopes far apart see together how wide a star is in the sky; with its distance that is a size. Two such instruments can disagree by far more than their stated errors, so a size from the large tables only counts if the temperature that follows from it is within 3% of what spectra say. Color and darker edge come from models of the atmospheres of stars, on a screen where the Sun is white. Seven that turn fast are flat and hotter at the poles, as their papers have it.
+142 stars are globes because their size has been measured, and 7,235 because it can be [estimated](#stars-with-an-estimated-size). All others stay dots. Telescopes far apart see together how wide a star is in the sky; with its distance that is a size. Two such instruments can disagree by far more than their stated errors, so a size from the large tables only counts if the temperature that follows from it is within 3% of what spectra say. Color and darker edge come from models of the atmospheres of stars, on a screen where the Sun is white. Seven that turn fast are flat and hotter at the poles, as their papers have it.
+
+### Stars with an estimated size
+
+[`scripts/build-catalog.ts`](../scripts/build-catalog.ts)
+
+A star of a known color sends out a known amount of light from each piece of its surface, so how bright it looks says how wide it is in the sky. The JMMC catalog does this for 6,683 of the stars here, from visible and infrared light. For 381 others, the size is the one that Gaia's team derived, and for 171 neighbors the one collected in Gaia's table of the nearest stars, which has the two stars of a pair one by one. Each source was tested on the stars that were measured: nine in ten came out right to within 14%, 15%, and 10%. The error on a card is never smaller than what two thirds of these stars were off by, even if the source claims less.
+
+A star stays a dot if two sources differ by more than 30%, if the Washington catalog has it as two stars less than an arcsecond apart, or if its size does not fit its light: size, temperature, and distance together say how bright it has to look, give or take the dust in between. All but one of the measured stars pass that last test. It finds what goes wrong with the hottest stars, which Gaia takes for several times as wide as they are. Of a few hundred, the JMMC catalog says that they may be doubles or pulsate, and their cards pass that on.
+
+Temperatures are those of spectra where there are some, then those of Gaia, then those that fit the light in all colors (McDonald 2012). From there on, color and edge are made like those of the measured stars.
+
+### Stars without a name
+
+[`src/catalog.ts`](../src/catalog.ts), [`src/sky.ts`](../src/sky.ts)
+
+8,292 stars go by a letter or a number. That many objects would slow down every picture, so each is only a dot until somebody points at it, looks for one of its numbers, follows a link, or comes within half a light-year. Then it gets a card and, up close, a globe. A tap counts only for the brightest stars in view, one for every 5,000 square pixels, or there would be no room left to tap beside them. Among the planets it counts for none, like the names. Letters and numbers are from the Bright Star Catalogue, Hipparcos, and Gaia's table of the nearest stars, found by place and brightness, because the numbers in HYG may not be mixed with sizes from Gaia. The constellation follows from the official borders (Roman 1987).
 
 ### Pairs of stars
 
@@ -392,7 +408,7 @@ Metric and 24 hours, with US units and 12 hours as options. Values are converted
 
 [`src/main.ts`](../src/main.ts)
 
-The planets, their large moons and the stars come first, about 1.5 MB. The paths of the small moons, asteroids and probes follow after the first picture. The large moons cannot wait, because they decide where their planet stands. Whoever asks for something that is still on its way gets it as soon as it is there.
+The planets, their large moons and the stars come first, about 1.5 MB. The paths of the small moons, asteroids and probes, and the numbers and sizes of the stars without a name, follow after the first picture. The large moons cannot wait, because they decide where their planet stands. Whoever asks for something that is still on its way gets it as soon as it is there.
 
 ### Without a connection
 
@@ -410,7 +426,7 @@ A view is written into the part of the address after `#`, which browsers never s
 
 [`src/addresses.ts`](../src/addresses.ts)
 
-Everything that can be chosen has one, like `/saturn/`, and the address bar goes along with what is chosen. Where two share a name, what is less close to home gets its kind added: `/hydra/` is the moon, `/hydra-constellation/` the figure. The planets side by side and each tour have one too. Other sites link to them, so they must not change.
+Everything that can be chosen has one, like `/saturn/`, and the address bar goes along with what is chosen. Where two share a name, what is less close to home gets its kind added: `/hydra/` is the moon, `/hydra-constellation/` the figure. The planets side by side and each tour have one too. Other sites link to them, so they must not change. Stars without a name have no page. Their address is that of the start page with their number, like `/#hip-418`.
 
 ### Back and forward
 

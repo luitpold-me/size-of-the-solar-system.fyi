@@ -141,6 +141,8 @@ const TWINS = STARS.flatMap(({ id, at }) => {
   return pair ? [{ at, pair, part: partOf(id, pair) }] : []
 })
 
+/** A dot of this magnitude is still easy to see. */
+const PLAIN = 5.5
 /** Farther than any star, light-years. */
 const DEEP = 1e9
 
@@ -158,6 +160,10 @@ export class Sky {
   /** How far the stars of pairs are from their center of mass, light-years, and when. */
   private readonly swing: THREE.BufferAttribute
   private swingTime = NaN
+  /** The last picture that was drawn. */
+  private last: { t: number; f: Frame } | null = null
+  /** What shines in it. Only worked out when somebody points at something. */
+  private inView: { at: number; x: number; y: number; magnitude: number }[] | null = null
 
   constructor(table: StarTable, picture: (name: string) => Promise<THREE.Texture>) {
     this.table = table
@@ -223,6 +229,67 @@ export class Sky {
     return found
   }
 
+  /**
+   * The star that shines closest to a point, both within `reach`, whether it has a name or not. All in halves of the screen's
+   * height, from the middle of the view. Only the brightest `most` in view count, or from far out, every point would be next to one.
+   */
+  nearest(x: number, y: number, reach: number, most: number, counts: (at: number) => boolean) {
+    if (!this.last || this.look(this.last.f).real < 0.5) return
+    this.inView ??= this.shining(this.last.t, this.last.f)
+    let best: number | undefined
+    for (const star of this.inView.slice(0, most)) {
+      const away = Math.hypot(star.x - x, star.y - y)
+      if (away < reach && counts(star.at)) [best, reach] = [star.at, away]
+    }
+    return best
+  }
+
+  /** All stars on the screen that are easy to see, the brightest first. */
+  private shining(t: number, f: Frame) {
+    const { unit, deep, gain } = this.look(f)
+    const { place, way, look, count } = this.table
+    const swing = this.swing.array
+    const { right, up, forward } = f.basis
+    const [fx, fy, fz] = [f.focus[0] / LY_KM, f.focus[1] / LY_KM, f.focus[2] / LY_KM]
+    const years = (t / 365.25) * PACE
+    const [half, bend, whole] = [f.height / 2 / LY_KM, f.k * LY_KM, unit * LY_KM]
+    const found: { at: number; x: number; y: number; magnitude: number }[] = []
+    for (let at = 0; at < count; at++) {
+      const i = at * 3
+      const px = place[i] + way[i] * years + swing[i] - fx
+      const py = place[i + 1] + way[i + 1] * years + swing[i + 1] - fy
+      const pz = place[i + 2] + way[i + 2] * years + swing[i + 2] - fz
+      const depth = px * forward[0] + py * forward[1] + pz * forward[2]
+      const w = 1 + depth * bend
+      if (w <= 0 || Math.abs(depth) > deep * 1.5) continue
+      const h = px * right[0] + py * right[1] + pz * right[2]
+      const v = px * up[0] + py * up[1] + pz * up[2]
+      const [x, y] = [h / half / w, v / half / w]
+      if (Math.abs(x) > f.aspect * 1.5 || Math.abs(y) > 1.5) continue
+      const magnitude = look[at * 2] / 1000 + 5 * Math.log10(Math.max(1e-6, Math.hypot(h * bend, v * bend, w) / whole / PARSEC_LY) / 10) - gain
+      if (magnitude < PLAIN) found.push({ at, x, y, magnitude })
+    }
+    return found.sort((a, b) => a.magnitude - b.magnitude)
+  }
+
+  /** The star closest to a point in space, km from the Sun, if it is within `reach` light-years. */
+  closest(t: number, [x, y, z]: readonly number[], reach: number) {
+    const { place, way, count } = this.table
+    const years = (t / 365.25) * PACE
+    const [px, py, pz] = [x / LY_KM, y / LY_KM, z / LY_KM]
+    let best: number | undefined
+    let least = reach * reach
+    for (let at = 0; at < count; at++) {
+      const i = at * 3
+      const dx = place[i] + way[i] * years - px
+      const dy = place[i + 1] + way[i + 1] * years - py
+      const dz = place[i + 2] + way[i + 2] * years - pz
+      const far = dx * dx + dy * dy + dz * dz
+      if (far < least) [best, least] = [at, far]
+    }
+    return best
+  }
+
   /** Moves the stars of pairs along. In a minute they come about 1,000 km far, less than the shader can tell apart at light-years. */
   private turnPairs(t: number) {
     if (Math.abs(t - this.swingTime) < 1 / 1440) return
@@ -238,6 +305,8 @@ export class Sky {
 
   /** `all` is the strength of the lines of all figures, `chosen` the one that stands out by `full`. `band` is whether the Milky Way shows from inside, `galaxy` whether it does from outside, with or without `lines`. */
   draw(t: number, f: Frame, all: number, chosen: FigureId | null, full: number, band: boolean, galaxy: boolean, lines: boolean, strong: string[] = []) {
+    this.last = { t, f }
+    this.inView = null
     const { unit, eye, perspective, out, real, gain, deep } = this.look(f)
     const years = t / 365.25
     this.turnPairs(t)

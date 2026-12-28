@@ -3,6 +3,7 @@ import { BODIES, called, info, isDeep, isProbe, isStar, moonsOf, starOf, type Bo
 import { OORT, SOUNDED, fieldOf, type Border } from './borders.ts'
 import type { Mark } from './galaxy.ts'
 import { CLOSE_STARS, HOLE, closeStarOf, type CloseStar } from './center.ts'
+import estimates from './data/estimates.json' with { type: 'json' }
 import type { Vec3 } from './ephemeris.ts'
 import { FAINT_RINGS, outerOf } from './faint-rings.ts'
 import { MAPS } from './maps.ts'
@@ -273,6 +274,11 @@ export const SOURCES = {
   starlight: { label: 'Modeled spectra of stars, Castelli & Kurucz 2004', url: 'https://www.stsci.edu/hst/instrumentation/reference-data-for-calibration-and-tools/astronomical-catalogs/castelli-and-kurucz-atlas' },
   coolStarlight: { label: 'Modeled spectra of cool stars, PHOENIX, Allard 2012', url: 'https://www.stsci.edu/hst/instrumentation/reference-data-for-calibration-and-tools/astronomical-catalogs/phoenix-models-available-in-synphot' },
   starEdges: { label: 'Modeled edges of stars, Claret & Bloemen 2011', url: 'https://doi.org/10.1051/0004-6361/201116451' },
+  wds: { label: 'Washington Double Star Catalog, U.S. Naval Observatory', url: 'https://crf.usno.navy.mil/wds' },
+  brightStars: { label: 'Bright Star Catalogue, Hoffleit & Warren 1991', url: 'https://heasarc.gsfc.nasa.gov/w3browse/star-catalog/bsc5p.html' },
+  jmmc: { label: 'Estimated sizes of stars, JMMC Stellar Diameters Catalogue, Chelli 2016', url: 'https://arxiv.org/abs/1604.07700' },
+  neighborSizes: { label: 'Stars within 10 parsecs, collected in Gaia data release 4', url: 'https://gea.esac.esa.int/archive/' },
+  mcdonald2012: { label: 'Temperatures of stars from their light in all colors, McDonald 2012', url: 'https://arxiv.org/abs/1208.2037' },
   pastel: { label: 'Temperatures of stars from their spectra, PASTEL, Soubiran 2016', url: 'https://arxiv.org/abs/1605.07384' },
   baines2025: { label: 'Sizes of 145 stars, Baines 2025', url: 'https://arxiv.org/abs/2506.02912' },
   baines2021: { label: 'Sizes of 44 stars, Baines 2021', url: 'https://doi.org/10.3847/1538-3881/ac2431' },
@@ -821,6 +827,16 @@ const GRAVITY: Partial<Record<BodyId, SourceId>> = { jupiter: 'jupiterShape', sa
 
 const WITH_DOTS = new Set(BODIES.filter((b) => b.dot).map((b) => b.parent))
 
+/** About a size that no telescope has measured. */
+function estimated(source: keyof typeof estimates.tests, doubtful: boolean, distance: SourceId): Note[] {
+  const { stars, most } = estimates.tests[source]
+  return [
+    { text: tr('Its size is an estimate, because no telescope has measured it well enough. It follows from how bright the star looks, from its color or temperature, and from its distance.'), source: [source, distance] },
+    { text: tr`This was tested on ${stars} stars whose size is measured: nine in ten came out right to within ${sig(most * 100, 2)}%.`, source: [source] },
+    ...(doubtful ? [{ text: tr('This one may be two stars close together, or it may pulsate. Then it is really smaller, or it has no steady size.'), source: [source] } as Note] : []),
+  ]
+}
+
 function starNotes(id: BodyId, system: SolarSystem): Note[] {
   const b = physical(id)
   const { measured } = straightOf(id, system)
@@ -830,11 +846,18 @@ function starNotes(id: BodyId, system: SolarSystem): Note[] {
     text: tr`${info(id).name} and ${info(partnerOf(id) as BodyId).name} circle their common center of mass on their measured orbit. They stand where we see them on the date shown, although that light is years old.${pair.either ? tr(' Which of them is nearer to us is not known for sure. So this is one of two possible orbits, and the other one is its mirror image in depth.') : ''}`,
     source: pair.from,
   }] : []
-  if (!b?.radii) return [{ text: tr`Its place is shown, but not its size. What you see is ${dot}`, source: ['hyg'] }, ...twins]
+  if (!b?.radii) return [
+    { text: tr`Its place is shown, but not its size. What you see is ${dot}`, source: ['hyg'] },
+    ...(b?.dot === 'double' ? [{ text: tr('It is really two stars, less than an arcsecond apart in our sky. Estimates of its size take the light of both for that of one.'), source: ['wds'] } as Note] : []),
+    ...(b?.dot === 'disagree' ? [{ text: tr('There are estimates of its size, but they are more than 30% apart, or do not fit how bright it looks.'), source: ['jmmc', 'dr4'] } as Note] : []),
+    ...twins,
+  ]
   const { radii, light, from } = b
   const small = radii[0] < 0.05 * radiusOf('sun')
+  const size: Note[] = light!.guess ? estimated(from.size as keyof typeof estimates.tests, light!.guess === 'doubtful', measured)
+    : [{ text: tr`Its size is true. ${small ? tr('It follows from its light, its temperature, and its distance') : tr('Telescopes that work together measured how wide it looks from Earth, and its distance gives the rest')}.`, source: [from.size!, measured] }]
   return [
-    { text: tr`Its size is true. ${small ? tr('It follows from its light, its temperature, and its distance') : tr('Telescopes that work together measured how wide it looks from Earth, and its distance gives the rest')}.`, source: [from.size!, measured] },
+    ...size,
     { text: tr('Its color follows from its temperature, next to a white Sun. How its edge darkens comes from a model.'), source: [light!.kelvin[0] < 3500 ? 'coolStarlight' : 'starlight', 'cie', 'starEdges'] },
     ...(light!.belt ? [{ text: tr('It turns so fast that it is flat, and brighter at its poles than at its equator. This and how it leans come from the same measurement.'), source: [from.size!] } as Note] : []),
     { text: tr('Up close, all stars look equally bright here, although they are not. Spots are not shown.'), source: ['wikipedia'] },
@@ -1003,7 +1026,7 @@ function starSize(id: BodyId, all: boolean, measured: SourceId): Fact[] {
   const { radii, light, from } = physical(id) ?? {}
   if (!radii) return []
   const off = light!.off!
-  const digits = Math.max(2, Math.min(4, 1 - Math.floor(Math.log10(off))))
+  const digits = light!.guess ? 2 : Math.max(2, Math.min(4, 1 - Math.floor(Math.log10(off))))
   const km = (radius: number) => formatKm(2 * radius, digits)
   // White dwarfs are as small as planets.
   const next = radii[0] < 0.05 * radiusOf('sun') ? 'earth' : 'sun'
@@ -1011,7 +1034,7 @@ function starSize(id: BodyId, all: boolean, measured: SourceId): Fact[] {
   const flat = radii[2] < radii[0]
   const source = [from!.size!, measured]
   return [
-    { label: flat ? tr('Diameter at the equator') : tr('Diameter'), value: `${km(radii[0])}, ${times}${all || off > 0.1 ? tr`, give or take ${sig(off * 100, 2)}%` : ''}`, source, main: true },
+    { label: light!.guess ? tr('Estimated diameter') : flat ? tr('Diameter at the equator') : tr('Diameter'), value: `${km(radii[0])}, ${times}${all || light!.guess || off > 0.1 ? tr`, give or take ${sig(off * 100, 2)}%` : ''}`, source, main: true },
     ...(flat ? [{ label: tr('From pole to pole'), value: km(radii[2]), source }] : []),
   ]
 }
@@ -1032,7 +1055,7 @@ function starFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fa
   const out: Fact[] = [
     { label: tr('From Earth'), value: `${formatFar(far, id, system)}${all ? ` (${trillions(far)})` : ''}`, source: [measured], main: true },
     { label: tr('The light we see left it'), value: yearLeft(id, t, system), source: [measured, 'light'], main: true },
-    { label: tr('Constellation'), value: figureOf(`figure-${star.con.toLowerCase()}`)!.name, source: ['hyg'] },
+    { label: tr('Constellation'), value: figureOf(`figure-${star.con.toLowerCase()}`)!.name, source: [star.numbers ? 'constellationBorders' : 'hyg'] },
     { label: tr('Brightness from Earth'), value: tr`Magnitude ${sig(star.mag, 3)}${star.varies ? tr(', but it varies') : ''}`, source: ['hyg'] },
     ...heatOf(id, all),
     { label: tr('The Sun from there'), value: sunFrom(id, t, system), source: [measured, 'sunMagnitude'] },
@@ -1046,7 +1069,8 @@ function starFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fa
   // What is known to one part in a hundred needs no warning on the simple card.
   out.splice(2, 0, ...starSize(id, all, measured))
   if (all || error > 0.01) out.splice(1, 0, { label: tr('Give or take'), value: off < 0.01 ? tr('less than 0.01 light-years') : tr`${sig(off, 2)} light-years`, source: [measured], main: true })
-  if (all && star.type) out.push({ label: tr('Spectral type'), value: star.type.replace(/\+?\.+$/, ''), source: ['hyg'] })
+  if (all && star.type) out.push({ label: tr('Spectral type'), value: star.type.replace(/\+?\.+$/, ''), source: [star.numbers ? 'brightStars' : 'hyg'] })
+  if (star.numbers) out.push({ label: tr('In catalogs'), value: star.numbers, source: ['hipparcos', 'brightStars'] })
   return out
 }
 

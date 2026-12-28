@@ -8,6 +8,8 @@ import type { Vista } from './vistas.ts'
 import { alsoCalled, tr } from './words.ts'
 
 type Goal = Body | Group | Orbit | Border | Vista | Figure
+/** What the list shows of it. */
+type Hit = Pick<Goal, 'id' | 'name' | 'kind'>
 
 /** An empty search shows only what everybody knows, in the order from the Sun. */
 const KNOWN = 4
@@ -44,6 +46,8 @@ export interface SearchActions {
   toggled(open: boolean): void
   /** Whether it stays when the keyboard of a phone goes away. */
   stays(): boolean
+  /** What else fits, from lists that are too long to look at. */
+  others(query: string): Hit[]
 }
 
 /** A field that finds an object by its name or kind. It is there only while somebody searches. The list follows the ARIA combobox pattern. */
@@ -58,7 +62,7 @@ export class Search {
   private readonly opener: HTMLElement
   private readonly bodies: readonly Goal[]
   private readonly on: SearchActions
-  private found: Goal[] = []
+  private found: Hit[] = []
   private active = 0
   /** Opened from the button by keyboard, so that the focus goes back there. */
   private pressed = false
@@ -131,7 +135,8 @@ export class Search {
   }
 
   private update() {
-    this.found = find(this.input.value, this.bodies)
+    const found = find(this.input.value, this.bodies)
+    this.found = [...found, ...this.on.others(this.input.value).filter(({ id }) => !found.some((b) => b.id === id))]
     this.list.replaceChildren(...this.found.map((b, i) => {
       const el = node('li', '', node('span', '', b.name), node('small', '', tr(b.kind)))
       el.id = `found-${i}`
@@ -141,7 +146,7 @@ export class Search {
       return el
     }))
     const nothing = tr('Nothing by this name.')
-    const more = tr('Also here: moons, probes, asteroids, stars, and constellations.')
+    const more = tr('Also here: moons, probes, asteroids, stars, and constellations. Most stars go by a number, like HIP 418.')
     if (!this.found.length) this.list.append(node('li', 'none', nothing))
     this.more.textContent = this.found.length && this.input.value ? '' : more
     this.count.textContent = this.found.length ? tr`${this.found.length} found` : nothing

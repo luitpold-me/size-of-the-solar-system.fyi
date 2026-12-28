@@ -1,6 +1,6 @@
 import { accentOf } from './accents.ts'
 import { traceOf, type TraceId } from './arms.ts'
-import { MARKED, info, isProbe, type BodyId } from './bodies.ts'
+import { MARKED, info, isMet, isProbe, type BodyId } from './bodies.ts'
 import { BORDERS, borderOf, type BorderId } from './borders.ts'
 import { figureOf, type FigureId } from './figures.ts'
 import { ORBITS, orbitOf, type OrbitId } from './orbits.ts'
@@ -159,6 +159,12 @@ export class Labels {
     return item
   }
 
+  private forget(id: LabelId, { el, line }: Item) {
+    el.remove()
+    line.parentElement!.remove()
+    this.items.delete(id)
+  }
+
   /** Whether the body has a marker right now, or can be seen itself. */
   shows(id: BodyId) {
     return this.shown.has(id)
@@ -227,6 +233,8 @@ export class Labels {
       item.knee = null
       item.room = false
       item.free = Math.max(0, item.free - dt)
+      // Of these there are thousands, and a pointer may pass over many.
+      if (!item.free && isMet(id) && item.el !== focused) this.forget(id, item)
     }
     for (const p of shown) {
       const item = this.item(p.id)

@@ -26,8 +26,10 @@ export interface StarTable {
   error: Float32Array
   /** Who measured the distance: a place in SOURCES. */
   source: Uint8Array
-  /** 1 where the speed toward us or away is the older one from HYG. */
+  /** 1 where the speed toward us or away is the older one from HYG, 2 where nobody has measured it. */
   older: Uint8Array
+  /** Brightness from Earth, in thousandths of a magnitude. */
+  magnitude: Int16Array
 }
 
 /** For one whole number in `way`: light-years per year, which is the share of the speed of light. */
@@ -54,7 +56,7 @@ export function readStars(sky: ArrayBuffer, away: ArrayBuffer): StarTable {
     const there: Vec3 = [toward[i * 3], toward[i * 3 + 1], toward[i * 3 + 2]]
     const toEast = unit(cross(POLE, there))
     const toNorth = cross(there, toEast)
-    older[i] = +(speed[i] === UNMEASURED)
+    older[i] = speed[i] !== UNMEASURED ? 0 : known[i] ? 1 : 2
     const receding = older[i] ? known[i] : speed[i]
     for (let k = 0; k < 3; k++) {
       place[i * 3 + k] = there[k] * ly
@@ -70,7 +72,7 @@ export function readStars(sky: ArrayBuffer, away: ArrayBuffer): StarTable {
     place.set(pair.place, at * 3)
     way.set(pair.pace.map((x) => Math.round(x / 0.02)), at * 3)
   }
-  return { count: n, place, way, look, error, source: new Uint8Array(away, n * 12, n), older }
+  return { count: n, place, way, look, error, source: new Uint8Array(away, n * 12, n), older, magnitude }
 }
 
 /** Distances of all stars that have one, light-years, nearest first. */
@@ -137,11 +139,16 @@ class Swing extends Curve {
   }
 }
 
-export function starCurves({ place, way, error, source, older }: StarTable) {
+/** The way of the star at a place in the table. */
+export function wayOf(id: string, at: number, { place, way, error, source, older }: StarTable) {
+  const three = [at * 3, at * 3 + 1, at * 3 + 2]
+  return new Straight(id, { place: three.map((i) => place[i]), pace: three.map((i) => way[i] * 0.02), error: error[at], measured: SOURCES[source[at]], older: older[at] > 0 })
+}
+
+export function starCurves(table: StarTable) {
   const curves = new Map<string, Curve>()
   for (const { id, at } of STARS) {
-    const three = [at * 3, at * 3 + 1, at * 3 + 2]
-    const straight = new Straight(id, { place: three.map((i) => place[i]), pace: three.map((i) => way[i] * 0.02), error: error[at], measured: SOURCES[source[at]], older: older[at] === 1 })
+    const straight = wayOf(id, at, table)
     const pair = pairOf(id)
     curves.set(id, pair ? new Swing(id, pair, straight, partOf(id, pair)) : straight)
   }

@@ -1,12 +1,13 @@
 import './style.css'
 import { SIGNAL, accentOf } from './accents.ts'
 import { aboutOf } from './about.ts'
-import { ROUTES, SITE, THINGS, addressOf, routeAt, thingAt, type Thing } from './addresses.ts'
+import { ROUTES, SITE, THINGS, addressOf, lookFurther, routeAt, thingAt, type Thing } from './addresses.ts'
 import { ALBUMS, Zones, type Track, type Zone } from './albums.ts'
 import { TRACES, armOf, traceOf } from './arms.ts'
-import { BODIES, MARKED, STARS, called, info, isDeep, isProbe, isStar, moonsOf, type Body, type BodyId } from './bodies.ts'
+import { BODIES, MARKED, MET, STARS, called, info, isDeep, isMet, isProbe, isStar, moonsOf, type Body, type BodyId } from './bodies.ts'
 import paths from './data/ephemeris.json'
 import firstFile from './data/ephemeris-first.bin?url'
+import catalogFile from './data/catalog.json?url'
 import restFile from './data/ephemeris-rest.bin?url'
 import ringsFile from './data/rings.bin?url'
 import starsFile from './data/stars.bin?url'
@@ -20,6 +21,7 @@ import { loadCurves, type Curve, type EphemerisManifest, type Vec3 } from './eph
 import { SOURCES, absence, facts, formatAu, formatDuration, formatFar, lightTime, monthOf, nightNotes, noteOf, orbitAbsence, orbitFacts, orbitNotes, roughly, shortDay, yearLeft, type Fact } from './facts.ts'
 import { FIGURES, figureOf, meaning, shapeOf, sideOf, type Figure, type FigureId } from './figures.ts'
 import { FAINT_RINGS } from './faint-rings.ts'
+import { Catalog, isNumbered, type CatalogFile } from './catalog.ts'
 import { closeStarOf } from './center.ts'
 import { GALACTIC } from './galactic.ts'
 import { groupOf, type GroupId } from './groups.ts'
@@ -143,11 +145,18 @@ async function start() {
   // ---- what follows after the first picture -----------------------------------------------
   /** Null until all paths are there. */
   let smallMoons: SmallMoons | null = null
+  /** The stars that go by a number. They come along with the paths. */
+  let catalog: Catalog | null = null
+  lookFurther((address) => {
+    const id = catalog?.known(address)
+    return id && info(id)
+  })
   let coming: Promise<void> | null = null
   /** What somebody asked for before its path was there. The last wish counts, unless they go on without it. */
   let wish: (() => void) | null = null
-  const loadRest = () => (coming ??= load(restFile, true).then((file) => {
+  const loadRest = () => (coming ??= Promise.all([load(restFile, true), load(catalogFile)]).then(([file, numbers]) => {
     system.take(loadCurves(manifest, 'rest', file, curves))
+    catalog = new Catalog(JSON.parse(new TextDecoder().decode(numbers)) as CatalogFile, table, system)
     smallMoons = new SmallMoons(scene, system)
   }).catch(() => {
     coming = null
@@ -157,6 +166,8 @@ async function start() {
   const LATE = new Set([...manifest.curves.rest.map(({ id }) => id.split('@')[0]), 'oort'])
   /** Light meets everything on its way. */
   const needsRest = (v: View) => v.light !== null || LATE.has(v.at) || LATE.has(v.card ?? '')
+  /** The same for a link to a star that is not there yet. Until then, nobody can tell it from a damaged one. */
+  const needsCatalog = (link: string) => !catalog && isNumbered(link)
   /** Tries again if they could not be loaded. */
   function later(go: () => void) {
     say(tr('Loading small moons, asteroids, and probes'))
@@ -515,6 +526,8 @@ async function start() {
 
   /** Goes to whatever has a name. */
   function choose(id: LabelId | GroupId | FigureId | VistaId) {
+    // Until now, a star from the search was only a line of a list.
+    catalog?.known(id)
     const card = cardOf(id)
     // The circle around the Sun has no card of its own. Somebody who points at it is already there, and the card of the galaxy tells about it.
     if (traceOf(id) && !vistaOf(id)) {
@@ -1528,14 +1541,14 @@ async function start() {
   function tellAddress(about: Topic) {
     // The first flight passes by everything and is about nothing.
     if (addressed === undefined || tour !== null) return
-    const thing = 'id' in about ? THINGS.find((x) => x.id === about.id) : null
+    const thing = 'id' in about ? THINGS.find((x) => x.id === about.id) ?? MET.find((b) => b.id === about.id) : null
     const route = about.kind === 'row' ? ROUTES[0] : about.kind === 'guide' ? ROUTES.find((r) => r.guide === guide!.of) : null
     const name = thing?.name ?? route?.name
     // A ride and each stop of a tour are places too, although they have no address of their own.
     const now = `${thing?.id ?? route?.address ?? (['ride', 'flash'].includes(about.kind) ? about.kind : '')}${about.kind === 'guide' ? ` ${guide!.step}` : ''}`
     if (now === addressed || !history.state) return
     addressed = now
-    const address = thing ? `${home}${addressOf(thing.id)}/` : route ? `${home}${route.address}/` : home
+    const address = thing ? (isMet(thing.id) ? `${home}#${thing.id}` : `${home}${addressOf(thing.id)}/`) : route ? `${home}${route.address}/` : home
     if (left) {
       history.replaceState(left, '')
       history.pushState({ entry: ++entry }, '', address)
@@ -1582,6 +1595,7 @@ async function start() {
 
   /** Exactly the view that somebody left there. */
   function goTo({ view, guide: at, closed }: Entry) {
+    if (needsCatalog(view ?? '')) return later(() => goTo({ entry, view, guide: at, closed }))
     const [seen, of] = [readView(view ?? ''), [BASICS, ...GUIDES].find(({ id }) => id === at?.id)]
     if (menu.open) menu.close()
     search.close()
@@ -2024,7 +2038,7 @@ async function start() {
       ...moments, ...(travel ? [travel.el] : []),
       foldOf('values', [isStar(id) ? tr('Brightness and speed') : isDeep(id) ? tr('Place and motion') : isProbe(id) ? tr('Distances and launch') : tr('Orbit and rotation')], node('dl', '', ...part(false)), ...(more ? [toggle] : [])),
       foldOf('notes', [tr('What you see here')], note),
-      ...endOf(refs, link(b.wikipedia, tr`${titleOf(b)} on Wikipedia`)),
+      ...endOf(refs, b.record ? link(b.record, tr`${b.name} in SIMBAD`) : link(b.wikipedia, tr`${titleOf(b)} on Wikipedia`)),
     ]
   }
 
@@ -2328,6 +2342,7 @@ async function start() {
       watchBack()
     },
     stays: () => layout === 'tall',
+    others: (query) => catalog?.find(query) ?? [],
   })
   /** Whether a globe can be on the screen, or its edge. */
   function facing(id: BodyId) {
@@ -2689,6 +2704,15 @@ async function start() {
   }
 
   const dotAt = (x: number, y: number, reach: number) => row ? undefined : smallMoons?.nearest(...pointAt(x, y), reach / (innerHeight / 2))
+  /** Any star that shines there. The same rules as for their names: among the planets there are none, but for those of the constellation in view. */
+  function starAt(x: number, y: number, reach: number) {
+    const chart = figure()
+    if (!catalog || row || ride || tour !== null || amongStars() >= GALAXY_LY || (!chart && surroundings().kind === 'system')) return
+    // Each has this many px² of the screen, so that there is room for a tap beside them.
+    const most = (innerWidth * innerHeight) / 5000
+    const at = sky.nearest(...pointAt(x, y), reach / (innerHeight / 2), most, (star) => !chart || chart.stars.includes(star))
+    return at === undefined ? undefined : catalog.at(at)
+  }
   const pointAt = (x: number, y: number) => [(x - center.x) / (innerHeight / 2), (center.y - y) / (innerHeight / 2)] as const
   const LOOK = 0.8 // radians for a drag over half the screen height, in place
   const TURN = Math.PI / 2 // and around something
@@ -2745,7 +2769,7 @@ async function start() {
     tap(x, y, finger) {
       if (clean) return void setClean(false)
       // A finger may miss a name by more than a dot, of which there can be hundreds.
-      const id = finger && row?.down ? planetAt(x, y) : nearest(x, y, 14) ?? (finger ? nearest(x, y, 24, (id) => labels.reads(id)) : undefined) ?? dotAt(x, y, 14)
+      const id = finger && row?.down ? planetAt(x, y) : nearest(x, y, 14) ?? (finger ? nearest(x, y, 24, (id) => labels.reads(id)) : undefined) ?? dotAt(x, y, 14) ?? starAt(x, y, finger ? 12 : 8)
       const chosen = panel
       if (id && (row || !isChosen(id))) enter(id)
       // On what is chosen, or beside everything, a tap lets go of it. What runs goes on.
@@ -2758,7 +2782,7 @@ async function start() {
       hands.zoom(-1.2, x, y)
     },
     hover(x, y) {
-      const id = x === null ? undefined : nearest(x, y, 12) ?? dotAt(x, y, 8)
+      const id = x === null ? undefined : nearest(x, y, 12) ?? dotAt(x, y, 8) ?? starAt(x, y, 8)
       labels.hovered = id ?? null
       canvas.classList.toggle('over', id !== undefined)
     },
@@ -2858,7 +2882,12 @@ async function start() {
       const p = system.position(id, t)
       return (radiusOf(id) * pxPerKm > 0.25 * k * length(sub(p, eye)) || orbitPx(id) > APART) && inView(toView(p, focus, basis), radiusOf(id) + 2 * system.reachKm(id, t))
     }
-    cast = BODIES.filter((b) => (!plain || b.rank >= 4) && (chosen(b.id) || b.id === 'sun' || (b.deep ? far && isWide(b.id) : !far && !b.dot)) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || orbitPx(b.id) > APART))
+    // Who comes close to a star without a name sees more than a dot. Even the largest is one from half a light-year away.
+    const beside = far ? sky.closest(t, camera.perspective ? eye : focus, 0.5) : undefined
+    if (beside !== undefined) catalog?.at(beside)
+    const isCast = (b: Body) => (!plain || b.rank >= 4) && (chosen(b.id) || b.id === 'sun' || (b.deep ? far && isWide(b.id) : !far && !b.dot)) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || orbitPx(b.id) > APART)
+    cast = BODIES.filter(isCast)
+    for (const b of MET) if (isCast(b)) cast.push(b)
     /** A stop of a tour shows only what its text is about. */
     const stop = panel?.kind === 'guide' ? guide!.of.stops[guide!.step] : null
     /** Asteroids and most probes wait until the camera is among them: seen from far out, their names would hide the planets. Arrokoth circles outside of the planets, so its name comes as early as theirs. */
@@ -2871,7 +2900,8 @@ async function start() {
       // What the camera follows is counted from it. Far from the Sun, the digits of the places end at a few millimeters, and a spacecraft would tremble.
       const v = b.id === target ? toView(scale(camera.offset, -1), [0, 0, 0], basis) : toView(p, focus, basis)
       const w = 1 + v[2] * camera.k
-      const solid = scene.solid(b.id)
+      // A star that somebody only points at from far away needs no globe.
+      const solid = b.deep && !isWide(b.id) ? scene.solids.get(b.id) : scene.solid(b.id)
       if (solid) {
         // Behind the eye nothing is drawn, except what is close enough to reach around it.
         solid.show(!inView(v, solid.reachKm) ? 0 : w > 0 ? pxPerKm / w : length(sub(p, eye)) < radiusOf(b.id) * 20 ? Infinity : 0)
@@ -3334,13 +3364,18 @@ async function start() {
 
   const before = history.state as Entry | null
   const asked = readView(before?.view ?? location.hash)
-  if (asked && needsRest(asked)) await loadRest()
+  if (asked ? needsRest(asked) : needsCatalog(before?.view ?? location.hash)) await loadRest()
   render()
   measure()
   Object.assign(center, middle())
   seeAll()
   /** Whether the address asked for a view of its own. */
-  function readAddress({ hash, pathname }: { hash: string; pathname: string }) {
+  function readAddress({ hash, pathname }: { hash: string; pathname: string }): boolean {
+    if (needsCatalog(hash)) {
+      addressed = ''
+      later(() => readAddress({ hash, pathname }))
+      return true
+    }
     const view = readView(hash)
     const path = hash.length > 1 ? hash.slice(1) : pathname
     const [thing, route] = [thingAt(path), routeAt(path)]

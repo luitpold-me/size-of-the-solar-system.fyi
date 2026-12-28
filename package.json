@@ -19,6 +19,7 @@
     "test:browser": "playwright test",
     "check": "npm test && npm run build",
     "data:borders": "node scripts/build-borders.ts",
+    "data:catalog": "node scripts/build-catalog.ts",
     "data:center": "node scripts/build-center.ts",
     "data:constants": "node scripts/build-constants.ts",
     "data:craft": "node scripts/build-craft.ts",

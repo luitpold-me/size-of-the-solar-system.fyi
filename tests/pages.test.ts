@@ -82,9 +82,11 @@ describe('pages', () => {
   test('the examples in llms.txt work', () => {
     const text = readFileSync('public/llms.txt', 'utf8')
     const paths = new Set(['', 'objects/', 'credits.txt', 'sitemap.xml', ...all.map((p) => p.path)])
+    // Stars without a name have no page, only their number.
+    const numbered = new Set((JSON.parse(readFileSync('src/data/catalog.json', 'utf8')) as { stars: number[][] }).stars.map(([, hip]) => `#hip-${hip}`))
     for (const [, path, hash] of text.matchAll(/https:\/\/size-of-the-solar-system\.fyi\/([^\s)#]*)(#[^\s)]+)?/g)) {
       expect(paths.has(path), path).toBe(true)
-      if (hash) expect(readView(hash)).not.toBeNull()
+      if (hash && !numbered.has(hash)) expect(readView(hash)).not.toBeNull()
     }
   })
 

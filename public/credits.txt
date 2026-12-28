@@ -289,6 +289,18 @@ Stars
                       Institute, Claret & Bloemen 2011
                       Number of planets: NASA Exoplanet Archive, operated by the California Institute of Technology under
                       contract with NASA under the Exoplanet Exploration Program, December 2026
+  Estimated sizes, letters, and numbers (estimates.json, catalog.json), for non-commercial use, because of the sizes and
+  distances from Gaia in them
+                      This research has made use of the Jean-Marie Mariotti Center JSDC catalogue, available at
+                      http://www.jmmc.fr/jsdc. Chelli et al. 2016, A&A 589, A112, https://arxiv.org/abs/1604.07700
+                      Sizes and temperatures from Gaia data release 4, ESA/Gaia/DPAC, CC BY-NC 3.0 IGO, with the
+                      acknowledgment above. Temperatures: PASTEL, as above, and McDonald et al. 2012, MNRAS 427, 343,
+                      https://arxiv.org/abs/1208.2037
+                      Doubles: this research has made use of the Washington Double Star Catalog maintained at the U.S. Naval
+                      Observatory. Letters, numbers, and spectral types: Bright Star Catalogue, Hoffleit & Warren 1991, and
+                      Hipparcos. Borders of the constellations: Roman 1987, PASP 99, 695. All via VizieR, CDS, Strasbourg,
+                      but Gaia and Hipparcos. Color and edge as for the measured stars. Number of planets: as above
+                      Changed: sizes brought to the distances shown here, and left out where sources disagree.
   Orbits of pairs (pairs.json), for non-commercial use, because of the places from Gaia in them
                       Places, distances and motions: ESA/Gaia/DPAC and Hipparcos, as for distances.bin
                       Orbits: Gaia Collaboration 2026, https://arxiv.org/abs/2612.03619, CC BY 4.0,

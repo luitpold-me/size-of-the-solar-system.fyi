@@ -1,5 +1,5 @@
 import { THINGS, thingAt, type Thing } from './addresses.ts'
-import { BODIES, isDeep, type BodyId } from './bodies.ts'
+import { info, isDeep, type BodyId } from './bodies.ts'
 import { MAX_HEIGHT, type Mode } from './camera.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { RANGE, fromUnix, toUnix } from './time.ts'
@@ -29,7 +29,6 @@ export interface View {
 const DEG = 180 / Math.PI
 const CLOSEST_KM = 1e-4 // no view is closer than a few decimeters
 const KNOWN = new Map(THINGS.map(({ id }) => [id as string, id]))
-const PLACES = new Set<string>(BODIES.map((b) => b.id))
 const MODES: Record<Mode, true> = { top: true, iso: true, free: true, row: true }
 
 /** The part of a link after #. Browsers keep it to themselves: no server gets to see it. */
@@ -64,7 +63,7 @@ export function readView(hash: string): View | null {
   const named = (key: string) => KNOWN.get(q.get(key) ?? '') ?? thingAt(q.get(key) ?? '')?.id ?? null
   const body = (key: string) => {
     const id = named(key)
-    return id !== null && PLACES.has(id) ? (id as BodyId) : null
+    return id !== null && info(id as BodyId) ? (id as BodyId) : null
   }
   const numbers = (key: string, count: number, most: number) => {
     const list = (q.get(key) ?? '').split(',').map((x) => (x.trim() ? Number(x) : NaN))

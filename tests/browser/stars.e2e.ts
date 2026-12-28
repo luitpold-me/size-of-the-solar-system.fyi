@@ -75,11 +75,97 @@ test('a star with a measured size is a globe up close, and a button leads back t
   await words(page).getByRole('button', { name: 'With the Sun' }).click()
   await expect(label(page, 'Sun')).toBeVisible()
   await expect(words(page).getByRole('button', { name: 'Up close' })).toBeVisible()
-  // Nobody has measured how large this one is well enough.
-  await search(page, 'denebola')
-  await expect(title(page)).toHaveText('Denebola')
+  // Nobody has measured how large this one is well enough, and there is no estimate either.
+  await search(page, 'dubhe')
+  await expect(title(page)).toHaveText('Dubhe')
   await expect(words(page).getByRole('button', { name: 'Up close' })).toHaveCount(0)
   await expect(words(page).getByRole('button', { name: 'Both stars' })).toHaveCount(0)
+})
+
+test('a star without a name is found by its number, is a globe up close, and has an address', async ({ page }) => {
+  await listenToClipboard(page)
+  await start(page)
+  await page.keyboard.press('/')
+  await page.keyboard.type('hd 146233')
+  await expect(page.locator('#found li')).toHaveText(['18 ScorpiiStar, HD 146233'])
+  await page.keyboard.press('Enter')
+  await expect(title(page)).toHaveText('18 Scorpii')
+  await expect(page).toHaveURL(/\/#hip-79672$/)
+  await openDetails(page)
+  await expect(page.locator('#panel')).toContainText(/Estimated diameter1\.3 million km, 0\.97 times the Sun, give or take 9\.8%/)
+  await expect(page.locator('#panel a', { hasText: '18 Scorpii in SIMBAD' })).toHaveAttribute('href', 'https://simbad.cds.unistra.fr/simbad/sim-id?Ident=HIP%2079672')
+  await words(page).getByRole('button', { name: 'Up close' }).click()
+  await expect.poll(async () => (await place(page, 'hip-79672')).radius).toBeGreaterThan(50)
+  await frames(page, 20)
+  const { x, y, radius } = await place(page, 'hip-79672')
+  const [middle, beside] = await brightness(page, [[x, y], [x + radius * 1.3, y]])
+  expect(middle).toBeGreaterThan(120)
+  expect(beside).toBeLessThan(60)
+  // The way back leads to the planets, and ahead again to the star.
+  await page.goBack()
+  await expect(title(page)).toHaveText('Solar System')
+  await page.goForward()
+  await expect(title(page)).toHaveText('18 Scorpii')
+  const link = await copyLink(page)
+  // Those with a name have a number, too.
+  await page.keyboard.press('/')
+  await page.keyboard.type('hip 677')
+  await expect(page.locator('#found li')).toHaveText(['AlpheratzStar, HIP 677'])
+  await page.keyboard.press('Escape')
+  // A new start, where the numbers have not arrived yet: at the short address, at a full link, and when the page is loaded again.
+  for (const to of ['/#hip-79672', link, null]) {
+    await page.goto('about:blank')
+    if (to) await page.goto(to)
+    else {
+      await page.goto('/#hip-79672')
+      await expect(title(page)).toHaveText('18 Scorpii')
+      await frames(page)
+      await page.reload()
+    }
+    await expect(title(page)).toHaveText('18 Scorpii')
+    await expect(page.locator('#status')).not.toContainText('Damaged')
+  }
+  await page.goto('about:blank')
+  await page.goto('/#hip-99999999')
+  await expect(page.locator('#status')).toContainText('Damaged link')
+})
+
+test('a star without a name opens when somebody points at its dot, and there is room to tap beside it', async ({ page }) => {
+  await start(page, 'free')
+  await page.evaluate(() => window.app.camera.restore('free', 0.6, 0.5, 150 * 9.46e12, [0, 0, 0]))
+  await frames(page, 20)
+  /** The dots that answer to the pointer, on a net over the part of the screen without controls. */
+  const found = await page.evaluate(() => {
+    const view = document.querySelector('#view')!
+    const spots: { x: number; y: number; over: boolean }[] = []
+    for (let x = 100; x < innerWidth - 100; x += 7) for (let y = 100; y < innerHeight * 0.55; y += 7) {
+      view.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse', bubbles: true }))
+      spots.push({ x, y, over: view.classList.contains('over') })
+    }
+    return spots
+  })
+  const over = found.filter((s) => s.over)
+  expect(over.length / found.length).toBeLessThan(0.2)
+  // One spot for each dot.
+  const dots = over.filter((s, i) => !over.slice(0, i).some((o) => Math.hypot(o.x - s.x, o.y - s.y) < 20))
+  expect(dots.length).toBeGreaterThan(5)
+  // Those that have become objects because somebody has pointed at them.
+  const numbered = await page.evaluate(async (file) => ((await import(file)) as typeof import('../../src/bodies.ts')).MET.map((b) => b.name), '/src/bodies.ts')
+  expect(numbered.length).toBeGreaterThan(0)
+  let met = ''
+  for (const { x, y } of dots) {
+    await page.mouse.move(x, y)
+    await frames(page, 2)
+    // A name or a button can lie over the dot.
+    met = (await page.locator('#labels .label.on:visible').allTextContents())[0] ?? ''
+    if (numbered.includes(met)) {
+      await page.mouse.click(x, y)
+      break
+    }
+  }
+  expect(numbered).toContain(met)
+  await expect(title(page)).toHaveText(met)
+  await expect(words(page)).toContainText('light-years from Earth')
 })
 
 test('two stars of a pair circle each other, each with its name and card', async ({ page }) => {

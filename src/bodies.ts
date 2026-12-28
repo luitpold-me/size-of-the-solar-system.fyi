@@ -196,6 +196,8 @@ export interface Body extends Entry {
   /** What it circles, if not the Sun. */
   parent?: BodyId
   wikipedia: string
+  /** Its entry in the database of astronomers, for a star without an article. */
+  record?: string
 }
 
 const DOTS = list.map(({ id, name, planet, article }) => [id, moon(name, planet, 0.5, { article, dot: true })] as [string, Entry])
@@ -216,22 +218,34 @@ export interface Star {
   /** Nobody has measured how fast it comes closer or moves away, only its motion across the sky. */
   across?: boolean
   article: string
+  /** Of a star without a name: all its numbers in catalogs. */
+  numbers?: string
 }
 /** The stars with a name. */
 export const STARS: Star[] = stars.map((s) => ({ ...s, id: `star-${s.id}` }))
 const STAR_BY_ID = new Map(STARS.map((s) => [s.id, s]))
 export const starOf = (id: BodyId) => STAR_BY_ID.get(id)
 // The brighter, the more important.
-const SUNS = STARS.map(({ id, name, also, mag, article }) => [id, { name, also, article, kind: 'Star', look: 'star', rank: 1 - mag / 100, deep: true }] as [string, Entry])
+const sunOf = ({ id, name, also, mag, article }: Star): [string, Entry] => [id, { name, also, article, kind: 'Star', look: 'star', rank: 1 - mag / 100, deep: true }]
+const SUNS = STARS.map(sunOf)
 const ARTICLES: Record<string, string> = { S2: 'S2_(star)', S55: 'S55_(star)' }
 // The closer to the black hole, the more important.
 const NEAREST = CLOSE_STARS.map(({ id, name, also }, i) => [id, { name, also, article: ARTICLES[name] ?? 'Sagittarius_A*_cluster', kind: 'Star around a black hole', look: 'star', parent: 'sgra', rank: name === 'S2' ? 3 : 2 - i / 100, deep: true }] as [string, Entry])
-export const BODIES: Body[] = [...Object.entries<Entry>(TABLE), ...DOTS, ...SUNS, ...NEAREST].map(([id, b]) => ({
+const bodyOf = ([id, b]: [string, Entry]): Body => ({
   ...b, id: id as BodyId, parent: b.parent as BodyId | undefined, key: b.name,
   name: b.parent && id !== 'moon' ? b.name : tr(b.name), called: b.called && tr(b.called),
   wikipedia: `https://en.wikipedia.org/wiki/${b.article ?? b.name.replace(/ /g, '_')}`,
-}))
+})
+export const BODIES: Body[] = [...Object.entries<Entry>(TABLE), ...DOTS, ...SUNS, ...NEAREST].map(bodyOf)
 const BY_ID = new Map(BODIES.map((b) => [b.id, b]))
+/** The stars without a name that somebody has come across, see catalog.ts. */
+export const MET: Body[] = []
+export function meet(star: Star, record: string) {
+  const body = { ...bodyOf(sunOf(star)), record }
+  STAR_BY_ID.set(star.id, star)
+  BY_ID.set(star.id, body)
+  MET.push(body)
+}
 export const info = (id: BodyId) => BY_ID.get(id)!
 export const called = (id: BodyId) => info(id).called ?? info(id).name
 /** All of the solar system but the moons of unknown size: what has a marker of its own. */
@@ -240,6 +254,8 @@ export const MARKED = BODIES.filter((b) => !b.dot && !b.deep)
 export const isStar = (id: BodyId) => STAR_BY_ID.has(id)
 /** Stars and what is among them, far outside the solar system. */
 export const isDeep = (id: BodyId) => info(id).deep ?? false
+/** A star without a name. */
+export const isMet = (id: string) => BY_ID.get(id as BodyId)?.record !== undefined
 export const isProbe = (id: BodyId) => info(id).look === 'probe'
 const CIRCLING = new Map<BodyId, BodyId[]>()
 for (const { id, parent } of BODIES) if (parent) CIRCLING.set(parent, [...(CIRCLING.get(parent) ?? []), id])

@@ -43,3 +43,28 @@ export async function paper(table: string, columns: string[], more = '') {
   if (head?.join() !== columns.join() || !rows.length) throw new Error(`${table} has changed its form`)
   return rows
 }
+
+/** A line of a table, by the names of its columns. */
+export type Row = Record<string, string>
+export function table(text: string): Row[] {
+  const [head, ...rows] = text.trim().split(/\r?\n/).map((line) => [...`${line},`.matchAll(/("[^"]*"|[^,]*),/g)].map((m) => m[1].replaceAll('"', '').trim()))
+  return rows.map((row) => {
+    if (row.length !== head.length) throw new Error(`Unexpected column count: ${row}`)
+    return Object.fromEntries(head.map((name, i) => [name, row[i]]))
+  })
+}
+
+const pause = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000))
+/** Gaia's archive is often too busy to answer at once, and Wikipedia wants no more than a few questions a minute. */
+export async function patiently(url: string) {
+  for (let left = 8; ; left--) {
+    try {
+      return (await download(url)).toString()
+    } catch (error) {
+      if (!left) throw error
+      await pause(15)
+    }
+  }
+}
+/** Asks ESA's archive of Gaia and Hipparcos. */
+export const gaia = async (query: string) => table(await patiently(`https://gea.esac.esa.int/tap-server/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=${encodeURIComponent(query)}`))

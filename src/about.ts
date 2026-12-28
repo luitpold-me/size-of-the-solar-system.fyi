@@ -4,6 +4,7 @@ import type { Thing } from './addresses.ts'
 import { STARS, info, type BodyId } from './bodies.ts'
 import { borderOf } from './borders.ts'
 import { borderFacts, borderNotes, facts, monthDay, noteOf, orbitFacts, orbitNotes, sharedUnit, type Fact, type Note, type SourceId } from './facts.ts'
+import estimates from './data/estimates.json' with { type: 'json' }
 import { figureOf, meaning, shapeOf, sunIn, type Figure } from './figures.ts'
 import { CENTER_LY, ROUND_YEARS } from './galactic.ts'
 import { KINDS, countOf } from './galaxy.ts'
@@ -11,7 +12,7 @@ import { groupOf, type Group } from './groups.ts'
 import { orbitOf } from './orbits.ts'
 import { SOURCES as SURVEYS } from './star-files.ts'
 import { distances, faintOnes, type StarTable } from './stars.ts'
-import { AU_KM, LY_KM, type SolarSystem } from './system.ts'
+import { AU_KM, LY_KM, physical, type SolarSystem } from './system.ts'
 import { vistaOf, type VistaId } from './vistas.ts'
 import { formatKm, sig } from './units.ts'
 import { dateIn, language, locale, tr } from './words.ts'
@@ -94,6 +95,9 @@ function armAbout({ name, article, text, places, long, away, near, wide, steep, 
   }
 }
 
+/** Stars with a name whose size is measured or, if `guess` is set, estimated. */
+const sized = (guess: boolean) => STARS.filter(({ id }) => physical(id)?.light && Boolean(physical(id)!.light!.guess) === guess).length
+
 function vistaAbout(id: VistaId, table: StarTable): About {
   const arm = armOf(id)
   if (arm) return armAbout(arm)
@@ -109,6 +113,7 @@ function vistaAbout(id: VistaId, table: StarTable): About {
       ],
       notes: [
         [note(tr('Each star stands where it was measured, and moves as measured. Its dot is as bright as the star would look from here. The farther out you go, the fewer of them the eye would see, so more than 100 light-years away from the Sun all are brightened.'), 'hyg', 'dr4', 'hipparcos')],
+        [note(tr`Up close, ${count.format(sized(false))} of them are globes of their measured size, and ${count.format(sized(true) + estimates.others)} of an estimated one. The others stay dots. Point at a star to see its name or its number.`, 'jmmc', 'dr4')],
         [note(tr('The band of the Milky Way behind them is the light of 1.7 billion stars that only telescopes see one by one, brighter than the eye sees it. It is a picture of the sky here, so it fades out on the way to other stars.'), 'deepStars')],
         [note(tr`The map views show a cube around the middle, as deep as it is high. ${count.format(table.count - away.length)} stars are only in the sky near the Sun, because nobody has measured their distance to within 30%. Shown all the same are ${count.format(faintOnes(table))} stars within 33 light-years that are too faint for the eye. The nearest of all, Proxima Centauri, is one of them.`)],
       ],
