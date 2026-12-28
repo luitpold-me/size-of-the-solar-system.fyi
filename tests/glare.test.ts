@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { STARS } from '../src/bodies.ts'
-import { FULL, GLARE_RADII, SOFT, VEIL, exposureOf, shineOf, veilAt, veilOf } from '../src/glare.ts'
+import { STRONGER, VEIL, exposureOf, shineOf, veilOf } from '../src/glare.ts'
 import { physical } from '../src/system.ts'
 
 describe('the light of a star that scatters in the eye', () => {
@@ -16,16 +16,18 @@ describe('the light of a star that scatters in the eye', () => {
         const piece = ((2 * wide) / steps) ** 2 * (Math.PI / 180) ** 2
         sum += (10 * piece) / (wide ** 2 * ((x - r) ** 2 + y * y))
       }
-      // The site draws it five times as strong. At 1.2 radii, what keeps the edge finite takes 1%.
-      expect((VEIL * veilAt(r)) / sum / 5, `${r}`).toBeGreaterThan(0.98)
-      expect((VEIL * veilAt(r)) / sum / 5, `${r}`).toBeLessThan(1.001)
+      // That the shader draws this logarithm is for the browser tests to show.
+      expect((VEIL * Math.log(r ** 2 / (r ** 2 - 1))) / sum / STRONGER, `${r}`).toBeCloseTo(1, 2)
     }
   })
 
-  test('is strongest at the edge and almost gone where it ends', () => {
-    expect(veilAt(1)).toBeCloseTo(FULL, 9)
-    expect(FULL).toBeCloseTo(-Math.log(SOFT), 9)
-    expect(veilAt(GLARE_RADII) / FULL).toBeLessThan(0.003)
+  test('counts that the disk is darker toward its edge', () => {
+    const { color, edge, kelvin } = physical('star-betelgeuse')!.light!
+    veilOf({ color, edge, kelvin }).forEach((c, i) => {
+      let [sum, all] = [0, 0]
+      for (let r = 0.0005; r < 1; r += 0.001) sum += r * (1 - r * r) ** (edge[i] / 2), all += r
+      expect(c / VEIL / color[i]).toBeCloseTo(sum / all, 3)
+    })
   })
 
   test('is stronger the hotter the star', () => {
@@ -44,11 +46,13 @@ describe('the light of a star that scatters in the eye', () => {
 
   test('has the color of the whole disk, for flat stars of the poles and the equator', () => {
     const { color, belt } = physical('star-altair')!.light!
-    veilOf({ color, belt, edge: [], kelvin: [] }).forEach((c, i) => {
+    // As if they were equally bright all over.
+    const edge = [0, 0, 0]
+    veilOf({ color, belt, edge, kelvin: [] }).forEach((c, i) => {
       expect(c / VEIL).toBeGreaterThan(Math.min(color[i], belt![i]))
       expect(c / VEIL).toBeLessThan(Math.max(color[i], belt![i]))
     })
     const { light } = physical('star-sirius')!
-    expect(veilOf(light!)).toEqual(light!.color.map((c) => c * VEIL))
+    expect(veilOf({ ...light!, edge })).toEqual(light!.color.map((c) => c * VEIL))
   })
 })

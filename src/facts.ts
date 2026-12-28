@@ -862,8 +862,8 @@ function starNotes(id: BodyId, system: SolarSystem): Note[] {
     ...size,
     { text: tr('Its color follows from its temperature, next to a white Sun. How its edge darkens comes from a model.'), source: [light!.kelvin[0] < 3500 ? 'coolStarlight' : 'starlight', 'cie', 'starEdges'] },
     ...(light!.belt ? [{ text: tr('It turns so fast that it is flat, and brighter at its poles than at its equator. This and how it leans come from the same measurement.'), source: [from.size!] } as Note] : []),
-    { text: tr('It is shown overexposed, like a lamp in a photo: whiter in the middle, and with its own color at the edge and in its glow. The hotter, the brighter, but by far less than in reality. Spots are not shown.'), source: ['wikipedia'] },
-    { text: tr('The glow is light that scatters in the eye of whoever looks at something so bright. No screen can do that, so it is drawn, five times as strong next to the disk.'), source: ['glare'] },
+    { text: tr('It is shown overexposed, like a lamp in a photo, so its disk is whiter than its light. Its color shows best in its glow. The hotter the star, the stronger the glow, but by far less than in reality. Spots are not shown.'), source: ['wikipedia'] },
+    { text: tr('The glow is light that scatters in the eye of whoever looks at something so bright. No screen can do that, so it is drawn. Compared with the disk, it is much stronger than in an eye.'), source: ['glare'] },
     { text: tr`From farther away it is ${dot}`, source: ['hyg'] },
     ...twins,
   ]

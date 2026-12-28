@@ -5,7 +5,7 @@ import type { Basis } from './camera.ts'
 import { GLOW } from './center.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { FAINT_RINGS, FLAT_FRAGMENT, HULL_VERTEX, THICK_FRAGMENT, outerOf, ringNumbers, ringZero, turnedBy, type FaintRings } from './faint-rings.ts'
-import { FULL, GLARE_RADII, SOFT, VEIL, exposureOf, veilOf } from './glare.ts'
+import { FADE_RADII, FULL, GLARE_RADII, SOFT, exposureOf, veilOf } from './glare.ts'
 import { HAZE_GLSL, type HazeInfo } from './haze.ts'
 import { HAZES, HazeLoader, type HazeTables } from './hazes.ts'
 import { MAPS, MapLoader, RETRY_MS, loadPicture, type MapInfo, type Worn } from './maps.ts'
@@ -377,7 +377,8 @@ uniform float uExposure; // 0 for the Sun, whose picture shows its spots
 vec3 expose(vec3 light) {
   float most = max(max(light.r, light.g), max(light.b, 1.0e-6));
   float bright = 1.0 - exp(-uExposure * most);
-  return mix(light / most, vec3(1.0), 0.85 * pow(bright, 4.0)) * bright / (1.0 - exp(-uExposure * ${glsl(1 + VEIL * FULL)}));
+  float middle = 1.0 + max(max(uVeil.r, uVeil.g), uVeil.b) * ${glsl(FULL)};
+  return mix(light / most, vec3(1.0), 0.85 * pow(bright, 4.0)) * bright / (1.0 - exp(-uExposure * middle));
 }`
 // The Sun and all other stars, each as bright as a screen can be.
 const STAR_FRAGMENT = /* glsl */ `
@@ -446,16 +447,17 @@ ${ROUND_GLSL}${EXPOSE_GLSL}
 void main() {
   vec3 ray = rayThrough(vView);
   if (dot(vNormal, ray) < 0.0) discard;
+  // Light from the side meets less of the eye, by the cosine of the angle, and from behind it none.
+  vec3 way = uCenter * uK + vec3(0.0, 0.0, 1.0);
+  float facing = dot(ray, way) / (length(ray) * length(way));
+  if (facing <= 0.0) discard;
   vec3 p = toAir(vView - uCenter);
   vec3 d = toAir(ray);
   float back = dot(p, d) / dot(d, d);
-  float z = vView.z - back;
-  // Whoever looks away from the star sees none.
-  if (1.0 + z * uK < 0.0) discard;
-  gl_FragDepth = depthOf(z);
+  gl_FragDepth = depthOf(vView.z - back);
   p = (p - d * back) / uRadii.x;
   float r2 = max(dot(p, p), 1.0);     // the globe is a polygon and leaves gaps at its edge
-  float veil = log(r2 / (r2 - 1.0 + ${glsl(SOFT)})) * (1.0 - smoothstep(2.0, ${GLARE_RADII}.0, sqrt(r2)));
+  float veil = facing * log(r2 / (r2 - 1.0 + ${glsl(SOFT)})) * (1.0 - smoothstep(${FADE_RADII}.0, ${GLARE_RADII}.0, sqrt(r2)));
   outColor = vec4(encode(expose(uVeil * veil)), 1.0);
 }`
 

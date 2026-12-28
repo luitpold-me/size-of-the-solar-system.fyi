@@ -4,8 +4,9 @@ import { GLOW, HOLE } from '../../src/center.ts'
 import { cross } from '../../src/elements.ts'
 import type { Vec3 } from '../../src/ephemeris.ts'
 import { CENTER_LY } from '../../src/galactic.ts'
-import { dot, unit } from '../../src/system.ts'
-import { atRest, brightness, copyLink, expect, eyeFrom, frames, length, listenToClipboard, openDetails, openMenu, place, search, start, sub, test, title, yellow } from './app.ts'
+import { FADE_RADII, FULL, GLARE_RADII, SOFT, exposureOf, veilOf } from '../../src/glare.ts'
+import { dot, physical, unit } from '../../src/system.ts'
+import { atRest, brightness, copyLink, expect, eyeFrom, frames, goTo, length, listenToClipboard, openDetails, openMenu, place, search, start, sub, test, title, yellow } from './app.ts'
 
 const label = (page: Page, name: string) => page.locator(`#labels .label:text-is("${name}")`)
 const words = (page: Page) => page.locator('#title')
@@ -95,29 +96,47 @@ test('a star is seen up close first, and a button leads out to the Sun and back 
   await expect(words(page).getByRole('button', { name: 'Both stars' })).toHaveCount(0)
 })
 
-test('the light around a star has its color, and is stronger the hotter it is', async ({ page }) => {
+/** Only what the graphics chip draws, as red, green, and blue at each place. */
+async function picture(page: Page) {
+  const show = (opacity: string) => page.evaluate((opacity) => { for (const el of document.querySelectorAll<HTMLElement>('body > :not(main), main > :not(canvas)')) el.style.opacity = opacity }, opacity)
+  await show('0')
+  const { data, info } = await sharp(await page.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+  await show('')
+  return (x: number, y: number) => x < 0 || y < 0 || x >= info.width || y >= info.height ? null : [0, 1, 2].map((c) => data[(Math.round(y) * info.width + Math.round(x)) * info.channels + c])
+}
+const middleOf = (values: number[]) => values.toSorted((a, b) => a - b)[values.length >> 1]
+
+test('the light around a star is as strong as calculated, has its color, and is stronger the hotter it is', async ({ page }) => {
   await start(page, 'free')
-  /** Red, green, and blue on the disk and in the light around it, where neither the sky nor a control is in the way. */
-  const lightOf = async (id: 'star-betelgeuse' | 'star-sirius' | 'sun') => {
-    await page.evaluate((id) => window.app.select(id), id)
-    await expect.poll(async () => (await place(page, id)).radius).toBeGreaterThan(50)
+  const [RADII, SKY] = [[1.15, 1.5, 2, 3], 45]
+  const lightOf = async (id: 'star-betelgeuse' | 'star-sirius') => {
+    await goTo(page, id)
     await frames(page, 20)
     const { x, y, radius } = await place(page, id)
-    await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > :not(main), main > :not(canvas)')) el.style.opacity = '0' })
-    const { data, info } = await sharp(await page.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true })
-    await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > *, main > *')) el.style.opacity = '' })
+    const at = await picture(page)
     // The middle one of many points around it, because a star can stand behind any of them.
-    return [0.3, 1.15, 1.5, 2].map((r) => [0, 1, 2].map((c) => Array.from({ length: 48 }, (_, i) => {
-      const [px, py] = [x + r * radius * Math.cos((i / 24) * Math.PI), y + r * radius * Math.sin((i / 24) * Math.PI)].map(Math.round)
-      return px < 0 || py < 0 || px >= info.width || py >= info.height ? null : data[(py * info.width + px) * info.channels + c]
-    }).filter((v) => v !== null).sort((a, b) => a - b)).map((v) => v[v.length >> 1]))
+    const seen = [0.3, ...RADII].map((r) => {
+      const points = Array.from({ length: 48 }, (_, i) => at(x + r * radius * Math.cos((i / 24) * Math.PI), y + r * radius * Math.sin((i / 24) * Math.PI))).filter((v) => v !== null)
+      return [0, 1, 2].map((c) => middleOf(points.map((v) => v[c])))
+    })
+    // The same as in the shader, but without the cosine of the angle, which takes less than a tenth here.
+    const light = physical(id)!.light!
+    const [veil, far] = [veilOf(light), exposureOf(light)]
+    const part = (most: number) => 1 - Math.exp(-far * most)
+    RADII.forEach((r, k) => {
+      const fade = Math.max(0, (r - FADE_RADII) / (GLARE_RADII - FADE_RADII))
+      const here = Math.log(r ** 2 / (r ** 2 - 1 + SOFT)) * (1 - fade ** 2 * (3 - 2 * fade))
+      const [most, whole] = [Math.max(...veil) * here, 1 + Math.max(...veil) * FULL]
+      const linear = part(most) / part(whole)
+      const drawn = 255 * (1.055 * linear ** (1 / 2.4) - 0.055)
+      // Behind it is the faint light of the Milky Way.
+      expect(Math.max(...seen[k + 1]), `${id} at ${r}`).toBeGreaterThan(0.93 * drawn - 2)
+      expect(Math.max(...seen[k + 1]), `${id} at ${r}`).toBeLessThan(drawn + SKY * (1 - drawn / 255))
+    })
+    return seen
   }
   const [cool, hot] = [await lightOf('star-betelgeuse'), await lightOf('star-sirius')]
-  for (const [disk, ...around] of [cool, hot]) {
-    expect(Math.max(...disk)).toBeGreaterThan(245)
-    // It is weaker than the disk, and gets weaker from there on.
-    around.reduce((before, here) => (expect(Math.max(...here)).toBeLessThan(Math.max(...before) - 10), here), disk)
-  }
+  for (const [disk] of [cool, hot]) expect(Math.max(...disk)).toBeGreaterThan(245)
   // Overexposed, both disks are whiter than the light around them, which is orange for one and blue for the other.
   const tint = ([r, , b]: number[]) => r / Math.max(b, 1)
   expect(tint(cool[0])).toBeGreaterThan(1.1)
@@ -125,6 +144,28 @@ test('the light around a star has its color, and is stronger the hotter it is', 
   expect(tint(hot[0])).toBeLessThan(1)
   expect(tint(hot[1])).toBeLessThan(0.9 * tint(hot[0]))
   expect(Math.max(...hot[2])).toBeGreaterThan(Math.max(...cool[2]) + 15)
+})
+
+test('close to a star, the light around it fades toward the side and has no edge', async ({ page }) => {
+  await start(page, 'free')
+  await goTo(page, 'star-sirius')
+  await page.evaluate(() => {
+    const { app } = window
+    const eye: [number, number, number] = [1.5 * app.radius('star-sirius'), 0, 0]
+    app.camera.setEye(eye)
+    // The star is exactly to the left.
+    app.camera.turnHead(Math.PI * 1.5 - app.camera.yaw, -app.camera.pitch)
+    app.camera.setEye(eye)
+  })
+  await frames(page, 12)
+  const at = await picture(page)
+  const { width, height } = page.viewportSize()!
+  // Of each column, the middle value, so that single stars do not count.
+  const columns = Array.from({ length: width }, (_, x) => middleOf(Array.from({ length: 60 }, (_, i) => at(x, height * (0.3 + i / 150))![2])))
+  // On the side of the star there is light, which is gone on the other.
+  expect(columns[10]).toBeGreaterThan(columns[width - 10] + 30)
+  const steps = columns.slice(4).map((c, i) => Math.abs(c - columns[i]))
+  expect(Math.max(...steps)).toBeLessThan(12)
 })
 
 test('a star without a name is found by its number, is a globe up close, and has an address', async ({ page }) => {
