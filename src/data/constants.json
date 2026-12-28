@@ -7522,7 +7522,7 @@
     "size": "nixShape",
     "spin": "wikipedia",
     "albedo": "wikipedia",
-    "color": "nixSeen"
+    "color": "weaver"
    },
    "gm": 0.00304817564816976,
    "orbitDays": 24.85471717982711,
@@ -7585,7 +7585,8 @@
     "orbit": "horizons",
     "size": "wikipedia",
     "spin": "wikipedia",
-    "albedo": "wikipedia"
+    "albedo": "wikipedia",
+    "color": "weaver"
    },
    "gm": 0.003211039206155255,
    "orbitDays": 38.202035729016096,
@@ -7601,7 +7602,12 @@
    "kg": 30100000000000000,
    "spinLabel": "One rotation, in 2015",
    "spinDays": 0.4295,
-   "albedo": 0.83
+   "albedo": 0.83,
+   "color": [
+    0.8277,
+    0.8306,
+    0.8304
+   ]
   },
   "arrokoth": {
    "radii": [

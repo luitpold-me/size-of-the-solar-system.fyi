@@ -209,7 +209,7 @@ Other colors and brightnesses
                       Hicks et al. 2022
   Dwarf planets       Hainaut et al. 2012
   Arrokoth            Grundy et al. 2020, Hofgartner et al. 2021
-  Nix                 Weaver et al. 2016, https://arxiv.org/abs/1604.05366
+  Nix, Hydra          Weaver et al. 2016, https://arxiv.org/abs/1604.05366
   Asteroids           Hergenrother et al. 2013, Moskovitz et al. 2023, Reddy et al. 2022
   The eye             CIE 1931 colour-matching functions, 2 degree observer, International Commission on Illumination.
                       License: CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/

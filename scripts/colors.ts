@@ -98,8 +98,9 @@ export const COLORS: Partial<Record<NamedId, { source: SourceId; points: Point[]
   caliban: { source: 'grav2004', points: indices(0.84, 0.57) },
   pluto: { source: 'mboss', points: indices(0.867, 0.515, 0.88) },
   charon: { source: 'mboss', points: indices(0.71) },
-  // Where the contours in figure 4 have their peak: blue to red 0.96, red to near infrared 1.015, next to sunlight.
-  nix: { source: 'nixSeen', points: at([475, 620, 878])([0.96, 1, 1 / 1.015]) },
+  // Where the contours in figure 4 have their peaks: blue to red, and red to near infrared, next to sunlight.
+  nix: { source: 'weaver', points: at([475, 620, 878])([0.96, 1, 1 / 1.015]) },
+  hydra: { source: 'weaver', points: at([475, 620, 878])([1, 1, 1 / 1.11]) },
   haumea: { source: 'mboss', points: indices(0.631, 0.37, 0.687) },
   makemake: { source: 'mboss', points: indices(0.828, undefined, 0.812) },
   eris: { source: 'mboss', points: indices(0.805, 0.389, 0.792) },
