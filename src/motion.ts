@@ -85,6 +85,11 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [{ part: 1, ms: 700, easing: AWAY, frames: round(-180) }],
     voice: [{ air: [420, 900, 560], start: 0, length: 1, loud: 0.08, q: 1.2, pan: [0.4, 0, -0.4] }, [196, 0.05, 0.9, 0.09], [294, 0.3, 0.7, 0.05]],
   },
+  // The bright side goes around once, slow at first and at the end.
+  hole: {
+    moves: [{ part: 0, ms: 680, easing: AWAY, frames: round(360) }],
+    voice: [{ air: [300, 620, 300], start: 0, length: 1, loud: 0.1, q: 1.4, pan: [0, -0.5, 0.5, 0] }, [98, 0, 0.95, 0.12, 82]],
+  },
   // From small to large, and as deep as they are large.
   row: {
     moves: [['2.2px 12px', 0.3], ['8px 12px', 0.22], ['17.8px 12px', 0.14]].map(([around, by], part) => ({ part, ms: 320, late: part * 80, around: around as string, frames: bump(grow(by as number)) })),

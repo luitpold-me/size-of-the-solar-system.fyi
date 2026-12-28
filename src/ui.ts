@@ -13,6 +13,8 @@ const ICONS = {
   find: '<path fill-rule="evenodd" d="M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm0 4.4a3.6 3.6 0 1 1 0 7.2 3.6 3.6 0 0 1 0-7.2z"/><path d="m16.2 18.4 2.2-2.2 4.4 4.4-2.2 2.2z"/>',
   overview: '<circle cx="12" cy="12" r="3.6"/><g><path d="M12 1.5v3A7.5 7.5 0 1 0 19.5 12h3A10.5 10.5 0 1 1 12 1.5z"/><circle cx="18.2" cy="5.8" r="3"/></g>',
   galaxy: '<circle cx="12" cy="12" r="2.9"/><g><path d="M22.5 13.2C22.5 6.4 17.6 2.6 12.2 2.6 7.6 2.6 4.4 5.6 4 9.2c2-2.4 4.6-3.3 7.4-3.1 4.6.3 7.6 3 7.7 7.1z"/><path d="M1.5 10.8c0 6.8 4.9 10.6 10.3 10.6 4.6 0 7.8-3 8.2-6.6-2 2.4-4.6 3.3-7.4 3.1-4.6-.3-7.6-3-7.7-7.1z"/></g>',
+  // A black hole as radio telescopes saw it: a ring of light, brighter on one side.
+  hole: '<path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zM12 5.6a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/>',
   row: '<circle cx="2.2" cy="12" r="1.7"/><circle cx="8" cy="12" r="3"/><circle cx="17.8" cy="12" r="5.7"/>',
   top: '<path fill-rule="evenodd" d="M3 3h18v18H3zM8.5 8.5v7h7v-7z"/>',
   iso: '<path fill-rule="evenodd" d="M12 4 24 12 12 20 0 12zM12 9l-4.5 3 4.5 3 4.5-3z"/>',

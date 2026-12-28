@@ -2076,7 +2076,7 @@ async function start() {
   /** How every card ends. */
   const endOf = (refs: References, article?: HTMLAnchorElement) => [refs.list(article), node('p', 'report', feedbackLink(tr('Report an error'), 'wrong-data', viewLink))]
 
-  const toCenter = () => mainButton('galaxy', tr('To the center'), () => select('sgra'))
+  const toCenter = () => mainButton('hole', tr('To the center'), () => select('sgra'))
 
   /** For everything that needs nothing special. */
   function plainPanel(id: Thing['id']) {
