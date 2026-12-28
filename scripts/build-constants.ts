@@ -232,7 +232,7 @@ const ARTICLE: Partial<Record<BodyId, Partial<Physical> & { /** Where the size i
   galatea: { ...ASSUMED, radii: half(204, 184, 144), kg: 2.12e18, albedo: 0.079 },
   larissa: { ...ASSUMED, radii: half(216, 204, 168), kg: null, albedo: 0.091 },
   styx: { ...lump(16, 9, 8), kg: null, spinDays: 3.24, spinLabel: IN_2015, albedo: 0.65 },
-  // As large as a ball of its volume, which Porter & Canup 2023 give (https://arxiv.org/abs/2306.08602). An egg of these lengths has 5% more.
+  // As large as a ball of its volume, which Porter & Canup 2023 give (https://arxiv.org/abs/2306.08602). An egg of these lengths has 6% more.
   nix: { radii: ball(18.25), lengths: [48.4, 33.8, 31.4], sizeBy: 'nixShape', kg: 2.6e16, spinDays: 1.829, spinLabel: IN_2015, albedo: 0.56 },
   kerberos: { ...lump(19, 10, 9), kg: null, spinDays: 5.31, spinLabel: IN_2015, albedo: 0.56 },
   hydra: { ...lump(50.9, 36.1, 30.9), kg: 3.01e16, spinDays: 0.4295, spinLabel: IN_2015, albedo: 0.83 },

@@ -458,7 +458,7 @@ const SHAPED: Partial<Record<BodyId, Note & { size?: string; missing?: string; f
   nix: {
     text: tr('Its shape was measured in pictures by New Horizons. They show most of its southern half and its equator, but of the north little more than the outline.'), source: ['nixShape', 'nixSeen'],
     size: tr('The size above, from the same source, means the same.'), missing: tr('The ground around its largest crater is redder than the rest, which is not shown.'),
-    first: { text: tr('Which way it points on a given day is not known here, only how fast it turned in 2015. So it stands still, in a direction that means nothing. Its shape is measured.'), source: ['nixSeen'] },
+    first: { text: tr('New Horizons measured how it turned in 2015, but not precisely enough to say which way it points on other days. So here it stands still, in a direction that means nothing. Its shape is measured.'), source: ['nixSeen'] },
   },
   ida: { text: tr('Its shape was measured in pictures by Galileo.'), source: ['idaShape', 'idaFile'] },
   phobos: { text: tr('Its shape was measured in pictures by Mars Express and the Viking orbiters.'), source: ['phobosShape', 'shapeFiles'] },
@@ -910,8 +910,10 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   if (b.faces) notes.push({ text: tr`A steady rotation would not keep it facing ${info(parent!).name} exactly. So only its axis is from the published one, and the side that faces ${info(parent!).name} follows from its position.`, source: [b.from.spin!, 'horizons'] })
   const shape = SHAPES[id]
   if (shape) {
+    // One digit would turn 14 km into 10.
+    const digits = /^[0.]*1/.test(String(shape.detail)) ? 2 : 1
     const { text, source, size = FITTED, missing = '' } = SHAPED[id]!
-    notes.push({ text: tr`${text} With all its hills, it is ${formatSides(shape.lengths)} from end to end. ${size} Hills and craters smaller than about ${formatKm(shape.detail, 1)} are missing. ${missing}`.trim(), source })
+    notes.push({ text: tr`${text} With all its hills, it is ${formatSides(shape.lengths)} from end to end. ${size} Hills and craters smaller than about ${formatKm(shape.detail, digits)} are missing. ${missing}`.trim(), source })
   } else if (b.lengths) notes.push({ text: tr('Its real shape is not round. Which way it points at a given time is not known here, so it is shown as a ball of the same volume.'), source: [b.from.size!] })
   // Only larger ones are made round by their own weight.
   else if (parent && !b.model && b.radii[0] === b.radii[2] && b.radii[0] < 200) notes.push({ text: tr('Only its average size is known well, not its shape. It is shown as a ball.'), source: [b.from.size!] })

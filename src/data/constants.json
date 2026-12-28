@@ -7521,7 +7521,8 @@
     "orbit": "horizons",
     "size": "nixShape",
     "spin": "wikipedia",
-    "albedo": "wikipedia"
+    "albedo": "wikipedia",
+    "color": "nixSeen"
    },
    "gm": 0.00304817564816976,
    "orbitDays": 24.85471717982711,
@@ -7537,7 +7538,12 @@
    "kg": 26000000000000000,
    "spinLabel": "One rotation, in 2015",
    "spinDays": 1.829,
-   "albedo": 0.56
+   "albedo": 0.56,
+   "color": [
+    0.5718,
+    0.5579,
+    0.546
+   ]
   },
   "kerberos": {
    "radii": [
