@@ -189,6 +189,8 @@ Other colors and brightnesses
                       Forget et al. 1999, Martikainen et al. 2023, Wolff et al. 2009 as given by Khuller et al. 2021.
                       License of the last: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Changed: how dark the dust
                       is was worked out from it.
+  Haze of Pluto       Kutsop et al. 2021. License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Changed: a smooth
+                      curve was fitted to their measurements.
   Clouds of Venus     Hansen & Hovenier 1974, García Muñoz & Mills 2012
 
 

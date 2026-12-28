@@ -117,6 +117,8 @@ export const SOURCES = {
   marsDust: { label: 'How much dust is in the air of Mars, Mars Express, Määttänen et al. 2024', url: 'https://doi.org/10.1007/s11214-024-01092-z' },
   marsVisible: { label: 'How dense that dust is in visible light, Montabone et al. 2015', url: 'https://arxiv.org/abs/1409.4841' },
   marsDark: { label: 'How dark the dust of Mars is, Wolff et al. 2009 as given by Khuller et al. 2021 (CC BY 4.0)', url: 'https://doi.org/10.5281/zenodo.4653768' },
+  plutoHaze: { label: 'Haze of Pluto by height, angle, and color, New Horizons, Kutsop et al. 2021 (CC BY 4.0)', url: 'https://doi.org/10.3847/PSJ/abdcaf' },
+  plutoLayers: { label: 'Layers in the haze of Pluto, New Horizons, Cheng et al. 2017', url: 'https://arxiv.org/abs/1702.07771' },
   titanHaze: { label: 'Haze of Titan as Huygens measured it, West et al. 2014', url: 'https://ciclops.org/media/sp/2015/8014_19222_0.pdf' },
   titanHeights: { label: 'How Titan’s haze thins out, Doose et al. 2016', url: 'https://doi.org/10.1016/j.icarus.2015.09.039' },
   titanSize: { label: 'How wide Titan looked to Pioneer 11, Smith 1980', url: 'https://doi.org/10.1029/ja085ia11p05943' },
@@ -471,7 +473,7 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   ],
   moon: [{ text: tr('The color is that of its near side, measured from Earth.'), source: ['rolo', 'apollo'] }],
   charon: [{ text: tr('Its color rests on two filters.'), source: ['mboss'] }],
-  pluto: [{ text: tr('Pluto and Charon both circle a point outside Pluto. The small ring is Pluto’s way around it. The long line is the way of that point around the Sun.'), source: ['horizons'] }],
+  pluto: [{ text: tr('Its thin blue haze is shown as New Horizons measured it in July 2015, dimmed like the ground, on all dates and everywhere alike. With the Sun behind Pluto, it is a bright ring. About 20 fine layers in it are not shown, nor that there was more of it in the north.'), source: ['plutoHaze', 'plutoLayers'] }, { text: tr('Pluto and Charon both circle a point outside Pluto. The small ring is Pluto’s way around it. The long line is the way of that point around the Sun.'), source: ['horizons'] }],
   apophis: [{ text: tr`On April 13, 2029, it passes about ${formatKm(31600, 3)} above the ground, closer than some satellites. Radar shows a long shape, about ${formatKm(0.45, 2)} by ${formatKm(0.17, 2)}. It is shown as a ball.`, source: ['wikipedia'] }],
 }
 

@@ -20,6 +20,23 @@ const between = (points: [number, number][]) => (x: number) => {
  */
 const DUST = 0.4
 
+/**
+ * The haze of Pluto at the ground, in blue (0.475 micrometers) and red (0.62): how much light large grains take per km, the
+ * mean cosine of the angle by which they turn it, and how much light is taken per km by grains so small that they scatter
+ * like air. No other values come closer to what New Horizons saw, by `misfit` in pluto-seen.ts. A test checks that.
+ */
+export const HAZE_OF_PLUTO = [[1.277e-4, 4.27e-5], [0.82, 0.814], [1.246e-4, 7.9e-5]]
+/** How that haze thins out, in km: by a factor of e over the first, and faster higher up. */
+export const THINS_OF_PLUTO = [112, 135]
+/** It is taken to absorb nothing. That would hardly show in so thin a haze. */
+export function hazeOfPluto(radius: number, [ahead, turned, air]: number[], [evenly, faster]: number[], ground: number): Haze {
+  return {
+    floor: radius, top: radius + 350, ground, albedo: () => 1,
+    loss: (r) => (ahead + air) * Math.exp(-(r - radius) / evenly - ((r - radius) / faster) ** 2),
+    ...normal((c) => (ahead * (1 - turned ** 2)) / (1 + turned ** 2 - 2 * turned * c) ** 1.5 + air * 0.75 * (1 + c * c)),
+  }
+}
+
 interface Air {
   /** The phase angle at which the disk was measured. */
   angle: number
@@ -99,6 +116,18 @@ export const AIRS: Partial<Record<BodyId, Air>> = {
       let column = 0
       for (let h = 0.05; h < 80; h += 0.1) column += thinner(h) * 0.1
       return { floor: radius, top: radius + 80, loss: (r) => (DUST / column) * thinner(r - radius), albedo: () => albedo, ...dust, ground: fit }
+    },
+  },
+  /** Haze that hides nothing, as New Horizons saw it beside the globe in July 2015. What is fitted is how light the ground is. */
+  pluto: {
+    angle: 0,
+    clear: true,
+    thins: 50,
+    range: [0.3, 1.2],
+    of(um, radius, fit) {
+      // The colors of a screen lie between the two, or almost.
+      const share = Math.log(um / 0.475) / Math.log(0.62 / 0.475)
+      return hazeOfPluto(radius, HAZE_OF_PLUTO.map(([blue, red]) => blue * (red / blue) ** share), THINS_OF_PLUTO, fit)
     },
   },
 }

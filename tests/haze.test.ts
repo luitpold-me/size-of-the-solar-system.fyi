@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { DataUtils } from 'three'
 import { expect, test, vi } from 'vitest'
-import { AIRS, COLORS, sizeOf } from '../scripts/hazes.ts'
+import { AIRS, COLORS, HAZE_OF_PLUTO, hazeOfPluto, sizeOf, THINS_OF_PLUTO } from '../scripts/hazes.ts'
+import { around, compared, misfit } from '../scripts/pluto-seen.ts'
 import { drops, scatter, seen, whole, type Haze } from '../scripts/scatter.ts'
 import hazes from '../src/data/haze.json'
 import { CURVE, LIT } from '../src/haze.ts'
@@ -12,7 +13,7 @@ vi.setConfig({ testTimeout: 60_000 })
 
 const DEG = Math.PI / 180
 const [ROWS, COLUMNS] = [36, 32]
-const BODIES = ['titan', 'venus', 'mars'] as const
+const BODIES = ['titan', 'venus', 'mars', 'pluto'] as const
 const hazeOf = (id: (typeof BODIES)[number], color: number) => AIRS[id]!.of(COLORS[color], sizeOf(id), hazes[id].fit[color])
 const brightness = (haze: Haze, radius: number) => {
   const light = scatter(haze, ROWS, COLUMNS)
@@ -71,6 +72,30 @@ test('Mars gets darker with the angle to the Sun as the Viking orbiters saw it',
     expect(ratio, `${angle}°`).toBeGreaterThan(0.9)
     expect(ratio, `${angle}°`).toBeLessThan(angle < 130 ? 1.08 : angle < 135 ? 1.13 : 1.22)
   }
+})
+
+test.each(['blue', 'red'] as const)('the haze beside Pluto is as bright as New Horizons measured in %s, and no other fits better', (color) => {
+  const radius = sizeOf('pluto')
+  const values = HAZE_OF_PLUTO.map((pair) => pair[color === 'blue' ? 0 : 1])
+  const look = (values: number[], thins = THINS_OF_PLUTO) => {
+    const haze = hazeOfPluto(radius, values, thins, hazes.pluto.fit[color === 'blue' ? 2 : 0])
+    const light = scatter(haze, ROWS, COLUMNS)
+    return { haze, light, ratios: compared(haze, light, COLUMNS, color) }
+  }
+  const { haze, light, ratios } = look(values)
+  // The limits that docs/known-limits.md names.
+  for (const { km, degrees, ratio } of ratios) {
+    const [least, most] = degrees > 90 ? (km < 140 ? [0.8, 1.2] : [0.7, 1.9]) : km > 20 ? [0.6, 1.7] : [0.7, 3.5]
+    expect(ratio, `${km} km at ${degrees}°`).toBeGreaterThan(least)
+    expect(ratio, `${km} km at ${degrees}°`).toBeLessThan(most)
+  }
+  for (const [i, change] of [0.12, 0.03, 0.12].entries()) for (const sign of [1, -1]) {
+    const other = values.map((x, j) => (i === j ? x * (1 + sign * change) : x))
+    expect(misfit(look(other).ratios), `value ${i} by ${sign * change}`).toBeGreaterThan(misfit(ratios))
+  }
+  for (const sign of [1, -1]) expect(misfit(look(values, THINS_OF_PLUTO.map((x) => x * (1 + sign * 0.12))).ratios)).toBeGreaterThan(misfit(ratios))
+  // The camera LORRI, which the fit has not seen, at an angle between those above: table 4 of Cheng 2017, https://arxiv.org/abs/1702.07771.
+  if (color === 'red') expect(Math.abs(around(haze, light, COLUMNS, 45, 148) / 0.02 - 1)).toBeLessThan(0.15)
 })
 
 test('grains that absorb light scatter as much of it as miepython 3.4.1 calculates', () => {
@@ -179,7 +204,7 @@ test('haze makes a body look as wide as others have measured', () => {
 
 test('the haze fades out before it ends, also with the Sun behind it', () => {
   // In steps of a screen that has 255: one cannot be seen on black.
-  for (const [id, color] of [['titan', 2], ['venus', 1], ['mars', 0]] as const) {
+  for (const [id, color] of [['titan', 2], ['venus', 1], ['mars', 0], ['pluto', 2]] as const) {
     const haze = hazeOf(id, color)
     const light = scatter(haze, ROWS, COLUMNS)
     for (const degrees of [120, 150, 165, 172]) expect(12.92 * 255 * seen(haze, light, COLUMNS, haze.top - 2, 0, degrees * DEG), `${id} at ${degrees}°`).toBeLessThan(1)
@@ -203,7 +228,7 @@ test.each(BODIES)('the file of %s was made with the values that the code has now
 
 test('the files hold what the shader reads', () => {
   for (const id of BODIES) {
-    expect(readFileSync(`src/data/haze-${id}.bin`).byteLength).toBe(2 * 3 * (CURVE.width * 2 + LIT.columns * 2 * (LIT.rows + 1)))
+    expect(readFileSync(`src/data/haze-${id}.bin`).byteLength).toBe(2 * 3 * (CURVE.width * 2 + LIT.columns * 3 * (LIT.rows + 1)))
     const { floor, top, opaque, edge } = hazes[id]
     expect([floor, opaque, edge, top]).toEqual([floor, opaque, edge, top].sort((a, b) => a - b))
   }
