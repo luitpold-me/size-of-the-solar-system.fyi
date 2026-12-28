@@ -125,9 +125,9 @@ const nearest = match('Nearest stars', [...neighbors.values()], 2017.5, 120, (st
 })
 const systemOf = ({ gliese }: Near) => gliese.replace(/\s*[A-D]+$/, '')
 /** Neighbors that stand for two stars here, because the second one, less than an arcsecond away, is not in our list. */
-const [known_, blended] = [new Set(nearest.values()), new Set<number>()]
+const [listed, blended] = [new Set(nearest.values()), new Set<number>()]
 for (const [at, near] of nearest) for (const other of neighbors.values()) {
-  if (other === near || known_.has(other) || !other.gliese || systemOf(other) !== systemOf(near)) continue
+  if (other === near || listed.has(other) || !other.gliese || systemOf(other) !== systemOf(near)) continue
   if (Math.hypot((other.ra - near.ra) * Math.cos(near.dec), other.dec - near.dec) < (1 / 3600) * RAD) blended.add(at)
 }
 
@@ -150,7 +150,7 @@ function constellationOf({ ra, dec }: Entry) {
 const [DOUBLE, DOUBTFUL] = [2, 4]
 const jmmc = match('JMMC', (await paper('II/346/jsdc_v2', ['Vmag', 'LDD', 'e_LDD', 'CalFlag', '_RAJ2000', '_DEJ2000'], '&Vmag=%3C7')).filter((r) => +r[1])
   .map(([mag, mas, off, flag, ra, dec]) => ({ mag: +mag, mas: +mas, off: +off / +mas, flag: +flag, ra: +ra * RAD, dec: +dec * RAD })), 2000, 10, (star, entry, away) => (Math.abs(entry.mag - star.mag) > 0.5 ? null : alike(star, entry, away)))
-/** Doubles closer than an arcsecond, from the Washington Double Star Catalog. A pair with the note X was seen once and never again, and what is 7 magnitudes fainter adds no light. That includes a planet, the one of Beta Pictoris. */
+/** Doubles closer than an arcsecond, from the Washington Double Star Catalog. It calls those with the note X dubious, and what is 7 magnitudes fainter adds no light. That includes a planet, the one of Beta Pictoris. */
 const pairs = new Map<string, Entry & { mag: number; real: boolean }>()
 for (const [system, comp, sep, mag1, mag2, notes, ra, dec] of await paper('B/wds/wds', ['WDS', 'Comp', 'sep2', 'mag1', 'mag2', 'Notes', '_RAJ2000', '_DEJ2000'], '&sep2=%3C1')) {
   if (!ra || !mag1 || !sep) continue
@@ -164,7 +164,7 @@ const doubles = match('Close doubles', [...pairs.values()], 2000, 20, alike)
 /** Whether it is two stars or more. JMMC took this from the same catalog in 2017, so that counts only for what is not in it now. */
 const isDouble = (star: Ours) => blended.has(star.at) || (doubles.get(star.at)?.real ?? Boolean((jmmc.get(star.at)?.flag ?? 0) & DOUBLE))
 
-interface Seen { kelvin: number; kelvinOff?: number; suns?: number; off?: number }
+interface Seen { kelvin: number; suns?: number; off?: number }
 /** Gaia's own estimates, from the colors of its light and, if there is no such size, from its spectra. */
 const seen = new Map((await gaia(`SELECT h.original_ext_source_id AS hip, g.ruwe, x.radius_flame, x.radius_flame_lower, x.radius_flame_upper, s.radius_flame_spec, s.radius_flame_spec_lower, s.radius_flame_spec_upper, s.teff_gspspec, x.teff_gspphot, o.teff_esphs FROM gaiadr3.hipparcos2_best_neighbour AS h JOIN public.hipparcos_newreduction AS p ON p.hip = h.original_ext_source_id JOIN gaiadr4.dr3_neighbourhood AS n ON n.dr3_source_id = h.source_id JOIN gaiadr4.gaia_source AS g ON g.source_id = n.source_id LEFT JOIN gaiadr4.ap_xp AS x ON x.source_id = g.source_id LEFT JOIN gaiadr4.ap_rvs AS s ON s.source_id = g.source_id LEFT JOIN gaiadr4.ap_hot AS o ON o.source_id = g.source_id WHERE n.probable_match = 'true' AND (p.hp_mag < 7.5 OR p.plx > 90)`))
   .map((r): [number, Seen] => {
@@ -200,7 +200,7 @@ type From = 'jmmc' | 'dr4' | 'neighborSizes'
 interface Guess { suns: number; off: number; from: From }
 /** Spectral type, as far as a catalog gives one. */
 const typeOf = (star: Ours) => brightStars.get(star.at)?.type || nearest.get(star.at)?.type || ''
-/** What each catalog says, as radius in Suns at the distance shown here. Gaia takes the coolest giants for about half as wide as they are measured. */
+/** What each catalog says, as radius in Suns at the distance shown here. Gaia takes the coolest giants and carbon stars for about half as wide as they are measured. */
 function guessesOf(star: Ours): Guess[] {
   const out: Guess[] = []
   const near = nearest.get(star.at)
@@ -210,7 +210,7 @@ function guessesOf(star: Ours): Guess[] {
   if (j) out.push({ suns: sunsOf(j.mas, star), off: j.off, from: 'jmmc' })
   // Where its distance is not good enough to be used here, neither is the size that follows from it.
   const g = star.from === 'dr4' ? seen.get(hip.get(star.at)?.hip ?? -1) : undefined
-  if (g?.suns && !/[CSN]|M[5-9]/.test(typeOf(star))) out.push({ suns: g.suns, off: g.off!, from: 'dr4' })
+  if (g?.suns && !/^[CSNR]|M[5-9]/.test(typeOf(star))) out.push({ suns: g.suns, off: g.off!, from: 'dr4' })
   return out
 }
 
@@ -237,8 +237,16 @@ const tests = Object.fromEntries((['jmmc', 'dr4', 'neighborSizes'] as const).map
 // ---- temperatures ------------------------------------------------------------------------
 /** McDonald 2012: temperatures that fit how bright a star is in all colors, from ultraviolet to infrared. */
 const colors = new Map((await paper('J/MNRAS/427/343/table2', ['HIP', 'Teff'])).map(([number, kelvin]) => [+number, +kelvin]))
-/** Temperatures of the types from O5 to M8, for dwarfs and for giants, after Pecaut & Mamajek 2013 and van Belle 2021. Only to sort out what cannot be: colors alone take a hot star behind dust for a cool one. */
-const TYPES: [type: number, dwarf: number, giant: number][] = [[5, 41000, 39000], [10, 31000, 27000], [13, 17000, 16500], [15, 15500, 14500], [20, 9700, 9800], [25, 8100, 8100], [30, 7200, 7100], [35, 6550, 6500], [40, 5950, 5500], [45, 5650, 5000], [50, 5280, 4750], [55, 4450, 3980], [60, 3850, 3820], [65, 3030, 3420], [68, 2570, 3100]]
+/**
+ * Temperatures of the types from O5 to M8. For dwarfs, from the table that Mamajek keeps up to date
+ * (https://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt), for giants the middle of what PASTEL has for those in
+ * the Bright Star Catalogue, and the same as for dwarfs where it has too few. Only to sort out what cannot be: colors alone take a
+ * hot star behind dust for a cool one.
+ */
+const TYPES: [type: number, dwarf: number, giant: number][] = [
+  [5, 41400, 41400], [10, 31400, 28000], [13, 17000, 17270], [15, 15700, 14890], [20, 9700, 10200], [25, 8100, 8300], [30, 7220, 7147],
+  [35, 6550, 6577], [40, 5930, 5596], [45, 5660, 5048], [50, 5270, 4809], [55, 4440, 3984], [60, 3850, 3877], [65, 3060, 3389], [68, 2570, 3389],
+]
 function belongs(type: string, kelvin: number) {
   const [, letter, step] = /([OBAFGKM])(\d(?:\.\d)?)?/.exec(type) ?? []
   // The letters of white dwarfs, as in "DA3", mean something else.
@@ -295,9 +303,9 @@ const stepOf = (kelvin: number) => Math.round(Math.log(Math.min(HOTTEST, kelvin)
 }
 const magnitudes = (light: number) => 2.5 * Math.log10(light)
 /**
- * Size, heat, and distance together say how bright a star has to look. Dust can only take away from that: about 1.8 magnitudes
- * in 3,260 light-years, but hardly ever more than one for stars that the eye can see. What is still off by as much as 30% in size or 5% in heat would make it is wrong somewhere.
- * This finds the hottest stars of all, which Gaia takes for several times as wide as they are.
+ * Size, heat, and distance together say how bright a star has to look. Dust can only take away from that: about 1.8 magnitudes in
+ * 3,260 light-years, but hardly ever more than one for stars that the eye can see. Where more is missing than an error of 30% in size
+ * and 5% in heat explains, one of the values is wrong. This finds hot stars that Gaia takes for several times as wide as they are.
  */
 function fits(star: Ours, size: number, kelvin: number) {
   // Gaia sees red dwarfs in other light than the eye, so the faintest neighbors cannot be compared.
