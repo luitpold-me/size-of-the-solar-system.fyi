@@ -2,6 +2,8 @@
  * Reads the triangles of a measured surface, mostly from a digital shape kernel (DSK, type 2), the binary format of
  * NASA's NAIF. Its layout: https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/das.html and dsk.html, and `dsk02.inc` of the toolkit.
  */
+import { gunzipSync } from 'node:zlib'
+
 export interface Mesh {
   /** x, y and z of each corner in km, in the frame that turns with the body. */
   corners: Float64Array
@@ -73,7 +75,22 @@ export function readTable(file: Buffer): Mesh {
   return meshOf(lines.filter((_, i) => i % columns < around).map(([, , km]) => km), around, 0, true)
 }
 
+/** STL files for 3D printing, here as text, give each triangle corners of its own. Those in the same place become one. */
+function readPrint(text: string): Mesh {
+  const corners = new Map<string, number>()
+  const places = text.matchAll(/^\s*vertex\s+(\S+)\s+(\S+)\s+(\S+)\s*$/gm)
+  const triangles = Uint32Array.from(Array.from(places, ([, ...xyz]) => {
+    const place = xyz.map((x) => Number(x).toFixed(6)).join(' ')
+    if (!corners.has(place)) corners.set(place, corners.size)
+    return corners.get(place)!
+  }))
+  if (!triangles.length || triangles.length !== 3 * text.split('endfacet').length - 3) throw new Error('Not a list of triangles')
+  return { corners: Float64Array.from([...corners.keys()].flatMap((place) => place.split(' ').map(Number))), triangles }
+}
+
 export function readShape(file: Buffer): Mesh {
+  if (file[0] === 0x1f && file[1] === 0x8b) return readShape(gunzipSync(file))
+  if (file.toString('latin1', 0, 6) === 'solid ') return readPrint(file.toString('latin1'))
   if (/^\s*\d+\s+\d+\s/.test(file.toString('latin1', 0, 40))) return readList(file)
   const order = file.toString('latin1', 84, 92)
   if (file.toString('latin1', 0, 8) !== 'DAS/DSK ' || !['LTL-IEEE', 'BIG-IEEE'].includes(order)) throw new Error('Not a shape kernel this can read')

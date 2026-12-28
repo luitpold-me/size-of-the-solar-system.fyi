@@ -17,7 +17,9 @@ export async function download(url: string, bytes?: [first: number, last: number
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
   }
   console.log(`Downloading ${url}`)
-  const res = await fetch(url, { signal: AbortSignal.timeout(600_000), headers: { 'User-Agent': 'Mozilla/5.0', ...(bytes && { Range: `bytes=${bytes.join('-')}` }) } })
+  // Figshare serves scripts, but none that claims to be a browser.
+  const agent = new URL(url).hostname.endsWith('.figshare.com') ? 'node' : 'Mozilla/5.0'
+  const res = await fetch(url, { signal: AbortSignal.timeout(600_000), headers: { 'User-Agent': agent, ...(bytes && { Range: `bytes=${bytes.join('-')}` }) } })
   if (res.status !== (bytes ? 206 : 200)) throw new Error(`${res.status} ${url}`)
   const file = Buffer.from(await res.arrayBuffer())
   // Some servers report a problem as a web page and still call it a success.

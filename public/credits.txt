@@ -118,6 +118,9 @@ Shapes (shape-*.bin, shapes.json)
   Arrokoth            Porter, S. B., et al., 2026, The Shape of (486958) Arrokoth, https://arxiv.org/abs/2605.30069
                       (New Horizons, NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research
                       Institute)
+  Nix                 Porter, S., 2021, Shape Model of Nix, https://doi.org/10.6084/m9.figshare.12779948 (New Horizons,
+                      NASA). License, also of shape-nix.bin: CC BY 4.0. Changed: half as large, as its description says,
+                      moved to its center of volume, and turned into a coarser table of heights
   Psyche              Shepard, M. K., et al., 2021, The Planetary Science Journal 2, 125,
                       https://doi.org/10.3847/PSJ/abfdba, via the Psyche mission
   Ida                 Thomas, P. C., et al., 1996, Icarus 120, 20, https://doi.org/10.1006/icar.1996.0033 (Galileo, NASA).
