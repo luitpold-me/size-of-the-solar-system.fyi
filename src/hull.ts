@@ -81,3 +81,29 @@ export function readHull(file: ArrayBuffer, { corners, parts }: HullInfo) {
   return { position, normal, uv, look, nets }
 }
 export type Hull = ReturnType<typeof readHull>
+
+/** Turns the parts that have a hinge. Without one, nothing is copied. */
+export function bent(hull: Pick<Hull, 'position' | 'normal'>, nets: Uint32Array[], { parts, step }: HullInfo, bend: number) {
+  if (!parts.some((p) => p.hinge)) return hull
+  const [position, normal] = [hull.position.slice(), hull.normal.slice()]
+  parts.forEach(({ hinge }, i) => {
+    if (!hinge) return
+    const angle = ((hinge.by * bend + hinge.zero) * Math.PI) / 180
+    const [sin, cos] = [Math.sin(angle), Math.cos(angle)]
+    const [a, b] = [(hinge.about + 1) % 3, (hinge.about + 2) % 3]
+    const [ma, mb] = [hinge.at[a] / step, hinge.at[b] / step]
+    // Parts share no corners, but the triangles of one do.
+    let next = nets[i][0]
+    for (const c of nets[i]) {
+      if (c < next) continue
+      next = c + 1
+      const [x, y] = [hull.position[c * 3 + a] - ma, hull.position[c * 3 + b] - mb]
+      position[c * 3 + a] = Math.round(ma + x * cos - y * sin)
+      position[c * 3 + b] = Math.round(mb + x * sin + y * cos)
+      const [u, v] = [hull.normal[c * 3 + a], hull.normal[c * 3 + b]]
+      normal[c * 3 + a] = Math.round(u * cos - v * sin)
+      normal[c * 3 + b] = Math.round(u * sin + v * cos)
+    }
+  })
+  return { position, normal }
+}

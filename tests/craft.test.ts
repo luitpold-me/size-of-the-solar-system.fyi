@@ -5,7 +5,7 @@ import { BODIES, isProbe, type BodyId, type ModelId } from '../src/bodies.ts'
 import models from '../src/data/craft.json'
 import type { Vec3 } from '../src/ephemeris.ts'
 import { facts, noteOf } from '../src/facts.ts'
-import { partsAt, readHull, type HullInfo } from '../src/hull.ts'
+import { bent, partsAt, readHull, type HullInfo } from '../src/hull.ts'
 import { axesOf, bendOf } from '../src/rotation.ts'
 import { readView, writeView } from '../src/share.ts'
 import { cross } from '../src/elements.ts'
@@ -162,19 +162,13 @@ describe('where they point', () => {
   })
 
   test('the panels of Europa Clipper look at the Sun, and Parker folds its own back', () => {
-    const [, wing] = [0, MODELS.clipper.parts.findIndex((p) => p.hinge && p.picture)]
-    const { hinge } = MODELS.clipper.parts[wing]
-    /** Where its cells look along the axes of the spacecraft, turned like in src/craft.ts. */
-    const cells = (bend: number) => {
-      const c = hulls.clipper.nets[wing][0] * 3
-      const [x, , z] = [0, 1, 2].map((k) => hulls.clipper.normal[c + k] / 127)
-      const angle = ((hinge!.by * bend + hinge!.zero) * Math.PI) / 180
-      return [z * Math.sin(angle) + x * Math.cos(angle), 0, z * Math.cos(angle) - x * Math.sin(angle)]
-    }
+    const wing = MODELS.clipper.parts.findIndex((p) => p.hinge && p.picture)
+    /** How directly its cells look at the Sun: 1 is straight. */
     const lookAt = (date: string) => {
       const axes = axesOf('clipper', at(date), system)
-      const [a, , b] = cells(bendOf('clipper', at(date), axes, system))
-      return dot(add(scale(axes[0], a), scale(axes[2], b)), toward('clipper', 'sun', at(date)))
+      const { normal } = bent(hulls.clipper, hulls.clipper.nets, MODELS.clipper, bendOf('clipper', at(date), axes, system))
+      const c = hulls.clipper.nets[wing][0] * 3
+      return dot([0, 1, 2].map((k) => scale(axes[k], normal[c + k] / 127)).reduce(add), toward('clipper', 'sun', at(date)))
     }
     for (const date of ['2025-01-01', '2025-09-01', '2028-06-01']) expect(lookAt(date), date).toBeGreaterThan(0.99)
     expect(lookAt('2026-10-15')).toBeCloseTo(Math.cos((72 * Math.PI) / 180), 2)
@@ -182,10 +176,15 @@ describe('where they point', () => {
     expect(folded('2018-09-10')).toBe(1)
     expect(folded('2024-12-24T11:53:00Z')).toBeGreaterThan(75)
     // So close, nothing but the last quarter of a meter of each wing is in the light: "leaving only a small segment exposed", says the press kit.
-    const { at: root } = MODELS.parker.parts.find((p) => p.hinge?.by === -1)!.hinge!
-    const tip = root[1] * 1000 + (cornersOf('parker', (part) => MODELS.parker.parts[part].hinge?.by === -1).reduce((m, p) => Math.max(m, p[1]), 0) - root[1] * 1000) * Math.cos((75 * Math.PI) / 180)
-    expect(tip).toBeLessThan(1.15)
-    expect(tip).toBeGreaterThan(0.85)
+    const tips = (bend: number) => {
+      const { position } = bent(hulls.parker, hulls.parker.nets, MODELS.parker, bend)
+      return MODELS.parker.parts.flatMap(({ hinge }, i) => (hinge ? [Math.max(...Array.from(hulls.parker.nets[i], (c) => Math.abs(position[c * 3 + 1])))] : [])).map((x) => x * MODELS.parker.step * 1000)
+    }
+    for (const tip of tips(1)) expect(tip).toBeCloseTo(2.24, 1)
+    for (const tip of tips(75)) {
+      expect(tip).toBeLessThan(1.15)
+      expect(tip).toBeGreaterThan(0.85)
+    }
   })
 
   test('the antenna is open toward where it points', () => {

@@ -68,7 +68,7 @@ test('a spacecraft is loaded when somebody comes close, and a button leads there
 
 test('others have no such button', async ({ page }) => {
   await start(page, 'free')
-  await goTo(page, 'newhorizons')
+  await goTo(page, 'roadster')
   await expect(page.locator('#title .details')).toBeVisible()
   await expect(up(page)).toHaveCount(0)
 })
