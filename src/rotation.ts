@@ -82,6 +82,17 @@ const AIMS: Partial<Record<BodyId, { from?: number; at: BodyId; away?: true }[]>
   voyager2: [{ at: 'sun' }, { from: since('1977-10-31T23:00Z'), at: 'earth' }],
   // Close to the Sun, its antenna was its sunshade. Only while Earth stood nearly in the same direction, it could point there.
   cassini: [{ at: 'sun' }, { from: since('1998-12-28T05:00Z'), at: 'earth' }, { from: since('1999-01-21T19:30Z'), at: 'sun' }, { from: since('2000-02-01T21:45Z'), at: 'earth' }],
+  // They spin around this line, so nothing else would hold still.
+  pioneer10: [{ at: 'earth' }],
+  pioneer11: [{ at: 'earth' }],
+  newhorizons: [{ at: 'earth' }],
+  ulysses: [{ at: 'earth' }],
+  // Its folded antenna had to stay in the shade. JPL's files, https://naif.jpl.nasa.gov/pub/naif/GLL/kernels/ck/, have both turns to
+  // Earth to a few hours. In between, it drifted away from Earth in June 1992.
+  galileo: [{ at: 'sun' }, { from: since('1991-09-06T18:00Z'), at: 'earth' }, { from: since('1992-06-15T00:00Z'), at: 'sun' }, { from: since('1993-02-08T22:00Z'), at: 'earth' }],
+  // Close to the Sun, heat and power did not allow it to point to Earth. From JPL's files, too, https://naif.jpl.nasa.gov/pub/naif/pds/data/jno-j_e_ss-spice-6-v1.0/jnosp_1000/data/ck/:
+  // the first turn came between October 3 and 17, 2011, and the last is the planned one.
+  junocraft: [{ at: 'sun' }, { from: since('2011-10-10T00:00Z'), at: 'earth' }, { from: since('2013-06-12T12:00Z'), at: 'sun' }, { from: since('2013-11-13T12:00Z'), at: 'earth' }],
   // This axis stands on the sunshield. The telescope looks along the x axis, at a right angle to it.
   webb: [{ at: 'sun', away: true }],
 }

@@ -21,7 +21,7 @@ const SLOW_MS = 800
 const [DRAWN, LOADED] = [1.5, 0.5]
 
 /** From where each of them is seen first, along its own axes: where most of it can be made out. */
-export const SIDES: Record<ModelId, Vec3> = { voyager: [1.3, 1, 0.7], cassini: [1.3, 1, 0.7], webb: [1, -1.3, 0.6] }
+export const SIDES: Record<ModelId, Vec3> = { voyager: [1.3, 1, 0.7], cassini: [1.3, 1, 0.7], webb: [1, -1.3, 0.6], pioneer: [1.3, 1, 0.7], newhorizons: [1, 1.3, 0.7], galileo: [1.3, 0.6, 0.5], juno: [1, 1.2, 0.9], ulysses: [1.2, 1, 0.8] }
 /** The lamp for what the Sun does not reach, compared with the one for globes. Most of Webb never sees the Sun. */
 const LAMP = 3
 
@@ -224,7 +224,8 @@ export class Craft implements Solid {
     this.reachKm = this.info.reach
     const { step, looks } = this.info
     const radii = { value: new THREE.Vector3(step, step, step) }
-    this.shade = new Shade(radii, this.reachKm)
+    // Long wires throw no shadow worth seeing, and with them the picture of all shadows would be too coarse.
+    this.shade = new Shade(radii, this.info.frame ?? this.reachKm)
     this.uniforms = {
       uCenter: { value: new THREE.Vector3() }, uRadii: radii, uAxes: { value: new THREE.Matrix3() }, uSun: { value: new THREE.Vector3() }, uNight: night,
       uLooks: { value: looks.map(([r, g, b, metal]) => new THREE.Vector4(r, g, b, metal)) }, uRough: { value: looks.map((l) => l[4]) },

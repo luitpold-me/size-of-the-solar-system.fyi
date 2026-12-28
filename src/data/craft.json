@@ -117,5 +117,214 @@
     "triangles": 131595
    }
   ]
+ },
+ "pioneer": {
+  "corners": 8694,
+  "step": 2.06853e-7,
+  "core": 0.0019,
+  "reach": 0.006796,
+  "looks": [
+   [ 0.643, 0.643, 0.643, 0, 0.5 ],
+   [ 1, 1, 1, 0, 0.5 ]
+  ],
+  "parts": [
+   {
+    "triangles": 2742
+   },
+   {
+    "triangles": 1252,
+    "picture": "craft-pioneer-1"
+   },
+   {
+    "triangles": 80,
+    "picture": "craft-pioneer-2"
+   },
+   {
+    "triangles": 56,
+    "picture": "craft-pioneer-3"
+   },
+   {
+    "triangles": 32,
+    "picture": "craft-pioneer-4"
+   },
+   {
+    "triangles": 1422,
+    "picture": "craft-pioneer-5"
+   },
+   {
+    "triangles": 755,
+    "picture": "craft-pioneer-6"
+   },
+   {
+    "triangles": 404,
+    "picture": "craft-pioneer-7"
+   },
+   {
+    "triangles": 1444,
+    "picture": "craft-pioneer-8"
+   }
+  ]
+ },
+ "newhorizons": {
+  "corners": 7166,
+  "step": 5.80632e-8,
+  "core": 0.00178,
+  "reach": 0.001974,
+  "looks": [
+   [ 1, 1, 1, 0, 0.5 ],
+   [ 1, 0.658, 0.082, 1, 0.3 ]
+  ],
+  "parts": [
+   {
+    "triangles": 128,
+    "picture": "craft-newhorizons-1"
+   },
+   {
+    "triangles": 1858,
+    "picture": "craft-newhorizons-2"
+   },
+   {
+    "triangles": 3083,
+    "dents": "craft-newhorizons-3",
+    "deep": 2
+   },
+   {
+    "triangles": 2593,
+    "picture": "craft-newhorizons-4"
+   },
+   {
+    "triangles": 606,
+    "picture": "craft-newhorizons-5"
+   }
+  ]
+ },
+ "galileo": {
+  "corners": 30534,
+  "step": 3.32652e-7,
+  "core": 0.002686,
+  "reach": 0.01091,
+  "looks": [
+   [ 0.427, 0.165, 0, 0, 0.685 ],
+   [ 0.05, 0.05, 0.05, 0, 0.729 ],
+   [ 0.8, 0.8, 0.8, 0, 0.684 ],
+   [ 0.706, 0.4, 0.047, 0, 0.7 ],
+   [ 0.05, 0.05, 0.05, 0, 0.7 ],
+   [ 0.3, 0.3, 0.3, 0, 0.7 ]
+  ],
+  "parts": [
+   {
+    "triangles": 12746
+   },
+   {
+    "triangles": 2304,
+    "until": -3186.999327
+   },
+   {
+    "triangles": 3168,
+    "from": -3186.999327
+   },
+   {
+    "triangles": 2138,
+    "until": -1633.270125
+   }
+  ]
+ },
+ "juno": {
+  "corners": 23430,
+  "step": 3.69491e-7,
+  "core": 0.002833,
+  "reach": 0.01211,
+  "looks": [
+   [ 0.007, 0.007, 0.007, 0, 0.6 ],
+   [ 1, 1, 1, 1, 0.3 ],
+   [ 0.8, 0.8, 0.8, 1, 0.3 ],
+   [ 1, 0.658, 0.082, 1, 0.3 ],
+   [ 1, 0.826, 0.319, 1, 0.35 ],
+   [ 1, 1, 1, 1, 1 ],
+   [ 1, 1, 1, 1, 0.1 ]
+  ],
+  "parts": [
+   {
+    "triangles": 6491,
+    "dents": "craft-juno-1",
+    "deep": 2
+   },
+   {
+    "triangles": 593,
+    "dents": "craft-juno-2",
+    "deep": 2
+   },
+   {
+    "triangles": 9227,
+    "picture": "craft-juno-3"
+   },
+   {
+    "triangles": 168
+   },
+   {
+    "triangles": 1866,
+    "picture": "craft-juno-4"
+   },
+   {
+    "triangles": 22,
+    "picture": "craft-juno-5"
+   },
+   {
+    "triangles": 428,
+    "picture": "craft-juno-6"
+   }
+  ]
+ },
+ "ulysses": {
+  "corners": 6075,
+  "step": 0.00000110653,
+  "core": 0.002262,
+  "reach": 0.03626,
+  "frame": 0.0085,
+  "looks": [
+   [ 1, 1, 1, 0, 0.5 ]
+  ],
+  "parts": [
+   {
+    "triangles": 1080,
+    "picture": "craft-ulysses-1"
+   },
+   {
+    "triangles": 128,
+    "picture": "craft-ulysses-2"
+   },
+   {
+    "triangles": 1592,
+    "picture": "craft-ulysses-3"
+   },
+   {
+    "triangles": 596,
+    "picture": "craft-ulysses-4"
+   },
+   {
+    "triangles": 346,
+    "picture": "craft-ulysses-5"
+   },
+   {
+    "triangles": 1092,
+    "picture": "craft-ulysses-6"
+   },
+   {
+    "triangles": 710,
+    "picture": "craft-ulysses-7"
+   },
+   {
+    "triangles": 1162,
+    "picture": "craft-ulysses-8"
+   },
+   {
+    "triangles": 216,
+    "picture": "craft-ulysses-9"
+   },
+   {
+    "triangles": 60,
+    "picture": "craft-ulysses-10"
+   }
+  ]
  }
 }

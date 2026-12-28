@@ -19,6 +19,8 @@ export interface HullInfo {
   /** Around the middle, km: how close one can come, and how far its farthest part reaches out. */
   core: number
   reach: number
+  /** How much of it the view shows at first, km, if not all: long wires would leave the rest too small. */
+  frame?: number
   /** Linear red, green and blue, how metallic, and how rough. */
   looks: number[][]
   parts: HullPart[]

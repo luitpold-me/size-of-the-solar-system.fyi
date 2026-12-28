@@ -10,9 +10,11 @@ export interface Material {
   color: number[]
   metal: number
   rough: number
-  /** Numbers of its pictures: its colors, and its dents. */
+  /** Numbers of its pictures: its colors and its dents. */
   picture?: number
   dents?: number
+  /** One whose green says how rough it is, and whose blue how metallic. Both count times the numbers above. */
+  gloss?: number
   /** How many times deeper than in the picture. */
   deep: number
 }
@@ -33,13 +35,16 @@ interface Gltf {
   scene?: number
   scenes: { nodes: number[] }[]
   nodes: { name?: string; children?: number[]; mesh?: number; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }[]
-  meshes: { primitives: { attributes: Record<string, number>; indices: number; material: number; extensions?: Record<string, { bufferView: number; attributes: Record<string, number> }> }[] }[]
-  materials: { name: string; pbrMetallicRoughness?: { baseColorFactor?: number[]; baseColorTexture?: { index: number }; metallicFactor?: number; roughnessFactor?: number }; normalTexture?: { index: number; scale?: number }; emissiveFactor?: number[] }[]
+  meshes: { primitives: { attributes: Record<string, number>; indices: number; material?: number; extensions?: Record<string, { bufferView: number; attributes: Record<string, number> }> }[] }[]
+  materials: { name: string; pbrMetallicRoughness?: { baseColorFactor?: number[]; baseColorTexture?: { index: number }; metallicFactor?: number; roughnessFactor?: number; metallicRoughnessTexture?: { index: number } }; normalTexture?: { index: number; scale?: number }; emissiveFactor?: number[] }[]
   accessors: { bufferView?: number; byteOffset?: number; componentType: number; count: number; type: string }[]
   bufferViews: { byteOffset?: number; byteLength: number; byteStride?: number }[]
   textures?: { source: number }[]
   images?: { bufferView: number }[]
 }
+
+/** What the format says about a mesh without a material. */
+const PLAIN: Material = { name: '', color: [1, 1, 1], metal: 1, rough: 1, deep: 1 }
 
 const WIDTHS: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3 }
 const DRACO = 'KHR_draco_mesh_compression'
@@ -101,6 +106,7 @@ export async function readGlb(file: Buffer): Promise<{ parts: Part[]; pictures: 
   const materials = gltf.materials.map(({ name, pbrMetallicRoughness: p = {}, normalTexture, emissiveFactor = [0, 0, 0] }): Material => ({
     name, color: (p.baseColorFactor ?? [1, 1, 1]).slice(0, 3).map((c, i) => Math.min(1, c + emissiveFactor[i])), metal: p.metallicFactor ?? 1, rough: p.roughnessFactor ?? 1, deep: normalTexture?.scale ?? 1,
     ...(p.baseColorTexture && { picture: gltf.textures![p.baseColorTexture.index].source }), ...(normalTexture && { dents: gltf.textures![normalTexture.index].source }),
+    ...(p.metallicRoughnessTexture && { gloss: gltf.textures![p.metallicRoughnessTexture.index].source }),
   }))
   const parts: Part[] = []
   const walk = (i: number, outer: Matrix, above: string[]) => {
@@ -126,7 +132,7 @@ export async function readGlb(file: Buffer): Promise<{ parts: Part[]; pictures: 
         }
       }
       const uv = of('TEXCOORD_0')
-      parts.push({ path, material: materials[material], position: points, normal: facing, ...(uv && { uv: Float32Array.from(uv) }), index: Uint32Array.from(packed ? packed.index : values(indices)) })
+      parts.push({ path, material: material === undefined ? PLAIN : materials[material], position: points, normal: facing, ...(uv && { uv: Float32Array.from(uv) }), index: Uint32Array.from(packed ? packed.index : values(indices)) })
     }
     for (const child of node.children ?? []) walk(child, m, path)
   }

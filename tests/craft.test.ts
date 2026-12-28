@@ -50,7 +50,7 @@ describe('spacecraft up close', () => {
     expect(crooked / corners).toBeLessThan(0.001)
   })
 
-  // None of these lengths was used to bring the models to their size. Artists made them, and they are off by up to 7%, see docs/known-limits.md.
+  // None of these lengths was used to bring the models to their size. Artists made them, and most are off by up to 7%, see docs/known-limits.md.
   test('other lengths agree with published ones, too', () => {
     const near = (ratio: number) => expect(Math.abs(ratio - 1)).toBeLessThan(0.07)
     // The boom of Voyager has sensors 7 and 13 m from its foot, https://ntrs.nasa.gov/citations/19790013187. The first sticks out to one side.
@@ -67,12 +67,39 @@ describe('spacecraft up close', () => {
     const shield = cornersOf('webb', (_, look) => look === silver)
     const [bow, stern] = [1, -1].map((sign) => shield.reduce((a, b) => (b[0] * sign > a[0] * sign ? b : a)))
     near(length(sub(bow, stern)) / 21.197)
+    const farthest = (id: ModelId, along: (p: Vec3) => number) => cornersOf(id).reduce((m, p) => Math.max(m, along(p)), 0)
+    // From the middle of Pioneer to its magnetometer: https://www.nasa.gov/wp-content/uploads/static/history/SP-349/ch3.htm
+    near(farthest('pioneer', (p) => length(p)) / 6.6)
+    // The body of New Horizons at its widest: https://www.nasa.gov/pdf/139889main_PressKit12_05.pdf
+    near(wide(cornersOf('newhorizons'), 1) / 2.7)
+    // The farther magnetometer of Juno, from its middle: https://www.jpl.nasa.gov/news/press_kits/JunoLaunch.pdf
+    near(farthest('juno', ([x, y]) => Math.hypot(x, y)) / 12)
+    // The probe of Galileo: https://science.nasa.gov/mission/galileo/. This one is the farthest off.
+    const dropped = MODELS.galileo.parts.map((p) => p.until! > at('1995-01-01'))
+    expect(wide(cornersOf('galileo', (part) => dropped[part]), 0) / 1.27).toBeCloseTo(1.16, 1)
+    // The wires of Ulysses are brought to their length on their own, and so is the boom behind it: https://sci.esa.int/web/ulysses/31016-engineering
+    expect(wide(cornersOf('ulysses'), 1)).toBeCloseTo(72.5, 1)
     // The antennas of Voyager for radio waves, brought to their 10 m on their own: https://ntrs.nasa.gov/citations/19830056890
     for (const side of [1, -1]) {
       const rod = cornersOf('voyager', (part, _, [, y]) => part === 1 && y * side > 0)
       const [foot, end] = [1, -1].map((sign) => rod.reduce((a, b) => (length(b) * sign < length(a) * sign ? b : a)))
       expect(length(sub(foot, end))).toBeCloseTo(10, 1)
     }
+  })
+
+  test('the antenna of Galileo is folded until April 1991, and its probe is there until July 1995', () => {
+    const triangles = (date: string) => partsAt(MODELS.galileo, at(date)).reduce((sum, there, i) => sum + (there ? MODELS.galileo.parts[i].triangles : 0), 0)
+    const { parts } = MODELS.galileo
+    const [folded, stuck, probe] = [parts.findIndex((p) => p.until! < at('1992-01-01')), parts.findIndex((p) => p.from), parts.findIndex((p) => p.until! > at('1995-01-01'))]
+    const there = (date: string) => [folded, stuck, probe].map((i) => partsAt(MODELS.galileo, at(date))[i])
+    expect(there('1990-01-01')).toEqual([true, false, true])
+    expect(there('1994-01-01')).toEqual([false, true, true])
+    expect(there('1996-01-01')).toEqual([false, true, false])
+    expect(triangles('1996-01-01')).toBeLessThan(triangles('1994-01-01'))
+    // Folded, it is as wide on one side as on the other. Stuck, one side stands out farther: the rib across from the stuck ones, at about 35°.
+    const reach = (part: number) => [1, -1].map((sign) => cornersOf('galileo', (p) => p === part).reduce((m, p) => Math.max(m, p[0] * sign), 0))
+    expect(reach(folded)[0]).toBeCloseTo(reach(folded)[1], 1)
+    expect(reach(stuck)[0]).toBeGreaterThan(2 * reach(stuck)[1])
   })
 
   test('Cassini has its boom from August 1999, and Huygens until Christmas 2004', () => {
@@ -93,6 +120,9 @@ describe('where they point', () => {
   const ANTENNA: [BodyId, string, BodyId][] = [
     ['voyager1', '1990-02-14', 'earth'], ['voyager2', '1989-08-25', 'earth'], ['voyager1', '2026-12-28', 'earth'],
     ['voyager1', '1977-10-20', 'sun'], ['voyager2', '1977-11-02', 'earth'], ['cassini', '1998-06-01', 'sun'], ['cassini', '1999-01-05', 'earth'], ['cassini', '1999-08-18', 'sun'], ['cassini', '2000-01-31', 'sun'], ['cassini', '2000-02-02', 'earth'], ['cassini', '2009-08-11', 'earth'],
+    ['pioneer10', '1973-12-04', 'earth'], ['pioneer11', '1979-09-01', 'earth'], ['newhorizons', '2010-01-01', 'earth'], ['ulysses', '1995-03-13', 'earth'],
+    ['galileo', '1990-02-10', 'sun'], ['galileo', '1991-10-01', 'earth'], ['galileo', '1992-10-01', 'sun'], ['galileo', '1995-12-08', 'earth'],
+    ['junocraft', '2011-09-01', 'sun'], ['junocraft', '2012-09-01', 'earth'], ['junocraft', '2013-10-09', 'sun'], ['junocraft', '2020-01-01', 'earth'],
   ]
   test.each(ANTENNA)('the antenna of %s on %s points to %s', (id, date, to) => {
     const t = at(date)
@@ -101,7 +131,7 @@ describe('where they point', () => {
 
   test('the antenna is open toward where it points', () => {
     // Seen from there, one looks into a bowl, so its rim is closer than what lies further in. From behind, all else of the spacecraft would be closer than the rim.
-    for (const [id, edge] of [['voyager', 1.83], ['cassini', 2]] as const) {
+    for (const [id, edge] of [['voyager', 1.83], ['cassini', 2], ['pioneer', 1.37], ['newhorizons', 1.05], ['ulysses', 0.825]] as const) {
       const { position, nets } = hulls[id]
       const corner = (c: number) => [0, 1, 2].map((k) => position[c * 3 + k] * MODELS[id].step * 1000) as Vec3
       /** How high the first thing is that somebody meets who comes down along the axis, at a place beside it. */
@@ -118,8 +148,13 @@ describe('where they point', () => {
       }
       // Halfway through the nine places around, or the struts in front of the bowl would count.
       const round = (r: number) => Array.from({ length: 9 }, (_, i) => top(r * Math.cos(i * 0.698 + 0.2), r * Math.sin(i * 0.698 + 0.2))).toSorted((a, b) => a - b)[4]
-      expect(round(edge * 0.97), id).toBeGreaterThan(round(edge * 0.6) + 0.1)
+      expect(round(edge * 0.97), id).toBeGreaterThan(round(edge * 0.6) + edge * 0.05)
     }
+    // That of Juno has a cover. It stands on the body, and nothing else reaches as far in front.
+    const front = cornersOf('juno').reduce((a, b) => (b[2] > a[2] ? b : a))
+    expect(Math.hypot(front[0], front[1])).toBeLessThan(0.3)
+    expect(front[2]).toBeGreaterThan(-cornersOf('juno').reduce((m, p) => Math.min(m, p[2]), 0) * 0.7)
+    expect(wide(cornersOf('juno', (_, __, p) => p[2] > front[2] - 0.4), 0)).toBeCloseTo(2.5, 0)
   })
 
   test('the sunshield of Webb stands between the Sun and the telescope', () => {
@@ -166,7 +201,7 @@ test('a card says what is a model, and what is only a point', () => {
     expect(text.includes('chosen by artists'), id).toBe(Boolean(model))
     if (!model) continue
     expect(text, id).toMatch(/Only the direction of the antenna is real|is looking at is not shown/)
-    expect(facts(id, at('2003-03-03') < system.span(id).start ? at('2023-03-03') : at('2003-03-03'), system).some((f) => f.source.length && /antenna|Sunshield/.test(f.label)), id).toBe(true)
+    expect(facts(id, at('2003-03-03') < system.span(id).start ? at('2023-03-03') : at('2003-03-03'), system).some((f) => f.source.length && /antenna|Sunshield|boom|Wires/.test(f.label)), id).toBe(true)
     expect(wholeOf(id)).toBeLessThan(0.02)
   }
 })

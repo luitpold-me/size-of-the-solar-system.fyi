@@ -68,6 +68,29 @@ export const SOURCES = {
   cassiniTurned: { label: 'How Cassini was turned, JPL', url: 'https://naif.jpl.nasa.gov/pub/naif/CASSINI/kernels/ck/' },
   cassiniBoom: { label: 'Data of Cassini’s magnetometer, NASA', url: 'https://data.nasa.gov/dataset/cassini-magnetometer-raw-data-v1-0' },
   huygensAway: { label: 'Huygens leaves Cassini, ESA', url: 'https://sci.esa.int/web/cassini-huygens/34956-huygens-probe-separation' },
+  pioneerModel: { label: 'Model of Pioneer 10, NASA/JPL/Eyes on the Solar System', url: 'https://science.nasa.gov/3d-resources/pioneer/' },
+  pioneerCraft: { label: 'NASA, how Pioneer 10 and 11 are built', url: 'https://www.nasa.gov/wp-content/uploads/static/history/SP-349/ch3.htm' },
+  pioneerSpin: { label: 'How fast Pioneer 11 spins, Pioneer project', url: 'https://spdf.gsfc.nasa.gov/pub/data/pioneer/pioneer11/radio/Turyshev20170327_Pioneer-11/TELEMETRY/' },
+  newhorizonsModel: { label: 'Model of New Horizons, NASA Visualization Technology Applications and Development', url: 'https://science.nasa.gov/resource/new-horizons-3d-model/' },
+  newhorizonsCraft: { label: 'New Horizons press kit, NASA 2005', url: 'https://www.nasa.gov/pdf/139889main_PressKit12_05.pdf' },
+  newhorizonsBuilt: { label: 'How New Horizons is built, Fountain et al. 2008', url: 'https://arxiv.org/abs/0709.4288' },
+  newhorizonsSpin: { label: 'When New Horizons spins, JPL', url: 'https://naif.jpl.nasa.gov/pub/naif/pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/document/spinstate/' },
+  galileoModel: { label: 'Model of Galileo, NASA/JPL/Solar System Simulator', url: 'https://science.nasa.gov/3d-resources/galileo/' },
+  galileoPrint: { label: 'Model of Galileo for 3D printing, NASA', url: 'https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Printing/Galileo' },
+  galileoBoom: { label: 'The long boom of Galileo, Williams 1996', url: 'https://secwww.jhuapl.edu/techdigest/Content/techdigest/pdf/V17-N04/17-04-Williams.pdf' },
+  galileoRadio: { label: 'Galileo Telecommunications, JPL 2002', url: 'https://descanso.jpl.nasa.gov/DPSummary/Descanso5--Galileo_new.pdf' },
+  galileoTurned: { label: 'How Galileo was turned, JPL', url: 'https://naif.jpl.nasa.gov/pub/naif/GLL/kernels/ck/' },
+  galileoHost: { label: 'NASA, how Galileo is built', url: 'https://pds.nasa.gov/data/pds3/backup/201703-acdeglmmn/zzold/hostGO.cat' },
+  galileoStuck: { label: 'The antenna of Galileo that got stuck, Johnson 1994', url: 'https://ntrs.nasa.gov/citations/19940028813' },
+  galileoProbe: { label: 'NASA, dates of Galileo', url: 'https://nssdc.gsfc.nasa.gov/planetary/galileo.html' },
+  junoModel: { label: 'Model of Juno, NASA Visualization Technology Applications and Development', url: 'https://science.nasa.gov/resource/juno-3d-model/' },
+  junoRadio: { label: 'Juno Telecommunications, JPL 2012', url: 'https://descanso.jpl.nasa.gov/DPSummary/Juno_DESCANSO_Post121106H--Compact.pdf' },
+  junoTurned: { label: 'How Juno is turned, JPL', url: 'https://naif.jpl.nasa.gov/pub/naif/pds/data/jno-j_e_ss-spice-6-v1.0/jnosp_1000/data/ck/' },
+  junoPasses: { label: 'How Juno is turned on each pass of Jupiter, 2017', url: 'https://lasp.colorado.edu/mop/files/2015/02/JunoOrbitGeometry_170531a.pdf' },
+  ulyssesModel: { label: 'Model of Ulysses, NASA/Brian E. Kumanchik, Christian A. Lopez', url: 'https://science.nasa.gov/3d-resources/ulysses/' },
+  ulyssesBuilt: { label: 'ESA, how Ulysses is built', url: 'https://sci.esa.int/web/ulysses/31016-engineering' },
+  ulyssesEnd: { label: 'NASA, Ulysses', url: 'https://science.nasa.gov/mission/ulysses/' },
+  ulyssesWires: { label: 'NASA, the start of the mission of Ulysses', url: 'https://pds.nasa.gov/data/pds3/releases/latest/2020/202007-ppi/ULY-J-COSPIN-AT-4-FLUX-256SEC-V1.0_ULY_MISSION.CAT' },
   webbShield: { label: 'Webb’s sunshield, NASA', url: 'https://science.nasa.gov/mission/webb/webbs-sunshield/' },
   webbView: { label: 'Where Webb can look, Space Telescope Science Institute', url: 'https://jwst-docs.stsci.edu/jwst-observatory-characteristics/jwst-target-viewing-constraints/jwst-field-of-regard-for' },
   webbUnfolded: { label: 'Webb is unfolded, ESA', url: 'https://www.esa.int/Science_Exploration/Space_Science/Webb/Webb_deployment_complete' },
@@ -550,6 +573,38 @@ const CRAFT: Record<ModelId, { by: SourceId; size: Omit<Fact, 'main'>; notes: No
       { text: tr('The long boom came out in August 1999. On December 25, 2004, the lander Huygens left, the golden disk on its side.'), source: ['cassiniBoom', 'huygensAway'] },
     ],
   },
+  pioneer: {
+    by: 'pioneerModel',
+    size: { label: tr('Width of its antenna'), value: formatSize(0.00274, 3), source: ['pioneerCraft'] },
+    notes: [{ text: tr('Its antenna points to Earth, because that is how the probe stayed in touch. All of it spins around that line 4 to 8 times a minute, which is not shown. After the last contact nobody knows where it points. Only the direction of the antenna is real here, not how far the probe is turned around it.'), source: ['pioneerCraft', 'pioneerSpin'] }],
+  },
+  newhorizons: {
+    by: 'newhorizonsModel',
+    size: { label: tr('Width of its antenna'), value: formatSize(0.0021, 2), source: ['newhorizonsCraft'] },
+    notes: [{ text: tr('Its antenna points to Earth, as it does for most of the flight. All of it then spins around that line 5 times a minute, which is not shown. To take pictures of Jupiter, Pluto, and Arrokoth, it stopped spinning and turned to them. That is not shown, either. Only the direction of the antenna is real here, not how far the probe is turned around it.'), source: ['newhorizonsBuilt', 'newhorizonsSpin'] }],
+  },
+  galileo: {
+    by: 'galileoModel',
+    size: { label: tr('Reach of its boom'), value: formatSize(0.0109, 3), source: ['galileoBoom'] },
+    notes: [
+      { text: tr('Until February 1993, its antenna pointed to the Sun most of the time and stayed folded in the shade. After that, it pointed to Earth. The half with the antenna spins around that line 3 times a minute, and the half with the cameras stands still. That is not shown. Only the direction of the antenna is real here, not how far the probe is turned around it.'), source: ['galileoRadio', 'galileoTurned', 'galileoHost'] },
+      { text: tr('On April 11, 1991, its main antenna was to open like an umbrella, and got stuck. Nobody has seen that. The shape here is the one that engineers have worked out. It never opened, and Galileo sent everything with a small one.'), source: ['galileoStuck', 'galileoRadio', 'galileoPrint'] },
+      { text: tr('On July 13, 1995, it released a probe into the air of Jupiter. That sat at the other end, and is gray here, because the file has no color for it.'), source: ['galileoProbe', 'galileoPrint'] },
+    ],
+  },
+  juno: {
+    by: 'junoModel',
+    size: { label: tr('Width of its antenna'), value: formatSize(0.0025, 2), source: ['junoRadio'] },
+    notes: [{ text: tr('Its antenna and its panels face Earth, except close to the Sun: until October 2011, and from June to November 2013, they faced the Sun. All of it spins around that line 1 to 5 times a minute, which is not shown. On some passes of Jupiter it turns elsewhere for a few hours, and that is not shown, either. Only the direction of the antenna is real here, not how far the probe is turned around it.'), source: ['junoRadio', 'junoTurned', 'junoPasses'] }],
+  },
+  ulysses: {
+    by: 'ulyssesModel',
+    size: { label: tr('Wires, from tip to tip'), value: formatSize(0.0725, 3), source: ['ulyssesBuilt'] },
+    notes: [
+      { text: tr('Its antenna points to Earth, because that is how the probe stayed in touch. All of it spins around that line 5 times a minute, which is not shown. After the last contact in June 2009 nobody knows where it points. Only the direction of the antenna is real here, not how far the probe is turned around it.'), source: ['ulyssesBuilt', 'ulyssesEnd'] },
+      { text: tr('Two wires as thin as a ribbon stick out to the sides. They came out in November 1990, four weeks after the launch, and are here from the start.'), source: ['ulyssesBuilt', 'ulyssesWires'] },
+    ],
+  },
   webb: {
     by: 'webbModel',
     size: { label: tr('Sunshield'), value: formatSides([0.021197, 0.014162], 3), source: ['webbShield'] },
@@ -722,7 +777,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
     if (path) notes.push(path)
     const { model } = info(id)
     if (model) notes.push(
-      { text: tr('Up close you see a model by NASA. It is brought to its true size by one published length, and others can be off by up to 15%. Its colors and how it shines were chosen by artists, not measured.'), source: [CRAFT[model].by] },
+      { text: tr('Up close you see a model by NASA. It is brought to its true size by one published length, and others can be off by up to a sixth. Its colors and how it shines were chosen by artists, not measured.'), source: [CRAFT[model].by] },
       ...CRAFT[model].notes)
     else notes.push({ text: tr('Only its position is shown. At true scale it is far too small to see.'), source: ['horizons'] })
     if (patched) notes.push({ text: tr('JPL has two slightly different paths for its flybys, one around the Sun and one around the planet. Close to a planet the second is used, with a slow change between them over the months before and after.'), source: ['horizons'] })

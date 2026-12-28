@@ -15,6 +15,7 @@ import { add, dot, length, scale, sub, unit } from '../src/system.ts'
 import { fromUnix } from '../src/time.ts'
 import { download } from './download.ts'
 import { readGlb, type Material, type Part } from './glb.ts'
+import { readStl } from './stl.ts'
 
 type Bounds = { low: Vec3; high: Vec3 }
 interface Source {
@@ -28,11 +29,19 @@ interface Source {
   /** The point that the view turns around, in our axes, and how close to it one can come, both in meters of the model. */
   middle: Vec3
   core: number
+  /** How far the view shows it at first, in meters, where wires reach much farther and nobody would see the rest. */
+  frame?: number
   /** A length that was published, and the same one measured in the model, both in meters. They bring it to its true size. */
   published: number
   measure: (parts: Part[]) => number
   /** Pieces that were only there for a while. A piece is everything that hangs together. */
   dated?: { pick: (path: string[], piece: Bounds) => boolean; from?: string; until?: string }[]
+  /** Pieces from a file for 3D printing, which has no colors. `scale` leads to the units of the model. */
+  more?: { url: string; scale: number; pick: (piece: Bounds) => boolean; color: number[]; from?: string; until?: string }[]
+  /** Colors that went wrong on the way into the file, by the name of the material. */
+  paint?: Record<string, number[]>
+  /** Moves what is too long or too short to where it belongs, in meters along the axes of the model. */
+  mend?: (p: Vec3) => Vec3
   /** Rods that are too short: which part, and their published length in meters. */
   rods?: { pick: (p: Part) => boolean; length: number }
   /** About how far the surface may move, in meters, so that fewer triangles are enough. */
@@ -46,6 +55,14 @@ const wide = (axis: number, pick: (p: Part) => boolean) => (parts: Part[]) => {
 /** Whether it belongs to something with one of these names. In front of some stands the name of the file they came from. */
 const inside = (p: Part, ...names: string[]) => p.path.some((n) => names.includes(n.split(':').at(-1)!))
 const PAGES = 'https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09'
+const REPO = 'https://raw.githubusercontent.com/nasa/NASA-3D-Resources/11ebb4ee043715aefbba6aeec8a61746fad67fa7'
+const model = (name: string) => encodeURI(`${REPO}/3D Models/${name}/${name}.glb`)
+const print = (folder: string, name: string) => encodeURI(`${REPO}/3D Printing/${folder}/${name}.stl`)
+/** Makes what sticks out along an axis end where it should. Up to `from` it stays, and from there on it is stretched to go from `was` to `is`. */
+const stretch = (x: number, from: number, was: number, is: number) => ((x - from) * Math.sign(was) <= 0 ? x : from + ((x - from) * (is - from)) / (was - from))
+/** The parts of Galileo's main antenna, on both sides of the day on which it got stuck. The dish below it is a sunshade, and stays. */
+const upFront = ({ low, high }: Bounds) => low[2] > 1.24 && Math.max(high[0], high[1], -low[0], -low[1]) < 1.35
+const [MESH, FOLDED] = [[0.706, 0.4, 0.047], ({ low, high }: Bounds) => high[2] - low[2] > 2]
 const SOURCES: Record<ModelId, Source> = {
   voyager: {
     url: `${PAGES}/v/Voyager.glb`,
@@ -70,6 +87,60 @@ const SOURCES: Record<ModelId, Source> = {
       // The source gives no hour: https://data.nasa.gov/dataset/cassini-magnetometer-raw-data-v1-0
       { pick: (_, { low, high }) => high[2] < -1.65 && low[1] > 0.85, from: '1999-08-16T12:00:00Z' },
     ],
+  },
+  pioneer: {
+    url: model('Pioneer 10'),
+    // Two triangles that should be clear.
+    without: (p) => p.material.name === 'norm_trans',
+    turn: ([x, y, z]) => [x, -y, -z],
+    middle: [0, 0, 0], core: 1.9,
+    // The antenna: https://www.nasa.gov/wp-content/uploads/static/history/SP-349/ch3.htm
+    published: 2.74, measure: (parts) => wide(0, (p) => p.material.name === 'dish_AO')(parts),
+  },
+  newhorizons: {
+    url: `${PAGES}/n/New_Horizons.glb`,
+    without: (p) => p.material.name === 'transparent',
+    turn: ([x, y, z]) => [z, x, y],
+    middle: [0.2, 0, 0.3], core: 1.6,
+    // The antenna: https://www.nasa.gov/pdf/139889main_PressKit12_05.pdf
+    published: 2.1, measure: wide(0, (p) => p.material.name === 'AO_dish'),
+  },
+  galileo: {
+    url: model('Galileo'),
+    // The antenna is there a second time, farther open than engineers have worked out.
+    without: (p) => /^IndexedF(4[3-9]|55)$/.test(p.path.at(-1)!),
+    turn: (p) => p,
+    middle: [0, 0, 8], core: 46,
+    // The long boom, from the middle to its tip: https://secwww.jhuapl.edu/techdigest/Content/techdigest/pdf/V17-N04/17-04-Williams.pdf
+    published: 10.9, measure: (parts) => parts.flatMap((p) => Array.from(p.position).filter((_, i) => i % 3 === 1)).reduce((a, b) => Math.max(a, b)),
+    // Its foil is purple in the file, but called black.
+    paint: { 'bus:black': [0.05, 0.05, 0.05] },
+    more: [
+      // Folded until April 11, 1991: https://descanso.jpl.nasa.gov/DPSummary/Descanso5--Galileo_new.pdf. The hour is not in there.
+      { url: print('Galileo', 'Galileo stowed'), scale: 17.4905, pick: (b) => upFront(b) && FOLDED(b), color: MESH, until: '1991-04-11T12:00:00Z' },
+      { url: print('Galileo', 'Galileo'), scale: 17.4905, pick: (b) => upFront(b) && FOLDED(b), color: MESH, from: '1991-04-11T12:00:00Z' },
+      { url: print('Galileo', 'Galileo'), scale: 17.4905, pick: (b) => upFront(b) && !FOLDED(b), color: [0.05, 0.05, 0.05] },
+      // The probe for the air of Jupiter: https://nssdc.gsfc.nasa.gov/planetary/galileo.html
+      { url: print('Galileo', 'Galileo'), scale: 17.4905, pick: ({ low, high }) => low[2] < -1.4 && high[2] < -0.5 && high[0] < 0.73 && low[0] > -0.73, color: [0.3, 0.3, 0.3], until: '1995-07-13T05:30:00Z' },
+    ],
+  },
+  juno: {
+    url: `${PAGES}/j/Juno.glb`,
+    // Stickers that are clear in the file.
+    without: (p) => ['transparent', 'crosses', 'tex_01_A'].includes(p.material.name),
+    turn: ([x, y, z]) => [z, x, y],
+    middle: [0, 0, 0], core: 2.7,
+    // The antenna: https://descanso.jpl.nasa.gov/DPSummary/Juno_DESCANSO_Post121106H--Compact.pdf
+    published: 2.5, measure: wide(0, (p) => p.material.name === 'foil silver antenna'),
+  },
+  ulysses: {
+    url: model('Ulysses'),
+    without: () => false,
+    turn: ([x, y, z]) => [z, x, y],
+    middle: [0, 0, 0], core: 2, frame: 8.5,
+    // The antenna: https://sci.esa.int/web/ulysses/31016-engineering. The wires are 72.5 m from tip to tip there, and the boom behind it is 7.5 m long.
+    published: 1.65, measure: wide(0, (p) => p.material.name === 'AO_dish'),
+    mend: ([x, y, z]) => [stretch(stretch(x, 1.4, 38.49, 36.25), -1.4, -38.45, -36.25), stretch(y, -0.7, -10.04, -8.2), z],
   },
   webb: {
     url: 'https://raw.githubusercontent.com/nasa/NASA-3D-Resources/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models/James%20Webb%20Space%20Telescope%20(A)/James%20Webb%20Space%20Telescope%20(A).glb',
@@ -144,6 +215,22 @@ function simpler({ places, look, index }: Net, slack: number): Net {
   return out
 }
 
+/**
+ * The same for what has pictures. They stay in place, because corners are only left out and never moved or joined. How the
+ * light falls and what the pictures show count like lengths: a picture that slips by a hundredth of its width is as bad as `slack`.
+ */
+function thinner(net: Net, slack: number): Net {
+  const count = net.look.length
+  const extra = Float32Array.from({ length: count * 5 }, (_, i) => {
+    const [c, k] = [Math.floor(i / 5), i % 5]
+    return k < 3 ? net.facing[c * 3 + k] / 127 : net.uv[c * 2 + k - 3] / UV_STEPS
+  })
+  const extent = MeshoptSimplifier.getScale(Float32Array.from(net.places), 3) as number
+  const [bend, slip] = [slack / 0.5 / extent, slack / 0.01 / extent]
+  const index = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(net.index), Float32Array.from(net.places), 3, extra, 5, [bend, bend, bend, slip, slip], null, 0, slack / extent, [])[0] as Uint32Array
+  return { ...net, index }
+}
+
 /** Makes each rod of a part as long as it should be. It keeps its foot, its direction, and its thickness. */
 function lengthen(p: Part, meters: number): Part {
   const position = p.position.slice()
@@ -161,8 +248,13 @@ function lengthen(p: Part, meters: number): Part {
   return { ...p, position }
 }
 
+/** No picture is wider, in pixels. Even up close, none is seen larger. */
+const WIDEST = 1024
+
 const moment = (date?: string) => date && Number(fromUnix(Date.parse(date) / 1000).toFixed(6))
-const lookOf = ({ color, metal, rough }: Material) => [...color, metal, rough].map((x) => Number(x.toFixed(3)))
+const lookOf = ({ color }: Material, metal: number, rough: number) => [...color, metal, rough].map((x) => Number(x.toFixed(3)))
+/** Metal or not, and four steps of how rough: finer ones could not be told apart, and each needs corners of its own. */
+const STEPS = { metal: 1, rough: 4 }
 
 async function build(id: ModelId) {
   const source = SOURCES[id]
@@ -171,8 +263,19 @@ async function build(id: ModelId) {
   const mirrored = (values: Float32Array) => values.map((x, i) => (i % 3 === 2 ? -x : x))
   if (source.twice) parts.push(...parts.filter(source.twice).map((p) => ({ ...p, position: mirrored(p.position), normal: mirrored(p.normal) })))
   const size = source.published / source.measure(parts)
-  const { rods } = source
+  const { rods, mend, more = [], paint = {} } = source
   if (rods) parts = parts.map((p) => (rods.pick(p) ? lengthen(p, rods.length / size) : p))
+  if (mend) for (const { position } of parts) for (let i = 0; i < position.length; i += 3) position.set(scale(mend(scale(Array.from(position.subarray(i, i + 3)) as Vec3, size)), 1 / size), i)
+  /** When each part is there that has come from somewhere else. */
+  const times = new Map<Part, { from?: string; until?: string }>()
+  for (const { url, scale: units, pick, color, from, until } of more) {
+    const part = readStl(await download(url), { name: '', color, metal: 0, rough: 0.7, deep: 1 })
+    const pieces = piecesOf(part)
+    if (!pieces.some(pick)) throw new Error(`Nothing of ${url} was picked`)
+    const own = { ...part, index: part.index.filter((_, i) => pick(pieces[Math.floor(i / 3)])), position: part.position.map((x) => x * units) }
+    parts.push(own)
+    times.set(own, { from, until })
+  }
   const files = new Map<string, string>()
   /** Two materials can use the same picture. */
   const picture = async (at: number | undefined, dents: boolean) => {
@@ -181,7 +284,7 @@ async function build(id: ModelId) {
     if (!files.has(key)) {
       const name = `craft-${id}-${files.size + 1}`
       files.set(key, name)
-      await sharp(pictures[at]).removeAlpha().webp({ quality: dents ? 90 : 84 }).toFile(`src/textures/${name}.webp`)
+      await sharp(pictures[at]).removeAlpha().resize({ width: WIDEST, height: WIDEST, fit: 'inside', withoutEnlargement: true }).webp({ quality: dents ? 90 : 84 }).toFile(`src/textures/${name}.webp`)
     }
     return files.get(key)!
   }
@@ -190,18 +293,33 @@ async function build(id: ModelId) {
   const looks: number[][] = []
   // What is drawn at once: everything with the same pictures that is there at the same time.
   const groups = new Map<string, { part: Omit<HullPart, 'triangles'>; corners: Map<string, number>; places: number[]; facing: number[]; uv: number[]; look: number[]; index: number[] }>()
+  const known = (look: number[]) => {
+    const at = looks.findIndex((l) => l.join() === look.join())
+    return at < 0 ? looks.push(look) - 1 : at
+  }
   for (const p of parts) {
-    const look = lookOf(p.material)
-    let at = looks.findIndex((l) => l.join() === look.join())
-    if (at < 0) at = looks.push(look) - 1
+    const { metal, rough, gloss, name } = p.material
+    if (paint[name]) p.material = { ...p.material, color: paint[name] }
+    const shine = gloss === undefined ? null : await sharp(pictures[gloss]).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+    const plain = known(lookOf(p.material, metal, rough))
+    /** What the picture says about the gloss in the middle of a triangle. */
+    const lookAt = (i: number) => {
+      if (!shine) return plain
+      const { data, info: { width, height, channels } } = shine
+      const [u, v] = [0, 1].map((k) => [0, 1, 2].reduce((sum, c) => sum + p.uv![p.index[i + c] * 2 + k] / 3, 0))
+      const spot = (Math.floor((v - Math.floor(v)) * height) * width + Math.floor((u - Math.floor(u)) * width)) * channels
+      const step = (x: number, steps: number) => Math.round((x / 255) * steps) / steps
+      return known(lookOf(p.material, metal * step(data[spot + 2], STEPS.metal), rough * Math.max(0.25, step(data[spot + 1], STEPS.rough))))
+    }
     const pieces = source.dated && piecesOf(p)
     const [colors, dents] = [await picture(p.material.picture, false), await picture(p.material.dents, true)]
     for (let i = 0; i < p.index.length; i += 3) {
-      const dated = pieces && source.dated!.find((d) => d.pick(p.path, pieces[i / 3]))
+      const dated = times.get(p) ?? (pieces && source.dated!.find((d) => d.pick(p.path, pieces[i / 3])))
       const part = { ...(colors && { picture: colors }), ...(dents && { dents, deep: p.material.deep }), ...(dated?.from && { from: moment(dated.from) as number }), ...(dated?.until && { until: moment(dated.until) as number }) }
       const key = JSON.stringify(part)
       if (!groups.has(key)) groups.set(key, { part, corners: new Map(), places: [], facing: [], uv: [], look: [], index: [] })
       const g = groups.get(key)!
+      const at = lookAt(i)
       const corners = [0, 1, 2].map((k) => {
         const c = p.index[i + k]
         const take = (from: Float32Array) => source.turn(Array.from(from.subarray(c * 3, c * 3 + 3)) as Vec3)
@@ -219,7 +337,7 @@ async function build(id: ModelId) {
     }
   }
 
-  const packed = [...groups.values()].map((g) => ({ part: g.part, ...(source.slack ? simpler(g, source.slack) : g) }))
+  const packed = [...groups.values()].map((g) => ({ part: g.part, ...(!source.slack ? g : g.part.picture || g.part.dents ? thinner(g, source.slack) : simpler(g, source.slack)) }))
 
   // All corners in the order in which triangles use them for the first time.
   const [places, facing, uv, look, codes]: number[][] = [[], [], [], [], []]
@@ -251,7 +369,7 @@ async function build(id: ModelId) {
   ]), { level: 9 })
   await writeFile(`src/data/craft-${id}.bin`, file)
   const info: HullInfo = {
-    corners: next, step, core: Number((source.core * size / 1000).toPrecision(4)), reach: Number((reach / 1000).toPrecision(4)), looks,
+    corners: next, step, core: Number((source.core * size / 1000).toPrecision(4)), reach: Number((reach / 1000).toPrecision(4)), ...(source.frame && { frame: source.frame / 1000 }), looks,
     parts: packed.map((g) => ({ triangles: g.index.length / 3, ...g.part })),
   }
   console.log(id.padEnd(8), `${codes.length / 3} of ${parts.reduce((n, p) => n + p.index.length / 3, 0)} triangles, ${next} corners, ${packed.length} parts, ${(file.length / 1024).toFixed(0)} KB, ${files.size} pictures, sized by ${size.toFixed(4)}, reaches ${reach.toFixed(1)} m`)

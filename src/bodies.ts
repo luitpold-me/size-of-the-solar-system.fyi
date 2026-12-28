@@ -15,7 +15,7 @@ const asteroid = (name: string, more = {}) => ({ name, kind: 'Asteroid', look: '
 const probe = (name: string, more = {}) => ({ name, kind: 'Space probe', also: 'Spacecraft', look: 'probe' as Look, rank: 2.6, ...more })
 const leaving = (name: string, more = {}) => probe(name, { rank: 3, leaving: true, ...more })
 /** Spacecraft that can be seen up close. The two Voyagers are the same. */
-export type ModelId = 'voyager' | 'cassini' | 'webb'
+export type ModelId = 'voyager' | 'cassini' | 'webb' | 'pioneer' | 'newhorizons' | 'galileo' | 'juno' | 'ulysses'
 
 interface Entry {
   /** Moons keep theirs in every language, but not our own. */
@@ -162,9 +162,9 @@ const TABLE = {
   apophis: asteroid('Apophis', { article: '99942_Apophis', rank: 1.6 }),
   voyager1: leaving('Voyager 1', { model: 'voyager' }),
   voyager2: leaving('Voyager 2', { model: 'voyager' }),
-  pioneer10: leaving('Pioneer 10'),
-  pioneer11: leaving('Pioneer 11'),
-  newhorizons: leaving('New Horizons'),
+  pioneer10: leaving('Pioneer 10', { model: 'pioneer' }),
+  pioneer11: leaving('Pioneer 11', { model: 'pioneer' }),
+  newhorizons: leaving('New Horizons', { model: 'newhorizons' }),
   webb: probe('James Webb', { kind: 'Space telescope', model: 'webb', article: 'James_Webb_Space_Telescope' }),
   parker: probe('Parker Solar Probe'),
   solarorbiter: probe('Solar Orbiter'),
@@ -176,11 +176,11 @@ const TABLE = {
   dart: probe('DART', { article: 'Double_Asteroid_Redirection_Test' }),
   psychecraft: probe('Psyche (probe)', { called: 'Psyche', article: 'Psyche_(spacecraft)' }),
   lucy: probe('Lucy', { article: 'Lucy_(spacecraft)' }),
-  galileo: probe('Galileo', { article: 'Galileo_(spacecraft)' }),
-  junocraft: probe('Juno (probe)', { called: 'Juno', article: 'Juno_(spacecraft)' }),
+  galileo: probe('Galileo', { model: 'galileo', article: 'Galileo_(spacecraft)' }),
+  junocraft: probe('Juno (probe)', { model: 'juno', called: 'Juno', article: 'Juno_(spacecraft)' }),
   clipper: probe('Europa Clipper'),
   juice: probe('Juice', { article: 'Jupiter_Icy_Moons_Explorer' }),
-  ulysses: probe('Ulysses', { article: 'Ulysses_(spacecraft)' }),
+  ulysses: probe('Ulysses', { model: 'ulysses', article: 'Ulysses_(spacecraft)' }),
   cassini: probe('Cassini', { model: 'cassini', article: 'Cassini%E2%80%93Huygens' }),
   sgra: { name: 'Sagittarius A*', kind: 'Black hole', also: 'Sgr A* Center of the Milky Way', look: 'hole' as Look, rank: 4, deep: true, article: 'Sagittarius_A*' },
 } satisfies Record<string, Entry>
