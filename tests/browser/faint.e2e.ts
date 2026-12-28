@@ -248,3 +248,17 @@ test('the edge of the map shows from outside, keeps its card open, and goes with
   await page.keyboard.press('Escape')
   await expect(name).toHaveCount(0)
 })
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+  test('clusters leave room for the names of the brightest stars', async ({ page }) => {
+    await page.goto('/#stars-we-can-see')
+    await expect(label(page, 'Sun')).toBeVisible()
+    await expect.poll(() => light(page)).toBe(1)
+    await frames(page, 30)
+    const names = (await page.locator('#labels .label.seen').allTextContents()).filter((name) => name !== 'Sun')
+    const clusters = names.filter((name) => /Cluster|Pleiades|Hyades|Beehive|Messier|IC /.test(name))
+    expect(clusters.length).toBeGreaterThan(1)
+    expect(names.length - clusters.length).toBeGreaterThan(clusters.length)
+  })
+})
