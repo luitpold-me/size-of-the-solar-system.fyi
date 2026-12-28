@@ -7,9 +7,9 @@
  */
 import { readFile, writeFile } from 'node:fs/promises'
 import { STARS } from '../src/bodies.ts'
+import { OBLIQUITY } from '../src/elements.ts'
 import type { SourceId } from '../src/facts.ts'
 import suns from '../src/data/suns.json' with { type: 'json' }
-import { OBLIQUITY } from '../src/rotation.ts'
 import { PARSEC_LY, SOURCES } from '../src/star-files.ts'
 import { NOWHERE, PACE, readStars } from '../src/stars.ts'
 import { LY_KM, type Physical } from '../src/system.ts'
@@ -157,8 +157,8 @@ const tests = Object.fromEntries((['jmmc', 'dr4', 'neighborSizes'] as const).map
   console.log(`${from} was tested from ${Math.min(...heats)} to ${Math.max(...heats)} K`)
   // Up to a tenth beyond that, or nobody knows how good it is.
   tried.set(from, [Math.min(...heats) / 1.1, Math.max(...heats) * 1.1])
-  return [from, { stars: off.length, usual: round(share(sizes, 0.68), 2), most: round(share(sizes, 0.9), 2) }]
-})) as Record<From, { stars: number; usual: number; most: number }>
+  return [from, { stars: off.length, usual: round(share(sizes, 0.68), 2), most: round(share(sizes, 0.9), 2), kelvin: tried.get(from)!.map(Math.round) }]
+})) as Record<From, { stars: number; usual: number; most: number; kelvin: number[] }>
 
 // ---- temperatures ------------------------------------------------------------------------
 /** McDonald 2012: temperatures that fit how bright a star is in all colors, from ultraviolet to infrared. */

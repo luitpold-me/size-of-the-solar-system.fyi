@@ -74,13 +74,54 @@ export async function patiently(url: string) {
 /** Asks ESA's archive of Gaia and Hipparcos. */
 export const gaia = async (query: string) => table(await patiently(`https://gea.esac.esa.int/tap-server/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=${encodeURIComponent(query)}`))
 
-const QUEUE = 'https://gea.esac.esa.int/tap-server/tap/async'
-/** The most rows that a job can have. */
+/** The same table of Gaia's fourth release, without a few columns, at the German Virtual Observatory. Far quicker for large answers. */
+export async function gavo(query: string) {
+  const key = `gavo ${query}`
+  const here = await kept(key)
+  if (here) return table(here.toString())
+  let text = ''
+  for (let left = 12; ; left--) {
+    const answer = await fetch('https://dc.g-vo.org/tap/sync', { signal: AbortSignal.timeout(600_000), method: 'POST', body: new URLSearchParams({ REQUEST: 'doQuery', LANG: 'ADQL', FORMAT: 'csv', MAXREC: `${MOST}`, QUERY: query }) })
+      .catch((error: Error) => new Response(error.message, { status: 599 }))
+    text = await answer.text()
+    if (answer.ok) break
+    if (!left) throw new Error(`${answer.status} ${text.slice(0, 1000)}`)
+    console.log(`${answer.status} from the observatory, again in half a minute`)
+    await pause(30)
+  }
+  const rows = table(text)
+  if (rows.length >= MOST) throw new Error('There are more rows than an answer can have')
+  console.log(`${rows.length} rows: … ${query.slice(query.indexOf('WHERE'))}`)
+  await keep(key, Buffer.from(text))
+  return rows
+}
+/** The most rows that an answer can have. */
 const MOST = 1_000_000
+
+const QUEUE = 'https://gea.esac.esa.int/tap-server/tap/async'
+/** So many stars at a time come from ESA's archive well within the minute after which it stops. */
+const SOME = 2500
 /**
- * The same for a large answer: a job in the archive's queue. It is stopped after a minute, so whoever asks for much has to cut the
- * question into pieces, and to ask for one at a time.
+ * A few columns of any table there, for certain stars. One question after the other, to leave room for others. What is known already is kept
+ * star by star, so that another list of stars only asks for what is new in it.
  */
+export async function gaiaOf(from: string, columns: string[], ids: string[]) {
+  const key = `stars ${from} ${columns}`
+  const known = new Map<string, Row | null>(JSON.parse((await kept(key))?.toString() ?? '[]'))
+  const missing = ids.filter((id) => !known.has(id)).sort((a, b) => a.length - b.length || (a < b ? -1 : 1))
+  for (let i = 0; i < missing.length; i += SOME) {
+    const some = missing.slice(i, i + SOME)
+    for (const id of some) known.set(id, null)
+    for (const row of await gaiaJob(`SELECT ${['source_id', ...columns].join(', ')} FROM ${from} WHERE source_id IN (${some.join(', ')})`)) known.set(row.source_id, row)
+    if (i % (SOME * 8) === 0 || i + SOME >= missing.length) {
+      await keep(key, Buffer.from(JSON.stringify([...known])))
+      console.log(`${from}: ${Math.min(missing.length, i + SOME)} of ${missing.length}`)
+    }
+  }
+  return ids.map((id) => known.get(id)).filter((row): row is Row => Boolean(row))
+}
+
+/** A job in the queue of ESA's archive, which has no end of questions that want an answer at once. */
 export async function gaiaJob(query: string) {
   const here = await kept(`job ${query}`)
   if (here) return table(here.toString())
@@ -103,7 +144,6 @@ export async function gaiaJob(query: string) {
       const file = Buffer.from(await answer.arrayBuffer())
       const rows = table(file.toString())
       if (rows.length >= MOST) throw new TypeError('There are more rows than a job can have')
-      console.log(`${rows.length} rows: ${query.slice(0, 60)} … ${query.slice(query.indexOf('WHERE'))}`)
       await keep(`job ${query}`, file)
       return rows
     } catch (error) {

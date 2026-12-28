@@ -88,7 +88,7 @@ export const SPIRAL_ARMS: Arm[] = ARMS.map(([key, article, also, text, [places, 
 export const SEEN_LY = 4000
 const round = (angle: number) => inPlane((SEEN_LY / 1000 / PARSEC_LY) * Math.cos(angle), (SEEN_LY / 1000 / PARSEC_LY) * Math.sin(angle))
 export const TRACES: Trace[] = [
-  ...SPIRAL_ARMS, { id: 'trace-seen', name: tr('Nearly all stars we see'), rank: 3, at: round(-2), over: true, points: Array.from({ length: 121 }, (_, i) => round((i / 60) * Math.PI)) },
+  ...SPIRAL_ARMS, { id: 'trace-seen', name: tr('Nearly all naked-eye stars'), rank: 3, at: round(-2), over: true, points: Array.from({ length: 121 }, (_, i) => round((i / 60) * Math.PI)) },
 ]
 export const traceOf = (id: string) => TRACES.find((trace) => trace.id === id)
 export const armOf = (id: string) => SPIRAL_ARMS.find((arm) => arm.id === id)

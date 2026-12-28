@@ -1,16 +1,19 @@
 /**
  * Borders in space that nobody can see: where the magnetic field of a planet holds off the solar wind, where that wind
  * ends, and a cloud of icy bodies that so far is only a theory. Each has its typical size and shape, measured or from a
- * published model, and is drawn only as far as that reaches.
+ * published model, and is drawn only as far as that reaches. The last one is not out there: it is where the stars shown
+ * here end.
  */
 import data from './data/borders.json'
+import edgeOfStars from './data/edge.json'
 import type { BodyId } from './bodies.ts'
 import { cross } from './elements.ts'
 import type { Vec3 } from './ephemeris.ts'
 import type { SourceId } from './facts.ts'
+import { GALACTIC } from './galactic.ts'
 import { axesOf, type Axes } from './rotation.ts'
 import { surface, toward } from './sphere.ts'
-import { AU_KM, add, radiusOf, scale, sub, unit, type SolarSystem } from './system.ts'
+import { AU_KM, LY_KM, add, radiusOf, scale, sub, unit, type SolarSystem } from './system.ts'
 import { RANGE } from './time.ts'
 import { formatKm } from './units.ts'
 import { tr } from './words.ts'
@@ -142,6 +145,15 @@ export const OORT = [2000, 5000, 10000, 100000] as const
 const { points, shock, edge, sure } = data.heliosphere
 const places = points.map(([lon, lat]) => toward(lon, lat))
 const [shockAt, edgeAt, sureAt] = [shock, edge, sure].map((weights) => surface(places, weights))
+/** Within this are nine in ten of the stars shown here, light-years, in every direction. */
+const starsEnd = surface(edgeOfStars.points.map(([lon, lat]) => toward(lon, lat)), edgeOfStars.weights)
+/** How far that is within the disk of the Milky Way and straight out of it. */
+export function starsWithin() {
+  const around = Array.from({ length: 72 }, (_, i) => starsEnd(add(scale(GALACTIC[0], Math.cos((i * Math.PI) / 36)), scale(GALACTIC[1], Math.sin((i * Math.PI) / 36)))))
+  const out = [1, -1].map((side) => starsEnd(scale(GALACTIC[2], side)))
+  return { disk: [Math.min(...around), Math.max(...around)], out: [Math.min(...out), Math.max(...out)] }
+}
+
 /** Distances of both borders in the 56 measured directions, au, and how good they are. */
 export const SOUNDED = points.map(([lon, lat, shock, edge, category]) => ({ lon, lat, shock, edge, category }))
 
@@ -163,6 +175,10 @@ const TABLE = {
   oort: {
     name: 'Oort cloud', called: 'the Oort cloud', kind: 'Theory', where: 'A theory: nobody has ever seen an object there', rank: 3.4, article: 'Oort_cloud',
     unit: AU_KM, view: 230000, least: OORT[0], most: OORT[3], walls: [],
+  } as Entry,
+  dragons: {
+    name: 'Here be dragons', called: 'the edge of the stars shown here', kind: 'Edge of the map', where: 'At least nine in ten of the stars shown here are inside', rank: 3.2, article: 'Here_be_dragons',
+    unit: LY_KM, view: 12000, least: Math.min(...edgeOfStars.points.map((p) => p[2])), walls: [{ reach: starsEnd, sure: () => 1, strength: 1 }],
   } as Entry,
 }
 export type BorderId = keyof typeof TABLE

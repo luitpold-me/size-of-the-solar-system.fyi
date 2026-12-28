@@ -1,5 +1,6 @@
 /** Views of everything there is out there: each has a card, and a place that the camera goes to. */
 import { SPIRAL_ARMS, type TraceId } from './arms.ts'
+import { CLUSTERS, type ClusterId } from './clusters.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { CENTER, GALACTIC } from './galactic.ts'
 import { LY_KM, add, scale, sub } from './system.ts'
@@ -23,13 +24,13 @@ export interface Vista {
   /** Where the free view looks. Missing: where it looks already. */
   ahead?: Vec3
 }
-export type VistaId = 'stars' | 'galaxy' | TraceId
+export type VistaId = 'stars' | 'galaxy' | TraceId | ClusterId
 
 // From the north, so that the disc lies level on the screen. The Sun stands to the left of the center and moves away from us.
 const LEVEL = add(scale(GALACTIC[1], Math.cos(0.85)), scale(GALACTIC[2], -Math.sin(0.85)))
 
 export const VISTAS: Vista[] = [
-  { id: 'stars', name: tr('Stars we can see'), key: 'Stars we can see', kind: 'With the naked eye, from Earth', also: 'Stars', rank: 2.35, viewKm: 2500 * LY_KM, middle: [0, 0, 0] },
+  { id: 'stars', name: tr('Stars we can see'), key: 'Stars we can see', kind: 'With the eye and binoculars, from Earth', also: 'Stars', rank: 2.35, viewKm: 2500 * LY_KM, middle: [0, 0, 0] },
   {
     id: 'galaxy', name: tr('Milky Way'), key: 'Milky Way', kind: 'Our galaxy', rank: 2.36, wide: true,
     also: ['Galaxy', 'Spiral arms', 'Cepheids', 'Open clusters', 'Globular clusters'].join(' '),
@@ -43,5 +44,6 @@ export const VISTAS: Vista[] = [
       viewKm: Math.max(45_000, 1.3 * Math.hypot(...sub(most, least))) * LY_KM,
     }
   }),
+  ...CLUSTERS.map(({ id, name, key, also, at, half }): Vista => ({ id, name, key, kind: 'Star cluster', also, rank: 1.5, viewKm: 8 * half * LY_KM, middle: scale(at, LY_KM) })),
 ]
 export const vistaOf = (id: string) => VISTAS.find((v) => v.id === id)

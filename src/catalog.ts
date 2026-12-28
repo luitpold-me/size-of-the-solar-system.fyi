@@ -2,7 +2,7 @@
  * The stars that have no name of their own and go by a number. There are thousands, so each is only a dot until somebody
  * points at it, looks for it, or comes close. Then it becomes an object like all others. Made by scripts/build-catalog.ts.
  */
-import { STARS, info, isStar, meet, type Body, type BodyId } from './bodies.ts'
+import { STARS, info, isStar, meet, type Body, type BodyId, type Star } from './bodies.ts'
 import type { SourceId } from './facts.ts'
 import { wayOf, type StarTable } from './stars.ts'
 import { learn, type Physical, type SolarSystem } from './system.ts'
@@ -26,7 +26,7 @@ export interface CatalogFile {
 }
 
 /** Whether a link leads to one of these stars, by their short names below. */
-export const isNumbered = (link: string) => /(?:^#?|[=&/])(?:hip|hr|gl)-\d/i.test(link)
+export const isNumbered = (link: string) => /(?:^#?|[=&/])(?:hip|hr|gl|hd|gaia)-\d/i.test(link)
 const idOf = ([, hip, hr, , , gliese]: Row) => (hip ? `hip-${hip}` : gliese ? `gl-${gliese.replace(/^Gliese |\s/g, '').toLowerCase()}` : `hr-${hr}`) as BodyId
 
 /** "Gliese 65 A" as people type it: gliese65a, gj65a, gl65a. */
@@ -39,6 +39,13 @@ const numbersOf = (hip: number, hr: number, hd: number, gliese: string) => [glie
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const wordsIn = (text: string) => plain(text).split(/[^\p{L}\p{N}]+/u).filter((x) => x)
 
+/** Makes a star without a name an object like all others, with a card, an address, and up close a globe. */
+export function greet(star: Star, physical: Physical, record: string, table: StarTable, system: SolarSystem, at = star.at) {
+  learn(star.id, physical)
+  meet(star, record)
+  system.add(star.id, wayOf(star.id, at, table))
+}
+
 export class Catalog {
   private readonly file: CatalogFile
   private readonly table: StarTable
@@ -47,8 +54,8 @@ export class Catalog {
   /** Every star with a card, by its place in the table. */
   private readonly ids = new Map<number, BodyId>(STARS.map((s) => [s.at, s.id]))
   private readonly met = new Set<BodyId>()
-  /** Links by number also lead to those with a name. */
-  private readonly named = new Map<string, BodyId>()
+  /** Other links that lead to a star: every number of those with a name, and those of Henry Draper. */
+  private readonly others = new Map<string, BodyId>()
   /** What the search looks through, made when it is first needed. */
   private index: { id: BodyId; at: number; name: string; numbers: string[]; words: string[] }[] | null = null
 
@@ -60,9 +67,14 @@ export class Catalog {
       this.rows.set(idOf(row), row)
       this.ids.set(row[0], idOf(row))
     }
-    for (const [at, hip, hr] of file.named) {
-      if (hip) this.named.set(`hip-${hip}`, this.ids.get(at)!)
-      if (hr) this.named.set(`hr-${hr}`, this.ids.get(at)!)
+    for (const [at, hip, hr, hd] of file.named) {
+      if (hip) this.others.set(`hip-${hip}`, this.ids.get(at)!)
+      if (hr) this.others.set(`hr-${hr}`, this.ids.get(at)!)
+      if (hd) this.others.set(`hd-${hd}`, this.ids.get(at)!)
+    }
+    // The two stars of a pair can share one. A name comes first, then the brighter star.
+    for (const row of file.stars.toSorted((a, b) => table.magnitude[a[0]] - table.magnitude[b[0]])) {
+      if (row[3] && !this.others.has(`hd-${row[3]}`)) this.others.set(`hd-${row[3]}`, idOf(row))
     }
   }
 
@@ -74,10 +86,11 @@ export class Catalog {
 
   /** The same by its short name, like `hip-418`. */
   known(link: string): BodyId | undefined {
-    const id = link.toLowerCase() as BodyId
-    const row = this.rows.get(id)
-    if (row && !this.met.has(id)) this.greet(id, row)
-    return row || isStar(id) ? id : this.named.get(id)
+    const asked = link.toLowerCase() as BodyId
+    const id = this.rows.has(asked) || isStar(asked) ? asked : this.others.get(asked)
+    const row = id && this.rows.get(id)
+    if (row && !this.met.has(id)) this.welcome(id, row)
+    return id
   }
 
   private namesOf([, hip, hr, hd, letter, gliese]: Row) {
@@ -87,16 +100,15 @@ export class Catalog {
     return { name: (!shared && letter) || numbers[0], letter: letter.replace('~', ''), numbers }
   }
 
-  private greet(id: BodyId, row: Row) {
+  private welcome(id: BodyId, row: Row) {
     const [at, hip, hr, hd, , gliese, con, type, planets] = row
     const { name, numbers } = this.namesOf(row)
     const { magnitude, older } = this.table
     const from: SourceId[] = [...(hip ? ['hipparcos'] as const : []), ...(hr || hd ? ['brightStars'] as const : []), ...(gliese ? ['neighborSizes'] as const : [])]
     this.met.add(id)
-    learn(id, this.physicalOf(row, planets))
     const record = `https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=${encodeURIComponent((numbers.find((x) => x.startsWith('HIP')) ?? numbers[0]).replace('Gliese', 'GJ'))}`
-    meet({ id, name, at, con, mag: magnitude[at] / 1000, article: 'Star', numbers: { text: numbers.join(', '), from, type: hr ? 'brightStars' : 'neighborSizes' }, ...(type && { type }), ...(older[at] === 2 && { across: true }) }, record)
-    this.system.add(id, wayOf(id, at, this.table))
+    const star: Star = { id, name, at, con, mag: magnitude[at] / 1000, article: 'Star', numbers: { text: numbers.join(', '), from, type: hr ? 'brightStars' : 'neighborSizes' }, ...(type && { type }), ...(older[at] === 2 && { across: true }) }
+    greet(star, this.physicalOf(row, planets), record, this.table, this.system)
   }
 
   private physicalOf(row: Row, planets: number): Physical {

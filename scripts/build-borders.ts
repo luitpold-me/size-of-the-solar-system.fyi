@@ -4,9 +4,9 @@
  */
 import { gunzipSync, inflateRawSync } from 'node:zlib'
 import { writeFile } from 'node:fs/promises'
-import { bond, toward } from '../src/sphere.ts'
+import { toward } from '../src/sphere.ts'
 import { download } from './download.ts'
-import { solve } from './solve.ts'
+import { through } from './solve.ts'
 
 const TABLE = 'https://content.cld.iop.org/journals/0067-0049/254/2/40/1/apjsabf658.tar.gz'
 /**
@@ -53,13 +53,8 @@ for (const [at, name] of Object.entries(COLUMNS)) if (cells.get(at) !== name) th
 const points = Array.from({ length: 56 }, (_, i) => ['B', 'C', 'J', 'L', 'N'].map((column) => Number(cells.get(`${column}${i + 5}`))))
 if (cells.get('O5') !== 'South Pole' || cells.get('O60') !== 'North Pole' || points.flat().some(Number.isNaN)) throw new Error('The table has changed')
 
-/** Weights of a smooth surface that runs through every point. */
 const places = points.map(([lon, lat]) => toward(lon, lat))
-const fit = (values: number[]) => {
-  const rows = places.map((p, i) => [...places.map((q) => bond(p, q)), 1, ...p, values[i]])
-  const rest = [0, 1, 2, 3].map((c) => [...places.map((q) => [1, ...q][c]), 0, 0, 0, 0, 0])
-  return solve([...rows, ...rest]).map((w) => Number(w.toPrecision(9)))
-}
+const fit = (values: number[]) => through(places, values)
 const heliosphere = { points, shock: fit(points.map((p) => p[2])), edge: fit(points.map((p) => p[3])), sure: fit(points.map((p) => SURE[p[4] - 1])) }
 await writeFile(new URL('../src/data/borders.json', import.meta.url), `${JSON.stringify({ heliosphere })}\n`)
 console.log(`${points.length} directions, outer border from ${Math.min(...points.map((p) => p[3]))} to ${Math.max(...points.map((p) => p[3]))} au`)

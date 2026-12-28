@@ -62,6 +62,7 @@ export const SHELVES: Shelf[] = [
   shelf('galaxy', 'Milky Way', 'All of the Milky Way', 'galaxy, spiral arms', [
     ['whole', 'Galaxy and visible stars', (x) => ['stars', 'galaxy'].includes(x.id)],
     ['arms', 'Spiral arms', (x) => vistaOf(x.id)?.kind === 'Spiral arm'],
+    ['clusters', 'Star clusters', (x) => vistaOf(x.id)?.kind === 'Star cluster'],
     ['center', 'Around the black hole', (x) => x.id === 'sgra' || parentOf(x) === 'sgra'],
   ]),
   shelf('borders', 'Invisible borders', 'All invisible borders', 'borders, magnetic fields', [['borders', 'Invisible borders', (x) => borderOf(x.id) !== undefined]]),

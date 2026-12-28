@@ -21,9 +21,18 @@ const RAD = Math.PI / 180
 const middleOf = (values: number[]) => values.toSorted((a, b) => a - b).at(values.length / 2)!
 /** PASTEL collects what many authors found from the spectra of stars. */
 const spectra = (await paper('B/pastel/pastel', ['RAdeg', 'DEdeg', 'Teff', 'logg'], '&Teff=%3E0')).map((r) => ({ ra: +r[0] * RAD, dec: +r[1] * RAD, kelvin: +r[2], gravity: r[3] === '' ? null : +r[3] }))
+/** In strips of the sky, because half a million stars ask. */
+const rowOf = (dec: number) => Math.floor(dec * 1000)
+const rows = new Map<number, typeof spectra>()
+for (const x of spectra) {
+  const row = rows.get(rowOf(x.dec))
+  if (row) row.push(x)
+  else rows.set(rowOf(x.dec), [x])
+}
 /** The middle of all of them, and how far they usually are from it. Nothing if nobody looked. */
 export function heatOf({ ra, dec }: Pick<Placed, 'ra' | 'dec'>) {
-  const near = spectra.filter((x) => Math.abs(x.dec - dec) < 6e-5 && Math.abs(x.ra - ra) * Math.cos(dec) < 6e-5)
+  const row = rowOf(dec)
+  const near = [row - 1, row, row + 1].flatMap((r) => rows.get(r) ?? []).filter((x) => Math.abs(x.dec - dec) < 6e-5 && Math.abs(x.ra - ra) * Math.cos(dec) < 6e-5)
   if (!near.length) return null
   const kelvin = middleOf(near.map((x) => x.kelvin))
   return {

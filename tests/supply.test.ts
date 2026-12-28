@@ -62,6 +62,26 @@ describe('what is brought when it is needed', () => {
     expect(started.at(-1)).toBe('g')
   })
 
+  test('whoever waits still does if somebody else only needs it in passing, and what was left out can be asked for again', async () => {
+    const { shelf, clock, started, settle, arrive } = setUp()
+    letters.slice(0, 6).forEach((key) => shelf.need(key))
+    await settle()
+    const waited = shelf.bring('z')
+    shelf.need('z', 1)
+    shelf.need('g', 1)
+    clock.now = 5000
+    await arrive('a')
+    expect(started.at(-1)).toBe('z')
+    await arrive('z')
+    expect(await waited).toBe('piece z')
+    // Its turn came too late. Who asks now gets a new answer and not the old one, for which nobody would come any more.
+    expect(started).not.toContain('g')
+    const again = shelf.bring('g')
+    await settle()
+    await arrive('g')
+    expect(await again).toBe('piece g')
+  })
+
   test('a guess comes last, and not at all if data has to be saved', async () => {
     const { shelf, started, settle } = setUp()
     shelf.guess('later')

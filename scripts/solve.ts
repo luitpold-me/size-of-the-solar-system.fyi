@@ -1,3 +1,6 @@
+import type { Vec3 } from '../src/ephemeris.ts'
+import { bond } from '../src/sphere.ts'
+
 /** Gauss's way to solve a few linear equations; the last column of `m` is the right side. */
 export function solve(m: number[][]) {
   for (let i = 0; i < m.length; i++) {
@@ -10,4 +13,11 @@ export function solve(m: number[][]) {
     }
   }
   return m.map((row, i) => row[m.length] / row[i])
+}
+
+/** Weights of the least bent surface around a center that runs through a distance in each of these directions, for `surface` in src/sphere.ts. */
+export function through(places: Vec3[], distances: number[]) {
+  const rows = places.map((p, i) => [...places.map((q) => bond(p, q)), 1, ...p, distances[i]])
+  const rest = [0, 1, 2, 3].map((c) => [...places.map((q) => [1, ...q][c]), 0, 0, 0, 0, 0])
+  return solve([...rows, ...rest]).map((w) => Number(w.toPrecision(9)))
 }

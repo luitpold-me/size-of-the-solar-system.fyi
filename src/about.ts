@@ -3,15 +3,17 @@ import { SEEN_LY, armOf, type Arm } from './arms.ts'
 import type { Thing } from './addresses.ts'
 import { STARS, info, type BodyId } from './bodies.ts'
 import { borderOf } from './borders.ts'
+import { clusterOf, type Cluster } from './clusters.ts'
 import { borderFacts, borderNotes, facts, monthDay, noteOf, orbitFacts, orbitNotes, sharedUnit, type Fact, type Note, type SourceId } from './facts.ts'
 import estimates from './data/estimates.json' with { type: 'json' }
+import faintStars from './data/faint-stars.json' with { type: 'json' }
 import { figureOf, meaning, shapeOf, sunIn, type Figure } from './figures.ts'
 import { CENTER_LY, ROUND_YEARS } from './galactic.ts'
 import { KINDS, countOf } from './galaxy.ts'
 import { groupOf, type Group } from './groups.ts'
 import { orbitOf } from './orbits.ts'
-import { SOURCES as SURVEYS } from './star-files.ts'
-import { distances, faintOnes, type StarTable } from './stars.ts'
+import { PARSEC_LY, SOURCES as SURVEYS } from './star-files.ts'
+import { distances, distancesSeen, type StarTable } from './stars.ts'
 import { AU_KM, LY_KM, physical, type SolarSystem } from './system.ts'
 import { vistaOf, type VistaId } from './vistas.ts'
 import { formatKm, sig } from './units.ts'
@@ -95,27 +97,53 @@ function armAbout({ name, article, text, places, long, away, near, wide, steep, 
   }
 }
 
+/** The usual error of a parallax among the stars shown, turned into light-years at a distance. */
+const blur = (ly: number) => (ly * ly * faintStars.off) / 1000 / PARSEC_LY
+
+function clusterAbout({ name, article, ly, half, stars, age: [least, most] }: Cluster): About {
+  const away = blur(ly)
+  return {
+    name, kind: tr('Star cluster'), wikipedia: `https://en.wikipedia.org/wiki/${article}`,
+    facts: [
+      fact(tr('From the Sun'), tr`${count.format(Number(ly.toPrecision(3)))} light-years`, 'openClusters'), fact(tr('Half of its stars are within'), tr`${sig(half, 2)} light-years`, 'openClusters'),
+      fact(tr('Stars found in it'), count.format(stars), 'openClusters'), fact(tr('Age'), tr`${sig(least / 1e6, 2)} to ${sig(most / 1e6, 2)} million years`, 'openClusters'),
+    ],
+    notes: [
+      [note(tr('Its stars were born together from one cloud of gas, and still move through space together. This is how they were told apart from others in the same direction.'), 'openClusters')],
+      [note(tr('The age follows from their colors and brightness, because heavy stars burn out first. The true one is between these two with a chance of about two in three.'), 'openClusters')],
+      [
+        note(tr('This map has only the brightest of its stars, those that the eye or binoculars can see from Earth.'), 'dr4'),
+        ...(away > half / 4 ? [note(tr`Each stands at its own measured distance. At this one, those are usually off by about ${sig(away, 1)} light-years, so the cluster looks stretched along the line to the Sun. That is not its real shape.`, 'dr4')] : []),
+      ],
+    ],
+  }
+}
+
 /** Stars with a name whose size is measured or, if `guess` is set, estimated. */
 const sized = (guess: boolean) => STARS.filter(({ id }) => physical(id)?.light && Boolean(physical(id)!.light!.guess) === guess).length
 
 function vistaAbout(id: VistaId, table: StarTable): About {
   const arm = armOf(id)
   if (arm) return armAbout(arm)
+  const cluster = clusterOf(id)
+  if (cluster) return clusterAbout(cluster)
   const { name } = vistaOf(id)!
   const kind = tr(vistaOf(id)!.kind)
   if (id === 'stars') {
-    const away = distances(table)
+    const [away, seen] = [distances(table), distancesSeen(table)]
     return {
       name, kind,
       facts: [
-        fact(tr('Shown here'), count.format(away.length), 'hyg'), fact(tr('Nearest'), formatKm(away[0] * LY_KM), 'dr4'),
-        fact(tr('Half of them within'), tr`${sig(away[away.length >> 1], 2)} light-years`, 'dr4', 'hipparcos'),
+        fact(tr('With the naked eye'), count.format(seen.length), 'hyg'), fact(tr('More with binoculars'), count.format(faintStars.count - faintStars.neighbors - faintStars.visitors), 'dr4'), fact(tr('Nearest'), formatKm(away[0] * LY_KM), 'dr4'),
+        fact(tr('Half of those for the naked eye'), tr`Within ${sig(seen[seen.length >> 1], 2)} light-years`, 'dr4', 'hipparcos'),
+        fact(tr('Half of the others'), tr`Within ${sig(faintStars.half, 2)} light-years`, 'dr4'),
       ],
       notes: [
         [note(tr('Each star stands where it was measured, and moves as measured. Its dot is as bright as the star would look from here. The farther out you go, the fewer of them the eye would see, so more than 100 light-years away from the Sun all are brightened.'), 'hyg', 'dr4', 'hipparcos')],
-        [note(tr`Up close, ${count.format(sized(false) + estimates.others.measured)} of them are globes of their measured size, and ${count.format(sized(true) + estimates.others.estimated)} of an estimated one. The others stay dots. Point at a bright one to see its name or its number.`, 'jmmc', 'dr4')],
+        [note(tr`Those for binoculars light up on the way out of the solar system. They are the stars down to magnitude 9.5 whose distance Gaia knows to within 10%, ${count.format(faintStars.neighbors)} fainter neighbors within 100 light-years, and ${count.format(faintStars.visitors)} from up to 650 light-years away that come close enough for the eye, or to within five light-years of the Sun, in the five million years before or after today. The options can turn them off.`, 'dr4')],
+        [note(tr`Up close, ${count.format(sized(false) + estimates.others.measured)} of all these are globes of their measured size, and ${count.format(sized(true) + estimates.others.estimated + faintStars.estimated)} of an estimated one. The others stay dots. Point at a bright one to see its name or its number.`, 'jmmc', 'dr4')],
         [note(tr('The band of the Milky Way behind them is the light of 1.7 billion stars that only telescopes see one by one, brighter than the eye sees it. It is a picture of the sky here, so it fades out on the way to other stars.'), 'deepStars')],
-        [note(tr`The map views show a cube around the middle, as deep as it is high. ${count.format(table.count - away.length)} stars are only in the sky near the Sun, because nobody has measured their distance to within 30%. Shown all the same are ${count.format(faintOnes(table))} stars within 33 light-years that are too faint for the eye. The nearest of all, Proxima Centauri, is one of them.`)],
+        [note(tr`The map views show a cube around the middle, as deep as it is high. ${count.format(table.count - away.length)} stars are only in the sky near the Sun, because nobody has measured their distance to within 30%. Shown all the same are ${count.format(away.length - seen.length)} stars within 33 light-years that are too faint for the eye. The nearest of all, Proxima Centauri, is one of them.`)],
       ],
     }
   }

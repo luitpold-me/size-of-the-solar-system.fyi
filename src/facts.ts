@@ -1,9 +1,10 @@
 import { figureOf } from './figures.ts'
 import { BODIES, called, info, isDeep, isProbe, isStar, moonsOf, starOf, type BodyId, type ModelId, type Star } from './bodies.ts'
-import { OORT, SOUNDED, fieldOf, type Border } from './borders.ts'
+import { OORT, SOUNDED, fieldOf, starsWithin, type Border } from './borders.ts'
 import type { Mark } from './galaxy.ts'
 import { CLOSE_STARS, HOLE, closeStarOf, type CloseStar } from './center.ts'
 import estimates from './data/estimates.json' with { type: 'json' }
+import faintStars from './data/faint-stars.json' with { type: 'json' }
 import type { Vec3 } from './ephemeris.ts'
 import { FAINT_RINGS, outerOf } from './faint-rings.ts'
 import type { Place } from './lists.ts'
@@ -278,6 +279,9 @@ export const SOURCES = {
   starEdges: { label: 'Modeled edges of stars, Claret & Bloemen 2011', url: 'https://doi.org/10.1051/0004-6361/201116451' },
   wds: { label: 'Washington Double Star Catalog, U.S. Naval Observatory', url: 'https://crf.usno.navy.mil/wds' },
   brightStars: { label: 'Bright Star Catalogue, Hoffleit & Warren 1991', url: 'https://heasarc.gsfc.nasa.gov/w3browse/star-catalog/bsc5p.html' },
+  dr4Issues: { label: 'Known issues of Gaia’s fourth release', url: 'https://www.cosmos.esa.int/web/gaia/dr4-known-issues' },
+  gcvs: { label: 'General Catalogue of Variable Stars, Samus 2017', url: 'https://doi.org/10.1134/S1063772917010085' },
+  draper: { label: 'Henry Draper Catalogue, with places from Tycho-2, Fabricius 2002', url: 'https://doi.org/10.1051/0004-6361:20020249' },
   roman1987: { label: 'Which constellation a place belongs to, Roman 1987', url: 'https://doi.org/10.1086/132034' },
   jmmc: { label: 'Estimated sizes of stars, JMMC Stellar Diameters Catalogue, Chelli 2016', url: 'https://arxiv.org/abs/1604.07700' },
   neighborSizes: { label: 'Stars within 10 parsecs, collected in Gaia data release 4', url: 'https://gea.esac.esa.int/archive/' },
@@ -341,6 +345,7 @@ export const SOURCES = {
   openClusters: { label: 'Open star clusters, Hunt & Reffert 2024', url: 'https://arxiv.org/abs/2403.05143' },
   globulars: { label: 'Globular star clusters, Baumgardt & Vasiliev 2021', url: 'https://arxiv.org/abs/2105.09526' },
   hipparcosGuide: { label: 'Directions of the Milky Way, Hipparcos catalog, section 1.5.3', url: 'https://www.cosmos.esa.int/documents/532822/552851/vol1_all.pdf' },
+  dragons: { label: 'Here be dragons, and the globe that has these words', url: 'https://en.wikipedia.org/wiki/Hunt%E2%80%93Lenox_Globe' },
   milkyWay: { label: 'The Milky Way, NASA', url: 'https://imagine.gsfc.nasa.gov/science/objects/milkyway1.html' },
   joyce: { label: 'Betelgeuse in a model, Joyce 2020', url: 'https://arxiv.org/abs/2006.09837' },
   starNames: { label: 'Star names approved by the International Astronomical Union', url: 'https://exopla.net/star-names/modern-iau-star-names/' },
@@ -799,6 +804,15 @@ export function borderFacts({ id, planet, unit, least }: Border, system: SolarSy
       { label: tr('Voyager 1 reaches the inner edge'), value: tr`Between the years ${years[0]} and ${years[1]}`, source: ['oort', 'horizons'] },
     ]
   }
+  if (id === 'dragons') {
+    const { disk, out } = starsWithin()
+    const range = ([from, to]: number[]) => (sig(from, 2) === sig(to, 2) ? tr`About ${sig(from, 2)} light-years` : tr`${sig(from, 2)} to ${sig(to, 2)} light-years`)
+    return [
+      { label: tr('Within the disk of the Milky Way'), value: range(disk), source: ['dr4'] },
+      { label: tr('Straight out of the disk'), value: range(out), source: ['dr4'] },
+      { label: tr('This map has, of all stars in the Milky Way,'), value: tr`About 1 in ${n0.format(Number((1e11 / faintStars.count).toPrecision(1)))}`, source: ['dr4', 'milkyWay'] },
+    ]
+  }
   return [
     { label: tr('Nearest measured edge, from the Sun'), value: tr`About ${formatKm(least * unit, 2)} (${n0.format(least)} au)`, source: ['ibex'] },
     { label: tr('Sunlight gets there after'), value: tr`About ${Math.round((least * unit) / C_KM_S / 3600)} hours`, source: ['ibex', 'light'] },
@@ -818,6 +832,11 @@ export function borderNotes({ id, planet }: Border): Note[] {
   if (id === 'oort') return [
     { text: tr('Some comets come from all directions and take thousands of years or more to return. To explain them, Jan Oort proposed a shell of icy bodies around the Sun in 1950. Nobody has ever seen one of them that far out.'), source: ['oort', 'oortHistory'] },
     { text: tr('The distances above are estimates. The haze shows a cut through the shell, full where all of them agree and fading where they differ. Its brightness means nothing.'), source: ['oort'] },
+  ]
+  if (id === 'dragons') return [
+    { text: tr('Nothing out there marks this border. It is the edge of this map: at least nine in ten of the stars shown here are inside, and beyond it are only those bright enough to be seen from so far away. That does not mean that nobody knows what comes next. Gaia has measured many more stars, but most of them are too faint for binoculars.'), source: ['dr4'] },
+    { text: tr('It is flat, because the stars become few above and below the disk of the Milky Way. Within the disk, it lies where all but the brightest stars are too faint, and where dust hides many.'), source: ['dr4'] },
+    { text: tr('Old maps are said to have these words where knowledge ends. Hardly any does. They are known from a small copper globe of about 1510, where they stand in Latin on the coast of Asia.'), source: ['dragons'] },
   ]
   return [
     { text: tr`${FAINT} At the outer line, the solar wind ends and the space between the stars begins. At the inner line, the wind suddenly slows down. What lies between them is called the heliosheath.`, source: ['interstellar'] },
@@ -845,17 +864,24 @@ function estimated(source: keyof typeof estimates.tests, doubtful: boolean, dist
 function starNotes(id: BodyId, system: SolarSystem): Note[] {
   const b = physical(id)
   const { measured } = straightOf(id, system)
+  const seen = starOf(id)?.seen ?? 'hyg'
   const dot = tr('a dot, as bright as the star would look from there. More than 100 light-years away from the Sun, all stars are brightened so that you can see them.')
   const pair = pairOf(id)
   const twins: Note[] = pair ? [{
     text: tr`${info(id).name} and ${info(partnerOf(id) as BodyId).name} circle their common center of mass on their measured orbit. They stand where we see them on the date shown, although that light is years old.${pair.either ? tr(' Which of them is nearer to us is not known for sure. So this is one of two possible orbits, and the other one is its mirror image in depth.') : ''}`,
     source: pair.from,
   }] : []
+  const unclear: Note[] = [
+    ...(b?.unclear ? [{ text: tr('It does not move like a single star, probably because a companion that nobody sees pulls at it. So its distance and its motion may be off by more than it says here.'), source: ['dr4'] } as Note] : []),
+    ...(b?.rough ? [{ text: tr('A bright star nearby gets in the way, so Gaia could only measure it in a simple way. Its distance and its motion can be off by several times more than it says here.'), source: ['dr4', 'dr4Issues'] } as Note] : []),
+    ...(b?.pulled ? [{ text: tr('A companion pulls at it. Gaia has measured how, so its distance and its motion take that into account.'), source: ['dr4'] } as Note] : []),
+  ]
   if (!b?.radii) return [
-    { text: tr`Its place is shown, but not its size. What you see is ${dot}`, source: ['hyg'] },
+    { text: tr`Its place is shown, but not its size. What you see is ${dot}`, source: [seen] },
     ...(b?.dot?.why === 'double' ? [{ text: tr('It is really two stars or more, less than an arcsecond apart in our sky. Estimates of its size take the light of all for that of one.'), source: b.dot.from }] : []),
+    ...(b?.dot?.why === 'eclipses' ? [{ text: tr('It is really two stars, which pass in front of each other. Estimates of its size take the light of both for that of one.'), source: b.dot.from }] : []),
     ...(b?.dot?.why === 'disagree' ? [{ text: tr('There are estimates of its size, but they are more than 30% apart, or do not fit how bright it looks.'), source: b.dot.from }] : []),
-    ...twins,
+    ...unclear, ...twins,
   ]
   const { radii, light, from } = b
   const small = radii[0] < 0.05 * radiusOf('sun')
@@ -867,8 +893,8 @@ function starNotes(id: BodyId, system: SolarSystem): Note[] {
     ...(light!.belt ? [{ text: tr('It turns so fast that it is flat, and brighter at its poles than at its equator. This and how it leans come from the same measurement.'), source: [from.size!] } as Note] : []),
     { text: tr('It is shown overexposed, like a lamp in a photo, so its disk is whiter than its light. Its color shows best in its glow. The hotter the star, the stronger the glow, but by far less than in reality. Spots are not shown.'), source: ['wikipedia'] },
     { text: tr('The glow is light that scatters in the eye of whoever looks at something so bright. No screen can do that, so it is drawn. Compared with the disk, it is much stronger than in an eye.'), source: ['glare'] },
-    { text: tr`From farther away it is ${dot}`, source: ['hyg'] },
-    ...twins,
+    { text: tr`From farther away it is ${dot}`, source: [seen] },
+    ...unclear, ...twins,
   ]
 }
 
@@ -1070,7 +1096,7 @@ function starFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fa
     { label: tr('From Earth'), value: `${formatFar(far, id, system)}${all ? ` (${trillions(far)})` : ''}`, source: [measured], main: true },
     { label: tr('The light we see left it'), value: yearLeft(id, t, system), source: [measured, 'light'], main: true },
     { label: tr('Constellation'), value: figureOf(`figure-${star.con.toLowerCase()}`)!.name, source: [star.numbers ? 'roman1987' : 'hyg'] },
-    { label: tr('Brightness from Earth'), value: brightness(star), source: ['hyg'] },
+    { label: tr('Brightness from Earth'), value: brightness(star), source: [star.seen ?? 'hyg'] },
     ...heatOf(id, all),
     { label: tr('The Sun from there'), value: sunFrom(id, t, system), source: [measured, 'sunMagnitude'] },
     ...(physical(id)?.planets ? [{ label: tr('Known planets'), value: String(physical(id)!.planets), source: ['exoplanets'] } as Fact] : []),

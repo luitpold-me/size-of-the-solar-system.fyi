@@ -663,7 +663,7 @@ test('the Milky Way from outside has its glow, its dots, and a card, and the way
   // In the whole galaxy, single stars would all stand in one spot.
   expect(await page.evaluate(() => window.app.places.filter(({ id }) => id.startsWith('star-')).length)).toBe(0)
   // The circle has no card of its own, so its name opens that of the galaxy.
-  await label(page, 'Nearly all stars we see').click()
+  await label(page, 'Nearly all naked-eye stars').click()
   await expect(page.locator('#panel')).toContainText('Cepheids, pulsating stars3,342')
   await page.keyboard.press('Escape')
   await label(page, 'Perseus Arm').click()

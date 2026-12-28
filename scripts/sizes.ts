@@ -17,7 +17,8 @@ export interface Placed { at: number; ra: number; dec: number; mag: number; east
 export function match<S extends Placed, T extends Entry>(name: string, ours: S[], entries: T[], year: number, arcseconds: number, off: (star: S, entry: T, arcseconds: number) => number | null) {
   const reach = (arcseconds / 3600) * RAD
   const rows = new Map<number, T[]>()
-  const rowOf = (dec: number) => Math.floor(dec / RAD)
+  // In strips of the sky, a little wider than anything here reaches.
+  const rowOf = (dec: number) => Math.floor((dec / RAD) * 20)
   for (const e of entries) {
     const row = rows.get(rowOf(e.dec))
     if (row) row.push(e)
@@ -134,11 +135,11 @@ const magnitudes = (light: number) => 2.5 * Math.log10(light)
  * 3,260 light-years, but hardly ever more than one for stars that the eye can see. Where more is missing than an error of 30% in size
  * and 5% in heat explains, one of the values is wrong. This finds hot stars that Gaia takes for several times as wide as they are.
  */
-export function fits(ly: number, magnitude: number, size: number, kelvin: number) {
+export function fits(ly: number, magnitude: number, size: number, kelvin: number, dust = Math.min(1, (1.8 * ly) / 3260)) {
   const [light, warmer] = [shine.get(stepOf(kelvin))!, shine.get(stepOf(kelvin) + WARMER)!]
   const expected = 4.81 - 5 * Math.log10(size) - magnitudes(light) + 5 * Math.log10(ly / PARSEC_LY / 10)
   const [dimmer, room] = [magnitude - expected, 5 * Math.log10(1 + LIMIT) + magnitudes(warmer / light)]
-  return dimmer > -room && dimmer < room + Math.min(1, (1.8 * ly) / 3260)
+  return dimmer > -room && dimmer < room + dust
 }
 
 /** Color and edge for a temperature and a gravity. */

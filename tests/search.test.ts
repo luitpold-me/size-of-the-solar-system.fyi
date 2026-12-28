@@ -124,7 +124,7 @@ test('a name that is nearly right leads to the right one, and nonsense to nothin
     else expect(nearly(typed), typed).toEqual([])
   }
   // What only sounds a little alike is no help, and another number is another thing.
-  for (const missing of ['curiosity', 'sputnik', 'kepler', 'pleiades']) expect(nearly(missing), missing).toEqual([])
+  for (const missing of ['curiosity', 'sputnik', 'kepler', 'quasar']) expect(nearly(missing), missing).toEqual([])
   expect(nearly('voyagr 2')[0]).toBe('Voyager 2')
   for (const nonsense of ['xyz', 'qqqqqq', 'xj3']) expect(nearly(nonsense), nonsense).toEqual([])
   expect(look('', THINGS)).toEqual({ hits: [], how: 'found' })

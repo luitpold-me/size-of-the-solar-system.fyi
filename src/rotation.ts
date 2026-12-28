@@ -1,12 +1,10 @@
 import { info } from './bodies.ts'
-import { cross } from './elements.ts'
+import { OBLIQUITY, cross } from './elements.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { AU_KM, add, dot, length, physical, scale, sub, unit, type BodyId, type SolarSystem } from './system.ts'
 import { fromUnix } from './time.ts'
 
 const RAD = Math.PI / 180
-/** Obliquity Horizons uses for its ecliptic J2000 axes: 84381.448 arcseconds. */
-export const OBLIQUITY = (84381.448 / 3600) * RAD
 const CE = Math.cos(OBLIQUITY)
 const SE = Math.sin(OBLIQUITY)
 
