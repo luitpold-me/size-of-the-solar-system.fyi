@@ -53,11 +53,12 @@ test.describe('in motion', () => {
     await openDetails(page)
     await moments(page).click()
     await page.getByRole('button', { name: `Passes ${passed}` }).click()
-    // Time stands still until the camera has arrived.
+    // Time stands still until the camera has arrived. The probe is there a few seconds later, so nobody may look away for long.
+    const often = { intervals: [100] }
     const begun = await now(page)
-    await expect.poll(async () => (await now(page)) - begun).not.toBe(0)
+    await expect.poll(async () => (await now(page)) - begun, often).not.toBe(0)
     const started = await now(page)
-    await expect.poll(async () => (await now(page)) - started).toBeGreaterThan(0)
+    await expect.poll(async () => (await now(page)) - started, often).toBeGreaterThan(0)
     const [body, probe] = [await place(page, id), await place(page, 'newhorizons')]
     const least = await distance(page, 'newhorizons', id)
     // Both come closer first, and then part.
