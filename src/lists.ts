@@ -9,7 +9,7 @@ import { SHELVES, countOf, shelfOf, type ShelfId } from './shelves.ts'
 import { AU_KM, physical, radiusOf, type SolarSystem } from './system.ts'
 import { toUnix } from './time.ts'
 import { formatKm, sig } from './units.ts'
-import { locale, tr } from './words.ts'
+import { dateIn, locale, tr } from './words.ts'
 
 /** The date on the clock, and where everything is then. */
 export interface Moment {
@@ -49,6 +49,8 @@ interface Way {
   id: string
   /** Short, for a button above the list. */
   name: string
+  /** Above the list, if it is not the name of the shelf. */
+  title?: string
   /** What it is called among other things that were found, if it is worth finding, and how many there are. */
   whole?: string
   /** What else leads to it. */
@@ -110,6 +112,8 @@ function isThere(x: Thing, { t, system }: Moment) {
   const orbit = orbitOf(x.id)
   return orbit ? ringOf(orbit, t) !== null : !('look' in x) || system.exists(x.id, t)
 }
+/** The date on the clock, which is that of the place where the visitor is. */
+const dayOf = (t: number) => dateIn(new Date(toUnix(t) * 1000), { timeZone: undefined, year: 'numeric', month: 'short', day: 'numeric' })
 const yearOf = (t: number) => new Date(toUnix(t) * 1000).getUTCFullYear()
 function craftList({ t, system }: Moment): Section[] {
   const all = allOf('craft')
@@ -125,10 +129,11 @@ function craftList({ t, system }: Moment): Section[] {
   const flying = rising(craft.filter(here), (x) => -away(x))
   // Before their last push by a planet, they were as bound to the Sun as all others.
   const leaving = ({ id }: Thing) => info(id as BodyId).leaving && system.speed(id as BodyId, t)! ** 2 > (2 * physical('sun')!.gm!) / system.distance(id as BodyId, 'sun', t)
-  const note = tr('How far they are from the Sun, on the date shown.')
   return [
-    { title: tr('Leaving the solar system'), note, rows: flying.filter(leaving).map(row) },
-    { title: tr('Among the planets'), note, rows: flying.filter((x) => !leaving(x)).map(row) },
+    // On a phone, the lists cover the clock.
+    ...(flying.length ? [{ note: tr`How far they are from the Sun on ${dayOf(t)}.`, rows: [] }] : []),
+    { title: tr('Leaving the solar system'), rows: flying.filter(leaving).map(row) },
+    { title: tr('Among the planets'), rows: flying.filter((x) => !leaving(x)).map(row) },
     { title: tr('Around Earth'), rows: ORBITS.filter(here).map(kindly) },
     {
       // Some of them are there all the same, like one that has just reached its planet.
@@ -162,7 +167,9 @@ const zodiac = [...partOf('figures', 'zodiac')].sort((a, b) => {
   const from = (x: Thing) => (figureOf(x.id)!.sun![0] - figureOf('figure-ari')!.sun![0] + 360) % 360
   return from(a) - from(b)
 })
-const figureRow = (x: Thing): Row => ({ ...plain(x), about: meaning(figureOf(x.id)!), value: tr`Stars with a name: ${starsIn(x.id).length}` })
+const figureRow = (x: Thing): Row => ({ ...plain(x), about: meaning(figureOf(x.id)!), value: String(starsIn(x.id).length) })
+const COUNTED = tr('The numbers say how many of their stars have a name.')
+const FROM_EARTH = tr('How far they are from Earth.')
 const only = (shelf: ShelfId, sections: Way['sections'], more: Partial<Way> = {}): Way[] => [{ id: 'all', name: shelfOf(shelf).name, count: countOf(shelfOf(shelf)), sections, ...more }]
 
 const WAYS: Record<ShelfId, Way[]> = {
@@ -171,7 +178,7 @@ const WAYS: Record<ShelfId, Way[]> = {
     const full = sidesOf('jupiter')![0]
     return [
       { note: tr('The disks are to scale. Of the Sun, only the edge has room.'), full, rows: partOf('planets', 'planets').map((x) => sized(x)) },
-      { title: tr('Dwarf planets'), full, rows: rising(partOf('planets', 'dwarfs'), shrinking).map((x) => sized(x)) },
+      { title: tr('Dwarf planets'), note: tr('What has no disk would be too small to see.'), full, rows: rising(partOf('planets', 'dwarfs'), shrinking).map((x) => sized(x)) },
     ]
   }),
   moons: [
@@ -188,7 +195,7 @@ const WAYS: Record<ShelfId, Way[]> = {
   }),
   stars: [
     { id: 'bright', name: tr('Brightest'), whole: tr('Brightest stars'), words: ['Brightest stars', ...tr('bright stars').split(', ')], count: stars.length, sections: () => [{ note: tr('Seen from Earth. The lower the magnitude, the brighter the star.'), rows: rising(stars, magnitude).map((x) => ({ ...plain(x), about: inSky(x), value: lightOf(x) })) }] },
-    { id: 'near', name: tr('Nearest'), whole: tr('Nearest stars'), words: ['Nearest stars', ...tr('near stars, closest stars').split(', ')], count: stars.length, moves: DRIFT, sections: (m) => [{ rows: rising(stars, far(m)).map(starRow(m, inSky)) }] },
+    { id: 'near', name: tr('Nearest'), whole: tr('Nearest stars'), words: ['Nearest stars', ...tr('near stars, closest stars').split(', ')], count: stars.length, moves: DRIFT, sections: (m) => [{ note: FROM_EARTH, rows: rising(stars, far(m)).map(starRow(m, inSky)) }] },
     {
       id: 'large', name: tr('Largest'), whole: tr('Largest stars'), words: ['Largest stars', ...tr('large stars, biggest stars').split(', ')], count: large.length,
       sections: () => {
@@ -199,11 +206,11 @@ const WAYS: Record<ShelfId, Way[]> = {
         }]
       },
     },
-    { id: 'name', name: tr('A to Z'), count: stars.length, moves: DRIFT, sections: (m) => [{ rows: [...stars].sort(byNames).map(starRow(m, inSky)) }] },
+    { id: 'name', name: tr('A to Z'), count: stars.length, moves: DRIFT, sections: (m) => [{ note: FROM_EARTH, rows: [...stars].sort(byNames).map(starRow(m, inSky)) }] },
   ],
   figures: [
-    { id: 'all', name: tr('All'), count: FIGURES.length, sections: () => [{ rows: [...FIGURES].sort(byNames).map(figureRow) }] },
-    { id: 'zodiac', name: tr('Zodiac'), whole: tr('Zodiac'), words: ['Zodiac', 'star signs', ...tr('star signs').split(', ')], count: zodiac.length, sections: () => [{ note: tr('The Sun passes in front of these 13 within a year.'), rows: zodiac.map(figureRow) }] },
+    { id: 'all', name: tr('All'), count: FIGURES.length, sections: () => [{ note: COUNTED, rows: [...FIGURES].sort(byNames).map(figureRow) }] },
+    { id: 'zodiac', name: tr('Zodiac'), whole: tr('Zodiac'), words: ['Zodiac', 'star signs', ...tr('star signs').split(', ')], count: zodiac.length, sections: () => [{ note: `${tr('The Sun passes in front of these 13 within a year.')} ${COUNTED}`, rows: zodiac.map(figureRow) }] },
   ],
   galaxy: only('galaxy', () => [
     { rows: partOf('galaxy', 'whole').map(kindly) },
@@ -213,11 +220,11 @@ const WAYS: Record<ShelfId, Way[]> = {
   borders: only('borders', () => [{ rows: BORDERS.map((b) => ({ ...kindly(b), about: b.where })) }]),
 }
 
-/** The ways to look at a shelf, as buttons above the list. The stars of a constellation are one that is only there when it is asked for. */
+/** The ways to look at a shelf, as buttons above the list. The stars of a constellation are a list of their own, because the others show the stars of all. */
 export function waysOf({ shelf, way = '' }: Place): Way[] {
   const figure = shelf === 'stars' ? figureOf(way) : undefined
   if (!figure) return WAYS[shelf]
-  return [{ id: way, name: figure.name, count: starsIn(way).length, moves: DRIFT, sections: (m) => [{ rows: starsIn(way).map(starRow(m, lightOf)) }] }, ...WAYS[shelf]]
+  return [{ id: way, name: figure.name, title: tr`Stars of ${figure.name}`, count: starsIn(way).length, moves: DRIFT, sections: (m) => [{ note: FROM_EARTH, rows: starsIn(way).map(starRow(m, lightOf)) }] }]
 }
 export const wayOf = (place: Place) => {
   const all = waysOf(place)

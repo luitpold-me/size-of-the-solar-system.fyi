@@ -81,7 +81,11 @@ describe('lists', () => {
     expect(titles(at('1951-01-01')).get('No data for this date')).toHaveLength(24)
     // Mariner 2 has data for a few months of one year. Alone on the list, it still says what its number means.
     expect(all(list('craft')).find(({ name }) => name === 'Mariner 2')!.value).toBe('1962')
-    expect(list('craft', undefined, at('1962-10-01'))[1]).toMatchObject({ title: 'Among the planets', note: expect.stringContaining('from the Sun') })
+    const past = list('craft', undefined, at('1962-10-01T12:00Z'))
+    expect(past[0]).toEqual({ note: 'How far they are from the Sun on Oct 1, 1962.', rows: [] })
+    expect(past.find(({ title }) => title === 'Among the planets')!.rows).toHaveLength(1)
+    // Where none is, there is no distance to speak of.
+    expect(list('craft', undefined, at('1951-01-01')).some(({ note }) => note?.includes('from the Sun'))).toBe(false)
   })
 
   test('before the paths of the spacecraft have arrived, nothing is said about them', () => {
@@ -99,8 +103,8 @@ describe('lists', () => {
     const orion = names(list('stars', 'figure-ori'))
     expect(orion.slice(0, 2)).toEqual(['Rigel', 'Betelgeuse'])
     expect(orion).toHaveLength(STARS.filter(({ con }) => con === 'Ori').length)
-    // It has a button of its own, besides the others.
-    expect(waysOf({ shelf: 'stars', way: 'figure-ori' }).map(({ name }) => name)).toEqual(['Orion', 'Brightest', 'Nearest', 'Largest', 'A to Z'])
+    // The other orders have the stars of all constellations, so they are not offered with it.
+    expect(waysOf({ shelf: 'stars', way: 'figure-ori' }).map(({ title }) => title)).toEqual(['Stars of Orion'])
   })
 
   test('the zodiac begins with the Ram and has the Serpent Bearer', () => {
@@ -151,7 +155,7 @@ describe('values', () => {
     expect(beside(list('planets')).get('Jupiter')).toBe('142,984 km wide')
     expect(beside(list('moons')).get('Moon')).toBe('3,475 km wide')
     // The Big Dipper alone has seven.
-    expect(Number(beside(list('figures', 'all')).get('Ursa Major')!.split(': ')[1])).toBe(STARS.filter(({ con }) => con === 'UMa').length)
+    expect(Number(beside(list('figures', 'all')).get('Ursa Major'))).toBe(STARS.filter(({ con }) => con === 'UMa').length)
     // Since November 2026, light needs more than a day to get there: 25.9 billion km from Earth.
     expect(beside(list('craft')).get('Voyager 1')).toMatch(/^25\.\d+ billion km$/)
   })

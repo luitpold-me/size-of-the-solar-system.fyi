@@ -165,7 +165,7 @@ const TABLE = {
   pioneer10: leaving('Pioneer 10', { model: 'pioneer' }),
   pioneer11: leaving('Pioneer 11', { model: 'pioneer' }),
   newhorizons: leaving('New Horizons', { model: 'newhorizons' }),
-  webb: probe('James Webb', { kind: 'Space telescope', model: 'webb', article: 'James_Webb_Space_Telescope' }),
+  webb: probe('James Webb', { kind: 'Space telescope', also: 'Spacecraft JWST', model: 'webb', article: 'James_Webb_Space_Telescope' }),
   parker: probe('Parker Solar Probe', { model: 'parker' }),
   solarorbiter: probe('Solar Orbiter'),
   bepicolombo: probe('BepiColombo', { model: 'bepicolombo' }),

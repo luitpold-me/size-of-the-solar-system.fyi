@@ -98,7 +98,8 @@ test('after a press with the mouse, too, letters go into the field', async ({ pa
   await openDetails(page)
   await page.getByRole('button', { name: 'Moons with a known orbit' }).click()
   await way(page, 'saturn').click()
-  await expect(way(page, 'saturn')).toBeFocused()
+  await expect(way(page, 'saturn')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.shelves h2')).toBeFocused()
   await page.keyboard.press('3')
   await expect(field(page)).toHaveValue('3')
   expect(await page.evaluate(() => window.app.camera.mode)).toBe('top')
@@ -376,7 +377,7 @@ test('every line ends with a rule, and what follows one keeps its distance', asy
       return range.getBoundingClientRect().top
     }
     const gaps = [...lists.querySelectorAll('h3')].filter((el) => el.checkVisibility()).map((el) => {
-      const above = Math.max(lists.getBoundingClientRect().top - lists.scrollTop, ...all.map((x) => x.getBoundingClientRect().bottom).filter((y) => y <= el.getBoundingClientRect().top + 1))
+      const above = Math.max(lists.getBoundingClientRect().top - lists.scrollTop, ...[...all, ...lists.querySelectorAll('.note')].map((x) => x.getBoundingClientRect().bottom).filter((y) => y <= el.getBoundingClientRect().top + 1))
       return text(el) - above
     })
     return { bare: all.filter((el) => parseFloat(getComputedStyle(el).borderBottomWidth) < 0.5).map((el) => el.textContent), lines: all.length, gaps }
@@ -399,4 +400,124 @@ test('every line ends with a rule, and what follows one keeps its distance', asy
   expect(seen.length).toBeGreaterThan(5)
   // Browsers put a line on whole pixels, and the text on parts of them.
   expect(Math.max(...seen) - Math.min(...seen)).toBeLessThan(1)
+})
+
+test('what was typed goes first, and the list behind it is as it was', async ({ page }) => {
+  await start(page)
+  await page.locator('#find-button').click()
+  const clear = page.locator('#search > .close')
+  await expect(clear).toBeHidden()
+  await shelf(page, 'stars').click()
+  await way(page, 'large').click()
+  await page.locator('.entry').nth(30).scrollIntoViewIfNeeded()
+  const before = await top(page)
+  expect(before).toBeGreaterThan(300)
+  const back = async () => {
+    await expect(field(page)).toHaveValue('')
+    await expect(page.locator('.shelves h2')).toHaveText('Stars with a name')
+    await expect(way(page, 'large')).toHaveAttribute('aria-pressed', 'true')
+    expect(await top(page)).toBe(before)
+  }
+  await field(page).fill('mars')
+  await expect(clear).toHaveAttribute('aria-label', 'Clear')
+  await clear.click()
+  await back()
+  await expect(field(page)).toBeFocused()
+  // Also after everything has stood there instead, because nothing had this name.
+  await field(page).fill('xyzxyz')
+  await expect(page.locator('.shelf')).toHaveCount(8)
+  await page.keyboard.press('Escape')
+  await back()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#search')).toBeHidden()
+})
+
+test('the way back stays in view, and hides no line that the keys go to', async ({ page }) => {
+  await start(page)
+  await page.locator('#find-button').click()
+  await shelf(page, 'moons').click()
+  await page.locator('.lists').evaluate((el) => { el.scrollTop = 900 })
+  const back = page.getByRole('button', { name: 'Everything' })
+  await expect(back).toBeInViewport()
+  const lowest = (await page.locator('.head').boundingBox())!
+  await page.locator('.entry').nth(30).focus()
+  for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowUp')
+  const focused = (await page.locator('.entry:focus').boundingBox())!
+  expect(focused.y).toBeGreaterThanOrEqual(lowest.y + lowest.height - 1)
+  await back.click()
+  await expect(page.locator('.shelf')).toHaveCount(8)
+})
+
+test('down from the title comes the order that is chosen, and it stays pressed under the finger', async ({ page }) => {
+  await start(page)
+  await page.keyboard.press('/')
+  await shelf(page, 'moons').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.shelves h2')).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(way(page, 'all')).toBeFocused()
+  // The same button, not a new one in its place, which would get a ring.
+  const mars = await way(page, 'mars').elementHandle()
+  await way(page, 'mars').click()
+  await expect(page.locator('.head small')).toHaveText('2')
+  expect(await mars!.evaluate((el) => el.isConnected && el.ariaPressed)).toBe('true')
+})
+
+test('spacecraft say for which day their distances are', async ({ page }) => {
+  await page.goto('/voyager1/#t=1990-02-14T04:48Z')
+  await start(page)
+  await page.locator('#find-button').click()
+  await shelf(page, 'craft').click()
+  await expect(page.locator('.part .note').first()).toHaveText(/^How far they are from the Sun on \w+ \d+, \d{4}\.$/)
+})
+
+test.describe('on a small phone', () => {
+  test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true, locale: 'vi-VN' })
+
+  test('the buttons above a list take one row, and the list begins on the screen', async ({ page }) => {
+    await start(page)
+    await page.locator('#find-button').click()
+    // It says that somebody can type there, because no keyboard does.
+    await expect(field(page)).toHaveAttribute('placeholder', 'Nhập tên')
+    await expect(field(page)).not.toBeFocused()
+    await shelf(page, 'moons').click()
+    const row = page.locator('.ways')
+    expect((await row.boundingBox())!.height).toBeLessThan(60)
+    expect((await page.locator('.part .entry').first().boundingBox())!.y).toBeLessThan(320)
+    for (const el of await row.locator('button').all()) {
+      const { width, height } = await el.evaluate((x) => x.getBoundingClientRect())
+      expect(Math.min(width, height)).toBeGreaterThanOrEqual(44)
+    }
+    // The last one comes out from under the fade.
+    await way(page, 'pluto').tap()
+    await expect(way(page, 'pluto')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('.head small')).toHaveText('5')
+    await expect(way(page, 'pluto')).toBeInViewport({ ratio: 1 })
+    expect(await page.locator('.lists').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+    await field(page).fill('sao')
+    await page.locator('#search > .close').tap()
+    await expect(field(page)).toHaveValue('')
+    await expect(page.locator('#search')).toBeVisible()
+    await page.locator('#search > .close').tap()
+    await expect(page.locator('#search')).toBeHidden()
+  })
+})
+
+test('the search leaves no half of a number on the ruler', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 })
+  await start(page)
+  const says = page.locator('.flag p')
+  await expect(says).toBeVisible()
+  await page.locator('#find-button').click()
+  await expect(says).toBeHidden()
+  await page.locator('#find-button').click()
+  await expect(says).toBeVisible()
+})
+
+test('the whole system has a name to look for, too', async ({ page }) => {
+  await start(page)
+  await search(page, 'saturn')
+  await expect(title(page)).toHaveText('Saturn')
+  await search(page, 'the solar system')
+  await expect(title(page)).toHaveText('Solar System')
 })

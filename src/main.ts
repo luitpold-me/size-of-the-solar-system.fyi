@@ -2324,8 +2324,9 @@ async function start() {
     if (zones.near(au)) music.prepare(zone === 'system' ? 'beyond' : 'system')
   }
 
-  /** Tours have a name, too, and so does the row of planets. */
+  /** Tours have a name, too, and so do the whole system and the row of planets. */
   const TRIPS: Goal[] = [
+    { id: 'home', name: tr('Solar System'), key: 'Solar System', kind: 'Whole system', rank: 3, go: () => overview() },
     { id: 'tour-first', name: tr('From the Sun to Pluto'), go: startTour },
     ...[BASICS, ...GUIDES].map((g) => ({ id: `tour-${g.id}`, name: g.name, go: () => startGuide(g) })),
     { id: 'tour-row', name: ROUTES[0].name, kind: 'Side by side', go: () => lineUp() },
@@ -2458,7 +2459,8 @@ async function start() {
     hint()
     const r = b.getBoundingClientRect()
     const x = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, r.left + r.width / 2 - tip.offsetWidth / 2))
-    const above = r.top - tip.offsetHeight - 8
+    // Above a button of the search is its field.
+    const above = b.closest('#search') ? 0 : r.top - tip.offsetHeight - 8
     tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(above > 0 ? above : r.bottom + 8)}px)`
   }
   const hideTip = () => { tip.hidden = true }

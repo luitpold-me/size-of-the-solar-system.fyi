@@ -136,56 +136,81 @@ input { -webkit-user-select: text; user-select: text; }
 #clock span:empty, #now.off { display: none; }
 
 /* ---- search: there only while somebody searches ---- */
-#search { position: fixed; left: calc(var(--edge) + var(--left)); top: calc(var(--edge) + var(--high) + var(--touch)); z-index: 2; display: flex; flex-direction: column; width: 380px; max-height: calc(100dvh - var(--edge) - var(--high) - var(--touch) - var(--zone) - 1px); background: var(--ground); animation: drop 0.35s var(--snap); }
+/* Everything in it keeps the same distance from both edges, and names beside a disk, the field, and the title of a list the one after it. */
+#search { --pad: 18px; --end: var(--pad); --line: 40px; position: fixed; left: calc(var(--edge) + var(--left)); top: calc(var(--edge) + var(--high) + var(--touch)); z-index: 2; display: flex; flex-direction: column; width: 380px; max-height: calc(100dvh - var(--edge) - var(--high) - var(--touch) - var(--zone) - 1px); background: var(--ground); animation: drop 0.35s var(--snap); }
 #search:focus, .shelves h2:focus { outline: none; }
-/* It covers half of the title, and the other half would say nothing. */
-body:has(> #search:not([hidden])) :is(#title, .lead, .ray) { visibility: hidden; }
-#search input { flex: none; display: block; width: 100%; height: 60px; padding: 0 18px; border: 0; border-bottom: 1px solid #fff; border-radius: 0; outline: 0; background: none; color: var(--ink); caret-color: var(--signal); font: 300 26px/1 var(--face), system-ui, sans-serif; }
-#search > .close { display: none; }
+/* It covers half of the title, and the other half would say nothing. Half of a number would even be wrong. */
+body:has(> #search:not([hidden])) :is(#title, .lead, .ray, .flag.near p) { visibility: hidden; }
+#search > .icon { position: absolute; left: var(--pad); top: 20px; width: 20px; height: 20px; fill: currentColor; color: var(--dim); pointer-events: none; }
+#search:has(> input:focus) > .icon { color: var(--signal); }
+#search input { flex: none; display: block; width: 100%; height: 60px; padding: 0 60px 0 calc(var(--pad) + 34px); border: 0; border-bottom: 1px solid #fff; border-radius: 0; outline: 0; background: none; color: var(--ink); caret-color: var(--signal); font: 300 26px/1 var(--face), system-ui, sans-serif; }
+#search input:focus { border-color: var(--signal); }
 #search input::placeholder { color: var(--dim); opacity: 1; }
+#search > .close { position: absolute; right: calc(var(--pad) - 13px); top: 8px; display: none; width: 44px; height: 44px; }
+#search input:not(:placeholder-shown) ~ .close { display: grid; }
 .lists { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; font-size: 16px; }
+.lists:has(> .shelves:not([hidden]) > .head) { scroll-padding-top: 82px; }
+/* Where the bar of the lists takes 6 px, what is beside it stays in line with everything else. */
+@media (pointer: fine) {
+  .lists { scrollbar-gutter: stable; }
+  @supports selector(::-webkit-scrollbar) { #search { --end: calc(var(--pad) - 6px); } }
+}
 .lists ul { list-style: none; }
 .lists .edge { height: 1px; margin-bottom: -1px; }
-/* Every line, tile, and title has a rule below it. What follows a rule keeps the same distance from it everywhere. */
-.lists .note { padding: 12px 18px; color: var(--dim); font-size: 14px; line-height: 1.35; }
-.shelves h3 + .note { padding-top: 0; }
-.lists > .note:empty { display: none; }
 .lists small { color: var(--dim); font-size: 13px; }
-#found li, .entry { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 7px 18px; line-height: 1.35; text-align: left; }
-#found li { align-items: center; min-height: 40px; cursor: pointer; }
+/* Every line, tile, and title has a rule below it. After that, words above a list keep one distance, and lines, which are centered in their height, a smaller one. */
+.lists .note, .shelves h3 { padding: 18px var(--end) 6px var(--pad); }
+.lists .note { color: var(--dim); font-size: 14px; line-height: 1.35; text-wrap: balance; text-wrap: pretty; }
+.lists .note:empty { display: none; }
+.shelves h3 { color: var(--soft); font-size: 15px; font-weight: 500; }
+.shelves h3 + .note { padding-top: 0; }
+#found li, .entry { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: var(--line); padding: 7px var(--end) 7px var(--pad); line-height: 1.35; text-align: left; }
+#found li { cursor: pointer; }
 #found li, .entry, .shelves .head, .ways { border-bottom: 1px solid var(--rule); }
 #found li > small, .entry > small { flex: none; max-width: 55%; text-align: right; }
 #found [aria-selected='true'] { background: var(--signal); color: #000; }
 #found [aria-selected='true'] small { color: inherit; }
-/* A line that can be pressed: its disk, its name with a few words below it, and a value. */
-.entry { align-items: center; min-height: 40px; }
-.entry > span { flex: 1; min-width: 0; }
+#found li > span, .entry > span { flex: 1; min-width: 0; }
 .entry > span > * { display: block; }
 .entry > span > :empty { display: none; }
+/* Leads to a list. All other lines fly away from here. */
+.onward { flex: none; margin-left: -4px; color: var(--dim); }
+.onward svg { display: block; width: 12px; height: 12px; scale: -1 1; fill: currentColor; }
+#found [aria-selected='true'] .onward { color: inherit; }
+.scaled { --line: 47px; }
 .entry .disk { flex: none; width: 44px; height: 44px; margin: -6px 0 -6px -4px; }
 /* It comes in from beyond the edge, and its line is so high that its edge is seen to be round. */
-.entry .huge-disk { width: 58px; height: 150px; margin: -7px 0 -7px -18px; }
+.entry .huge-disk { width: 58px; height: 150px; margin: -7px 0 -7px -18px; overflow: visible; clip-path: inset(0 0 0 -100vw); }
 .entry[aria-current] { color: var(--signal); }
-.entry:focus-visible { outline-offset: -2px; }
+:is(.entry, .shelf, .ways button):focus-visible { outline-offset: -2px; }
+:is(.entry, .shelf, #found li):active { background: var(--rule); }
 @media (hover: hover) {
   :is(.entry, .shelf):hover { background: var(--signal); color: #000; }
-  :is(.entry, .shelf):hover small { color: inherit; }
+  :is(.entry, .shelf):hover :is(small, .onward), .ways button:hover small { color: inherit; }
+  /* Yellow on yellow, the ring could not be seen. */
+  :is(.entry, .shelf):hover:focus-visible { outline-color: #000; }
 }
-.shelves h3 { padding: 20px 18px 6px; color: var(--soft); font-size: 15px; font-weight: 500; }
-.shelves .head { display: flex; align-items: center; gap: 4px; min-height: 60px; padding: 6px 18px 6px 6px; }
-.shelves h2 { flex: 1; font-size: 28px; font-weight: 200; line-height: 1.2; }
-.shelves .head small { font-size: 15px; }
+/* The title and the way back stay, however long the list is. */
+.shelves .head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 4px; min-height: 60px; padding: 6px var(--end) 6px calc(var(--pad) - 14px); background: var(--ground); }
+.shelves .head [data-icon] { width: 44px; height: 44px; }
+.shelves h2 { flex: 1; font-size: 28px; font-weight: 200; line-height: 1.2; text-wrap: balance; }
+.shelves .head small { margin-left: 12px; font-size: 15px; }
 /* Everything there is, on eight shelves. */
 .everything { display: grid; grid-template-columns: 1fr 1fr; }
-.shelf { display: grid; align-content: start; min-height: 68px; padding: 8px 18px 10px; border-bottom: 1px solid var(--rule); font-size: 15px; line-height: 1.25; text-align: left; }
-.shelf:nth-child(odd) { border-right: 1px solid var(--rule); }
+h3 + .everything { border-top: 1px solid var(--rule); }
+.shelf { display: grid; align-content: start; min-height: 68px; padding: 8px var(--end) 10px 18px; border-bottom: 1px solid var(--rule); font-size: 15px; line-height: 1.25; text-align: left; }
+.shelf:nth-child(odd) { padding: 8px 18px 10px var(--pad); border-right: 1px solid var(--rule); }
 .shelf b { font-size: 28px; font-weight: 200; line-height: 1.1; }
-.shelf:focus-visible { outline-offset: -2px; }
-.ways { display: flex; flex-wrap: wrap; padding: 6px 8px; }
-.ways button { min-height: 36px; padding: 0 10px; color: var(--dim); font-size: 15px; }
+.ways { display: flex; flex-wrap: wrap; padding: 6px calc(var(--pad) - 10px); }
+.ways button { min-height: 36px; padding: 0 10px; color: var(--dim); font-size: 15px; white-space: nowrap; }
 .ways button[aria-pressed='true'] { background: var(--signal); color: #000; }
 .ways button[aria-pressed='true'] small { color: inherit; }
+.ways button[aria-pressed='true']:focus-visible { outline-color: #000; outline-offset: -4px; }
 @media (hover: hover) { .ways button:not([aria-pressed='true']):hover { color: var(--signal); } }
+@media (pointer: coarse) {
+  .ways { scrollbar-width: none; }
+  .ways::-webkit-scrollbar { display: none; }
+}
 @keyframes drop { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 
 /* ---- the title: what this is, and the way to it ---- */
@@ -486,10 +511,13 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #modes span { display: block; color: var(--dim); font-size: 13px; line-height: 1.3; }
   #modes [aria-pressed='true'] span { color: inherit; }
 
-  #found li, .entry { min-height: 46px; align-items: center; padding-inline: 20px; }
-  #search input, .lists .note, .shelves h3, .shelf { padding-inline: 20px; }
+  /* In a column in the middle where there is room for one, like the menu and the details. */
+  #search { --pad: max(20px, (100vw - 640px) / 2); --line: 47px; }
   .entry .huge-disk { width: 60px; margin-left: -20px; }
-  .ways button { min-height: 42px; }
+  /* One row that goes on beyond the edge. More would push the list off a small screen. */
+  .ways { flex-wrap: nowrap; padding-right: 0; overflow-x: auto; overscroll-behavior: contain; }
+  .ways button { flex: none; min-width: 44px; min-height: 44px; }
+  .ways::after { content: ''; position: sticky; right: 0; flex: 1 0 32px; align-self: stretch; max-width: 32px; margin-left: auto; background: linear-gradient(90deg, transparent, var(--ground)); pointer-events: none; }
 
   .label { font-size: 13px; }
   .label::before { inset: calc(50% - 10px) 0; }
@@ -550,8 +578,8 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* Within reach of the thumb. */
   #menu .body:has(> nav) { display: grid; align-content: end; }
   #search { max-height: none; padding-top: var(--high); }
-  #search input { padding-right: 64px; }
-  #search > .close { position: absolute; right: 8px; top: calc(8px + var(--high)); display: grid; width: 44px; height: 44px; }
+  #search > .icon { top: calc(20px + var(--high)); }
+  #search > .close { top: calc(8px + var(--high)); display: grid; }
   /* The end of the list has to come out from behind the keyboard. */
   #search input:focus ~ .lists { padding-bottom: 40dvh; }
 
@@ -585,8 +613,10 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #views, #links { background: #000; }
   #clock { flex: none; display: grid; justify-items: end; margin: 0 6px 0 4px; font-size: 13px; }
   #time [data-icon] { flex: 0 1 44px; min-width: 36px; }
-  #search { left: max(4px, var(--left)); top: calc(var(--high) + var(--touch)); width: min(340px, 60vw); }
+  #search { --pad: 20px; left: max(4px, var(--left)); top: calc(var(--high) + var(--touch)); width: min(340px, 60vw); }
   #search input { height: 48px; }
+  #search > .icon { top: 14px; }
+  #search > .close { top: 2px; }
   #title { max-width: calc(var(--side) - 20px); }
   #title .huge { font-size: min(46px, 14vh, (var(--side) - 40px) / (var(--chars) * 0.55)); }
   #title.read .huge { font-size: min(28px, (var(--side) - 40px) / (var(--chars) * 0.55)); }
@@ -650,7 +680,9 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .switch i::before { forced-color-adjust: none; background: CanvasText; }
   .switch[aria-checked='true'] i::before { background: Highlight; }
   #found [aria-selected='true'], .text[aria-pressed='true'], .ways button[aria-pressed='true'], .entry[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  @media (hover: hover) { :is(.entry, .shelf):hover { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
   .entry[aria-current] small { color: inherit; }
+  #search > .icon { color: CanvasText; }
 }
 /* Asked for in the settings of the system. */
 @media (prefers-reduced-transparency: reduce) {

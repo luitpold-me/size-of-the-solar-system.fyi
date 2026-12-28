@@ -114,21 +114,50 @@ test('lists are found, too: after the thing with this very name, and before what
 
 test('a name that is nearly right leads to the right one, and nonsense to nothing', () => {
   const nearly = (query: string) => {
-    const { hits, nearly } = look(query, THINGS)
-    expect(nearly, query).toBe(true)
+    const { hits, how } = look(query, THINGS)
+    expect(how, query).toBe('nearly')
     return hits.map(({ name }) => name)
   }
   for (const [typed, name] of [['enceladis', 'Enceladus'], ['ganymed e', 'Ganymede'], ['beetlejuice', 'Betelgeuse'], ['betelgeuze', 'Betelgeuse'], ['jupitr', 'Jupiter'], ['satrun', 'Saturn'], ['voyagr', 'Voyager 1'], ['casini', 'Cassini'], ['andromida', 'Andromeda'], ['oumuamua', '']]) {
-    if (name === 'Ganymede') expect(look(typed, THINGS).nearly).toBe(false)
+    if (name === 'Ganymede') expect(look(typed, THINGS).how).toBe('found')
     else if (name) expect(nearly(typed)[0], typed).toBe(name)
     else expect(nearly(typed), typed).toEqual([])
   }
   // What only sounds a little alike is no help, and another number is another thing.
-  for (const missing of ['curiosity', 'sputnik', 'kepler', 'pleiades', 'gliese 581', 'hip 99999', 'pioneer 7']) expect(nearly(missing), missing).toEqual([])
+  for (const missing of ['curiosity', 'sputnik', 'kepler', 'pleiades']) expect(nearly(missing), missing).toEqual([])
   expect(nearly('voyagr 2')[0]).toBe('Voyager 2')
   for (const nonsense of ['xyz', 'qqqqqq', 'xj3']) expect(nearly(nonsense), nonsense).toEqual([])
-  expect(look('', THINGS)).toEqual({ hits: [], nearly: false })
-  expect(look(' . ', THINGS)).toEqual({ hits: [], nearly: false })
+  expect(look('', THINGS)).toEqual({ hits: [], how: 'found' })
+  expect(look(' . ', THINGS)).toEqual({ hits: [], how: 'found' })
+})
+
+test('things are found as people speak of them', () => {
+  for (const [query, name] of [['the moon', 'Moon'], ['the sun', 'Sun'], ['earth moon', 'Moon'], ['moon of the earth', 'Moon'], ['jupiter planet', 'Jupiter'], ['hubble telescope', 'Hubble'], ['james webb telescope', 'James Webb'], ['jwst', 'James Webb'], ['orion constellation', 'Orion'], ['constellation of orion', 'Orion'], ['ceres dwarf', 'Ceres'], ['the milky way', 'Milky Way'], ['voyager 2 probe', 'Voyager 2']]) {
+    expect(lines(query, 1), query).toEqual([name])
+  }
+  // Words like these are also the beginning of names.
+  for (const query of ['to', 'in', 'the', 'a']) expect(look(query, THINGS).hits.length, query).toBeGreaterThan(0)
+  // One word can be a question.
+  const answers = [{ to: 'ganymede' as const, name: 'Ganymede', about: 'Largest moon' }, { to: 'venus' as const, name: 'Venus', about: 'Planet closest to Earth' }]
+  const asked = (query: string) => look(query, THINGS, answers).hits[0]?.name
+  for (const [query, name] of [['largest', 'Ganymede'], ['biggest', 'Ganymede'], ['closest', 'Venus'], ['nearest', 'Venus']]) expect(asked(query), query).toBe(name)
+  for (const query of ['moon', 'planet', 'earth']) expect(look(query, THINGS, answers).hits.map(({ kind }) => kind), query).not.toContain('Largest moon')
+})
+
+test('if only one word fits, that is what they are told', () => {
+  const partly = (query: string) => {
+    const { hits, how } = look(query, THINGS)
+    expect(how, query).toBe('partly')
+    return hits.map(({ name }) => name)
+  }
+  expect(partly('saturn rings')[0]).toBe('Saturn')
+  expect(partly('mars rover')).toEqual(['Mars'])
+  expect(partly('orion nebula')[0]).toBe('Orion')
+  // Another number is another thing, and no typing error.
+  expect(partly('voyager 3')).toEqual(['Voyager 1', 'Voyager 2'])
+  expect(partly('pioneer 7')).toEqual(['Pioneer 10', 'Pioneer 11'])
+  expect(partly('hip 99999')).toEqual([])
+  expect(partly('qqq www')).toEqual([])
 })
 
 test('letters are counted as they are mistyped', () => {
