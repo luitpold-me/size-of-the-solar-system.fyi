@@ -9,13 +9,23 @@ const pathOf = (key: string) => CACHE + createHash('sha256').update(key).digest(
 /** When a file was downloaded, which can be long ago. */
 export const downloaded = async (url: string) => (await stat(pathOf(url))).mtime
 
+const kept = (key: string) => readFile(pathOf(key)).catch((error: NodeJS.ErrnoException) => {
+  if (error.code !== 'ENOENT') throw error
+  return null
+})
+async function keep(key: string, file: Buffer) {
+  await mkdir(CACHE, { recursive: true })
+  // Two scripts may load the same file at once.
+  const part = `${pathOf(key)}.${process.pid}`
+  await writeFile(part, file)
+  await rename(part, pathOf(key))
+  return file
+}
+
 export async function download(url: string, bytes?: [first: number, last: number], page = false) {
-  const path = pathOf(bytes ? `${url} ${bytes}` : url)
-  try {
-    return await readFile(path)
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-  }
+  const key = bytes ? `${url} ${bytes}` : url
+  const here = await kept(key)
+  if (here) return here
   console.log(`Downloading ${url}`)
   // Figshare serves scripts, but none that claims to be a browser.
   const agent = new URL(url).hostname.endsWith('.figshare.com') ? 'node' : 'Mozilla/5.0'
@@ -24,12 +34,7 @@ export async function download(url: string, bytes?: [first: number, last: number
   const file = Buffer.from(await res.arrayBuffer())
   // Some servers report a problem as a web page and still call it a success.
   if (!page && file[0] === 0x3c) throw new Error(`Not a file but a page: ${url}`)
-  await mkdir(CACHE, { recursive: true })
-  // Two scripts may load the same file at once.
-  const part = `${path}.${process.pid}`
-  await writeFile(part, file)
-  await rename(part, path)
-  return file
+  return keep(key, file)
 }
 
 /** A source that is a web page itself. */
@@ -68,3 +73,43 @@ export async function patiently(url: string) {
 }
 /** Asks ESA's archive of Gaia and Hipparcos. */
 export const gaia = async (query: string) => table(await patiently(`https://gea.esac.esa.int/tap-server/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=${encodeURIComponent(query)}`))
+
+const QUEUE = 'https://gea.esac.esa.int/tap-server/tap/async'
+/** The most rows that a job can have. */
+const MOST = 1_000_000
+/**
+ * The same for a large answer: a job in the archive's queue. It is stopped after a minute, so whoever asks for much has to cut the
+ * question into pieces, and to ask for one at a time.
+ */
+export async function gaiaJob(query: string) {
+  const here = await kept(`job ${query}`)
+  if (here) return table(here.toString())
+  for (let left = 12; ; left--) {
+    try {
+      const wait = { signal: AbortSignal.timeout(120_000) }
+      const started = await fetch(QUEUE, { ...wait, method: 'POST', redirect: 'manual', body: new URLSearchParams({ REQUEST: 'doQuery', LANG: 'ADQL', FORMAT: 'csv', PHASE: 'RUN', MAXREC: `${MOST}`, QUERY: query }) })
+      const job = started.headers.get('location')
+      if (!job) throw new Error(`${started.status} from the queue`)
+      let phase = ''
+      do {
+        await pause(3)
+        phase = await (await fetch(`${job}/phase`, { signal: AbortSignal.timeout(30_000) })).text()
+      } while (/PENDING|QUEUED|EXECUTING/.test(phase))
+      // What it does not understand will not get better.
+      if (phase === 'ERROR') throw new TypeError((await (await fetch(`${job}/error`, { signal: AbortSignal.timeout(30_000) })).text()).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 500))
+      if (phase !== 'COMPLETED') throw new Error(`The job was ${phase}`)
+      const answer = await fetch(`${job}/results/result`, { signal: AbortSignal.timeout(300_000) })
+      if (!answer.ok) throw new Error(`${answer.status} for the result`)
+      const file = Buffer.from(await answer.arrayBuffer())
+      const rows = table(file.toString())
+      if (rows.length >= MOST) throw new TypeError('There are more rows than a job can have')
+      console.log(`${rows.length} rows: ${query.slice(0, 60)} … ${query.slice(query.indexOf('WHERE'))}`)
+      await keep(`job ${query}`, file)
+      return rows
+    } catch (error) {
+      if (!left || (error instanceof TypeError && !/fetch failed/.test(error.message))) throw error
+      console.log(`${(error as Error).message}, again in half a minute`)
+      await pause(30)
+    }
+  }
+}
