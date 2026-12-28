@@ -49,7 +49,7 @@ import { Sound } from './sound.ts'
 import { answers } from './answers.ts'
 import { Sky } from './sky.ts'
 import { LoadError, distances, readStars, starCurves } from './stars.ts'
-import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, LY_KM, orbitKm, outlineOf, physical, radiusOf, reachOf, scale, sub, unit, wholeOf } from './system.ts'
+import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, LY_KM, orbitKm, outlineOf, physical, radiusOf, reachOf, scale, sub, tallOf, unit, wholeOf } from './system.ts'
 import { RANGE, fromUnix, now, toUnix } from './time.ts'
 import { KM, formatKm, formatSize, formatSpeed, sig, us } from './units.ts'
 import { firstFlight } from './tour.ts'
@@ -287,7 +287,8 @@ async function start() {
   /** The thing itself, with some space around it. */
   const closeKm = (id: BodyId) => {
     const { glow, reach } = physical(id)!
-    return Math.max(outlineOf(id) * 3.75, glow ? glow.km * 1.3 : 0, reach ? reach * 1.3 : 0)
+    // Of a spacecraft, all of its panels. A single boom may stick out.
+    return Math.max(outlineOf(id) * 3.75, glow ? glow.km * 1.3 : 0, reach ? reach * 1.3 : 0, tallOf(id, t) * 2.3)
   }
   /** What circles what, wherever on their orbits they are: a star and its partner, or a star and the black hole. That is shown with its best known star. 0 for a star that is alone. */
   const groupKm = (id: BodyId): number => {

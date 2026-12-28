@@ -1,4 +1,4 @@
-/** Spacecraft up close: NASA's models, loaded when somebody comes near one, and let go when others need the room. Made by scripts/build-craft.ts. */
+/** Spacecraft up close: models by NASA and ESA, loaded when somebody comes near one, and let go when others need the room. Made by scripts/build-craft.ts. */
 import * as THREE from 'three'
 import type { ModelId } from './bodies.ts'
 import type { Basis } from './camera.ts'
@@ -21,7 +21,7 @@ const SLOW_MS = 800
 const [DRAWN, LOADED] = [1.5, 0.5]
 
 /** From where each of them is seen first, along its own axes: where most of it can be made out. */
-export const SIDES: Record<ModelId, Vec3> = { voyager: [1.3, 1, 0.7], cassini: [1.3, 1, 0.7], webb: [1, -1.3, 0.6], dart: [1.1, 0.8, -0.7], juice: [0.9, 1.1, 0.9], bepicolombo: [1, 1.1, 0.9], clipper: [1.2, 0.5, 0.9], parker: [1.1, 0.7, 0.8], messenger: [1.1, 0.7, 0.8], pioneer: [1.3, 1, 0.7], newhorizons: [1, 1.3, 0.7], galileo: [1.3, 0.6, 0.5], juno: [1, 1.2, 0.9], ulysses: [1.2, 1, 0.8] }
+export const SIDES: Record<ModelId, Vec3> = { voyager: [1.3, 1, 0.7], cassini: [1.3, 1, 0.7], webb: [1, -1.3, 0.6], dart: [-0.9, 0.8, 0.8], juice: [0.9, 1.1, 0.9], bepicolombo: [1, 1.1, 0.9], clipper: [1.2, 0.5, 0.9], parker: [1.1, 0.7, 0.8], messenger: [1.1, 0.7, 0.8], pioneer: [1.3, 1, 0.7], newhorizons: [1, 1.3, 0.7], galileo: [1.3, 0.6, 0.5], juno: [1, 1.2, 0.9], ulysses: [1.2, 1, 0.8] }
 /** The lamp for what the Sun does not reach, compared with the one for globes. Most of Webb never sees the Sun. */
 const LAMP = 3
 
@@ -35,7 +35,7 @@ function drop(picture: THREE.Texture) {
   ;(picture.image as ImageBitmap).close()
 }
 
-/** What both Voyagers share. */
+/** Keeps the models. Two spacecraft can wear the same one. */
 export class Hangar {
   private readonly there = new Map<ModelId, Loaded>()
   private readonly asked = new Set<ModelId>()
@@ -212,8 +212,9 @@ export class Craft implements Solid {
   private readonly hangar: Hangar
   private readonly news: News
   private loaded: Loaded | null = null
-  /** The parts that are there on the date shown. */
+  /** The parts that are there on the date shown, and how far they are turned. */
   private shown = ''
+  private turned = 0
   private sun: Vec3 = [0, 0, 1]
 
   constructor(model: ModelId, hangar: Hangar, news: News) {
@@ -280,11 +281,21 @@ export class Craft implements Solid {
   /** Puts together what is there at a moment, with everything turned as it was then, to a degree. */
   private fit(t: number, bend: number) {
     const there = partsAt(this.info, t)
-    const key = [bend, ...there].join()
-    if (key === this.shown) return
-    this.shown = key
+    const key = there.join()
+    if (key === this.shown && bend === this.turned) return
     const { uv, look, nets, ...plain } = this.loaded!.hull
     const { position, normal } = bent(plain, nets, this.info, bend)
+    this.turned = bend
+    if (key === this.shown) {
+      // The rest is on the graphics card already.
+      const { attributes } = this.mesh.geometry as THREE.BufferGeometry<{ position: THREE.BufferAttribute; normal: THREE.BufferAttribute }>
+      attributes.position.array = position
+      attributes.normal.array = normal
+      attributes.position.needsUpdate = attributes.normal.needsUpdate = true
+      this.shade.forget()
+      return
+    }
+    this.shown = key
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(position, 3))
     g.setAttribute('normal', new THREE.BufferAttribute(normal, 3, true))

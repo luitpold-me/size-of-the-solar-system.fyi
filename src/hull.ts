@@ -9,6 +9,8 @@ export interface HullPart {
   /** How deep the dents are, if not as in the picture. */
   deep?: number
   hinge?: Hinge
+  /** Where it begins and ends along the y axis, km. That axis stands upright in the first view. */
+  tall: [low: number, high: number]
   /** It was only there from or until then, days since J2000. */
   from?: number
   until?: number
@@ -17,6 +19,8 @@ export interface HullPart {
 export interface Hinge {
   at: number[]
   about: 0 | 1 | 2
+  /** The axis for angles below 0, of wings that do both: fold back, and turn around their length. */
+  below?: 0 | 1 | 2
   /** Which way it goes, if two wings turn against each other. */
   by: 1 | -1
   /** Degrees that lead from the model to where the angle is 0. */
@@ -41,6 +45,14 @@ export interface HullInfo {
 
 /** Which parts are there at a moment. */
 export const partsAt = ({ parts }: HullInfo, t: number) => parts.map(({ from = -Infinity, until = Infinity }) => t >= from && t < until)
+
+/** How far a spacecraft sticks out both upward and downward at a moment, km. A single boom does not count. */
+export function tallAt(info: HullInfo, t: number) {
+  const there = partsAt(info, t)
+  let [low, high] = [0, 0]
+  info.parts.forEach(({ tall }, i) => there[i] && ([low, high] = [Math.min(low, tall[0]), Math.max(high, tall[1])]))
+  return Math.min(-low, high)
+}
 
 /** Steps of a place in a picture. It can lie beyond the edge, where the picture repeats. */
 export const UV_STEPS = 4096
@@ -88,9 +100,11 @@ export function bent(hull: Pick<Hull, 'position' | 'normal'>, nets: Uint32Array[
   const [position, normal] = [hull.position.slice(), hull.normal.slice()]
   parts.forEach(({ hinge }, i) => {
     if (!hinge) return
-    const angle = ((hinge.by * bend + hinge.zero) * Math.PI) / 180
+    const below = hinge.below !== undefined && bend < 0
+    const about = below ? hinge.below! : hinge.about
+    const angle = ((below ? bend : hinge.by * bend + hinge.zero) * Math.PI) / 180
     const [sin, cos] = [Math.sin(angle), Math.cos(angle)]
-    const [a, b] = [(hinge.about + 1) % 3, (hinge.about + 2) % 3]
+    const [a, b] = [(about + 1) % 3, (about + 2) % 3]
     const [ma, mb] = [hinge.at[a] / step, hinge.at[b] / step]
     // Parts share no corners, but the triangles of one do.
     let next = nets[i][0]

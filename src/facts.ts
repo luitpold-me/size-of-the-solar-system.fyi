@@ -610,40 +610,40 @@ const CRAFT: Record<ModelId, { by: SourceId; what?: string; size: Omit<Fact, 'ma
   pioneer: {
     by: 'pioneerModel',
     size: { label: tr('Width of its antenna'), value: formatSize(0.00274, 3), source: ['pioneerCraft'] },
-    notes: [{ text: tr('Its antenna points to Earth, because that is how the probe stayed in touch. All of it spins around that line 4 to 8 times a minute, which is not shown. After the last contact nobody knows where it points. Only the direction of the antenna is real here, not how far the probe is turned around it.'), source: ['pioneerCraft', 'pioneerSpin'] }],
+    notes: [{ text: tr('Its antenna points to Earth, because that is how the probe stayed in touch. All of it spins around that line 4 to 8 times a minute, which is not shown. After the last contact nobody knows where it points.'), source: ['pioneerCraft', 'pioneerSpin'] }],
   },
   newhorizons: {
     by: 'newhorizonsModel',
     size: { label: tr('Width of its antenna'), value: formatSize(0.0021, 2), source: ['newhorizonsCraft'] },
-    notes: [{ text: tr('Its antenna points to Earth, as it does for most of the flight. All of it then spins around that line 5 times a minute, which is not shown. To take pictures of Jupiter, Pluto, and Arrokoth, it stopped spinning and turned to them. That is not shown, either. Only the direction of the antenna is real here, not how far the probe is turned around it.'), source: ['newhorizonsBuilt', 'newhorizonsSpin'] }],
+    notes: [{ text: tr('Its antenna points to Earth, as it does for most of the flight, and is assumed to keep doing so. All of it then spins around that line 5 times a minute, which is not shown. To take pictures of Jupiter, Pluto, and Arrokoth, it stopped spinning and turned to them. That is not shown, either.'), source: ['newhorizonsBuilt', 'newhorizonsSpin'] }],
   },
   galileo: {
     by: 'galileoModel',
     size: { label: tr('Reach of its boom'), value: formatSize(0.0109, 3), source: ['galileoBoom'] },
     notes: [
-      { text: tr('Until February 1993, its antenna pointed to the Sun most of the time and stayed folded in the shade. After that, it pointed to Earth. The half with the antenna spins around that line 3 times a minute, and the half with the cameras stands still. That is not shown. Only the direction of the antenna is real here, not how far the probe is turned around it.'), source: ['galileoRadio', 'galileoTurned', 'galileoHost'] },
-      { text: tr('On April 11, 1991, its main antenna was to open like an umbrella, and got stuck. Nobody has seen that. The shape here is the one that engineers have worked out. It never opened, and Galileo sent everything with a small one.'), source: ['galileoStuck', 'galileoRadio', 'galileoPrint'] },
-      { text: tr('On July 13, 1995, it released a probe into the air of Jupiter. That sat at the other end, and is gray here, because the file has no color for it.'), source: ['galileoProbe', 'galileoPrint'] },
+      { text: tr('Until February 1993, its antenna pointed to the Sun most of the time, and after that to Earth. The half with the antenna spins around that line 3 times a minute, and the half with the cameras stands still. That is not shown.'), source: ['galileoRadio', 'galileoTurned', 'galileoHost'] },
+      { text: tr('On April 11, 1991, its main antenna was to open like an umbrella, and got stuck. Nobody has seen that. The shape here is the one that engineers have worked out. Galileo sent everything with small antennas instead.'), source: ['galileoStuck', 'galileoRadio', 'galileoPrint'] },
+      { text: tr('On July 13, 1995, it released a probe, which fell into the air of Jupiter in December. That sat at the other end, and is gray here, because the file has no color for it.'), source: ['galileoProbe', 'galileoPrint'] },
     ],
   },
   juno: {
     by: 'junoModel',
     size: { label: tr('Width of its antenna'), value: formatSize(0.0025, 2), source: ['junoRadio'] },
-    notes: [{ text: tr('Its antenna and its panels face Earth, except close to the Sun: until October 2011, and from June to November 2013, they faced the Sun. All of it spins around that line 1 to 5 times a minute, which is not shown. On some passes of Jupiter it turns elsewhere for a few hours, and that is not shown, either. Only the direction of the antenna is real here, not how far the probe is turned around it.'), source: ['junoRadio', 'junoTurned', 'junoPasses'] }],
+    notes: [{ text: tr('Its antenna and its panels face Earth, except close to the Sun: until October 2011, and from June to October 2013, they faced the Sun. That they keep facing Earth is assumed. All of it spins around that line 1 to 5 times a minute, which is not shown. On some passes of Jupiter it turns elsewhere for a few hours, and that is not shown, either.'), source: ['junoRadio', 'junoTurned', 'junoPasses'] }],
   },
   ulysses: {
     by: 'ulyssesModel',
-    size: { label: tr('Wires, from tip to tip'), value: formatSize(0.0725, 3), source: ['ulyssesBuilt'] },
+    size: { label: tr('Span of its wires'), value: formatSize(0.0725, 3), source: ['ulyssesBuilt'] },
     notes: [
-      { text: tr('Its antenna points to Earth, because that is how the probe stayed in touch. All of it spins around that line 5 times a minute, which is not shown. After the last contact in June 2009 nobody knows where it points. Only the direction of the antenna is real here, not how far the probe is turned around it.'), source: ['ulyssesBuilt', 'ulyssesEnd'] },
+      { text: tr('Its antenna points to Earth, because that is how the probe stayed in touch. All of it spins around that line 5 times a minute, which is not shown. After the last contact in June 2009 nobody knows where it points.'), source: ['ulyssesBuilt', 'ulyssesEnd'] },
       { text: tr('Two wires as thin as a ribbon stick out to the sides. They came out in November 1990, four weeks after the launch, and are here from the start.'), source: ['ulyssesBuilt', 'ulyssesWires'] },
     ],
   },
   clipper: {
     by: 'clipperModel',
-    size: { label: tr('Panels, from tip to tip'), value: formatSize(0.0305, 3), source: ['clipperCraft'] },
+    size: { label: tr('Span of its panels'), value: formatSize(0.0305, 3), source: ['clipperCraft'] },
     notes: [
-      { text: tr('Closer to the Sun than about twice as far as Earth, its antenna points to the Sun and shades the rest: until May 2025, and from April 2026 to March 2027. Otherwise, it points to Earth. The panels turn to the Sun, but from September to November 2026, they were turned away from it. What comes after December 5, 2026, is the plan, and how it will turn from May 2030 on is not known here.'), source: ['clipperTurned', 'clipperShade'] },
+      { text: tr('Within about twice Earth’s distance from the Sun, its antenna points to the Sun and shades the rest: until May 2025, and from April 2026 to March 2027. Otherwise, it points to Earth. The panels turn to the Sun, but from September to November 2026, they were turned away from it. What comes after December 5, 2026, is the plan, and how it will turn from May 2030 on is not known here. How far it is turned around the direction of its antenna is not real here.'), source: ['clipperTurned', 'clipperShade'] },
       { text: tr('The boom came out on November 5, 2024. The radar antennas on the panels followed in the weeks after. They are shown from November 25 on, when NASA said that they were out.'), source: ['clipperBoom', 'clipperRadar'] },
     ],
   },
@@ -651,43 +651,43 @@ const CRAFT: Record<ModelId, { by: SourceId; what?: string; size: Omit<Fact, 'ma
     by: 'parkerModel',
     size: { label: tr('Width of its heat shield'), value: formatSize(0.0023, 2), source: ['parkerCraft'] },
     notes: [
-      { text: tr('Close to the Sun, its shield always points there. Until early 2021, when its orbit still led farther out, it leaned to the side by up to 45° out there, and later by less, because the rest needed some warmth. For some of these times, only the plan is known here. Short turns are not shown.'), source: ['parkerTurned', 'parkerHeat'] },
-      { text: tr('The closer it comes, the farther it folds its wings back, until only their tips are in the light. In flight, their temperature decides how far. The angles here are from the plan.'), source: ['parkerTurned', 'parkerCraft', 'parkerHeat'] },
+      { text: tr('Within about 0.7 times Earth’s distance from the Sun, its shield always points there. Farther out, it leaned to the side for weeks, by up to 45°, so that its antennas could reach Earth. About once a day it leaned over to the other side then, which is not shown. How it leans after November 17, 2026, is not known here, so the shield just points to the Sun.'), source: ['parkerTurned', 'parkerHeat'] },
+      { text: tr('The closer it comes, the farther it folds its wings back, until only their tips are in the light. In flight, their temperature decides how far, and the angles here are from the plan. While it leans, the wings turn back to the Sun.'), source: ['parkerTurned', 'parkerCraft', 'parkerHeat'] },
     ],
   },
   messenger: {
     by: 'messengerModel',
-    size: { label: tr('Panels, from tip to tip'), value: formatSize(0.006, 1), source: ['messengerCraft'] },
+    size: { label: tr('Span of its panels'), value: formatSize(0.006, 1), source: ['messengerCraft'] },
     notes: [
-      { text: tr('Its sunshade points to the Sun. Three times before June 2006, when it was about as far out as Earth, it flew with its back to the Sun to stay warm. Close to Mercury, its panels were turned away from the Sun, by angles that are not known here. Only the direction of the shade is real here, not how far the probe is turned around it.'), source: ['messengerTurned', 'messengerLast', 'messengerPanels'] },
+      { text: tr('Its sunshade points to the Sun. Before June 2006, it flew three times with its back to the Sun to stay warm, about as far out as Earth, and turned its panels around. Close to Mercury, its panels were turned away from the Sun, by angles that are not known here. Only the direction of the shade is real here, not how far the probe is turned around it.'), source: ['messengerTurned', 'messengerLast', 'messengerPanels'] },
       { text: tr('The boom came out on March 8, 2005. Before that it was folded, and is not shown.'), source: ['messengerBoom'] },
     ],
   },
   dart: {
     by: 'dartModel',
-    what: tr('Up close you see a model by NASA. It is brought to its true size by one published length. The file has no colors, so all of it is plain gray.'),
+    what: tr('Up close you see a model by NASA. It is brought to its true size by one published length. The file has no colors, so all of it is plain gray. In the shadow of a planet, it stays lit here.'),
     size: { label: tr('Each panel'), value: formatSides([0.0086, 0.0023], 2), source: ['dartCraft'] },
     notes: [
-      { text: tr('The end with its engine points to the Sun here, and from August 11, 2022, on, its camera points to Didymos. That is how it was turned on most days on which it took pictures. In between, it also turned to stars and to Jupiter, which is not shown. Its panels follow the Sun.'), source: ['dartPictures', 'dartReport'] },
+      { text: tr('The end with its engine points to the Sun here, as on about half of the days on which it took pictures. On the others, it turned to stars or to Jupiter. From August 11, 2022, on, its camera points to Didymos, as it really did. Its panels follow the Sun. Before that day, how far the probe is turned around that line is not real here.'), source: ['dartPictures', 'dartReport'] },
       { text: tr('On September 11, 2022, it released LICIACube, a small probe that watched the impact. The box it had been in stayed on DART.'), source: ['dartCube', 'dartReport'] },
     ],
   },
   juice: {
     by: 'juiceModel',
-    what: tr('Up close you see a model by ESA at its true size. The file has no colors, so all of it is plain gray.'),
-    size: { label: tr('Panels, from tip to tip'), value: formatSize(0.027, 2), source: ['juiceCraft'] },
+    what: tr('Up close you see a model by ESA at its true size. The file has no colors, so all of it is plain gray. In the shadow of a planet, it stays lit here.'),
+    size: { label: tr('Span of its panels'), value: formatSize(0.027, 2), source: ['juiceCraft'] },
     notes: [
-      { text: tr('Closer to the Sun than about 1.35 times as far as Earth, its antenna points there and shades the rest. Farther out, it points to Earth. What comes after December 2026 is the plan. About once a day it turns halfway around that line, which is not shown.'), source: ['juiceTurned', 'juiceShade'] },
-      { text: tr('Its panels have been turned 70° away from the Sun since the launch. How they will be turned from February 2027 to March 2029 is not known here, so they stay like that until then.'), source: ['juiceTurned', 'juicePanels'] },
+      { text: tr('Within about 1.35 times Earth’s distance from the Sun, its antenna points there and shades the rest. Farther out, it points to Earth. What comes after December 2026 is the plan. From July 2023 to July 2025, it turned halfway around the direction of its antenna about once a day, which is not shown.'), source: ['juiceTurned', 'juiceShade'] },
+      { text: tr('Since the launch, its panels have been turned 70° away from the direction of its antenna. How they will be turned from February 2027 to March 2029 is not known here, so they just face the Sun until then. After that, they do so in the plan.'), source: ['juiceTurned', 'juicePanels'] },
       { text: tr('Its booms and antennas came out one by one in the six weeks after the launch. The long antenna of its radar was stuck at first, and was out on May 12, 2023.'), source: ['juiceTurned', 'juiceRadar'] },
     ],
   },
   bepicolombo: {
     by: 'bepiModel',
-    what: tr('Up close you see a model by ESA at its true size. The file has no colors, so all of it is plain gray.'),
+    what: tr('Up close you see a model by ESA at its true size. The file has no colors, so all of it is plain gray. In the shadow of a planet, it stays lit here.'),
     size: { label: tr('Width of its antenna'), value: formatSize(0.0011, 2), source: ['bepiCraft'] },
     notes: [
-      { text: tr('The closer it comes to the Sun, the farther its large panels are turned away from it, by up to 80°. While its ion engines ran, they faced the Sun more. That is shown only for the longest of those times. Only the side that points to the Sun is real here, not how far it is turned around that line.'), source: ['bepiTurned', 'bepiPanels', 'bepiCruise'] },
+      { text: tr('The closer it comes to the Sun, the farther its large panels are turned away from it, by up to 80°. While its ion engines ran, they faced the Sun more. That is shown for the longer of those times, with one angle for each. Only the side that points to the Sun is real here, not how far it is turned around that line.'), source: ['bepiTurned', 'bepiPanels', 'bepiCruise'] },
       { text: tr('On September 3, 2026, the module with the engines and the large panels left. On December 9, the Japanese orbiter Mio followed, which had sat in the sunshield. In between, all of it slowly turned around the line to the Sun, which is not shown.'), source: ['bepiApart', 'bepiMio', 'bepiTurned'] },
     ],
   },
@@ -863,7 +863,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
     if (path) notes.push(path)
     const { model } = info(id)
     if (model) notes.push(
-      { text: CRAFT[model].what ?? tr('Up close you see a model by NASA. It is brought to its true size by one published length, and others can be off by up to a sixth. Its colors and how it shines were chosen by artists, not measured.'), source: [CRAFT[model].by] },
+      { text: CRAFT[model].what ?? tr('Up close you see a model by NASA. It is brought to its true size by one published length, and others can be off by up to a quarter. Its colors and how it shines were chosen by artists, not measured. In the shadow of a planet, it stays lit here.'), source: [CRAFT[model].by] },
       ...CRAFT[model].notes)
     else notes.push({ text: tr('Only its position is shown. At true scale it is far too small to see.'), source: ['horizons'] })
     if (patched) notes.push({ text: tr('JPL has two slightly different paths for its flybys, one around the Sun and one around the planet. Close to a planet the second is used, with a slow change between them over the months before and after.'), source: ['horizons'] })

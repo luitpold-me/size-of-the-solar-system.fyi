@@ -155,9 +155,10 @@ Models of spacecraft (craft-*.bin, craft-*.webp, craft.json)
 
   Changed: size, file format, colors, and shine. Parts that were there at different times are apart, and panels can turn.
   James Webb, Europa Clipper, DART, Juice, and BepiColombo have fewer triangles. The long antennas of Voyager, the wires
-  and a boom of Ulysses, and the boom of MESSENGER are brought to their real length. One part of the flap at the end of
-  James Webb is replaced by the mirror image of another. The small dish of Juice is moved to its mount. The files made
-  from the models of ESA are under the same license as those.
+  and a boom of Ulysses, the boom of MESSENGER, and the probe of Galileo are brought to their real size. The radar
+  antennas of Europa Clipper are moved to the other edge of its panels, and the small dish of Juice to its mount. One part
+  of the flap at the end of James Webb is replaced by the mirror image of another. The files made from the models of ESA
+  are under the same license as those.
 
 
 Hubble OPAL program: clouds of Jupiter and Saturn, brightness and color of the rings

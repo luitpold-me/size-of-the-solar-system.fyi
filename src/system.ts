@@ -8,7 +8,7 @@ import suns from './data/suns.json' with { type: 'json' }
 import { cross } from './elements.ts'
 import type { Curve, Track, Vec3 } from './ephemeris.ts'
 import type { SourceId } from './facts.ts'
-import type { HullInfo } from './hull.ts'
+import { tallAt, type HullInfo } from './hull.ts'
 import { PAIRS } from './pairs.ts'
 import { RANGE } from './time.ts'
 
@@ -97,16 +97,23 @@ for (const { ids, days, from } of PAIRS) for (const id of ids as BodyId[]) PHYSI
 // A black hole hides what is behind its shadow, which is wider than its horizon. So that is what one can come close to, point at, and see.
 PHYSICAL.sgra = { radii: Array(3).fill(HOLE.shadowKm), gm: HOLE.gm, glow: { km: GLOW.reach * HOLE.horizonKm, axis: HOLE.axis }, color: [0, 0, 0], from: { mass: 'centerOrbits', size: 'horizon' } }
 for (const { id, days, from } of CLOSE_STARS) PHYSICAL[id] = { orbitDays: days, from: { orbit: from[0] } }
+/** The script that builds a new model reads this file, too, before there is anything about it. */
+const HULLS = craft as unknown as Partial<Record<ModelId, HullInfo>>
 for (const { id, model } of BODIES) {
-  // The script that builds a new model reads this file, too, before there is anything about it.
-  const hull = model && (craft as unknown as Partial<Record<ModelId, HullInfo>>)[model]
+  const hull = model && HULLS[model]
   if (hull) PHYSICAL[id] = { radii: Array(3).fill(hull.core), reach: hull.frame ?? hull.reach, from: {} }
 }
 export const physical = (id: BodyId): Physical | undefined => PHYSICAL[id]
 /** How far from its middle something reaches, km, with the booms of a spacecraft, but not with wires that are far longer. */
 export const wholeOf = (id: BodyId) => physical(id)?.reach ?? outlineOf(id)
+/** How far a spacecraft sticks out both upward and downward at a moment, km, 0 for everything else. */
+export const tallOf = (id: BodyId, t: number) => {
+  const { model } = info(id)
+  const hull = model && HULLS[model]
+  return hull ? Math.min(tallAt(hull, t), wholeOf(id)) : 0
+}
 
-/** Largest radius, km. Most probes and moons of unknown size are points. */
+/** Largest radius, km. Probes without a model and moons of unknown size are points. */
 export const radiusOf = (id: BodyId) => physical(id)?.radii?.[0] ?? 0
 /** Radius of what the eye sees, km. Thick haze hides the ground and makes a body look wider. */
 export const outlineOf = (id: BodyId) => {

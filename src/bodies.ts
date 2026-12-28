@@ -14,7 +14,7 @@ const moon = (name: string, parent: string, rank = 2, more = {}) => ({ name, kin
 const asteroid = (name: string, more = {}) => ({ name, kind: 'Asteroid', look: 'moon' as Look, rank: 1.5, minor: true, ...more })
 const probe = (name: string, more = {}) => ({ name, kind: 'Space probe', also: 'Spacecraft', look: 'probe' as Look, rank: 2.6, ...more })
 const leaving = (name: string, more = {}) => probe(name, { rank: 3, leaving: true, ...more })
-/** Spacecraft that can be seen up close. The two Voyagers are the same. */
+/** Spacecraft that can be seen up close. The two Voyagers are the same, and so are the two Pioneers. */
 export type ModelId = 'voyager' | 'cassini' | 'webb' | 'pioneer' | 'newhorizons' | 'galileo' | 'juno' | 'ulysses' | 'clipper' | 'parker' | 'messenger' | 'dart' | 'juice' | 'bepicolombo'
 
 interface Entry {

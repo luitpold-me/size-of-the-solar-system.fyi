@@ -1,5 +1,5 @@
 /**
- * Packs NASA's models of spacecraft for the browser: in one frame, at their true size, and without details that are
+ * Packs models of spacecraft by NASA and ESA for the browser: in one frame, at their true size, and without details that are
  * smaller than a few millimeters. `node scripts/build-craft.ts webb` builds only this one.
  */
 import { readFile, writeFile } from 'node:fs/promises'
@@ -71,6 +71,7 @@ const print = (folder: string, name: string) => encodeURI(`${REPO}/3D Printing/$
 const stretch = (x: number, from: number, was: number, is: number) => ((x - from) * Math.sign(was) <= 0 ? x : from + ((x - from) * (is - from)) / (was - from))
 /** The parts of Galileo's main antenna, on both sides of the day on which it got stuck. The dish below it is a sunshade, and stays. */
 const upFront = ({ low, high }: Bounds) => low[2] > 1.24 && Math.max(high[0], high[1], -low[0], -low[1]) < 1.35
+const AROUND: Vec3[] = [[-1, 0, 0], [0, -1, 0], [0, 0, 1]]
 const [MESH, FOLDED] = [[0.706, 0.4, 0.047], ({ low, high }: Bounds) => high[2] - low[2] > 2]
 /** What is known of a file without colors. */
 const GRAY = [0.4, 0.4, 0.4]
@@ -110,8 +111,8 @@ const SOURCES: Record<ModelId, Source> = {
     without: (p) => p.material.name === 'norm_trans',
     turn: ([x, y, z]) => [x, -y, -z],
     middle: [0, 0, 0], core: 1.9,
-    // The antenna: https://www.nasa.gov/wp-content/uploads/static/history/SP-349/ch3.htm
-    published: 2.74, measure: (parts) => wide(0, (p) => p.material.name === 'dish_AO')(parts),
+    // The antenna: https://www.nasa.gov/wp-content/uploads/static/history/SP-349/ch3.htm. Along the other axis, its edge has two notches.
+    published: 2.74, measure: wide(1, (p) => p.material.name === 'dish_AO'),
   },
   newhorizons: {
     url: `${PAGES}/n/New_Horizons.glb`,
@@ -132,17 +133,19 @@ const SOURCES: Record<ModelId, Source> = {
     // Its foil is purple in the file, but called black.
     paint: { 'bus:black': [0.05, 0.05, 0.05] },
     more: [
+      // Turned halfway around, because both files have the antenna open away from the boom with the small one, which is on the other side in this one.
       // Folded until April 11, 1991: https://descanso.jpl.nasa.gov/DPSummary/Descanso5--Galileo_new.pdf. The hour is not in there.
-      { url: print('Galileo', 'Galileo stowed'), scale: 17.4905, pick: (b) => upFront(b) && FOLDED(b), color: MESH, until: '1991-04-11T12:00:00Z' },
-      { url: print('Galileo', 'Galileo'), scale: 17.4905, pick: (b) => upFront(b) && FOLDED(b), color: MESH, from: '1991-04-11T12:00:00Z' },
-      { url: print('Galileo', 'Galileo'), scale: 17.4905, pick: (b) => upFront(b) && !FOLDED(b), color: [0.05, 0.05, 0.05] },
-      // The probe for the air of Jupiter: https://nssdc.gsfc.nasa.gov/planetary/galileo.html
-      { url: print('Galileo', 'Galileo'), scale: 17.4905, pick: ({ low, high }) => low[2] < -1.4 && high[2] < -0.5 && high[0] < 0.73 && low[0] > -0.73, color: [0.3, 0.3, 0.3], until: '1995-07-13T05:30:00Z' },
+      { url: print('Galileo', 'Galileo stowed'), scale: 17.4905, pick: (b) => upFront(b) && FOLDED(b), rows: AROUND, color: MESH, until: '1991-04-11T12:00:00Z' },
+      { url: print('Galileo', 'Galileo'), scale: 17.4905, pick: (b) => upFront(b) && FOLDED(b), rows: AROUND, color: MESH, from: '1991-04-11T12:00:00Z' },
+      { url: print('Galileo', 'Galileo'), scale: 17.4905, pick: (b) => upFront(b) && !FOLDED(b), rows: AROUND, color: [0.05, 0.05, 0.05] },
+      // The probe for the air of Jupiter, https://nssdc.gsfc.nasa.gov/planetary/galileo.html, 1.27 m wide by https://science.nasa.gov/mission/galileo/.
+      // Its edge sits on the open end of the body.
+      { url: print('Galileo', 'Galileo'), scale: 15, at: [0, 0, -22.8], pick: ({ low, high }) => low[2] < -1.4 && high[2] < -0.5 && high[0] - low[0] > 1.4 && high[1] < 0.73, color: [0.3, 0.3, 0.3], until: '1995-07-13T05:30:00Z' },
     ],
   },
   juno: {
     url: `${PAGES}/j/Juno.glb`,
-    // Stickers that are clear in the file.
+    // Stickers that are mostly clear in the file: thin black crosses on the cover of the antenna, and one small part.
     without: (p) => ['transparent', 'crosses', 'tex_01_A'].includes(p.material.name),
     turn: ([x, y, z]) => [z, x, y],
     middle: [0, 0, 0], core: 2.7,
@@ -156,7 +159,7 @@ const SOURCES: Record<ModelId, Source> = {
     middle: [0, 0, 0], core: 2, frame: 8.5,
     // The antenna: https://sci.esa.int/web/ulysses/31016-engineering. The wires are 72.5 m from tip to tip there, and the boom behind it is 7.5 m long.
     published: 1.65, measure: wide(0, (p) => p.material.name === 'AO_dish'),
-    mend: ([x, y, z]) => [stretch(stretch(x, 1.4, 38.49, 36.25), -1.4, -38.45, -36.25), stretch(y, -0.7, -10.04, -8.2), z],
+    mend: ([x, y, z]) => [stretch(stretch(x, 1.4, 38.49, 36.25), -1.4, -38.45, -36.25), stretch(y, -0.7, -10.04, -7.94), z],
   },
   clipper: {
     url: `${PAGES}/c/clipper_spacecraft.glb`,
@@ -172,8 +175,12 @@ const SOURCES: Record<ModelId, Source> = {
       // The day on which NASA said that they are out: https://www.jpl.nasa.gov/news/nasas-europa-clipper-millions-of-miles-down-instruments-deploying/
       { pick: (path) => path.at(-1) === 'reason', from: '2024-11-25T12:00:00Z' },
     ],
-    // The panels, with the radar antennas on them.
-    hinges: [{ pick: (_, __, name) => ['clipper_solar_cells', 'clipper_solar_cells_chassis', 'clipper_reason'].includes(name), at: [-1.76, 0, 0], about: 1, by: 1, zero: 90 }],
+    hinges: [
+      { pick: (_, __, name) => ['clipper_solar_cells', 'clipper_solar_cells_chassis'].includes(name), at: [-1.76, 0, 0], about: 1, by: 1, zero: 90 },
+      // The radar antennas turn with the panels. The model has them on the wrong edge: they belong on the one toward the antenna while the cells
+      // look out of the other side, https://naif.jpl.nasa.gov/pub/naif/EUROPACLIPPER/kernels/spk/clipper_struct_v03.bsp
+      { pick: (_, __, name) => name === 'clipper_reason', at: [-1.76, 0, 0], about: 1, by: 1, zero: -90 },
+    ],
     bake: (p) => !/solar_cells$|blanket/.test(p.material.name),
     slack: 0.008,
   },
@@ -194,7 +201,7 @@ const SOURCES: Record<ModelId, Source> = {
     // From the root of the arm on, on both sides.
     hinges: ([1, -1] as const).map((side) => ({
       pick: (path: string[], { low, high }: Bounds, name: string) => (path.includes('solarArray_arms') || ((name === 'PSP' || name === 'shiny_panel') && low[1] > -0.5 && high[1] < 0.5)) && (side > 0 ? low[0] > 0.5 : high[0] < -0.5),
-      at: [0, side * 0.56, -0.04], about: 0, by: -side as 1 | -1, zero: 0,
+      at: [0, side * 0.56, -0.04], about: 0, below: 1, by: -side as 1 | -1, zero: 0,
     })),
   },
   messenger: {
@@ -205,6 +212,8 @@ const SOURCES: Record<ModelId, Source> = {
     // The panels, from tip to tip: https://www.jhuapl.edu/sites/default/files/2023-03/MESSENGER_Launch_Press_Kit.pdf. The boom is 3.6 m long there.
     published: 6, measure: wide(2, () => true),
     mend: ([x, y, z]) => [stretch(x, -0.95, -3.737, -4.55), y, z],
+    // From where the arms leave the body: https://naif.jpl.nasa.gov/pub/naif/pds/data/mess-e_v_h-spice-6-v1.0/messsp_1000/data/fk/msgr_v231.tf
+    hinges: [{ pick: (_, { low, high }) => low[2] > 0.94 || high[2] < -0.94, at: [0.013, 0, 0.01], about: 1, by: 1, zero: 0 }],
     // The second hinge opened about an hour and a half after the turn: https://spaceflightnow.com/news/n0503/08messenger/
     dated: [{ pick: (_, { low }) => low[0] < -1.3, from: '2005-03-08T18:15:00Z' }],
   },
@@ -232,6 +241,19 @@ const SOURCES: Record<ModelId, Source> = {
     published: 1, measure: () => 1,
     more: [
       juice('bus_v07', [0, 0, 0]),
+      // Its instruments. The star trackers and the two small cameras are part of the body.
+      juice('gala_v02', [0.9906, 0.058, 3.4441], [[1, 0, -0.0009], [0, 1, -0.0002], [0.0009, 0.0002, 1]]),
+      juice('janus_v02', [1.0731, 0.5242, 3.502], [[1, 0.0011, -0.0019], [-0.0011, 1, 0.0009], [0.0019, -0.0009, 1]]),
+      juice('majis_v02', [1.3987, 0.2343, 3.2223], [[0.9999, -0.0143, -0.0043], [0.0142, 0.9999, -0.0055], [0.0044, 0.0055, 1]]),
+      juice('navcam1_v01', [0.9023, -0.4244, 3.3644], [[1, -0.0025, 0.0031], [0.0025, 1, 0.0001], [-0.0031, -0.0001, 1]]),
+      juice('navcam2_v01', [1.1059, -0.563, 3.3644], [[1, 0, -0.0029], [0, 1, -0.0082], [0.0029, 0.0082, 1]]),
+      juice('pep_jdc_v02', [1.3729, 0.1817, 0.2173], [[0, 0.7071, 0.7071], [1, 0, 0], [0, 0.7071, -0.7071]]),
+      juice('pep_jei_v02', [-0.4791, -0.6864, 3.8751]),
+      juice('pep_jeni_v02', [0.3, -0.7836, 3.6397], [[1, 0, 0], [0, 0.9848, 0.1736], [0, -0.1736, 0.9848]]),
+      juice('pep_jna_v02', [-0.2467, -0.9783, 3.7934]),
+      juice('pep_nim_v02', [-0.1156, -0.6441, 3.9112]),
+      juice('swi_v03', [1.4242, -0.3792, 3.5578]),
+      juice('uvs_v01', [1.43, 1.141, 3.191], [[0.0008, 0.001, 1], [0, -1, 0.001], [1, 0, -0.0008]]),
       // The news: https://www.esa.int/Newsroom/Press_Releases/ESA_s_Juice_lifts_off_on_quest_to_discover_secrets_of_Jupiter_s_icy_moons
       ...([['sapy_v02', 1, [[-0.9395, 0, -0.3424], [0, 1, 0], [0.3424, 0, -0.9395]]], ['samy_v02', -1, [[0.9395, 0, -0.3424], [0, -1, 0], [-0.3424, 0, -0.9395]]]] as [string, number, Vec3[]][]).map(([file, side, rows]) => (
         { ...juice(file, [0.0194, side, 1.6519], rows), from: '2023-04-14T13:33:00Z', hinge: { at: [1.6519, side, -0.0194], about: 1, by: 1, zero: 70 } as Hinge })),
@@ -437,12 +459,12 @@ async function build(id: ModelId) {
   }
 
   // The solar cells of some repeat their picture more often than there is room for in the finest steps.
-  const steps = parts.some((p) => p.uv?.some((x) => Math.abs(x) >= 32767 / UV_STEPS)) ? UV_STEPS / 4 : UV_STEPS
+  const steps = parts.some((p) => (p.material.picture ?? p.material.dents) !== undefined && !source.bake?.(p) && p.uv?.some((x) => Math.abs(x) >= 32767 / UV_STEPS)) ? UV_STEPS / 4 : UV_STEPS
 
   // Corners that agree in everything are one. Triangles come together by what is drawn at once.
   const looks: number[][] = []
   // What is drawn at once: everything with the same pictures that is there at the same time.
-  const groups = new Map<string, { part: Omit<HullPart, 'triangles'>; corners: Map<string, number>; places: number[]; facing: number[]; uv: number[]; look: number[]; index: number[] }>()
+  const groups = new Map<string, { part: Omit<HullPart, 'triangles' | 'tall'>; corners: Map<string, number>; places: number[]; facing: number[]; uv: number[]; look: number[]; index: number[] }>()
   const known = (look: number[]) => {
     const at = looks.findIndex((l) => l.join() === look.join())
     return at < 0 ? looks.push(look) - 1 : at
@@ -454,16 +476,27 @@ async function build(id: ModelId) {
     const open = (at?: number) => (at === undefined ? null : sharp(pictures[at]).removeAlpha().toColorspace('srgb').raw().toBuffer({ resolveWithObject: true }))
     const baked = source.bake?.(p) ?? false
     const [shine, paint] = [await open(gloss), baked ? await open(p.material.picture) : null]
-    /** What the pictures say about the gloss, and the color if that is all there is to see, in the middle of a triangle. */
+    /** What the pictures say about the gloss, and the color if that is all there is to see, on average over a triangle. */
     const lookAt = (i: number) => {
       if (!shine && !paint) return plain
-      const [u, v] = [0, 1].map((k) => [0, 1, 2].reduce((sum, c) => sum + p.uv![p.index[i + c] * 2 + k] / 3, 0))
+      const [a, b, c] = [0, 1, 2].map((k) => Array.from(p.uv!.subarray(p.index[i + k] * 2, p.index[i + k] * 2 + 2)))
       const read = ({ data, info: { width, height, channels } }: NonNullable<typeof shine>, steps: number[]) => {
-        const spot = (Math.floor((v - Math.floor(v)) * height) * width + Math.floor((u - Math.floor(u)) * width)) * channels
-        return steps.map((n, c) => Math.round((data[spot + c] / 255) * n) / n)
+        // As many samples as it covers pixels, but no more than 300. Their number along an edge is odd, so that they do not keep step with a pattern.
+        const pixels = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) * width * height / 2
+        const n = 2 * Math.min(8, Math.ceil(Math.sqrt(pixels) / 2)) + 1
+        const sum = [0, 0, 0]
+        for (let j = 0; j < n; j++) for (let k = 0; k < n; k++) {
+          // The other half of the square belongs to the triangle that mirrors this one.
+          const [s, t] = [(j + 0.5) / n, (k + 0.5) / n]
+          const [q, r] = s + t > 1 ? [1 - s, 1 - t] : [s, t]
+          const [u, v] = [0, 1].map((d) => a[d] + (b[d] - a[d]) * q + (c[d] - a[d]) * r)
+          const spot = (Math.min(height - 1, Math.floor((v - Math.floor(v)) * height)) * width + Math.min(width - 1, Math.floor((u - Math.floor(u)) * width))) * channels
+          for (let d = 0; d < 3; d++) sum[d] += data[spot + d] / 255 / n / n
+        }
+        return steps.map((n, d) => Math.round(sum[d] * n) / n)
       }
       const [, r, m] = shine ? read(shine, [1, STEPS.rough, STEPS.metal]) : [1, 1, 1]
-      const color = paint ? read(paint, [STEPS.color, STEPS.color, STEPS.color]).map((x, c) => linear(x) * p.material.color[c]) : p.material.color
+      const color = paint ? read(paint, [STEPS.color, STEPS.color, STEPS.color]).map((x, d) => linear(x) * p.material.color[d]) : p.material.color
       return known(lookOf({ ...p.material, color }, metal * m, rough * Math.max(0.25, r)))
     }
     const pieces = (source.dated || source.hinges) && piecesOf(p)
@@ -471,7 +504,7 @@ async function build(id: ModelId) {
     for (let i = 0; i < p.index.length; i += 3) {
       const dated = times.get(p) ?? (pieces && source.dated?.find((d) => d.pick(p.path, pieces[i / 3], spotOf(p, i))))
       const hinge = times.get(p)?.hinge ?? (pieces && source.hinges?.find((h) => h.pick(p.path, pieces[i / 3], name)))
-      const part = { ...(colors && { picture: colors }), ...(dents && { dents, deep: p.material.deep }), ...(dated?.from && { from: moment(dated.from) as number }), ...(dated?.until && { until: moment(dated.until) as number }), ...(hinge && { hinge: { at: hinge.at.map((x, a) => Number((((x - source.middle[a]) * size) / 1000).toPrecision(5))), about: hinge.about, by: hinge.by, zero: hinge.zero } }) }
+      const part = { ...(colors && { picture: colors }), ...(dents && { dents, deep: p.material.deep }), ...(dated?.from && { from: moment(dated.from) as number }), ...(dated?.until && { until: moment(dated.until) as number }), ...(hinge && { hinge: { at: hinge.at.map((x, a) => Number((((x - source.middle[a]) * size) / 1000).toPrecision(5))), about: hinge.about, ...('below' in hinge && { below: hinge.below }), by: hinge.by, zero: hinge.zero } }) }
       const key = JSON.stringify(part)
       if (!groups.has(key)) groups.set(key, { part, corners: new Map(), places: [], facing: [], uv: [], look: [], index: [] })
       const g = groups.get(key)!
@@ -526,7 +559,10 @@ async function build(id: ModelId) {
   await writeFile(`src/data/craft-${id}.bin`, file)
   const info: HullInfo = {
     corners: next, step, core: Number((source.core * size / 1000).toPrecision(4)), reach: Number((reach / 1000).toPrecision(4)), ...(source.frame && { frame: source.frame / 1000 }), ...(steps !== UV_STEPS && { steps }), looks,
-    parts: packed.map((g) => ({ triangles: g.index.length / 3, ...g.part })),
+    parts: packed.map((g) => {
+      const tall = Array.from(g.index).reduce(([low, high], c) => [Math.min(low, g.places[c * 3 + 1]), Math.max(high, g.places[c * 3 + 1])], [Infinity, -Infinity])
+      return { triangles: g.index.length / 3, ...g.part, tall: tall.map((x) => Number((x / 1000).toPrecision(3))) as [number, number] }
+    }),
   }
   console.log(id.padEnd(8), `${codes.length / 3} of ${parts.reduce((n, p) => n + p.index.length / 3, 0)} triangles, ${next} corners, ${packed.length} parts, ${(file.length / 1024).toFixed(0)} KB, ${files.size} pictures, sized by ${size.toFixed(4)}, reaches ${reach.toFixed(1)} m`)
   return info
@@ -537,5 +573,6 @@ const wanted = process.argv.slice(2) as ModelId[]
 const out = 'src/data/craft.json'
 const kept = wanted.length ? JSON.parse(await readFile(out, 'utf8')) as Record<ModelId, HullInfo> : {} as Record<ModelId, HullInfo>
 for (const id of Object.keys(SOURCES) as ModelId[]) if (!wanted.length || wanted.includes(id)) kept[id] = await build(id)
-// One line for each part and each look, so that a change can be read.
-await writeFile(out, `${JSON.stringify(kept, null, 1).replace(/\[[^[\]{}]*\]/g, (list) => list.replace(/\s+/g, ' '))}\n`)
+// Always in the same order, and with one line for each part and each look, so that a change can be read.
+const sorted = Object.fromEntries((Object.keys(SOURCES) as ModelId[]).filter((id) => kept[id]).map((id) => [id, kept[id]]))
+await writeFile(out, `${JSON.stringify(sorted, null, 1).replace(/\[[^[\]{}]*\]/g, (list) => list.replace(/\s+/g, ' '))}\n`)

@@ -66,6 +66,24 @@ test('a spacecraft is loaded when somebody comes close, and a button leads there
   expect(models).toEqual(['voyager'])
 })
 
+const DATES: [BodyId, string, string][] = [
+  ['pioneer10', 'pioneer', '1973-12-04'], ['newhorizons', 'newhorizons', '2015-07-14'], ['galileo', 'galileo', '1995-07-01'], ['junocraft', 'juno', '2020-01-01'], ['ulysses', 'ulysses', '1995-03-13'], ['clipper', 'clipper', '2026-10-15'],
+  ['parker', 'parker', '2024-12-24'], ['messenger', 'messenger', '2005-07-01'], ['dart', 'dart', '2022-09-26'], ['juice', 'juice', '2026-12-28'], ['bepicolombo', 'bepicolombo', '2021-10-01'], ['webb', 'webb', '2026-12-28'],
+]
+for (const [id, model, date] of DATES) test(`the model of ${id} comes, with the parts and the turned panels of its time`, async ({ page }) => {
+  const models: string[] = []
+  page.on('response', (r) => { if (r.ok() && isModel(new URL(r.url()))) models.push(/craft-([a-z]+)/.exec(r.url())![1]) })
+  await start(page, 'free')
+  await page.evaluate((date) => window.app.setTime(Date.parse(date) / 864e5 - 10957.5), date)
+  await goTo(page, id)
+  await up(page).click()
+  await expect.poll(() => height(page), { timeout: 15_000 }).toBeLessThan(0.1)
+  await expect.poll(() => models, { timeout: 15_000 }).toEqual([model])
+  // Its sunlit side hides the dark sky.
+  await lookFrom(page, id, 'sun')
+  await expect.poll(async () => (await lightOn(page, id, [[0, 0, 0]]))[0], { timeout: 15_000 }).toBeGreaterThan(10)
+})
+
 test('others have no such button', async ({ page }) => {
   await start(page, 'free')
   await goTo(page, 'roadster')
