@@ -13,7 +13,9 @@ const unitsOf = (km: number) => (us ? km / MILE_KM : km)
 export const KM = us ? tr('miles') : 'km'
 
 export const n0 = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 })
-export const sig = (x: number, digits = 4) => new Intl.NumberFormat(locale, { maximumSignificantDigits: digits }).format(x)
+/** Making one takes far longer than using it, and a list has hundreds of numbers. */
+const formats: Intl.NumberFormat[] = []
+export const sig = (x: number, digits = 4) => (formats[digits] ??= new Intl.NumberFormat(locale, { maximumSignificantDigits: digits })).format(x)
 const miles = (text: string) => tr`${text} mile${text === '1' ? '' : 's'}`
 
 export function trillions(km: number, digits = 4) {

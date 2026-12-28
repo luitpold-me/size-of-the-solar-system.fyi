@@ -40,7 +40,7 @@ import { axesOf, bendOf } from './rotation.ts'
 import { ROW, rowOf, systemKm, type Row } from './row.ts'
 import { Scale, type Stop } from './scale.ts'
 import { PathLine, SolarScene, type Frame } from './scene.ts'
-import { Search } from './search.ts'
+import { Search, type Goal } from './search.ts'
 import { outOfRange, readView, writeView, type View } from './share.ts'
 import { Signs } from './signs.ts'
 import { SmallMoons } from './small-moons.ts'
@@ -149,6 +149,8 @@ async function start() {
   const loadRest = () => (coming ??= load(restFile, true).then((file) => {
     system.take(loadCurves(manifest, 'rest', file, curves))
     smallMoons = new SmallMoons(scene, system)
+    // Until now it could not say where the probes are.
+    search.refresh()
   }).catch(() => {
     coming = null
     say(tr('The small moons, asteroids, and probes could not be loaded.'))
@@ -1413,7 +1415,7 @@ async function start() {
   function goBack() {
     if (clean) setClean(false)
     else if (menu.open) menu.close()
-    else if (search.open) search.close()
+    else if (search.open) search.back() || search.close()
     else if (sheet) showSheet(null)
     else if (panel) closePanel()
     else if (row) overview()
@@ -1441,6 +1443,8 @@ async function start() {
     back.onclose = () => {
       back = null
       if (sheet || covered() || clean) goBack()
+      // From a list of the search, one step back leads to its shelves, which can be left the same way.
+      watchBack()
     }
   }
 
@@ -1867,7 +1871,7 @@ async function start() {
   }
   const rowsOf = (list: Fact[], refs: References) => list.map((f) => {
     const value = node('span', '', f.value)
-    return { label: f.label, main: f.main, value, el: node('div', '', node('dt', '', f.to ? button(f.label, () => choose(f.to!)) : labelOf(f)), node('dd', '', value, refs.cite(f.source))) }
+    return { label: f.label, main: f.main, value, el: node('div', '', node('dt', '', f.to ? button(f.label, () => choose(f.to!)) : f.list ? button(f.label, () => search.show(false, f.list)) : labelOf(f)), node('dd', '', value, refs.cite(f.source))) }
   })
 
   /** Parts of the details that can be folded away. Once open, they are open for everything. On a phone there is no room for them at first. */
@@ -2319,8 +2323,14 @@ async function start() {
     if (zones.near(au)) music.prepare(zone === 'system' ? 'beyond' : 'system')
   }
 
-  const search = new Search($('#search'), $('#find-button'), THINGS, {
-    choose,
+  /** Tours have a name, too, and so does the row of planets. */
+  const TRIPS: Goal[] = [
+    { id: 'tour-first', name: tr('From the Sun to Pluto'), go: startTour },
+    ...[BASICS, ...GUIDES].map((g) => ({ id: `tour-${g.id}`, name: g.name, go: () => startGuide(g) })),
+    { id: 'tour-row', name: ROUTES[0].name, kind: 'Side by side', go: () => lineUp() },
+  ].map((trip) => ({ kind: 'Tour', key: trip.name, rank: 0.9, ...trip }))
+  const search = new Search($('#search'), $('#find-button'), [...THINGS, ...TRIPS], {
+    choose: (id) => choose(id as Thing['id']),
     moved: () => sound.play('notch'),
     toggled(open) {
       if (open) makeRoom('search')
@@ -2328,6 +2338,12 @@ async function start() {
       watchBack()
     },
     stays: () => layout === 'tall',
+    touches: () => coarse.matches,
+    moment: () => ({ t, system }),
+    at() {
+      const about = topic()
+      return 'id' in about ? about.id : null
+    },
   })
   /** Whether a globe can be on the screen, or its edge. */
   function facing(id: BodyId) {
@@ -2511,10 +2527,10 @@ async function start() {
       ',': () => shift(-1), '.': () => shift(1), n: goNow, h: overview, g: toGalaxy, l: toggleLight, m: toggleMusic, c: share, r: () => strayed() && recenter(), u: () => setClean(!clean), f: () => startFlash(inFocus() ?? 'sun'),
       escape: () => {
         // The browser closes the list of views.
-        if (modes.matches(':popover-open') || goBack()) return
-        // Otherwise the browser takes the same key press as a wish to close the menu again.
+        if (modes.matches(':popover-open')) return
+        // Otherwise the browser takes the same key press as a wish to close the menu again, or to go back once more.
         e.preventDefault()
-        menu.show()
+        if (!goBack()) menu.show()
       },
     }
     // Whatever a key opens would lie behind the list.
@@ -3322,6 +3338,7 @@ async function start() {
       refreshTitle()
       if (!camera.travels) left = null
       refreshSheet()
+      search.tick()
       tellScale()
       measure()
       fitRow()

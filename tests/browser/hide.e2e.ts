@@ -102,17 +102,3 @@ test('Ctrl or Command with K opens and closes the search from everywhere', async
   await frames(page, 20)
   await everything(page)
 })
-
-test('an empty search shows the planets, and says what else there is', async ({ page }) => {
-  await start(page)
-  await page.keyboard.press('/')
-  const more = page.locator('#search .more')
-  await expect(page.locator('#found li')).toHaveCount(11)
-  await expect(page.locator('#found li').nth(1)).toContainText('Mercury')
-  await expect(more).toHaveText('Also here: moons, probes, asteroids, stars, and constellations.')
-  await page.keyboard.type('ti')
-  await expect(more).toBeHidden()
-  await page.keyboard.type('xyz')
-  await expect(page.locator('#found')).toHaveText('Nothing by this name.')
-  await expect(more).toBeVisible()
-})

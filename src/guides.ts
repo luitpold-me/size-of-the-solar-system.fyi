@@ -134,7 +134,7 @@ export const BASICS: Guide = {
     },
     {
       title: tr('Find and menu'), mode: 'free', view: overview, points: '#find-button, #menu-button, #view-button, #hide', source: [],
-      text: () => tr('Find takes you to any object by its name. The menu has guided tours, music, options, and a list of all controls. Hide, among the views, leaves nothing but space.'),
+      text: () => tr('Find takes you to any object by its name, and shows everything there is. The menu has guided tours, music, options, and a list of all controls. Hide, among the views, leaves nothing but space.'),
     },
   ],
 }

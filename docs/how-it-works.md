@@ -352,7 +352,11 @@ Details show what most people want to know. Mass, speed, distances in au, and th
 
 ### Search and menu
 
-[`src/search.ts`](../src/search.ts), [`src/menu.ts`](../src/menu.ts)
+[`src/search.ts`](../src/search.ts), [`src/shelves.ts`](../src/shelves.ts), [`src/lists.ts`](../src/lists.ts), [`src/almost.ts`](../src/almost.ts), [`src/menu.ts`](../src/menu.ts)
+
+While nothing is typed, the search shows everything there is on eight shelves, and places to start. `shelves.ts` says what belongs where, also for the page that lists all objects, and `lists.ts` in which order and what stands beside a name. The places to start, like the largest moon, are not picked by anybody: they are calculated from the data for the date on the clock, and follow it. What belongs to the thing in view comes first. All disks in a list have the same scale, and what would be too small to see has none. A list opens again where somebody has chosen from it, until they leave it. Long lists are made 60 lines at a time while somebody scrolls.
+
+Typing finds a name first, then lists like the moons of Saturn, and then kinds of objects. If nothing has the name, it offers what is spelled nearly the same or has the same consonants, so that “Beetlejuice” leads to Betelgeuse. With fingers, the keyboard waits until somebody taps the field, because it covers half of the screen, and goes when they scroll.
 
 Ctrl or Command with K opens the search from everywhere, / does so while shortcuts are on. Options, and whether the first flight was seen, are kept in the browser's local storage, nothing is sent anywhere.
 

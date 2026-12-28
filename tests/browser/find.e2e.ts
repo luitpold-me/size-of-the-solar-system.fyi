@@ -1,0 +1,241 @@
+import type { Page } from '@playwright/test'
+import { expect, frames, openDetails, search, start, test, title } from './app.ts'
+
+const shelf = (page: Page, id: string) => page.locator(`[data-shelf=${id}]`)
+const way = (page: Page, id: string) => page.locator(`[data-way="${id}"]`)
+const line = (page: Page, name: string) => page.locator('.entry').filter({ has: page.locator('span > span', { hasText: new RegExp(`^${name}$`) }) })
+const field = (page: Page) => page.locator('#search input')
+const top = (page: Page) => page.locator('.lists').evaluate((el) => el.scrollTop)
+
+test('an empty search shows everything there is, and places to start', async ({ page }) => {
+  await start(page)
+  await page.locator('#find-button').click()
+  await expect(page.locator('.shelf')).toHaveCount(8)
+  await expect(shelf(page, 'moons')).toHaveText('460Moons')
+  await expect(line(page, 'Ganymede')).toContainText('Largest moon')
+  // Nothing belongs to the Sun alone.
+  await expect(page.locator('.shelves h3')).toHaveText(['Good places to start'])
+  await page.keyboard.type('ti')
+  await expect(page.locator('.shelf').first()).toBeHidden()
+  await expect(page.locator('#found li').first()).toContainText('Titan')
+  // Who finds nothing can still look around.
+  await page.keyboard.type('xyzxyz')
+  await expect(page.locator('.lists > .note')).toHaveText('Nothing by this name.')
+  await expect(page.locator('#search [role=status]')).toHaveText('Nothing by this name.')
+  await expect(page.locator('.shelf')).toHaveCount(8)
+  await field(page).fill('beetlejuice')
+  await expect(page.locator('.lists > .note')).toContainText('Did you mean')
+  await page.keyboard.press('Enter')
+  await expect(title(page)).toHaveText('Betelgeuse')
+})
+
+test('a list opens again where somebody has chosen from it, until they leave it', async ({ page }) => {
+  await start(page)
+  await page.locator('#find-button').click()
+  await shelf(page, 'moons').click()
+  await expect(page.locator('.shelves h2')).toHaveText('Moons')
+  await way(page, 'saturn').click()
+  await expect(way(page, 'saturn')).toHaveAttribute('aria-pressed', 'true')
+  await line(page, 'Helene').scrollIntoViewIfNeeded()
+  const before = await top(page)
+  expect(before).toBeGreaterThan(100)
+  await line(page, 'Helene').click()
+  await expect(title(page)).toHaveText('Helene')
+  await expect(page.locator('#search')).toBeHidden()
+
+  await page.keyboard.press('/')
+  await expect(line(page, 'Helene')).toBeVisible()
+  await expect(line(page, 'Helene')).toHaveAttribute('aria-current', 'true')
+  expect(await top(page)).toBe(before)
+  // Typing still searches all there is.
+  await page.keyboard.type('mars')
+  await page.keyboard.press('Enter')
+  await expect(title(page)).toHaveText('Mars')
+  await page.keyboard.press('/')
+  await expect(page.locator('.shelf')).toHaveCount(8)
+  // Now with what is around the place somebody is at.
+  await expect(page.locator('.shelves h3').first()).toHaveText('Around Mars')
+  await expect(line(page, 'Phobos')).toBeVisible()
+  await shelf(page, 'moons').click()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('/')
+  await expect(page.locator('.shelf')).toHaveCount(8)
+})
+
+test('the arrow keys reach every line, and letters go into the field and steer nothing', async ({ page }) => {
+  await start(page)
+  const mode = () => page.evaluate(() => window.app.camera.mode)
+  await page.keyboard.press('/')
+  await expect(field(page)).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(shelf(page, 'planets')).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(shelf(page, 'moons')).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(shelf(page, 'small')).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.shelves h2')).toBeFocused()
+  await page.keyboard.press('3')
+  await expect(field(page)).toBeFocused()
+  await expect(field(page)).toHaveValue('3')
+  expect(await mode()).toBe('top')
+  await field(page).fill('')
+  // Back to the shelf that somebody comes from.
+  await page.locator('.shelves header button').focus()
+  await page.keyboard.press('Enter')
+  await expect(shelf(page, 'moons')).toBeFocused()
+  for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowUp')
+  await expect(field(page)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#search')).toBeHidden()
+  expect(await mode()).toBe('top')
+})
+
+test('beside a wide view, the search goes when somebody goes on there', async ({ page }) => {
+  await start(page)
+  await page.locator('#find-button').click()
+  await shelf(page, 'stars').click()
+  // Leaving the window, or a press on its own words, is no reason.
+  await field(page).evaluate((el: HTMLElement) => el.blur())
+  await page.locator('.shelves h2').click()
+  await expect(page.locator('#search')).toBeVisible()
+  await page.locator('#find-button').click()
+  await expect(page.locator('#search')).toBeHidden()
+  await page.locator('#find-button').click()
+  await page.mouse.click(1000, 500)
+  await expect(page.locator('#search')).toBeHidden()
+})
+
+test('a long list grows while somebody scrolls, and has all of it at the end', async ({ page }) => {
+  await start(page)
+  await page.locator('#find-button').click()
+  await shelf(page, 'stars').click()
+  await way(page, 'name').click()
+  const lines = page.locator('.entry')
+  expect(await lines.count()).toBeLessThan(200)
+  await expect.poll(async () => {
+    await page.locator('.lists').evaluate((el) => { el.scrollTop = el.scrollHeight })
+    return lines.count()
+  }, { timeout: 20_000 }).toBe(690)
+  // The same for what was found. The one before the first is the last.
+  await field(page).fill('star')
+  const found = page.locator('#found [role=option]')
+  const first = await found.count()
+  expect(first).toBeLessThan(200)
+  await field(page).focus()
+  await page.keyboard.press('ArrowUp')
+  await expect(found.last()).toHaveAttribute('aria-selected', 'true')
+  expect(await found.count()).toBeGreaterThan(700)
+})
+
+test('distances in the lists follow the clock', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => window.app.setTime(Date.UTC(2010, 0, 1) / 864e5 - 10957.5))
+  await page.locator('#find-button').click()
+  await shelf(page, 'craft').click()
+  await expect(line(page, 'Cassini')).toContainText('Near Saturn')
+  await page.evaluate(() => window.app.setTime(Date.UTC(2020, 0, 1) / 864e5 - 10957.5))
+  await expect(line(page, 'Cassini')).toContainText('1997 to 2017')
+})
+
+test('the card of a planet leads to the list of its moons', async ({ page }) => {
+  await start(page)
+  await search(page, 'neptune')
+  await openDetails(page)
+  await page.getByRole('button', { name: 'Moons with a known orbit' }).click()
+  await expect(way(page, 'neptune')).toHaveAttribute('aria-pressed', 'true')
+  await expect(line(page, 'Triton')).toBeVisible()
+  await expect(page.locator('.shelves h2')).toBeFocused()
+})
+
+test('tours are found by their name', async ({ page }) => {
+  await start(page)
+  await search(page, 'moons worth')
+  await expect(page).toHaveURL(/\/moons-worth-a-visit\/$/)
+  await search(page, 'sizes')
+  await expect(title(page)).toHaveText('Sizes')
+})
+
+test.describe('on a phone', () => {
+  // Firefox knows no mobile pages, but fingers.
+  test.use({ viewport: { width: 390, height: 780 }, hasTouch: true })
+  /** Its keyboard comes with the focus of the field. */
+  const coarse = (page: Page) => page.addInitScript(() => {
+    const real = window.matchMedia
+    window.matchMedia = (query) => (query === '(pointer: coarse)' ? Object.assign(new EventTarget(), { matches: true, media: query }) as MediaQueryList : real(query))
+  })
+
+  test('the keyboard waits for a tap on the field, and goes when somebody scrolls', async ({ page }) => {
+    await coarse(page)
+    await start(page)
+    await page.locator('#find-button').tap()
+    await expect(page.locator('#search')).toBeVisible()
+    await expect(field(page)).not.toBeFocused()
+    await shelf(page, 'moons').tap()
+    await line(page, 'Titan').tap()
+    await expect(title(page)).toHaveText('Titan')
+    await page.locator('#find-button').tap()
+    await expect(field(page)).not.toBeFocused()
+    await expect(page.locator('.shelves h2')).toHaveText('Moons')
+    await field(page).tap()
+    await expect(field(page)).toBeFocused()
+    await page.keyboard.type('i')
+    await page.locator('.lists').dispatchEvent('touchmove')
+    await expect(field(page)).not.toBeFocused()
+    await expect(field(page)).toHaveValue('i')
+    await page.locator('#found li').first().tap()
+    await expect(title(page)).toHaveText('Io')
+  })
+
+  test('one step back leads from a list to the shelves, and the next one out', async ({ page }) => {
+    await coarse(page)
+    // The gesture of Android, which only Chromium passes on, and no test can make.
+    await page.addInitScript(() => {
+      const open = new Set<CloseWatcher>()
+      Object.assign(window, { open, CloseWatcher: class { constructor() { open.add(this as unknown as CloseWatcher) } destroy() { open.delete(this as unknown as CloseWatcher) } } })
+    })
+    await start(page)
+    await page.locator('#find-button').tap()
+    await shelf(page, 'borders').tap()
+    await expect(page.locator('.shelf')).toHaveCount(0)
+    const back = () => page.evaluate(() => {
+      const { open } = window as unknown as { open: Set<CloseWatcher> }
+      const [last] = open
+      open.clear()
+      last.onclose!(new Event('close'))
+      return open.size
+    })
+    // After the first step, the gesture still belongs to the search, and after the second one to the browser again.
+    expect(await back()).toBe(1)
+    await expect(shelf(page, 'borders')).toBeVisible()
+    expect(await back()).toBe(0)
+    await expect(page.locator('#search')).toBeHidden()
+    await expect(title(page)).toHaveText('Solar System')
+    // A key outside of the search does the same, and only once.
+    await page.locator('#find-button').tap()
+    await shelf(page, 'borders').tap()
+    for (const seen of [true, false]) {
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+      await page.keyboard.press('Escape')
+      await expect(shelf(page, 'borders')).toBeVisible({ visible: seen })
+    }
+    await expect(title(page)).toHaveText('Solar System')
+  })
+
+  for (const width of [360, 390]) {
+    test(`everything fits, ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 640 })
+      await start(page)
+      await page.locator('#find-button').click()
+      const wide = () => page.locator('.lists').evaluate((el) => [el.scrollWidth - el.clientWidth, ...[...el.querySelectorAll('span, small, b, h2, h3, p')].filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline').map((x) => x.textContent)])
+      expect(await wide()).toEqual([0])
+      for (const id of ['planets', 'moons', 'craft', 'small', 'stars', 'figures', 'galaxy', 'borders']) {
+        await shelf(page, id).click()
+        await frames(page, 2)
+        expect(await wide(), id).toEqual([0])
+        await page.locator('.shelves header button').click()
+      }
+    })
+  }
+})

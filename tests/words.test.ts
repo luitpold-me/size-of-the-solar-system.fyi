@@ -56,8 +56,8 @@ describe('Vietnamese', () => {
     // As in a browser that is set to Vietnamese.
     vi.resetModules()
     vi.stubGlobal('document', { documentElement: { lang: 'vi' } })
-    const [{ language }, { THINGS, addressOf }, { BASICS, GUIDES }, { aboutOf }, { find }, { momentsOf }, { BODIES }, { system, stars }] = await Promise.all([
-      import('../src/words.ts'), import('../src/addresses.ts'), import('../src/guides.ts'), import('../src/about.ts'), import('../src/search.ts'), import('../src/moments.ts'), import('../src/bodies.ts'), import('./data.ts'),
+    const [{ language }, { THINGS, addressOf }, { BASICS, GUIDES }, { aboutOf }, { find }, { momentsOf }, { BODIES }, { system, stars }, { SHELVES }, { PLACES, around, suggestions, waysOf }] = await Promise.all([
+      import('../src/words.ts'), import('../src/addresses.ts'), import('../src/guides.ts'), import('../src/about.ts'), import('../src/search.ts'), import('../src/moments.ts'), import('../src/bodies.ts'), import('./data.ts'), import('../src/shelves.ts'), import('../src/lists.ts'),
     ])
     vi.unstubAllGlobals()
     expect(language).toBe('vi')
@@ -71,8 +71,16 @@ describe('Vietnamese', () => {
     }
     for (const { id, name, about, stops } of [BASICS, ...GUIDES]) say(id, name, about, ...stops.flatMap((s) => [s.title, s.text(system, t), s.text(system, t, true)]))
     for (const { id } of BODIES) say(`${id} passes`, ...momentsOf(id, system).map((m) => m.text))
+    for (const { place, name } of PLACES) say(`list ${JSON.stringify(place)}`, name)
+    for (const { id, name, parts } of SHELVES) {
+      say(`shelf ${id}`, name, ...parts.map((part) => part.name))
+      for (const way of waysOf({ shelf: id })) {
+        say(`way ${id} ${way.id}`, way.name, way.whole, ...way.sections({ t, system }).flatMap(({ title, note, fold, rows }) => [title, note, fold, ...rows.flatMap((row) => [row.about, row.value])]))
+      }
+    }
+    for (const { title, rows } of [{ title: '', rows: suggestions({ t, system }) }, ...['saturn', 'earth', 'sgra', 'figure-ori'].map((id) => around(id as BodyId, { t, system })!)]) say(`start ${title}`, title, ...rows.flatMap((row) => [row.about, row.value]))
     // Words that no name has.
-    const english = /(?<!\p{L})(the|of|and|from|to|is|are|its|in|at|by|with|years?|days?|moon|sun|earth|light|about|around|million|not|mercury|jupiter|saturn|neptune|uranus|pluto)(?!\p{L})/iu
+    const english = /(?<!\p{L})(the|of|and|from|to|is|are|its|in|at|by|with|years?|days?|moon|sun|earth|light|about|around|million|not|mercury|jupiter|saturn|neptune|uranus|pluto|stars|moons|spacecraft|all|largest|nearest|zodiac)(?!\p{L})/iu
     expect([...said].filter(([, text]) => english.test(text))).toEqual([])
 
     expect(addressOf('earth')).toBe('earth')

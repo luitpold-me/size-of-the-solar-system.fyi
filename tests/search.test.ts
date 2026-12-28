@@ -4,15 +4,11 @@ import { BORDERS } from '../src/borders.ts'
 import { FIGURES } from '../src/figures.ts'
 import { VISTAS } from '../src/vistas.ts'
 import { ORBITS } from '../src/orbits.ts'
-import { find } from '../src/search.ts'
+import { apart, soundOf } from '../src/almost.ts'
+import { THINGS } from '../src/addresses.ts'
+import { find, look } from '../src/search.ts'
 
 const names = (query: string) => find(query, BODIES).map((b) => b.name)
-
-test('an empty search lists what everybody knows, in the order from the Sun', () => {
-  const known = ['Sun', 'Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'Moon']
-  expect(names('')).toEqual(known)
-  expect(find('', [...BODIES, ...ORBITS, ...BORDERS, ...VISTAS, ...FIGURES]).map((b) => b.name)).toEqual(known)
-})
 
 test('names match from the start, inside, and without spaces, capitals or accents', () => {
   expect(names('NEP')[0]).toBe('Neptune')
@@ -83,4 +79,51 @@ test('what has its dots in the galaxy leads to the galaxy, and an arm to its own
   expect(all('perseus arm')).toEqual(['Perseus Arm'])
   expect(all('orion arm')).toEqual(['Local Arm'])
   expect(all('perseus')[0]).toBe('Perseus')
+})
+
+/** The names of the first lines for a word, and of lists with a star in front. */
+const lines = (query: string, count = 3) => look(query, THINGS).hits.slice(0, count).map(({ to, name }) => (typeof to === 'string' ? name : `*${name}`))
+
+test('lists are found, too: after the thing with this very name, and before what only fits', () => {
+  expect(lines('moon', 2)).toEqual(['Moon', '*All moons'])
+  expect(lines('moons', 1)).toEqual(['*All moons'])
+  expect(lines('saturn', 2)).toEqual(['Saturn', '*Moons of Saturn'])
+  // Who has not finished the word sees the planet first.
+  expect(lines('satu', 1)).toEqual(['Saturn'])
+  expect(lines('satu', 9)).toContain('*Moons of Saturn')
+  expect(lines('moons of jup', 1)).toEqual(['*Moons of Jupiter'])
+  for (const [word, list] of [['stars', 'All stars with a name'], ['star', 'All stars with a name'], ['zodiac', 'Zodiac'], ['nearest stars', 'Nearest stars'], ['probes', 'All spacecraft'], ['asteroids', 'All asteroids and belts'], ['constellation', 'All constellations'], ['magnetic field', 'All invisible borders'], ['dwarf planets', 'Sun and all planets']]) {
+    expect(lines(word, 1), word).toEqual([`*${list}`])
+  }
+  // A single moon is no list, and two letters are not enough for one.
+  expect(lines('earth', 99)).not.toContain('*Moon of Earth')
+  expect(lines('mo', 99).filter((name) => name.startsWith('*'))).toEqual([])
+  // Whoever types a name and presses Enter gets there.
+  for (const name of ['Mars', 'Orion', 'Milky Way', 'Voyager 1', 'Oort cloud', 'Sirius', 'ISS']) expect(lines(name.toLowerCase(), 1)).toEqual([name])
+})
+
+test('a name that is nearly right leads to the right one, and nonsense to nothing', () => {
+  const nearly = (query: string) => {
+    const { hits, nearly } = look(query, THINGS)
+    expect(nearly, query).toBe(true)
+    return hits.map(({ name }) => name)
+  }
+  for (const [typed, name] of [['enceladis', 'Enceladus'], ['ganymed e', 'Ganymede'], ['beetlejuice', 'Betelgeuse'], ['betelgeuze', 'Betelgeuse'], ['jupitr', 'Jupiter'], ['satrun', 'Saturn'], ['voyagr', 'Voyager 1'], ['casini', 'Cassini'], ['andromida', 'Andromeda'], ['oumuamua', '']]) {
+    if (name === 'Ganymede') expect(look(typed, THINGS).nearly).toBe(false)
+    else if (name) expect(nearly(typed)[0], typed).toBe(name)
+    else expect(nearly(typed), typed).toEqual([])
+  }
+  for (const nonsense of ['xyz', 'qqqqqq', 'xj3']) expect(nearly(nonsense), nonsense).toEqual([])
+  expect(look('', THINGS)).toEqual({ hits: [], nearly: false })
+  expect(look(' . ', THINGS)).toEqual({ hits: [], nearly: false })
+})
+
+test('letters are counted as they are mistyped', () => {
+  expect(apart('titan', 'titan', 2)).toBe(0)
+  expect(apart('titna', 'titan', 2)).toBe(1)
+  expect(apart('tian', 'titan', 2)).toBe(1)
+  expect(apart('triton', 'titan', 2)).toBe(2)
+  expect(apart('titan', 'umbriel', 2)).toBe(Infinity)
+  expect(soundOf('beetlejuice')).toBe(soundOf('betelgeuse'))
+  expect(soundOf('titan')).not.toBe(soundOf('triton'))
 })

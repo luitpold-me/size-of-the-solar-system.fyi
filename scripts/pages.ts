@@ -12,6 +12,7 @@ import { SOURCES, absence, sourceUrl, type Fact, type Note, type SourceId } from
 import { momentsOf } from '../src/moments.ts'
 import { ROW } from '../src/row.ts'
 import { orbitOf, spanOf } from '../src/orbits.ts'
+import { SHELVES } from '../src/shelves.ts'
 import { readStars, starCurves } from '../src/stars.ts'
 import { LY_KM, SolarSystem } from '../src/system.ts'
 import { formatKm, sig } from '../src/units.ts'
@@ -194,25 +195,10 @@ function routePage({ address, name, guide }: Route, today: number): Page {
   }
 }
 
-/** Everything by its kind, best known first. */
-function kinds() {
-  const groups = new Map<string, Thing[]>()
-  for (const thing of THINGS) {
-    const { kind } = thing
-    const name = thing.id === 'sun' ? 'Sun and planets' : {
-      Planet: 'Sun and planets', 'Dwarf planet': 'Dwarf planets', Asteroid: 'Asteroids and other small bodies', 'Kuiper belt object': 'Asteroids and other small bodies', Star: 'Stars', Constellation: 'Constellations',
-      'Black hole': 'Center of the Milky Way', 'Star around a black hole': 'Center of the Milky Way',
-      'Space probe': 'Spacecraft', 'Space telescope': 'Spacecraft', 'International Space Station': 'Spacecraft', Car: 'Spacecraft',
-    }[kind] ?? (kind.startsWith('Moon of') ? kind.replace('Moon of', 'Moons of').replace('Moons of Earth', 'Moon of Earth') : 'Regions and borders')
-    groups.set(name, [...(groups.get(name) ?? []), thing])
-  }
-  // The planets go by their distance, everything else by how well known it is.
-  return [...groups].map(([name, all]) => ({ name, all: name === 'Sun and planets' ? all : all.sort((a, b) => b.rank - a.rank) }))
-}
 const FEW = 12
 
 function startPage(): Page {
-  const few = kinds().map(({ name, all }) => `<h2>${esc(name)}</h2>${listOf(all.slice(0, FEW))}`).join('')
+  const few = SHELVES.flatMap(({ parts }) => parts).map(({ name, all }) => `<h2>${esc(name)}</h2>${listOf(all.slice(0, FEW))}`).join('')
   return {
     path: '', title: SITE, text: TEXT,
     article: `<h1>${SITE}</h1><p>${TEXT} It covers 1950 to 2100.</p><p><a href="objects/">All ${THINGS.length.toLocaleString('en-US')} objects</a></p><ul>${ROUTES.map(({ address, name }) => `<li><a href="${address}/">${esc(name)}</a></li>`).join('')}</ul>${few}`,
@@ -237,8 +223,8 @@ export function pageAt(path: string) {
   const [thing, route] = [thingAt(path), routeAt(path)]
   return thing ? pageOf(thing, now()) : route ? routePage(route, now()) : startPage()
 }
-/** The list for the page about all objects. */
-export const everything = () => kinds().map(({ name, all }) => `<h2>${esc(name)}</h2>${listOf(all)}`).join('')
+/** The list for the page about all objects, sorted like in the search. */
+export const everything = () => SHELVES.map(({ name, parts }) => `<h2>${esc(name)}</h2>${parts.map((part) => `${parts.length > 1 ? `<h3>${esc(part.name)}</h3>` : ''}${listOf(part.all)}`).join('')}`).join('')
 
 /** The page of the app, made to be about something. */
 export function fill(index: string, { path, title, text, article, image, data }: Page) {
