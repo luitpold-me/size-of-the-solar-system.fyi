@@ -301,7 +301,7 @@ const words: Record<string, string> = {
   'You start in the present. Make time run faster, stop it, or turn it back, anywhere from 1950 to 2100. Now brings you back.': 'Bạn bắt đầu ở hiện tại. Hãy cho thời gian chạy nhanh hơn, dừng lại hoặc quay ngược, trong khoảng từ năm 1950 đến 2100. Nút Hiện tại đưa bạn trở về.',
   'Ride along with sunlight, at its true speed. It needs {0} to reach Earth, and {1} to reach Neptune.': 'Đi cùng ánh nắng, với tốc độ thật của nó. Nó cần {0} để đến Trái Đất, và {1} để đến Sao Hải Vương.',
   'Find and menu': 'Tìm và menu',
-  'Find takes you to any object by its name, and shows everything there is. The menu has guided tours, music, options, and a list of all controls. Hide, among the views, leaves nothing but space.': 'Nút Tìm đưa bạn đến bất kỳ thiên thể nào theo tên, và cho xem tất cả những gì có ở đây. Menu có các chuyến tham quan, nhạc, tùy chọn và danh sách mọi thao tác. Nút Ẩn, cạnh các góc nhìn, chỉ để lại không gian.',
+  'Find takes you to anything by its name, and shows all there is. The menu has tours, music, options, and a list of all controls. Hide, among the views, leaves only space.': 'Nút Tìm đưa bạn đến bất kỳ thiên thể nào theo tên, và cho xem tất cả những gì có ở đây. Menu có các chuyến tham quan, nhạc, tùy chọn và danh sách mọi thao tác. Nút Ẩn, cạnh các góc nhìn, chỉ để lại không gian.',
   'The first flight again, in half a minute': 'Xem lại chuyến bay đầu tiên, trong nửa phút',
   '{0}. {1} stops': '{0}. {1} điểm dừng',
   'All sources': 'Mọi nguồn',
