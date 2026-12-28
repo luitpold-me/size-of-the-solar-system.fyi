@@ -1,10 +1,10 @@
-/** Spacecraft up close: NASA's models, loaded when somebody comes near one, and let go when others need the room. Made by scripts/build-craft.ts. */
+/** Spacecraft up close: models by NASA and ESA, loaded when somebody comes near one, and let go when others need the room. Made by scripts/build-craft.ts. */
 import * as THREE from 'three'
 import type { ModelId } from './bodies.ts'
 import type { Basis } from './camera.ts'
 import models from './data/craft.json'
 import type { Vec3 } from './ephemeris.ts'
-import { UV_STEPS, partsAt, readHull, type Hull, type HullInfo } from './hull.ts'
+import { UV_STEPS, bent, partsAt, readHull, type Hull, type HullInfo } from './hull.ts'
 import { RETRY_MS, STILL_NEEDED_MS } from './maps.ts'
 import type { Axes } from './rotation.ts'
 import { Shade, WHITE, material, night, type Solid } from './scene.ts'
@@ -13,7 +13,7 @@ import { dot } from './system.ts'
 const MODELS = models as unknown as Record<ModelId, HullInfo>
 /** Addresses of the files, each with a name after its content. */
 const FILES = import.meta.glob<string>('./data/craft-*.bin', { eager: true, query: '?url', import: 'default' })
-/** One takes up to 30 MB of graphics memory, most of it for pictures. */
+/** One takes up to 45 MB of graphics memory, most of it for pictures. */
 const KEPT = 2
 /** Loading that takes longer than this is said. Otherwise, there would be brackets around nothing, without a word. */
 const SLOW_MS = 800
@@ -21,7 +21,7 @@ const SLOW_MS = 800
 const [DRAWN, LOADED] = [1.5, 0.5]
 
 /** From where each of them is seen first, along its own axes: where most of it can be made out. */
-export const SIDES: Record<ModelId, Vec3> = { voyager: [1.3, 1, 0.7], cassini: [1.3, 1, 0.7], webb: [1, -1.3, 0.6] }
+export const SIDES: Record<ModelId, Vec3> = { voyager: [1.3, 1, 0.7], cassini: [1.3, 1, 0.7], webb: [1, -1.3, 0.6], dart: [-0.9, 0.8, 0.8], juice: [0.9, 1.1, 0.9], bepicolombo: [1, 1.1, 0.9], clipper: [1.2, 0.5, 0.9], parker: [1.1, 0.7, 0.8], messenger: [1.1, 0.7, 0.8], pioneer: [1.3, 1, 0.7], newhorizons: [1, 1.3, 0.7], galileo: [1.3, 0.6, 0.5], juno: [1, 1.2, 0.9], ulysses: [1.2, 1, 0.8] }
 /** The lamp for what the Sun does not reach, compared with the one for globes. Most of Webb never sees the Sun. */
 const LAMP = 3
 
@@ -35,7 +35,7 @@ function drop(picture: THREE.Texture) {
   ;(picture.image as ImageBitmap).close()
 }
 
-/** What both Voyagers share. */
+/** Keeps the models. Two spacecraft can wear the same one. */
 export class Hangar {
   private readonly there = new Map<ModelId, Loaded>()
   private readonly asked = new Set<ModelId>()
@@ -93,7 +93,7 @@ export class Hangar {
   }
 }
 
-const vertex = (looks: number) => /* glsl */ `
+const vertex = ({ looks: { length: looks }, steps = UV_STEPS }: HullInfo) => /* glsl */ `
 in vec3 position;
 in vec3 normal;
 in vec2 uv;
@@ -118,7 +118,7 @@ void main() {
   // A little closer to the Sun than the surface, or it would hide itself. Thin sheets have only one direction, and that can be the other one.
   vec3 lift = uFromSun * normalize(normal) * uLift;
   vFromSun = (uFromSun * place + (lift.z > 0.0 ? -lift : lift)) * 0.5 + 0.5;
-  vUv = uv / ${UV_STEPS.toFixed(1)};
+  vUv = uv / ${steps.toFixed(1)};
   int at = int(look + 0.5);
   vLook = uLooks[at];
   vRough = uRough[at];
@@ -212,8 +212,9 @@ export class Craft implements Solid {
   private readonly hangar: Hangar
   private readonly news: News
   private loaded: Loaded | null = null
-  /** The parts that are there on the date shown. */
+  /** The parts that are there on the date shown, and how far they are turned. */
   private shown = ''
+  private turned = 0
   private sun: Vec3 = [0, 0, 1]
 
   constructor(model: ModelId, hangar: Hangar, news: News) {
@@ -224,7 +225,8 @@ export class Craft implements Solid {
     this.reachKm = this.info.reach
     const { step, looks } = this.info
     const radii = { value: new THREE.Vector3(step, step, step) }
-    this.shade = new Shade(radii, this.reachKm)
+    // Long wires throw no shadow worth seeing, and with them the picture of all shadows would be too coarse.
+    this.shade = new Shade(radii, this.info.frame ?? this.reachKm)
     this.uniforms = {
       uCenter: { value: new THREE.Vector3() }, uRadii: radii, uAxes: { value: new THREE.Matrix3() }, uSun: { value: new THREE.Vector3() }, uNight: night,
       uLooks: { value: looks.map(([r, g, b, metal]) => new THREE.Vector4(r, g, b, metal)) }, uRough: { value: looks.map((l) => l[4]) },
@@ -241,7 +243,7 @@ export class Craft implements Solid {
     this.shown = ''
     const picture = (name?: string) => ({ value: (name && loaded.pictures.get(name)) || WHITE })
     this.mesh.material = this.info.parts.map(({ picture: colors, dents, deep = 1 }) =>
-      material(vertex(this.info.looks.length), `${dents ? '#define HAS_DENTS\n' : ''}${FRAGMENT}`, { ...this.uniforms, uMap: picture(colors), uDents: picture(dents), uDeep: { value: deep } }))
+      material(vertex(this.info), `${dents ? '#define HAS_DENTS\n' : ''}${FRAGMENT}`, { ...this.uniforms, uMap: picture(colors), uDents: picture(dents), uDeep: { value: deep } }))
   }
 
   undress() {
@@ -263,9 +265,9 @@ export class Craft implements Solid {
     this.mesh.visible = this.loaded !== null && reach > DRAWN
   }
 
-  place(center: Vec3, [x, y, z]: Axes, toSun: Vec3, b: Basis, t: number) {
+  place(center: Vec3, [x, y, z]: Axes, toSun: Vec3, b: Basis, t: number, bend: number) {
     if (!this.mesh.visible) return
-    this.fit(t)
+    this.fit(t, Math.round(bend))
     this.uniforms.uCenter.value.set(...center)
     this.uniforms.uSun.value.set(dot(toSun, b.right), dot(toSun, b.up), dot(toSun, b.forward))
     this.sun = [dot(toSun, x), dot(toSun, y), dot(toSun, z)]
@@ -276,12 +278,24 @@ export class Craft implements Solid {
     )
   }
 
-  /** Puts together what is there at a moment. */
-  private fit(t: number) {
+  /** Puts together what is there at a moment, with everything turned as it was then, to a degree. */
+  private fit(t: number, bend: number) {
     const there = partsAt(this.info, t)
-    if (there.join() === this.shown) return
-    this.shown = there.join()
-    const { position, normal, uv, look, nets } = this.loaded!.hull
+    const key = there.join()
+    if (key === this.shown && bend === this.turned) return
+    const { uv, look, nets, ...plain } = this.loaded!.hull
+    const { position, normal } = bent(plain, nets, this.info, bend)
+    this.turned = bend
+    if (key === this.shown) {
+      // The rest is on the graphics card already.
+      const { attributes } = this.mesh.geometry as THREE.BufferGeometry<{ position: THREE.BufferAttribute; normal: THREE.BufferAttribute }>
+      attributes.position.array = position
+      attributes.normal.array = normal
+      attributes.position.needsUpdate = attributes.normal.needsUpdate = true
+      this.shade.forget()
+      return
+    }
+    this.shown = key
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(position, 3))
     g.setAttribute('normal', new THREE.BufferAttribute(normal, 3, true))

@@ -1,7 +1,7 @@
 import { info } from './bodies.ts'
 import { cross } from './elements.ts'
 import type { Vec3 } from './ephemeris.ts'
-import { dot, length, physical, scale, sub, unit, type BodyId, type SolarSystem } from './system.ts'
+import { AU_KM, add, dot, length, physical, scale, sub, unit, type BodyId, type SolarSystem } from './system.ts'
 import { fromUnix } from './time.ts'
 
 const RAD = Math.PI / 180
@@ -70,24 +70,116 @@ export function equatorOf(t: number): Axes {
 }
 
 const since = (date: string) => fromUnix(Date.parse(date) / 1000)
+/** Its axis points to the Sun, but leans in between: from, until, and by how many degrees. Below 0, it is half a turn around, and leans to the other side. */
+const leaning = (times: [from: string, until: string, lean: number][]) =>
+  [{ at: 'sun' as BodyId }, ...times.flatMap(([from, until, lean], i) => [{ from: since(from), at: 'sun' as BodyId, lean: Math.abs(lean), half: lean < 0 }, ...(times[i + 1]?.[0] === until ? [] : [{ from: since(until), at: 'sun' as BodyId }])])]
 
 /**
  * What a spacecraft keeps its z axis turned to, and from when on, in days since J2000. How far it is turned around that
- * is not used here, and neither is what it did for a few hours. Its card says so.
+ * is not used here for most, and neither is what it did for a few hours. Its card says so. `lean` turns it that many
+ * degrees from there toward where it flies, for the one probe that did that for months. With `side`, the y axis
+ * points there, and `half` is half a turn around the line.
  */
-const AIMS: Partial<Record<BodyId, { from?: number; at: BodyId; away?: true }[]>> = {
+const AIMS: Partial<Record<BodyId, { from?: number; at: BodyId; away?: true; lean?: number; side?: true; half?: boolean }[]>> = {
   // In their first weeks, the Voyagers kept their antenna about 15° beside the Sun. The moments of the turns are from JPL's files
   // of how the probes were turned: https://naif.jpl.nasa.gov/pub/naif/VOYAGER/kernels/ck/ and .../CASSINI/kernels/ck/.
   voyager1: [{ at: 'sun' }, { from: since('1977-11-09T20:30Z'), at: 'earth' }],
   voyager2: [{ at: 'sun' }, { from: since('1977-10-31T23:00Z'), at: 'earth' }],
   // Close to the Sun, its antenna was its sunshade. Only while Earth stood nearly in the same direction, it could point there.
   cassini: [{ at: 'sun' }, { from: since('1998-12-28T05:00Z'), at: 'earth' }, { from: since('1999-01-21T19:30Z'), at: 'sun' }, { from: since('2000-02-01T21:45Z'), at: 'earth' }],
+  // They spin around this line, so nothing else would hold still.
+  pioneer10: [{ at: 'earth' }],
+  pioneer11: [{ at: 'earth' }],
+  newhorizons: [{ at: 'earth' }],
+  ulysses: [{ at: 'earth' }],
+  // Its folded antenna had to stay in the shade. JPL's files, https://naif.jpl.nasa.gov/pub/naif/GLL/kernels/ck/, have both turns to
+  // Earth to a few hours. In between, it drifted away from Earth in June 1992.
+  galileo: [{ at: 'sun' }, { from: since('1991-09-06T18:00Z'), at: 'earth' }, { from: since('1992-06-15T00:00Z'), at: 'sun' }, { from: since('1993-02-08T22:00Z'), at: 'earth' }],
+  // Close to the Sun, heat and power did not allow it to point to Earth. From JPL's files, too, https://naif.jpl.nasa.gov/pub/naif/pds/data/jno-j_e_ss-spice-6-v1.0/jnosp_1000/data/ck/:
+  // the first turn came on October 10, 2011, and the last one took from October 13 to November 3, 2013. From October 28 on, it was closer to Earth than to the Sun.
+  junocraft: [{ at: 'sun' }, { from: since('2011-10-10T10:00Z'), at: 'earth' }, { from: since('2013-06-12T12:00Z'), at: 'sun' }, { from: since('2013-10-28T04:00Z'), at: 'earth' }],
+  // JPL's files again, https://naif.jpl.nasa.gov/pub/naif/EUROPACLIPPER/kernels/ck/: flown until December 5, 2026, and planned until April 26, 2030.
+  // Closer to the Sun than 2 au, the antenna is a sunshade.
+  clipper: [{ at: 'sun' }, { from: since('2025-05-05T18:04Z'), at: 'earth' }, { from: since('2026-04-04T01:01Z'), at: 'sun' }, { from: since('2027-03-30T03:41Z'), at: 'earth' }],
+  // Its shield, as flown until November 17, 2026: https://spdf.gsfc.nasa.gov/pub/data/psp/ephemeris/spice/PSP_Yearly_attitude/. While it leaned, it went over to
+  // the other side and back about once a day. This is the side on which it was longer.
+  parker: leaning([
+    ['2018-08-12T00:00Z', '2018-09-28T22:00Z', -45], ['2018-12-07T16:00Z', '2018-12-16T04:00Z', -23], ['2018-12-16T04:00Z', '2019-02-27T10:00Z', 45], ['2019-02-27T10:00Z', '2019-03-03T23:00Z', -37],
+    ['2019-05-15T02:00Z', '2019-07-23T22:00Z', 45], ['2019-10-11T23:00Z', '2019-12-20T10:00Z', 45], ['2020-02-29T14:00Z', '2020-03-10T11:00Z', 28], ['2020-03-10T11:00Z', '2020-04-27T17:00Z', 45],
+    ['2020-04-27T17:00Z', '2020-05-07T07:00Z', 18], ['2020-07-20T23:00Z', '2020-08-14T10:00Z', 45], ['2020-11-10T08:00Z', '2020-12-04T22:00Z', 45], ['2021-02-17T23:00Z', '2021-02-25T09:00Z', 34],
+    ['2021-02-25T09:00Z', '2021-03-29T01:00Z', 30], ['2021-12-23T14:00Z', '2022-01-24T22:00Z', -25], ['2022-03-29T14:00Z', '2022-05-01T04:00Z', 15], ['2023-01-12T08:00Z', '2023-01-22T04:00Z', -33],
+    ['2023-01-22T04:00Z', '2023-02-12T01:00Z', -37], ['2024-01-30T17:00Z', '2024-02-05T01:00Z', -40], ['2024-02-05T01:00Z', '2024-02-26T19:00Z', 15], ['2025-01-26T23:00Z', '2025-02-04T10:00Z', -40],
+    ['2025-02-04T10:00Z', '2025-02-08T22:00Z', 15], ['2025-02-08T22:00Z', '2025-02-17T22:00Z', 43], ['2026-01-15T20:00Z', '2026-02-02T10:00Z', 34], ['2026-02-02T10:00Z', '2026-02-06T16:00Z', 15],
+    ['2026-04-13T23:00Z', '2026-04-25T04:00Z', 15],
+  ]),
+  // Its sunshade. Three times it flew with its back to the Sun, far out, to stay warm: https://ntrs.nasa.gov/citations/20080012711.
+  // The hours are from the news of the day, and noon where there were none.
+  messenger: [
+    { at: 'sun', away: true }, { from: since('2005-03-08T16:47Z'), at: 'sun' }, { from: since('2005-06-14T12:00Z'), at: 'sun', away: true }, { from: since('2005-09-07T12:00Z'), at: 'sun' },
+    { from: since('2006-03-08T12:00Z'), at: 'sun', away: true }, { from: since('2006-06-21T13:34Z'), at: 'sun' },
+  ],
+  // The end with its engine, and its camera at the other end. Known for the days on which it took pictures: https://pdssbn.astro.umd.edu/holdings/pds4-dart:data_dracoraw-v3.0/.
+  dart: [{ at: 'sun' }, { from: since('2022-08-11T00:00Z'), at: 'didymos', away: true }],
+  // Its antenna. Flown until December 2026, by the files in https://spiftp.esac.esa.int/data/SPICE/JUICE/kernels/ck/, and planned after that. The plans for
+  // February 2027 differ by ten days, and this is the later one. Facing Earth in 2026, it had the Sun on the side to which its panels lean.
+  juice: [
+    { at: 'sun' }, { from: since('2026-01-15T00:45Z'), at: 'earth', half: true }, { from: since('2026-07-27T05:30Z'), at: 'sun' }, { from: since('2027-02-19T00:00Z'), at: 'earth', half: true },
+    { from: since('2028-09-10T00:00Z'), at: 'sun' }, { from: since('2029-03-07T00:00Z'), at: 'earth', half: true },
+  ],
+  // The side with the radiator looks away from the Sun, and without the transfer module another one looks there: https://spiftp.esac.esa.int/data/SPICE/BEPICOLOMBO/kernels/ck/
+  bepicolombo: [{ at: 'sun' }, { from: since('2026-09-03T12:00Z'), at: 'sun', side: true }],
   // This axis stands on the sunshield. The telescope looks along the x axis, at a right angle to it.
   webb: [{ at: 'sun', away: true }],
 }
 function aimed(id: BodyId, t: number, system: SolarSystem) {
-  const { at, away } = AIMS[id]!.findLast(({ from = -Infinity }) => t >= from)!
-  return around(scale(unit(sub(system.position(at, t), system.position(id, t))), away ? -1 : 1))
+  const { at, away, side, half, lean } = AIMS[id]!.findLast(({ from = -Infinity }) => t >= from)!
+  let [x, y, z] = around(scale(unit(sub(system.position(at, t), system.position(id, t))), away ? -1 : 1))
+  if (side) return [y, z, x] as Axes
+  if (half) [x, y] = [scale(x, -1), scale(y, -1)]
+  if (!lean) return [x, y, z] as Axes
+  const [sin, cos] = [Math.sin(lean * RAD), Math.cos(lean * RAD)]
+  return [sub(scale(x, cos), scale(z, sin)), y, add(scale(z, cos), scale(x, sin))] as Axes
+}
+
+type Table = [au: number, degrees: number][]
+const between = (table: Table, au: number) => {
+  const next = table.findIndex(([r]) => au <= r)
+  if (next < 1) return table.at(next)![1]
+  const [[r, a], [q, b]] = [table[next - 1], table[next]]
+  return a + ((b - a) * (au - r)) / (q - r)
+}
+/** How far Parker folds its wings back at a distance from the Sun in au, in degrees. In flight, their temperature decides. These are from the plan, spp_2018_224_2025_243_RO5_00_nocontact.alp.bc. */
+const FOLDED: Table = [[0.05, 79], [0.1, 74.5], [0.2, 71], [0.3, 67.5], [0.4, 62.5], [0.5, 56.5], [0.6, 49], [0.7, 40], [0.7001, 1]]
+/** Clipper turned its panels away from the Sun while it was close to it. */
+const TURNED_AWAY = [since('2026-09-18T07:19Z'), since('2026-11-23T00:01Z')]
+/** The large panels of BepiColombo, as measured, in bc_mtm_sa_scm_*.bc. While its engines ran, they looked at the Sun instead. These are the times of five days and more, with the angle in the middle of each. */
+const SPARED: Table = [[0.33, 80], [0.45, 76], [0.6, 74], [0.7, 70], [0.8, 65], [0.9, 58], [1, 53], [1.08, 45], [1.18, 35]]
+const AT_WORK = ([
+  ['2018-10-20T02:00Z', '2018-10-27T08:00Z', 0], ['2018-12-17T08:00Z', '2018-12-28T14:00Z', 0], ['2019-01-01T08:00Z', '2019-02-19T20:00Z', 3], ['2019-02-26T14:00Z', '2019-03-05T20:00Z', 7],
+  ['2019-09-12T08:00Z', '2019-11-13T14:00Z', -7], ['2020-04-04T08:00Z', '2020-04-12T02:00Z', 0], ['2021-05-11T08:00Z', '2021-05-17T08:00Z', 8], ['2021-12-02T20:00Z', '2021-12-11T14:00Z', 7],
+  ['2022-08-18T20:00Z', '2022-08-27T08:00Z', 6], ['2022-12-15T08:00Z', '2023-01-11T14:00Z', 7], ['2023-03-18T08:00Z', '2023-04-02T20:00Z', 35], ['2023-04-11T14:00Z', '2023-05-03T20:00Z', -6],
+  ['2023-08-04T02:00Z', '2023-09-16T14:00Z', 33], ['2024-01-06T02:00Z', '2024-01-12T14:00Z', 52], ['2024-06-07T20:00Z', '2024-06-27T14:00Z', 44], ['2024-07-16T02:00Z', '2024-07-22T02:00Z', 36],
+  ['2024-10-09T20:00Z', '2024-10-27T02:00Z', 50], ['2026-04-11T20:00Z', '2026-04-22T08:00Z', 56],
+] as const).map(([from, until, degrees]) => [since(from), since(until), degrees])
+/** Until here, Juice's panels are known not to move. In the plan from March 2029 on they look at the Sun, and in between, nothing is known. */
+const JUICE_TURNS = since('2027-02-19T00:00Z')
+const facing = ([x, , z]: Vec3) => Math.atan2(x, z) / RAD
+/** How far the moving parts of a spacecraft are turned, in degrees, by the way to the Sun along its own axes, in km. */
+const BENDS: Partial<Record<BodyId, (sun: Vec3, t: number) => number>> = {
+  // While it leans, they turn back to the Sun.
+  parker: (sun) => (facing(sun) < -1 ? facing(sun) : between(FOLDED, length(sun) / AU_KM)),
+  // It turned them around while it flew with its back to the Sun.
+  messenger: ([, , z]) => (z < 0 ? 180 : 0),
+  clipper: (sun, t) => (t >= TURNED_AWAY[0] && t < TURNED_AWAY[1] ? -72 : facing(sun)),
+  dart: facing,
+  juice: (sun, t) => (t < JUICE_TURNS ? -70 : facing(sun)),
+  bepicolombo: (sun, t) => (AT_WORK.find(([from, until]) => t >= from && t < until)?.[2] ?? between(SPARED, length(sun) / AU_KM)),
+}
+export function bendOf(id: BodyId, t: number, axes: Axes, system: SolarSystem) {
+  const bend = BENDS[id]
+  if (!bend) return 0
+  const place = system.position(id, t)
+  return bend([-dot(place, axes[0]), -dot(place, axes[1]), -dot(place, axes[2])], t)
 }
 
 /**

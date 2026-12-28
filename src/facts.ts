@@ -68,6 +68,63 @@ export const SOURCES = {
   cassiniTurned: { label: 'How Cassini was turned, JPL', url: 'https://naif.jpl.nasa.gov/pub/naif/CASSINI/kernels/ck/' },
   cassiniBoom: { label: 'Data of Cassini’s magnetometer, NASA', url: 'https://data.nasa.gov/dataset/cassini-magnetometer-raw-data-v1-0' },
   huygensAway: { label: 'Huygens leaves Cassini, ESA', url: 'https://sci.esa.int/web/cassini-huygens/34956-huygens-probe-separation' },
+  pioneerModel: { label: 'Model of Pioneer 10, NASA/JPL/Eyes on the Solar System', url: 'https://science.nasa.gov/3d-resources/pioneer/' },
+  pioneerCraft: { label: 'NASA, how Pioneer 10 and 11 are built', url: 'https://www.nasa.gov/wp-content/uploads/static/history/SP-349/ch3.htm' },
+  pioneerSpin: { label: 'How fast Pioneer 11 spins, Pioneer project', url: 'https://spdf.gsfc.nasa.gov/pub/data/pioneer/pioneer11/radio/Turyshev20170327_Pioneer-11/TELEMETRY/' },
+  newhorizonsModel: { label: 'Model of New Horizons, NASA Visualization Technology Applications and Development', url: 'https://science.nasa.gov/resource/new-horizons-3d-model/' },
+  newhorizonsCraft: { label: 'New Horizons press kit, NASA 2005', url: 'https://www.nasa.gov/pdf/139889main_PressKit12_05.pdf' },
+  newhorizonsBuilt: { label: 'How New Horizons is built, Fountain et al. 2008', url: 'https://arxiv.org/abs/0709.4288' },
+  newhorizonsSpin: { label: 'When New Horizons spins, JPL', url: 'https://naif.jpl.nasa.gov/pub/naif/pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/document/spinstate/' },
+  galileoModel: { label: 'Model of Galileo, NASA/JPL/Solar System Simulator', url: 'https://science.nasa.gov/3d-resources/galileo/' },
+  galileoPrint: { label: 'Model of Galileo for 3D printing, NASA', url: 'https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Printing/Galileo' },
+  galileoBoom: { label: 'The long boom of Galileo, Williams 1996', url: 'https://secwww.jhuapl.edu/techdigest/Content/techdigest/pdf/V17-N04/17-04-Williams.pdf' },
+  galileoRadio: { label: 'Galileo Telecommunications, JPL 2002', url: 'https://descanso.jpl.nasa.gov/DPSummary/Descanso5--Galileo_new.pdf' },
+  galileoTurned: { label: 'How Galileo was turned, JPL', url: 'https://naif.jpl.nasa.gov/pub/naif/GLL/kernels/ck/' },
+  galileoHost: { label: 'NASA, how Galileo is built', url: 'https://pds.nasa.gov/data/pds3/backup/201703-acdeglmmn/zzold/hostGO.cat' },
+  galileoStuck: { label: 'The antenna of Galileo that got stuck, Johnson 1994', url: 'https://ntrs.nasa.gov/citations/19940028813' },
+  galileoProbe: { label: 'NASA, dates of Galileo', url: 'https://nssdc.gsfc.nasa.gov/planetary/galileo.html' },
+  junoModel: { label: 'Model of Juno, NASA Visualization Technology Applications and Development', url: 'https://science.nasa.gov/resource/juno-3d-model/' },
+  junoRadio: { label: 'Juno Telecommunications, JPL 2012', url: 'https://descanso.jpl.nasa.gov/DPSummary/Juno_DESCANSO_Post121106H--Compact.pdf' },
+  junoTurned: { label: 'How Juno is turned, JPL', url: 'https://naif.jpl.nasa.gov/pub/naif/pds/data/jno-j_e_ss-spice-6-v1.0/jnosp_1000/data/ck/' },
+  junoPasses: { label: 'How Juno is turned on each pass of Jupiter, 2017', url: 'https://lasp.colorado.edu/mop/files/2015/02/JunoOrbitGeometry_170531a.pdf' },
+  ulyssesModel: { label: 'Model of Ulysses, NASA/Brian E. Kumanchik, Christian A. Lopez', url: 'https://science.nasa.gov/3d-resources/ulysses/' },
+  ulyssesBuilt: { label: 'ESA, how Ulysses is built', url: 'https://sci.esa.int/web/ulysses/31016-engineering' },
+  ulyssesEnd: { label: 'NASA, Ulysses', url: 'https://science.nasa.gov/mission/ulysses/' },
+  ulyssesWires: { label: 'NASA, the start of the mission of Ulysses', url: 'https://pds.nasa.gov/data/pds3/releases/latest/2020/202007-ppi/ULY-J-COSPIN-AT-4-FLUX-256SEC-V1.0_ULY_MISSION.CAT' },
+  clipperModel: { label: 'Model of Europa Clipper, NASA Visualization Technology Applications and Development', url: 'https://science.nasa.gov/resource/europa-clipper-3d-model/' },
+  clipperCraft: { label: 'JPL, how Europa Clipper is built', url: 'https://www.jpl.nasa.gov/press-kits/europa-clipper/mission/spacecraft/' },
+  clipperTurned: { label: 'How Europa Clipper is turned, JPL', url: 'https://naif.jpl.nasa.gov/pub/naif/EUROPACLIPPER/kernels/ck/' },
+  clipperShade: { label: 'The antenna of Europa Clipper as a sunshade, NASA 2023', url: 'https://tfaws.nasa.gov/wp-content/uploads/TFAWS23-PT-36-Presentation.pdf' },
+  clipperBoom: { label: 'The boom of Europa Clipper', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12630285/' },
+  clipperRadar: { label: 'JPL, November 25, 2024', url: 'https://www.jpl.nasa.gov/news/nasas-europa-clipper-millions-of-miles-down-instruments-deploying/' },
+  parkerModel: { label: 'Model of Parker Solar Probe, NASA Visualization Technology Applications and Development', url: 'https://science.nasa.gov/resource/parker-solar-probe-3d-model/' },
+  parkerCraft: { label: 'Parker Solar Probe press kit, NASA 2018', url: 'https://www.nasa.gov/wp-content/uploads/2018/02/parkersolarprobe_presskit_august2018_final.pdf' },
+  parkerTurned: { label: 'How Parker Solar Probe is turned, APL and NASA', url: 'https://spdf.gsfc.nasa.gov/pub/data/psp/ephemeris/spice/' },
+  parkerHeat: { label: 'How Parker Solar Probe keeps its temperature, 2019', url: 'https://tfaws.nasa.gov/wp-content/uploads/TFAWS19-AT-07-Paper.pdf' },
+  messengerModel: { label: 'Model of MESSENGER, NASA', url: 'https://science.nasa.gov/3d-resources/mercury-surface-space-environment-geochemistry-and-ranging-messenger/' },
+  messengerCraft: { label: 'MESSENGER press kit, NASA 2004', url: 'https://www.jhuapl.edu/sites/default/files/2023-03/MESSENGER_Launch_Press_Kit.pdf' },
+  messengerTurned: { label: 'The way of MESSENGER to Mercury, APL', url: 'https://ntrs.nasa.gov/citations/20080012711' },
+  messengerLast: { label: 'The Planetary Society, June 21, 2006', url: 'https://www.planetary.org/articles/0615' },
+  messengerPanels: { label: 'How MESSENGER was flown, APL', url: 'https://www.jhuapl.edu/sites/default/files/2024-09/34-01-Bedini.pdf' },
+  messengerBoom: { label: 'Spaceflight Now, March 8, 2005', url: 'https://spaceflightnow.com/news/n0503/08messenger/' },
+  dartModel: { label: 'Model of DART for 3D printing, NASA', url: 'https://science.nasa.gov/3d-resources/double-asteroid-redirection-test-dart/' },
+  dartCraft: { label: 'The engineering of DART, APL 2022', url: 'https://ntrs.nasa.gov/citations/20220006875' },
+  dartPictures: { label: 'The pictures of DART, with how it was turned', url: 'https://pdssbn.astro.umd.edu/holdings/pds4-dart:data_dracoraw-v3.0/' },
+  dartReport: { label: 'Final report on DART, APL 2023', url: 'https://ntrs.nasa.gov/citations/20230015804' },
+  dartCube: { label: 'APL, September 2022', url: 'https://www.jhuapl.edu/news/news-releases/220915-dart-cubesat-companion-liciacube-deploys-ahead-of-impact' },
+  juiceModel: { label: 'Model of Juice, ESA SPICE Service, CC BY-NC 3.0 IGO', url: 'https://spiftp.esac.esa.int/data/SPICE/JUICE/kernels/dsk/' },
+  juiceCraft: { label: 'ESA, the size of Juice', url: 'https://www.esa.int/Science_Exploration/Space_Science/Juice/Juice_spacecraft_specs' },
+  juiceTurned: { label: 'How Juice is turned, ESA', url: 'https://spiftp.esac.esa.int/data/SPICE/JUICE/kernels/ck/' },
+  juiceShade: { label: 'ESA, the antenna of Juice as a heat shield', url: 'https://www.esa.int/Enabling_Support/Operations/Juice_team_resolves_anomaly_on_approach_to_Venus' },
+  juicePanels: { label: 'ESA, the panels of Juice turn', url: 'https://www.esa.int/ESA_Multimedia/Images/2023/04/Juice_gets_wings' },
+  juiceRadar: { label: 'ESA, the radar antenna of Juice breaks free', url: 'https://esa.int/Science_Exploration/Space_Science/Juice/Juice_s_RIME_antenna_breaks_free' },
+  bepiModel: { label: 'Model of BepiColombo, ESA SPICE Service, CC BY-NC 3.0 IGO', url: 'https://spiftp.esac.esa.int/data/SPICE/BEPICOLOMBO/kernels/dsk/' },
+  bepiCraft: { label: 'The parts of BepiColombo, ESA', url: 'https://spiftp.esac.esa.int/data/SPICE/BEPICOLOMBO/kernels/fk/' },
+  bepiTurned: { label: 'How BepiColombo is turned, ESA', url: 'https://spiftp.esac.esa.int/data/SPICE/BEPICOLOMBO/kernels/ck/' },
+  bepiPanels: { label: 'ESA, the large panels of BepiColombo turn', url: 'https://www.esa.int/ESA_Multimedia/Images/2018/10/BepiColombo_rotates_solar_arrays_1' },
+  bepiCruise: { label: 'How BepiColombo flies, ESA', url: 'https://www.cosmos.esa.int/web/bepicolombo-flyby' },
+  bepiApart: { label: 'Paris Observatory, September 2026', url: 'https://observatoiredeparis.psl.eu/bepicolombo-separation-of-the.html' },
+  bepiMio: { label: 'DLR, December 2026', url: 'https://www.dlr.de/en/latest/news/2026/bepicolombo-two-spacecraft-successfully-separate-at-mercury' },
   webbShield: { label: 'Webb’s sunshield, NASA', url: 'https://science.nasa.gov/mission/webb/webbs-sunshield/' },
   webbView: { label: 'Where Webb can look, Space Telescope Science Institute', url: 'https://jwst-docs.stsci.edu/jwst-observatory-characteristics/jwst-target-viewing-constraints/jwst-field-of-regard-for' },
   webbUnfolded: { label: 'Webb is unfolded, ESA', url: 'https://www.esa.int/Science_Exploration/Space_Science/Webb/Webb_deployment_complete' },
@@ -534,7 +591,7 @@ const FLIGHTS: Partial<Record<BodyId, Flight>> = {
 }
 
 /** What there is to say about a spacecraft up close: a size that people can picture, and how it is turned. */
-const CRAFT: Record<ModelId, { by: SourceId; size: Omit<Fact, 'main'>; notes: Note[] }> = {
+const CRAFT: Record<ModelId, { by: SourceId; what?: string; size: Omit<Fact, 'main'>; notes: Note[] }> = {
   voyager: {
     by: 'voyagerModel',
     size: { label: tr('Width of its antenna'), value: formatSize(0.00366, 3), source: ['voyagerRadio'] },
@@ -548,6 +605,90 @@ const CRAFT: Record<ModelId, { by: SourceId; size: Omit<Fact, 'main'>; notes: No
     notes: [
       { text: tr('Until February 2000, its antenna pointed to the Sun most of the time and kept the probe in its shade. After that, it pointed to Earth to send data. To look at something, all of Cassini had to turn, and that is not shown. Only the direction of the antenna is real here, not how far the probe is turned around it.'), source: ['cassiniRadio', 'cassiniTurned'] },
       { text: tr('The long boom came out in August 1999. On December 25, 2004, the lander Huygens left, the golden disk on its side.'), source: ['cassiniBoom', 'huygensAway'] },
+    ],
+  },
+  pioneer: {
+    by: 'pioneerModel',
+    size: { label: tr('Width of its antenna'), value: formatSize(0.00274, 3), source: ['pioneerCraft'] },
+    notes: [{ text: tr('Its antenna points to Earth, because that is how the probe stayed in touch. All of it spins around that line 4 to 8 times a minute, which is not shown. After the last contact nobody knows where it points.'), source: ['pioneerCraft', 'pioneerSpin'] }],
+  },
+  newhorizons: {
+    by: 'newhorizonsModel',
+    size: { label: tr('Width of its antenna'), value: formatSize(0.0021, 2), source: ['newhorizonsCraft'] },
+    notes: [{ text: tr('Its antenna points to Earth, as it does for most of the flight, and is assumed to keep doing so. All of it then spins around that line 5 times a minute, which is not shown. To take pictures of Jupiter, Pluto, and Arrokoth, it stopped spinning and turned to them. That is not shown, either.'), source: ['newhorizonsBuilt', 'newhorizonsSpin'] }],
+  },
+  galileo: {
+    by: 'galileoModel',
+    size: { label: tr('Reach of its boom'), value: formatSize(0.0109, 3), source: ['galileoBoom'] },
+    notes: [
+      { text: tr('Until February 1993, its antenna pointed to the Sun most of the time, and after that to Earth. The half with the antenna spins around that line 3 times a minute, and the half with the cameras stands still. That is not shown.'), source: ['galileoRadio', 'galileoTurned', 'galileoHost'] },
+      { text: tr('On April 11, 1991, its main antenna was to open like an umbrella, and got stuck. Nobody has seen that. The shape here is the one that engineers have worked out. Galileo sent everything with small antennas instead.'), source: ['galileoStuck', 'galileoRadio', 'galileoPrint'] },
+      { text: tr('On July 13, 1995, it released a probe, which fell into the air of Jupiter in December. That sat at the other end, and is gray here, because the file has no color for it.'), source: ['galileoProbe', 'galileoPrint'] },
+    ],
+  },
+  juno: {
+    by: 'junoModel',
+    size: { label: tr('Width of its antenna'), value: formatSize(0.0025, 2), source: ['junoRadio'] },
+    notes: [{ text: tr('Its antenna and its panels face Earth, except close to the Sun: until October 2011, and from June to October 2013, they faced the Sun. That they keep facing Earth is assumed. All of it spins around that line 1 to 5 times a minute, which is not shown. On some passes of Jupiter it turns elsewhere for a few hours, and that is not shown, either.'), source: ['junoRadio', 'junoTurned', 'junoPasses'] }],
+  },
+  ulysses: {
+    by: 'ulyssesModel',
+    size: { label: tr('Span of its wires'), value: formatSize(0.0725, 3), source: ['ulyssesBuilt'] },
+    notes: [
+      { text: tr('Its antenna points to Earth, because that is how the probe stayed in touch. All of it spins around that line 5 times a minute, which is not shown. After the last contact in June 2009 nobody knows where it points.'), source: ['ulyssesBuilt', 'ulyssesEnd'] },
+      { text: tr('Two wires as thin as a ribbon stick out to the sides. They came out in November 1990, four weeks after the launch, and are here from the start.'), source: ['ulyssesBuilt', 'ulyssesWires'] },
+    ],
+  },
+  clipper: {
+    by: 'clipperModel',
+    size: { label: tr('Span of its panels'), value: formatSize(0.0305, 3), source: ['clipperCraft'] },
+    notes: [
+      { text: tr('Within about twice Earth’s distance from the Sun, its antenna points to the Sun and shades the rest: until May 2025, and from April 2026 to March 2027. Otherwise, it points to Earth. The panels turn to the Sun, but from September to November 2026, they were turned away from it. What comes after December 5, 2026, is the plan, and how it will turn from May 2030 on is not known here. How far it is turned around the direction of its antenna is not real here.'), source: ['clipperTurned', 'clipperShade'] },
+      { text: tr('The boom came out on November 5, 2024. The radar antennas on the panels followed in the weeks after. They are shown from November 25 on, when NASA said that they were out.'), source: ['clipperBoom', 'clipperRadar'] },
+    ],
+  },
+  parker: {
+    by: 'parkerModel',
+    size: { label: tr('Width of its heat shield'), value: formatSize(0.0023, 2), source: ['parkerCraft'] },
+    notes: [
+      { text: tr('Within about 0.7 times Earth’s distance from the Sun, its shield always points there. Farther out, it leaned to the side for weeks, by up to 45°, so that its antennas could reach Earth. About once a day it leaned over to the other side then, which is not shown. How it leans after November 17, 2026, is not known here, so the shield just points to the Sun.'), source: ['parkerTurned', 'parkerHeat'] },
+      { text: tr('The closer it comes, the farther it folds its wings back, until only their tips are in the light. In flight, their temperature decides how far, and the angles here are from the plan. While it leans, the wings turn back to the Sun.'), source: ['parkerTurned', 'parkerCraft', 'parkerHeat'] },
+    ],
+  },
+  messenger: {
+    by: 'messengerModel',
+    size: { label: tr('Span of its panels'), value: formatSize(0.006, 1), source: ['messengerCraft'] },
+    notes: [
+      { text: tr('Its sunshade points to the Sun. Before June 2006, it flew three times with its back to the Sun to stay warm, about as far out as Earth, and turned its panels around. Close to Mercury, its panels were turned away from the Sun, by angles that are not known here. Only the direction of the shade is real here, not how far the probe is turned around it.'), source: ['messengerTurned', 'messengerLast', 'messengerPanels'] },
+      { text: tr('The boom came out on March 8, 2005. Before that it was folded, and is not shown.'), source: ['messengerBoom'] },
+    ],
+  },
+  dart: {
+    by: 'dartModel',
+    what: tr('Up close you see a model by NASA. It is brought to its true size by one published length. The file has no colors, so all of it is plain gray. In the shadow of a planet, it stays lit here.'),
+    size: { label: tr('Each panel'), value: formatSides([0.0086, 0.0023], 2), source: ['dartCraft'] },
+    notes: [
+      { text: tr('The end with its engine points to the Sun here, as on about half of the days on which it took pictures. On the others, it turned to stars or to Jupiter. From August 11, 2022, on, its camera points to Didymos, as it really did. Its panels follow the Sun. Before that day, how far the probe is turned around that line is not real here.'), source: ['dartPictures', 'dartReport'] },
+      { text: tr('On September 11, 2022, it released LICIACube, a small probe that watched the impact. The box it had been in stayed on DART.'), source: ['dartCube', 'dartReport'] },
+    ],
+  },
+  juice: {
+    by: 'juiceModel',
+    what: tr('Up close you see a model by ESA at its true size. The file has no colors, so all of it is plain gray. In the shadow of a planet, it stays lit here.'),
+    size: { label: tr('Span of its panels'), value: formatSize(0.027, 2), source: ['juiceCraft'] },
+    notes: [
+      { text: tr('Within about 1.35 times Earth’s distance from the Sun, its antenna points there and shades the rest. Farther out, it points to Earth. What comes after December 2026 is the plan. From July 2023 to July 2025, it turned halfway around the direction of its antenna about once a day, which is not shown.'), source: ['juiceTurned', 'juiceShade'] },
+      { text: tr('Since the launch, its panels have been turned 70° away from the direction of its antenna. How they will be turned from February 2027 to March 2029 is not known here, so they just face the Sun until then. After that, they do so in the plan.'), source: ['juiceTurned', 'juicePanels'] },
+      { text: tr('Its booms and antennas came out one by one in the six weeks after the launch. The long antenna of its radar was stuck at first, and was out on May 12, 2023.'), source: ['juiceTurned', 'juiceRadar'] },
+    ],
+  },
+  bepicolombo: {
+    by: 'bepiModel',
+    what: tr('Up close you see a model by ESA at its true size. The file has no colors, so all of it is plain gray. In the shadow of a planet, it stays lit here.'),
+    size: { label: tr('Width of its antenna'), value: formatSize(0.0011, 2), source: ['bepiCraft'] },
+    notes: [
+      { text: tr('The closer it comes to the Sun, the farther its large panels are turned away from it, by up to 80°. While its ion engines ran, they faced the Sun more. That is shown for the longer of those times, with one angle for each. Only the side that points to the Sun is real here, not how far it is turned around that line.'), source: ['bepiTurned', 'bepiPanels', 'bepiCruise'] },
+      { text: tr('On September 3, 2026, the module with the engines and the large panels left. On December 9, the Japanese orbiter Mio followed, which had sat in the sunshield. In between, all of it slowly turned around the line to the Sun, which is not shown.'), source: ['bepiApart', 'bepiMio', 'bepiTurned'] },
     ],
   },
   webb: {
@@ -722,7 +863,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
     if (path) notes.push(path)
     const { model } = info(id)
     if (model) notes.push(
-      { text: tr('Up close you see a model by NASA. It is brought to its true size by one published length, and others can be off by up to 15%. Its colors and how it shines were chosen by artists, not measured.'), source: [CRAFT[model].by] },
+      { text: CRAFT[model].what ?? tr('Up close you see a model by NASA. It is brought to its true size by one published length, and others can be off by up to a quarter. Its colors and how it shines were chosen by artists, not measured. In the shadow of a planet, it stays lit here.'), source: [CRAFT[model].by] },
       ...CRAFT[model].notes)
     else notes.push({ text: tr('Only its position is shown. At true scale it is far too small to see.'), source: ['horizons'] })
     if (patched) notes.push({ text: tr('JPL has two slightly different paths for its flybys, one around the Sun and one around the planet. Close to a planet the second is used, with a slow change between them over the months before and after.'), source: ['horizons'] })
