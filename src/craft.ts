@@ -51,6 +51,11 @@ export class Hangar {
     this.wearers.push(craft)
   }
 
+  /** Whether it could not be loaded the last time. */
+  lacks(id: ModelId) {
+    return this.missing.has(id)
+  }
+
   need(id: ModelId, news: News) {
     this.needed.set(id, performance.now())
     if (this.asked.has(id)) return
