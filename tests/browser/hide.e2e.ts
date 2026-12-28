@@ -60,9 +60,11 @@ test('what opens brings everything back', async ({ page }) => {
     await nothing(page)
     await page.keyboard.press(key)
     await expect(page.locator(opened)).toBeVisible()
-    await everything(page)
+    await expect(page.locator('#bar')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.locator(opened)).toBeHidden()
+    // The search would cover half of the title, so that comes back after it.
+    await everything(page)
   }
 })
 

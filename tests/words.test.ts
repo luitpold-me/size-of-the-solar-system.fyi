@@ -84,6 +84,8 @@ describe('Vietnamese', () => {
     for (const [place, ...queries] of [['stars near', 'nearest stars', 'sao gần nhất'], ['stars bright', 'brightest stars', 'sao sáng nhất'], ['stars large', 'largest stars', 'sao lớn nhất'], ['figures zodiac', 'zodiac', 'cung hoang dao', 'hoàng đạo'], ['moons saturn', 'moons of saturn', 'sao tho', 'vệ tinh của sao thổ'], ['moons undefined', 'moons', 'vệ tinh'], ['moons saturn', 'vệ tinh sao thổ', 'saturn moons'], ['stars figure-ori', 'orion stars', 'sao orion'], ['craft undefined', 'spacecraft', 'tàu vũ trụ'], ['stars undefined', 'stars', 'ngôi sao']]) {
       for (const query of queries) expect(lists(query)[0], query).toBe(place)
     }
+    // A name from stories and horoscopes comes before any list.
+    for (const [query, id] of [['hoa tinh', 'mars'], ['sao hôm', 'venus'], ['dải ngân hà', 'galaxy'], ['bắc đẩu', 'figure-uma']]) expect(look(query, THINGS).hits[0].to, query).toBe(id)
     // Words that no name has.
     const english = /(?<!\p{L})(the|of|and|from|to|is|are|its|in|at|by|with|years?|days?|moon|sun|earth|light|about|around|million|not|mercury|jupiter|saturn|neptune|uranus|pluto|stars|moons|spacecraft|all|largest|nearest|zodiac)(?!\p{L})/iu
     expect([...said].filter(([, text]) => english.test(text))).toEqual([])

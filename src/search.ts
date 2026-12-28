@@ -30,7 +30,9 @@ function ranked<T extends Pick<Body, 'name' | 'key' | 'kind' | 'rank' | 'also'>>
       return rest.startsWith(q) || [w, rest].includes(q.replace(/s$/, ''))
     })
   }
-  const score = (b: T) => Math.min(scoreOf(b.name), scoreOf(b.key), [b.kind, tr(b.kind), b.also ?? '', alsoCalled(b.key)].some(isKind) ? KIND : Infinity)
+  /** What else people call it in the language of the page is a name, too. */
+  const isCalled = (b: T) => alsoCalled(b.key).split(', ').some((name) => name && squeeze(name) === q)
+  const score = (b: T) => isCalled(b) ? WHOLE : Math.min(scoreOf(b.name), scoreOf(b.key), [b.kind, tr(b.kind), b.also ?? '', alsoCalled(b.key)].some(isKind) ? KIND : Infinity)
   return bodies.map((b) => ({ b, s: score(b) })).filter((x) => x.s < Infinity).sort((x, y) => x.s - y.s || y.b.rank - x.b.rank)
 }
 export const find = <T extends Pick<Body, 'name' | 'key' | 'kind' | 'rank' | 'also'>>(query: string, bodies: readonly T[]) => ranked(query, bodies).map(({ b }) => b)
@@ -389,7 +391,11 @@ export class Search {
     if (down > 0 && this.longs.some(({ edge }) => edge && edge === document.activeElement?.closest('li')?.nextElementSibling)) this.grow()
     const all = [...this.shelves.querySelectorAll('button')]
     const now = document.activeElement
-    if (!(now instanceof HTMLElement) || !this.shelves.contains(now)) return down > 0 ? all[0]?.focus() : undefined
+    if (!(now instanceof HTMLElement) || !this.shelves.contains(now)) {
+      if (down < 0 || !all.length) return
+      this.on.moved()
+      return all[0].focus()
+    }
     const from = now.getBoundingClientRect()
     const next = all.map((el) => ({ el, at: el.getBoundingClientRect() }))
       .filter(({ at }) => (down ? (at.top - from.top) * down >= Math.min(at.height, from.height) / 2 : Math.abs(at.top - from.top) < 2 && (at.left - from.left) * across > 0))
