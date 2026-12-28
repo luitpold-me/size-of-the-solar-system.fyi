@@ -212,6 +212,19 @@ describe('places to start', () => {
     expect(near('star-rigel')).toEqual(near('figure-ori'))
     expect(near('sgra')![0]).toBe('Around Sagittarius A*')
     for (const id of ['sun', 'venus', 'ceres', 'voyager1', 'belt', 'heliosphere', 'galaxy'] as const) expect(near(id), id).toBeNull()
+    // Moons come with their disks where there are some to compare, the first as large as in the list of them all, and none of them too small to see.
+    for (const planet of ['mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'] as BodyId[]) {
+      const { note, full, rows } = around(planet, today)!
+      expect(note, planet).toBe('The disks are to scale.')
+      expect(full, planet).toBe(list('moons', planet)[0].full)
+      for (const { to, name, size, value } of rows) {
+        const isMoon = moonsOf(planet).includes(to as BodyId)
+        expect(Boolean(size), name).toBe(isMoon)
+        if (isMoon) expect(all(list('moons', planet)).find((row) => row.to === to), name).toMatchObject({ size, value })
+        if (isMoon) expect((size![0] / full!) * 40, name).toBeGreaterThan(0.5)
+      }
+    }
+    for (const id of ['earth', 'sgra', 'figure-ori'] as const) expect(around(id, today)!.full, id).toBeUndefined()
     // Whatever has moons shows all of them, or leads to a list that does.
     for (const planet of ['earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'sgra'] as BodyId[]) {
       const rows = around(planet, today)!.rows

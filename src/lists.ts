@@ -295,9 +295,13 @@ export function around(id: Thing['id'], m: Moment): Section | null {
   // A moon stands for its planet, whose other moons are the ones next to it.
   const center = info(body).parent ?? body
   const circling = moonsOf(center).map(info)
-  const rows = info(center).look === 'hole' ? some(circling.map(plain), { shelf: 'galaxy' }, shelfOf('galaxy').every)
-    : some(rising(circling.filter(lengthOf), shrinking).map((x) => sized(x)), { shelf: 'moons', way: center }, tr('All its moons'))
+  const hole = info(center).look === 'hole'
+  const measured = hole ? [] : rising(circling.filter(lengthOf), shrinking)
+  // A single disk, like that of the Moon, has nothing to be compared with.
+  const disks = measured.length > 1 ? { note: tr('The disks are to scale.'), full: lengthOf(measured[0])! } : {}
+  const rows = hole ? some(circling.map(plain), { shelf: 'galaxy' }, shelfOf('galaxy').every)
+    : some(measured.map((x) => sized(x)), { shelf: 'moons', way: center }, tr('All its moons'))
   const more = [...(center === 'earth' ? ORBITS : []), ...BORDERS.filter((b) => b.planet === center)].map(kindly)
-  return rows.length + more.length ? { title: tr`Around ${info(center).called ?? info(center).name}`, rows: [...rows, ...more] } : null
+  return rows.length + more.length ? { title: tr`Around ${info(center).called ?? info(center).name}`, ...disks, rows: [...rows, ...more] } : null
 }
 const BODY_IDS = new Set<string>(SHELVES.flatMap(({ parts }) => parts.flatMap(({ all }) => all.filter((x) => 'look' in x).map(({ id }) => id))))

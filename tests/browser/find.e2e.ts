@@ -521,3 +521,23 @@ test('the whole system has a name to look for, too', async ({ page }) => {
   await search(page, 'the solar system')
   await expect(title(page)).toHaveText('Solar System')
 })
+
+test('moons around a planet have disks of one scale, and all names begin at the same place', async ({ page }) => {
+  await start(page)
+  await search(page, 'saturn')
+  await page.locator('#find-button').click()
+  const near = page.locator('.shelves section').first()
+  await expect(near.locator('h3')).toHaveText('Around Saturn')
+  await expect(near.locator('ellipse')).toHaveCount(4)
+  const wide = (name: string) => line(page, name).locator('ellipse').evaluate((el) => el.getBoundingClientRect().width)
+  // 5,150 and 1,531 km, as their lines say.
+  expect(await wide('Titan') / await wide('Rhea')).toBeCloseTo(5150 / 1531, 1)
+  const lefts = await near.locator('.entry > span').evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().left)))
+  expect(lefts).toHaveLength(6)
+  expect(new Set(lefts).size).toBe(1)
+  // One disk alone would say nothing.
+  await search(page, 'earth')
+  await page.locator('#find-button').click()
+  await expect(near.locator('h3')).toHaveText('Around Earth')
+  await expect(near.locator('.disk')).toHaveCount(0)
+})

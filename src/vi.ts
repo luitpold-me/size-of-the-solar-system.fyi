@@ -963,6 +963,7 @@ const words: Record<string, string> = {
   'The numbers say how many of their stars have a name.': 'Con số cho biết bao nhiêu ngôi sao của chúng có tên riêng.',
   'How far they are from Earth.': 'Khoảng cách của chúng đến Trái Đất.',
   'What has no disk would be too small to see.': 'Thiên thể không có đĩa thì quá nhỏ để thấy được.',
+  'The disks are to scale.': 'Các đĩa đúng tỷ lệ với nhau.',
   'The disks are to scale. What has none would be too small to see.': 'Các đĩa đúng tỷ lệ với nhau. Thiên thể không có đĩa thì quá nhỏ để thấy được.',
   'The disks are to scale. Of the Sun, only the edge has room.': 'Các đĩa đúng tỷ lệ với nhau. Mặt Trời chỉ đủ chỗ cho phần rìa.',
   '{0} stars with a name have a measured size. The disks are to scale. What has none would be too small to see.': '{0} ngôi sao có tên riêng đã được đo kích thước. Các đĩa đúng tỷ lệ với nhau. Ngôi sao không có đĩa thì quá nhỏ để thấy được.',

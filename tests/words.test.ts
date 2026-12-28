@@ -78,7 +78,7 @@ describe('Vietnamese', () => {
         say(`way ${id} ${way.id}`, way.name, way.whole, ...way.sections({ t, system }).flatMap(({ title, note, fold, rows }) => [title, note, fold, ...rows.flatMap((row) => [row.about, row.value])]))
       }
     }
-    for (const { title, rows } of [{ title: '', rows: suggestions({ t, system }) }, ...['saturn', 'earth', 'sgra', 'figure-ori'].map((id) => around(id as BodyId, { t, system })!)]) say(`start ${title}`, title, ...rows.flatMap((row) => [row.about, row.value]))
+    for (const { title, note, rows } of [{ title: '', note: '', rows: suggestions({ t, system }) }, ...['saturn', 'earth', 'sgra', 'figure-ori'].map((id) => around(id as BodyId, { t, system })!)]) say(`start ${title}`, title, note, ...rows.flatMap((row) => [row.about, row.value]))
     // English words lead to the same lists, and so do those that people use.
     const lists = (query: string) => look(query, THINGS).hits.flatMap(({ to }) => (typeof to === 'string' ? [] : [`${to.shelf} ${to.way}`]))
     for (const [place, ...queries] of [['stars near', 'nearest stars', 'sao gần nhất'], ['stars bright', 'brightest stars', 'sao sáng nhất'], ['stars large', 'largest stars', 'sao lớn nhất'], ['figures zodiac', 'zodiac', 'cung hoang dao', 'hoàng đạo'], ['moons saturn', 'moons of saturn', 'sao tho', 'vệ tinh của sao thổ'], ['moons undefined', 'moons', 'vệ tinh'], ['moons saturn', 'vệ tinh sao thổ', 'saturn moons'], ['stars figure-ori', 'orion stars', 'sao orion'], ['craft undefined', 'spacecraft', 'tàu vũ trụ'], ['stars undefined', 'stars', 'ngôi sao']]) {

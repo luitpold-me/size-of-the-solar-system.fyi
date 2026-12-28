@@ -187,7 +187,8 @@ class Line {
     this.row = row
     const [name, about, value] = this.words
     this.el = button('', () => go(this.row.to), 'entry')
-    this.el.append(...(full && row.size ? [disk(row.size, full)] : []), node('span', '', name, about), value, ...(typeof row.to === 'string' ? [] : [onward()]))
+    // Beside disks, what has none leaves the room, so that all names begin at the same place.
+    this.el.append(...(full ? [row.size ? disk(row.size, full) : node('i', 'disk')] : []), node('span', '', name, about), value, ...(typeof row.to === 'string' ? [] : [onward()]))
     this.set(row, at)
   }
 
@@ -561,7 +562,7 @@ export class Search {
       return node('li', '', lines[i].el)
     }))
     const heading = title ?? fold
-    return node('section', '', ...(heading ? [node('h3', '', heading)] : []), mine.note, ...(rows.length ? [list] : []))
+    return node('section', full ? 'scaled' : '', ...(heading ? [node('h3', '', heading)] : []), mine.note, ...(rows.length ? [list] : []))
   }
 
   private browse() {
