@@ -230,9 +230,35 @@ Real places in space, with their motion and with the light they would send to wh
 
 ### Stars up close
 
-[`scripts/suns.ts`](../scripts/suns.ts), [`scripts/starlight.ts`](../scripts/starlight.ts), [`src/scene.ts`](../src/scene.ts)
+[`scripts/suns.ts`](../scripts/suns.ts), [`scripts/starlight.ts`](../scripts/starlight.ts), [`src/glare.ts`](../src/glare.ts), [`src/scene.ts`](../src/scene.ts)
 
-142 stars whose size has been measured are globes, all others stay dots. Telescopes far apart see together how wide a star is in the sky; with its distance that is a size. Two such instruments can disagree by far more than their stated errors, so a size from the large tables only counts if the temperature that follows from it is within 3% of what spectra say. Color and darker edge come from models of the atmospheres of stars, on a screen where the Sun is white. Seven that turn fast are flat and hotter at the poles, as their papers have it.
+193 stars are globes because their size has been measured, and 6,850 because it can be [estimated](#stars-with-an-estimated-size). All others stay dots. Telescopes far apart see together how wide a star is in the sky; with its distance that is a size. Two such instruments can disagree by far more than their stated errors, so a size from the large tables only counts if the temperature that follows from it is within 3% of what spectra say. Color and darker edge come from models of the atmospheres of stars, on a screen where the Sun is white. Seven that turn fast are flat and hotter at the poles, as their papers have it.
+
+A colored disk alone looks like a planet. What makes something look like it shines is the light that scatters in the eye and lies as a veil around it, and no screen is bright enough for that. So it is drawn, by the law of Stiles and Holladay ([Vos 2003](https://resolver.tno.nl/uuid:8daadcad-b317-433e-b979-8c4abfeae32b)): the veil gets weaker with the square of the angle. Added up over a round disk, that is one logarithm per pixel, and it looks the same from any distance. Light from the side counts less, by the cosine of the angle, so close to a star the veil ends where one looks away from it. The Sun has its measured corona instead. Whether other stars have one, and how bright it is, is not known for most of them.
+
+Disk and veil are then exposed like a photo. How far depends on the temperature: by Planck's law, each piece of a hot star is much brighter. Of that difference, only a trace is left. Where the light is too much for the screen, it turns white. The color of the star remains where there is less: in the veil, and toward the edge of cooler stars. All three colors follow the strongest one, because on its own each would turn red stars yellow.
+
+### Stars with an estimated size
+
+[`scripts/build-catalog.ts`](../scripts/build-catalog.ts)
+
+A star of a known color sends out a known amount of light from each piece of its surface, so how bright it looks says how wide it is in the sky. The JMMC catalog does this for 6,414 of the stars here, from visible and infrared light. For 264 others, the size is the one that Gaia's team derived, and for 172 neighbors the one collected in Gaia's table of the nearest stars, which has the two stars of a pair one by one. Each source was tested on the stars that were measured: nine in ten came out right to within 14%, 15%, and 7%. It counts only for temperatures at which it could be tested. The error on a card is never smaller than what two thirds of these stars were off by, even if the source claims less.
+
+A star stays a dot in these cases:
+
+- 613 are two stars or more less than an arcsecond apart, by the Washington catalog, without the pairs that it calls dubious. The estimates take the light of all for that of one.
+- For 182, two sources differ by more than 30%, or the size does not fit the light: size, temperature, and distance together say how bright a star has to look, give or take the dust in between. All but 2 of 185 measured stars pass that. It finds what goes wrong with hot stars, which Gaia takes for several times as wide as they are.
+- For the others, there is no size, no temperature that goes with the spectral type, or no test.
+
+Of 656 stars, the JMMC catalog says that they may be doubles or pulsate, and their cards pass that on.
+
+Temperatures are those of spectra where there are some, then those of Gaia, then those that fit the light in all colors (McDonald 2012). One that cannot belong to the spectral type is left out, because dust makes a hot star look like a cool one. From there on, color and edge are made like those of the measured stars.
+
+### Stars without a name
+
+[`src/catalog.ts`](../src/catalog.ts), [`src/sky.ts`](../src/sky.ts)
+
+8,292 stars go by a letter or a number. That many objects would slow down every picture, so each is only a dot until somebody points at it, looks for one of its numbers, follows a link, or comes within half a light-year. Then it gets a card and, up close, a globe. A tap counts only for the brightest stars in view, one for every 5,000 square pixels, or there would be no room left to tap beside them. Among the planets it counts for none, like the names. Letters and numbers are from the Bright Star Catalogue, Hipparcos, and Gaia's table of the nearest stars, found by place and brightness, because the numbers in HYG may not be mixed with sizes from Gaia. The constellation follows from the official borders (Roman 1987).
 
 ### Pairs of stars
 
@@ -266,7 +292,7 @@ Sagittarius A*, with the mass and distance of GRAVITY 2024 and the motion of Rei
 
 Its light is calculated. The gas is the model of Broderick 2011, thin, hot, and as thick as it is wide, with the density, heat, and magnetic field that the Event Horizon Telescope derives from its own picture. Light is followed backward through it, along paths that the gravity of a black hole without spin bends, and the gas shines and holds back light at the frequency of that telescope. Where the gas comes closer, it is brighter. Then everything is blurred as much as that telescope blurs. That makes ten pictures, from above the axis of the gas to its edge, and the graphics chip blends the two that fit the line of sight of each pixel. The axis comes from flares that GRAVITY saw circling. From Earth, the ring in these pictures is about 51 millionths of an arcsecond wide, and the measured one 51.8, give or take 2.3. Its color and exposure are chosen. The black globe in it has the size of the shadow and only hides what is behind.
 
-Like the Sun and the planets, it is shown up close at first. A button leads out to the stars around it, then to a view with the Sun, and back in. For other stars it is the other way around: they start with the Sun beside them, because how far they are says the most about them.
+Like the Sun and the planets, it is shown up close at first. A button leads out to the stars around it, then to a view with the Sun, and back in. Other stars work the same way, but one without a size starts with the Sun beside it.
 
 ## Moving around
 
@@ -356,7 +382,7 @@ Details show what most people want to know. Mass, speed, distances in au, and th
 
 While nothing is typed, the search shows everything there is on eight shelves, and places to start. `shelves.ts` says what belongs where, also for the page that lists all objects, and `lists.ts` in which order and what stands beside a name. The places to start, like the largest moon, are not picked by anybody: they are calculated from the data for the date on the clock, and follow it. Each has to be true of everything there is, and not only of what is here, so “closest to the Sun” is not among them: JPL’s path of BepiColombo ends where it reaches Mercury. What belongs to the thing in view comes first, moons with their disks if there are at least two to compare. All disks in a list have the same scale, and what would be too small to see has none. A list opens again where somebody has chosen from it, until they leave it. Long lists are made 60 lines at a time while somebody scrolls.
 
-Typing finds a name first, then lists like the moons of Saturn, and then kinds of objects. Several words can come in any order, like “saturn moons” or “largest moon”, and words like “the” do not count. If no name is even nearly right, but one of the words is a name, that is what comes, and the search says so. What was typed goes first, with Escape, the cross, or a step back, and the list behind it is as it was. If nothing has the name, it offers what is spelled nearly the same or has the same consonants, so that “Beetlejuice” leads to Betelgeuse. With fingers, the keyboard waits until somebody taps the field, because it covers half of the screen, and goes when they scroll.
+Typing finds a name first, then lists like the moons of Saturn, and then kinds of objects. Several words can come in any order, like “saturn moons” or “largest moon”, and words like “the” do not count. If no name is even nearly right, but one of the words is a name, that is what comes, and the search says so. What was typed goes first, with Escape, the cross, or a step back, and the list behind it is as it was. If nothing has the name, it offers what is spelled nearly the same or has the same consonants, so that “Beetlejuice” leads to Betelgeuse. The stars that go by a number come last, and as soon as their file has arrived. Among the largest stars, those whose size is only an estimate have a part of their own. With fingers, the keyboard waits until somebody taps the field, because it covers half of the screen, and goes when they scroll.
 
 Ctrl or Command with K opens the search from everywhere, / does so while shortcuts are on. Options, and whether the first flight was seen, are kept in the browser's local storage, nothing is sent anywhere.
 
@@ -396,7 +422,7 @@ Metric and 24 hours, with US units and 12 hours as options. Values are converted
 
 [`src/main.ts`](../src/main.ts)
 
-The planets, their large moons and the stars come first, about 1.5 MB. The paths of the small moons, asteroids and probes follow after the first picture. The large moons cannot wait, because they decide where their planet stands. Whoever asks for something that is still on its way gets it as soon as it is there.
+The planets, their large moons and the stars come first, about 1.5 MB. The paths of the small moons, asteroids and probes, and the numbers and sizes of the stars without a name, follow after the first picture. The large moons cannot wait, because they decide where their planet stands. Whoever asks for something that is still on its way gets it as soon as it is there.
 
 ### Without a connection
 
@@ -414,7 +440,7 @@ A view is written into the part of the address after `#`, which browsers never s
 
 [`src/addresses.ts`](../src/addresses.ts)
 
-Everything that can be chosen has one, like `/saturn/`, and the address bar goes along with what is chosen. Where two share a name, what is less close to home gets its kind added: `/hydra/` is the moon, `/hydra-constellation/` the figure. The planets side by side and each tour have one too. Other sites link to them, so they must not change.
+Everything that can be chosen has one, like `/saturn/`, and the address bar goes along with what is chosen. Where two share a name, what is less close to home gets its kind added: `/hydra/` is the moon, `/hydra-constellation/` the figure. The planets side by side and each tour have one too. Other sites link to them, so they must not change. Stars without a name have no page. Their address is that of the start page with their number, like `/#hip-418`.
 
 ### Back and forward
 

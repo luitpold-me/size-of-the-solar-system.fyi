@@ -144,6 +144,14 @@ test('things are found as people speak of them', () => {
   for (const query of ['moon', 'planet', 'earth']) expect(look(query, THINGS, answers).hits.map(({ kind }) => kind), query).not.toContain('Largest moon')
 })
 
+test('stars that go by a number come last, and none of them twice', () => {
+  const others = [{ id: 'star-sirius', name: 'Sirius', kind: 'Star, HIP 32349' }, { id: 'hip-418', name: 'HR 9110', kind: 'Star, HIP 418' }]
+  expect(look('sirius', THINGS, [], others).hits.map(({ to }) => to).filter((to) => to === 'star-sirius')).toHaveLength(1)
+  expect(look('sirius', THINGS, [], others).hits.at(-1)!.to).toBe('hip-418')
+  // Whatever has this number is no guess.
+  expect(look('hip 418', THINGS, [], others.slice(1))).toEqual({ hits: [{ to: 'hip-418', name: 'HR 9110', kind: 'Star, HIP 418' }], how: 'found' })
+})
+
 test('if only one word fits, that is what they are told', () => {
   const partly = (query: string) => {
     const { hits, how } = look(query, THINGS)

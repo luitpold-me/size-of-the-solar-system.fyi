@@ -182,7 +182,7 @@ test('a long list grows while somebody scrolls, and has all of it at the end', a
   await expect.poll(async () => {
     await page.locator('.lists').evaluate((el) => { el.scrollTop = el.scrollHeight })
     return lines.count()
-  }, { timeout: 20_000 }).toBe(690)
+  }, { timeout: 20_000, intervals: [100] }).toBe(690)
   // The same for what was found. The one before the first is the last.
   await field(page).fill('star')
   const found = page.locator('#found [role=option]')
@@ -540,4 +540,31 @@ test('moons around a planet have disks of one scale, and all names begin at the 
   await page.locator('#find-button').click()
   await expect(near.locator('h3')).toHaveText('Around Earth')
   await expect(near.locator('.disk')).toHaveCount(0)
+})
+
+test('what arrives later comes last, and moves nobody who has gone down the list', async ({ page }) => {
+  let arrive = () => {}
+  const wait = new Promise<void>((go) => { arrive = go })
+  await page.route(/catalog\.json$/, async (route) => { await wait; await route.continue() })
+  await start(page)
+  await page.keyboard.press('/')
+  await page.keyboard.type('kappa')
+  const marked = page.locator('#found [aria-selected="true"]')
+  const count = () => page.locator('#found li').count()
+  const before = await count()
+  expect(before).toBeGreaterThan(1)
+  await page.keyboard.press('ArrowDown')
+  const name = (await marked.textContent())!
+  arrive()
+  await expect.poll(count).toBeGreaterThan(before)
+  await expect(marked).toHaveText(name)
+})
+
+test('the largest stars say which of them are measured, and which are estimated', async ({ page }) => {
+  await start(page)
+  await page.locator('#find-button').click()
+  await shelf(page, 'stars').click()
+  await expect(page.locator('.part .note').first()).toContainText('like HIP 418')
+  await way(page, 'large').click()
+  await expect(page.locator('.part h3')).toHaveText(['Measured', 'Estimated'])
 })

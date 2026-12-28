@@ -130,7 +130,12 @@ describe('values', () => {
         expect(km(value!) / km(card(to, 'From the Sun', m)!), to).toBeCloseTo(1, 3)
       }
     }
-    for (const { to, value } of all(list('stars', 'large'))) expect((card(to as BodyId, 'Diameter') ?? card(to as BodyId, 'Diameter at the equator'))!, String(to)).toMatch(new RegExp(` ${value!.replace(' Suns wide', '')} times the Sun|times Earth`))
+    // What is only an estimate on the card stands among the estimates here, and nothing else does.
+    const [measured, estimated] = list('stars', 'large')
+    expect([measured.title, estimated.title]).toEqual(['Measured', 'Estimated'])
+    for (const { rows } of [measured, estimated]) expect(rows.length).toBeGreaterThan(100)
+    for (const { to } of all(list('stars', 'large'))) expect(card(to as BodyId, 'Estimated diameter') !== undefined, String(to)).toBe(estimated.rows.some((row) => row.to === to))
+    for (const { to, value } of all(list('stars', 'large'))) expect((card(to as BodyId, 'Diameter') ?? card(to as BodyId, 'Diameter at the equator') ?? card(to as BodyId, 'Estimated diameter'))!, String(to)).toMatch(new RegExp(` ${value!.replace(' Suns wide', '')} times the Sun|times Earth`))
     for (const { to, value, size } of [...all(list('moons')), ...all(list('small')), ...all(list('planets'))].filter((r) => r.size)) {
       const id = to as BodyId
       // Of a few small moons, JPL's paths have ended.

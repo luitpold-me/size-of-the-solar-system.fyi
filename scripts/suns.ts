@@ -1,6 +1,6 @@
 /**
  * The stars whose size has been measured. Telescopes far apart see together how wide a star is in the sky: a few thousandths
- * of an arcsecond. With its distance that is a size in km. Without such a measurement a star stays a dot.
+ * of an arcsecond. With its distance that is a size in km. Without such a measurement there may be an estimate, see build-catalog.ts.
  */
 import type { SourceId } from '../src/facts.ts'
 import type { Physical } from '../src/system.ts'
@@ -22,7 +22,7 @@ const middleOf = (values: number[]) => values.toSorted((a, b) => a - b).at(value
 /** PASTEL collects what many authors found from the spectra of stars. */
 const spectra = (await paper('B/pastel/pastel', ['RAdeg', 'DEdeg', 'Teff', 'logg'], '&Teff=%3E0')).map((r) => ({ ra: +r[0] * RAD, dec: +r[1] * RAD, kelvin: +r[2], gravity: r[3] === '' ? null : +r[3] }))
 /** The middle of all of them, and how far they usually are from it. Nothing if nobody looked. */
-function heatOf({ ra, dec }: Placed) {
+export function heatOf({ ra, dec }: Pick<Placed, 'ra' | 'dec'>) {
   const near = spectra.filter((x) => Math.abs(x.dec - dec) < 6e-5 && Math.abs(x.ra - ra) * Math.cos(dec) < 6e-5)
   if (!near.length) return null
   const kelvin = middleOf(near.map((x) => x.kelvin))
@@ -56,7 +56,7 @@ for (const [hd, mas, off, kelvin, kelvinOff] of await paper('J/ApJ/746/101/targe
 const AGREE = 0.03
 /** Eta Aquilae has no steady size: it swells and shrinks within a week. */
 const UNSTEADY = 'pagru'
-function fromTables(star: Placed): Measured | undefined {
+export function fromTables(star: Pick<Placed, 'hd' | 'ra' | 'dec'>): Measured | undefined {
   const heat = heatOf(star)
   for (const { mas, off, kelvin, kelvinOff, spectrum, gravity = 4.4, source } of byNumber.get(star.hd) ?? []) {
     if (Math.abs(kelvin / (heat?.kelvin ?? spectrum ?? NaN) - 1) > AGREE || off / mas > 0.1) continue
@@ -146,10 +146,10 @@ const FLAT: Record<string, { suns: [number, number]; off: number; parsecs: numbe
 // ------------------------------------------------------------------------------------------
 const sunlight = await lightOf(5772, 4.44)
 /** Color of the middle of the disk, where the Sun is white. The middle is brighter than the average: by 1 + p/2, if light fades with the power p. */
-const middle = (light: number[], edge: number[]) => light.map((v, k) => (v * (1 + edge[k] / 2)) / (sunlight[k] * (1 + SUN_EDGE[k] / 2)))
+export const middle = (light: number[], edge: number[]) => light.map((v, k) => (v * (1 + edge[k] / 2)) / (sunlight[k] * (1 + SUN_EDGE[k] / 2)))
 const SUN_EDGE = edgeOf(5772, 4.44)
-const round = (x: number, digits: number) => Number(x.toPrecision(digits))
-const bright = (color: number[], most = Math.max(...color)) => color.map((c) => round(c / most, 3))
+export const round = (x: number, digits: number) => Number(x.toPrecision(digits))
+export const bright = (color: number[], most = Math.max(...color)) => color.map((c) => round(c / most, 3))
 
 /** How the light of a flat star changes between equator and poles: its shape and gravity follow from how fast it turns. */
 async function belt({ suns: [wide, high], poles, belt, fade, gravity }: (typeof FLAT)[string], edge: number[]) {

@@ -162,6 +162,7 @@ const starsIn = (con: string) => rising(stars.filter((x) => skyOf(x).id === con)
 // ---- all shelves ------------------------------------------------------------------------
 const [stars, moons] = [allOf('stars'), allOf('moons')]
 const large = stars.filter(lengthOf)
+const isGuess = ({ id }: Thing) => physical(id as BodyId)!.light!.guess !== undefined
 const zodiac = [...partOf('figures', 'zodiac')].sort((a, b) => {
   // Along the way of the Sun, beginning with the Ram.
   const from = (x: Thing) => (figureOf(x.id)!.sun![0] - figureOf('figure-ari')!.sun![0] + 360) % 360
@@ -194,16 +195,19 @@ const WAYS: Record<ShelfId, Way[]> = {
     ]
   }),
   stars: [
-    { id: 'bright', name: tr('Brightest'), whole: tr('Brightest stars'), words: ['Brightest stars', ...tr('bright stars').split(', ')], count: stars.length, sections: () => [{ note: tr('Seen from Earth. The lower the magnitude, the brighter the star.'), rows: rising(stars, magnitude).map((x) => ({ ...plain(x), about: inSky(x), value: lightOf(x) })) }] },
+    { id: 'bright', name: tr('Brightest'), whole: tr('Brightest stars'), words: ['Brightest stars', ...tr('bright stars').split(', ')], count: stars.length, sections: () => [{ note: `${tr('Seen from Earth. The lower the magnitude, the brighter the star.')} ${tr('Thousands of others go by a number, like HIP 418. Type it to get there.')}`, rows: rising(stars, magnitude).map((x) => ({ ...plain(x), about: inSky(x), value: lightOf(x) })) }] },
     { id: 'near', name: tr('Nearest'), whole: tr('Nearest stars'), words: ['Nearest stars', ...tr('near stars, closest stars').split(', ')], count: stars.length, moves: DRIFT, sections: (m) => [{ note: FROM_EARTH, rows: rising(stars, far(m)).map(starRow(m, inSky)) }] },
     {
       id: 'large', name: tr('Largest'), whole: tr('Largest stars'), words: ['Largest stars', ...tr('large stars, biggest stars').split(', ')], count: large.length,
       sections: () => {
         const all = rising(large, shrinking)
-        return [{
-          note: tr`${large.length} stars with a name have a measured size. The disks are to scale. What has none would be too small to see.`, full: lengthOf(all[0])!,
-          rows: all.map((x) => ({ ...plain(x), about: inSky(x), value: tr`${sig(radiusOf(x.id as BodyId) / radiusOf('sun'), digitsOf(x.id as BodyId))} Suns wide`, size: sizeOf(x.id as BodyId).size })),
-        }]
+        const full = lengthOf(all[0])!
+        const row = (x: Thing): Row => ({ ...plain(x), about: inSky(x), value: tr`${sig(radiusOf(x.id as BodyId) / radiusOf('sun'), digitsOf(x.id as BodyId))} Suns wide`, size: sizeOf(x.id as BodyId).size })
+        // An estimate can be off by a third, so it does not stand among what was measured.
+        return [
+          { title: tr('Measured'), note: TO_SCALE, full, rows: all.filter((x) => !isGuess(x)).map(row) },
+          { title: tr('Estimated'), note: tr('These follow from their light and their distance.'), full, rows: all.filter(isGuess).map(row) },
+        ]
       },
     },
     { id: 'name', name: tr('A to Z'), count: stars.length, moves: DRIFT, sections: (m) => [{ note: FROM_EARTH, rows: [...stars].sort(byNames).map(starRow(m, inSky)) }] },

@@ -21,7 +21,7 @@ async function tableOf(url: string, rows?: [first: number, end: number]) {
   return columns
 }
 
-const GRIDS = 'https://archive.stsci.edu/hlsps/reference-atlases/cdbs/grid'
+const GRIDS = 'https://ssb.stsci.edu/cdbs/grid'
 /**
  * Spectra of stars with the composition of the Sun. From 3,500 K on, those of Castelli & Kurucz 2004. Below that there are
  * only the PHOENIX models, which are fine for dwarfs but jump from one gravity to the next for giants. The rows are what the eye sees.

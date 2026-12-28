@@ -68,6 +68,8 @@ function scoring<T extends Named>(q: string) {
 }
 export const find = <T extends Named>(query: string, bodies: readonly T[]) => ranked(query, bodies).map(({ b }) => b)
 
+/** What the list shows of a thing. */
+export type Other = Pick<Goal, 'id' | 'name' | 'kind'>
 /** A line among what was found: a thing, or a list. */
 export interface Hit {
   to: string | Place
@@ -78,8 +80,9 @@ export interface Hit {
 export type How = 'found' | 'nearly' | 'partly'
 
 /** What a word leads to: what has this name, lists of what it means, everything else that fits. If that is nothing, then what is nearly right. `answers` are the places to start, which can be asked for. */
-export function look(query: string, goals: readonly Goal[], answers: readonly Row[] = []): { hits: Hit[]; how: How } {
-  const hit = ({ id, name, kind }: Goal): Hit => ({ to: id, name, kind: tr(kind) })
+/** `others` are what else fits, from a list too long to look at here. */
+export function look(query: string, goals: readonly Goal[], answers: readonly Row[] = [], others: readonly Other[] = []): { hits: Hit[]; how: How } {
+  const hit = ({ id, name, kind }: Other): Hit => ({ to: id, name, kind: tr(kind) })
   const q = squeeze(query)
   const one = q.replace(/s$/, '')
   const asked = wordsIn(query)
@@ -97,7 +100,8 @@ export function look(query: string, goals: readonly Goal[], answers: readonly Ro
     const words = wordsIn(about!)
     return asks(asked, words) || (most && words.includes(most)) ? [{ to, name, kind: about! }] : []
   })
-  const hits = [...of((s) => s === WHOLE), ...answered, ...exact, ...of((s) => s > WHOLE && s < KIND), ...partly, ...of((s) => s >= KIND)]
+  const mine = [...of((s) => s === WHOLE), ...answered, ...exact, ...of((s) => s > WHOLE && s < KIND), ...partly, ...of((s) => s >= KIND)]
+  const hits = [...mine, ...others.filter(({ id }) => !mine.some(({ to }) => to === id)).map(hit)]
   if (hits.length || !q) return { hits, how: 'found' }
   const near = almost(q, goals, ({ name, key }) => [name, key].flatMap((x) => [x, ...x.split(/\s+/).filter((w) => w.length > 4)]).map(squeeze)).map(hit)
   if (near.length || asked.length < 2) return { hits: near, how: 'nearly' }
@@ -120,6 +124,8 @@ export interface SearchActions {
   moment(): Moment
   /** What the view is about. */
   at(): Thing['id'] | null
+  /** What else fits, from lists that are too long to look at. Null while they are still on their way. */
+  others(query: string): Other[] | null
 }
 
 /** So many lines are made at once. More come while somebody scrolls, or a phone would stand still at a thousand of them. */
@@ -242,6 +248,8 @@ export class Search {
   private longs: Long[] = []
   /** What was there before somebody typed, and how far down. It comes back once the field is empty again. */
   private behind: { nodes: ChildNode[]; shown: Search['shown']; longs: Long[]; top: number } | null = null
+  /** Something that could fit to what is typed has not arrived yet. */
+  private waits = false
   /** When it got its values, by the clock of the computer and by that of the view. */
   private refreshed = 0
   private asOf = 0
@@ -326,7 +334,8 @@ export class Search {
 
   /** Shows what has arrived or changed since. */
   refresh() {
-    if (!this.open || this.typed) return
+    if (!this.open) return
+    if (this.typed) return this.waits ? this.again() : undefined
     const sections = this.sections()
     const same = sections.length === this.shown.length && sections.every(({ rows }, i) => rows.length === this.shown[i].rows.length)
     if (!same) return this.redraw()
@@ -336,6 +345,15 @@ export class Search {
       if (this.shown[i].note.textContent !== note) this.shown[i].note.textContent = note
       this.shown[i].lines.forEach((line, k) => line.set(rows[k], at))
     })
+  }
+
+  /** Looks once more for what is typed. What comes late comes last, so nobody loses their place. */
+  private again() {
+    const [{ active }, { scrollTop }] = [this, this.lists]
+    this.update()
+    if (!this.hits.length) return
+    this.mark(Math.max(0, active), false)
+    this.lists.scrollTop = scrollTop
   }
 
   /** Something has come or gone, like a spacecraft at the end of its flight. Nobody loses their place in the list. */
@@ -495,9 +513,11 @@ export class Search {
       this.follow()
       return this.refresh()
     }
-    const { hits, how } = look(this.input.value, this.goals, suggestions(this.on.moment()))
+    const others = this.on.others(this.input.value)
+    this.waits = others === null
+    const { hits, how } = look(this.input.value, this.goals, suggestions(this.on.moment()), others ?? [])
     this.hits = hits
-    const nothing = tr('Nothing by this name.')
+    const nothing = this.waits ? tr('The stars without a name are still on their way.') : tr('Nothing by this name.')
     const why = {
       found: '',
       nearly: hits.length > 1 ? tr('Did you mean one of these?') : tr('Did you mean this?'),

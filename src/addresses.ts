@@ -23,10 +23,14 @@ for (const thing of THINGS) {
   ADDRESSES.set(thing.id, address)
 }
 
+/** Looks further, among what has no page of its own. */
+let further: (address: string) => Thing | undefined = () => undefined
+export const lookFurther = (look: typeof further) => { further = look }
+
 export const addressOf = (id: Thing['id']) => ADDRESSES.get(id)!
 const lastOf = (path: string) => path.split('/').findLast((part) => part) ?? ''
 /** What a path like /saturn/ is about. */
-export const thingAt = (path: string) => BY_ADDRESS.get(lastOf(path))
+export const thingAt = (path: string) => BY_ADDRESS.get(lastOf(path)) ?? further(lastOf(path))
 
 /** The planets side by side, or a tour. */
 export type Route = { address: string; name: string; guide: Guide | null }
