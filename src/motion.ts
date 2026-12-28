@@ -34,6 +34,28 @@ const AWAY = 'cubic-bezier(0.35, 0, 0.2, 1)'
 const right = (px: number): Pose => (x) => `translateX(${px * x}px)`
 const grow = (by: number): Pose => (x) => `scale(${1 + by * x})`
 
+// The cube of the free view, which turns by a quarter for real. Its top is a square whose corners lie on a circle of this
+// radius, in px, seen from above at an angle.
+const [WIDE, FLAT] = [9.9, Math.sqrt(1 / 3)]
+const DEGREE = Math.PI / 180
+/** Where an upright edge of it stands: 0 is in front, 90 to the right. */
+const edge = (degrees: number) => [WIDE * Math.sin(degrees * DEGREE), WIDE * FLAT * Math.cos(degrees * DEGREE)]
+/** A side between two edges, a quarter apart, on its way to another place. Not a matrix: from one that is almost flat, browsers go astray. */
+const side = (from: number, to: number) => {
+  const [[ax, ay], [bx, by], [cx, cy], [dx, dy]] = [from, from + 90, to, to + 90].map(edge)
+  const [wide, steep] = [(dx - cx) / (bx - ax), (dy - cy - by + ay) / (bx - ax)]
+  const [x, y, slope, share] = [cx - wide * ax, cy - ay - steep * ax, Math.atan(steep) / DEGREE, wide].map((n) => n.toFixed(4))
+  return `translate(${x}px, ${y}px) scaleX(${share}) skewY(${slope}deg)`
+}
+/** Its top lies this far above its middle, px. */
+const HIGH = (WIDE * FLAT).toFixed(4)
+const lid = (turned: number) => `translateY(-${HIGH}px) scaleY(${FLAT}) rotate(${-turned}deg) scaleY(${1 / FLAT}) translateY(${HIGH}px)`
+/** A side during a part of the turn. The steps are short enough that straight lines between them do. */
+const sides = (from: number, to: number, start: number, end: number): Keyframe[] => Array.from({ length: (end - start) / 7.5 + 1 }, (_, i) => {
+  const turned = start + i * 7.5
+  return { transform: side(from, to + turned), offset: turned / 90 }
+})
+
 /**
  * What each icon does when it is pressed or pointed at: once, in about half a second or less, and what it means. Up and out
  * rises in pitch, down and in falls, and what goes to a side is heard from there. The notes are G, A, B, D and E, which fit
@@ -63,6 +85,11 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [{ part: 1, ms: 700, easing: AWAY, frames: round(-180) }],
     voice: [{ air: [420, 900, 560], start: 0, length: 1, loud: 0.08, q: 1.2, pan: [0.4, 0, -0.4] }, [196, 0.05, 0.9, 0.09], [294, 0.3, 0.7, 0.05]],
   },
+  // The bright side goes around once, slow at first and at the end.
+  hole: {
+    moves: [{ part: 0, ms: 680, easing: AWAY, frames: round(360) }],
+    voice: [{ air: [300, 620, 300], start: 0, length: 1, loud: 0.1, q: 1.4, pan: [0, -0.5, 0.5, 0] }, [98, 0, 0.95, 0.12, 82]],
+  },
   // From small to large, and as deep as they are large.
   row: {
     moves: [['2.2px 12px', 0.3], ['8px 12px', 0.22], ['17.8px 12px', 0.14]].map(([around, by], part) => ({ part, ms: 320, late: part * 80, around: around as string, frames: bump(grow(by as number)) })),
@@ -78,14 +105,19 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [{ part: 0, ms: 460, frames: bump((x) => `rotate(${-45 * x}deg) scale(${1 - 0.2 * x}, ${1 + 0.2 * x})`) }],
     voice: [{ air: [600, 1300], start: 0, length: 0.4, loud: 0.07 }, { air: [1300, 600], start: 0.38, length: 0.36, loud: 0.07 }, [440, 0.62, 0.3, 0.05]],
   },
-  // A run-up, and off to where it points.
+  // It turns by a quarter, counterclockwise like the planets, and looks the same again. Halfway, the side that has left on the right comes back on the left.
   free: {
-    moves: [{ part: 0, ms: 440, frames: leap((x) => `translate(${4.5 * x}px, ${-4.5 * x}px)`) }],
-    voice: [{ air: [800, 500], start: 0, length: 0.24, loud: 0.05, pan: [0, -0.2] }, { air: [600, 2200], start: 0.2, length: 0.5, loud: 0.12, pan: [-0.2, 0.5] }],
+    moves: [[{ transform: lid(0) }, { transform: lid(90) }], sides(-90, -90, 0, 90), [...sides(0, 0, 0, 45), ...sides(0, -180, 45, 90)]].map((frames, part) => ({ part, ms: 660, easing: AWAY, frames })),
+    voice: [{ air: [600, 1300, 700], start: 0, length: 0.8, loud: 0.09, pan: [-0.4, 0, 0.4] }, { knock: 1300, start: 0.78, loud: 0.08 }, [587, 0.78, 0.2, 0.04]],
   },
   turn: {
     moves: [{ part: 0, ms: 520, easing: AWAY, around: '12px 13px', frames: round(360) }],
     voice: [{ air: [600, 1200, 700], start: 0, length: 0.8, loud: 0.09, pan: [-0.4, 0.4, 0] }, { knock: 1500, start: 0.8, loud: 0.09 }],
+  },
+  // The eye looks to one side, to the other, and at you again.
+  view: {
+    moves: [{ part: 1, ms: 680, frames: [[0, 0], [-1, 0.2], [-1, 0.4], [1, 0.62], [1, 0.8], [0, 1]].map(([x, offset]) => at(right(2.2), x, offset, HOME)) }],
+    voice: [[587, 0.1, 0.25, 0.05, 587, -0.4], [784, 0.5, 0.25, 0.05, 784, 0.4], { air: [900, 1500], start: 0.4, length: 0.24, loud: 0.05, pan: [-0.4, 0.4] }],
   },
   // The eye blinks.
   hide: {
@@ -163,6 +195,11 @@ export const MOTIONS: Record<IconName, Motion> = {
   options: {
     moves: [{ part: 1, ms: 340, frames: bump(right(-1.7)) }, { part: 2, ms: 340, late: 90, frames: bump(right(1.7)) }],
     voice: [{ knock: 1500, start: 0.24, loud: 0.12, pan: -0.3 }, { knock: 1900, start: 0.45, loud: 0.12, pan: 0.3 }, [494, 0.24, 0.2, 0.04], [587, 0.45, 0.25, 0.04]],
+  },
+  // A thumb goes around the cross once.
+  controls: {
+    moves: [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([across, down], part) => ({ part, ms: 280, late: part * 90, frames: bump((x) => `translate(${2.2 * across * x}px, ${2.2 * down * x}px)`) })),
+    voice: [{ knock: 1500, start: 0.08, loud: 0.11 }, { knock: 1300, start: 0.25, loud: 0.11, pan: 0.4 }, { knock: 1100, start: 0.41, loud: 0.11 }, { knock: 1300, start: 0.57, loud: 0.11, pan: -0.4 }],
   },
   // It sways on two beats.
   music: {

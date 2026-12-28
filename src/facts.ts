@@ -1,11 +1,12 @@
 import { figureOf } from './figures.ts'
-import { BODIES, called, info, isDeep, isProbe, isStar, moonsOf, starOf, type BodyId, type ModelId } from './bodies.ts'
+import { BODIES, called, info, isDeep, isProbe, isStar, moonsOf, starOf, type BodyId, type ModelId, type Star } from './bodies.ts'
 import { OORT, SOUNDED, fieldOf, type Border } from './borders.ts'
 import type { Mark } from './galaxy.ts'
 import { CLOSE_STARS, HOLE, closeStarOf, type CloseStar } from './center.ts'
 import estimates from './data/estimates.json' with { type: 'json' }
 import type { Vec3 } from './ephemeris.ts'
 import { FAINT_RINGS, outerOf } from './faint-rings.ts'
+import type { Place } from './lists.ts'
 import { MAPS } from './maps.ts'
 import { heightOf, ringOf, spanOf, type Orbit } from './orbits.ts'
 import { CAR } from './paces.ts'
@@ -375,6 +376,8 @@ export interface Fact {
   main?: boolean
   /** Whom the label names. */
   to?: BodyId
+  /** The list of what the value counts. */
+  list?: Place
   /** Of the dots that the label stands for. */
   mark?: Mark
 }
@@ -1015,6 +1018,14 @@ export function formatFar(km: number, id: BodyId, system: SolarSystem) {
   return km < LY_KM ? formatKm(km) : tr`${sig(km / LY_KM, Math.max(2, Math.min(4, 1 - Math.floor(Math.log10(error)))))} light-years`
 }
 
+/** How many digits of the size of a star are certain. */
+export function digitsOf(id: BodyId) {
+  const { guess, off } = physical(id)!.light!
+  return guess ? 2 : Math.max(2, Math.min(4, 1 - Math.floor(Math.log10(off!))))
+}
+/** How bright a star is, seen from Earth. */
+export const brightness = ({ mag, varies }: Star) => tr`Magnitude ${sig(mag, 3)}${varies ? tr(', but it varies') : ''}`
+
 /** Temperature of a surface. Only the Sun and stars have one here. */
 function heatOf(id: BodyId, all: boolean): Fact[] {
   const { light, from } = physical(id) ?? {}
@@ -1029,7 +1040,7 @@ function starSize(id: BodyId, all: boolean, measured: SourceId): Fact[] {
   const { radii, light, from } = physical(id) ?? {}
   if (!radii) return []
   const off = light!.off!
-  const digits = light!.guess ? 2 : Math.max(2, Math.min(4, 1 - Math.floor(Math.log10(off))))
+  const digits = digitsOf(id)
   const km = (radius: number) => formatKm(2 * radius, digits)
   // White dwarfs are as small as planets.
   const next = radii[0] < 0.05 * radiusOf('sun') ? 'earth' : 'sun'
@@ -1059,7 +1070,7 @@ function starFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fa
     { label: tr('From Earth'), value: `${formatFar(far, id, system)}${all ? ` (${trillions(far)})` : ''}`, source: [measured], main: true },
     { label: tr('The light we see left it'), value: yearLeft(id, t, system), source: [measured, 'light'], main: true },
     { label: tr('Constellation'), value: figureOf(`figure-${star.con.toLowerCase()}`)!.name, source: [star.numbers ? 'roman1987' : 'hyg'] },
-    { label: tr('Brightness from Earth'), value: tr`Magnitude ${sig(star.mag, 3)}${star.varies ? tr(', but it varies') : ''}`, source: ['hyg'] },
+    { label: tr('Brightness from Earth'), value: brightness(star), source: ['hyg'] },
     ...heatOf(id, all),
     { label: tr('The Sun from there'), value: sunFrom(id, t, system), source: [measured, 'sunMagnitude'] },
     ...(physical(id)?.planets ? [{ label: tr('Known planets'), value: String(physical(id)!.planets), source: ['exoplanets'] } as Fact] : []),
@@ -1095,7 +1106,7 @@ function holeFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fa
     { label: tr('Diameter of its horizon'), value: tr`${formatKm(2 * horizonKm, 3)}, ${sig(horizonKm / radiusOf('sun'), 2)} times the Sun`, source: [measured, 'horizon'], main: true },
     { label: tr('Diameter of the ring of light'), value: formatKm(2 * ringKm, 2), source: ['centerImage', measured], main: true },
     ...(all ? [{ label: tr('Give or take'), value: tr`${sig((system.distance(id, 'earth', t) / LY_KM) * error, 2)} light-years`, source: [measured, 'centerImage'] } as Fact] : []),
-    { label: tr('Stars shown around it'), value: String(CLOSE_STARS.length), source: ['centerOrbits', 'youngOrbits'] },
+    { label: tr('Stars shown around it'), value: String(CLOSE_STARS.length), source: ['centerOrbits', 'youngOrbits'], list: { shelf: 'galaxy' } },
     { label: tr('Speed relative to the Sun'), value: tr`${formatSpeed(kmPerSecond, 3)}, mostly from the Sun’s own orbit around the center`, source: ['galaxyTurn', 'arms'] },
   ]
 }
@@ -1205,7 +1216,7 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
     add(tr('Discovered'), by.includes('(') ? by : `${b.found.year}, ${by}`, 'discovery')
   }
   const moons = moonsOf(id).length
-  if (moons > 2) add(tr('Moons with a known orbit'), String(moons), 'satellites')
+  if (moons > 2) out.push({ label: tr('Moons with a known orbit'), value: String(moons), source: ['satellites'], list: { shelf: 'moons', way: id } })
   const faint = FAINT_RINGS[id]
   if (faint) {
     add(tr('Rings'), String(faint.rings.filter((r) => !r.arc).length), ...faint.sources)

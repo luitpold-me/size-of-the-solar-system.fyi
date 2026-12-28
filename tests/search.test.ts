@@ -4,15 +4,11 @@ import { BORDERS } from '../src/borders.ts'
 import { FIGURES } from '../src/figures.ts'
 import { VISTAS } from '../src/vistas.ts'
 import { ORBITS } from '../src/orbits.ts'
-import { find } from '../src/search.ts'
+import { apart, soundOf } from '../src/almost.ts'
+import { THINGS } from '../src/addresses.ts'
+import { find, look } from '../src/search.ts'
 
 const names = (query: string) => find(query, BODIES).map((b) => b.name)
-
-test('an empty search lists what everybody knows, in the order from the Sun', () => {
-  const known = ['Sun', 'Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'Moon']
-  expect(names('')).toEqual(known)
-  expect(find('', [...BODIES, ...ORBITS, ...BORDERS, ...VISTAS, ...FIGURES]).map((b) => b.name)).toEqual(known)
-})
 
 test('names match from the start, inside, and without spaces, capitals or accents', () => {
   expect(names('NEP')[0]).toBe('Neptune')
@@ -83,4 +79,101 @@ test('what has its dots in the galaxy leads to the galaxy, and an arm to its own
   expect(all('perseus arm')).toEqual(['Perseus Arm'])
   expect(all('orion arm')).toEqual(['Local Arm'])
   expect(all('perseus')[0]).toBe('Perseus')
+})
+
+/** The names of the first lines for a word, and of lists with a star in front. */
+const lines = (query: string, count = 3) => look(query, THINGS).hits.slice(0, count).map(({ to, name }) => (typeof to === 'string' ? name : `*${name}`))
+
+test('lists are found, too: after the thing with this very name, and before what only fits', () => {
+  expect(lines('moon', 2)).toEqual(['Moon', '*All moons'])
+  expect(lines('moons', 1)).toEqual(['*All moons'])
+  expect(lines('saturn', 2)).toEqual(['Saturn', '*Moons of Saturn'])
+  // Who has not finished the word sees the planet first.
+  expect(lines('satu', 1)).toEqual(['Saturn'])
+  expect(lines('satu', 9)).toContain('*Moons of Saturn')
+  expect(lines('moons of jup', 1)).toEqual(['*Moons of Jupiter'])
+  for (const [word, list] of [['stars', 'All stars with a name'], ['star', 'All stars with a name'], ['zodiac', 'Zodiac'], ['star signs', 'Zodiac'], ['biggest stars', 'Largest stars'], ['nearest stars', 'Nearest stars'], ['probes', 'All spacecraft'], ['asteroids', 'All asteroids and belts'], ['constellation', 'All constellations'], ['magnetic field', 'All invisible borders'], ['dwarf planets', 'Sun, planets, and dwarf planets']]) {
+    expect(lines(word, 1), word).toEqual([`*${list}`])
+  }
+  // As somebody asks, in any order.
+  for (const [query, list] of [['saturn moons', 'Moons of Saturn'], ['jupiter moon', 'Moons of Jupiter'], ['moons pluto', 'Moons of Pluto'], ['orion stars', 'Stars of Orion'], ['stars of ori', 'Stars of Orion'], ['closest star', 'Nearest stars'], ['the biggest star', 'Largest stars']]) {
+    expect(lines(query, 1), query).toEqual([`*${list}`])
+  }
+  // There are 88 constellations, and a word that they share does not lead to each.
+  expect(lines('stars', 99).filter((name) => name.startsWith('*Stars of'))).toEqual([])
+  // What the places to start say can be asked for.
+  const answers = [{ to: 'ganymede' as const, name: 'Ganymede', about: 'Largest moon' }]
+  for (const query of ['largest moon', 'moon largest', 'biggest moon']) expect(look(query, THINGS, answers).hits[0], query).toEqual({ to: 'ganymede', name: 'Ganymede', kind: 'Largest moon' })
+  expect(look('moon', THINGS, answers).hits[0].name).toBe('Moon')
+  // A single moon is no list, and two letters are not enough for one.
+  expect(lines('earth', 99)).not.toContain('*Moon of Earth')
+  expect(lines('mo', 99).filter((name) => name.startsWith('*'))).toEqual([])
+  // Whoever types a name and presses Enter gets there.
+  for (const name of ['Mars', 'Orion', 'Milky Way', 'Voyager 1', 'Oort cloud', 'Sirius', 'ISS']) expect(lines(name.toLowerCase(), 1)).toEqual([name])
+})
+
+test('a name that is nearly right leads to the right one, and nonsense to nothing', () => {
+  const nearly = (query: string) => {
+    const { hits, how } = look(query, THINGS)
+    expect(how, query).toBe('nearly')
+    return hits.map(({ name }) => name)
+  }
+  for (const [typed, name] of [['enceladis', 'Enceladus'], ['ganymed e', 'Ganymede'], ['beetlejuice', 'Betelgeuse'], ['betelgeuze', 'Betelgeuse'], ['jupitr', 'Jupiter'], ['satrun', 'Saturn'], ['voyagr', 'Voyager 1'], ['casini', 'Cassini'], ['andromida', 'Andromeda'], ['oumuamua', '']]) {
+    if (name === 'Ganymede') expect(look(typed, THINGS).how).toBe('found')
+    else if (name) expect(nearly(typed)[0], typed).toBe(name)
+    else expect(nearly(typed), typed).toEqual([])
+  }
+  // What only sounds a little alike is no help, and another number is another thing.
+  for (const missing of ['curiosity', 'sputnik', 'kepler', 'pleiades']) expect(nearly(missing), missing).toEqual([])
+  expect(nearly('voyagr 2')[0]).toBe('Voyager 2')
+  for (const nonsense of ['xyz', 'qqqqqq', 'xj3']) expect(nearly(nonsense), nonsense).toEqual([])
+  expect(look('', THINGS)).toEqual({ hits: [], how: 'found' })
+  expect(look(' . ', THINGS)).toEqual({ hits: [], how: 'found' })
+})
+
+test('things are found as people speak of them', () => {
+  for (const [query, name] of [['the moon', 'Moon'], ['the sun', 'Sun'], ['earth moon', 'Moon'], ['moon of the earth', 'Moon'], ['jupiter planet', 'Jupiter'], ['hubble telescope', 'Hubble'], ['james webb telescope', 'James Webb'], ['jwst', 'James Webb'], ['orion constellation', 'Orion'], ['constellation of orion', 'Orion'], ['ceres dwarf', 'Ceres'], ['the milky way', 'Milky Way'], ['voyager 2 probe', 'Voyager 2']]) {
+    expect(lines(query, 1), query).toEqual([name])
+  }
+  // Words like these are also the beginning of names.
+  for (const query of ['to', 'in', 'the', 'a']) expect(look(query, THINGS).hits.length, query).toBeGreaterThan(0)
+  // One word can be a question.
+  const answers = [{ to: 'ganymede' as const, name: 'Ganymede', about: 'Largest moon' }, { to: 'venus' as const, name: 'Venus', about: 'Planet closest to Earth' }]
+  const asked = (query: string) => look(query, THINGS, answers).hits[0]?.name
+  for (const [query, name] of [['largest', 'Ganymede'], ['biggest', 'Ganymede'], ['closest', 'Venus'], ['nearest', 'Venus']]) expect(asked(query), query).toBe(name)
+  for (const query of ['moon', 'planet', 'earth']) expect(look(query, THINGS, answers).hits.map(({ kind }) => kind), query).not.toContain('Largest moon')
+})
+
+test('stars that go by a number come last, and none of them twice', () => {
+  const others = [{ id: 'star-sirius', name: 'Sirius', kind: 'Star, HIP 32349' }, { id: 'hip-418', name: 'HR 9110', kind: 'Star, HIP 418' }]
+  expect(look('sirius', THINGS, [], others).hits.map(({ to }) => to).filter((to) => to === 'star-sirius')).toHaveLength(1)
+  expect(look('sirius', THINGS, [], others).hits.at(-1)!.to).toBe('hip-418')
+  // Whatever has this number is no guess.
+  expect(look('hip 418', THINGS, [], others.slice(1))).toEqual({ hits: [{ to: 'hip-418', name: 'HR 9110', kind: 'Star, HIP 418' }], how: 'found' })
+})
+
+test('if only one word fits, that is what they are told', () => {
+  const partly = (query: string) => {
+    const { hits, how } = look(query, THINGS)
+    expect(how, query).toBe('partly')
+    return hits.map(({ name }) => name)
+  }
+  expect(partly('saturn rings')[0]).toBe('Saturn')
+  expect(partly('mars rover')).toEqual(['Mars'])
+  expect(partly('orion nebula')[0]).toBe('Orion')
+  // Another number is another thing, and no typing error.
+  expect(partly('voyager 3')).toEqual(['Voyager 1', 'Voyager 2'])
+  expect(partly('pioneer 7')).toEqual(['Pioneer 10', 'Pioneer 11'])
+  expect(partly('hip 99999')).toEqual([])
+  expect(partly('qqq www')).toEqual([])
+})
+
+test('letters are counted as they are mistyped', () => {
+  expect(apart('titan', 'titan', 2)).toBe(0)
+  expect(apart('titna', 'titan', 2)).toBe(1)
+  expect(apart('tian', 'titan', 2)).toBe(1)
+  expect(apart('triton', 'titan', 2)).toBe(2)
+  expect(apart('titan', 'umbriel', 2)).toBe(Infinity)
+  expect(soundOf('beetlejuice')).toBe(soundOf('betelgeuse'))
+  expect(soundOf('titan')).not.toBe(soundOf('triton'))
 })

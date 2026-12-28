@@ -152,7 +152,7 @@ export function listen(canvas: HTMLCanvasElement, on: InputHandlers) {
   let wheel = { at: -Infinity, x: 0, y: 0 }
   addEventListener('wheel', (e) => {
     // With Ctrl, which is also how a pinch on a trackpad arrives, the browser would enlarge the whole page.
-    if (!e.ctrlKey && (e.target as Element).closest('#panel, #found, dialog')) return
+    if (!e.ctrlKey && (e.target as Element).closest('#panel, #search, dialog')) return
     e.preventDefault()
     if ((e.target as Element).closest('dialog')) return
     const elsewhere = Math.hypot(e.clientX - wheel.x, e.clientY - wheel.y) > CLICK_PX

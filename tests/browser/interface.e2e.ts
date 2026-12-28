@@ -16,8 +16,12 @@ test('search finds, moves by keyboard and closes', async ({ page }) => {
   await page.keyboard.press('/')
   await page.keyboard.type('123 l') // digits and letters must not switch the camera
   expect(await page.evaluate(() => window.app.camera.mode)).toBe('top')
+  // The first one takes back what was typed.
   await page.keyboard.press('Escape')
   await expect(page.locator('#found')).toBeHidden()
+  await expect(page.locator('#search')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#search')).toBeHidden()
   await openDetails(page)
   await page.keyboard.press('Escape')
   await expect(page.locator('#panel')).toBeHidden()

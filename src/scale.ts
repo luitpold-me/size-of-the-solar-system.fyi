@@ -236,6 +236,8 @@ export class Scale {
     const x = Math.max(1, Math.min(width - 1, this.at(km)))
     this.flag.style.transform = `translateX(${x.toFixed(1)}px)`
     this.flag.classList.toggle('left', !moves && x > width * 0.6)
+    // Where the search can cover what it says.
+    this.flag.classList.toggle('near', x < 640)
 
     const taken: [number, number][] = []
     /** How far in the next one can wait on either side, px. Farther out are the arrows. */

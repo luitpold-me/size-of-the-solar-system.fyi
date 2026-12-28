@@ -105,7 +105,7 @@ export class Menu {
     Tours: { icon: 'tour', content: () => this.tours() },
     Music: { icon: 'music', content: () => this.music() },
     Options: { icon: 'options', content: () => this.options() },
-    Controls: { icon: 'free', content: () => this.controls() },
+    Controls: { icon: 'controls', content: () => this.controls() },
     Feedback: { icon: 'feedback', content: () => this.feedback() },
     About: { icon: 'about', content: () => this.about() },
   }

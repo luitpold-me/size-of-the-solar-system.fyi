@@ -42,7 +42,7 @@ import { axesOf, bendOf } from './rotation.ts'
 import { ROW, rowOf, systemKm, type Row } from './row.ts'
 import { Scale, type Stop } from './scale.ts'
 import { PathLine, SolarScene, type Frame } from './scene.ts'
-import { Search } from './search.ts'
+import { Search, type Goal } from './search.ts'
 import { outOfRange, readView, writeView, type View } from './share.ts'
 import { Signs } from './signs.ts'
 import { SmallMoons } from './small-moons.ts'
@@ -157,6 +157,8 @@ async function start() {
   const loadRest = () => (coming ??= load(restFile, true).then((file) => {
     system.take(loadCurves(manifest, 'rest', file, curves))
     smallMoons = new SmallMoons(scene, system)
+    // Until now it could not say where the probes are.
+    search.refresh()
   }).catch(() => {
     coming = null
     say(tr('The small moons, asteroids, and probes could not be loaded.'))
@@ -1436,7 +1438,7 @@ async function start() {
   function goBack() {
     if (clean) setClean(false)
     else if (menu.open) menu.close()
-    else if (search.open) search.close()
+    else if (search.open) search.back() || search.close()
     else if (sheet) showSheet(null)
     else if (panel) closePanel()
     else if (row) overview()
@@ -1453,8 +1455,9 @@ async function start() {
 
   /** Where the system has a gesture or a button to go back, as on Android, that closes what lies open before it leaves the place. */
   let back: CloseWatcher | null = null
+  const opened = () => sheet !== null || covered() || clean || search.open
   function watchBack() {
-    const wanted = (sheet !== null || covered() || clean) && coarse.matches && 'CloseWatcher' in window
+    const wanted = opened() && coarse.matches && 'CloseWatcher' in window
     if (wanted === (back !== null)) return
     if (!wanted) {
       back!.destroy()
@@ -1463,7 +1466,9 @@ async function start() {
     back = new CloseWatcher()
     back.onclose = () => {
       back = null
-      if (sheet || covered() || clean) goBack()
+      if (opened()) goBack()
+      // From a list of the search, one step back leads to its shelves, which can be left the same way.
+      watchBack()
     }
   }
 
@@ -1891,7 +1896,7 @@ async function start() {
   }
   const rowsOf = (list: Fact[], refs: References) => list.map((f) => {
     const value = node('span', '', f.value)
-    return { label: f.label, main: f.main, value, el: node('div', '', node('dt', '', f.to ? button(f.label, () => choose(f.to!)) : labelOf(f)), node('dd', '', value, refs.cite(f.source))) }
+    return { label: f.label, main: f.main, value, el: node('div', '', node('dt', '', f.to ? button(f.label, () => choose(f.to!)) : f.list ? button(f.label, () => search.show(false, f.list)) : labelOf(f)), node('dd', '', value, refs.cite(f.source))) }
   })
 
   /** Parts of the details that can be folded away. Once open, they are open for everything. On a phone there is no room for them at first. */
@@ -2098,7 +2103,7 @@ async function start() {
   /** How every card ends. */
   const endOf = (refs: References, article?: HTMLAnchorElement) => [refs.list(article), node('p', 'report', feedbackLink(tr('Report an error'), 'wrong-data', viewLink))]
 
-  const toCenter = () => mainButton('free', tr('To the center'), () => select('sgra'))
+  const toCenter = () => mainButton('hole', tr('To the center'), () => select('sgra'))
 
   /** For everything that needs nothing special. */
   function plainPanel(id: Thing['id']) {
@@ -2341,15 +2346,30 @@ async function start() {
     if (zones.near(au)) music.prepare(zone === 'system' ? 'beyond' : 'system')
   }
 
-  const search = new Search($('#search'), $('#find-button'), THINGS, {
-    choose,
+  /** Tours have a name, too, and so do the whole system and the row of planets. */
+  const TRIPS: Goal[] = [
+    { id: 'home', name: tr('Solar System'), key: 'Solar System', kind: 'Whole system', rank: 3, go: () => overview() },
+    { id: 'tour-first', name: tr('From the Sun to Pluto'), go: startTour },
+    ...[BASICS, ...GUIDES].map((g) => ({ id: `tour-${g.id}`, name: g.name, go: () => startGuide(g) })),
+    { id: 'tour-row', name: ROUTES[0].name, kind: 'Side by side', go: () => lineUp() },
+  ].map((trip) => ({ kind: 'Tour', key: trip.name, rank: 0.9, ...trip }))
+  const search = new Search($('#search'), $('#find-button'), [...THINGS, ...TRIPS], {
+    choose: (id) => choose(id as Thing['id']),
     moved: () => sound.play('notch'),
     toggled(open) {
       if (open) makeRoom('search')
+      // Once more, if they could not be loaded.
+      if (open) loadRest()
       cover()
       watchBack()
     },
     stays: () => layout === 'tall',
+    touches: () => coarse.matches,
+    moment: () => ({ t, system }),
+    at() {
+      const about = topic()
+      return 'id' in about ? about.id : null
+    },
     others(query) {
       if (catalog) return catalog.find(query)
       // Once more, if they could not be loaded.
@@ -2446,9 +2466,7 @@ async function start() {
     light.ariaPressed = ride ? null : String(sheet === 'light')
     light.classList.toggle('on', ride !== null || sheet === 'light')
     light.ariaLabel = ride ? tr('Light: leave the ride') : tr('Ride the light')
-    const seen = ride ? 'free' : camera.mode
-    if (viewButton.dataset.icon !== seen) setIcon(viewButton, seen)
-    viewButton.ariaLabel = tr`View: ${VIEWS[seen]}`
+    viewButton.ariaLabel = tr`View: ${VIEWS[ride ? 'free' : camera.mode]}`
     const note = $('#music')
     const heard = settings.music ? 'music' : 'mute'
     if (note.dataset.icon !== heard) {
@@ -2469,7 +2487,8 @@ async function start() {
     hint()
     const r = b.getBoundingClientRect()
     const x = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, r.left + r.width / 2 - tip.offsetWidth / 2))
-    const above = r.top - tip.offsetHeight - 8
+    // Above a button of the search is its field.
+    const above = b.closest('#search') ? 0 : r.top - tip.offsetHeight - 8
     tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(above > 0 ? above : r.bottom + 8)}px)`
   }
   const hideTip = () => { tip.hidden = true }
@@ -2541,10 +2560,10 @@ async function start() {
       ',': () => shift(-1), '.': () => shift(1), n: goNow, h: overview, g: toGalaxy, l: toggleLight, m: toggleMusic, c: share, r: () => strayed() && recenter(), u: () => setClean(!clean), f: () => startFlash(inFocus() ?? 'sun'),
       escape: () => {
         // The browser closes the list of views.
-        if (modes.matches(':popover-open') || goBack()) return
-        // Otherwise the browser takes the same key press as a wish to close the menu again.
+        if (modes.matches(':popover-open')) return
+        // Otherwise the browser takes the same key press as a wish to close the menu again, or to go back once more.
         e.preventDefault()
-        menu.show()
+        if (!goBack()) menu.show()
       },
     }
     // Whatever a key opens would lie behind the list.
@@ -2563,10 +2582,10 @@ async function start() {
   })
   addEventListener('keyup', (e) => held.delete(keyOf(e)))
   addEventListener('blur', () => held.clear())
-  // Pressed with a mouse or finger, a button gives the focus back. Otherwise Space would press it again instead of pausing.
+  // Pressed with a mouse or finger, a button gives the focus back. Otherwise Space would press it again instead of pausing. Not in the search, where all keys stay.
   addEventListener('click', (e) => {
     const focused = document.activeElement
-    if (e.detail && !menu.open && focused instanceof HTMLElement && focused.matches('button, summary')) focused.blur()
+    if (e.detail && !menu.open && focused instanceof HTMLElement && focused.matches('button, summary') && !focused.closest('#search')) focused.blur()
   })
 
   let places: Placement[] = []
@@ -3367,6 +3386,7 @@ async function start() {
       refreshTitle()
       if (!camera.travels) left = null
       refreshSheet()
+      search.tick()
       tellScale()
       measure()
       fitRow()
