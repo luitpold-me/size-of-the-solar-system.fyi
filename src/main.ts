@@ -2076,7 +2076,7 @@ async function start() {
   /** How every card ends. */
   const endOf = (refs: References, article?: HTMLAnchorElement) => [refs.list(article), node('p', 'report', feedbackLink(tr('Report an error'), 'wrong-data', viewLink))]
 
-  const toCenter = () => mainButton('free', tr('To the center'), () => select('sgra'))
+  const toCenter = () => mainButton('galaxy', tr('To the center'), () => select('sgra'))
 
   /** For everything that needs nothing special. */
   function plainPanel(id: Thing['id']) {
@@ -2418,9 +2418,7 @@ async function start() {
     light.ariaPressed = ride ? null : String(sheet === 'light')
     light.classList.toggle('on', ride !== null || sheet === 'light')
     light.ariaLabel = ride ? tr('Light: leave the ride') : tr('Ride the light')
-    const seen = ride ? 'free' : camera.mode
-    if (viewButton.dataset.icon !== seen) setIcon(viewButton, seen)
-    viewButton.ariaLabel = tr`View: ${VIEWS[seen]}`
+    viewButton.ariaLabel = tr`View: ${VIEWS[ride ? 'free' : camera.mode]}`
     const note = $('#music')
     const heard = settings.music ? 'music' : 'mute'
     if (note.dataset.icon !== heard) {

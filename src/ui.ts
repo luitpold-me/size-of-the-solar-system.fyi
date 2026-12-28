@@ -5,7 +5,8 @@ import { tr } from './words.ts'
 
 /**
  * Icons on a 24 px grid: filled, with right angles and full circles. Top and tilted are the same square, seen from above
- * and from the side. What moves by itself is a part of its own, in the order that motion.ts counts them.
+ * and from the side, and free is a cube, which can be seen from everywhere. What moves by itself is a part of its own, in
+ * the order that motion.ts counts them.
  */
 const ICONS = {
   menu: '<path d="M3 4h18v4H3z"/><path d="M3 10h12v4H3z"/><path d="M3 16h18v4H3z"/>',
@@ -15,9 +16,11 @@ const ICONS = {
   row: '<circle cx="2.2" cy="12" r="1.7"/><circle cx="8" cy="12" r="3"/><circle cx="17.8" cy="12" r="5.7"/>',
   top: '<path fill-rule="evenodd" d="M3 3h18v18H3zM8.5 8.5v7h7v-7z"/>',
   iso: '<path fill-rule="evenodd" d="M12 4 24 12 12 20 0 12zM12 9l-4.5 3 4.5 3 4.5-3z"/>',
-  free: '<g><path d="M21.5 2.5 2 10.2l7.7 2.6z"/><path d="M21.5 2.5 13.8 22l-2.6-7.7z"/></g>',
+  // Its top, its left side, and its right side.
+  free: '<path d="M12 1.2 20.81 6.28 12 11.37 3.19 6.28z"/><path d="M2.64 7.23 11.46 12.31 11.46 22.49 2.64 17.4z"/><path d="M12.54 12.31 21.36 7.23 21.36 17.4 12.54 22.49z"/>',
   turn: '<path d="M12 4.2a8.8 8.8 0 1 0 8.8 8.8h-3.2A5.6 5.6 0 1 1 12 7.4V11l6.5-5.2L12 .6z"/>',
-  // An eye with the angles of the other views, crossed out like the note below.
+  // An eye with the angles of the other views. Hiding everything crosses it out, like the note below.
+  view: '<path fill-rule="evenodd" d="M6.8 5h10.4L24 12l-6.8 7H6.8L0 12zM12 7.2a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6z"/><circle cx="12" cy="12" r="2.5"/>',
   hide: '<path fill-rule="evenodd" d="M6.8 5h10.4L24 12l-6.8 7H6.8L0 12zM12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z"/><path stroke="#000" stroke-width="2.4" paint-order="stroke" d="M2.6 .6 23.4 21.4l-2 2L.6 2.6z"/>',
   light: '<path d="M1 10.5h2v3H1z"/><path d="M5 10.5h3v3H5z"/><path d="M10 10.5h3.5v3H10z"/><path d="M15 5l8 7-8 7z"/>',
   flash: '<circle cx="12" cy="12" r="3.6"/><path d="M4.6 4.6 6.7 6.7a7.5 7.5 0 0 0 0 10.6l-2.1 2.1a10.5 10.5 0 0 1 0-14.8zM19.4 4.6a10.5 10.5 0 0 1 0 14.8l-2.1-2.1a7.5 7.5 0 0 0 0-10.6z"/>',
@@ -36,6 +39,8 @@ const ICONS = {
   now: '<path d="M4 4l12 8-12 8z"/><path d="M17.5 4H21v16h-3.5z"/>',
   tour: '<path d="M4 2h3v20H4z"/><path d="M9 3h13l-4.5 5L22 13H9z"/>',
   options: '<path d="M2 4.5h8V7H2zM18 4.5h4V7h-4zM2 17h3v2.5H2zM13 17h9v2.5h-9z"/><path d="M12 2h4v7.5h-4z"/><path d="M7 14.5h4V22H7z"/>',
+  // A cross to steer with. Up, right, down, left.
+  controls: '<path d="M8.5 1h7v6.3L12 10.8 8.5 7.3z"/><path d="M23 8.5v7h-6.3L13.2 12l3.5-3.5z"/><path d="M15.5 23h-7v-6.3l3.5-3.5 3.5 3.5z"/><path d="M1 15.5v-7h6.3l3.5 3.5-3.5 3.5z"/>',
   music: '<g><path d="M8 3h13v12.5h-3V8h-7v10.5H8z"/><circle cx="7.2" cy="18.3" r="3.8"/><circle cx="17.2" cy="15.3" r="3.8"/></g>',
   // The dark edge of the bar cuts through the note.
   mute: '<g><path d="M8 3h13v12.5h-3V8h-7v10.5H8z"/><circle cx="7.2" cy="18.3" r="3.8"/><circle cx="17.2" cy="15.3" r="3.8"/></g><path stroke="#000" stroke-width="2.4" paint-order="stroke" d="M2.6 .6 23.4 21.4l-2 2L.6 2.6z"/>',
