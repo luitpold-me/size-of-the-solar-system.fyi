@@ -9,35 +9,13 @@
 import { writeFile } from 'node:fs/promises'
 import { gunzipSync } from 'node:zlib'
 import { AWAY_BYTES, PARSEC_LY, SKY_BYTES, SOURCES, STEP_ERROR, STEP_MOTION, UNMEASURED } from '../src/star-files.ts'
-import { download, downloadPage } from './download.ts'
+import { download, downloadPage, gaia, patiently, table, type Row } from './download.ts'
+import { GREEK, OF } from './letters.ts'
 import { PAIRS, pairOf, type Far } from './pairs.ts'
 import { planetsOf } from './planets.ts'
 import { sunsOf } from './suns.ts'
 
 const OBLIQUITY = (84381.448 / 3600) * (Math.PI / 180)
-
-type Row = Record<string, string>
-function table(text: string): Row[] {
-  const [head, ...rows] = text.trim().split(/\r?\n/).map((line) => [...`${line},`.matchAll(/("[^"]*"|[^,]*),/g)].map((m) => m[1].replaceAll('"', '').trim()))
-  return rows.map((row) => {
-    if (row.length !== head.length) throw new Error(`Unexpected column count: ${row}`)
-    return Object.fromEntries(head.map((name, i) => [name, row[i]]))
-  })
-}
-
-const pause = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000))
-/** Gaia's archive is often too busy to answer at once, and Wikipedia wants no more than a few questions a minute. */
-async function patiently(url: string) {
-  for (let left = 8; ; left--) {
-    try {
-      return (await download(url)).toString()
-    } catch (error) {
-      if (!left) throw error
-      await pause(15)
-    }
-  }
-}
-const gaia = async (query: string) => table(await patiently(`https://gea.esac.esa.int/tap-server/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=${encodeURIComponent(query)}`))
 
 interface Culture { constellations: { id: string; lines: number[][]; common_name: { native: string; english: string } }[] }
 const culture = download('https://raw.githubusercontent.com/Stellarium/stellarium/5e7045b839260b249a0b33779fc66e8e6236315e/skycultures/modern_iau/index.json').then((file) => (JSON.parse(file.toString()) as Culture).constellations)
@@ -134,8 +112,6 @@ all.forEach(({ s, far }, i) => {
 })
 
 // ---- names -------------------------------------------------------------------------------
-const GREEK: Record<string, string> = Object.fromEntries('Alpha Beta Gamma Delta Epsilon Zeta Eta Theta Iota Kappa Lambda Mu Nu Xi Omicron Pi Rho Sigma Tau Upsilon Phi Chi Psi Omega'.split(' ').map((g) => [g.slice(0, 3), g]))
-const OF: Record<string, string> = Object.fromEntries(`And Andromedae,Ant Antliae,Aps Apodis,Aql Aquilae,Aqr Aquarii,Ara Arae,Ari Arietis,Aur Aurigae,Boo Boötis,Cae Caeli,Cam Camelopardalis,Cap Capricorni,Car Carinae,Cas Cassiopeiae,Cen Centauri,Cep Cephei,Cet Ceti,Cha Chamaeleontis,Cir Circini,CMa Canis Majoris,CMi Canis Minoris,Cnc Cancri,Col Columbae,Com Comae Berenices,CrA Coronae Australis,CrB Coronae Borealis,Crt Crateris,Cru Crucis,Crv Corvi,CVn Canum Venaticorum,Cyg Cygni,Del Delphini,Dor Doradus,Dra Draconis,Equ Equulei,Eri Eridani,For Fornacis,Gem Geminorum,Gru Gruis,Her Herculis,Hor Horologii,Hya Hydrae,Hyi Hydri,Ind Indi,Lac Lacertae,Leo Leonis,Lep Leporis,Lib Librae,LMi Leonis Minoris,Lup Lupi,Lyn Lyncis,Lyr Lyrae,Men Mensae,Mic Microscopii,Mon Monocerotis,Mus Muscae,Nor Normae,Oct Octantis,Oph Ophiuchi,Ori Orionis,Pav Pavonis,Peg Pegasi,Per Persei,Phe Phoenicis,Pic Pictoris,PsA Piscis Austrini,Psc Piscium,Pup Puppis,Pyx Pyxidis,Ret Reticuli,Scl Sculptoris,Sco Scorpii,Sct Scuti,Ser Serpentis,Sex Sextantis,Sge Sagittae,Sgr Sagittarii,Tau Tauri,Tel Telescopii,TrA Trianguli Australis,Tri Trianguli,Tuc Tucanae,UMa Ursae Majoris,UMi Ursae Minoris,Vel Velorum,Vir Virginis,Vol Volantis,Vul Vulpeculae`.split(',').map((x) => [x.slice(0, 3), x.slice(4)]))
 /** Alpha Orionis, 61 Cygni. */
 function designation(s: Row) {
   const [letter, number] = s.bayer.split('-')

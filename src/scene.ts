@@ -5,6 +5,7 @@ import type { Basis } from './camera.ts'
 import { GLOW } from './center.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { FAINT_RINGS, FLAT_FRAGMENT, HULL_VERTEX, THICK_FRAGMENT, outerOf, ringNumbers, ringZero, turnedBy, type FaintRings } from './faint-rings.ts'
+import { FADE_RADII, FULL, GLARE_RADII, SOFT, exposureOf, veilOf } from './glare.ts'
 import { HAZE_GLSL, type HazeInfo } from './haze.ts'
 import { HAZES, HazeLoader, type HazeTables } from './hazes.ts'
 import { MAPS, MapLoader, RETRY_MS, loadPicture, type MapInfo, type Worn } from './maps.ts'
@@ -366,6 +367,19 @@ void main() {
   gl_FragDepth = depthOf(vView.z);
 }`
 
+/**
+ * Like a photo that is overexposed: what is brighter than the screen turns white, and its color stays where there is less light.
+ * Each color on its own would turn red stars yellow, so all three follow the strongest one.
+ */
+const EXPOSE_GLSL = /* glsl */ `
+uniform vec3 uVeil;      // color and strength of the light that scatters in the eye (glare.ts)
+uniform float uExposure; // 0 for the Sun, whose picture shows its spots
+vec3 expose(vec3 light) {
+  float most = max(max(light.r, light.g), max(light.b, 1.0e-6));
+  float bright = 1.0 - exp(-uExposure * most);
+  float middle = 1.0 + max(max(uVeil.r, uVeil.g), uVeil.b) * ${glsl(FULL)};
+  return mix(light / most, vec3(1.0), 0.85 * pow(bright, 4.0)) * bright / (1.0 - exp(-uExposure * middle));
+}`
 // The Sun and all other stars, each as bright as a screen can be.
 const STAR_FRAGMENT = /* glsl */ `
 in vec3 vNormal;
@@ -379,12 +393,14 @@ uniform float uRise;
 uniform vec3 uEdge;
 uniform sampler2D uMap;
 uniform float uWhite;  // light that white in the map stands for
+${EXPOSE_GLSL}
 // The map shows the light at 617.3 nm. By Planck's law, a cooler place loses more of the shorter waves.
 const vec3 COOLER = 617.3 / vec3(611.4, 549.1, 464.2);
 void main() {
   float mu = clamp(-dot(normalize(vNormal), normalize(rayThrough(vView))), 1.0e-3, 1.0);
   float up = abs(dot(normalize(vView - uCenter), uAxes[2]));
   vec3 light = mix(uBelt, uColor, pow(up, uRise)) * pow(vec3(mu), uEdge) * pow(vec3(uWhite * texture(uMap, vUv).r), COOLER);
+  if (uExposure > 0.0) light = expose(light + uVeil * ${glsl(FULL)});
   outColor = vec4(encode(light), 1.0);
   gl_FragDepth = depthOf(vView.z);
 }`
@@ -420,6 +436,29 @@ void main() {
   float km = (r - 1.0) * uRadii.x;
   vec3 layer = vec3(0.95, 0.09, 0.13) * exp(-km / 1700.0) * step(km, 5000.0);
   outColor = vec4(encode(sliver ? vec3(glow) : glow + layer), 1.0);
+}`
+
+/** The veil around a star. It is as flat as the star, and has no place in space, so it is where the star is. */
+const GLARE_FRAGMENT = /* glsl */ `
+in vec3 vNormal;
+in vec3 vView;
+in vec2 vUv;
+${ROUND_GLSL}${EXPOSE_GLSL}
+void main() {
+  vec3 ray = rayThrough(vView);
+  if (dot(vNormal, ray) < 0.0) discard;
+  // Light from the side meets less of the eye, by the cosine of the angle, and from behind it none.
+  vec3 way = uCenter * uK + vec3(0.0, 0.0, 1.0);
+  float facing = dot(ray, way) / (length(ray) * length(way));
+  if (facing <= 0.0) discard;
+  vec3 p = toAir(vView - uCenter);
+  vec3 d = toAir(ray);
+  float back = dot(p, d) / dot(d, d);
+  gl_FragDepth = depthOf(vView.z - back);
+  p = (p - d * back) / uRadii.x;
+  float r2 = max(dot(p, p), 1.0);     // the globe is a polygon and leaves gaps at its edge
+  float veil = facing * log(r2 / (r2 - 1.0 + ${glsl(SOFT)})) * (1.0 - smoothstep(${FADE_RADII}.0, ${GLARE_RADII}.0, sqrt(r2)));
+  outColor = vec4(encode(expose(uVeil * veil)), 1.0);
 }`
 
 /**
@@ -648,7 +687,7 @@ export class Globe implements Solid {
   private finest = 0
   /** Its radius in pixels of the page. */
   private radius = 0
-  /** Air, haze, corona or the light around a black hole, drawn only when it would cover at least a pixel. */
+  /** Air, haze, corona, glare or the light around a black hole, drawn only when it would cover at least a pixel. */
   readonly halo: THREE.Mesh | null = null
   /** Whether nobody can see its ground. */
   private readonly hidden: boolean
@@ -682,7 +721,7 @@ export class Globe implements Solid {
       uGeodetic: { value: false },
       uNight: night,
       uColor: { value: new THREE.Color().fromArray(light?.color ?? options.color ?? [0, 0, 0]) },
-      ...(light && { uBelt: { value: light.belt ?? light.color }, uRise: { value: light.rise ?? 1 }, uEdge: { value: light.edge }, uWhite: { value: 1 } }),
+      ...(light && { uBelt: { value: light.belt ?? light.color }, uRise: { value: light.rise ?? 1 }, uEdge: { value: light.edge }, uWhite: { value: 1 }, uExposure: { value: corona ? 0 : exposureOf(light) }, uVeil: { value: veilOf(light) } }),
       ...(options.air && { uLights: { value: BLACK as THREE.Texture } }),
       uSunlight: { value: options.air ? sunlightTexture(radii[0]) : null },
       uRings: { value: null as THREE.Texture | null },
@@ -717,13 +756,15 @@ export class Globe implements Solid {
       })
     }
     if (options.faint) this.faint = new Faint(options.faint, this.uniforms)
-    if (!corona && !options.air && !glow && !haze) return
-    this.haloKm = corona ? radii[0] * (CORONA_RADII - 1) : glow ? glow.km - radii[0] : haze ? haze.top : AIR.topKm
-    this.halo = new THREE.Mesh(haze ? SMALL_GLOBE : GLOBE, material(HALO_VERTEX, corona ? CORONA_FRAGMENT : glow ? HOLE_FRAGMENT : haze ? ROUND_GLSL + HAZE_GLSL + HAZE_FRAGMENT : AIR_GLSL + AIR_FRAGMENT,
+    if (!light && !options.air && !glow && !haze) return
+    this.haloKm = corona ? radii[0] * (CORONA_RADII - 1) : light ? radii[0] * (GLARE_RADII - 1) : glow ? glow.km - radii[0] : haze ? haze.top : AIR.topKm
+    this.halo = new THREE.Mesh(haze ? SMALL_GLOBE : GLOBE, material(HALO_VERTEX, corona ? CORONA_FRAGMENT : light ? GLARE_FRAGMENT : glow ? HOLE_FRAGMENT : haze ? ROUND_GLSL + HAZE_GLSL + HAZE_FRAGMENT : AIR_GLSL + AIR_FRAGMENT,
       // The coarse net of the haze cuts a little into its shell, so it is larger by as much.
       { ...this.uniforms, uHalo: { value: (1 + this.haloKm / radii[0]) * (haze ? 1.003 : 1) }, ...(glow && { uGlow: this.glow }) }, {
         transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
-        blendSrc: THREE.OneFactor, blendDst: options.air || haze ? THREE.SrcAlphaFactor : THREE.OneFactor,
+        blendSrc: THREE.OneFactor, blendDst: options.air || haze ? THREE.SrcAlphaFactor
+          // Or the Milky Way behind a star would end up brighter than the star.
+          : light && !corona ? THREE.OneMinusSrcColorFactor : THREE.OneFactor,
       }))
     this.halo.frustumCulled = false
     if (!haze?.edge) return
@@ -1295,6 +1336,8 @@ export class SolarScene {
     }, (id) => this.globes.get(id)!.dropShape(), shapeFailed)
     this.hazes = new HazeLoader((id, tables) => this.globes.get(id)!.setHaze(tables), hazeFailed)
     for (const { id } of BODIES) if (!isDeep(id)) this.solid(id)
+    // One of the other stars, so that their glare is built ahead, too.
+    this.solid('star-proximacentauri')
     this.world.add(this.guides)
     const all = new THREE.BufferGeometry()
     all.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
@@ -1309,7 +1352,7 @@ export class SolarScene {
     this.renderer.compile(this.world, this.camera)
   }
 
-  /** Other stars and the black hole get theirs when somebody comes close to them. There are many, and all look like the Sun to the graphics chip. */
+  /** Other stars and the black hole get theirs when somebody comes close to them. There are many, and to the graphics chip they are all alike. */
   solid(id: BodyId): Solid | undefined {
     const b = physical(id)
     if (this.solids.has(id) || !b?.radii || info(id).model) return this.solids.get(id)
