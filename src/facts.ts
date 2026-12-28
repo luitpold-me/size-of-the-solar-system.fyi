@@ -107,6 +107,24 @@ export const SOURCES = {
   messengerLast: { label: 'The Planetary Society, June 21, 2006', url: 'https://www.planetary.org/articles/0615' },
   messengerPanels: { label: 'How MESSENGER was flown, APL', url: 'https://www.jhuapl.edu/sites/default/files/2024-09/34-01-Bedini.pdf' },
   messengerBoom: { label: 'Spaceflight Now, March 8, 2005', url: 'https://spaceflightnow.com/news/n0503/08messenger/' },
+  dartModel: { label: 'Model of DART for 3D printing, NASA', url: 'https://science.nasa.gov/3d-resources/double-asteroid-redirection-test-dart/' },
+  dartCraft: { label: 'The engineering of DART, APL 2022', url: 'https://ntrs.nasa.gov/citations/20220006875' },
+  dartPictures: { label: 'The pictures of DART, with how it was turned', url: 'https://pdssbn.astro.umd.edu/holdings/pds4-dart:data_dracoraw-v3.0/' },
+  dartReport: { label: 'Final report on DART, APL 2023', url: 'https://ntrs.nasa.gov/citations/20230015804' },
+  dartCube: { label: 'APL, September 2022', url: 'https://www.jhuapl.edu/news/news-releases/220915-dart-cubesat-companion-liciacube-deploys-ahead-of-impact' },
+  juiceModel: { label: 'Model of Juice, ESA SPICE Service, CC BY-NC 3.0 IGO', url: 'https://spiftp.esac.esa.int/data/SPICE/JUICE/kernels/dsk/' },
+  juiceCraft: { label: 'ESA, the size of Juice', url: 'https://www.esa.int/Science_Exploration/Space_Science/Juice/Juice_spacecraft_specs' },
+  juiceTurned: { label: 'How Juice is turned, ESA', url: 'https://spiftp.esac.esa.int/data/SPICE/JUICE/kernels/ck/' },
+  juiceShade: { label: 'ESA, the antenna of Juice as a heat shield', url: 'https://www.esa.int/Enabling_Support/Operations/Juice_team_resolves_anomaly_on_approach_to_Venus' },
+  juicePanels: { label: 'ESA, the panels of Juice turn', url: 'https://www.esa.int/ESA_Multimedia/Images/2023/04/Juice_gets_wings' },
+  juiceRadar: { label: 'ESA, the radar antenna of Juice breaks free', url: 'https://esa.int/Science_Exploration/Space_Science/Juice/Juice_s_RIME_antenna_breaks_free' },
+  bepiModel: { label: 'Model of BepiColombo, ESA SPICE Service, CC BY-NC 3.0 IGO', url: 'https://spiftp.esac.esa.int/data/SPICE/BEPICOLOMBO/kernels/dsk/' },
+  bepiCraft: { label: 'The parts of BepiColombo, ESA', url: 'https://spiftp.esac.esa.int/data/SPICE/BEPICOLOMBO/kernels/fk/' },
+  bepiTurned: { label: 'How BepiColombo is turned, ESA', url: 'https://spiftp.esac.esa.int/data/SPICE/BEPICOLOMBO/kernels/ck/' },
+  bepiPanels: { label: 'ESA, the large panels of BepiColombo turn', url: 'https://www.esa.int/ESA_Multimedia/Images/2018/10/BepiColombo_rotates_solar_arrays_1' },
+  bepiCruise: { label: 'How BepiColombo flies, ESA', url: 'https://www.cosmos.esa.int/web/bepicolombo-flyby' },
+  bepiApart: { label: 'Paris Observatory, September 2026', url: 'https://observatoiredeparis.psl.eu/bepicolombo-separation-of-the.html' },
+  bepiMio: { label: 'DLR, December 2026', url: 'https://www.dlr.de/en/latest/news/2026/bepicolombo-two-spacecraft-successfully-separate-at-mercury' },
   webbShield: { label: 'Webb’s sunshield, NASA', url: 'https://science.nasa.gov/mission/webb/webbs-sunshield/' },
   webbView: { label: 'Where Webb can look, Space Telescope Science Institute', url: 'https://jwst-docs.stsci.edu/jwst-observatory-characteristics/jwst-target-viewing-constraints/jwst-field-of-regard-for' },
   webbUnfolded: { label: 'Webb is unfolded, ESA', url: 'https://www.esa.int/Science_Exploration/Space_Science/Webb/Webb_deployment_complete' },
@@ -573,7 +591,7 @@ const FLIGHTS: Partial<Record<BodyId, Flight>> = {
 }
 
 /** What there is to say about a spacecraft up close: a size that people can picture, and how it is turned. */
-const CRAFT: Record<ModelId, { by: SourceId; size: Omit<Fact, 'main'>; notes: Note[] }> = {
+const CRAFT: Record<ModelId, { by: SourceId; what?: string; size: Omit<Fact, 'main'>; notes: Note[] }> = {
   voyager: {
     by: 'voyagerModel',
     size: { label: tr('Width of its antenna'), value: formatSize(0.00366, 3), source: ['voyagerRadio'] },
@@ -643,6 +661,34 @@ const CRAFT: Record<ModelId, { by: SourceId; size: Omit<Fact, 'main'>; notes: No
     notes: [
       { text: tr('Its sunshade points to the Sun. Three times before June 2006, when it was about as far out as Earth, it flew with its back to the Sun to stay warm. Close to Mercury, its panels were turned away from the Sun, by angles that are not known here. Only the direction of the shade is real here, not how far the probe is turned around it.'), source: ['messengerTurned', 'messengerLast', 'messengerPanels'] },
       { text: tr('The boom came out on March 8, 2005. Before that it was folded, and is not shown.'), source: ['messengerBoom'] },
+    ],
+  },
+  dart: {
+    by: 'dartModel',
+    what: tr('Up close you see a model by NASA. It is brought to its true size by one published length. The file has no colors, so all of it is plain gray.'),
+    size: { label: tr('Each panel'), value: formatSides([0.0086, 0.0023], 2), source: ['dartCraft'] },
+    notes: [
+      { text: tr('The end with its engine points to the Sun here, and from August 11, 2022, on, its camera points to Didymos. That is how it was turned on most days on which it took pictures. In between, it also turned to stars and to Jupiter, which is not shown. Its panels follow the Sun.'), source: ['dartPictures', 'dartReport'] },
+      { text: tr('On September 11, 2022, it released LICIACube, a small probe that watched the impact. The box it had been in stayed on DART.'), source: ['dartCube', 'dartReport'] },
+    ],
+  },
+  juice: {
+    by: 'juiceModel',
+    what: tr('Up close you see a model by ESA at its true size. The file has no colors, so all of it is plain gray.'),
+    size: { label: tr('Panels, from tip to tip'), value: formatSize(0.027, 2), source: ['juiceCraft'] },
+    notes: [
+      { text: tr('Closer to the Sun than about 1.35 times as far as Earth, its antenna points there and shades the rest. Farther out, it points to Earth. What comes after December 2026 is the plan. About once a day it turns halfway around that line, which is not shown.'), source: ['juiceTurned', 'juiceShade'] },
+      { text: tr('Its panels have been turned 70° away from the Sun since the launch. How they will be turned from February 2027 to March 2029 is not known here, so they stay like that until then.'), source: ['juiceTurned', 'juicePanels'] },
+      { text: tr('Its booms and antennas came out one by one in the six weeks after the launch. The long antenna of its radar was stuck at first, and was out on May 12, 2023.'), source: ['juiceTurned', 'juiceRadar'] },
+    ],
+  },
+  bepicolombo: {
+    by: 'bepiModel',
+    what: tr('Up close you see a model by ESA at its true size. The file has no colors, so all of it is plain gray.'),
+    size: { label: tr('Width of its antenna'), value: formatSize(0.0011, 2), source: ['bepiCraft'] },
+    notes: [
+      { text: tr('The closer it comes to the Sun, the farther its large panels are turned away from it, by up to 80°. While its ion engines ran, they faced the Sun more. That is shown only for the longest of those times. Only the side that points to the Sun is real here, not how far it is turned around that line.'), source: ['bepiTurned', 'bepiPanels', 'bepiCruise'] },
+      { text: tr('On September 3, 2026, the module with the engines and the large panels left. On December 9, the Japanese orbiter Mio followed, which had sat in the sunshield. In between, all of it slowly turned around the line to the Sun, which is not shown.'), source: ['bepiApart', 'bepiMio', 'bepiTurned'] },
     ],
   },
   webb: {
@@ -817,7 +863,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
     if (path) notes.push(path)
     const { model } = info(id)
     if (model) notes.push(
-      { text: tr('Up close you see a model by NASA. It is brought to its true size by one published length, and others can be off by up to a sixth. Its colors and how it shines were chosen by artists, not measured.'), source: [CRAFT[model].by] },
+      { text: CRAFT[model].what ?? tr('Up close you see a model by NASA. It is brought to its true size by one published length, and others can be off by up to a sixth. Its colors and how it shines were chosen by artists, not measured.'), source: [CRAFT[model].by] },
       ...CRAFT[model].notes)
     else notes.push({ text: tr('Only its position is shown. At true scale it is far too small to see.'), source: ['horizons'] })
     if (patched) notes.push({ text: tr('JPL has two slightly different paths for its flybys, one around the Sun and one around the planet. Close to a planet the second is used, with a slow change between them over the months before and after.'), source: ['horizons'] })

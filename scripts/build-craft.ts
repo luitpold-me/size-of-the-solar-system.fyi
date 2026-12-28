@@ -15,11 +15,13 @@ import { add, dot, length, scale, sub, unit } from '../src/system.ts'
 import { fromUnix } from '../src/time.ts'
 import { download } from './download.ts'
 import { readGlb, type Material, type Part } from './glb.ts'
-import { readStl } from './stl.ts'
+import { readShape } from './dsk.ts'
+import { partOf, readStl } from './stl.ts'
 
 type Bounds = { low: Vec3; high: Vec3 }
 interface Source {
-  url: string
+  /** None if it is put together from `more` alone. */
+  url?: string
   /** What does not belong to the spacecraft, or cannot be seen. */
   without: (p: Part) => boolean
   /** What is there a second time, mirrored along the z axis of the model. */
@@ -36,8 +38,11 @@ interface Source {
   measure: (parts: Part[]) => number
   /** Pieces that were only there for a while. A piece is everything that hangs together. `spot` is the middle of a triangle, where that is too much. */
   dated?: { pick: (path: string[], piece: Bounds, spot: Vec3) => boolean; from?: string; until?: string }[]
-  /** Pieces from a file for 3D printing, which has no colors. `scale` leads to the units of the model. */
-  more?: { url: string; scale: number; pick: (piece: Bounds) => boolean; color: number[]; from?: string; until?: string }[]
+  /**
+   * Parts from files without colors: for 3D printing, or shape files. `scale` leads to the units of the model, `rows` turn
+   * them to its axes, and `at` says where they belong.
+   */
+  more?: { url: string; scale: number; rows?: Vec3[]; at?: Vec3; pick?: (piece: Bounds) => boolean; color: number[]; from?: string; until?: string; hinge?: Hinge }[]
   /** Colors that went wrong on the way into the file, by the name of the material. */
   paint?: Record<string, number[]>
   /** Moves what is too long or too short to where it belongs, in meters along the axes of the model. */
@@ -67,6 +72,13 @@ const stretch = (x: number, from: number, was: number, is: number) => ((x - from
 /** The parts of Galileo's main antenna, on both sides of the day on which it got stuck. The dish below it is a sunshade, and stays. */
 const upFront = ({ low, high }: Bounds) => low[2] > 1.24 && Math.max(high[0], high[1], -low[0], -low[1]) < 1.35
 const [MESH, FOLDED] = [[0.706, 0.4, 0.047], ({ low, high }: Bounds) => high[2] - low[2] > 2]
+/** What is known of a file without colors. */
+const GRAY = [0.4, 0.4, 0.4]
+const bare = (color: number[]): Material => ({ name: '', color, metal: 0, rough: 0.7, deep: 1 })
+/** ESA's shape files are in km, each part in a frame of its own. The turns and places are from ESA's kernels in the folders beside them, in meters. */
+const esa = (mission: string, file: string, at: Vec3, rows?: Vec3[]) => ({ url: `https://spiftp.esac.esa.int/data/SPICE/${mission}/kernels/dsk/${file}.bds`, scale: 1000, at, rows, color: GRAY })
+const juice = (file: string, at: Vec3, rows?: Vec3[]) => esa('JUICE', `juice_sc_${file}`, at, rows)
+const bepi = (file: string, at: Vec3, rows?: Vec3[]) => esa('BEPICOLOMBO', `bc_${file}`, at, rows)
 const SOURCES: Record<ModelId, Source> = {
   voyager: {
     url: `${PAGES}/v/Voyager.glb`,
@@ -196,6 +208,75 @@ const SOURCES: Record<ModelId, Source> = {
     // The second hinge opened about an hour and a half after the turn: https://spaceflightnow.com/news/n0503/08messenger/
     dated: [{ pick: (_, { low }) => low[0] < -1.3, from: '2005-03-08T18:15:00Z' }],
   },
+  dart: {
+    url: print('Double Asteroid Redirection Test (DART)', 'Double Asteroid Redirection Test (DART)'),
+    without: () => false,
+    // Its own axes with x and y the other way around: https://naif.jpl.nasa.gov/pub/naif/pds/pds4/dart/dart_spice/spice_kernels/fk/dart_010.tf
+    turn: ([x, y, z]) => [-y, x, z],
+    middle: [-1.73, 0, -0.3], core: 4,
+    // The panels are 2.3 m wide: https://ntrs.nasa.gov/citations/20220006875
+    published: 2.3, measure: (parts) => {
+      const side = parts.flatMap((p) => Array.from({ length: p.position.length / 3 }, (_, i) => p.position.subarray(i * 3, i * 3 + 3))).filter(([x]) => Math.abs(x) > 8).map((p) => p[2])
+      return side.reduce((a, b) => Math.max(a, b)) - side.reduce((a, b) => Math.min(a, b))
+    },
+    // Each panel turns around a motor at an edge of the body.
+    hinges: ([[1, -3.25], [-1, -0.22]] as const).map(([side, x]) => ({ pick: (_: string[], { low, high }: Bounds) => (side > 0 ? low[0] > 1.55 : high[0] < -1.55), at: [x, 0, -0.5], about: 1, by: 1, zero: 90 })),
+    slack: 0.006,
+  },
+  juice: {
+    without: () => false,
+    // Its own axes: https://spiftp.esac.esa.int/data/SPICE/JUICE/kernels/fk/juice_v47.tf
+    turn: ([x, y, z]) => [z, y, -x],
+    middle: [1.7, 0, 0.3], core: 3.2,
+    // The files have their true size.
+    published: 1, measure: () => 1,
+    more: [
+      juice('bus_v07', [0, 0, 0]),
+      // The news: https://www.esa.int/Newsroom/Press_Releases/ESA_s_Juice_lifts_off_on_quest_to_discover_secrets_of_Jupiter_s_icy_moons
+      ...([['sapy_v02', 1, [[-0.9395, 0, -0.3424], [0, 1, 0], [0.3424, 0, -0.9395]]], ['samy_v02', -1, [[0.9395, 0, -0.3424], [0, -1, 0], [-0.3424, 0, -0.9395]]]] as [string, number, Vec3[]][]).map(([file, side, rows]) => (
+        { ...juice(file, [0.0194, side, 1.6519], rows), from: '2023-04-14T13:33:00Z', hinge: { at: [1.6519, side, -0.0194], about: 1, by: 1, zero: 70 } as Hinge })),
+      // The dish hangs 0.85 m beside its mount if it stands where the kernels say. It is moved there.
+      juice('mga_apm_v04', [-1.398, -0.8933, 3.4416], [[-1, 0, 0], [0, -1, 0], [0, 0, 1]]),
+      juice('mga_dish_v04', [-1.4778, -0.894, 3.5416], [[-0.7353, 0, -0.6778], [0, -1, 0], [-0.6778, 0, 0.7353]]),
+      // The boom: https://www.esa.int/ESA_Multimedia/Images/2023/04/Juice_s_first_taste_of_science_from_space
+      { ...juice('mag_v06', [1.3801, -0.8574, 0.1682], [[0.6293, 0, -0.7771], [0, -1, 0], [-0.7771, 0, -0.6293]]), from: '2023-04-21T14:29:40Z' },
+      { ...juice('scm_v03', [6.5791, -0.8574, -6.252], [[-0.5953, 0.4995, -0.6293], [-0.6428, -0.766, 0], [-0.4821, 0.4045, 0.7771]]), from: '2023-04-21T14:29:40Z' },
+      // What opened on it later, and the four small booms: the notes in fk/juice_v47.tf and ck/juice_lpbooms_s230504_v01.bc
+      { ...juice('rwi_v04', [6.7755, -0.8574, -6.4945], [[0.8928, 0.3337, -0.3027], [0.1696, -0.8714, -0.4603], [-0.4174, 0.3596, -0.8346]]), from: '2023-05-23T11:08:00Z' },
+      { ...juice('lpb1_v02', [1.3838, 1.1342, 2.2809], [[0.3747, -0.3747, 0.848], [0.5997, -0.5997, -0.5299], [0.7071, 0.7071, 0]]), from: '2023-05-26T13:01:00Z' },
+      { ...juice('lpb2_v02', [1.455, -1.1623, 3.2073], [[0, 0, -1], [-0.7071, 0.7071, 0], [0.7071, 0.7071, 0]]), from: '2023-05-24T16:06:00Z' },
+      { ...juice('lpb3_v02', [1.455, -1.1623, 0.2468], [[0, 0, 1], [-0.7071, 0.7071, 0], [-0.7071, -0.7071, 0]]), from: '2023-05-25T11:35:00Z' },
+      { ...juice('lpb4_v02', [-1.3785, 1.1434, 2.3357], [[-0.4731, 0.4731, 0.7431], [0.5255, -0.5255, 0.6691], [0.7071, 0.7071, 0]]), from: '2023-05-22T16:06:00Z' },
+      // The antenna for its radar, stuck at first: https://esa.int/Science_Exploration/Space_Science/Juice/Juice_s_RIME_antenna_breaks_free
+      { ...juice('rimepx_v03', [-0.6465, 0.9105, 3.5444]), from: '2023-05-12T12:00:00Z' },
+      { ...juice('rimemx_v03', [0.6135, 0.7998, 3.5444]), from: '2023-05-12T12:00:00Z' },
+    ],
+    slack: 0.008,
+  },
+  bepicolombo: {
+    without: () => false,
+    // The axes of the orbiter: https://spiftp.esac.esa.int/data/SPICE/BEPICOLOMBO/kernels/fk/bc_mpo_v41.tf
+    turn: ([x, y, z]) => [z, x, y],
+    middle: [-1, 0, 0], core: 4,
+    published: 1, measure: () => 1,
+    more: [
+      // The orbiter. Some crumbs beside it are left over from a boom.
+      { ...bepi('mpo_sc_bus_v03', [0, 0, 0]), pick: ({ low }) => low[0] > -0.0025 },
+      bepi('mpo_sc_sa_v02', [0, 1.0202, -1.4072], [[0, 0, 1], [0.4067, 0.9135, 0], [-0.9135, 0.4067, 0]]),
+      bepi('mpo_sc_hga_v02', [1.6408, 0.2237, -1.9483], [[-0.8397, 0, 0.5431], [0, 1, 0], [-0.5431, 0, -0.8397]]),
+      bepi('mpo_sc_mga_v02', [-0.808, 1.1681, -1.7987], [[-0.0336, 0.9982, -0.0497], [-0.7878, -0.0571, -0.6133], [-0.615, 0.0186, 0.7883]]),
+      // https://www.esa.int/ESA_Multimedia/Images/2018/10/BepiColombo_magnetometer_boom_measures_magnetic_field_during_its_deployment
+      { ...bepi('mpo_sc_mag_v01', [-1.6431, -1.0156, -1.842], [[-0.9848, 0, -0.1736], [0, 1, 0], [0.1736, 0, -0.9848]]), from: '2018-10-25T12:41:00Z' },
+      bepi('mpo_sc_mosif_v02', [0, 0, -1.71]),
+      // Mio left on December 9, 2026: https://www.dlr.de/en/latest/news/2026/bepicolombo-two-spacecraft-successfully-separate-at-mercury
+      { ...bepi('mmo_sc_bus_v02', [0, 0, -2.085], [[0.866, 0.5, 0], [0.5, -0.866, 0], [0, 0, -1]]), until: '2026-12-09T22:47:00Z' },
+      // The transfer module left on September 3: https://observatoiredeparis.psl.eu/bepicolombo-separation-of-the.html
+      { ...bepi('mtm_sc_bus_v02', [0, 0, 1.54]), until: '2026-09-03T12:00:00Z' },
+      ...([['mtm_sc_sapx_v02', 1], ['mtm_sc_samx_v02', -1]] as [string, number][]).map(([file, side]) => (
+        { ...bepi(file, [side * 1.157, 0.195, 1.04]), until: '2026-09-03T12:00:00Z', hinge: { at: [1.04, side * 1.157, 0.195], about: 1, by: 1, zero: -90 } as Hinge })),
+    ],
+    slack: 0.006,
+  },
   webb: {
     url: 'https://raw.githubusercontent.com/nasa/NASA-3D-Resources/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models/James%20Webb%20Space%20Telescope%20(A)/James%20Webb%20Space%20Telescope%20(A).glb',
     // The flap at its end has three parts side by side. One of them hangs in space four meters away, turned the wrong way. The gap
@@ -315,7 +396,7 @@ const linear = (x: number) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) 
 
 async function build(id: ModelId) {
   const source = SOURCES[id]
-  const { parts: all, pictures } = await readGlb(await download(source.url))
+  const { parts: all, pictures } = !source.url ? { parts: [], pictures: [] } : source.url.endsWith('.stl') ? { parts: [readStl(await download(source.url), bare(GRAY))], pictures: [] } : await readGlb(await download(source.url))
   let parts = all.filter((p) => !source.without(p))
   const mirrored = (values: Float32Array) => values.map((x, i) => (i % 3 === 2 ? -x : x))
   if (source.twice) parts.push(...parts.filter(source.twice).map((p) => ({ ...p, position: mirrored(p.position), normal: mirrored(p.normal) })))
@@ -324,14 +405,23 @@ async function build(id: ModelId) {
   if (rods) parts = parts.map((p) => (rods.pick(p) ? lengthen(p, rods.length / size) : p))
   if (mend) for (const { position } of parts) for (let i = 0; i < position.length; i += 3) position.set(scale(mend(scale(Array.from(position.subarray(i, i + 3)) as Vec3, size)), 1 / size), i)
   /** When each part is there that has come from somewhere else. */
-  const times = new Map<Part, { from?: string; until?: string }>()
-  for (const { url, scale: units, pick, color, from, until } of more) {
-    const part = readStl(await download(url), { name: '', color, metal: 0, rough: 0.7, deep: 1 })
-    const pieces = piecesOf(part)
-    if (!pieces.some(pick)) throw new Error(`Nothing of ${url} was picked`)
-    const own = { ...part, index: part.index.filter((_, i) => pick(pieces[Math.floor(i / 3)])), position: part.position.map((x) => x * units) }
+  const times = new Map<Part, { from?: string; until?: string; hinge?: Hinge }>()
+  for (const { url, scale: units, rows, at = [0, 0, 0] as Vec3, pick, color, from, until, hinge } of more) {
+    const file = await download(url)
+    const part = url.endsWith('.stl') ? readStl(file, bare(color)) : partOf(readShape(file), bare(color))
+    const turned = (from: Float32Array, factor: number, to: Vec3) => from.map((_, i) => {
+      const [k, c] = [i % 3, i - (i % 3)]
+      return (rows ? from[c] * rows[k][0] + from[c + 1] * rows[k][1] + from[c + 2] * rows[k][2] : from[i]) * factor + to[k]
+    })
+    let { index } = part
+    if (pick) {
+      const pieces = piecesOf(part)
+      index = index.filter((_, i) => pick(pieces[Math.floor(i / 3)]))
+      if (!index.length) throw new Error(`Nothing of ${url} was picked`)
+    }
+    const own = { ...part, index, position: turned(part.position, units, at), normal: turned(part.normal, 1, [0, 0, 0]) }
     parts.push(own)
-    times.set(own, { from, until })
+    times.set(own, { from, until, hinge })
   }
   const files = new Map<string, string>()
   /** Two materials can use the same picture. */
@@ -380,7 +470,7 @@ async function build(id: ModelId) {
     const [colors, dents] = baked ? [] : [await picture(p.material.picture, false), await picture(p.material.dents, true)]
     for (let i = 0; i < p.index.length; i += 3) {
       const dated = times.get(p) ?? (pieces && source.dated?.find((d) => d.pick(p.path, pieces[i / 3], spotOf(p, i))))
-      const hinge = pieces && source.hinges?.find((h) => h.pick(p.path, pieces[i / 3], name))
+      const hinge = times.get(p)?.hinge ?? (pieces && source.hinges?.find((h) => h.pick(p.path, pieces[i / 3], name)))
       const part = { ...(colors && { picture: colors }), ...(dents && { dents, deep: p.material.deep }), ...(dated?.from && { from: moment(dated.from) as number }), ...(dated?.until && { until: moment(dated.until) as number }), ...(hinge && { hinge: { at: hinge.at.map((x, a) => Number((((x - source.middle[a]) * size) / 1000).toPrecision(5))), about: hinge.about, by: hinge.by, zero: hinge.zero } }) }
       const key = JSON.stringify(part)
       if (!groups.has(key)) groups.set(key, { part, corners: new Map(), places: [], facing: [], uv: [], look: [], index: [] })

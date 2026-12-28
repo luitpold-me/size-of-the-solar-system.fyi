@@ -77,9 +77,10 @@ const leaning = (times: [from: string, until: string, lean: number][]) =>
 /**
  * What a spacecraft keeps its z axis turned to, and from when on, in days since J2000. How far it is turned around that
  * is not used here for most, and neither is what it did for a few hours. Its card says so. `lean` turns it that many
- * degrees from there toward where it flies, for the one probe that did that for months.
+ * degrees from there toward where it flies, for the one probe that did that for months. With `side`, the y axis
+ * points there, and `half` is half a turn around the line.
  */
-const AIMS: Partial<Record<BodyId, { from?: number; at: BodyId; away?: true; lean?: number }[]>> = {
+const AIMS: Partial<Record<BodyId, { from?: number; at: BodyId; away?: true; lean?: number; side?: true; half?: true }[]>> = {
   // In their first weeks, the Voyagers kept their antenna about 15° beside the Sun. The moments of the turns are from JPL's files
   // of how the probes were turned: https://naif.jpl.nasa.gov/pub/naif/VOYAGER/kernels/ck/ and .../CASSINI/kernels/ck/.
   voyager1: [{ at: 'sun' }, { from: since('1977-11-09T20:30Z'), at: 'earth' }],
@@ -114,33 +115,57 @@ const AIMS: Partial<Record<BodyId, { from?: number; at: BodyId; away?: true; lea
     { at: 'sun', away: true }, { from: since('2005-03-08T16:47Z'), at: 'sun' }, { from: since('2005-06-14T12:00Z'), at: 'sun', away: true }, { from: since('2005-09-07T12:00Z'), at: 'sun' },
     { from: since('2006-03-08T12:00Z'), at: 'sun', away: true }, { from: since('2006-06-21T13:34Z'), at: 'sun' },
   ],
+  // The end with its engine, and its camera at the other end. Known for the days on which it took pictures: https://pdssbn.astro.umd.edu/holdings/pds4-dart:data_dracoraw-v3.0/.
+  dart: [{ at: 'sun' }, { from: since('2022-08-11T00:00Z'), at: 'didymos', away: true }],
+  // Its antenna. Flown until December 2026, by the files in https://spiftp.esac.esa.int/data/SPICE/JUICE/kernels/ck/, and planned after that. The plans for
+  // February 2027 differ by ten days, and this is the later one. Facing Earth in 2026, it had the Sun on the side to which its panels lean.
+  juice: [
+    { at: 'sun' }, { from: since('2026-01-15T00:45Z'), at: 'earth', half: true }, { from: since('2026-07-27T05:30Z'), at: 'sun' }, { from: since('2027-02-19T00:00Z'), at: 'earth', half: true },
+    { from: since('2028-09-10T00:00Z'), at: 'sun' }, { from: since('2029-03-07T00:00Z'), at: 'earth' },
+  ],
+  // The side with the radiator looks away from the Sun, and without the transfer module another one looks there: https://spiftp.esac.esa.int/data/SPICE/BEPICOLOMBO/kernels/ck/
+  bepicolombo: [{ at: 'sun' }, { from: since('2026-09-03T12:00Z'), at: 'sun', side: true }],
   // This axis stands on the sunshield. The telescope looks along the x axis, at a right angle to it.
   webb: [{ at: 'sun', away: true }],
 }
 function aimed(id: BodyId, t: number, system: SolarSystem) {
-  const { at, away, lean = 0 } = AIMS[id]!.findLast(({ from = -Infinity }) => t >= from)!
+  const { at, away, side, half, lean = 0 } = AIMS[id]!.findLast(({ from = -Infinity }) => t >= from)!
   const [x, y, z] = around(scale(unit(sub(system.position(at, t), system.position(id, t))), away ? -1 : 1))
+  if (side) return [y, z, x] as Axes
+  if (half) return [scale(x, -1), scale(y, -1), z] as Axes
   if (!lean) return [x, y, z] as Axes
   // With this axis to the Sun, x is where it flies along Earth's orbit.
   const [sin, cos] = [Math.sin(lean * RAD), Math.cos(lean * RAD)]
   return [sub(scale(x, cos), scale(z, sin)), y, add(scale(z, cos), scale(x, sin))] as Axes
 }
 
+type Table = [au: number, degrees: number][]
+const between = (table: Table, au: number) => {
+  const next = table.findIndex(([r]) => au <= r)
+  if (next < 1) return table.at(next)![1]
+  const [[r, a], [q, b]] = [table[next - 1], table[next]]
+  return a + ((b - a) * (au - r)) / (q - r)
+}
 /** How far Parker folds its wings back at a distance from the Sun in au, in degrees. In flight, their temperature decides. These are from the plan, spp_2018_224_2025_243_RO5_00_nocontact.alp.bc. */
-const FOLDED = [[0.05, 79], [0.1, 74.5], [0.2, 71], [0.3, 67.5], [0.4, 62.5], [0.5, 56.5], [0.6, 49], [0.7, 40]]
+const FOLDED: Table = [[0.05, 79], [0.1, 74.5], [0.2, 71], [0.3, 67.5], [0.4, 62.5], [0.5, 56.5], [0.6, 49], [0.7, 40], [0.7001, 1]]
 /** Clipper turned its panels away from the Sun while it was close to it. */
 const TURNED_AWAY = [since('2026-09-18T07:19Z'), since('2026-11-23T00:01Z')]
+/** The large panels of BepiColombo, as measured, in bc_mtm_sa_scm_*.bc. While its engines ran, they looked at the Sun instead. These are the longest of those times. */
+const SPARED: Table = [[0.33, 80], [0.45, 76], [0.6, 74], [0.7, 70], [0.8, 65], [0.9, 58], [1, 53], [1.08, 45], [1.18, 35]]
+const AT_WORK = ([
+  ['2018-10-20', '2018-10-27'], ['2018-12-17', '2018-12-28'], ['2019-01-01', '2019-02-19'], ['2019-02-26', '2019-03-05'], ['2019-09-12', '2019-11-13'],
+  ['2020-04-04', '2020-04-12'], ['2021-05-11', '2021-05-17'], ['2021-12-02', '2021-12-11'], ['2022-08-18', '2022-08-27'], ['2022-12-15', '2023-01-11'],
+] as const).map((span) => span.map(since))
+/** From here on, Juice's panels look at the Sun in the plan. */
+const JUICE_TURNS = since('2029-03-07T00:00Z')
+const facing = ([x, , z]: Vec3) => Math.atan2(x, z) / RAD
 /** How far the moving parts of a spacecraft are turned, in degrees, by the way to the Sun along its own axes, in km. */
 const BENDS: Partial<Record<BodyId, (sun: Vec3, t: number) => number>> = {
-  parker(sun) {
-    const au = length(sun) / AU_KM
-    const next = FOLDED.findIndex(([r]) => au <= r)
-    if (next < 1) return next ? 1 : FOLDED[0][1]
-    const [[r, a], [q, b]] = [FOLDED[next - 1], FOLDED[next]]
-    return a + ((b - a) * (au - r)) / (q - r)
-  },
-  // The cells look toward the Sun.
-  clipper: ([x, , z], t) => (t >= TURNED_AWAY[0] && t < TURNED_AWAY[1] ? -72 : Math.atan2(x, z) / RAD),
+  parker: (sun) => between(FOLDED, length(sun) / AU_KM),
+  clipper: (sun, t) => (t >= TURNED_AWAY[0] && t < TURNED_AWAY[1] ? -72 : facing(sun)),
+  dart: facing,
+  juice: (sun, t) => (t < JUICE_TURNS ? -70 : facing(sun)),
+  bepicolombo: (sun, t) => (AT_WORK.some(([from, until]) => t >= from && t < until) ? 0 : between(SPARED, length(sun) / AU_KM)),
 }
 export function bendOf(id: BodyId, t: number, axes: Axes, system: SolarSystem) {
   const bend = BENDS[id]
