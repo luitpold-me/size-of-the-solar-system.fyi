@@ -115,8 +115,9 @@ test or the code has made needless.
 - Event times of missions may be the time at which the signal reached Earth.
 - Read how a map was made before trusting its colors: the contrast of Viking's Mars was stretched until it looked blue.
   Read what a picture leaves out, too.
-- "Farthest", "everything" and "always" need a point of view and a check against the known limits. The text of a card
-  must be true on every date from 1950 to 2100.
+- "Farthest", "everything" and "always" need a point of view and a check against the known limits. "Largest" and
+  "closest" have to hold for all there is, and not only for what is here. The text of a card must be true on every date
+  from 1950 to 2100.
 - Licenses of two sources may not mix, and the license of a piece of music may not cover the samples in it. Listen for
   voices.
 - Sites that limit requests get few, large ones. When `BODIES` grows, rerun every build script that loops over it.
@@ -155,6 +156,8 @@ test or the code has made needless.
 - Act on `click`, not on release. A tap that closes something must not reach what is below it. What slides under a
   resting pointer was not pointed at.
 - Two fingers are reported one after the other. Judge a gesture only after both have been heard.
+- Animate icons with a list of `translate`, `scaleX` and `skewY`, not with `matrix()`. Between two steps, that one can
+  throw lines far out of an icon that is nearly flat.
 - Before adding a mechanism, look for one that the browser or this code already has.
 - Write whole sentences in the code, so that they can be translated, and keep the English key apart from the name that
   is shown.
@@ -189,6 +192,9 @@ test or the code has made needless.
 - Two quick taps must neither wait for frames in between nor come with no gap at all.
 - Test the first visit with empty storage and read the address bar. Being offline is only honest with the server
   stopped. Drawing without a graphics card can drop tiles, so compare with the canvas before hunting a fault.
+- Without a graphics card, some browser tests need up to 90 seconds, and 13 fail whatever the code does. Run a new
+  failure alone, and on the last commit, before searching the code.
+- `npm run data:preview readme` opens eight pages first that it does not need, which is too much for a slow computer.
 - Real files show what placeholders hide: the music came in 96 kHz.
 - Leave `src` alone while browser tests, reviewers or the user's phone are on the development server. Unit tests with
   time limits do not run beside browser tests, and GitHub's machines are slower.
