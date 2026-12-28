@@ -138,6 +138,8 @@ input { -webkit-user-select: text; user-select: text; }
 /* ---- search: there only while somebody searches ---- */
 #search { position: fixed; left: calc(var(--edge) + var(--left)); top: calc(var(--edge) + var(--high) + var(--touch)); z-index: 2; display: flex; flex-direction: column; width: 380px; max-height: calc(100dvh - var(--edge) - var(--high) - var(--touch) - var(--zone) - 1px); background: var(--ground); animation: drop 0.35s var(--snap); }
 #search:focus, .shelves h2:focus { outline: none; }
+/* It covers half of the title, and the other half would say nothing. */
+body:has(> #search:not([hidden])) :is(#title, .lead, .ray) { visibility: hidden; }
 #search input { flex: none; display: block; width: 100%; height: 60px; padding: 0 18px; border: 0; border-bottom: 1px solid #fff; border-radius: 0; outline: 0; background: none; color: var(--ink); caret-color: var(--signal); font: 300 26px/1 var(--face), system-ui, sans-serif; }
 #search > .close { display: none; }
 #search input::placeholder { color: var(--dim); opacity: 1; }
@@ -160,8 +162,8 @@ input { -webkit-user-select: text; user-select: text; }
 .entry > span > * { display: block; }
 .entry > span > :empty { display: none; }
 .entry .disk { flex: none; width: 44px; height: 44px; margin: -6px 0 -6px -4px; }
-/* It comes in from beyond the edge, as high as its line. */
-.entry .huge-disk { align-self: stretch; width: 58px; height: auto; margin: -7px 0 -7px -18px; }
+/* It comes in from beyond the edge, and its line is so high that its edge is seen to be round. */
+.entry .huge-disk { width: 58px; height: 150px; margin: -7px 0 -7px -18px; }
 .entry[aria-current] { color: var(--signal); }
 .entry:focus-visible { outline-offset: -2px; }
 @media (hover: hover) {
@@ -170,12 +172,13 @@ input { -webkit-user-select: text; user-select: text; }
 }
 .shelves section { padding-bottom: 8px; }
 .shelves h3 { padding: 14px 18px 4px; color: var(--soft); font-size: 15px; font-weight: 500; }
-.shelves header { display: flex; align-items: center; gap: 4px; padding: 6px 18px 0 6px; }
+.shelves .head { display: flex; align-items: center; gap: 4px; padding: 6px 18px 0 6px; }
 .shelves h2 { flex: 1; font-size: 28px; font-weight: 200; line-height: 1.2; }
-.shelves header small { font-size: 15px; }
+.shelves .head small { font-size: 15px; }
 /* Everything there is, on eight shelves. */
-.everything { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; padding-bottom: 1px; background: var(--rule); }
-.shelf { display: grid; align-content: start; min-height: 68px; padding: 8px 18px 10px; background: var(--ground); font-size: 15px; line-height: 1.25; text-align: left; }
+.everything { display: grid; grid-template-columns: 1fr 1fr; }
+.shelf { display: grid; align-content: start; min-height: 68px; padding: 8px 18px 10px; border-bottom: 1px solid var(--rule); font-size: 15px; line-height: 1.25; text-align: left; }
+.shelf:nth-child(odd) { border-right: 1px solid var(--rule); }
 .shelf b { font-size: 28px; font-weight: 200; line-height: 1.1; }
 .shelf:focus-visible { outline-offset: -2px; }
 .ways { display: flex; flex-wrap: wrap; padding: 2px 8px 8px; }
@@ -485,7 +488,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 
   #found li, .entry { min-height: 46px; align-items: center; padding-inline: 20px; }
   #search input, .lists .note, .shelves h3, .shelf { padding-inline: 20px; }
-  .entry .huge-disk { margin-left: -20px; }
+  .entry .huge-disk { width: 60px; margin-left: -20px; }
   .ways button { min-height: 42px; }
 
   .label { font-size: 13px; }

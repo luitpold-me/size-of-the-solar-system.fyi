@@ -1432,8 +1432,9 @@ async function start() {
 
   /** Where the system has a gesture or a button to go back, as on Android, that closes what lies open before it leaves the place. */
   let back: CloseWatcher | null = null
+  const opened = () => sheet !== null || covered() || clean || search.open
   function watchBack() {
-    const wanted = (sheet !== null || covered() || clean) && coarse.matches && 'CloseWatcher' in window
+    const wanted = opened() && coarse.matches && 'CloseWatcher' in window
     if (wanted === (back !== null)) return
     if (!wanted) {
       back!.destroy()
@@ -1442,7 +1443,7 @@ async function start() {
     back = new CloseWatcher()
     back.onclose = () => {
       back = null
-      if (sheet || covered() || clean) goBack()
+      if (opened()) goBack()
       // From a list of the search, one step back leads to its shelves, which can be left the same way.
       watchBack()
     }
@@ -2334,6 +2335,8 @@ async function start() {
     moved: () => sound.play('notch'),
     toggled(open) {
       if (open) makeRoom('search')
+      // Once more, if they could not be loaded.
+      if (open) loadRest()
       cover()
       watchBack()
     },
@@ -2549,10 +2552,10 @@ async function start() {
   })
   addEventListener('keyup', (e) => held.delete(keyOf(e)))
   addEventListener('blur', () => held.clear())
-  // Pressed with a mouse or finger, a button gives the focus back. Otherwise Space would press it again instead of pausing.
+  // Pressed with a mouse or finger, a button gives the focus back. Otherwise Space would press it again instead of pausing. Not in the search, where all keys stay.
   addEventListener('click', (e) => {
     const focused = document.activeElement
-    if (e.detail && !menu.open && focused instanceof HTMLElement && focused.matches('button, summary')) focused.blur()
+    if (e.detail && !menu.open && focused instanceof HTMLElement && focused.matches('button, summary') && !focused.closest('#search')) focused.blur()
   })
 
   let places: Placement[] = []

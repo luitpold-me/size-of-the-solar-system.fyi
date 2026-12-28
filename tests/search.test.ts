@@ -92,9 +92,19 @@ test('lists are found, too: after the thing with this very name, and before what
   expect(lines('satu', 1)).toEqual(['Saturn'])
   expect(lines('satu', 9)).toContain('*Moons of Saturn')
   expect(lines('moons of jup', 1)).toEqual(['*Moons of Jupiter'])
-  for (const [word, list] of [['stars', 'All stars with a name'], ['star', 'All stars with a name'], ['zodiac', 'Zodiac'], ['nearest stars', 'Nearest stars'], ['probes', 'All spacecraft'], ['asteroids', 'All asteroids and belts'], ['constellation', 'All constellations'], ['magnetic field', 'All invisible borders'], ['dwarf planets', 'Sun and all planets']]) {
+  for (const [word, list] of [['stars', 'All stars with a name'], ['star', 'All stars with a name'], ['zodiac', 'Zodiac'], ['star signs', 'Zodiac'], ['biggest stars', 'Largest stars'], ['nearest stars', 'Nearest stars'], ['probes', 'All spacecraft'], ['asteroids', 'All asteroids and belts'], ['constellation', 'All constellations'], ['magnetic field', 'All invisible borders'], ['dwarf planets', 'Sun, planets, and dwarf planets']]) {
     expect(lines(word, 1), word).toEqual([`*${list}`])
   }
+  // As somebody asks, in any order.
+  for (const [query, list] of [['saturn moons', 'Moons of Saturn'], ['jupiter moon', 'Moons of Jupiter'], ['moons pluto', 'Moons of Pluto'], ['orion stars', 'Stars of Orion'], ['stars of ori', 'Stars of Orion'], ['closest star', 'Nearest stars'], ['the biggest star', 'Largest stars']]) {
+    expect(lines(query, 1), query).toEqual([`*${list}`])
+  }
+  // There are 88 constellations, and a word that they share does not lead to each.
+  expect(lines('stars', 99).filter((name) => name.startsWith('*Stars of'))).toEqual([])
+  // What the places to start say can be asked for.
+  const answers = [{ to: 'ganymede' as const, name: 'Ganymede', about: 'Largest moon' }]
+  for (const query of ['largest moon', 'moon largest', 'biggest moon']) expect(look(query, THINGS, answers).hits[0], query).toEqual({ to: 'ganymede', name: 'Ganymede', kind: 'Largest moon' })
+  expect(look('moon', THINGS, answers).hits[0].name).toBe('Moon')
   // A single moon is no list, and two letters are not enough for one.
   expect(lines('earth', 99)).not.toContain('*Moon of Earth')
   expect(lines('mo', 99).filter((name) => name.startsWith('*'))).toEqual([])
@@ -113,6 +123,9 @@ test('a name that is nearly right leads to the right one, and nonsense to nothin
     else if (name) expect(nearly(typed)[0], typed).toBe(name)
     else expect(nearly(typed), typed).toEqual([])
   }
+  // What only sounds a little alike is no help, and another number is another thing.
+  for (const missing of ['curiosity', 'sputnik', 'kepler', 'pleiades', 'gliese 581', 'hip 99999', 'pioneer 7']) expect(nearly(missing), missing).toEqual([])
+  expect(nearly('voyagr 2')[0]).toBe('Voyager 2')
   for (const nonsense of ['xyz', 'qqqqqq', 'xj3']) expect(nearly(nonsense), nonsense).toEqual([])
   expect(look('', THINGS)).toEqual({ hits: [], nearly: false })
   expect(look(' . ', THINGS)).toEqual({ hits: [], nearly: false })

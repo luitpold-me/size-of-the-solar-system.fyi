@@ -43,7 +43,7 @@ const shelf = (id: ShelfId, key: string, every: string, words: string, parts: So
 
 /** Each thing is on one of them, and only once. */
 export const SHELVES: Shelf[] = [
-  shelf('planets', 'Sun and planets', 'Sun and all planets', 'planets, dwarf planets', [
+  shelf('planets', 'Sun, planets, and dwarf planets', 'Sun, planets, and dwarf planets', 'planets, dwarf planets', [
     ['planets', 'Sun and planets', (x) => x.id === 'sun' || x.kind === 'Planet'],
     ['dwarfs', 'Dwarf planets', (x) => x.kind === 'Dwarf planet'],
   ]),
@@ -52,15 +52,15 @@ export const SHELVES: Shelf[] = [
   shelf('craft', 'Spacecraft', 'All spacecraft', 'space probes, probes, missions', [['craft', 'Spacecraft', (x) => lookOf(x) === 'probe' || orbitOf(x.id) !== undefined]]),
   shelf('small', 'Asteroids and belts', 'All asteroids and belts', 'asteroids, belts', [
     ['belts', 'Belts and swarms', (x) => groupOf(x.id) !== undefined],
-    ['single', 'Asteroids up close', (x) => lookOf(x) === 'moon' && !isMoon(x)],
+    ['single', 'Small bodies up close', (x) => lookOf(x) === 'moon' && !isMoon(x)],
   ]),
   shelf('stars', 'Stars with a name', 'All stars with a name', 'stars', [['stars', 'Stars with a name', (x) => isStar(x.id as BodyId)]]),
-  shelf('figures', 'Constellations', 'All constellations', 'star signs', [
+  shelf('figures', 'Constellations', 'All constellations', 'constellations', [
     ['zodiac', 'Zodiac', (x) => figureOf(x.id)?.sun !== undefined],
     ['others', 'Other constellations', (x) => figureOf(x.id) !== undefined && !figureOf(x.id)!.sun],
   ]),
   shelf('galaxy', 'Milky Way', 'All of the Milky Way', 'galaxy, spiral arms', [
-    ['whole', 'As a whole', (x) => ['stars', 'galaxy'].includes(x.id)],
+    ['whole', 'Galaxy and visible stars', (x) => ['stars', 'galaxy'].includes(x.id)],
     ['arms', 'Spiral arms', (x) => vistaOf(x.id)?.kind === 'Spiral arm'],
     ['center', 'Around the black hole', (x) => x.id === 'sgra' || parentOf(x) === 'sgra'],
   ]),

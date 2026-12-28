@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import { THINGS, type Thing } from '../src/addresses.ts'
 import { STARS, moonsOf, type BodyId } from '../src/bodies.ts'
-import { anywhere, around, suggestions, wayOf, waysOf, type Moment, type Section } from '../src/lists.ts'
+import { facts } from '../src/facts.ts'
+import { PLACES, anywhere, around, suggestions, wayOf, waysOf, type Moment, type Section } from '../src/lists.ts'
 import { SHELVES, countOf } from '../src/shelves.ts'
 import { SolarSystem } from '../src/system.ts'
 import { system } from './data.ts'
@@ -29,8 +30,9 @@ describe('shelves', () => {
         for (const { name, value, about } of all(way.sections(m))) expect(`${name} ${about} ${value}`).not.toMatch(/NaN|Infinity|null/)
       }
     }
-    // The first way to look at a shelf shows all of it, except the zodiac.
-    for (const shelf of SHELVES) if (shelf.id !== 'figures') expect(wayOf({ shelf: shelf.id }).count).toBe(countOf(shelf))
+    // The first way to look at a shelf shows all of it, and every list has as much as is said where it is found.
+    for (const shelf of SHELVES) expect(wayOf({ shelf: shelf.id }).count).toBe(countOf(shelf))
+    for (const { place, count } of PLACES) expect(wayOf(place).count, JSON.stringify(place)).toBe(count)
   })
 })
 
@@ -67,13 +69,19 @@ describe('lists', () => {
     const now = titles(today)
     expect(now.get('Leaving the solar system')).toEqual(['Voyager 1', 'Voyager 2', 'Pioneer 10', 'Pioneer 11', 'New Horizons'])
     expect(now.get('Around Earth')).toEqual(['ISS', 'Hubble'])
-    expect(now.get('Not there on this date')).toEqual(expect.arrayContaining(['Cassini', 'Galileo', 'MESSENGER']))
+    expect(now.get('No data for this date')).toEqual(expect.arrayContaining(['Cassini', 'Galileo', 'MESSENGER']))
+    // Jupiter gave Voyager 1 its last push in March 1979, and Pioneer 11 even came closer to the Sun again after its visit there.
+    expect(titles(at('1978-06-01')).get('Leaving the solar system')).toEqual(['Pioneer 10'])
+    expect(titles(at('1979-06-01')).get('Leaving the solar system')).toContain('Voyager 1')
     const saturn = list('craft', undefined, at('2010-01-01')).flatMap(({ rows }) => rows).find(({ name }) => name === 'Cassini')!
     expect(saturn.about).toBe('Near Saturn')
     // Cassini flew from October 1997 to September 2017.
     expect(all(list('craft')).find(({ name }) => name === 'Cassini')!.value).toBe('1997 to 2017')
     expect(names(list('craft', undefined, at('1951-01-01')))).toHaveLength(24)
-    expect(titles(at('1951-01-01')).get('Not there on this date')).toHaveLength(24)
+    expect(titles(at('1951-01-01')).get('No data for this date')).toHaveLength(24)
+    // Mariner 2 has data for a few months of one year. Alone on the list, it still says what its number means.
+    expect(all(list('craft')).find(({ name }) => name === 'Mariner 2')!.value).toBe('1962')
+    expect(list('craft', undefined, at('1962-10-01'))[1]).toMatchObject({ title: 'Among the planets', note: expect.stringContaining('from the Sun') })
   })
 
   test('before the paths of the spacecraft have arrived, nothing is said about them', () => {
@@ -100,6 +108,63 @@ describe('lists', () => {
   })
 })
 
+describe('values', () => {
+  const beside = (sections: Section[]) => new Map(all(sections).map(({ name, value }) => [name, value]))
+  /** What the card says, which has tests of its own. */
+  const card = (id: BodyId, label: string, m = today) => facts(id, m.t, m.system).find((f) => f.label === label)?.value
+
+  test('they are those of the card', () => {
+    for (const date of ['2010-01-01', '2026-12-28']) {
+      const m = at(date)
+      const rows = (shelf: (typeof SHELVES)[number]['id'], way?: string) => all(list(shelf, way, m)).filter((r): r is typeof r & { to: BodyId } => typeof r.to === 'string')
+      for (const { to, value } of rows('stars', 'near')) expect(card(to, 'From Earth', m)!.startsWith(`${value} (`), `${to} ${value}`).toBe(true)
+      for (const { to, value } of rows('stars', 'bright')) expect(card(to, 'Brightness from Earth'), to).toBe(value)
+      const flying = rows('craft').filter(({ value }) => /km$/.test(value!))
+      expect(flying.length).toBeGreaterThan(7)
+      for (const { to, value } of flying) {
+        const km = (text: string) => { const [, x, unit] = /^([\d,.]+) (billion|million)? ?km/.exec(text)!; return Number(x.replaceAll(',', '')) * { billion: 1e9, million: 1e6 }[unit]! }
+        expect(km(value!) / km(card(to, 'From the Sun', m)!), to).toBeCloseTo(1, 3)
+      }
+    }
+    for (const { to, value } of all(list('stars', 'large'))) expect((card(to as BodyId, 'Diameter') ?? card(to as BodyId, 'Diameter at the equator'))!, String(to)).toMatch(new RegExp(` ${value!.replace(' Suns wide', '')} times the Sun|times Earth`))
+    for (const { to, value, size } of [...all(list('moons')), ...all(list('small')), ...all(list('planets'))].filter((r) => r.size)) {
+      const id = to as BodyId
+      // Of a few small moons, JPL's paths have ended.
+      const m = system.exists(id, today.t) ? today : { t: system.span(id).start + 1, system }
+      const sides = card(id, 'Length, width, height', m)
+      // The longest side, and the height for the disk.
+      if (sides) {
+        const [x, , z] = sides.replace(/ k?m$/, '').split(' × ').map((n) => Number(n.replaceAll(',', '')) / (sides.endsWith(' km') ? 1 : 1000))
+        expect(value, id).toMatch(/ long$/)
+        expect([size![0] / x, size![1] / z].every((share) => Math.abs(share - 1) < 0.02), `${id} ${sides} ${size}`).toBe(true)
+      } else expect(value, id).toMatch(/ wide$/)
+      const [, x, unit] = /^([\d,.]+) (million km|km|m) /.exec(value!)!
+      expect((Number(x.replaceAll(',', '')) * { 'million km': 1e6, km: 1, m: 0.001 }[unit]!) / size![0], id).toBeCloseTo(1, 1)
+    }
+  })
+
+  test('some of them are known by heart', () => {
+    const near = beside(list('stars', 'near'))
+    expect([near.get('Proxima Centauri'), near.get('Sirius')]).toEqual([expect.stringMatching(/^4\.24/), expect.stringMatching(/^8\.[56]/)])
+    expect(beside(list('stars', 'bright')).get('Sirius')).toBe('Magnitude -1.44')
+    expect(beside(list('stars', 'bright')).get('Betelgeuse')).toBe('Magnitude 0.45, but it varies')
+    expect(beside(list('planets')).get('Jupiter')).toBe('142,984 km wide')
+    expect(beside(list('moons')).get('Moon')).toBe('3,475 km wide')
+    // The Big Dipper alone has seven.
+    expect(Number(beside(list('figures', 'all')).get('Ursa Major')!.split(': ')[1])).toBe(STARS.filter(({ con }) => con === 'UMa').length)
+    // Since November 2026, light needs more than a day to get there: 25.9 billion km from Earth.
+    expect(beside(list('craft')).get('Voyager 1')).toMatch(/^25\.\d+ billion km$/)
+  })
+
+  test('shelves begin with what is best known', () => {
+    for (const { parts } of SHELVES) for (const { id, all: things } of parts) {
+      const ranks = things.map(({ rank }) => rank)
+      if (id !== 'planets') expect(ranks, id).toEqual([...ranks].sort((a, b) => b - a))
+    }
+    expect(SHELVES[0].parts[0].all.map(({ name }) => name)).toEqual(['Sun', 'Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'])
+  })
+})
+
 describe('places to start', () => {
   const answer = (about: string, m = today) => suggestions(m).find((row) => row.about === about)?.name
   test('they follow the date', () => {
@@ -107,12 +172,14 @@ describe('places to start', () => {
     // Pioneer 10 was ahead until February 1998.
     expect(answer('Spacecraft farthest from the Sun', at('1998-01-01'))).toBe('Pioneer 10')
     expect(answer('Spacecraft farthest from the Sun', at('1998-04-01'))).toBe('Voyager 1')
+    // In 1962, others were farther out than Mariner 2, and are not here.
+    expect(answer('Spacecraft farthest from the Sun', at('1962-10-01'))).toBeUndefined()
     // Mars was closest in August 2003, and Venus passed in front of the Sun in June 2012.
     expect(answer('Planet closest to Earth', at('2003-08-27'))).toBe('Mars')
     expect(answer('Planet closest to Earth', at('2012-06-06'))).toBe('Venus')
-    expect([answer('Largest moon'), answer('Star closest to the Sun'), answer('Smallest asteroid here')]).toEqual(['Ganymede', 'Proxima Centauri', 'Itokawa'])
+    expect([answer('Largest moon'), answer('Smallest moon with a measured size'), answer('Star closest to the Sun'), answer('Brightest star at night')]).toEqual(['Ganymede', 'Aegaeon', 'Proxima Centauri', 'Sirius'])
     // Nothing had been launched yet.
-    expect(suggestions(at('1951-01-01'))).toHaveLength(4)
+    expect(suggestions(at('1951-01-01'))).toHaveLength(5)
   })
 
   test('somewhere is a place that is there and has a name', () => {
@@ -121,7 +188,8 @@ describe('places to start', () => {
       const somewhere = anywhere(m)
       const thing = THINGS.find(({ id }) => id === somewhere)!
       expect(thing.name).not.toMatch(/^S\/\d/)
-      if ('look' in thing) expect(system.exists(thing.id, m.t), thing.id).toBe(true)
+      // Nothing had been launched yet.
+      expect(SHELVES.find(({ id }) => id === 'craft')!.parts[0].all, thing.name).not.toContain(thing)
     }
   })
 

@@ -20,7 +20,9 @@ export function apart(a: string, b: string, most: number) {
 export const soundOf = (word: string) => word.replace(/ph/g, 'f').replace(/[aeiouyhw]/g, '').replace(/[gj]/g, 'j').replace(/[cszxkq]/g, 's').replace(/[dt]/g, 't').replace(/[bp]/g, 'b').replace(/[fv]/g, 'f').replace(/(.)\1+/g, '$1')
 
 /** Fewer consonants than this fit to too much. */
-const HEARD = 4
+const HEARD = 5
+const begins = (word: string) => word[0].replace(/[kq]/, 'c')
+const digits = (word: string) => word.replace(/\D/g, '')
 
 /** The closest ones, best first. `namesOf` gives all names of a thing, in small letters without marks and spaces. */
 export function almost<T extends { rank: number }>(typed: string, all: readonly T[], namesOf: (x: T) => string[], count = 5): T[] {
@@ -29,10 +31,12 @@ export function almost<T extends { rank: number }>(typed: string, all: readonly 
   if (!most) return []
   const sound = soundOf(typed)
   const near = all.flatMap((x) => {
-    const names = namesOf(x)
+    // Another number is another thing, and no slip of the finger.
+    const names = namesOf(x).filter((name) => name && digits(name) === digits(typed))
+    if (!names.length) return []
     const letters = Math.min(...names.map((name) => apart(typed, name, most)))
     if (letters < Infinity) return [{ x, far: letters }]
-    return sound.length >= HEARD && names.some((name) => soundOf(name) === sound) ? [{ x, far: most }] : []
+    return sound.length >= HEARD && names.some((name) => begins(name) === begins(typed) && soundOf(name) === sound) ? [{ x, far: most }] : []
   }).sort((a, b) => a.far - b.far || b.x.rank - a.x.rank)
   return near.filter(({ far }) => far <= near[0].far + 1).slice(0, count).map(({ x }) => x)
 }

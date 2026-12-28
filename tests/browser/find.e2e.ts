@@ -82,7 +82,7 @@ test('the arrow keys reach every line, and letters go into the field and steer n
   expect(await mode()).toBe('top')
   await field(page).fill('')
   // Back to the shelf that somebody comes from.
-  await page.locator('.shelves header button').focus()
+  await page.locator('.head button').focus()
   await page.keyboard.press('Enter')
   await expect(shelf(page, 'moons')).toBeFocused()
   for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowUp')
@@ -90,6 +90,70 @@ test('the arrow keys reach every line, and letters go into the field and steer n
   await page.keyboard.press('Escape')
   await expect(page.locator('#search')).toBeHidden()
   expect(await mode()).toBe('top')
+})
+
+test('after a press with the mouse, too, letters go into the field', async ({ page }) => {
+  await start(page)
+  await search(page, 'neptune')
+  await openDetails(page)
+  await page.getByRole('button', { name: 'Moons with a known orbit' }).click()
+  await way(page, 'saturn').click()
+  await expect(way(page, 'saturn')).toBeFocused()
+  await page.keyboard.press('3')
+  await expect(field(page)).toHaveValue('3')
+  expect(await page.evaluate(() => window.app.camera.mode)).toBe('top')
+  await field(page).fill('')
+  await page.keyboard.press('ArrowDown')
+  await page.locator('.head button').click()
+  await expect(shelf(page, 'moons')).toBeFocused()
+  // This one opens the search everywhere else.
+  await page.keyboard.press('/')
+  await expect(field(page)).toBeFocused()
+  await expect(field(page)).toHaveValue('')
+  // The title lies half below it, so it waits.
+  await expect(page.locator('#title')).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#title')).toBeVisible()
+  // Back to where somebody has come from.
+  const link = page.getByRole('button', { name: 'Moons with a known orbit' })
+  await link.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.shelves h2')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(link).toBeFocused()
+})
+
+test('a list that was typed opens in its place, and a screen reader hears it', async ({ page }) => {
+  await start(page)
+  await page.keyboard.press('/')
+  await page.keyboard.type('saturn moons')
+  await page.keyboard.press('Enter')
+  await expect(field(page)).toBeFocused()
+  await expect(field(page)).toHaveValue('')
+  await expect(way(page, 'saturn')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#search [role=status]')).toHaveText('Moons, Saturn, List of 292')
+  await page.keyboard.type('largest moon')
+  await page.keyboard.press('Enter')
+  await expect(title(page)).toHaveText('Ganymede')
+})
+
+test('the arrow keys wait for lines that are not there yet', async ({ page }) => {
+  await start(page)
+  await page.locator('#find-button').click()
+  await shelf(page, 'moons').click()
+  // As on a computer that cannot keep up: only the keys make new lines.
+  await page.evaluate(() => { IntersectionObserver.prototype.observe = () => {} })
+  await page.keyboard.press('ArrowDown')
+  const seen = await page.evaluate(() => {
+    const names = new Set<string>()
+    for (let i = 0; i < 200; i++) {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+      if (document.activeElement!.closest('li')) names.add(document.activeElement!.textContent!)
+    }
+    return names.size
+  })
+  // 169 have a name.
+  expect(seen).toBe(169)
 })
 
 test('beside a wide view, the search goes when somebody goes on there', async ({ page }) => {
@@ -129,6 +193,24 @@ test('a long list grows while somebody scrolls, and has all of it at the end', a
   expect(await found.count()).toBeGreaterThan(700)
 })
 
+test('moons without a name unfold where somebody is, by keyboard, too', async ({ page }) => {
+  await start(page)
+  await page.locator('#find-button').click()
+  await shelf(page, 'moons').click()
+  const more = page.getByRole('button', { name: /291 more without a name/ })
+  // The lists above it grow on the way.
+  await expect.poll(async () => {
+    await page.locator('.lists').evaluate((el) => { el.scrollTop = el.scrollHeight })
+    return page.locator('.entry').count()
+  }).toBe(170)
+  const before = await top(page)
+  await more.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.shelves h3').last()).toContainText('291 more without a name')
+  await expect(page.locator('.shelves section').last().locator('.entry').first()).toBeFocused()
+  expect(await top(page)).toBeGreaterThan(before)
+})
+
 test('distances in the lists follow the clock', async ({ page }) => {
   await start(page)
   await page.evaluate(() => window.app.setTime(Date.UTC(2010, 0, 1) / 864e5 - 10957.5))
@@ -137,6 +219,15 @@ test('distances in the lists follow the clock', async ({ page }) => {
   await expect(line(page, 'Cassini')).toContainText('Near Saturn')
   await page.evaluate(() => window.app.setTime(Date.UTC(2020, 0, 1) / 864e5 - 10957.5))
   await expect(line(page, 'Cassini')).toContainText('1997 to 2017')
+  // A spacecraft that ends in the meantime does not take the focus or the place in the list with it.
+  await page.evaluate(() => window.app.setTime(Date.UTC(2010, 0, 1) / 864e5 - 10957.5))
+  await expect(line(page, 'Cassini')).toContainText('Near Saturn')
+  await page.locator('.lists').evaluate((el) => { el.scrollTop = 200 })
+  await line(page, 'Pioneer 11').evaluate((el) => el.focus({ preventScroll: true }))
+  await page.evaluate(() => window.app.setTime(Date.UTC(2020, 0, 1) / 864e5 - 10957.5))
+  await expect(line(page, 'Cassini')).toContainText('1997 to 2017')
+  await expect(line(page, 'Pioneer 11')).toBeFocused()
+  expect(await top(page)).toBe(200)
 })
 
 test('the card of a planet leads to the list of its moons', async ({ page }) => {
@@ -186,6 +277,12 @@ test.describe('on a phone', () => {
     await expect(field(page)).toHaveValue('i')
     await page.locator('#found li').first().tap()
     await expect(title(page)).toHaveText('Io')
+    // A list that was typed is not covered by the keyboard either.
+    await page.locator('#find-button').tap()
+    await field(page).tap()
+    await page.keyboard.type('zodiac')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.shelves h2')).toBeFocused()
   })
 
   test('one step back leads from a list to the shelves, and the next one out', async ({ page }) => {
@@ -234,7 +331,7 @@ test.describe('on a phone', () => {
         await shelf(page, id).click()
         await frames(page, 2)
         expect(await wide(), id).toEqual([0])
-        await page.locator('.shelves header button').click()
+        await page.locator('.head button').click()
       }
     })
   }

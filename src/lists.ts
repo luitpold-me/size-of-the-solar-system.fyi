@@ -2,11 +2,11 @@
 import type { Thing } from './addresses.ts'
 import { info, isStar, moonsOf, starOf, type BodyId } from './bodies.ts'
 import { BORDERS, borderOf } from './borders.ts'
-import { formatFar } from './facts.ts'
+import { brightness, digitsOf, formatFar } from './facts.ts'
 import { FIGURES, figureOf, meaning } from './figures.ts'
 import { ORBITS, orbitOf, ringOf, spanOf } from './orbits.ts'
 import { SHELVES, countOf, shelfOf, type ShelfId } from './shelves.ts'
-import { physical, radiusOf, type SolarSystem } from './system.ts'
+import { AU_KM, physical, radiusOf, type SolarSystem } from './system.ts'
 import { toUnix } from './time.ts'
 import { formatKm, sig } from './units.ts'
 import { locale, tr } from './words.ts'
@@ -54,8 +54,8 @@ interface Way {
   /** What else leads to it. */
   words?: string[]
   count: number
-  /** Whether it changes while time passes. */
-  moves?: true
+  /** After how many days on the clock its values can look different. Missing: never. */
+  moves?: number
   sections(m: Moment): Section[]
 }
 
@@ -75,11 +75,6 @@ function sidesOf(id: BodyId) {
 /** What the lists show, and so what they go by. */
 const lengthOf = ({ id }: Thing) => sidesOf(id as BodyId)?.[0] ?? null
 const shrinking = (x: Thing) => -lengthOf(x)!
-/** Diameter of a ball that is as large, km. A long one can be smaller than a round one. */
-const meanOf = ({ id }: Thing) => {
-  const [x, y, z] = sidesOf(id as BodyId)!
-  return Math.cbrt(x * y * z)
-}
 function sizeOf(id: BodyId): Pick<Row, 'value' | 'size'> {
   const sides = sidesOf(id)
   if (!sides) return {}
@@ -110,29 +105,39 @@ function moonList(moons: Thing[], whose: boolean): Section[] {
 }
 
 // ---- spacecraft -------------------------------------------------------------------------
+/** Whether there is anything to show of it at that moment. */
+function isThere(x: Thing, { t, system }: Moment) {
+  const orbit = orbitOf(x.id)
+  return orbit ? ringOf(orbit, t) !== null : !('look' in x) || system.exists(x.id, t)
+}
 const yearOf = (t: number) => new Date(toUnix(t) * 1000).getUTCFullYear()
 function craftList({ t, system }: Moment): Section[] {
   const all = allOf('craft')
   const craft = all.filter((x) => !orbitOf(x.id))
   // Their paths load last. Until then, nobody can say which of them are there.
-  if (craft.some(({ id }) => !system.has(id as BodyId))) return [{ note: tr('Their distances are still on their way.'), rows: all.sort(byNames).map(kindly) }]
-  const there = (x: Thing) => { const o = orbitOf(x.id); return o ? ringOf(o, t) !== null : system.exists(x.id as BodyId, t) }
+  if (craft.some(({ id }) => !system.has(id as BodyId))) return [{ note: tr('Their distances are not here yet.'), rows: all.sort(byNames).map(kindly) }]
   const away = (x: Thing) => system.distance(x.id as BodyId, 'sun', t)
   const row = (x: Thing): Row => {
     const planet = system.around(x.id as BodyId, t)
     return { ...plain(x), about: planet && tr`Near ${info(planet).name}`, value: formatKm(away(x), 4) }
   }
-  const flying = rising(craft.filter(there), (x) => -away(x))
-  const leaving = (x: Thing) => info(x.id as BodyId).leaving ?? false
+  const here = (x: Thing) => isThere(x, { t, system })
+  const flying = rising(craft.filter(here), (x) => -away(x))
+  // Before their last push by a planet, they were as bound to the Sun as all others.
+  const leaving = ({ id }: Thing) => info(id as BodyId).leaving && system.speed(id as BodyId, t)! ** 2 > (2 * physical('sun')!.gm!) / system.distance(id as BodyId, 'sun', t)
+  const note = tr('How far they are from the Sun, on the date shown.')
   return [
-    { title: tr('Leaving the solar system'), note: tr('How far they are from the Sun, on the date shown.'), rows: flying.filter(leaving).map(row) },
-    { title: tr('Among the planets'), rows: flying.filter((x) => !leaving(x)).map(row) },
-    { title: tr('Around Earth'), rows: ORBITS.filter(there).map(kindly) },
+    { title: tr('Leaving the solar system'), note, rows: flying.filter(leaving).map(row) },
+    { title: tr('Among the planets'), note, rows: flying.filter((x) => !leaving(x)).map(row) },
+    { title: tr('Around Earth'), rows: ORBITS.filter(here).map(kindly) },
     {
-      title: tr('Not there on this date'), note: tr('The years are those that JPL has data for.'),
-      rows: all.filter((x) => !there(x)).sort(byNames).map((x) => {
-        const { start, end } = orbitOf(x.id) ? spanOf(orbitOf(x.id)!) : system.span(x.id as BodyId)
-        return { ...plain(x), value: tr`${yearOf(start)} to ${yearOf(end)}` }
+      // Some of them are there all the same, like one that has just reached its planet.
+      title: tr('No data for this date'), note: tr('The years are those that JPL has data for.'),
+      rows: all.filter((x) => !here(x)).sort(byNames).map((x) => {
+        const orbit = orbitOf(x.id)
+        const { start, end } = orbit ? { start: spanOf(orbit).start, end: orbit.last } : system.span(x.id as BodyId)
+        const [from, to] = [yearOf(start), yearOf(end)]
+        return { ...plain(x), value: from === to ? String(from) : tr`${from} to ${to}` }
       }),
     },
   ]
@@ -142,12 +147,11 @@ function craftList({ t, system }: Moment): Section[] {
 const magnitude = ({ id }: Thing) => starOf(id as BodyId)!.mag
 const skyOf = (x: Thing) => figureOf(`figure-${starOf(x.id as BodyId)!.con.toLowerCase()}`)!
 const far = ({ t, system }: Moment) => (x: Thing) => system.distance(x.id as BodyId, 'earth', t)
-const brightRow = (x: Thing): Row => ({ ...plain(x), about: skyOf(x).name, value: tr`Magnitude ${sig(magnitude(x), 3)}` })
-const starRow = (m: Moment, about = true) => (x: Thing): Row => ({ ...plain(x), about: about ? skyOf(x).name : undefined, value: formatFar(far(m)(x), x.id as BodyId, m.system) })
-const suns = ({ id }: Thing) => {
-  const { off } = physical(id as BodyId)!.light!
-  return sig(radiusOf(id as BodyId) / radiusOf('sun'), Math.max(2, Math.min(3, 1 - Math.floor(Math.log10(off!)))))
-}
+const lightOf = ({ id }: Thing) => brightness(starOf(id as BodyId)!)
+const starRow = (m: Moment, about: (x: Thing) => string) => (x: Thing): Row => ({ ...plain(x), about: about(x), value: formatFar(far(m)(x), x.id as BodyId, m.system) })
+const inSky = (x: Thing) => skyOf(x).name
+/** In 150 years, stars come closer or move away by a few hundredths of a light-year. */
+const DRIFT = 100
 const starsIn = (con: string) => rising(stars.filter((x) => skyOf(x).id === con), magnitude)
 
 // ---- all shelves ------------------------------------------------------------------------
@@ -172,34 +176,34 @@ const WAYS: Record<ShelfId, Way[]> = {
   }),
   moons: [
     { id: 'all', name: tr('All'), count: moons.length, sections: () => moonList(moons, true) },
-    ...shelfOf('moons').parts.map(({ id, name, all }): Way => ({ id, name: info(id as BodyId).name, whole: name, words: [info(id as BodyId).name, info(id as BodyId).key], count: all.length, sections: () => moonList(all, false) })),
+    ...shelfOf('moons').parts.map(({ id, name, all }): Way => ({ id, name: info(id as BodyId).name, whole: name, words: [info(id as BodyId).name, info(id as BodyId).key, `Moons of ${info(id as BodyId).key}`, tr(`Moon of ${info(id as BodyId).key}`)], count: all.length, sections: () => moonList(all, false) })),
   ],
-  craft: only('craft', craftList, { moves: true }),
+  craft: only('craft', craftList, { moves: 0 }),
   small: only('small', () => {
     const single = rising(partOf('small', 'single'), shrinking)
     return [
       { title: tr('Belts and swarms'), rows: partOf('small', 'belts').map((x) => ({ ...kindly(x), about: (x as { where: string }).where })) },
-      { title: tr('Asteroids up close'), note: TO_SCALE, full: lengthOf(single[0])!, rows: single.map((x) => sized(x, x.kind === 'Asteroid' ? undefined : tr(x.kind))) },
+      { title: tr('Small bodies up close'), note: TO_SCALE, full: lengthOf(single[0])!, rows: single.map((x) => sized(x, x.kind === 'Asteroid' ? undefined : tr(x.kind))) },
     ]
   }),
   stars: [
-    { id: 'bright', name: tr('Brightest'), whole: tr('Brightest stars'), count: stars.length, sections: () => [{ rows: rising(stars, magnitude).map(brightRow) }] },
-    { id: 'near', name: tr('Nearest'), whole: tr('Nearest stars'), count: stars.length, sections: (m) => [{ rows: rising(stars, far(m)).map(starRow(m)) }] },
+    { id: 'bright', name: tr('Brightest'), whole: tr('Brightest stars'), words: ['Brightest stars', ...tr('bright stars').split(', ')], count: stars.length, sections: () => [{ note: tr('Seen from Earth. The lower the magnitude, the brighter the star.'), rows: rising(stars, magnitude).map((x) => ({ ...plain(x), about: inSky(x), value: lightOf(x) })) }] },
+    { id: 'near', name: tr('Nearest'), whole: tr('Nearest stars'), words: ['Nearest stars', ...tr('near stars, closest stars').split(', ')], count: stars.length, moves: DRIFT, sections: (m) => [{ rows: rising(stars, far(m)).map(starRow(m, inSky)) }] },
     {
-      id: 'large', name: tr('Largest'), whole: tr('Largest stars'), count: large.length,
+      id: 'large', name: tr('Largest'), whole: tr('Largest stars'), words: ['Largest stars', ...tr('large stars, biggest stars').split(', ')], count: large.length,
       sections: () => {
         const all = rising(large, shrinking)
         return [{
-          note: tr`${large.length} stars with a name have a measured size. The disks are to scale.`, full: lengthOf(all[0])!,
-          rows: all.map((x) => ({ ...plain(x), about: skyOf(x).name, value: tr`${suns(x)} times ${tr('the Sun')}`, size: sizeOf(x.id as BodyId).size })),
+          note: tr`${large.length} stars with a name have a measured size. The disks are to scale. What has none would be too small to see.`, full: lengthOf(all[0])!,
+          rows: all.map((x) => ({ ...plain(x), about: inSky(x), value: tr`${sig(radiusOf(x.id as BodyId) / radiusOf('sun'), digitsOf(x.id as BodyId))} Suns wide`, size: sizeOf(x.id as BodyId).size })),
         }]
       },
     },
-    { id: 'name', name: tr('A to Z'), count: stars.length, sections: (m) => [{ rows: [...stars].sort(byNames).map(starRow(m)) }] },
+    { id: 'name', name: tr('A to Z'), count: stars.length, moves: DRIFT, sections: (m) => [{ rows: [...stars].sort(byNames).map(starRow(m, inSky)) }] },
   ],
   figures: [
-    { id: 'zodiac', name: tr('Zodiac'), whole: tr('Zodiac'), count: zodiac.length, sections: () => [{ note: tr('The Sun passes in front of these 13 within a year.'), rows: zodiac.map(figureRow) }] },
     { id: 'all', name: tr('All'), count: FIGURES.length, sections: () => [{ rows: [...FIGURES].sort(byNames).map(figureRow) }] },
+    { id: 'zodiac', name: tr('Zodiac'), whole: tr('Zodiac'), words: ['Zodiac', 'star signs', ...tr('star signs').split(', ')], count: zodiac.length, sections: () => [{ note: tr('The Sun passes in front of these 13 within a year.'), rows: zodiac.map(figureRow) }] },
   ],
   galaxy: only('galaxy', () => [
     { rows: partOf('galaxy', 'whole').map(kindly) },
@@ -213,43 +217,60 @@ const WAYS: Record<ShelfId, Way[]> = {
 export function waysOf({ shelf, way = '' }: Place): Way[] {
   const figure = shelf === 'stars' ? figureOf(way) : undefined
   if (!figure) return WAYS[shelf]
-  return [{ id: way, name: figure.name, count: starsIn(way).length, sections: (m) => [{ rows: starsIn(way).map(starRow(m, false)) }] }, ...WAYS[shelf]]
+  return [{ id: way, name: figure.name, count: starsIn(way).length, moves: DRIFT, sections: (m) => [{ rows: starsIn(way).map(starRow(m, lightOf)) }] }, ...WAYS[shelf]]
 }
 export const wayOf = (place: Place) => {
   const all = waysOf(place)
   return all.find(({ id }) => id === place.way) ?? all[0]
 }
 
-/** What can be found besides the things themselves: all shelves, and lists like the moons of Saturn. */
-export const PLACES: { place: Place; name: string; words: string[]; count: number }[] = SHELVES.flatMap((s) => [
-  { place: { shelf: s.id }, name: s.every, words: s.words, count: countOf(s) },
-  ...WAYS[s.id].flatMap(({ id, whole, words = [], count }) => (whole && count > 1 ? [{ place: { shelf: s.id, way: id }, name: whole, words: [whole, ...words], count }] : [])),
-])
+interface Found {
+  place: Place
+  name: string
+  /** What people call it. The beginning is enough. */
+  words: string[]
+  /** What is only looked at when somebody types several words, because there are many like it. */
+  more?: string[]
+  count: number
+}
+/** What can be found besides the things themselves: all shelves, and lists like the moons of Saturn or the stars of Orion. */
+export const PLACES: Found[] = [
+  ...SHELVES.flatMap((s): Found[] => [
+    { place: { shelf: s.id }, name: s.every, words: s.words, count: countOf(s) },
+    ...WAYS[s.id].flatMap(({ id, whole, words = [], count }): Found[] => (whole ? [{ place: { shelf: s.id, way: id }, name: whole, words: [whole, ...words], count }] : [])),
+  ]),
+  ...FIGURES.map((f): Found => {
+    const name = tr`Stars of ${f.name}`
+    return { place: { shelf: 'stars', way: f.id }, name, words: [], more: [name, `Stars of ${f.key}`], count: starsIn(f.id).length }
+  }),
+].filter(({ count }) => count > 1)
 
 /** Somewhere, for who has nothing in mind. Moons without a name would win too often. */
-export function anywhere({ t, system }: Moment): Thing['id'] {
-  const all = SHELVES.flatMap(({ parts }) => parts.flatMap((part) => part.all)).filter((x) => !isNameless(x) && (!('look' in x) || system.exists(x.id, t)))
+export function anywhere(m: Moment): Thing['id'] {
+  const all = SHELVES.flatMap(({ parts }) => parts.flatMap((part) => part.all)).filter((x) => !isNameless(x) && isThere(x, m))
   return all[Math.floor(Math.random() * all.length)].id
 }
 
 /** The first of them by some measure. */
 const first = (all: Thing[], value: (x: Thing) => number) => (all.length ? all.reduce((a, b) => (value(b) > value(a) ? b : a)) : null)
 
-/** Answers to what many people ask. Nobody has picked them: they follow from the data and from the date on the clock. */
+/** Whatever people have sent farther out than this, km from the Sun, is here. Closer in, much is missing. */
+const PAST_JUPITER = 6 * AU_KM
+
+/** Answers to what many people ask. Nobody has picked them: they follow from the data and from the date on the clock. Each has to be true of everything there is, and not only of what is here. */
 export function suggestions({ t, system }: Moment): Row[] {
-  const there = (x: Thing) => !orbitOf(x.id) && system.exists(x.id as BodyId, t)
   const from = (center: BodyId) => (x: Thing) => system.distance(x.id as BodyId, center, t)
-  const craft = allOf('craft').filter(there)
   const row = (x: Thing | null, about: string, value: (x: Thing) => string): Row[] => (x ? [{ ...plain(x), about, value: value(x) }] : [])
   const wide = (x: Thing) => sizeOf(x.id as BodyId).value!
-  const known = (all: Thing[]) => all.filter(lengthOf)
+  const known = moons.filter(lengthOf)
+  const outside = allOf('craft').filter((x) => !orbitOf(x.id) && isThere(x, { t, system }) && from('sun')(x) > PAST_JUPITER)
   return [
-    ...row(first(craft, from('sun')), tr('Spacecraft farthest from the Sun'), (x) => formatKm(from('sun')(x), 4)),
-    ...row(first(craft, (x) => -from('sun')(x)), tr('Spacecraft closest to the Sun'), (x) => formatKm(from('sun')(x), 3)),
+    ...row(first(outside, from('sun')), tr('Spacecraft farthest from the Sun'), (x) => formatKm(from('sun')(x), 4)),
     ...row(first(partOf('planets', 'planets').filter((x) => !['sun', 'earth'].includes(x.id)), (x) => -from('earth')(x)), tr('Planet closest to Earth'), (x) => formatKm(from('earth')(x), 3)),
-    ...row(first(known(moons), meanOf), tr('Largest moon'), wide),
     ...row(first(stars, (x) => -from('sun')(x)), tr('Star closest to the Sun'), (x) => formatFar(from('sun')(x), x.id as BodyId, system)),
-    ...row(first(known(partOf('small', 'single')), (x) => -meanOf(x)), tr('Smallest asteroid here'), wide),
+    ...row(first(stars, (x) => -magnitude(x)), tr('Brightest star at night'), lightOf),
+    ...row(first(known, (x) => lengthOf(x)!), tr('Largest moon'), wide),
+    ...row(first(known, shrinking), tr('Smallest moon with a measured size'), wide),
   ]
 }
 
@@ -260,7 +281,7 @@ export function around(id: Thing['id'], m: Moment): Section | null {
   const star = isStar(id as BodyId) ? starOf(id as BodyId)! : null
   const figure = star ? figureOf(`figure-${star.con.toLowerCase()}`) : figureOf(id)
   const some = (rows: Row[], place: Place, name: string) => (rows.length && wayOf(place).count > FEW + 1 ? [...rows.slice(0, FEW), { to: place, name, value: tr`List of ${wayOf(place).count}` }] : rows)
-  if (figure) return { title: tr`Stars of ${figure.name}`, rows: some(starsIn(figure.id).map(starRow(m, false)), { shelf: 'stars', way: figure.id }, tr('All its stars with a name')) }
+  if (figure) return { title: tr`Stars of ${figure.name}`, rows: some(starsIn(figure.id).map(starRow(m, lightOf)), { shelf: 'stars', way: figure.id }, tr('All its stars with a name')) }
   const border = borderOf(id)
   const body = border ? border.planet : (orbitOf(id) ? 'earth' : BODY_IDS.has(id) ? (id as BodyId) : undefined)
   if (!body) return null

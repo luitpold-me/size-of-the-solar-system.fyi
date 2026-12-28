@@ -56,7 +56,7 @@ describe('Vietnamese', () => {
     // As in a browser that is set to Vietnamese.
     vi.resetModules()
     vi.stubGlobal('document', { documentElement: { lang: 'vi' } })
-    const [{ language }, { THINGS, addressOf }, { BASICS, GUIDES }, { aboutOf }, { find }, { momentsOf }, { BODIES }, { system, stars }, { SHELVES }, { PLACES, around, suggestions, waysOf }] = await Promise.all([
+    const [{ language }, { THINGS, addressOf }, { BASICS, GUIDES }, { aboutOf }, { find, look }, { momentsOf }, { BODIES }, { system, stars }, { SHELVES }, { PLACES, around, suggestions, waysOf }] = await Promise.all([
       import('../src/words.ts'), import('../src/addresses.ts'), import('../src/guides.ts'), import('../src/about.ts'), import('../src/search.ts'), import('../src/moments.ts'), import('../src/bodies.ts'), import('./data.ts'), import('../src/shelves.ts'), import('../src/lists.ts'),
     ])
     vi.unstubAllGlobals()
@@ -79,6 +79,11 @@ describe('Vietnamese', () => {
       }
     }
     for (const { title, rows } of [{ title: '', rows: suggestions({ t, system }) }, ...['saturn', 'earth', 'sgra', 'figure-ori'].map((id) => around(id as BodyId, { t, system })!)]) say(`start ${title}`, title, ...rows.flatMap((row) => [row.about, row.value]))
+    // English words lead to the same lists, and so do those that people use.
+    const lists = (query: string) => look(query, THINGS).hits.flatMap(({ to }) => (typeof to === 'string' ? [] : [`${to.shelf} ${to.way}`]))
+    for (const [place, ...queries] of [['stars near', 'nearest stars', 'sao gần nhất'], ['stars bright', 'brightest stars', 'sao sáng nhất'], ['stars large', 'largest stars', 'sao lớn nhất'], ['figures zodiac', 'zodiac', 'cung hoang dao', 'hoàng đạo'], ['moons saturn', 'moons of saturn', 'sao tho', 'vệ tinh của sao thổ'], ['moons undefined', 'moons', 'vệ tinh'], ['moons saturn', 'vệ tinh sao thổ', 'saturn moons'], ['stars figure-ori', 'orion stars', 'sao orion'], ['craft undefined', 'spacecraft', 'tàu vũ trụ'], ['stars undefined', 'stars', 'ngôi sao']]) {
+      for (const query of queries) expect(lists(query)[0], query).toBe(place)
+    }
     // Words that no name has.
     const english = /(?<!\p{L})(the|of|and|from|to|is|are|its|in|at|by|with|years?|days?|moon|sun|earth|light|about|around|million|not|mercury|jupiter|saturn|neptune|uranus|pluto|stars|moons|spacecraft|all|largest|nearest|zodiac)(?!\p{L})/iu
     expect([...said].filter(([, text]) => english.test(text))).toEqual([])
