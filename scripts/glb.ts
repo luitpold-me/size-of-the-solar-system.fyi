@@ -13,6 +13,8 @@ export interface Material {
   /** Numbers of its pictures: its colors, and its dents. */
   picture?: number
   dents?: number
+  /** How many times deeper than in the picture. */
+  deep: number
 }
 export interface Part {
   /** The names of what it belongs to, from the outside in. */
@@ -32,7 +34,7 @@ interface Gltf {
   scenes: { nodes: number[] }[]
   nodes: { name?: string; children?: number[]; mesh?: number; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }[]
   meshes: { primitives: { attributes: Record<string, number>; indices: number; material: number; extensions?: Record<string, { bufferView: number; attributes: Record<string, number> }> }[] }[]
-  materials: { name: string; pbrMetallicRoughness?: { baseColorFactor?: number[]; baseColorTexture?: { index: number }; metallicFactor?: number; roughnessFactor?: number }; normalTexture?: { index: number }; emissiveFactor?: number[] }[]
+  materials: { name: string; pbrMetallicRoughness?: { baseColorFactor?: number[]; baseColorTexture?: { index: number }; metallicFactor?: number; roughnessFactor?: number }; normalTexture?: { index: number; scale?: number }; emissiveFactor?: number[] }[]
   accessors: { bufferView?: number; byteOffset?: number; componentType: number; count: number; type: string }[]
   bufferViews: { byteOffset?: number; byteLength: number; byteStride?: number }[]
   textures?: { source: number }[]
@@ -97,7 +99,7 @@ export async function readGlb(file: Buffer): Promise<{ parts: Part[]; pictures: 
   }
 
   const materials = gltf.materials.map(({ name, pbrMetallicRoughness: p = {}, normalTexture, emissiveFactor = [0, 0, 0] }): Material => ({
-    name, color: (p.baseColorFactor ?? [1, 1, 1]).slice(0, 3).map((c, i) => Math.min(1, c + emissiveFactor[i])), metal: p.metallicFactor ?? 1, rough: p.roughnessFactor ?? 1,
+    name, color: (p.baseColorFactor ?? [1, 1, 1]).slice(0, 3).map((c, i) => Math.min(1, c + emissiveFactor[i])), metal: p.metallicFactor ?? 1, rough: p.roughnessFactor ?? 1, deep: normalTexture?.scale ?? 1,
     ...(p.baseColorTexture && { picture: gltf.textures![p.baseColorTexture.index].source }), ...(normalTexture && { dents: gltf.textures![normalTexture.index].source }),
   }))
   const parts: Part[] = []

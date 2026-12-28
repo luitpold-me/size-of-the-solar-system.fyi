@@ -122,7 +122,7 @@ input { -webkit-user-select: text; user-select: text; }
 /* Words of other languages can be wider than an icon. */
 :is(#modes, #links) [data-icon] { width: auto; min-width: var(--touch); padding-inline: 4px; }
 #modes span, #view-button { display: none; }
-/* Leads back once somebody has moved or turned the view. It looks like the buttons of the title, across from them. */
+/* Leads back once somebody has moved or turned the view. It looks like the buttons of the title. */
 #center { position: fixed; right: calc(var(--text) - 8px + var(--right)); bottom: calc(var(--zone) + 14px); display: flex; align-items: center; gap: 10px; width: auto; height: 44px; padding: 0 16px; border: 1px solid var(--edge-line); background: var(--plate); backdrop-filter: var(--blur); }
 #center > small { color: inherit; font-size: inherit; line-height: inherit; }
 /* Where the buttons of the title leave no room for its word. */
@@ -184,6 +184,9 @@ input { -webkit-user-select: text; user-select: text; }
 .go:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
 :is(.go, .details, .up) svg { width: 20px; height: 20px; }
 @media (hover: hover) { :is(.details, .up):hover { color: var(--signal); } }
+.either { display: grid; }
+.either > * { grid-area: 1 / 1; }
+.either > .off { visibility: hidden; }
 #title .details[aria-expanded='true'] { border-color: var(--signal); background: var(--signal); color: #000; }
 .text { min-height: 44px; padding: 0 12px; }
 @media (hover: hover) { .text:hover { color: var(--signal); } }
@@ -464,6 +467,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #title .act svg { width: 16px; height: 16px; }
   /* In line with the buttons of the title, which leave it the room. */
   #title .act { padding-right: 42px; }
+  #title:not(:has(.act)) > .far { margin-right: 42px; }
   #center { bottom: calc(var(--zone) + var(--above)); gap: 8px; height: 36px; padding: 0 11px; font-size: 13px; }
   #center > svg { width: 16px; height: 16px; }
 
@@ -550,6 +554,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #title.read .huge { font-size: min(28px, (var(--side) - 40px) / (var(--chars) * 0.55)); }
   #title :is(.far, .read .far) { font-size: 14px; line-height: 1.45; }
   #title .act { margin-top: 6px; }
+  #title:not(:has(.act)) > .far { margin-right: 52px; }
   /* The text of a stop can be higher than the screen, and what leads on stays in view. */
   #title.read { max-height: calc(100dvh - var(--zone) - var(--high) - var(--touch) - 56px); margin-left: -8px; padding-left: 8px; overflow: auto; overscroll-behavior: contain; pointer-events: auto; }
   #title.read .act { position: sticky; bottom: 0; }

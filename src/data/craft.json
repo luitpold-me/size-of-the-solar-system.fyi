@@ -48,11 +48,13 @@
    },
    {
     "triangles": 10005,
-    "dents": "craft-cassini-1"
+    "dents": "craft-cassini-1",
+    "deep": 2
    },
    {
     "triangles": 160,
     "dents": "craft-cassini-1",
+    "deep": 2,
     "from": -137.999257
    },
    {
@@ -61,11 +63,13 @@
    },
    {
     "triangles": 216,
-    "dents": "craft-cassini-3"
+    "dents": "craft-cassini-3",
+    "deep": 2
    },
    {
     "triangles": 660,
     "dents": "craft-cassini-1",
+    "deep": 2,
     "until": 1819.584076
    },
    {

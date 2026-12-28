@@ -11,12 +11,11 @@ import type { ModelId } from '../src/bodies.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
 import { UV_STEPS, type HullInfo, type HullPart } from '../src/hull.ts'
 import { cross } from '../src/elements.ts'
-import { add, dot, length, scale, sub } from '../src/system.ts'
+import { add, dot, length, scale, sub, unit } from '../src/system.ts'
 import { fromUnix } from '../src/time.ts'
 import { download } from './download.ts'
 import { readGlb, type Material, type Part } from './glb.ts'
 
-/** What is drawn at once: everything with the same pictures that is there at the same time. */
 type Bounds = { low: Vec3; high: Vec3 }
 interface Source {
   url: string
@@ -34,7 +33,9 @@ interface Source {
   measure: (parts: Part[]) => number
   /** Pieces that were only there for a while. A piece is everything that hangs together. */
   dated?: { pick: (path: string[], piece: Bounds) => boolean; from?: string; until?: string }[]
-  /** How far the surface may move, in meters, so that fewer triangles are enough. */
+  /** Rods that are too short: which part, and their published length in meters. */
+  rods?: { pick: (p: Part) => boolean; length: number }
+  /** About how far the surface may move, in meters, so that fewer triangles are enough. */
   slack?: number
 }
 /** How wide some parts of a model are along one of its own axes. */
@@ -52,8 +53,10 @@ const SOURCES: Record<ModelId, Source> = {
     without: (p) => p.material.name === 'clear',
     turn: ([x, y, z]) => [z, x, y],
     middle: [0, 0, 0.6], core: 2.4,
-    // The antenna: Ludwig and Taylor 2013, Voyager Telecommunications, section 3.4.
+    // The antenna: Ludwig and Taylor 2002, Voyager Telecommunications, section 3.4.
     published: 3.66, measure: wide(0, (p) => p.material.name === 'tex_02_AO'),
+    // Those that listen to radio waves: https://ntrs.nasa.gov/citations/19830056890. In the model, they are less than half as long.
+    rods: { pick: (p) => p.material.name === 'brass', length: 10 },
   },
   cassini: {
     url: `${PAGES}/c/Cassini.glb`,
@@ -64,7 +67,7 @@ const SOURCES: Record<ModelId, Source> = {
     published: 4, measure: wide(0, (p) => p.path.at(-1) === 'dish'),
     dated: [
       { pick: (path) => ['foil_gold_h', 'huygens_strip'].includes(path.at(-1)!), until: '2004-12-25T02:00:00Z' },
-      // Nobody knows the hour.
+      // The source gives no hour: https://data.nasa.gov/dataset/cassini-magnetometer-raw-data-v1-0
       { pick: (_, { low, high }) => high[2] < -1.65 && low[1] > 0.85, from: '1999-08-16T12:00:00Z' },
     ],
   },
@@ -105,7 +108,7 @@ function piecesOf({ position, index }: Part) {
 const EDGE = Math.cos((35 * Math.PI) / 180)
 interface Net { places: number[]; facing: number[]; uv: number[]; look: number[]; index: ArrayLike<number> }
 /**
- * Fewer triangles, none of them farther than `slack` meters from where the surface was. In the file, nearly every triangle
+ * Fewer triangles. Most of them stay within `slack` meters of where the surface was, but that is an estimate and no limit. In the file, nearly every triangle
  * has corners of its own, and holes between them would stay. So first only the places count, and then they get new directions.
  */
 function simpler({ places, look, index }: Net, slack: number): Net {
@@ -141,16 +144,35 @@ function simpler({ places, look, index }: Net, slack: number): Net {
   return out
 }
 
+/** Makes each rod of a part as long as it should be. It keeps its foot, its direction, and its thickness. */
+function lengthen(p: Part, meters: number): Part {
+  const position = p.position.slice()
+  const bounds = piecesOf(p)
+  const ends = (b: Bounds) => {
+    const corners = [...new Set(p.index.filter((_, i) => bounds[Math.floor(i / 3)] === b))]
+    const at = (c: number) => Array.from(p.position.subarray(c * 3, c * 3 + 3)) as Vec3
+    const sorted = corners.toSorted((c, d) => length(at(c)) - length(at(d)))
+    const foot = at(sorted[0])
+    const way = sub(at(sorted.at(-1)!), foot)
+    const more = scale(unit(way), meters / length(way) - 1)
+    for (const c of corners) at(c).forEach((x, a) => { position[c * 3 + a] = x + more[a] * dot(sub(at(c), foot), unit(way)) })
+  }
+  new Set(bounds).forEach(ends)
+  return { ...p, position }
+}
+
 const moment = (date?: string) => date && Number(fromUnix(Date.parse(date) / 1000).toFixed(6))
 const lookOf = ({ color, metal, rough }: Material) => [...color, metal, rough].map((x) => Number(x.toFixed(3)))
 
 async function build(id: ModelId) {
   const source = SOURCES[id]
   const { parts: all, pictures } = await readGlb(await download(source.url))
-  const parts = all.filter((p) => !source.without(p))
+  let parts = all.filter((p) => !source.without(p))
   const mirrored = (values: Float32Array) => values.map((x, i) => (i % 3 === 2 ? -x : x))
   if (source.twice) parts.push(...parts.filter(source.twice).map((p) => ({ ...p, position: mirrored(p.position), normal: mirrored(p.normal) })))
   const size = source.published / source.measure(parts)
+  const { rods } = source
+  if (rods) parts = parts.map((p) => (rods.pick(p) ? lengthen(p, rods.length / size) : p))
   const files = new Map<string, string>()
   /** Two materials can use the same picture. */
   const picture = async (at: number | undefined, dents: boolean) => {
@@ -166,6 +188,7 @@ async function build(id: ModelId) {
 
   // Corners that agree in everything are one. Triangles come together by what is drawn at once.
   const looks: number[][] = []
+  // What is drawn at once: everything with the same pictures that is there at the same time.
   const groups = new Map<string, { part: Omit<HullPart, 'triangles'>; corners: Map<string, number>; places: number[]; facing: number[]; uv: number[]; look: number[]; index: number[] }>()
   for (const p of parts) {
     const look = lookOf(p.material)
@@ -175,7 +198,7 @@ async function build(id: ModelId) {
     const [colors, dents] = [await picture(p.material.picture, false), await picture(p.material.dents, true)]
     for (let i = 0; i < p.index.length; i += 3) {
       const dated = pieces && source.dated!.find((d) => d.pick(p.path, pieces[i / 3]))
-      const part = { ...(colors && { picture: colors }), ...(dents && { dents }), ...(dated?.from && { from: moment(dated.from) as number }), ...(dated?.until && { until: moment(dated.until) as number }) }
+      const part = { ...(colors && { picture: colors }), ...(dents && { dents, deep: p.material.deep }), ...(dated?.from && { from: moment(dated.from) as number }), ...(dated?.until && { until: moment(dated.until) as number }) }
       const key = JSON.stringify(part)
       if (!groups.has(key)) groups.set(key, { part, corners: new Map(), places: [], facing: [], uv: [], look: [], index: [] })
       const g = groups.get(key)!

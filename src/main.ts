@@ -91,7 +91,15 @@ async function start() {
   scene.addSky(sky)
   scene.globes.get('saturn')!.setRings(rings)
   const hangar = new Hangar((name, colors) => scene.picture(name, colors))
-  for (const { id, model } of BODIES) if (model) scene.board(id, new Craft(model, hangar, () => say(tr`The model of ${called(id)} could not be loaded.`)))
+  for (const { id, model } of BODIES) {
+    if (!model) continue
+    const loading = tr`Loading the model of ${called(id)}`
+    scene.board(id, new Craft(model, hangar, {
+      slow: () => say(loading),
+      there: () => { if (status.textContent === loading) status.classList.remove('on') },
+      failed: () => say(tr`The model of ${called(id)} could not be loaded.`),
+    }))
+  }
 
   const belts = new Belts(scene, () => say(tr('The asteroids and icy bodies could not be loaded.')))
   const outlines = new Outlines(scene, system)
@@ -300,7 +308,7 @@ async function start() {
   function minHeight(id: BodyId | 'photon') {
     if (id === 'photon') return 10
     // Stop where the maps run out of detail, or the places run out of digits.
-    return isPoint(id) ? Math.max(1000, length(system.position(id, t)) * 1e-12) : wholeOf(id) * 0.3
+    return isPoint(id) ? Math.max(1000, length(system.position(id, t)) * 1e-12) : radiusOf(id) * 0.3
   }
 
   const isNear = (id: BodyId, km: number) => !isPoint(id) && km < closeKm(id) * 300
@@ -832,7 +840,13 @@ async function start() {
       if (b.deep && b.parent && length(sub(eye, system.position(b.parent, t))) < system.hill(b.parent, t)) reach = Math.min(reach, 0.999 * system.hill(b.parent, t))
       if (reach < best.reach && length(sub(eye, system.position(b.id, t))) < reach) best = { id: b.id, reach }
     }
-    return best.id
+    const craft = craftSeen()
+    return craft && length(sub(eye, system.position(craft, t))) < 0.2 * length(sub(eye, system.position(best.id, t))) ? craft : best.id
+  }
+  /** The spacecraft with a model that somebody looks at. Its own gravity is next to nothing, so much closer to it than to a planet, the view goes along with it. */
+  function craftSeen(): BodyId | null {
+    const id = selected() ?? target
+    return id !== 'photon' && info(id).model && system.exists(id, t) ? id : null
   }
 
   const eyeInSpace = () => add(targetPosition(), camera.eye)
@@ -1032,10 +1046,17 @@ async function start() {
     const wanted = eyeInSpace()
     let eye = wanted
     if (length(eye) > MAX_HEIGHT) eye = scale(unit(eye), MAX_HEIGHT)
+    const craft = craftSeen()
     for (const b of cast) {
       if (!system.exists(b.id, t)) continue
       const p = system.position(b.id, t)
-      const closest = isPoint(b.id) ? 100 : reachOf(b.id) * 1.05
+      let closest = isPoint(b.id) ? 100 : reachOf(b.id) * 1.05
+      // Some spacecraft came closer than that. The view may go as close as they did, but not into the ground.
+      if (craft && craft !== b.id) {
+        const place = system.position(craft, t)
+        const low = length(sub(place, p))
+        closest = Math.min(closest, Math.max(low - length(sub(eye, place)), Math.min(reachOf(b.id) * 1.001, low * 0.999)))
+      }
       const out = sub(eye, p)
       // Far from the Sun, the digits can run out so that the eye is exactly in the middle. From there, straight back.
       if (length(out) < closest) eye = add(p, scale(length(out) ? unit(out) : unit(scale(camera.basis().forward, -1)), closest))
@@ -1946,8 +1967,19 @@ async function start() {
   /** From the path of a spacecraft to itself, and back. */
   function craftButton(id: BodyId) {
     const near = () => stageOf(id) === 2
-    const el = mainButton('craft', tr('Up close'), () => select(id, false, near() ? undefined : closeKm(id)), 'up')
-    return { el, update: () => set(el.querySelector('span')!, near() ? tr('Its path') : tr('Up close')) }
+    const el = mainButton('craft', '', () => select(id, false, near() ? undefined : closeKm(id)), 'up')
+    // Both words take their room at all times. Otherwise, another button could slip under the finger.
+    const [there, back] = [node('span', '', tr('Up close')), node('span', '', tr('Its path'))]
+    const words = el.querySelector('span')!
+    words.className = 'either'
+    words.append(there, back)
+    return {
+      el,
+      update() {
+        there.classList.toggle('off', near())
+        back.classList.toggle('off', !near())
+      },
+    }
   }
 
   function bodyPanel(id: BodyId) {
@@ -2598,8 +2630,10 @@ async function start() {
   function fitWayBack() {
     if (wayBack.hidden) return
     if (!wayBack.classList.contains('brief')) worded = wayBack.offsetWidth
-    const last = titleBox.checkVisibility({ visibilityProperty: true }) ? titleBox.querySelector('.act')?.lastElementChild : null
-    wayBack.classList.toggle('brief', Boolean(last) && last!.getBoundingClientRect().right + 6 > wayBack.getBoundingClientRect().right - worded)
+    // Without buttons, it is the text that stands beside it.
+    const last = titleBox.checkVisibility({ visibilityProperty: true }) ? titleBox.querySelector('.act')?.lastElementChild ?? titleBox.lastElementChild : null
+    const [beside, own] = [last?.getBoundingClientRect(), wayBack.getBoundingClientRect()]
+    wayBack.classList.toggle('brief', Boolean(beside) && beside!.bottom > own.top && beside!.right + 6 > own.right - worded)
   }
   function measure() {
     screen = { l: 0, r: innerWidth, t: 0, b: innerHeight }
@@ -2663,9 +2697,9 @@ async function start() {
     }
     // With nothing to hold on to, the head turns to where the hand goes, as in games.
     if (ride || how === 'look' || !grip) return turn(-x * LOOK, y * LOOK, null)
-    // Close to a surface, turn just enough that the ground sticks to the hand.
+    // Close to a surface, turn just enough that the ground sticks to the hand. A spacecraft has no ground.
     const above = length(sub(placeOf(grip), eyeInSpace())) - grip.radius
-    const speed = grip.radius && camera.perspective ? Math.min(TURN, (above * TAN) / grip.radius) : TURN
+    const speed = grip.radius && !info(grip.base).model && camera.perspective ? Math.min(TURN, (above * TAN) / grip.radius) : TURN
     turn(-x * speed, y * speed, grip)
   }
 
@@ -2839,7 +2873,8 @@ async function start() {
           solid.faint?.turn(axes, t)
         }
       }
-      const radius = w > 0 ? (outlineOf(b.id) * pxPerKm) / w : 0
+      // Until its model is there, a spacecraft keeps its marker.
+      const radius = w > 0 && !(b.model && !solid?.mesh.visible) ? (outlineOf(b.id) * pxPerKm) / w : 0
       const marked = target === b.id || selected() === b.id || (!blurred(b.id) && !early(b))
       return { id: b.id, x: center.x + (v[0] * pxPerKm) / w, y: center.y - (v[1] * pxPerKm) / w, radius, visible: w > 1e-6 && marked }
     })

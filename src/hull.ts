@@ -6,6 +6,8 @@ export interface HullPart {
   /** Names of files among the textures: colors, and dents as directions of the surface. */
   picture?: string
   dents?: string
+  /** How deep the dents are, if not as in the picture. */
+  deep?: number
   /** It was only there from or until then, days since J2000. */
   from?: number
   until?: number
@@ -21,6 +23,9 @@ export interface HullInfo {
   looks: number[][]
   parts: HullPart[]
 }
+
+/** Which parts are there at a moment. */
+export const partsAt = ({ parts }: HullInfo, t: number) => parts.map(({ from = -Infinity, until = Infinity }) => t >= from && t < until)
 
 /** Steps of a place in a picture. It can lie beyond the edge, where the picture repeats. */
 export const UV_STEPS = 4096

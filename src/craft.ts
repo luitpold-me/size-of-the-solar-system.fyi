@@ -4,7 +4,7 @@ import type { ModelId } from './bodies.ts'
 import type { Basis } from './camera.ts'
 import models from './data/craft.json'
 import type { Vec3 } from './ephemeris.ts'
-import { UV_STEPS, readHull, type Hull, type HullInfo } from './hull.ts'
+import { UV_STEPS, partsAt, readHull, type Hull, type HullInfo } from './hull.ts'
 import { RETRY_MS, STILL_NEEDED_MS } from './maps.ts'
 import type { Axes } from './rotation.ts'
 import { Shade, WHITE, material, night, type Solid } from './scene.ts'
@@ -15,6 +15,8 @@ const MODELS = models as unknown as Record<ModelId, HullInfo>
 const FILES = import.meta.glob<string>('./data/craft-*.bin', { eager: true, query: '?url', import: 'default' })
 /** One takes up to 30 MB of graphics memory, most of it for pictures. */
 const KEPT = 2
+/** Loading that takes longer than this is said. Otherwise, there would be brackets around nothing, without a word. */
+const SLOW_MS = 800
 /** From this many pixels between its middle and its farthest part on, a spacecraft is drawn, and before that it is loaded. */
 const [DRAWN, LOADED] = [1.5, 0.5]
 
@@ -24,7 +26,14 @@ export const SIDES: Record<ModelId, Vec3> = { voyager: [1.3, 1, 0.7], cassini: [
 const LAMP = 3
 
 type Picture = (name: string, colors: boolean) => Promise<THREE.Texture>
+/** What there is to say about a model on its way. */
+interface News { slow: () => void; there: () => void; failed: () => void }
 interface Loaded { hull: Hull; pictures: Map<string, THREE.Texture> }
+
+function drop(picture: THREE.Texture) {
+  picture.dispose()
+  ;(picture.image as ImageBitmap).close()
+}
 
 /** What both Voyagers share. */
 export class Hangar {
@@ -42,17 +51,18 @@ export class Hangar {
     this.wearers.push(craft)
   }
 
-  need(id: ModelId, failed: () => void) {
+  need(id: ModelId, news: News) {
     this.needed.set(id, performance.now())
     if (this.asked.has(id)) return
     this.asked.add(id)
-    this.load(id).catch((error) => {
+    const slow = setTimeout(news.slow, SLOW_MS)
+    this.load(id).then(news.there, (error) => {
       console.error(error)
       // Said once. It is tried again without a word.
-      if (!this.missing.has(id)) failed()
+      if (!this.missing.has(id)) news.failed()
       this.missing.add(id)
       setTimeout(() => this.asked.delete(id), RETRY_MS)
-    })
+    }).finally(() => clearTimeout(slow))
   }
 
   private async load(id: ModelId) {
@@ -63,7 +73,12 @@ export class Hangar {
       if (!response.ok) throw new Error(`Model ${id}: ${response.status}`)
       return readHull(await new Response(response.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), info)
     }
-    const [hull, ...pictures] = await Promise.all([file(), ...[...names].map(([name, colors]) => this.picture(name, colors))])
+    const coming = [...names].map(([name, colors]) => this.picture(name, colors))
+    const [hull, ...pictures] = await Promise.all([file(), ...coming]).catch((error) => {
+      // What has arrived all the same is loaded again next time.
+      for (const picture of coming) picture.then(drop, () => {})
+      throw error
+    })
     const loaded = { hull, pictures: new Map([...names.keys()].map((name, i) => [name, pictures[i]])) }
     this.missing.delete(id)
     this.there.set(id, loaded)
@@ -71,10 +86,7 @@ export class Hangar {
     const idle = [...this.there.keys()].filter((old) => performance.now() - this.needed.get(old)! > STILL_NEEDED_MS).sort((a, b) => this.needed.get(a)! - this.needed.get(b)!)
     for (const old of idle.slice(0, Math.max(0, this.there.size - KEPT))) {
       for (const craft of this.wearers) if (craft.model === old) craft.undress()
-      for (const picture of this.there.get(old)!.pictures.values()) {
-        picture.dispose()
-        ;(picture.image as ImageBitmap).close()
-      }
+      for (const picture of this.there.get(old)!.pictures.values()) drop(picture)
       this.there.delete(old)
       this.asked.delete(old)
     }
@@ -103,8 +115,9 @@ void main() {
   vec3 place = position * uRadii;
   vNormal = uAxes * normal;
   vView = uCenter + uAxes * place;
-  // A little above the surface, or it would hide itself.
-  vFromSun = uFromSun * (place + normalize(normal) * uLift) * 0.5 + 0.5;
+  // A little closer to the Sun than the surface, or it would hide itself. Thin sheets have only one direction, and that can be the other one.
+  vec3 lift = uFromSun * normalize(normal) * uLift;
+  vFromSun = (uFromSun * place + (lift.z > 0.0 ? -lift : lift)) * 0.5 + 0.5;
   vUv = uv / ${UV_STEPS.toFixed(1)};
   int at = int(look + 0.5);
   vLook = uLooks[at];
@@ -126,6 +139,7 @@ flat in vec4 vLook;
 flat in float vRough;
 uniform sampler2D uMap;
 uniform sampler2D uDents;
+uniform float uDeep;
 uniform vec3 uSun;
 uniform float uNight;
 uniform highp sampler2DShadow uShade;
@@ -146,7 +160,9 @@ vec3 dented(vec3 n) {
   float most = max(dot(u, u), dot(v, v));
   if (most == 0.0) return n;
   vec3 dent = texture(uDents, vUv).xyz * 2.0 - 1.0;
-  return normalize((u * dent.x + v * dent.y) / sqrt(most) + n * dent.z);
+  dent.xy *= uDeep;
+  // Right, up, and forward make a left-handed frame, so both cross products point backward. In the picture, up counts backward, too.
+  return normalize((v * dent.y - u * dent.x) / sqrt(most) + n * dent.z);
 }
 #endif
 /** What comes back to the eye of light from \`to\`, for each part of it that hits a surface facing it. */
@@ -194,16 +210,16 @@ export class Craft implements Solid {
   private readonly shade: Shade
   private readonly uniforms
   private readonly hangar: Hangar
-  private readonly failed: () => void
+  private readonly news: News
   private loaded: Loaded | null = null
   /** The parts that are there on the date shown. */
   private shown = ''
   private sun: Vec3 = [0, 0, 1]
 
-  constructor(model: ModelId, hangar: Hangar, failed: () => void) {
+  constructor(model: ModelId, hangar: Hangar, news: News) {
     this.model = model
     this.hangar = hangar
-    this.failed = failed
+    this.news = news
     this.info = MODELS[model]
     this.reachKm = this.info.reach
     const { step, looks } = this.info
@@ -224,8 +240,8 @@ export class Craft implements Solid {
     this.loaded = loaded
     this.shown = ''
     const picture = (name?: string) => ({ value: (name && loaded.pictures.get(name)) || WHITE })
-    this.mesh.material = this.info.parts.map(({ picture: colors, dents }) =>
-      material(vertex(this.info.looks.length), `${dents ? '#define HAS_DENTS\n' : ''}${FRAGMENT}`, { ...this.uniforms, uMap: picture(colors), uDents: picture(dents) }))
+    this.mesh.material = this.info.parts.map(({ picture: colors, dents, deep = 1 }) =>
+      material(vertex(this.info.looks.length), `${dents ? '#define HAS_DENTS\n' : ''}${FRAGMENT}`, { ...this.uniforms, uMap: picture(colors), uDents: picture(dents), uDeep: { value: deep } }))
   }
 
   undress() {
@@ -238,7 +254,7 @@ export class Craft implements Solid {
   }
 
   need(reach: number) {
-    if (reach > LOADED) this.hangar.need(this.model, this.failed)
+    if (reach > LOADED) this.hangar.need(this.model, this.news)
   }
 
   show(pxPerKm: number) {
@@ -262,7 +278,7 @@ export class Craft implements Solid {
 
   /** Puts together what is there at a moment. */
   private fit(t: number) {
-    const there = this.info.parts.map(({ from = -Infinity, until = Infinity }) => t >= from && t < until)
+    const there = partsAt(this.info, t)
     if (there.join() === this.shown) return
     this.shown = there.join()
     const { position, normal, uv, look, nets } = this.loaded!.hull

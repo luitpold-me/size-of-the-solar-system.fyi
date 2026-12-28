@@ -5,7 +5,7 @@ import { BODIES, isProbe, type BodyId, type ModelId } from '../src/bodies.ts'
 import models from '../src/data/craft.json'
 import type { Vec3 } from '../src/ephemeris.ts'
 import { facts, noteOf } from '../src/facts.ts'
-import { readHull, type HullInfo } from '../src/hull.ts'
+import { partsAt, readHull, type HullInfo } from '../src/hull.ts'
 import { axesOf } from '../src/rotation.ts'
 import { readView, writeView } from '../src/share.ts'
 import { cross } from '../src/elements.ts'
@@ -67,10 +67,19 @@ describe('spacecraft up close', () => {
     const shield = cornersOf('webb', (_, look) => look === silver)
     const [bow, stern] = [1, -1].map((sign) => shield.reduce((a, b) => (b[0] * sign > a[0] * sign ? b : a)))
     near(length(sub(bow, stern)) / 21.197)
+    // The antennas of Voyager for radio waves, brought to their 10 m on their own: https://ntrs.nasa.gov/citations/19830056890
+    for (const side of [1, -1]) {
+      const rod = cornersOf('voyager', (part, _, [, y]) => part === 1 && y * side > 0)
+      const [foot, end] = [1, -1].map((sign) => rod.reduce((a, b) => (length(b) * sign < length(a) * sign ? b : a)))
+      expect(length(sub(foot, end))).toBeCloseTo(10, 1)
+    }
   })
 
   test('Cassini has its boom from August 1999, and Huygens until Christmas 2004', () => {
-    const there = (date: string) => MODELS.cassini.parts.filter(({ from = -Infinity, until = Infinity }) => at(date) >= from && at(date) < until)
+    const there = (date: string) => {
+      const shown = partsAt(MODELS.cassini, at(date))
+      return MODELS.cassini.parts.filter((_, i) => shown[i])
+    }
     const boom = (date: string) => there(date).some((p) => p.from)
     const lander = (date: string) => there(date).some((p) => p.until)
     expect([boom('1999-08-01'), lander('1999-08-01')]).toEqual([false, true])
@@ -83,7 +92,7 @@ describe('where they point', () => {
   const toward = (id: BodyId, to: BodyId, t: number) => unit(sub(system.position(to, t), system.position(id, t)))
   const ANTENNA: [BodyId, string, BodyId][] = [
     ['voyager1', '1990-02-14', 'earth'], ['voyager2', '1989-08-25', 'earth'], ['voyager1', '2026-12-28', 'earth'],
-    ['cassini', '1998-06-01', 'sun'], ['cassini', '2000-01-31', 'sun'], ['cassini', '2000-02-02', 'earth'], ['cassini', '2009-08-11', 'earth'],
+    ['voyager1', '1977-10-20', 'sun'], ['voyager2', '1977-11-02', 'earth'], ['cassini', '1998-06-01', 'sun'], ['cassini', '1999-01-05', 'earth'], ['cassini', '1999-08-18', 'sun'], ['cassini', '2000-01-31', 'sun'], ['cassini', '2000-02-02', 'earth'], ['cassini', '2009-08-11', 'earth'],
   ]
   test.each(ANTENNA)('the antenna of %s on %s points to %s', (id, date, to) => {
     const t = at(date)
@@ -91,13 +100,25 @@ describe('where they point', () => {
   })
 
   test('the antenna is open toward where it points', () => {
-    // The dish is farther out the closer to its rim, so its rim lies ahead of its middle.
-    for (const [id, picture] of [['voyager', 'craft-voyager-2'], ['cassini', 'craft-cassini-2']] as const) {
-      const dish = cornersOf(id, (part, _, [x, y, z]) => MODELS[id].parts[part].picture === picture && z > 0 && Math.hypot(x, y) < 2.1)
-      const mean = (list: Vec3[]) => list.reduce((sum, p) => sum + p[2], 0) / list.length
-      const most = Math.max(...dish.map(([x, y]) => Math.hypot(x, y)))
-      const [rim, ring] = [dish.filter(([x, y]) => Math.hypot(x, y) > 0.97 * most), dish.filter(([x, y]) => Math.abs(Math.hypot(x, y) / most - 0.6) < 0.1)]
-      expect(mean(rim), id).toBeGreaterThan(Math.min(...ring.map((p) => p[2])))
+    // Seen from there, one looks into a bowl, so its rim is closer than what lies further in. From behind, all else of the spacecraft would be closer than the rim.
+    for (const [id, edge] of [['voyager', 1.83], ['cassini', 2]] as const) {
+      const { position, nets } = hulls[id]
+      const corner = (c: number) => [0, 1, 2].map((k) => position[c * 3 + k] * MODELS[id].step * 1000) as Vec3
+      /** How high the first thing is that somebody meets who comes down along the axis, at a place beside it. */
+      const top = (x: number, y: number) => {
+        let most = -Infinity
+        for (const net of nets) for (let i = 0; i < net.length; i += 3) {
+          const [a, b, c] = [corner(net[i]), corner(net[i + 1]), corner(net[i + 2])]
+          const area = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+          const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / area
+          const v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / area
+          if (area && u >= 0 && v >= 0 && u + v <= 1) most = Math.max(most, u * a[2] + v * b[2] + (1 - u - v) * c[2])
+        }
+        return most
+      }
+      // Halfway through the nine places around, or the struts in front of the bowl would count.
+      const round = (r: number) => Array.from({ length: 9 }, (_, i) => top(r * Math.cos(i * 0.698 + 0.2), r * Math.sin(i * 0.698 + 0.2))).toSorted((a, b) => a - b)[4]
+      expect(round(edge * 0.97), id).toBeGreaterThan(round(edge * 0.6) + 0.1)
     }
   })
 
@@ -144,7 +165,7 @@ test('a card says what is a model, and what is only a point', () => {
     expect(text.includes('far too small to see'), id).toBe(!model)
     expect(text.includes('chosen by artists'), id).toBe(Boolean(model))
     if (!model) continue
-    expect(text, id).toMatch(/is not known here|is looking at is not shown/)
+    expect(text, id).toMatch(/Only the direction of the antenna is real|is looking at is not shown/)
     expect(facts(id, at('2003-03-03') < system.span(id).start ? at('2023-03-03') : at('2003-03-03'), system).some((f) => f.source.length && /antenna|Sunshield/.test(f.label)), id).toBe(true)
     expect(wholeOf(id)).toBeLessThan(0.02)
   }

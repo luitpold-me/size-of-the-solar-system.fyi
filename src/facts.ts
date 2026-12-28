@@ -62,9 +62,11 @@ export const SOURCES = {
   cassiniModel: { label: 'Model of Cassini, NASA Visualization Technology Applications and Development', url: 'https://science.nasa.gov/resource/cassini-3d-model/' },
   webbModel: { label: 'Model of Webb, NASA/Goddard Space Flight Center', url: 'https://science.nasa.gov/3d-resources/james-webb-space-telescope-a/' },
   voyagerCraft: { label: 'NASA, how Voyager is built', url: 'https://science.nasa.gov/mission/voyager/spacecraft/' },
-  voyagerRadio: { label: 'Voyager Telecommunications, Ludwig & Taylor 2013', url: 'https://descanso.jpl.nasa.gov/DPSummary/Descanso4--Voyager_new.pdf' },
+  voyagerRadio: { label: 'Voyager Telecommunications, Ludwig & Taylor 2002', url: 'https://descanso.jpl.nasa.gov/DPSummary/Descanso4--Voyager_new.pdf' },
   cassiniRadio: { label: 'Cassini Orbiter/Huygens Probe Telecommunications, Taylor 2002', url: 'https://descanso.jpl.nasa.gov/DPSummary/Descanso3--Cassini2.pdf' },
-  cassiniBoom: { label: 'Cassini in the week of August 20, 1999, NASA', url: 'https://science.nasa.gov/missions/cassini/significant-event-report-for-week-ending-8201999/' },
+  voyagerTurned: { label: 'How the Voyagers were turned, JPL', url: 'https://naif.jpl.nasa.gov/pub/naif/VOYAGER/kernels/ck/' },
+  cassiniTurned: { label: 'How Cassini was turned, JPL', url: 'https://naif.jpl.nasa.gov/pub/naif/CASSINI/kernels/ck/' },
+  cassiniBoom: { label: 'Data of Cassini’s magnetometer, NASA', url: 'https://data.nasa.gov/dataset/cassini-magnetometer-raw-data-v1-0' },
   huygensAway: { label: 'Huygens leaves Cassini, ESA', url: 'https://sci.esa.int/web/cassini-huygens/34956-huygens-probe-separation' },
   webbShield: { label: 'Webb’s sunshield, NASA', url: 'https://science.nasa.gov/mission/webb/webbs-sunshield/' },
   webbView: { label: 'Where Webb can look, Space Telescope Science Institute', url: 'https://jwst-docs.stsci.edu/jwst-observatory-characteristics/jwst-target-viewing-constraints/jwst-field-of-regard-for' },
@@ -537,20 +539,20 @@ const CRAFT: Record<ModelId, { by: SourceId; size: Omit<Fact, 'main'>; notes: No
     by: 'voyagerModel',
     size: { label: tr('Width of its antenna'), value: formatSize(0.00366, 3), source: ['voyagerRadio'] },
     notes: [
-      { text: tr('Its antenna points to Earth here, because that is how the probe stays in touch. In its first 80 days it used a smaller one, and after the last contact nobody will know where it points. How far it is turned around that line is not known here.'), source: ['voyagerCraft', 'voyagerRadio'] },
+      { text: tr('Its antenna points to Earth, because that is how the probe stays in touch. In its first weeks, it pointed roughly to the Sun instead. Short turns are not shown, and after the last contact nobody will know where it points. Only the direction of the antenna is real here, not how far the probe is turned around it.'), source: ['voyagerCraft', 'voyagerTurned'] },
     ],
   },
   cassini: {
     by: 'cassiniModel',
-    size: { label: tr('Width of its antenna'), value: formatSize(0.004, 1), source: ['cassiniRadio'] },
+    size: { label: tr('Width of its antenna'), value: formatSize(0.004, 2), source: ['cassiniRadio'] },
     notes: [
-      { text: tr('Its antenna points to Earth here, as it did while Cassini sent its data. How far it is turned around that line is not known here. Until February 2000, it was turned to the Sun most of the time and kept the probe in its shade. To look at something, all of Cassini had to turn, and that is not shown.'), source: ['cassiniRadio'] },
+      { text: tr('Until February 2000, its antenna pointed to the Sun most of the time and kept the probe in its shade. After that, it pointed to Earth to send data. To look at something, all of Cassini had to turn, and that is not shown. Only the direction of the antenna is real here, not how far the probe is turned around it.'), source: ['cassiniRadio', 'cassiniTurned'] },
       { text: tr('The long boom came out in August 1999. On December 25, 2004, the lander Huygens left, the golden disk on its side.'), source: ['cassiniBoom', 'huygensAway'] },
     ],
   },
   webb: {
     by: 'webbModel',
-    size: { label: tr('Sunshield'), value: formatSides([0.0212, 0.0142]), source: ['webbShield'] },
+    size: { label: tr('Sunshield'), value: formatSides([0.021197, 0.014162], 3), source: ['webbShield'] },
     notes: [
       { text: tr('Its sunshield always stands between the Sun and the telescope. Here, the telescope looks at a right angle to the Sun. In reality, it can look up to 5° closer to the Sun or 45° farther away, and in any direction around that. What it is looking at is not shown.'), source: ['webbShield', 'webbView'] },
       { text: tr('Until January 8, 2022, two weeks after its launch, it was still unfolding.'), source: ['webbUnfolded'] },
@@ -720,7 +722,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
     if (path) notes.push(path)
     const { model } = info(id)
     if (model) notes.push(
-      { text: tr('Up close you see a model by NASA, at its true size. Its colors and how it shines were chosen by artists, not measured.'), source: [CRAFT[model].by] },
+      { text: tr('Up close you see a model by NASA. It is brought to its true size by one published length, and others can be off by up to 15%. Its colors and how it shines were chosen by artists, not measured.'), source: [CRAFT[model].by] },
       ...CRAFT[model].notes)
     else notes.push({ text: tr('Only its position is shown. At true scale it is far too small to see.'), source: ['horizons'] })
     if (patched) notes.push({ text: tr('JPL has two slightly different paths for its flybys, one around the Sun and one around the planet. Close to a planet the second is used, with a slow change between them over the months before and after.'), source: ['horizons'] })
@@ -779,6 +781,8 @@ export const nightNotes = (id: BodyId): Note[] => [
 export const formatAu = (km: number) => `${sig(km / AU_KM)} au`
 
 export function formatDuration(seconds: number) {
+  if (seconds < 1e-6) return `${sig(seconds * 1e9, 3)} ns`
+  if (seconds < 1e-3) return `${sig(seconds * 1e6, 3)} µs`
   if (seconds < 1) return `${sig(seconds * 1000, 3)} ms`
   if (seconds < 60) return tr`${sig(seconds, 3)} s`
   // Where it says no seconds, the minutes are rounded.

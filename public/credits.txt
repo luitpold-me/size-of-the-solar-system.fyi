@@ -141,8 +141,9 @@ Models of spacecraft (craft-*.bin, craft-*.webp, craft.json)
                       https://science.nasa.gov/resource/cassini-3d-model/
   James Webb          NASA/Goddard Space Flight Center,
                       https://science.nasa.gov/3d-resources/james-webb-space-telescope-a/
-  Changed: size, file format, and shine. Cassini is split into parts that were there at different times. James Webb has
-  fewer triangles, and one part of the flap at its end is put back in its place.
+  Changed: size, file format, colors, and shine. The two long antennas of Voyager are brought to their real length.
+  Cassini is split into parts that were there at different times. James Webb has fewer triangles, and one part of the
+  flap at its end is replaced by the mirror image of another.
 
 
 Hubble OPAL program: clouds of Jupiter and Saturn, brightness and color of the rings
