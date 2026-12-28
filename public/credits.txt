@@ -136,14 +136,28 @@ Shapes (shape-*.bin, shapes.json)
 
 Models of spacecraft (craft-*.bin, craft-*.webp, craft.json)
 
-  Voyager, Cassini    NASA Visualization Technology Applications and Development (VTAD),
-                      https://science.nasa.gov/resource/voyager-3d-model/ and
-                      https://science.nasa.gov/resource/cassini-3d-model/
+  Voyager, Cassini, New Horizons, Juno, Europa Clipper, Parker Solar Probe
+                      NASA Visualization Technology Applications and Development (VTAD),
+                      https://science.nasa.gov/resource/voyager-3d-model/ and the pages like it for the others
+  Pioneer             NASA/JPL/Eyes on the Solar System, https://science.nasa.gov/3d-resources/pioneer/
+  Galileo             NASA/JPL/Solar System Simulator, https://science.nasa.gov/3d-resources/galileo/, with parts from
+                      https://github.com/nasa/NASA-3D-Resources (3D Printing/Galileo)
+  Ulysses             NASA/Brian E. Kumanchik, NASA/Christian A. Lopez, https://science.nasa.gov/3d-resources/ulysses/
+  MESSENGER           NASA, https://science.nasa.gov/3d-resources/
+  DART                NASA, https://science.nasa.gov/3d-resources/double-asteroid-redirection-test-dart/
   James Webb          NASA/Goddard Space Flight Center,
                       https://science.nasa.gov/3d-resources/james-webb-space-telescope-a/
-  Changed: size, file format, colors, and shine. The two long antennas of Voyager are brought to their real length.
-  Cassini is split into parts that were there at different times. James Webb has fewer triangles, and one part of the
-  flap at its end is replaced by the mirror image of another.
+  Juice, BepiColombo  ESA SPICE Service and the teams of both missions,
+                      https://spiftp.esac.esa.int/data/SPICE/JUICE/kernels/dsk/ and
+                      https://spiftp.esac.esa.int/data/SPICE/BEPICOLOMBO/kernels/dsk/
+                      Creative Commons Attribution-NonCommercial 3.0 IGO (CC BY-NC 3.0 IGO),
+                      https://creativecommons.org/licenses/by-nc/3.0/igo/
+
+  Changed: size, file format, colors, and shine. Parts that were there at different times are apart, and panels can turn.
+  James Webb, Europa Clipper, DART, Juice, and BepiColombo have fewer triangles. The long antennas of Voyager, the wires
+  and a boom of Ulysses, and the boom of MESSENGER are brought to their real length. One part of the flap at the end of
+  James Webb is replaced by the mirror image of another. The small dish of Juice is moved to its mount. The files made
+  from the models of ESA are under the same license as those.
 
 
 Hubble OPAL program: clouds of Jupiter and Saturn, brightness and color of the rings
