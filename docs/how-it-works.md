@@ -230,9 +230,13 @@ Real places in space, with their motion and with the light they would send to wh
 
 ### Stars up close
 
-[`scripts/suns.ts`](../scripts/suns.ts), [`scripts/starlight.ts`](../scripts/starlight.ts), [`src/scene.ts`](../src/scene.ts)
+[`scripts/suns.ts`](../scripts/suns.ts), [`scripts/starlight.ts`](../scripts/starlight.ts), [`src/glare.ts`](../src/glare.ts), [`src/scene.ts`](../src/scene.ts)
 
 193 stars are globes because their size has been measured, and 6,850 because it can be [estimated](#stars-with-an-estimated-size). All others stay dots. Telescopes far apart see together how wide a star is in the sky; with its distance that is a size. Two such instruments can disagree by far more than their stated errors, so a size from the large tables only counts if the temperature that follows from it is within 3% of what spectra say. Color and darker edge come from models of the atmospheres of stars, on a screen where the Sun is white. Seven that turn fast are flat and hotter at the poles, as their papers have it.
+
+A colored disk alone looks like a planet. What makes something look like it shines is the light that scatters in the eye and lies as a veil around it, and no screen is bright enough for that. So it is drawn, by the law of Stiles and Holladay ([Vos 2003](https://resolver.tno.nl/uuid:8daadcad-b317-433e-b979-8c4abfeae32b)): the veil gets weaker with the square of the angle. Added up over a round disk, that is one logarithm per pixel, and it looks the same from any distance. The Sun has its measured corona instead. Whether other stars have one, and how bright it is, is not known for most of them.
+
+Disk and veil are then exposed like a photo. How far depends on the temperature: by Planck's law, each piece of a hot star is much brighter. Of that difference, only a trace is left. Where the light is too much for the screen, it turns white, and at the edge and in the veil the color of the star remains. All three colors follow the strongest one, because on its own each would turn red stars yellow.
 
 ### Stars with an estimated size
 
@@ -288,7 +292,7 @@ Sagittarius A*, with the mass and distance of GRAVITY 2024 and the motion of Rei
 
 Its light is calculated. The gas is the model of Broderick 2011, thin, hot, and as thick as it is wide, with the density, heat, and magnetic field that the Event Horizon Telescope derives from its own picture. Light is followed backward through it, along paths that the gravity of a black hole without spin bends, and the gas shines and holds back light at the frequency of that telescope. Where the gas comes closer, it is brighter. Then everything is blurred as much as that telescope blurs. That makes ten pictures, from above the axis of the gas to its edge, and the graphics chip blends the two that fit the line of sight of each pixel. The axis comes from flares that GRAVITY saw circling. From Earth, the ring in these pictures is about 51 millionths of an arcsecond wide, and the measured one 51.8, give or take 2.3. Its color and exposure are chosen. The black globe in it has the size of the shadow and only hides what is behind.
 
-Like the Sun and the planets, it is shown up close at first. A button leads out to the stars around it, then to a view with the Sun, and back in. For other stars it is the other way around: they start with the Sun beside them, because how far they are says the most about them.
+Like the Sun and the planets, it is shown up close at first. A button leads out to the stars around it, then to a view with the Sun, and back in. Other stars work the same way, but one without a size starts with the Sun beside it.
 
 ## Moving around
 

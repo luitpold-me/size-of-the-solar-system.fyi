@@ -296,8 +296,9 @@ async function start() {
   const viewKm = (id: BodyId): number => {
     if (isStar(id)) {
       const partner = partnerOf(id) as BodyId | undefined
-      // From one star of a pair to the other, both stay in sight. Else with the Sun beside it, because how far that is says the most about it.
-      return partner && stageOf(partner) ? groupKm(id) : mapKm(id)
+      // Who looks at both stars of a pair and chooses the other keeps both in sight.
+      if (partner && stageOf(partner) && (isPoint(id) || stageOf(partner) === 1)) return groupKm(id)
+      return isPoint(id) ? mapKm(id) : closeKm(id)
     }
     // The black hole up close, like the Sun, and its stars with their way around it.
     if (isDeep(id)) return isPoint(id) ? groupKm(id) : closeKm(id)
@@ -1980,9 +1981,8 @@ async function start() {
   }
 
   /**
-   * One button for what is out among the stars. A star is first seen with the Sun, so it leads one step further in, and from
-   * the last one back out. The black hole is first seen up close, so there it leads out, and from the last one back in. The
-   * keyboard stays on it.
+   * One button for what is out among the stars. All of it is first seen up close, so it leads one step further out, and from
+   * the last one back in. The keyboard stays on it.
    */
   function visitOf(id: BodyId) {
     const steps = [
@@ -1990,8 +1990,7 @@ async function start() {
       ...(groupKm(id) ? [{ text: pairOf(id) ? tr('Both stars') : info(id).parent ? tr('Its orbit') : tr('The stars around it'), go: () => select(id, false, groupKm(id)) }] : []),
       ...(isPoint(id) ? [] : [{ text: tr('Up close'), go: () => select(id, false, closeKm(id)) }]),
     ]
-    const way = isStar(id) ? 1 : steps.length - 1
-    const next = () => steps[(Math.min(stageOf(id), steps.length - 1) + way) % steps.length]
+    const next = () => steps[(Math.min(stageOf(id), steps.length - 1) + steps.length - 1) % steps.length]
     const el = button(next().text, () => next().go(), 'go')
     return { all: steps.length > 1 ? [el] : [], update: () => set(el, next().text) }
   }

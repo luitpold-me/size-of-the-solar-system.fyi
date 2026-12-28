@@ -273,6 +273,7 @@ export const SOURCES = {
   sunMagnitude: { label: 'How bright the Sun is as a star, Willmer 2018', url: 'https://arxiv.org/abs/1804.07788' },
   starlight: { label: 'Modeled spectra of stars, Castelli & Kurucz 2004', url: 'https://www.stsci.edu/hst/instrumentation/reference-data-for-calibration-and-tools/astronomical-catalogs/castelli-and-kurucz-atlas' },
   coolStarlight: { label: 'Modeled spectra of cool stars, PHOENIX, Allard 2012', url: 'https://www.stsci.edu/hst/instrumentation/reference-data-for-calibration-and-tools/astronomical-catalogs/phoenix-models-available-in-synphot' },
+  glare: { label: 'Light that scatters in the eye, Vos 2003', url: 'https://resolver.tno.nl/uuid:8daadcad-b317-433e-b979-8c4abfeae32b' },
   starEdges: { label: 'Modeled edges of stars, Claret & Bloemen 2011', url: 'https://doi.org/10.1051/0004-6361/201116451' },
   wds: { label: 'Washington Double Star Catalog, U.S. Naval Observatory', url: 'https://crf.usno.navy.mil/wds' },
   brightStars: { label: 'Bright Star Catalogue, Hoffleit & Warren 1991', url: 'https://heasarc.gsfc.nasa.gov/w3browse/star-catalog/bsc5p.html' },
@@ -861,7 +862,8 @@ function starNotes(id: BodyId, system: SolarSystem): Note[] {
     ...size,
     { text: tr('Its color follows from its temperature, next to a white Sun. How its edge darkens comes from a model.'), source: [light!.kelvin[0] < 3500 ? 'coolStarlight' : 'starlight', 'cie', 'starEdges'] },
     ...(light!.belt ? [{ text: tr('It turns so fast that it is flat, and brighter at its poles than at its equator. This and how it leans come from the same measurement.'), source: [from.size!] } as Note] : []),
-    { text: tr('Up close, all stars look equally bright here, although they are not. Spots are not shown.'), source: ['wikipedia'] },
+    { text: tr('It is shown overexposed, like a lamp in a photo: whiter in the middle, and with its own color at the edge and in its glow. The hotter, the brighter, but by far less than in reality. Spots are not shown.'), source: ['wikipedia'] },
+    { text: tr('The glow is light that scatters in the eye of whoever looks at something so bright. No screen can do that, so it is drawn, five times as strong next to the disk.'), source: ['glare'] },
     { text: tr`From farther away it is ${dot}`, source: ['hyg'] },
     ...twins,
   ]
