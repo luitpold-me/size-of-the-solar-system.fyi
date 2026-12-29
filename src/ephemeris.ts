@@ -136,6 +136,11 @@ export abstract class Curve {
     return t >= this.meta.start && t <= this.meta.end
   }
 
+  /** From when to when there is data without a hole around a moment. */
+  stretch(_t: number): [from: number, to: number] {
+    return [this.meta.start, this.meta.end]
+  }
+
   /** Position in km. Throws outside the covered range: we never extrapolate. */
   position(t: number): Vec3 {
     if (!this.covers(t)) throw new RangeError(`${this.meta.id}: no data at t=${t}`)

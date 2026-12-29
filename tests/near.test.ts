@@ -130,6 +130,8 @@ describe('what circles Earth', () => {
     expect(late.covers(meta.measured! + AHEAD - 0.1)).toBe(true)
     expect(late.covers(meta.measured! + 30)).toBe(false)
     expect(late.covers(meta.measured! + 59.5)).toBe(true)
+    expect(late.stretch(meta.measured!)).toEqual([meta.start, meta.measured! + AHEAD])
+    expect(late.stretch(meta.measured! + 59.5)).toEqual([meta.measured! + 59, meta.measured! + 60 + AHEAD])
     // Nothing older gets in.
     const same = make()
     same.extend([later(-1)])

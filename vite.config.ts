@@ -66,6 +66,8 @@ export default defineConfig({
   // Works at any address, also in a folder.
   base: './',
   plugins: [pages, docs, offline],
+  // One of them loads satellite.js, which the older form cannot hold.
+  worker: { format: 'es' },
   build: {
     // Small files would be packed into the code. The security policy in public/.htaccess does not let them be fetched from there.
     assetsInlineLimit: (file) => (/\.(bin|webp)$/.test(file) ? false : undefined),

@@ -90,6 +90,15 @@ export class Sets extends Curve {
     return super.covers(t) && !this.holes.some(([from, to]) => t > from && t < to)
   }
 
+  override stretch(t: number): [number, number] {
+    let [from, to] = super.stretch(t)
+    for (const [begin, end] of this.holes) {
+      if (end <= t) from = Math.max(from, end)
+      else to = Math.min(to, begin)
+    }
+    return [from, to]
+  }
+
   /** The set that counts at a moment. */
   at(t: number) {
     const { sets } = this

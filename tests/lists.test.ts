@@ -68,7 +68,8 @@ describe('lists', () => {
     const titles = (m: Moment) => new Map(list('craft', undefined, m).map((s) => [s.title, names([s])]))
     const now = titles(today)
     expect(now.get('Leaving the solar system')).toEqual(['Voyager 1', 'Voyager 2', 'Pioneer 10', 'Pioneer 11', 'New Horizons'])
-    expect(now.get('Around Earth')).toEqual(['ISS', 'Hubble'])
+    // The lowest first.
+    expect(now.get('Around Earth')).toEqual(['Tiangong', 'ISS', 'Hubble', 'GOES-19', 'Chandra'])
     expect(now.get('No data for this date')).toEqual(expect.arrayContaining(['Cassini', 'Galileo', 'MESSENGER']))
     // Jupiter gave Voyager 1 its last push in March 1979, and Pioneer 11 even came closer to the Sun again after its visit there.
     expect(titles(at('1978-06-01')).get('Leaving the solar system')).toEqual(['Pioneer 10'])
@@ -77,8 +78,8 @@ describe('lists', () => {
     expect(saturn.about).toBe('Near Saturn')
     // Cassini flew from October 1997 to September 2017.
     expect(all(list('craft')).find(({ name }) => name === 'Cassini')!.value).toBe('1997 to 2017')
-    expect(names(list('craft', undefined, at('1951-01-01')))).toHaveLength(24)
-    expect(titles(at('1951-01-01')).get('No data for this date')).toHaveLength(24)
+    expect(names(list('craft', undefined, at('1951-01-01')))).toHaveLength(28)
+    expect(titles(at('1951-01-01')).get('No data for this date')).toHaveLength(28)
     // Mariner 2 has data for a few months of one year. Alone on the list, it still says what its number means.
     expect(all(list('craft')).find(({ name }) => name === 'Mariner 2')!.value).toBe('1962')
     const past = list('craft', undefined, at('1962-10-01T12:00Z'))
@@ -92,7 +93,7 @@ describe('lists', () => {
     const early = { t: today.t, system: new SolarSystem(new Map()) }
     const sections = wayOf({ shelf: 'craft' }).sections(early)
     expect(sections).toHaveLength(1)
-    expect(all(sections)).toHaveLength(24)
+    expect(all(sections)).toHaveLength(28)
     expect(all(sections).every(({ value }) => !/km/.test(value!))).toBe(true)
   })
 
@@ -123,7 +124,10 @@ describe('values', () => {
       const rows = (shelf: (typeof SHELVES)[number]['id'], way?: string) => all(list(shelf, way, m)).filter((r): r is typeof r & { to: BodyId } => typeof r.to === 'string')
       for (const { to, value } of rows('stars', 'near')) expect(card(to, 'From Earth', m)!.startsWith(`${value} (`), `${to} ${value}`).toBe(true)
       for (const { to, value } of rows('stars', 'bright')) expect(card(to, 'Brightness from Earth'), to).toBe(value)
-      const flying = rows('craft').filter(({ value }) => /km$/.test(value!))
+      const low = list('craft', undefined, m).find(({ title }) => title === 'Around Earth')!.rows
+      expect(low.length).toBeGreaterThan(2)
+      for (const { to, value } of low) expect(value, String(to)).toBe(card(to as BodyId, 'Above the ground', m))
+      const flying = rows('craft').filter((r) => /km$/.test(r.value!) && !low.some(({ to }) => to === r.to))
       expect(flying.length).toBeGreaterThan(7)
       for (const { to, value } of flying) {
         const km = (text: string) => { const [, x, unit] = /^([\d,.]+) (billion|million)? ?km/.exec(text)!; return Number(x.replaceAll(',', '')) * { billion: 1e9, million: 1e6 }[unit]! }
@@ -210,7 +214,7 @@ describe('places to start', () => {
     expect(near('saturn')).toEqual(['Around Saturn', 'Titan', 'Rhea', 'Iapetus', 'Dione', 'All its moons', 'Saturn’s magnetosphere'])
     // From a moon, its neighbors, and from a border, its planet.
     for (const id of ['titan', 'saturnfield'] as const) expect(near(id)).toEqual(near('saturn'))
-    expect(near('earth')).toEqual(['Around Earth', 'Moon', 'ISS', 'Hubble', 'Earth’s magnetosphere'])
+    expect(near('earth')).toEqual(['Around Earth', 'Moon', 'ISS', 'Hubble', 'Tiangong', 'GOES-19', 'Chandra', 'Earth’s magnetosphere'])
     for (const id of ['moon', 'iss'] as const) expect(near(id)).toEqual(near('earth'))
     expect(near('mars')).toEqual(['Around Mars', 'Phobos', 'Deimos'])
     expect(near('figure-ori')).toEqual(['Stars of Orion', 'Rigel', 'Betelgeuse', 'Bellatrix', 'Alnilam', 'All its stars with a name'])

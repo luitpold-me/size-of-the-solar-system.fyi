@@ -138,9 +138,9 @@ class Orbit extends Line {
   private readonly step: number
   private readonly places: Float64Array
   private readonly kept: Float64Array
-  /** Where the data of a few moons begins and ends, no further than half an orbit from a date the app can show. */
-  private readonly start: number
-  private readonly end: number
+  /** Where the data around the moment begins and ends. For a few moons, that is no further than half an orbit from a date the app can show. */
+  private start: number
+  private end: number
   /** A planet and a moon that circle a point between them have the same orbit, each its part of it, on opposite sides. For all others it is 1. */
   private readonly part: number
 
@@ -179,6 +179,7 @@ class Orbit extends Line {
 
   at(t: number, center: Vec3, focus: Vec3, height: number): Path {
     const { half, step, places, kept } = this
+    ;[this.start, this.end] = this.system.curve(this.id).stretch(t)
     const [back, ahead] = [Math.min(half, t - this.start), Math.min(half, this.end - t)]
     const fixed: Fixed = {
       from: Math.ceil((t - back) / step),
