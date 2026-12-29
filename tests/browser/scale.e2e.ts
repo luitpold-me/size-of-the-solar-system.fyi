@@ -135,10 +135,14 @@ test('in the free view the scale goes to the ground and no further', async ({ pa
   expect(length(await eyeFrom(page, 'mars')) / 3389.5).toBeGreaterThan(1.04)
   // Down here it is the ground: from 170 km above it, about 140 km from top to bottom.
   await expect.poll(async () => 10 ** Number(await track(page).getAttribute('aria-valuenow'))).toBeLessThan(160)
+  // One turn of the wheel is 2.5 times as much ground, so the eye is about 2.5 times as high above it.
+  const high = async () => length(await eyeFrom(page, 'mars')) - 3396.2
+  const low = await high()
   const { x, y } = await box(page)
   await page.mouse.move(x + 300, y + 8)
   await page.mouse.wheel(0, 400)
-  await expect.poll(async () => length(await eyeFrom(page, 'mars')) / 3389.5).toBeGreaterThan(1.2)
+  await expect.poll(async () => (await high()) / low).toBeGreaterThan(2.3)
+  expect((await high()) / low).toBeLessThan(2.8)
 })
 
 test.describe('with motion', () => {

@@ -840,7 +840,7 @@ async function start() {
   const AIDS_KM = 0.02 * OVERVIEW_KM
   const [tourBox, labelBox] = [$('#tour'), $('#labels')]
   const [tourLine, tourMore] = [$('#tour-line'), $('#tour-more')]
-  const sunlightTo = (id: BodyId) => formatDuration(system.distance('sun', id, t) / C_KM_S)
+  const sunlightTo = (id: BodyId) => formatDuration(system.sunlight(id, t))
   /** What it says from which second on. */
   const flightLines = ({ arrives, leaves, seconds }: ReturnType<typeof firstFlight>): [number, string][] => [
     [0, tr('The Sun. Its light starts here, and so do we.')],
@@ -1903,7 +1903,9 @@ async function start() {
             const sets = setsOf(id, system)
             if (sets) return tell(far, tr`${formatKm(Math.round(altitude(id, t, system)))} above the ground. One orbit takes ${formatDuration(Math.round(DAY / sets.at(t).turns))}.`)
             if (isProbe(id) && isPoint(id)) return tell(far, tr`${formatKm(km)} from Earth. Only its place is shown here.`, lightTime(km))
-            tell(far, `${formatKm(km)} ${id === 'earth' ? tr('to the Moon') : tr('from Earth')}`, lightTime(km))
+            const says = id === 'earth' ? tr`${formatKm(km)} to the Moon` : tr`${formatKm(km)} from Earth`
+            // In other languages, it can begin with a word, which stands in the middle of a line elsewhere.
+            tell(far, says[0].toLocaleUpperCase(locale) + says.slice(1), lightTime(km))
           },
         }
       }
@@ -3576,7 +3578,7 @@ async function start() {
   const namesWide = () => Math.max(...ROW.map(({ id }) => labels.widthOf(id))) + 12
   /** The planets below each other have their names in a column beside them, with room for a finger on each. Lines lead there. */
   function nameColumn(arrived: (i: number) => boolean): Placement[] {
-    const MOST = 46
+    const [MOST, LEAST] = [46, 28]
     const [top, bottom] = [area.top, area.top + area.height]
     const all = places.map((p, i) => {
       // Most of the Sun is off the screen, so its line begins at the edge.
@@ -3584,10 +3586,17 @@ async function start() {
       return { ...p, i, from: { x, y: p.id === 'sun' ? p.y + Math.sqrt(Math.max(0, p.radius ** 2 - 70 ** 2)) - 4 : p.y } }
     }).filter(({ from }) => from.y > 0 && from.y < innerHeight)
     // Next to the planet if there is room, else as close as the others allow.
-    const pitch = Math.min(MOST, area.height / all.length)
     const ys = all.map(({ from }) => from.y)
-    ys.forEach((y, i) => (ys[i] = Math.max(y, i ? ys[i - 1] + pitch : top + pitch / 2)))
-    for (let i = ys.length - 1; i >= 0; i--) ys[i] = Math.min(ys[i], i < ys.length - 1 ? ys[i + 1] - pitch : bottom - pitch / 2)
+    /** Whether a name would stand beside another planet than its own. The small ones have no height of their own to stand at. */
+    const strays = () => all.some(({ radius, from }, i) => radius > 12 && Math.abs(ys[i] - from.y) > radius)
+    let pitch = Math.min(MOST, area.height / all.length)
+    for (;;) {
+      ys.forEach((_, i) => (ys[i] = Math.max(all[i].from.y, i ? ys[i - 1] + pitch : top + pitch / 2)))
+      for (let i = ys.length - 1; i >= 0; i--) ys[i] = Math.min(ys[i], i < ys.length - 1 ? ys[i + 1] - pitch : bottom - pitch / 2)
+      if (pitch <= LEAST || !strays()) break
+      // A finger still finds each, because every point belongs to the closest one.
+      pitch = Math.max(LEAST, pitch - 3)
+    }
     return all.map(({ i, ...p }, at) => ({ ...p, ...p.from, radius: 0, visible: arrived(i), bare: true, name: { x: area.left + area.width, y: ys[at] } }))
   }
 

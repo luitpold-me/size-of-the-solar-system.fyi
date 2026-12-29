@@ -390,6 +390,12 @@ export class SolarSystem {
     return met && { direction: unit(met.way), seconds: met.seconds, startKm }
   }
 
+  /** How long sunlight needs to a body, seconds, from surface to surface as on a ride. Right before the data ends, without its motion on the way. */
+  sunlight(id: BodyId, t: number) {
+    const edge = outlineOf(id)
+    return this.aimLight(id, t, edge)?.seconds ?? (this.distance('sun', id, t) - radiusOf('sun') - edge) / C_KM_S
+  }
+
   /**
    * When light that leaves `from` at `t0` meets a body, and the way to it. `ahead` km of the way are
    * already behind it, or are not needed because the surface comes before the center. Null when the

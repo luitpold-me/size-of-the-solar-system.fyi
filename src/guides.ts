@@ -62,7 +62,7 @@ const years = (t: number, since: string) => Math.floor((t - day(since)) / 365.25
 const since = (t: number, date: string, text: string) => (t < day(date) ? '' : ` ${text}`)
 /** What was never so may be so one day, so this is only said up to the present. */
 const soFar = (t: number, text: string) => (t < now() + 1 ? ` ${text}` : '')
-const sunlight = (id: BodyId, system: SolarSystem, t: number) => formatDuration(system.distance('sun', id, t) / C_KM_S)
+const sunlight = (id: BodyId, system: SolarSystem, t: number) => formatDuration(system.sunlight(id, t))
 
 /** Around the Sun, with room for a circle through a body. */
 const within = (id: BodyId, room = 2.4) => ({ center: 'sun' as const, km: (system: SolarSystem, t: number) => system.distance('sun', id, t) * room })
