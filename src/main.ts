@@ -2347,6 +2347,8 @@ async function start() {
   function satellitesButton() {
     const el = mainButton('satellites', tr('Satellites'), () => menu.set('satellites', !settings.satellites), 'swarm')
     el.ariaPressed = String(settings.satellites)
+    // On phones, there is no room for the word.
+    el.ariaLabel = tr('Satellites')
     return el
   }
 

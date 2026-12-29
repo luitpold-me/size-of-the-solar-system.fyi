@@ -534,7 +534,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #title .act svg { width: 16px; height: 16px; }
   /* Beside two others, there is only room for its icon. */
   #title .act > .swarm { justify-content: center; width: var(--button); padding: 0; }
-  #title .act > .swarm > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #title .act > .swarm > span { display: none; }
   /* In line with the buttons of the title, which leave it the room. */
   #title .act { padding-right: 42px; }
   #title:not(:has(.act)) > .far { margin-right: 42px; }
