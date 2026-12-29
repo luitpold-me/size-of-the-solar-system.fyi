@@ -4,7 +4,7 @@ import { info, type BodyId } from './bodies.ts'
 import { OORT, borderOf, type BorderId } from './borders.ts'
 import { formatDuration, lightTime, monthDay, type SourceId } from './facts.ts'
 import type { Mode } from './camera.ts'
-import { figureOf, sunIn, type FigureId } from './figures.ts'
+import { DIPPER, figureOf, sunIn, type FigureId } from './figures.ts'
 import { CENTER_LY } from './galactic.ts'
 import { AU_KM, C_KM_S, LY_KM, length, physical, radiusOf, type SolarSystem } from './system.ts'
 import { RANGE, fromUnix, now } from './time.ts'
@@ -21,6 +21,8 @@ export interface Stop {
   apart?: boolean
   /** The stars its text speaks of. Their names come first where not all have room. */
   stars?: BodyId[]
+  /** It is about the part of the constellation that has a name of its own. The other lines step back, and only `stars` have names. */
+  part?: boolean
   /** What the view turns around, and how many km it shows. Missing: `about` fills the view, or a moment of the flight brings its own. */
   view?: { center: BodyId; km(system: SolarSystem, t: number): number }
   /** On a tour through millions of years: how many years from now, whether it is about the sky of the Sun, and else how many light-years it shows. */
@@ -146,8 +148,6 @@ export const BASICS: Guide = {
   ],
 }
 
-/** The seven stars of the Big Dipper. */
-const DIPPER: BodyId[] = ['star-dubhe', 'star-merak', 'star-phecda', 'star-megrez', 'star-alioth', 'star-mizar', 'star-alkaid']
 /** When Gliese 710 passes the Sun: the closest of all. */
 const PASS_710 = moments.passes.reduce((a, b) => (b[2] < a[2] ? b : a))
 const n0 = (x: number) => x.toLocaleString(locale)
@@ -298,11 +298,15 @@ export const GUIDES: Trip[] = [
         text: () => tr('Now the lion falls apart. The warm lines lead from the Sun to each of its stars. Only from near the Sun do they line up, so nobody out there would see a lion.'),
       },
       {
-        title: tr('The Big Dipper'), about: 'figure-uma', stars: DIPPER, source: ['dr4', 'hipparcos', 'ursaMajorGroup'],
+        title: tr('The Big Dipper'), about: 'figure-uma', stars: DIPPER, part: true, source: ['dr4', 'hipparcos', 'ursaMajorGroup'],
         text: (system, t) => tr`Not every pattern is by chance. The Big Dipper has seven stars and is part of Ursa Major. All but Dubhe and Alkaid, at its two ends, travel together, about ${sig(away('star-merak', system, t), 1)} light-years from us. They were probably born together, some 400 million years ago.`,
       },
       {
-        title: tr('Orion'), about: 'figure-ori', apart: true, stars: ['star-betelgeuse', 'star-rigel', 'star-siguai'], source: ['figures', 'dr4', 'hipparcos', 'harper'],
+        title: tr('Orion'), about: 'figure-ori', stars: ['star-betelgeuse', 'star-rigel', 'star-alnitak', 'star-alnilam', 'star-mintaka'], source: ['figures', 'orion'],
+        text: () => tr('The Hunter, seen from Earth. Betelgeuse marks one of his shoulders and Rigel a foot. The three stars in a row between them are his belt. All of them look equally far away.'),
+      },
+      {
+        title: tr('Orion from the side'), about: 'figure-ori', apart: true, stars: ['star-betelgeuse', 'star-rigel', 'star-siguai'], source: ['figures', 'dr4', 'hipparcos', 'harper'],
         text: (system, t) => tr`Betelgeuse is about ${sig(away('star-betelgeuse', system, t), 2)} light-years away, Rigel ${sig(away('star-rigel', system, t), 2)}, and Siguai, in the raised club, about ${sig(away('star-siguai', system, t), 2)}. From the side, nothing is left of the Hunter. One star is left out, because its distance is not well known.`,
       },
       {
@@ -330,7 +334,7 @@ export const GUIDES: Trip[] = [
     id: 'ages', address: 'the-sky-in-a-million-years', name: tr('The sky in a million years'), about: tr('Constellations fall apart, and a star comes very close'), mode: 'free', ages: true,
     stops: [
       {
-        title: tr('The Big Dipper today'), about: 'figure-uma', years: 0, stars: DIPPER, source: ['dr4', 'hipparcos'],
+        title: tr('The Big Dipper today'), about: 'figure-uma', years: 0, stars: DIPPER, part: true, source: ['dr4', 'hipparcos'],
         text: () => tr('The stars seem to stand still. In truth, each of them races through space, as the Sun does. They are only so far away that nobody sees it in a lifetime. So let us wait a little longer.'),
       },
       {
@@ -338,7 +342,7 @@ export const GUIDES: Trip[] = [
         text: () => tr('A small red star comes by. Ross 248 is about 10 light-years away today. By then, it will only be 3, closer than Proxima Centauri, and for some thousand years it will be the closest star to the Sun.'),
       },
       {
-        title: tr('In 100,000 years'), about: 'figure-uma', years: 100_000, stars: DIPPER, source: ['dr4', 'hipparcos', 'ursaMajorGroup'],
+        title: tr('In 100,000 years'), about: 'figure-uma', years: 100_000, stars: DIPPER, part: true, source: ['dr4', 'hipparcos', 'ursaMajorGroup'],
         text: () => tr('The Big Dipper has lost its shape. Dubhe and Alkaid, at its two ends, go their own ways. The five between them travel together, because they were probably born together. The lines stay tied to their stars, so you can see where each of them went.'),
       },
       {

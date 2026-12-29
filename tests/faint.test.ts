@@ -402,7 +402,7 @@ test('a click means the star that a slow and simple search finds, on a map and i
     camera.restore(mode, 0.7, 0.4, ly * LY_KM, [0, 0, 0])
     const { right, up, forward } = camera.basis()
     const f: Frame = { focus: [0, 0, 0], basis: camera.basis(), height: camera.height, k: camera.k, aspect: 1.5, shift: [0, 0] }
-    all.draw(0, f, 0, null, 0, false, false, false, [], 1)
+    all.draw(0, f, 0, null, 0, 0, false, false, false, [], 1)
     // How bright each star in view looks, and where it is, straight from the words: distance from the eye, and on a map from everywhere alike.
     const [half, eye] = [camera.height / 2 / LY_KM, camera.k ? 1 / camera.k / LY_KM : 0]
     const dots = [stars, table].flatMap((t, i) => Array.from({ length: t.count }, (_, n) => {

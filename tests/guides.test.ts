@@ -194,7 +194,7 @@ test('what the tour through the constellations says about the stars is right', (
   // Light-years from Wikipedia: Regulus 79, the Big Dipper group 80, Rigel 860 to 1,200. Betelgeuse is explained in accuracy.test.ts.
   expect(stop('constellations', 'Leo').text(system, t)).toMatch(/Regulus is 79 light-years away, and Eta Leonis 1,\d00\./)
   expect(stop('constellations', 'The Big Dipper').text(system, t)).toContain('about 80 light-years from us')
-  const orion = stop('constellations', 'Orion').text(system, t).match(/Betelgeuse is about (\d+) light-years away, Rigel ([\d,]+), and Siguai, .* about ([\d,]+)\./)!
+  const orion = stop('constellations', 'Orion from the side').text(system, t).match(/Betelgeuse is about (\d+) light-years away, Rigel ([\d,]+), and Siguai, .* about ([\d,]+)\./)!
   const [betelgeuse, rigel, siguai] = orion.slice(1).map((x) => Number(x.replace(',', '')))
   expect(betelgeuse).toBe(720)
   expect(rigel).toBeGreaterThan(860)

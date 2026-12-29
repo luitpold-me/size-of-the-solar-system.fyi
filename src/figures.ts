@@ -2,6 +2,7 @@
 
 import data from './data/figures.json' with { type: 'json' }
 import { TAN, basisOf, toView, type Basis } from './camera.ts'
+import type { BodyId } from './bodies.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { NOWHERE, type StarTable } from './stars.ts'
 import { LY_KM, add, dot, length, scale, sub, unit, type SolarSystem } from './system.ts'
@@ -36,6 +37,8 @@ export const FIGURES: Figure[] = data.map(({ id, name, english, also, lines, sun
   id: `figure-${id}` as FigureId, name: tr(name), key: name, english, kind: 'Constellation', also: [`The ${english}`, also].join(' '), part: also, rank: 0.8, lines, sun, stars: [...new Set(lines.flat())],
   wikipedia: `https://en.wikipedia.org/wiki/${name.replace(/ /g, '_')}${plain.has(name) ? '' : '_(constellation)'}`,
 }))
+/** The seven stars of the Big Dipper, the only part of a constellation that has lines of its own here. */
+export const DIPPER: BodyId[] = ['star-dubhe', 'star-merak', 'star-phecda', 'star-megrez', 'star-alioth', 'star-mizar', 'star-alkaid']
 const BY_ID = new Map(FIGURES.map((f) => [f.id as string, f]))
 export const figureOf = (id: string) => BY_ID.get(id)
 
