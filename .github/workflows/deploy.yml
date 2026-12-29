@@ -1,6 +1,7 @@
 # Puts a new version online: builds the site, copies it to Hostinger, and creates the release with the notes from
 # docs/releases. A version is new until it has a tag. What goes online is the commit that has set its number, and
 # nothing that was merged after it. A push to main that keeps a number with a tag changes nothing on the site.
+# A heading above the notes, like "# Here be dragons", names the release.
 #
 # Started by hand, it does the same: it tries a new version again, or copies one with a tag once more.
 #
@@ -129,7 +130,11 @@ jobs:
           NUMBER: ${{ needs.version.outputs.number }}
           REF: ${{ needs.version.outputs.ref }}
         run: |
-          gh release create "v$NUMBER" --target "$REF" --title "$NUMBER" --notes-file "docs/releases/$NUMBER.md" --latest || {
-            echo "::error::Version $NUMBER is online, but has no release. Create it by hand: https://github.com/$GH_REPO/releases/new?tag=v$NUMBER&target=$REF&title=$NUMBER"
+          # A heading above the notes is the name of the version. It goes into the title, and not into the text again.
+          name=$(sed -n '1s/^# //p' "docs/releases/$NUMBER.md")
+          title="$NUMBER${name:+: $name}"
+          sed '1{/^# /d};/./,$!d' "docs/releases/$NUMBER.md" > "$RUNNER_TEMP/notes.md"
+          gh release create "v$NUMBER" --target "$REF" --title "$title" --notes-file "$RUNNER_TEMP/notes.md" --latest || {
+            echo "::error::Version $NUMBER is online, but has no release. Create it by hand: https://github.com/$GH_REPO/releases/new?tag=v$NUMBER&target=$REF&title=$(jq -rn --arg title "$title" '$title | @uri')"
             exit 1
           }

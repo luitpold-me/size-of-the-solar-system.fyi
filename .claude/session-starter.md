@@ -79,6 +79,9 @@ For normal and large tasks, after your own checks pass and before calling the wo
      basically a new site.
   3. Write the notes for visitors into `docs/releases/1.7.0.md`, about everything since the last tag
      (`git log v1.6.0..`), in the style of the ones before. Without them, the checks fail.
+     A version with something new gets a name, a version with only fixes needs none. The name is a heading in the first
+     line, like `# Here be dragons`, with an empty line below, and the release is then called "1.10.0: Here be dragons".
+     It is short, in sentence case, and says or hints at what is new. The user picks it: suggest two or three.
   4. Set the number with `npm version 1.7.0 --no-git-tag-version`. Commit it with the notes and nothing else, and push
      to `main`. If `main` has moved on by then, begin again with what is new there.
   5. Look at the live site and at the release. The version in the menu leads there.

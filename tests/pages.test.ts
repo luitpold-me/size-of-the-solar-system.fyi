@@ -102,6 +102,8 @@ describe('pages', () => {
       expect(file).toMatch(/^\d+\.\d+\.\d+\.md$/)
       const text = readFileSync(`docs/releases/${file}`, 'utf8')
       expect(text, file).toMatch(/^\*\*(New|Better)\*\*$/m)
+      // The name of the version, if it has one. The workflow "Deploy" makes it part of the title of the release.
+      if (/^#/m.test(text)) expect(text, file).toMatch(/^# \S.{1,38}\S\n\n[^#\s]/)
       for (const [, path, hash] of text.matchAll(/https:\/\/size-of-the-solar-system\.fyi\/([^\s)#]*)(#[^\s)]+)?/g)) {
         expect(paths.has(path), `${file}: ${path}`).toBe(true)
         if (hash && !numbered.has(hash)) expect(readView(hash), `${file}: ${hash}`).not.toBeNull()
