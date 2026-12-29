@@ -19,7 +19,7 @@ import { AU_KM, C_KM_S, dot, isPoint, length, LY_KM, outlineOf, physical, radius
 import { PARSEC_LY } from './star-files.ts'
 import { pairOf, partnerOf } from './pairs.ts'
 import type { Straight } from './stars.ts'
-import { RANGE, toUnix } from './time.ts'
+import { RANGE, dateAt, toUnix } from './time.ts'
 import { KM, formatHeat, formatKm, formatMass, formatRange, formatSides, formatSize, formatSpeed, n0, sig, trillions } from './units.ts'
 import { dateIn, tr } from './words.ts'
 
@@ -831,7 +831,7 @@ const CRAFT: Record<ModelId, { by: SourceId | SourceId[]; what?: string; size: O
   },
 }
 
-const inUTC = (options: Intl.DateTimeFormatOptions) => (t: number) => dateIn(new Date(toUnix(t) * 1000), options)
+const inUTC = (options: Intl.DateTimeFormatOptions) => (t: number) => dateIn(dateAt(t), options)
 export const monthOf = inUTC({ month: 'long', year: 'numeric' })
 export const dayOf = inUTC({ month: 'long', day: 'numeric', year: 'numeric' })
 export const shortDay = inUTC({ month: 'short', day: 'numeric', year: 'numeric' })

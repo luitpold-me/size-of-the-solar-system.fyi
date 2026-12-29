@@ -388,6 +388,8 @@ test('a date leads from millions of years back to the planets', async ({ page })
   await page.keyboard.press('Enter')
   await expect(flag(page)).toBeHidden()
   await expect(clock(page)).toContainText('Jul 20, 1969')
+  // Time stood because of the timeline, and not because somebody wanted it to.
+  await expect(page.locator('#clock span')).toBeEmpty()
   await search(page, 'earth')
   await expect(title(page)).toHaveText('Earth')
   await expect(clock(page)).toContainText('Jul 20, 1969')

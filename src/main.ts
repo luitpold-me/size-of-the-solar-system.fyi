@@ -70,7 +70,7 @@ import { Sky } from './sky.ts'
 import { strangerId, strangerOf } from './sorts.ts'
 import { LoadError, Straight, distances, readStars, starCurves } from './stars.ts'
 import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, LY_KM, orbitKm, outlineOf, physical, radiusOf, reachOf, scale, sub, farOf, tallOf, unit, wholeOf } from './system.ts'
-import { RANGE, fromUnix, now, toUnix } from './time.ts'
+import { RANGE, dateAt, fromUnix, now, toUnix } from './time.ts'
 import { KM, formatKm, formatSize, formatSpeed, sig, us } from './units.ts'
 import { firstFlight } from './tour.ts'
 import { Voyage, isGoal, nextFlight, type Transfer } from './transfer.ts'
@@ -357,14 +357,20 @@ async function start() {
     // Whoever looked at the sky from beside the Sun would find nothing there but the same sky without its years.
     const home = ages && fromHome()
     const chart = home && figure()
-    const still = paused
+    // Among the stars, time also stands after a press on the timeline.
+    const still = paused && !ages
+    const lit = flash !== null
     if (home) today('earth')
     endFlash()
     jumpTo(date)
+    // Nothing leads back to that light any more.
+    if (lit) render()
     gear = 1
     paused = still
     if (home) chart ? seeFigure(chart.id) : overview()
   }
+  /** Before something is drawn at another date: what the view follows may have no place there. */
+  const letGoAt = (date: number) => { if (target !== 'photon' && !system.exists(target, date)) follow('sun') }
   function goNow() {
     goToDate(now())
     paused = false
@@ -388,7 +394,7 @@ async function start() {
   /** What lies open beside the view: all about what is chosen, or a list. */
   let sheet: 'details' | 'sources' | 'light' | null = null
   /** A guided tour, where it is, and what its stop is about. It stays while other cards are open. */
-  let guide: { of: Guide; step: number; body: BodyId | null; border: BorderId | null; figure: FigureId | null; vista: VistaId | null } | null = null
+  let guide: { of: Guide; step: number; body: BodyId | null; border: BorderId | null; figure: FigureId | null; vista: VistaId | null; /** Somebody has picked a date at this stop. */ dated?: boolean } | null = null
   /** What goes on in the meantime. */
   const meanwhile = (): Subject | null => (ride ? { kind: 'ride' } : flash ? { kind: 'flash' } : guide ? { kind: 'guide' } : null)
   /** It comes back when everything else closes. Only what a stop says about the planets side by side is wrong anywhere else. */
@@ -622,6 +628,7 @@ async function start() {
 
   function begin(of: Guide) {
     leave()
+    letGoAt(now())
     // Before the tour begins, or the end of the years would end it, too.
     goNow()
     guide = stopOf(of, 0)
@@ -677,7 +684,11 @@ async function start() {
 
   /** The fast time of a stop ends with it. */
   function slowAgain() {
-    if (guide?.of.stops[guide.step].pace) goNow()
+    if (!guide?.of.stops[guide.step].pace) return
+    // Whoever has picked a date there keeps it.
+    if (!guide.dated) return goNow()
+    gear = 1
+    paused = false
   }
 
   function endGuide() {
@@ -2957,7 +2968,7 @@ async function start() {
     wants: loadLists,
     others(query) {
       typed = dateIn(query, now())
-      const date = typed === null ? [] : [{ id: 'date', name: tr('Go to a date'), kind: dayText(typed) }]
+      const date = typed === null ? [] : [{ id: 'date', name: tr('Go to a date'), kind: dayText(typed), first: true }]
       if (!catalog) {
         // Once more, if they could not be loaded.
         loadCatalog()
@@ -3022,6 +3033,12 @@ async function start() {
       return of ?? null
     },
     go(date, constellation) {
+      if (constellation) {
+        leave()
+        today()
+        letGoAt(date)
+      }
+      if (guide) guide.dated = true
       goToDate(date)
       sound.play('go')
       if (constellation) {
@@ -4136,7 +4153,7 @@ async function start() {
     sinceText += dt
     if (sinceText > 0.1) {
       sinceText = 0
-      set(clockTime, ages ? yearText() : dates[settings.clock].format(new Date(toUnix(t) * 1000)))
+      set(clockTime, ages ? yearText() : dates[settings.clock].format(dateAt(t)))
       if (ages) {
         meetHero()
         timeline.say()

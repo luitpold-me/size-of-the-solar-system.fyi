@@ -1,38 +1,52 @@
 /** The small form below the clock, for whoever wants to go to a date of their own. */
-import { RANGE, fromUnix, toUnix } from './time.ts'
+import { RANGE, dateAt, fromUnix } from './time.ts'
 import { button, node } from './ui.ts'
-import { locale, tr } from './words.ts'
+import { language, locale, tr } from './words.ts'
 
 const digits = (x: number, count = 2) => String(x).padStart(count, '0')
 
 /** A date as the fields of a form want it, by the clock of the place where the visitor is. */
 export function fieldsOf(t: number) {
-  // Rounded, or midnight could end up a millisecond earlier, on the day before.
-  const d = new Date(Math.round(toUnix(t) * 1000))
+  const d = dateAt(t)
   return { day: `${digits(d.getFullYear(), 4)}-${digits(d.getMonth() + 1)}-${digits(d.getDate())}`, time: `${digits(d.getHours())}:${digits(d.getMinutes())}` }
 }
 
+/** The data begins and ends at midnight in Greenwich. Elsewhere, that is some hours into a day, and all of this day can be picked. */
+const [FIRST, LAST] = [fieldsOf(RANGE.start).day, fieldsOf(RANGE.end - 1e-3).day]
+
 /** The other way around. Null for whatever is no date, or none with data. */
 export function dateFrom(day: string, time: string): number | null {
-  if (!/^\d{4}-\d\d-\d\d$/.test(day) || !/^\d\d:\d\d/.test(time)) return null
-  const t = fromUnix(new Date(`${day}T${time}`).getTime() / 1000)
-  // The data begins and ends at midnight in Greenwich. Elsewhere, that is some hours into a day, and all of this day can be picked.
-  return t > RANGE.start - 1 && t < RANGE.end + 1 ? Math.max(RANGE.start, Math.min(RANGE.end, t)) : null
+  if (!/^\d{4}-\d\d-\d\d$/.test(day) || !/^\d\d:\d\d/.test(time) || day < FIRST || day > LAST) return null
+  const d = new Date(`${day}T${time}`)
+  // Browsers do not agree on February 30: for some it is in March, for others it is nothing.
+  if (Number.isNaN(d.getTime()) || new Date(`${day}T12:00Z`).toISOString().slice(0, 10) !== day) return null
+  return Math.max(RANGE.start, Math.min(RANGE.end, fromUnix(d.getTime() / 1000)))
 }
 
-/** What somebody has typed into the search, if that is a year or a date: "1985", "June 12 1985", or "1985-06-12". A year alone means this day in it. */
+const MONTHS = [/^jan(uary)?$/, /^feb(ruary)?$/, /^mar(ch)?$/, /^apr(il)?$/, /^may$/, /^june?$/, /^july?$/, /^aug(ust)?$/, /^sept?(ember)?$/, /^oct(ober)?$/, /^nov(ember)?$/, /^dec(ember)?$/]
+/**
+ * What somebody has typed into the search, if that is a year or a date: "1985", "June 12, 1985", "1985-06-12", or "12 tháng 6 năm 1985".
+ * A year alone means this day in it. In English, nobody can say which of two numbers is the month, so it has to have a name.
+ */
 export function dateIn(query: string, today: number): number | null {
-  const text = query.trim()
-  const { day, time } = fieldsOf(today)
-  if (/^\d{4}$/.test(text)) return dateFrom(`${text}${day.slice(4)}`, time)
-  if (/^\d{4}-\d\d-\d\d$/.test(text)) return dateFrom(text, time)
-  // Nobody can say which of two numbers is the month, so it has to have a name.
-  if (!/^(\d{1,2}(st|nd|rd|th)?,? )?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,? (\d{1,2}(st|nd|rd|th)?,? )?\d{4}$/i.test(text)) return null
-  const said = Date.parse(text.replace(/(\d)(st|nd|rd|th)\b/i, '$1'))
-  return Number.isNaN(said) ? null : dateFrom(fieldsOf(fromUnix(said / 1000)).day, time)
+  const text = query.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/\b(ngay|nam)\b|[.,\s]+/g, ' ').replace(/ +/g, ' ').trim()
+  const now = fieldsOf(today)
+  const at = (year: string, month: number | string, day: number | string = 1) => dateFrom(`${year}-${digits(Number(month))}-${digits(Number(day))}`, now.time)
+  const only = (form: RegExp) => form.exec(text)?.slice(1)
+  const year = only(/^(\d{4})$/)
+  // On February 29, most years have no such day.
+  if (year) return at(year[0], now.day.slice(5, 7), now.day.slice(8)) ?? at(year[0], now.day.slice(5, 7), 28)
+  const iso = only(/^(\d{4})-(\d\d?)-(\d\d?)$/)
+  if (iso) return at(iso[0], iso[1], iso[2])
+  const numbered = only(/^(?:(\d\d?) )?thang (\d\d?) (\d{4})$/) ?? (language === 'vi' ? only(/^(\d\d?)[/ -](\d\d?)[/ -](\d{4})$/) : undefined)
+  if (numbered) return at(numbered[2], numbered[1], numbered[0])
+  const named = only(/^(?:(\d\d?)(?:st|nd|rd|th)? )?([a-z]+)(?: (\d\d?)(?:st|nd|rd|th)?)? (\d{4})$/)
+  if (!named || (named[0] && named[2])) return null
+  const month = MONTHS.findIndex((name) => name.test(named[1])) + 1
+  return month ? at(named[3], month, named[0] ?? named[2]) : null
 }
 const plain = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' })
-export const dayText = (t: number) => plain.format(new Date(toUnix(t) * 1000))
+export const dayText = (t: number) => plain.format(dateAt(t))
 
 interface Actions {
   /** The date on the screen. */
@@ -56,7 +70,7 @@ export class Calendar {
     this.root = root
     this.on = on
     const { day, time } = this
-    Object.assign(day, { type: 'date', required: true, min: fieldsOf(RANGE.start).day, max: fieldsOf(RANGE.end).day })
+    Object.assign(day, { type: 'date', required: true, min: FIRST, max: LAST })
     Object.assign(time, { type: 'time', required: true })
     this.sun = button('', () => { if (form.reportValidity()) this.leave(this.seen?.id) }, 'details')
     const go = node('button', 'go', tr('Show it'))
@@ -76,7 +90,13 @@ export class Calendar {
       this.look()
     })
     // With a finger, the keyboard or the wheels of the phone would cover the rest at once.
-    root.addEventListener('toggle', (e) => { if ((e as ToggleEvent).newState === 'open' && !matchMedia('(pointer: coarse)').matches) day.focus() })
+    root.addEventListener('toggle', (e) => {
+      const { activeElement: at } = document
+      if ((e as ToggleEvent).newState === 'open') {
+        if (!matchMedia('(pointer: coarse)').matches) day.focus()
+      // Not every browser takes the focus from a field that is gone, and as long as it is there, no shortcut works.
+      } else if (at instanceof HTMLElement && root.contains(at)) at.blur()
+    })
   }
 
   /** Opens the form, at the date on the screen or at another one. */

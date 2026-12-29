@@ -311,3 +311,66 @@ test('the form for a date works by keyboard, refuses what has no data, and keeps
   await page.keyboard.press('Enter')
   await expect(page.locator('#clock')).toContainText('Jun 12, 1985')
 })
+
+/** Opens the form, fills it, and presses its button. */
+async function toDate(page: Page, day: string, time = '12:00', button: string | RegExp = 'Show it') {
+  await page.keyboard.press('t')
+  const form = page.locator('#when')
+  await form.getByLabel('Date').fill(day)
+  await form.getByLabel('Time of day').fill(time)
+  await form.getByRole('button', { name: button }).click()
+  await expect(form).toBeHidden()
+}
+
+test('a date leads to its constellation from anywhere, and Back leads to where somebody was', async ({ page }) => {
+  await start(page, 'free')
+  await page.waitForFunction(() => window.app.complete)
+  // On that day, the ISS was not even built.
+  await search(page, 'iss')
+  await expect(title(page)).toHaveText('ISS')
+  await toDate(page, '1990-06-12', '12:00', /^The Sun in/)
+  await expect(title(page)).toHaveText('Taurus')
+  await expect(page.locator('#labels .label.seen:text-is("Sun")')).toBeVisible()
+  await expect(page).toHaveURL(/taurus/)
+  await page.goBack()
+  await expect(title(page)).toHaveText('ISS')
+  await expect(page.locator('#clock')).toContainText(String(new Date().getUTCFullYear()))
+  // The same for a tour that starts today.
+  await page.goto('/#at=cassini&view=free&km=0.1&turn=30,20&card=cassini&time=2010-06-01T00:00:00Z')
+  await expect(title(page)).toHaveText('Cassini', { timeout: 30000 })
+  await openMenu(page, 'Tours')
+  await page.getByRole('button', { name: /^Eight planets/ }).click()
+  await expect(title(page)).toHaveText('The Sun')
+  await expect.poll(() => page.evaluate(() => Math.hypot(...window.app.eye()))).toBeLessThan(5e8)
+})
+
+test('midnight is on its own day, and nothing is left of a flash or of a tour that ended', async ({ page }) => {
+  await start(page, 'free')
+  await page.keyboard.press('Space')
+  await toDate(page, '1972-07-12', '00:00')
+  await expect(page.locator('#clock time')).toHaveText('Jul 12, 1972, 00:00')
+  await page.keyboard.press('n')
+  await page.keyboard.press('f')
+  await expect(title(page)).toHaveText('Flash from the Sun')
+  await search(page, 'saturn')
+  await expect(page.getByRole('button', { name: 'Back to the flash' })).toBeVisible()
+  await toDate(page, '1980-01-01')
+  await expect(page.getByRole('button', { name: 'Back to the flash' })).toHaveCount(0)
+  await expect(title(page)).toHaveText('Saturn')
+  // What only begins like a month leads to what it means, as before.
+  await page.keyboard.press('/')
+  await page.keyboard.type('juno 2016')
+  await expect(page.locator('#search')).toContainText('Juno')
+  await expect(page.locator('#search')).not.toContainText('Go to a date')
+})
+
+test('the date that somebody picks in the tour of the controls stays', async ({ page }) => {
+  await start(page, 'free')
+  await openMenu(page, 'Tours')
+  await page.getByRole('button', { name: /^Views and controls/ }).click()
+  for (let i = 0; i < 12 && (await title(page).textContent()) !== 'Time'; i++) await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(title(page)).toHaveText('Time')
+  await toDate(page, '1990-06-12')
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(page.locator('#clock')).toContainText('Jun 12, 1990')
+})

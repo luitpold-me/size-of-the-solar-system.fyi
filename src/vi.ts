@@ -1543,6 +1543,7 @@ export default words
 
 /** Names that people also search for: older ones, those from fairy tales and horoscopes, and those in the news. */
 export const others = {
+  'Go to a date': 'Sinh nhật, Lịch, Năm sinh',
   'Sun': 'Thái Dương',
   'Mercury': 'Thủy Tinh',
   'Venus': 'Kim Tinh, Sao Mai, Sao Hôm',

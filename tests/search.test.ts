@@ -176,3 +176,12 @@ test('letters are counted as they are mistyped', () => {
   expect(soundOf('beetlejuice')).toBe(soundOf('betelgeuse'))
   expect(soundOf('titan')).not.toBe(soundOf('triton'))
 })
+
+test('a date that somebody has typed comes before everything that has the same number in its name', () => {
+  const date = { id: 'date', name: 'Go to a date', kind: 'Dec 29, 2004', first: true }
+  const { hits, how } = look('2004', BODIES, [], [date, { id: 'star', name: 'HD 2004', kind: 'Star' }])
+  expect(how).toBe('found')
+  expect(hits[0].to).toBe('date')
+  expect(hits.length).toBeGreaterThan(20)
+  expect(hits.at(-1)!.to).toBe('star')
+})
