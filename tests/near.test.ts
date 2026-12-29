@@ -168,7 +168,10 @@ test('Earth hides the Sun from the ISS for a good third of every orbit, and nowh
   expect(lit(1.6e6, 0)).toBeLessThan(0.4)
   // NASA: "about 35 minutes" of 92 in the dark, https://www.nasa.gov/image-article/space-station-orbits-into-sunrise/
   const steps = 2000
-  const dark = Array.from({ length: steps }, (_, i) => system.sunlit(system.position('iss', t + (i / steps) * 0.06458), 'earth', north, t)).filter((x) => x === 0).length / steps
+  const dark = Array.from({ length: steps }, (_, i) => {
+    const at = t + (i / steps) * 0.06458
+    return system.sunlit(system.position('iss', at), 'earth', bodyAxes('earth', at)[2], at)
+  }).filter((x) => x === 0).length / steps
   expect(dark).toBeGreaterThan(0.3)
   expect(dark).toBeLessThan(0.41)
 })
