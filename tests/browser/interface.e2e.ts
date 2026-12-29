@@ -297,7 +297,9 @@ test('on a phone on its side, the date keeps clear of the buttons', async ({ pag
     await frames(page, 4)
     const gap = await page.evaluate(() => {
       const text = document.createRange()
-      text.selectNodeContents(document.querySelector('#clock')!)
+      // What only screen readers get takes no room.
+      text.setStartBefore(document.querySelector('#clock time')!)
+      text.setEndAfter(document.querySelector('#clock span')!)
       return document.querySelector('#now svg')!.getBoundingClientRect().left - text.getBoundingClientRect().right
     })
     expect(gap, `${width} px`).toBeGreaterThan(0)
@@ -334,7 +336,7 @@ for (const width of [360, 390, 412]) {
     const problems = () => page.evaluate(() => {
       const found: string[] = []
       if (document.documentElement.scrollWidth > innerWidth) found.push('page is wider than the screen')
-      const shown = [...document.querySelectorAll<HTMLElement>('#bar button, #clock time')]
+      const shown = [...document.querySelectorAll<HTMLElement>('#bar button:not(#clock), #clock time')]
         .filter((el) => el.offsetWidth && getComputedStyle(el).visibility === 'visible' && !el.closest('#panel'))
         .map((el) => {
           const text = document.createRange()

@@ -150,10 +150,10 @@ test.describe('in a browser set to Vietnamese', () => {
       await page.keyboard.press('Escape')
     }
     // The longest that the clock can say, with a way back to now.
-    for (let i = 0; i < 4; i++) await page.locator('#time button').nth(1).click()
+    for (let i = 0; i < 4; i++) await page.locator('#time [data-icon]').nth(1).click()
     await expect(page.locator('#clock')).toContainText('Chạy ngược')
-    await expect(page.locator('#time button').filter({ visible: true })).toHaveCount(4)
-    const buttons = await page.locator('#time button').evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map(({ width, right }) => [width, right]))
+    await expect(page.locator('#time [data-icon]').filter({ visible: true })).toHaveCount(4)
+    const buttons = await page.locator('#time [data-icon]').evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map(({ width, right }) => [width, right]))
     expect(Math.min(...buttons.map(([width]) => width))).toBeGreaterThan(35.9)
     expect(Math.max(...buttons.map(([, right]) => right))).toBeLessThan(360.1)
     // In the row, the names stand in a column with room for a finger, in the order of the planets, and lines lead there.
