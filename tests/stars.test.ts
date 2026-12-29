@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { STARS, info, type BodyId } from '../src/bodies.ts'
+import { OBLIQUITY } from '../src/elements.ts'
 import { SOURCES, facts, noteOf } from '../src/facts.ts'
-import { OBLIQUITY } from '../src/rotation.ts'
 import { PAIRS, partnerOf } from '../src/pairs.ts'
 import { length, physical, sub } from '../src/system.ts'
 import { RANGE } from '../src/time.ts'

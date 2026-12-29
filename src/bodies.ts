@@ -221,6 +221,8 @@ export interface Star {
   article: string
   /** Of a star without a name: all its numbers in catalogs, and who gives them and its type. */
   numbers?: { text: string; from: SourceId[]; type: SourceId }
+  /** Who measured how bright it looks. Missing: HYG says so. */
+  seen?: SourceId
 }
 /** The stars with a name. */
 export const STARS: Star[] = stars.map((s) => ({ ...s, id: `star-${s.id}` }))

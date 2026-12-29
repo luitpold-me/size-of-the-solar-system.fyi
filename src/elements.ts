@@ -1,5 +1,8 @@
 import type { Vec3 } from './ephemeris.ts'
 
+/** Obliquity Horizons uses for its ecliptic J2000 axes, in radians: 84381.448 arcseconds. */
+export const OBLIQUITY = (84381.448 / 3600) * (Math.PI / 180)
+
 /**
  * Orbital elements without singular cases, measured in a frame whose z axis is the mean
  * normal of the orbit: a (km), mean longitude l, k + ih = e * exp(i * longitude of periapsis),

@@ -1,6 +1,7 @@
 /** Directions in the Milky Way, and where its center is. */
+import { OBLIQUITY } from './elements.ts'
 import type { Vec3 } from './ephemeris.ts'
-import { OBLIQUITY, type Axes } from './rotation.ts'
+import { type Axes } from './rotation.ts'
 import { PARSEC_LY } from './star-files.ts'
 
 /**

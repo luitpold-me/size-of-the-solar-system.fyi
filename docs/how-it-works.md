@@ -4,7 +4,7 @@ How each part is calculated and drawn, and where its code is. What is missing or
 
 ## What is shown
 
-The Sun, eight planets, five dwarf planets, 460 moons, 14 asteroids, the icy body Arrokoth, 22 spacecraft, and 27,090 smaller objects of the asteroid belt and beyond as dots, from 1950 to 2100. The moons are all that JPL has orbits for around the planets and Pluto. Nobody has measured the size of 383 of them: the outer 375 are dots, too, and eight only have a marker. The spacecraft are the five probes leaving the solar system, the James Webb telescope, Cassini, Galileo, Juno, Ulysses, Parker Solar Probe and others, each from its launch to the end of JPL's data, and the Tesla Roadster. Sixteen of the spacecraft can be seen up close, the others are points. Of the ISS and Hubble only the orbit is shown. What nobody can see has a faint outline: the magnetic fields of six planets, the heliosphere and the Oort cloud. Top, tilted and free view, a ruler of sizes along the lower edge, the planets side by side, a first flight from the Sun to Pluto, five guided tours, the flybys of every probe as buttons, time control, light ride, flashes of light, search, links to any view, sounds, a menu with options. Saturn has its main rings, and Jupiter, Uranus and Neptune have their 4, 13 and 5 faint ones, brightened. Surface maps of 32 bodies ([`src/data/maps.json`](../src/data/maps.json)). Titan and Venus look as their haze and clouds scatter light. The others are plain, in their measured brightness and color.
+The Sun, eight planets, five dwarf planets, 460 moons, 14 asteroids, the icy body Arrokoth, 22 spacecraft, and 27,090 smaller objects of the asteroid belt and beyond as dots, from 1950 to 2100. The moons are all that JPL has orbits for around the planets and Pluto. Nobody has measured the size of 383 of them: the outer 375 are dots, too, and eight only have a marker. The spacecraft are the five probes leaving the solar system, the James Webb telescope, Cassini, Galileo, Juno, Ulysses, Parker Solar Probe and others, each from its launch to the end of JPL's data, and the Tesla Roadster. Sixteen of the spacecraft can be seen up close, the others are points. Of the ISS and Hubble only the orbit is shown. What nobody can see has a faint outline: the magnetic fields of six planets, the heliosphere and the Oort cloud, and so has the edge of this map. Around all that are 8,989 stars, most of which the naked eye sees, 282,955 more within reach of binoculars, 15 star clusters, and the Milky Way. Top, tilted and free view, a ruler of sizes along the lower edge, the planets side by side, a first flight from the Sun to Pluto, five guided tours, the flybys of every probe as buttons, time control, light ride, flashes of light, search, links to any view, sounds, a menu with options. Saturn has its main rings, and Jupiter, Uranus and Neptune have their 4, 13 and 5 faint ones, brightened. Surface maps of 32 bodies ([`src/data/maps.json`](../src/data/maps.json)). Titan and Venus look as their haze and clouds scatter light. The others are plain, in their measured brightness and color.
 
 ## Data and positions
 
@@ -204,9 +204,11 @@ A line shows where an object has just been, fading out half an orbit back, or wh
 
 ### Invisible borders
 
-[`src/borders.ts`](../src/borders.ts), [`src/outlines.ts`](../src/outlines.ts), [`scripts/build-borders.ts`](../scripts/build-borders.ts)
+[`src/borders.ts`](../src/borders.ts), [`src/outlines.ts`](../src/outlines.ts), [`scripts/build-borders.ts`](../scripts/build-borders.ts), [`scripts/build-edge.ts`](../scripts/build-edge.ts)
 
 One table. Magnetic fields follow published models at an average solar wind, turned against the wind that the planet feels on its way around the Sun: Mercury (Korth 2015), Earth (Shue 1998), Jupiter (Rutala 2025), Saturn (two papers by Pilkington and others, 2015), Uranus and Neptune (Voyager 2, with the shape of Masters 2014). The heliosphere is the smoothest surface through 56 directions: its inner border there comes from a simulation, the outer one from how far beyond it the IBEX satellite sounded. Each outline fades where its measurements end. The Oort cloud is a haze between the smallest and the largest published guess.
+
+“Here be dragons” is not out there. It is the edge of this map, so that nobody takes the last dots for the end of the stars. In 60 directions, spread evenly, it lies where nine in ten of the stars within 22° around are closer, and between them it is the same kind of surface as the heliosphere.
 
 ### Guides
 
@@ -240,7 +242,7 @@ Disk and veil are then exposed like a photo. How far depends on the temperature:
 
 ### Stars with an estimated size
 
-[`scripts/build-catalog.ts`](../scripts/build-catalog.ts)
+[`scripts/build-catalog.ts`](../scripts/build-catalog.ts), [`scripts/sizes.ts`](../scripts/sizes.ts)
 
 A star of a known color sends out a known amount of light from each piece of its surface, so how bright it looks says how wide it is in the sky. The JMMC catalog does this for 6,414 of the stars here, from visible and infrared light. For 264 others, the size is the one that Gaia's team derived, and for 172 neighbors the one collected in Gaia's table of the nearest stars, which has the two stars of a pair one by one. Each source was tested on the stars that were measured: nine in ten came out right to within 14%, 15%, and 7%. It counts only for temperatures at which it could be tested. The error on a card is never smaller than what two thirds of these stars were off by, even if the source claims less.
 
@@ -258,7 +260,31 @@ Temperatures are those of spectra where there are some, then those of Gaia, then
 
 [`src/catalog.ts`](../src/catalog.ts), [`src/sky.ts`](../src/sky.ts)
 
-8,292 stars go by a letter or a number. That many objects would slow down every picture, so each is only a dot until somebody points at it, looks for one of its numbers, follows a link, or comes within half a light-year. Then it gets a card and, up close, a globe. A tap counts only for the brightest stars in view, one for every 5,000 square pixels, or there would be no room left to tap beside them. Among the planets it counts for none, like the names. Letters and numbers are from the Bright Star Catalogue, Hipparcos, and Gaia's table of the nearest stars, found by place and brightness, because the numbers in HYG may not be mixed with sizes from Gaia. The constellation follows from the official borders (Roman 1987).
+8,292 stars go by a letter or a number. That many objects would slow down every picture, so each is only a dot until somebody points at it, looks for one of its numbers, follows a link, or comes within half a light-year. Then it gets a card and, up close, a globe. A tap counts only for the brightest stars in view, one for every 5,000 square pixels, or there would be no room left to tap beside them. A mouse is finer, so there it is one for every 1,500. Among the planets it counts for none, like the names. Letters and numbers are from the Bright Star Catalogue, Hipparcos, and Gaia's table of the nearest stars, found by place and brightness, because the numbers in HYG may not be mixed with sizes from Gaia. The constellation follows from the official borders (Roman 1987).
+
+### Stars for binoculars
+
+[`scripts/build-faint.ts`](../scripts/build-faint.ts), [`scripts/faint-sources.ts`](../scripts/faint-sources.ts), [`src/faint-files.ts`](../src/faint-files.ts), [`src/faint-worker.ts`](../src/faint-worker.ts), [`src/faint.ts`](../src/faint.ts), [`src/grid.ts`](../src/grid.ts)
+
+282,955 more stars from Gaia's fourth release light up between 0.3 and 3 light-years from the Sun. They are all down to magnitude 9.5 in Gaia's light whose distance is known to within 10%, about what binoculars show under a dark sky. A limit by distance would have made a ball with a hard edge. This one thins out by itself, farther out where stars are bright. With them come 3,558 fainter neighbors within 100 light-years, down to magnitude 13, and 1,424 that come within five light-years of the Sun, or become visible to the eye, within five million years. Those were only looked for up to 650 light-years away. The sky seen from the planets stays that of the naked eye, and so do constellations and tours.
+
+Some things in the release need care:
+
+- By mistake, its main table [has no distance](https://www.cosmos.esa.int/web/gaia/dr4-known-issues) for stars whose companion Gaia has found, one in twelve of the bright ones. Those come from the tables of the companions.
+- Where a star has only the values of a method for the surroundings of bright stars, whose errors Gaia's team does not trust, or where nothing fits what Gaia saw, another measurement has to agree: the third release, Hipparcos, or a companion at the same distance. Without that, stars that are really far away would stand among our closest neighbors.
+- How bright a star is for the eye follows from its color by the formula of Gaia's team. For the reddest stars, that makes them too faint by several magnitudes, so there it is the median of what Hipparcos has for such stars.
+
+A star counts as there already if it is as bright, close in the sky, and at the same distance. Numbers are those of Hipparcos, Henry Draper, and Gaia. In the search for them, all stars take part, also those that are not shown here, or the companion of a bright star would get the number of that one, its type, and its planets.
+
+Sizes, temperatures, and the reasons to stay a dot follow [the same rules](#stars-with-an-estimated-size) as for the stars that the eye sees. Three things are new: dust may dim these by up to three magnitudes, because they are farther away. Two stars that pass in front of each other stay dots, by Gaia or the General Catalogue of Variable Stars. So do white dwarfs, because Gaia's sizes and temperatures are not made for them.
+
+What everybody gets on the way out are the dots, 2.4 MB: direction, distance, brightness, and color, nine bytes a star. Everything else is in tiles of 1,024 stars that are neighbors in the sky, about 32 kB each. One comes when somebody points at a star in it, looks for its number, or gets close to it. It has the same dots once more, so whoever follows a link to one star does not wait for all others. That is also when its stars start to move, because the dots alone stand where they were in 2000. For numbers of Hipparcos and Henry Draper there are small files that say which star has them. Gaia's own numbers are in the order of the sky, so the first one of each tile is enough. A second thread unpacks the dots and sorts them into cubes of four light-years, so that the closest star to the eye is found without looking at all of them.
+
+### Star clusters
+
+[`scripts/build-clusters.ts`](../scripts/build-clusters.ts), [`src/clusters.ts`](../src/clusters.ts)
+
+15 well-known clusters within 1,600 light-years have a name on the map. Farther ones like the Double Cluster in Perseus are left out, because the errors of their distances pull their stars hundreds of light-years apart. Where they are, how large, how old, and how many stars belong to them is from Hunt & Reffert 2024. Nothing is drawn for them: what is seen there are their brightest stars, each where Gaia has measured it.
 
 ### Pairs of stars
 
@@ -422,13 +448,19 @@ Metric and 24 hours, with US units and 12 hours as options. Values are converted
 
 [`src/main.ts`](../src/main.ts)
 
-The planets, their large moons and the stars come first, about 1.5 MB. The paths of the small moons, asteroids and probes, and the numbers and sizes of the stars without a name, follow after the first picture. The large moons cannot wait, because they decide where their planet stands. Whoever asks for something that is still on its way gets it as soon as it is there.
+The planets, their large moons and the stars come first, about 1.5 MB. The paths of the small moons, asteroids and probes, and the numbers and sizes of the stars without a name, follow after the first picture. The stars for binoculars only come for whoever leaves for the stars or asks for one. The large moons cannot wait, because they decide where their planet stands. Whoever asks for something that is still on its way gets it as soon as it is there.
+
+### What comes when it is needed
+
+[`src/supply.ts`](../src/supply.ts)
+
+Whatever is too much for everybody waits in one line, in which what matters most comes first: what somebody waits for, then what is in view, then what may be needed next. Six pieces come at a time. What nobody needs any more by the time it is its turn is left out, what did not arrive is tried again after ten seconds, and what has not been needed for the longest time goes when there is too much. Browsers set to save data get nothing that is only a guess, and not the dots of all stars for binoculars, but whoever asks for one of these gets it. For now, these stars are the only ones that use it. Maps, models, and paths each still have a way of their own.
 
 ### Without a connection
 
 [`src/service-worker.ts`](../src/service-worker.ts)
 
-After the first visit, the browser keeps the files of the site, 9 MB with a small map of every surface and all shapes. Larger maps and the models of spacecraft are kept once seen. The page itself is always asked for first, so that an update shows right away. Browsers set to save data are left alone.
+After the first visit, the browser keeps the files of the site, 9 MB with a small map of every surface and all shapes. Larger maps, the models of spacecraft, and the stars for binoculars are kept once seen. The page itself is always asked for first, so that an update shows right away. Browsers set to save data are left alone.
 
 ### Links
 

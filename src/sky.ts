@@ -4,6 +4,7 @@ import { TAN } from './camera.ts'
 import { FIGURES, type FigureId } from './figures.ts'
 import { Galaxy } from './galaxy.ts'
 import { Band } from './milky-way.ts'
+import { closestIn, type Grid } from './grid.ts'
 import { lineWidth, material, pixels, type Frame } from './scene.ts'
 import { apart, pairOf, partOf } from './pairs.ts'
 import { PARSEC_LY, UNMEASURED } from './star-files.ts'
@@ -33,7 +34,9 @@ float shown(vec3 v, vec3 place) {
 const VERTEX = /* glsl */ `
 in vec3 place;
 in vec3 way;
+#ifdef SWINGS
 in vec3 swing;         // from the center of mass to a star of a pair, light-years
+#endif
 in vec2 look;
 uniform float uUnit;   // like uBend, with full perspective
 uniform float uGain;
@@ -41,7 +44,10 @@ uniform float uLight;
 uniform float uWidth;
 out vec3 vColor;
 void main() {
-  vec3 v = seen(place, way) + uTurn * swing;
+  vec3 v = seen(place, way);
+#ifdef SWINGS
+  v += uTurn * swing;
+#endif
   gl_Position = project(v);
   float parsecs = length(vec3(v.xy * uBend, gl_Position.w)) / uUnit / ${PARSEC_LY.toFixed(7)};
   float magnitude = look.x * 1e-3 + 5.0 * log(max(parsecs, 1e-6) / 10.0) / log(10.0) - uGain;
@@ -143,6 +149,12 @@ const TWINS = STARS.flatMap(({ id, at }) => {
 
 /** A dot of this magnitude is still easy to see. */
 const PLAIN = 5.5
+/** How much light a star gives off, by its absolute magnitude in thousandths, from the least one that a table can have. */
+const POWER = Float32Array.from({ length: 65536 }, (_, i) => 10 ** (-0.4e-3 * (i - 32768)))
+/** A star in view: its number, where it is, and how bright. */
+interface Shining { at: number; x: number; y: number; shine: number }
+/** From here to ten times as far from the Sun, the faint stars light up, light-years. */
+const NEAR_LY = 0.3
 /** Farther than any star, light-years. */
 const DEEP = 1e9
 
@@ -157,29 +169,62 @@ export class Sky {
   private readonly table: StarTable
   private readonly places: Pass
   private readonly sky: Pass
+  /** The stars that only binoculars show. In the counting here, they come after all others. */
+  private faint: { pass: Pass; table: StarTable; grid: Grid } | null = null
+  private readonly lone: { pass: Pass; star: { table: StarTable; at: number } | null } = {
+    pass: new Pass(starsOf({ place: new Float32Array(3), way: new Int16Array(3), look: new Int16Array(2), count: 1 }), null), star: null,
+  }
+  /** How strongly they shine, from 0 to 1. */
+  private faintLight = 0
   /** How far the stars of pairs are from their center of mass, light-years, and when. */
   private readonly swing: THREE.BufferAttribute
   private swingTime = NaN
   /** The last picture that was drawn. */
   private last: { t: number; f: Frame } | null = null
   /** What shines in it. Only worked out when somebody points at something. */
-  private inView: { at: number; x: number; y: number; magnitude: number }[] | null = null
+  private inView: { most: number; lit: boolean; t: number; f: Frame; stars: Shining[] } | null = null
 
   constructor(table: StarTable, picture: (name: string) => Promise<THREE.Texture>) {
     this.table = table
     this.band = new Band(picture)
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('place', new THREE.BufferAttribute(table.place, 3))
-    g.setAttribute('way', new THREE.BufferAttribute(table.way, 3))
+    const g = starsOf(table)
     this.swing = new THREE.BufferAttribute(new Float32Array(table.count * 3), 3)
     g.setAttribute('swing', this.swing)
-    g.setAttribute('look', new THREE.BufferAttribute(table.look, 2))
-    g.setDrawRange(0, table.count)
     const lines = linesOf(table)
     this.places = new Pass(g, lines)
     this.sky = new Pass(g, lines)
-    this.mesh.add(this.band.mesh, this.galaxy.mesh)
-    for (const { points, lines } of [this.places, this.sky]) this.mesh.add(points, lines)
+    this.mesh.add(this.band.mesh, this.galaxy.mesh, this.lone.pass.points)
+    for (const { points, lines } of [this.places, this.sky]) this.mesh.add(points, lines!)
+  }
+
+  /** From now on, there are many more. */
+  addFaint(table: StarTable, grid: Grid) {
+    const pass = new Pass(starsOf(table), null)
+    this.faint = { pass, table, grid }
+    this.mesh.add(pass.points)
+  }
+  /** One of them that shows even while the others do not, because somebody has chosen it. */
+  private setLone(star: { table: StarTable; at: number } | null) {
+    if (star === this.lone.star) return
+    this.lone.star = star
+    if (!star) return
+    const { place, way, look } = star.table
+    const own = { place: place.slice(star.at * 3, star.at * 3 + 3), way: way.slice(star.at * 3, star.at * 3 + 3), look: look.slice(star.at * 2, star.at * 2 + 2) }
+    for (const [name, values] of Object.entries(own)) {
+      const kept = this.lone.pass.points.geometry.getAttribute(name) as THREE.BufferAttribute
+      kept.set(values)
+      kept.needsUpdate = true
+    }
+  }
+  /** The motion of some of them is known now. */
+  moveFaint(from: number, count: number) {
+    const way = this.faint!.pass.points.geometry.getAttribute('way') as THREE.BufferAttribute
+    way.addUpdateRange(from * 3, count * 3)
+    way.needsUpdate = true
+  }
+  /** Which of the faint ones a number in the counting here means. */
+  faintAt(at: number) {
+    return this.faint && at >= this.table.count ? at - this.table.count : undefined
   }
 
   /** How the stars look in a frame. */
@@ -235,41 +280,64 @@ export class Sky {
    */
   nearest(x: number, y: number, reach: number, most: number, counts: (at: number) => boolean) {
     if (!this.last || this.look(this.last.f).real < 0.5) return
-    this.inView ??= this.shining(this.last.t, this.last.f)
+    const { last: { t, f }, inView: old } = this
+    const lit = this.faintLight > 0.5
+    // While somebody only points around, all stars stay where they are.
+    if (!old || old.most !== most || old.lit !== lit || Math.abs(old.t - t) > STILL_DAYS || !isStill(old.f, f)) this.inView = { most, lit, t, f, stars: this.shining(t, f, Math.ceil(most)) }
     let best: number | undefined
-    for (const star of this.inView.slice(0, most)) {
+    for (const star of this.inView!.stars) {
       const away = Math.hypot(star.x - x, star.y - y)
       if (away < reach && counts(star.at)) [best, reach] = [star.at, away]
     }
     return best
   }
 
-  /** All stars on the screen that are easy to see, the brightest first. */
-  private shining(t: number, f: Frame) {
-    const { unit, deep, gain } = this.look(f)
-    const { place, way, look, count } = this.table
-    const swing = this.swing.array
-    const { right, up, forward } = f.basis
+  /** The stars on the screen that are easy to see, of all tables, but no more than the brightest `most`. */
+  private shining(t: number, f: Frame, most: number, lit = this.faintLight > 0.5) {
+    const { unit, deep, gain, out } = this.look(f)
+    const [half, bend, whole] = [f.height / 2 / LY_KM, f.k * LY_KM, unit * LY_KM]
+    const found: Shining[] = []
+    // How bright a star is, is compared as its power over the square of its distance. In this unit, the faintest that counts has:
+    let least = 10 ** (-0.4 * (PLAIN + gain)) / (10 * PARSEC_LY * whole) ** 2
+    const brightest = () => {
+      found.sort((a, b) => b.shine - a.shine)
+      if (found.length > most) found.length = most
+    }
+    const [rx, ry, rz] = f.basis.right
+    const [ux, uy, uz] = f.basis.up
+    const [ax, ay, az] = f.basis.forward
     const [fx, fy, fz] = [f.focus[0] / LY_KM, f.focus[1] / LY_KM, f.focus[2] / LY_KM]
     const years = (t / 365.25) * PACE
-    const [half, bend, whole] = [f.height / 2 / LY_KM, f.k * LY_KM, unit * LY_KM]
-    const found: { at: number; x: number; y: number; magnitude: number }[] = []
-    for (let at = 0; at < count; at++) {
-      const i = at * 3
-      const px = place[i] + way[i] * years + swing[i] - fx
-      const py = place[i + 1] + way[i + 1] * years + swing[i + 1] - fy
-      const pz = place[i + 2] + way[i + 2] * years + swing[i + 2] - fz
-      const depth = px * forward[0] + py * forward[1] + pz * forward[2]
-      const w = 1 + depth * bend
-      if (w <= 0 || Math.abs(depth) > deep * 1.5) continue
-      const h = px * right[0] + py * right[1] + pz * right[2]
-      const v = px * up[0] + py * up[1] + pz * up[2]
-      const [x, y] = [h / half / w, v / half / w]
-      if (Math.abs(x) > f.aspect * 1.5 || Math.abs(y) > 1.5) continue
-      const magnitude = look[at * 2] / 1000 + 5 * Math.log10(Math.max(1e-6, Math.hypot(h * bend, v * bend, w) / whole / PARSEC_LY) / 10) - gain
-      if (magnitude < PLAIN) found.push({ at, x, y, magnitude })
+    // There can be hundreds of thousands, so whatever is too faint has to drop out before anything else is calculated.
+    const search = ({ place, way, look, count }: StarTable, base: number, swing: ArrayLike<number> | null) => {
+      for (let at = 0, i = 0; at < count; at++, i += 3) {
+        let x = place[i] + way[i] * years - fx
+        let y = place[i + 1] + way[i + 1] * years - fy
+        let z = place[i + 2] + way[i + 2] * years - fz
+        if (swing) {
+          x += swing[i]
+          y += swing[i + 1]
+          z += swing[i + 2]
+        }
+        const depth = x * ax + y * ay + z * az
+        const w = 1 + depth * bend
+        const shine = POWER[look[at * 2] + 32768] / ((x * x + y * y + z * z - depth * depth) * bend * bend + w * w)
+        if (shine < least || w <= 0 || Math.abs(depth) > deep * 1.5) continue
+        const right = (x * rx + y * ry + z * rz) / half / w
+        const up = (x * ux + y * uy + z * uz) / half / w
+        if (Math.abs(right) > f.aspect * 1.5 || Math.abs(up) > 1.5) continue
+        // Those that are only a direction are gone out here.
+        if (out > 0.5 && Math.abs(place[i]) + Math.abs(place[i + 1]) + Math.abs(place[i + 2]) > NOWHERE / 2) continue
+        found.push({ at: base + at, x: right, y: up, shine })
+        if (found.length < 4 * most) continue
+        brightest()
+        least = found[most - 1].shine
+      }
     }
-    return found.sort((a, b) => a.magnitude - b.magnitude)
+    search(this.table, 0, this.swing.array)
+    if (this.faint && lit) search(this.faint.table, this.table.count, null)
+    brightest()
+    return found
   }
 
   /** The star closest to a point in space, km from the Sun, if it is within `reach` light-years. */
@@ -287,7 +355,9 @@ export class Sky {
       const far = dx * dx + dy * dy + dz * dz
       if (far < least) [best, least] = [at, far]
     }
-    return best
+    // Until 2100, even the fastest of those move by less than half of what `reach` ever is.
+    const other = this.faint && this.faintLight && closestIn(this.faint.grid, this.faint.table.place, [px, py, pz], Math.sqrt(least))
+    return other ? count + other.at : best
   }
 
   /** Moves the stars of pairs along. In a minute they come about 1,000 km far, less than the shader can tell apart at light-years. */
@@ -304,9 +374,8 @@ export class Sky {
   }
 
   /** `all` is the strength of the lines of all figures, `chosen` the one that stands out by `full`. `band` is whether the Milky Way shows from inside, `galaxy` whether it does from outside, with or without `lines`. */
-  draw(t: number, f: Frame, all: number, chosen: FigureId | null, full: number, band: boolean, galaxy: boolean, lines: boolean, strong: string[] = []) {
+  draw(t: number, f: Frame, all: number, chosen: FigureId | null, full: number, band: boolean, galaxy: boolean, lines: boolean, strong: string[] = [], faint = 0, lone: { table: StarTable; at: number } | null = null) {
     this.last = { t, f }
-    this.inView = null
     const { unit, eye, perspective, out, real, gain, deep } = this.look(f)
     const years = t / 365.25
     this.turnPairs(t)
@@ -315,6 +384,13 @@ export class Sky {
     // The stars we know best would outshine the middle of the galaxy.
     const quiet = 1 - 0.8 * this.galaxy.shown
     this.places.set(f, years, 1, f.k * LY_KM, unit * LY_KM, [(f.height / 2 / LY_KM) * f.aspect, f.height / 2 / LY_KM], gain, real * quiet, 1 - out, deep, dots, Math.max(real, out) > 0.004)
+    // The sky of the planets has only what the eye can see there. The others light up on the way to the nearest stars.
+    const gone = smooth(Math.log10(eye / LY_KM / NEAR_LY))
+    this.faintLight = this.faint ? faint * gone : 0
+    this.setLone(lone)
+    for (const [pass, light] of [[this.faint?.pass, this.faintLight], [this.lone.pass, lone ? gone - this.faintLight : 0]] as const) {
+      pass?.set(f, years, 1, f.k * LY_KM, unit * LY_KM, [(f.height / 2 / LY_KM) * f.aspect, f.height / 2 / LY_KM], gain, real * quiet * light, 1, deep, dots, real * light > 0.004)
+    }
     this.sky.set(f, years, 0, 1, 1, [TAN * f.aspect, TAN], 0, 0.4 * (1 - real), 1 - out, DEEP, dots)
     // A map is no view of the sky: there, a cloud of stars would look like something between the planets.
     this.band.set(f, band ? perspective ** 4 : 0, eye / LY_KM)
@@ -325,27 +401,43 @@ export class Sky {
   }
 }
 
+/** What the graphics chip has to know about stars. */
+function starsOf({ place, way, look, count }: Pick<StarTable, 'place' | 'way' | 'look' | 'count'>) {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('place', new THREE.BufferAttribute(place, 3))
+  g.setAttribute('way', new THREE.BufferAttribute(way, 3))
+  g.setAttribute('look', new THREE.BufferAttribute(look, 2))
+  g.setDrawRange(0, count)
+  return g
+}
+/** Between two pictures so little apart, no star moves by more than a small part of a pixel. */
+const STILL_DAYS = 30
+const isStill = (a: Frame, b: Frame) => a.k === b.k && a.height === b.height && a.aspect === b.aspect && length(sub(a.focus, b.focus)) < 1e-4 * b.height &&
+  (['right', 'up', 'forward'] as const).every((way) => length(sub(a.basis[way], b.basis[way])) < 1e-6)
+const smooth = (x: number) => { const y = Math.max(0, Math.min(1, x)); return y * y * (3 - 2 * y) }
+
 const lineDots = () => Math.min(2, devicePixelRatio)
 
 class Pass {
   readonly points: THREE.Points
-  readonly lines: THREE.Mesh
+  readonly lines: THREE.Mesh | null
   private readonly own = {
     uFocus: { value: new THREE.Vector3() }, uRest: { value: new THREE.Vector3() }, uYears: { value: 0 }, uTurn: { value: new THREE.Matrix3() },
     uHalfLy: { value: new THREE.Vector2() }, uFlat: { value: 1 }, uBend: { value: 1 }, uUnit: { value: 1 }, uGain: { value: 0 }, uLight: { value: 1 }, uSure: { value: 1 }, uDeep: { value: 1 }, uWidth: { value: 1 },
     uAll: { value: 0 }, uOne: { value: -1 }, uFull: { value: 0 }, uSight: { value: 0 }, uPixels: pixels, uLine: lineWidth,
   }
 
-  constructor(stars: THREE.BufferGeometry, lines: THREE.BufferGeometry) {
+  /** Without lines, it is for stars that belong to no pair and no figure. */
+  constructor(stars: THREE.BufferGeometry, lines: THREE.BufferGeometry | null) {
     const look = { depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }
-    this.points = new THREE.Points(stars, material(PLACE + VERTEX, FRAGMENT, this.own, look))
-    this.lines = new THREE.Mesh(lines, material(PLACE + LINE_VERTEX, LINE_FRAGMENT, this.own, look))
-    for (const part of [this.points, this.lines]) part.frustumCulled = false
+    this.points = new THREE.Points(stars, material((lines ? '#define SWINGS\n' : '') + PLACE + VERTEX, FRAGMENT, this.own, look))
+    this.lines = lines && new THREE.Mesh(lines, material(PLACE + LINE_VERTEX, LINE_FRAGMENT, this.own, look))
+    for (const part of [this.points, this.lines]) if (part) part.frustumCulled = false
   }
 
   /** `all` and `full` are the strengths of all figures and of the one that is chosen, `sight` that of its lines from the Sun. */
   figures(all: number, one: number, full: number, sight: number) {
-    this.lines.visible = this.points.visible && (all > 0.004 || full > 0.004)
+    this.lines!.visible = this.points.visible && (all > 0.004 || full > 0.004)
     this.own.uAll.value = all
     this.own.uOne.value = one
     this.own.uFull.value = full

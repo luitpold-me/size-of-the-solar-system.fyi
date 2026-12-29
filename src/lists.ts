@@ -219,6 +219,7 @@ const WAYS: Record<ShelfId, Way[]> = {
   galaxy: only('galaxy', () => [
     { rows: partOf('galaxy', 'whole').map(kindly) },
     { title: tr('Spiral arms'), rows: partOf('galaxy', 'arms').map(plain) },
+    { title: tr('Star clusters'), rows: partOf('galaxy', 'clusters').map(plain) },
     { title: tr('Around the black hole'), rows: partOf('galaxy', 'center').map(kindly) },
   ]),
   borders: only('borders', () => [{ rows: BORDERS.map((b) => ({ ...kindly(b), about: b.where })) }]),

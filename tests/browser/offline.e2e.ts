@@ -8,7 +8,7 @@ import { expect, frames, search, test, title } from './app.ts'
 test.use({ music: true })
 
 test('starts without a connection after the first visit', async ({ page, quiet }, info) => {
-  test.setTimeout(60_000)
+  test.setTimeout(100_000)
   const outDir = info.outputPath('site')
   await build({ logLevel: 'error', build: { outDir } })
   const site = await preview({ logLevel: 'error', build: { outDir }, preview: { port: 5200 + info.workerIndex, strictPort: false } })
@@ -25,6 +25,13 @@ test('starts without a connection after the first visit', async ({ page, quiet }
     const kept = () => page.evaluate(async () => (await (await caches.open('files')).keys()).map(({ url }) => url.slice(location.origin.length)))
     await expect.poll(kept).not.toContain('/assets/from-an-old-version.bin')
     expect(await kept()).toContain('/')
+    // The faint stars are not part of that. Those that somebody has looked for stay.
+    expect((await kept()).filter((name) => /\/(dots|tile|hip|hd)-/.test(name))).toEqual([])
+    await search(page, 'hip 108859')
+    await expect(page.locator('#found li')).toHaveText(['HIP 108859Star'])
+    await page.keyboard.press('Enter')
+    await expect(title(page)).toHaveText('HIP 108859')
+    await expect.poll(async () => (await kept()).filter((name) => /\/(dots|tile|hip|hd)-/.test(name)).map((name) => /\/([a-z]+)-/.exec(name.slice(7))![1]).toSorted()).toEqual(['dots', 'hip', 'tile'])
     // A newer version is brought here while the old one still runs.
     await page.evaluate(() => caches.open('files').then((c) => c.put('./assets/from-a-newer-version.js', new Response('new'))))
 
@@ -40,6 +47,8 @@ test('starts without a connection after the first visit', async ({ page, quiet }
       await expect(title(page), connection).toHaveText('Solar System', { timeout: 15_000 })
       await search(page, 'voyager 1')
       await expect(title(page)).toHaveText('Voyager 1')
+      await page.goto(`${address}#hip-108859`)
+      await expect(title(page), connection).toHaveText('HIP 108859', { timeout: 15_000 })
       await search(page, 'io')
       await expect(title(page)).toHaveText('Io')
       await frames(page, 60)

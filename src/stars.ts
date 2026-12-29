@@ -2,11 +2,10 @@
 
 import { STARS } from './bodies.ts'
 import { CLOSE_STARS, HOLE } from './center.ts'
-import { cross } from './elements.ts'
+import { OBLIQUITY, cross } from './elements.ts'
 import { Curve, type Vec3 } from './ephemeris.ts'
 import type { SourceId } from './facts.ts'
 import { apart, pairOf, partOf, type Ellipse } from './pairs.ts'
-import { OBLIQUITY } from './rotation.ts'
 import { AWAY_BYTES, PARSEC_LY, SKY_BYTES, SOURCES, STEP_ERROR, STEP_MOTION, UNMEASURED } from './star-files.ts'
 import { C_KM_S, LY_KM, length, scale, unit } from './system.ts'
 import { RANGE } from './time.ts'
@@ -79,9 +78,10 @@ export function readStars(sky: ArrayBuffer, away: ArrayBuffer): StarTable {
 export const distances = ({ count, place }: StarTable) =>
   Array.from({ length: count }, (_, i) => Math.hypot(place[i * 3], place[i * 3 + 1], place[i * 3 + 2])).filter((ly) => ly < NOWHERE / 2).sort((a, b) => a - b)
 
-/** How many are only here because they are close: their distance is known, but no eye sees them. */
-export const faintOnes = ({ count, place, look }: StarTable) =>
-  Array.from({ length: count }, (_, i) => [look[i * 2] / 1000, Math.hypot(place[i * 3], place[i * 3 + 1], place[i * 3 + 2])]).filter(([absolute, ly]) => ly < NOWHERE / 2 && absolute + 5 * Math.log10(ly / PARSEC_LY / 10) > 6.501).length
+/** The same for those that the eye sees from Earth. The others are only here because they are close. */
+export const distancesSeen = ({ count, place, look }: StarTable) =>
+  Array.from({ length: count }, (_, i) => [look[i * 2] / 1000, Math.hypot(place[i * 3], place[i * 3 + 1], place[i * 3 + 2])])
+    .filter(([absolute, ly]) => ly < NOWHERE / 2 && absolute + 5 * Math.log10(ly / PARSEC_LY / 10) <= 6.501).map(([, ly]) => ly).sort((a, b) => a - b)
 
 /** Where something is at J2000, light-years from the Sun, and how fast it moves, km/s. */
 interface Way {

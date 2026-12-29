@@ -184,7 +184,7 @@ test('a star becomes an object once somebody has met it', () => {
 
 test('cards say what is estimated, what is doubtful, and why some stars stay dots', () => {
   const words = (id: BodyId) => noteOf(id, system).map((n) => n.text).join(' ')
-  const kinds = { plain: 0, doubtful: 0, measured: 0, double: 0, disagree: 0, none: 0 }
+  const kinds = { plain: 0, doubtful: 0, measured: 0, double: 0, eclipses: 0, disagree: 0, none: 0 }
   for (const row of file.stars) {
     const id = catalog.at(row[0])!
     const { light, dot, radii } = physical(id)!
@@ -200,7 +200,10 @@ test('cards say what is estimated, what is doubtful, and why some stars stay dot
     expect(text.includes('more than 30% apart'), id).toBe(kind === 'disagree')
     for (const note of noteOf(id, system)) for (const source of note.source) expect(source in SOURCES, id).toBe(true)
   }
-  expect(Math.min(...Object.values(kinds))).toBeGreaterThan(20)
+  const { eclipses, ...others } = kinds
+  // Those are only found among the fainter ones.
+  expect(eclipses).toBe(0)
+  expect(Math.min(...Object.values(others))).toBeGreaterThan(20)
   // Doubles, two that swell and shrink, and one whose estimates are far apart. JMMC says of Denebola that it may be a double.
   const why = (id: string) => physical(id as BodyId)?.dot?.why
   for (const id of ['star-capella', 'star-alhena', 'star-algol', catalog.known('hip-54204')!]) expect(why(id), id).toBe('double')
@@ -219,6 +222,7 @@ test('links lead to a star without a name', () => {
   // Also with capitals, and for those with a name.
   expect(thingAt('HIP-79672')?.name).toBe('18 Scorpii')
   expect(thingAt('hip-677')?.name).toBe('Alpheratz')
+  for (const [link, name] of [['hd-146233', '18 Scorpii'], ['hd-358', 'Alpheratz']]) expect(thingAt(link)?.name).toBe(name)
   const link = '#at=hip-68184&view=free&km=5e6&turn=0,20&card=hip-68184'
   expect(readView(link)).toMatchObject({ at: 'hip-68184', card: 'hip-68184' })
   expect(writeView(readView(link)!)).toContain('at=hip-68184')

@@ -1,8 +1,8 @@
 import sharp from 'sharp'
 import { expect, test } from 'vitest'
+import { OBLIQUITY } from '../src/elements.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
 import { GALACTIC } from '../src/galactic.ts'
-import { OBLIQUITY } from '../src/rotation.ts'
 import { dot } from '../src/system.ts'
 
 const DEG = Math.PI / 180

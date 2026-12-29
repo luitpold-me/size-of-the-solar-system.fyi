@@ -76,8 +76,14 @@ export interface Physical {
   reach?: number
   /** Known planets of a star. */
   planets?: number
-  /** Why the size of a star is not shown although there are estimates: it is two stars, or they do not agree. */
-  dot?: { why: 'double' | 'disagree'; from: SourceId[] }
+  /** Why the size of a star is not shown although there are estimates: it is two stars, maybe even two that pass in front of each other, or they do not agree. */
+  dot?: { why: 'double' | 'eclipses' | 'disagree'; from: SourceId[] }
+  /** What Gaia has seen of it does not fit the motion of a single star. */
+  unclear?: true
+  /** The same, but the pull of its companion is known and taken into account. */
+  pulled?: true
+  /** Gaia's distance and motion are rougher than they say. */
+  rough?: true
   from: Partial<Record<'size' | 'mass' | 'spin' | 'orbit' | 'albedo' | 'color' | 'heat', SourceId>>
 }
 /** How a star shines. */

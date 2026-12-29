@@ -21,7 +21,10 @@ import { loadCurves, type Curve, type EphemerisManifest, type Vec3 } from './eph
 import { SOURCES, absence, facts, formatAu, formatDuration, formatFar, lightTime, monthOf, nightNotes, noteOf, orbitAbsence, orbitFacts, orbitNotes, roughly, shortDay, yearLeft, type Fact } from './facts.ts'
 import { FIGURES, figureOf, meaning, shapeOf, sideOf, type Figure, type FigureId } from './figures.ts'
 import { FAINT_RINGS } from './faint-rings.ts'
-import { Catalog, isNumbered, type CatalogFile } from './catalog.ts'
+import { CLUSTERS, clusterOf } from './clusters.ts'
+import { Catalog, greet, isNumbered, type CatalogFile } from './catalog.ts'
+import { Faint, linksIn } from './faint.ts'
+import { Supply } from './supply.ts'
 import { closeStarOf } from './center.ts'
 import { GALACTIC } from './galactic.ts'
 import { groupOf, type GroupId } from './groups.ts'
@@ -147,13 +150,29 @@ async function start() {
   let smallMoons: SmallMoons | null = null
   /** The stars that go by a number. They come along with the paths. */
   let catalog: Catalog | null = null
+  const NO_FAINT = tr('The faint stars could not be loaded.')
+  /** The many more that only binoculars show. They come when somebody leaves for the stars, or looks for one of them. */
+  const faint = new Faint(new Supply(saveData), {
+    welcome: (star, physical, record, table, at) => greet(star, physical, record, table, system, at),
+    shine: () => sky.addFaint(faint.table!, faint.grid!),
+    moved(from, count) {
+      sky.moveFaint(from, count)
+      // What a resting mouse points at has a name now.
+      if (pointed) hands.hover(...pointed)
+    },
+    failed: () => say(NO_FAINT),
+  })
+  /** How much of their light is there, from 0 to 1, so that they do not all appear at once. */
+  let faintGlow = 0
   lookFurther((address) => {
-    const id = catalog?.known(address)
+    const id = catalog?.known(address) ?? faint.known(address)
     return id && info(id)
   })
   let coming: Promise<void> | null = null
   /** What somebody asked for before its path was there. The last wish counts, unless they go on without it. */
   let wish: (() => void) | null = null
+  /** The wish of somebody who has only tapped at a star. That goes away once they do anything else. */
+  let tapped: (() => void) | null = null
   const loadRest = () => (coming ??= load(restFile, true).then((file) => {
     system.take(loadCurves(manifest, 'rest', file, curves))
     smallMoons = new SmallMoons(scene, system)
@@ -175,17 +194,26 @@ async function start() {
   const LATE = new Set([...manifest.curves.rest.map(({ id }) => id.split('@')[0]), 'oort'])
   /** Light meets everything on its way. */
   const needsRest = (v: View) => v.light !== null || LATE.has(v.at) || LATE.has(v.card ?? '')
+  /** Stars in a link that nobody has met or looked for so far. */
+  const strangers = (link: string) => linksIn(link).filter((x) => !catalog?.known(x) && faint.isNew(x))
   /** The same for a link to a star that is not there yet. Until then, nobody can tell it from a damaged one. */
-  const needsCatalog = (link: string) => !catalog && isNumbered(link)
+  const needsCatalog = (link: string) => isNumbered(link) && (!catalog || strangers(link).length > 0)
+  async function loadStars(link: string) {
+    await loadCatalog()
+    // What did not arrive has been said already.
+    if (catalog) await Promise.all(strangers(link).map((x) => faint.seek(x).catch(() => {})))
+  }
   /** Tries again if they could not be loaded. */
   const later = (go: () => void) => wait(go, tr('Loading small moons, asteroids, and probes'), loadRest, () => smallMoons !== null)
-  const whenNumbered = (go: () => void) => wait(go, tr('Loading the stars without a name'), loadCatalog, () => catalog !== null)
-  function wait(go: () => void, says: string, bring: () => Promise<void>, there: () => boolean) {
+  const whenNumbered = (link: string, go: () => void) => wait(go, tr('Loading the stars without a name'), () => loadStars(link), () => !needsCatalog(link), () => (catalog ? NO_FAINT : ''))
+  /** `lost` is what to say if it did not arrive, where whoever loads it does not say so each time. */
+  function wait(go: () => void, says: string, bring: () => Promise<void>, there: () => boolean, lost = () => '') {
     say(says)
     wish = go
     const how = quiet
     bring().then(() => {
-      if (!there() || wish !== go) return
+      if (wish !== go) return
+      if (!there()) return void (lost() && say(lost()))
       status.classList.remove('on')
       if (how) quietly(go)
       else go()
@@ -539,6 +567,7 @@ async function start() {
   /** Goes to whatever has a name. */
   function choose(id: LabelId | GroupId | FigureId | VistaId) {
     // Until now, a star from the search was only a line of a list.
+    if (needsCatalog(id)) return whenNumbered(id, () => choose(id))
     catalog?.known(id)
     const card = cardOf(id)
     // The circle around the Sun has no card of its own. Somebody who points at it is already there, and the card of the galaxy tells about it.
@@ -984,9 +1013,16 @@ async function start() {
   /** Turning still to do, in radians, so that it glides. `around` nothing means in place. */
   const turning = { yaw: 0, pitch: 0, around: null as Grip | null, seen: -Infinity }
 
+  /** Somebody does something else than wait for the star that they have tapped at. */
+  function moveOn() {
+    if (!wish || wish !== tapped) return
+    wish = null
+    status.classList.remove('on')
+  }
+
   /** Before the camera goes somewhere else. Keys still held must not stop it on the way. */
   function letGo() {
-    wish = null
+    wish = awaited = null
     held.clear()
     bound = posed = null
     hand.turn = hand.zoom = turning.around = null
@@ -1510,7 +1546,8 @@ async function start() {
       return
     }
     const about = figure()
-    const far = about ? shapeOf(about, table).away.at(-1)! : system.distance(selected() ?? (target as BodyId), 'sun', t) / LY_KM
+    const edge = borderOf(border() ?? '')
+    const far = about ? shapeOf(about, table).away.at(-1)! : edge ? (edge.view * edge.unit) / 2 / LY_KM : system.distance(selected() ?? (target as BodyId), 'sun', t) / LY_KM
     // On a tall screen, the same width shows more from top to bottom.
     if (amongStars() < Math.max(GALAXY_LY, 6 * far * Math.max(1, innerHeight / innerWidth))) return
     follow('sun')
@@ -1582,11 +1619,13 @@ async function start() {
   if (!history.state) history.replaceState({ entry }, '')
   /** Places that somebody left by going back or ahead. By then, the browser no longer lets us write to them. */
   const kept = new Map<number, Entry>()
-  const entryNow = (): Entry => ({ entry, view: writeView(viewNow()), guide: guide && { id: guide.of.id, step: guide.step, open: panel?.kind === 'guide' }, closed: panel !== null && 'id' in panel && layout === 'wide' && sheet !== 'details' })
+  const entryNow = (): Entry => (awaited ? { ...awaited, entry } : { entry, view: writeView(viewNow()), guide: guide && { id: guide.of.id, step: guide.step, open: panel?.kind === 'guide' }, closed: panel !== null && 'id' in panel && layout === 'wide' && sheet !== 'details' })
   /** What the place that somebody is about to leave looks like, until the next one has its address, or nothing has changed by the end of the trip. */
   let left: Entry | null = null
   /** While something happens that is no step of its own. */
   let quiet = false
+  /** What this place is about while that is still on its way, or if it did not arrive: a view, or nothing if the address says it. Until somebody goes on, it must not become the place of what is on the screen. */
+  let awaited: Omit<Entry, 'entry'> | null = null
 
   /** Before somebody goes to another place. Moving and zooming are no steps, or the way back would be endless. */
   function leave() {
@@ -1610,13 +1649,17 @@ async function start() {
 
   /** Exactly the view that somebody left there. */
   function goTo({ view, guide: at, closed }: Entry) {
-    if (needsCatalog(view ?? '')) return whenNumbered(() => goTo({ entry, view, guide: at, closed }))
+    awaited = null
+    if (needsCatalog(view ?? '')) {
+      awaited = { view, guide: at, closed }
+      return whenNumbered(view!, () => goTo({ entry, view, guide: at, closed }))
+    }
     const [seen, of] = [readView(view ?? ''), [BASICS, ...GUIDES].find(({ id }) => id === at?.id)]
     if (menu.open) menu.close()
     search.close()
     if (sheet && layout === 'tall') showSheet(null, false)
     quietly(() => {
-      if (!seen) return void (readAddress({ hash: '', pathname: location.pathname }) || overview())
+      if (!seen) return void (readAddress({ hash: view === undefined ? location.hash : '', pathname: location.pathname }) || overview())
       if (!smallMoons && (of || needsRest(seen))) return later(() => goTo({ entry, view, guide: at, closed }))
       sound.play('go', -5)
       show(seen, !closed)
@@ -1707,7 +1750,7 @@ async function start() {
         content: [heading(about.kind === 'near' ? tr('Nearest stars') : tr('Stars we can see'), 'huge'), far, act(
           detailsButton(() => { open({ kind: 'vista', id: 'stars' }, false); showSheet('details') }))],
         update() {
-          const all = about.kind === 'near' ? '' : tr('What the naked eye sees from Earth. ')
+          const all = about.kind === 'near' ? '' : faintGlow ? tr('What binoculars show from Earth. ') : tr('What the naked eye sees from Earth. ')
           if (camera.perspective) return tell(far, tr`${all}The Sun is one of the dots, ${formatKm(length(eyeInSpace()))} away.`)
           const times = camera.height / innerHeight / (2 * orbitKm('neptune'))
           tell(far, `${all}${pixel()}${times < 1.5 ? '' : tr`, ${sig(times, 2)} times the orbit of Neptune`}.`)
@@ -1733,7 +1776,15 @@ async function start() {
       }
       case 'vista': {
         const { name } = vistaOf(about.id)!
-        if (about.id === 'stars') return plain(name, tr('What the naked eye sees from Earth, at true distances.'))
+        if (about.id === 'stars') return {
+          content: [heading(name, 'huge'), far, act(...actions())],
+          update: () => tell(far, faintGlow ? tr('What binoculars show from Earth, at true distances.') : tr('What the naked eye sees from Earth, at true distances.')),
+        }
+        const cluster = clusterOf(about.id)
+        if (cluster) {
+          const says = tr`${cluster.stars.toLocaleString(locale)} stars that were born together, ${Number(cluster.ly.toPrecision(3)).toLocaleString(locale)} light-years from Earth.`
+          return { content: [heading(name, 'huge'), far, act(...actions())], update: () => tell(far, says) }
+        }
         const arm = armOf(about.id)
         if (arm) {
           const says = tr`${arm.places} places where stars are born show where it is.`
@@ -2371,10 +2422,14 @@ async function start() {
       return 'id' in about ? about.id : null
     },
     others(query) {
-      if (catalog) return catalog.find(query)
-      // Once more, if they could not be loaded.
-      loadCatalog()
-      return null
+      if (!catalog) {
+        // Once more, if they could not be loaded.
+        loadCatalog()
+        return null
+      }
+      const hits = catalog.find(query)
+      if (hits.length) faint.stop()
+      return hits.length ? hits : faint.find(query, () => search.refresh())
     },
   })
   /** Whether a globe can be on the screen, or its edge. */
@@ -2737,13 +2792,27 @@ async function start() {
 
   const dotAt = (x: number, y: number, reach: number) => row ? undefined : smallMoons?.nearest(...pointAt(x, y), reach / (innerHeight / 2))
   /** Any star that shines there. The same rules as for their names: among the planets there are none, but for those of the constellation in view. */
-  function starAt(x: number, y: number, reach: number) {
+  function starAt(x: number, y: number, finger: boolean) {
     const chart = figure()
     if (!catalog || row || ride || tour !== null || amongStars() >= GALAXY_LY || (!chart && surroundings().kind === 'system')) return
-    // Each has this many px² of the screen, so that there is room for a tap beside them.
-    const most = (innerWidth * innerHeight) / 5000
-    const at = sky.nearest(...pointAt(x, y), reach / (innerHeight / 2), most, (star) => !chart || chart.stars.includes(star))
-    return at === undefined ? undefined : catalog.at(at)
+    // Each has this many px² of the screen, so that there is room for a tap beside them. A mouse needs less.
+    const [reach, room] = finger ? [12, 5000] : [8, 1500]
+    const most = (innerWidth * innerHeight) / room
+    return sky.nearest(...pointAt(x, y), reach / (innerHeight / 2), most, (star) => !chart || chart.stars.includes(star))
+  }
+  const pointedAt = (x: number, y: number) => {
+    const at = starAt(x, y, false)
+    return at === undefined ? undefined : meetAt(at)
+  }
+  /** Enters a star that nobody has met yet, as soon as it is known. */
+  function enterStranger(place: number) {
+    tapped = () => enter(faint.at(place)!)
+    wait(tapped, tr('Loading this star'), () => faint.bring(place).then(() => {}, () => {}), () => faint.at(place) !== undefined, () => NO_FAINT)
+  }
+  /** The star at a place in the sky's counting as an object with a card, if it is known already. If not, it is on its way from then on. */
+  function meetAt(at: number) {
+    const place = sky.faintAt(at)
+    return place === undefined ? catalog!.at(at) : faint.at(place)
   }
   const pointAt = (x: number, y: number) => [(x - center.x) / (innerHeight / 2), (center.y - y) / (innerHeight / 2)] as const
   const LOOK = 0.8 // radians for a drag over half the screen height, in place
@@ -2768,10 +2837,13 @@ async function start() {
     turn(-x * speed, y * speed, grip)
   }
 
+  /** Where the mouse rests. */
+  let pointed: [x: number, y: number] | null = null
   const hands: InputHandlers = {
     grab(x, y, finger) {
       hand.finger = finger
       hand.goal = finger ? goalAt(x, y) : undefined
+      moveOn()
       if (camera.mode !== 'free' || ride) return
       hand.turn = gripAt(x, y, 'turn')
       hand.zoom = gripAt(x, y, 'zoom')
@@ -2801,7 +2873,12 @@ async function start() {
     tap(x, y, finger) {
       if (clean) return void setClean(false)
       // A finger may miss a name by more than a dot, of which there can be hundreds.
-      const id = finger && row?.down ? planetAt(x, y) : nearest(x, y, 14) ?? (finger ? nearest(x, y, 24, (id) => labels.reads(id)) : undefined) ?? dotAt(x, y, 14) ?? starAt(x, y, finger ? 12 : 8)
+      const thing = finger && row?.down ? planetAt(x, y) : nearest(x, y, 14) ?? (finger ? nearest(x, y, 24, (id) => labels.reads(id)) : undefined) ?? dotAt(x, y, 14)
+      const star = thing ? undefined : starAt(x, y, finger)
+      const id = star === undefined ? thing : meetAt(star)
+      const place = star === undefined ? undefined : sky.faintAt(star)
+      moveOn()
+      if (!id && place !== undefined) return void enterStranger(place)
       const chosen = panel
       if (id && (row || !isChosen(id))) enter(id)
       // On what is chosen, or beside everything, a tap lets go of it. What runs goes on.
@@ -2814,7 +2891,8 @@ async function start() {
       hands.zoom(-1.2, x, y)
     },
     hover(x, y) {
-      const id = x === null ? undefined : nearest(x, y, 12) ?? dotAt(x, y, 8) ?? starAt(x, y, 8)
+      pointed = x === null ? null : [x, y]
+      const id = x === null ? undefined : nearest(x, y, 12) ?? dotAt(x, y, 8) ?? pointedAt(x, y)
       labels.hovered = id ?? null
       canvas.classList.toggle('over', id !== undefined)
     },
@@ -2916,7 +2994,12 @@ async function start() {
     }
     // Who comes close to a star without a name sees more than a dot. Even the largest is one from half a light-year away.
     const beside = far ? sky.closest(t, camera.perspective ? eye : focus, 0.5) : undefined
-    if (beside !== undefined) catalog?.at(beside)
+    if (beside !== undefined && catalog) meetAt(beside)
+    // Constellations and tours are about the stars that the eye sees.
+    const binoculars = settings.faint && panel?.kind !== 'guide' && !chart
+    if (far && binoculars && !saveData) faint.need()
+    else if (binoculars && amongStars() > 0.01) faint.expect()
+    if (faint.table) faintGlow = calm() ? Number(binoculars) : Math.max(0, Math.min(1, faintGlow + (binoculars ? dt : -dt)))
     const isCast = (b: Body) => (!plain || b.rank >= 4 || (chart && b.deep && b.id === labels.hovered)) && (chosen(b.id) || b.id === 'sun' || (b.deep ? far && isWide(b.id) : !far && !b.dot)) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || orbitPx(b.id) > APART)
     cast = BODIES.filter(isCast)
     for (const b of MET) if (isCast(b)) cast.push(b)
@@ -2982,7 +3065,7 @@ async function start() {
     if (settings.names && tour === null && starry && amongStars() < GALAXY_LY) places.push(...sky.brightest(t, f, 30, wanted).filter(({ id }) => !hidden(id)).map(({ id, x, y }, i) => (
       { id, x: center.x + (x * innerHeight) / 2, y: center.y - (y * innerHeight) / 2, radius: 0, visible: true, rank: (spoken?.includes(id) ? 2 : 1) - i / 100, first: spoken?.includes(id), ...bare })))
     pointOut()
-    labels.update([...places, ...drawLoops(), ...drawBorders(), ...nameSky(), ...nameTraces()], selected() ?? orbit() ?? border() ?? armNow(), titled(), screen, [...taken, ...lead.boxes], dt)
+    labels.update([...places, ...drawLoops(), ...drawBorders(), ...nameSky(), ...nameTraces(), ...nameClusters()], selected() ?? orbit() ?? border() ?? armNow() ?? clusterOf(vista() ?? '')?.id ?? null, titled(), screen, [...taken, ...lead.boxes], dt)
 
     /** Marks what the title is about, and leads from its name to there. The whole system and the stars have the Sun, the galaxy has its center. */
     /** The body that the title names. Borders and orbits have no line from there, so they keep their small names. */
@@ -3060,6 +3143,18 @@ async function start() {
         const w = 1 + v[2] * camera.k
         return { id, x: center.x + (v[0] * pxPerKm) / w, y: center.y - (v[1] * pxPerKm) / w, radius: 0, visible: w > 1e-6, bare: true }
       })
+    }
+
+    /** Star clusters have their names among the stars. From the planets they would be names in the sky, and in the whole galaxy they stand in one spot. */
+    function nameClusters(): Placement<LabelId>[] {
+      if (!settings.names || plain || chart || tour !== null || surroundings().kind === 'system' || amongStars() < 30 || amongStars() >= GALAXY_LY) return []
+      return CLUSTERS.flatMap(({ id, at, half }) => {
+        const v = toView(scale(at, LY_KM), focus, basis)
+        const w = 1 + v[2] * camera.k
+        const [x, y] = [center.x + (v[0] * pxPerKm) / w, center.y - (v[1] * pxPerKm) / w]
+        return w > 1e-6 && x > 0 && y > 0 && x < innerWidth && y < innerHeight ? [{ id, x, y, wide: half / w }] : []
+        // Where there is little room, they take turns with the brightest stars: one after three of those, and what looks largest first.
+      }).sort((a, b) => b.wide - a.wide).map(({ id, x, y }, i) => ({ id, x, y, radius: 0, visible: true, bare: true, rank: 1 - (3 * i + 2.5) / 100 }))
     }
 
     /** Orbits without a place on them. The name goes to the point that stands out furthest beside Earth, which is never behind it. */
@@ -3163,7 +3258,7 @@ async function start() {
     const near = camera.perspective ? Math.min(camera.away, length(sub(eyeHere, system.position(nearestSurface(eyeHere).id, t)))) : camera.away
     dust.draw(camera.moved(), near, camera.away, dt, settings.dust && !calm(), f)
 
-    sky.draw(t, f, settings.figures && tour === null ? 1 : 0, chart?.id ?? null, line, settings.band, !plain, traced(), [armNow() ?? '', labels.hovered ?? ''])
+    sky.draw(t, f, settings.figures && tour === null ? 1 : 0, chart?.id ?? null, line, settings.band, !plain, traced(), [armNow() ?? '', labels.hovered ?? ''], faintGlow, plain ? null : faint.spotOf(selected() ?? (target as BodyId)))
     scene.render(f)
   }
 
@@ -3398,16 +3493,18 @@ async function start() {
   const before = history.state as Entry | null
   const asked = readView(before?.view ?? location.hash)
   if (asked && needsRest(asked)) await loadRest()
-  if (needsCatalog(before?.view ?? location.hash)) await loadCatalog()
+  if (needsCatalog(before?.view ?? location.hash)) await loadStars(before?.view ?? location.hash)
   render()
   measure()
   Object.assign(center, middle())
   seeAll()
   /** Whether the address asked for a view of its own. */
   function readAddress({ hash, pathname }: { hash: string; pathname: string }): boolean {
+    awaited = null
     if (needsCatalog(hash)) {
+      awaited = {}
       addressed = ''
-      whenNumbered(() => readAddress({ hash, pathname }))
+      whenNumbered(hash, () => readAddress({ hash, pathname }))
       return true
     }
     const view = readView(hash)
@@ -3464,7 +3561,7 @@ async function start() {
   })
 
   if (import.meta.env.DEV) {
-    Object.assign(window, { app: { camera, system, belts, radius: radiusOf, select, startRide, eye: eyeInSpace, setTime: (x: number) => (t = x), get t() { return t }, get places() { return places }, get complete() { return smallMoons !== null }, get met() { return catalog && MET } } })
+    Object.assign(window, { app: { camera, system, belts, sky, faint, radius: radiusOf, select, startRide, eye: eyeInSpace, setTime: (x: number) => (t = x), get t() { return t }, get places() { return places }, get complete() { return smallMoons !== null }, get met() { return catalog && MET } } })
   }
 }
 

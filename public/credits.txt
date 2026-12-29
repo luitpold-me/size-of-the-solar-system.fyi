@@ -236,6 +236,11 @@ Invisible borders
   Oort cloud          Range of distances from NASA
 
 
+Edge of the map (edge.json)
+
+  Calculated from the stars for binoculars, see below, under the same terms.
+
+
 Milky Way in the sky
 
   NASA/Goddard Space Flight Center Scientific Visualization Studio, Deep Star Maps 2020, https://svs.gsfc.nasa.gov/4851.
@@ -302,6 +307,22 @@ Stars
                       2018, 2021 and 2025, and Boyajian et al. 2012. Borders of the constellations: Roman 1987, PASP 99, 695. All via VizieR, CDS, Strasbourg,
                       but Gaia. Color and edge as for the measured stars. Number of planets: as above
                       Changed: sizes brought to the distances shown here, and left out where sources disagree.
+  Stars for binoculars (faint.json, faint-stars.json, and the folder faint/), for non-commercial use, because nearly all
+  of it is from Gaia
+                      Places, distances, motions, brightness, colors, sizes, and temperatures: Gaia data release 4,
+                      ESA/Gaia/DPAC, CC BY-NC 3.0 IGO, with the acknowledgment above, in part from the German
+                      Astrophysical Virtual Observatory, https://dc.g-vo.org. Gaia data release 3 as a second witness
+                      Numbers: Hipparcos, ESA 1997, and Henry Draper Catalogue with places from Tycho-2, Fabricius et al.
+                      2002, A&A 386, 709, https://doi.org/10.1051/0004-6361:20020249, also for spectral types
+                      Sizes: JMMC, temperatures, doubles, borders, and planets: as above. Stars that change:
+                      General Catalogue of Variable Stars, Samus et al. 2017, https://doi.org/10.1134/S1063772917010085
+                      Color and edge up close as for the measured stars
+                      Changed: from parallax to light-years, brightness and color for the eye calculated from
+                      Gaia's, everything rounded, and sizes left out where sources disagree
+  Star clusters (clusters.json)
+                      Hunt & Reffert 2024, A&A 686, A42, https://doi.org/10.1051/0004-6361/202348662, from VizieR,
+                      CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Changed: only 15 of them, as places in
+                      space, in light-years and years, rounded
   Orbits of pairs (pairs.json), for non-commercial use, because of the places from Gaia in them
                       Places, distances and motions: ESA/Gaia/DPAC and Hipparcos, as for distances.bin
                       Orbits: Gaia Collaboration 2026, https://arxiv.org/abs/2612.03619, CC BY 4.0,
