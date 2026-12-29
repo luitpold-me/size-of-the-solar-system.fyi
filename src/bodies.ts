@@ -214,6 +214,8 @@ export interface Star {
   also?: string
   /** Its place in stars.bin. */
   at: number
+  /** Of a star without a name, what it is. */
+  kind?: string
   /** Short for the constellation it is in, like `CMa`. */
   con: string
   /** Magnitude, seen from Earth. */
@@ -235,7 +237,7 @@ export const STARS: Star[] = stars.map((s) => ({ ...s, id: `star-${s.id}` }))
 const STAR_BY_ID = new Map(STARS.map((s) => [s.id, s]))
 export const starOf = (id: BodyId) => STAR_BY_ID.get(id)
 // The brighter, the more important.
-const sunOf = ({ id, name, also, mag, article }: Star): [string, Entry] => [id, { name, also, article, kind: 'Star', look: 'star', rank: 1 - mag / 100, deep: true }]
+const sunOf = ({ id, name, also, mag, article, kind = 'Star' }: Star): [string, Entry] => [id, { name, also, article, kind, look: 'star', rank: 1 - mag / 100, deep: true }]
 const SUNS = STARS.map(sunOf)
 const ARTICLES: Record<string, string> = { S2: 'S2_(star)', S55: 'S55_(star)' }
 // The closer to the black hole, the more important.

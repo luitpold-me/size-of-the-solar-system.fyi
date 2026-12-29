@@ -2,11 +2,12 @@
 import type { Thing } from './addresses.ts'
 import { info, isStar, moonsOf, starOf, type BodyId } from './bodies.ts'
 import { BORDERS, borderOf } from './borders.ts'
-import { brightness, digitsOf, formatFar } from './facts.ts'
+import counts from './data/lists-count.json' with { type: 'json' }
+import { brightness, digitsOf, formatFar, lightYears } from './facts.ts'
 import { FIGURES, figureOf, meaning } from './figures.ts'
 import { altitude, setsOf } from './orbits.ts'
 import { SHELVES, countOf, shelfOf, type ShelfId } from './shelves.ts'
-import { AU_KM, physical, radiusOf, type SolarSystem } from './system.ts'
+import { AU_KM, LY_KM, physical, radiusOf, type SolarSystem } from './system.ts'
 import { toUnix } from './time.ts'
 import { formatKm, sig } from './units.ts'
 import { dateIn, locale, tr } from './words.ts'
@@ -16,6 +17,25 @@ export interface Moment {
   t: number
   system: SolarSystem
 }
+
+/**
+ * A star on a list that scripts/build-lists.ts has made. Of one with a name everything is here anyway. Of the others, the list has the distance
+ * in light-years for the year 2000, by how much that grows in a year, and how far off it may be, as a share.
+ */
+export type Listed = [id: string] | [id: string, name: string, con: string, ly: number, away: number, error: number, planets: number]
+export interface StarLists { planets: Listed[]; near: Listed[] }
+let made: StarLists | null = null
+let lost = false
+/** How far a star is on a date, km, where the site knows that better than the list. */
+let farther: (id: string, t: number) => number | undefined = () => undefined
+/** Null: they could not be loaded. */
+export function takeLists(lists: StarLists | null, distance = farther) {
+  lost = lists === null
+  farther = distance
+  made = lists ?? made
+}
+/** Whether a list still has to be loaded. */
+export const isComing = (place: Place) => !made && wayOf(place).comes !== undefined
 
 /** One way to look at a shelf, like the moons of Saturn, or the nearest stars. */
 export interface Place {
@@ -58,6 +78,8 @@ interface Way {
   count: number
   /** After how many days on the clock its values can look different. Missing: never. */
   moves?: number
+  /** It is made in advance, and has to come first, see `takeLists`. */
+  comes?: true
   sections(m: Moment): Section[]
 }
 
@@ -156,6 +178,41 @@ const inSky = (x: Thing) => skyOf(x).name
 const DRIFT = 100
 const starsIn = (con: string) => rising(stars.filter((x) => skyOf(x).id === con), magnitude)
 
+/** Far too many for a list. */
+const NAMELESS = counts.nameless.toLocaleString(locale)
+/** Where a list of stars ends. */
+const others = (): Section => ({ note: tr`This map also has ${NAMELESS} stars without a name. Type a number, like HIP 418, to find one.`, rows: [] })
+const coming = (): Section[] => [{ note: lost ? tr('This list could not be loaded. Choose it again for another try.') : tr('This list is still on its way.'), rows: [] }]
+/** The stars of a list that was made in advance, with their distance on that date. */
+const listed = (all: Listed[], { t, system }: Moment) => all.map((x) => {
+  const [id, name, con, ly, away, error, planets] = x
+  if (name === undefined) {
+    const thing = info(id as BodyId)
+    return { far: far({ t, system })(thing) / LY_KM, planets: physical(thing.id)?.planets ?? 0, row: starRow({ t, system }, inSky)(thing) }
+  }
+  const km = farther(id, t)
+  const now = km ? km / LY_KM : ly! + (away! * t) / 365.25
+  return { far: now, planets: planets!, row: { to: id as Thing['id'], name, about: figureOf(`figure-${con!.toLowerCase()}`)!.name, value: lightYears(now, error!) } satisfies Row }
+})
+function hostList(m: Moment): Section[] {
+  if (!made) return coming()
+  const byCount = new Map<number, ReturnType<typeof listed>>()
+  for (const x of listed(made.planets, m)) byCount.set(x.planets, [...(byCount.get(x.planets) ?? []), x])
+  return [
+    { note: tr('As NASA’s archive counts them in December 2026, without those that others doubt. The planets themselves are not on this map.'), rows: [] },
+    ...[...byCount].sort(([a], [b]) => b - a).map(([count, some]) => ({
+      title: count === 1 ? tr('One planet') : tr`${count} planets`, rows: some.sort((a, b) => a.far - b.far).map(({ row }) => row),
+    })),
+  ]
+}
+function nearList(m: Moment): Section[] {
+  if (!made) return coming()
+  return [{
+    note: `${FROM_EARTH} ${tr('Not on this map, although some are as near: brown dwarfs, the faintest stars, and companions too close to their star to be told apart.')}`,
+    rows: listed(made.near, m).sort((a, b) => a.far - b.far).slice(0, counts.near).map(({ row }) => row),
+  }, others()]
+}
+
 // ---- all shelves ------------------------------------------------------------------------
 const [stars, moons] = [allOf('stars'), allOf('moons')]
 const large = stars.filter(lengthOf)
@@ -192,8 +249,9 @@ const WAYS: Record<ShelfId, Way[]> = {
     ]
   }),
   stars: [
-    { id: 'bright', name: tr('Brightest'), whole: tr('Brightest stars'), words: ['Brightest stars', ...tr('bright stars').split(', ')], count: stars.length, sections: () => [{ note: `${tr('Seen from Earth. The lower the magnitude, the brighter the star.')} ${tr('Thousands of others go by a number, like HIP 418. Type it to get there.')}`, rows: rising(stars, magnitude).map((x) => ({ ...plain(x), about: inSky(x), value: lightOf(x) })) }] },
-    { id: 'near', name: tr('Nearest'), whole: tr('Nearest stars'), words: ['Nearest stars', ...tr('near stars, closest stars').split(', ')], count: stars.length, moves: DRIFT, sections: (m) => [{ note: FROM_EARTH, rows: rising(stars, far(m)).map(starRow(m, inSky)) }] },
+    { id: 'bright', name: tr('Brightest'), whole: tr('Brightest stars'), words: ['Brightest stars', ...tr('bright stars').split(', ')], count: stars.length, sections: () => [{ note: `${tr('Seen from Earth. The lower the magnitude, the brighter the star.')} ${tr`This map also has ${NAMELESS} stars without a name. Type a number, like HIP 418, to find one.`}`, rows: rising(stars, magnitude).map((x) => ({ ...plain(x), about: inSky(x), value: lightOf(x) })) }] },
+    { id: 'near', name: tr('Nearest'), whole: tr('Nearest stars'), title: tr('Nearest stars'), words: ['Nearest stars', ...tr('near stars, closest stars').split(', ')], count: counts.near, moves: DRIFT, comes: true, sections: nearList },
+    { id: 'planets', name: tr('With planets'), whole: tr('Stars with planets'), title: tr('Stars with planets'), words: ['Stars with planets', 'exoplanets', 'extrasolar planets', ...tr('exoplanets, planets of other stars').split(', ')], count: counts.planets, moves: DRIFT, comes: true, sections: hostList },
     {
       id: 'large', name: tr('Largest'), whole: tr('Largest stars'), words: ['Largest stars', ...tr('large stars, biggest stars').split(', ')], count: large.length,
       sections: () => {
@@ -204,10 +262,11 @@ const WAYS: Record<ShelfId, Way[]> = {
         return [
           { title: tr('Measured'), note: TO_SCALE, full, rows: all.filter((x) => !isGuess(x)).map(row) },
           { title: tr('Estimated'), note: tr('These follow from their light and their distance.'), full, rows: all.filter(isGuess).map(row) },
+          others(),
         ]
       },
     },
-    { id: 'name', name: tr('A to Z'), count: stars.length, moves: DRIFT, sections: (m) => [{ note: FROM_EARTH, rows: [...stars].sort(byNames).map(starRow(m, inSky)) }] },
+    { id: 'name', name: tr('A to Z'), count: stars.length, moves: DRIFT, sections: (m) => [{ note: FROM_EARTH, rows: [...stars].sort(byNames).map(starRow(m, inSky)) }, others()] },
   ],
   figures: [
     { id: 'all', name: tr('All'), count: FIGURES.length, sections: () => [{ note: COUNTED, rows: [...FIGURES].sort(byNames).map(figureRow) }] },

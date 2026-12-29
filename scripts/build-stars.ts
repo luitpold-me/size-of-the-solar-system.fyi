@@ -12,7 +12,6 @@ import { AWAY_BYTES, PARSEC_LY, SKY_BYTES, SOURCES, STEP_ERROR, STEP_MOTION, UNM
 import { download, downloadPage, gaia, patiently, table, type Row } from './download.ts'
 import { GREEK, OF } from './letters.ts'
 import { PAIRS, pairOf, type Far } from './pairs.ts'
-import { planetsOf } from './planets.ts'
 import { sunsOf } from './suns.ts'
 
 const OBLIQUITY = (84381.448 / 3600) * (Math.PI / 180)
@@ -189,7 +188,7 @@ const list = named.map((star) => {
 })
 if (new Set(list.map((x) => x.id)).size !== list.length) throw new Error('Two stars have the same name')
 
-// ---- sizes and planets --------------------------------------------------------------------
+// ---- sizes --------------------------------------------------------------------------------
 const known = named.map(({ s, far, name }) => ({
   id: slug(name), hip: s.hip, mas: far.mas, error: far.error, ra: +s.rarad, dec: +s.decrad, east: far.east, north: far.north,
   // Close pairs share a number in the catalog of Henry Draper. It means the brighter one.
@@ -201,8 +200,7 @@ const pairs = Object.keys(PAIRS).map((number) => {
   return pairOf(number, both.map(({ name }) => `star-${slug(name)}`))
 })
 const suns = await sunsOf(known)
-const planets = await planetsOf(known)
-const nearby = Object.fromEntries(known.filter(({ id }) => suns[id] || planets[id]).map(({ id }) => [`star-${id}`, { ...suns[id], ...(planets[id] && { planets: planets[id] }) }]))
+const nearby = Object.fromEntries(known.filter(({ id }) => suns[id]).map(({ id }) => [`star-${id}`, suns[id]]))
 
 // ---- constellations ----------------------------------------------------------------------
 /** Where the way of the Sun crosses the official borders, as longitude on the ecliptic of J2000 in degrees: where it comes in, and where it leaves. */
@@ -239,7 +237,7 @@ const rows = (items: object[]) => `[\n${items.map((x) => JSON.stringify(x)).join
 await Promise.all([writeFile('src/data/stars.bin', sky), writeFile('src/data/distances.bin', away), writeFile('src/data/stars.json', rows(list)), writeFile('src/data/figures.json', rows(figures)), writeFile('src/data/pairs.json', rows(pairs)),
   writeFile('src/data/suns.json', `{\n${Object.entries(nearby).map(([id, x]) => `${JSON.stringify(id)}:${JSON.stringify(x)}`).join(',\n')}\n}\n`)])
 const count = (test: (x: (typeof all)[number]) => unknown) => all.filter(test).length
-console.log(`${n} stars, ${count(({ s }) => +s.mag <= 6.5)} of them for the naked eye, ${list.length} with a name, ${Object.keys(suns).length} with a size, ${Object.keys(planets).length} with planets, ${pairs.length} pairs, ${figures.length} constellations`)
+console.log(`${n} stars, ${count(({ s }) => +s.mag <= 6.5)} of them for the naked eye, ${list.length} with a name, ${Object.keys(suns).length} with a size, ${pairs.length} pairs, ${figures.length} constellations`)
 for (const from of SOURCES) console.log(from, count(({ far }) => far?.from === from))
 console.log('The Sun passes', figures.filter((f) => 'sun' in f).map((f) => `${f.name} ${(f as { sun?: number[] }).sun}`).join(', '))
 console.log('No distance:', count(({ far }) => !far), 'Error above a tenth:', count(({ far }) => far && far.error / far.mas > 0.1))

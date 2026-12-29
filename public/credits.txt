@@ -317,10 +317,11 @@ Stars
                       PASTEL catalogue of temperatures, Soubiran et al. 2016. All via VizieR, CDS, Strasbourg
                       Color and edge: models of Castelli & Kurucz 2004 and PHOENIX via the Space Telescope Science
                       Institute, Claret & Bloemen 2011
-                      Number of planets: NASA Exoplanet Archive, operated by the California Institute of Technology under
-                      contract with NASA under the Exoplanet Exploration Program, December 2026
-  Estimated sizes, letters, and numbers (estimates.json, catalog.json), for non-commercial use, because of the sizes and
-  distances from Gaia in them
+  Estimated sizes, letters, and numbers (estimates.json, catalog.json), and lists of stars (lists.json,
+  lists-count.json), for non-commercial use, because of the sizes and distances from Gaia in them
+                      Names and number of planets of their hosts, here and among the stars for binoculars: NASA Exoplanet
+                      Archive, operated by the California Institute of Technology under contract with NASA under the
+                      Exoplanet Exploration Program, December 2026
                       This research has made use of the Jean-Marie Mariotti Center JSDC catalogue, which involves the
                       JMDC catalogue, available at http://www.jmmc.fr/jsdc. Chelli et al. 2016, A&A 589, A112, https://arxiv.org/abs/1604.07700
                       Sizes and temperatures from Gaia data release 4, ESA/Gaia/DPAC, CC BY-NC 3.0 IGO, with the

@@ -13,6 +13,7 @@ import type { SourceId } from './facts.ts'
 import { farAt, tallAt, type HullInfo } from './hull.ts'
 import { PAIRS } from './pairs.ts'
 import { Sets } from './sets.ts'
+import type { Sort } from './sorts.ts'
 import { RANGE } from './time.ts'
 
 export type { BodyId }
@@ -78,6 +79,8 @@ export interface Physical {
   reach?: number
   /** Known planets of a star. */
   planets?: number
+  /** What a star without a name is called on the map. */
+  sort?: Sort
   /** Why the size of a star is not shown although there are estimates: it is two stars, maybe even two that pass in front of each other, or they do not agree. */
   dot?: { why: 'double' | 'eclipses' | 'disagree'; from: SourceId[] }
   /** What Gaia has seen of it does not fit the motion of a single star. */
@@ -107,6 +110,7 @@ export interface Light {
 }
 const PHYSICAL = { ...data.bodies, ...suns } as unknown as Partial<Record<BodyId, Physical>>
 for (const [id, b] of Object.entries(estimates.stars) as [BodyId, Physical][]) PHYSICAL[id] = { ...b, ...PHYSICAL[id], from: { ...b.from, ...PHYSICAL[id]?.from } }
+for (const [id, planets] of Object.entries(estimates.planets) as [BodyId, number][]) PHYSICAL[id] = { from: {}, ...PHYSICAL[id], planets }
 for (const { ids, days, from } of PAIRS) for (const id of ids as BodyId[]) PHYSICAL[id] = { ...PHYSICAL[id], orbitDays: days, from: { ...PHYSICAL[id]?.from, orbit: from[0] } }
 // A black hole hides what is behind its shadow, which is wider than its horizon. So that is what one can come close to, point at, and see.
 PHYSICAL.sgra = { radii: Array(3).fill(HOLE.shadowKm), gm: HOLE.gm, glow: { km: GLOW.reach * HOLE.horizonKm, axis: HOLE.axis }, color: [0, 0, 0], from: { mass: 'centerOrbits', size: 'horizon' } }
