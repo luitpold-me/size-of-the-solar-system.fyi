@@ -642,7 +642,7 @@ describe('the International Space Station up close', () => {
     near(wide(corners(now, [0, 0, 0], (i) => i === old[0]), 1), 11.6)
     // The modules: https://www.nasa.gov/wp-content/uploads/2017/09/np-2015-05-022-jsc-iss-guide-2015-update-111015-508c.pdf
     near(wide(corners('1998-11-25').filter(([x]) => x < -9), 0), 12.99)
-    near(wide(corners('2000-08-01', [0, 0, 0], came('2000-07-25')), 1), 29.7)
+    near(wide(corners('2000-08-01', [0, 0, 0], came('2000-07-26')), 1), 29.7)
     near(wide(corners('2011-03-02', [0, 0, 0], came('2011-03-01')), 2), 6.67, 0.05)
     // The panels of Zarya are folded in the file, and unfolded here. They reached almost 24.4 m: https://www.space.com/4420-space-station-primed-unfold-radiators.html
     near(wide(corners('1998-11-25'), 1), 24.4)
@@ -655,7 +655,7 @@ describe('the International Space Station up close', () => {
   test('its parts are on the right side', () => {
     const mean = (day: string, axis: number, date = now) => { const all = corners(date, [0, 0, 0], came(day)); return all.reduce((sum, p) => sum + p[axis], 0) / all.length }
     // Zvezda is behind, Harmony in front, Columbus starboard, Kibo port, Prichal toward Earth, and Poisk away from it.
-    expect(mean('2000-07-25', 0)).toBeLessThan(-25)
+    expect(mean('2000-07-26', 0)).toBeLessThan(-25)
     expect(mean('2007-11-14', 0)).toBeGreaterThan(8)
     expect(mean('2008-02-11', 1)).toBeGreaterThan(5)
     expect(mean('2008-06-03', 1)).toBeLessThan(-5)

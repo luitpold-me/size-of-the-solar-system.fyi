@@ -63,7 +63,7 @@ test('two weeks after the last measurement, only the orbits are left, and half a
   await page.locator(label('Hubble orbit')).click()
   await expect(title(page)).toHaveText('Hubble')
   await page.evaluate((t) => window.app.setTime(t), measured + 200)
-  await expect(page.locator('#title')).toContainText('Nobody can say more than two weeks ahead')
+  await expect(page.locator('#title')).toContainText('only known here until')
   await expect(page.locator(label('Hubble orbit'))).toBeHidden()
 })
 
@@ -112,7 +112,7 @@ test('orbits around Earth go with the option for lines and in the far view', asy
   await expect(page.locator(label('ISS orbit'))).toBeHidden()
 })
 
-const swarm = (page: Page) => page.locator('#title button[name=satellites]')
+const swarm = (page: Page) => page.locator('#title .swarm')
 const status = (page: Page) => page.locator('#status')
 
 test('the button beside Earth’s name shows all satellites, and each has a card and a link', async ({ page }) => {

@@ -87,6 +87,8 @@ export interface SetsMeta extends Meta {
   count: number
   /** Until when it was measured, if `end` is later. */
   measured?: number
+  /** From when to when nothing is known in between. */
+  holes?: [from: number, until: number][]
   /** Its longest time for one turn, days. */
   days: number
   /**

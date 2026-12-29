@@ -26,8 +26,11 @@ describe('what circles Earth', () => {
     /** In half of all cases, and in nineteen of twenty, km. Where engines were on, JPL's own path is only a guess, and one moment in a hundred can meet that. */
     const LIMITS: Record<string, [number, number]> = { iss: [1, 3], hubble: [0.7, 1.5], tiangong: [1.2, 5], mir: [1.5, 8], goes: [5, 15], chandra: [30, 55] }
     for (const id of LOW) {
-      const rows = fixtures.positions.filter((r) => (r.id as string) === `${id}@earth`)
-      expect(rows.length, id).toBe(80)
+      const all = fixtures.positions.filter((r) => (r.id as string) === `${id}@earth`)
+      expect(all.length, id).toBe(80)
+      // In a hole, JPL's own path is not one that anything could fly.
+      const rows = all.filter((r) => system.exists(id, r.t))
+      expect(rows.length, id).toBeGreaterThan(75)
       const off = rows.map((r) => length(sub(system.curve(id).position(r.t), r.p)))
       console.log(id, 'off by', [0.5, 0.95, 1].map((s) => share(off, s).toFixed(2)).join(', '), 'km in 50, 95, 100%')
       expect(share(off, 0.5), id).toBeLessThan(LIMITS[id][0])
@@ -60,8 +63,19 @@ describe('what circles Earth', () => {
     expect(tilt).toBeGreaterThan(41)
     expect(tilt).toBeLessThan(43)
     // Its place in the east: 75.2° west, by section 2 of https://www.ospo.noaa.gov/resources/documents/GOES-RSeriesDataBook.pdf.
-    expect(value('goes', 'Stands above the equator at', '2026-06-01')).toMatch(/^75\.[0-3]?\d*° west$|^75° west$/)
+    expect(value('goes', 'Stands above the equator at', '2026-06-01')).toBe('75° west')
     expect(Math.abs(altitude('goes', at('2026-06-01'), system) - 35786)).toBeLessThan(60)
+  })
+
+  test('says nothing about the weeks in which nothing was tracked', () => {
+    const { holes } = near.find(({ id }) => id === 'mir@earth')! as unknown as SetsMeta
+    expect(holes!.length).toBeGreaterThan(0)
+    for (const [id, [from, until]] of [...holes!.map((hole) => ['mir', hole] as const), ...(near.find(({ id }) => id === 'goes@earth')! as unknown as SetsMeta).holes!.map((hole) => ['goes', hole] as const)]) {
+      const t = (from + until) / 2
+      expect(system.exists(id, t), id).toBe(false)
+      expect(absence(id, t, system).text).toContain('There is no data')
+      for (const x of [from, until]) expect(system.exists(id, x)).toBe(true)
+    }
   })
 
   test('covers the time from its launch to two weeks after the data, and for half a year more its orbit', () => {
@@ -136,6 +150,14 @@ describe('what circles Earth', () => {
     expect(late.covers(meta.measured! + 59.5)).toBe(true)
     expect(late.stretch(meta.measured!)).toEqual([meta.start, meta.measured! + AHEAD])
     expect(late.stretch(meta.measured! + 59.5)).toEqual([meta.measured! + 59, meta.measured! + 60 + AHEAD])
+    // One that burns up ends when it does, and one through the ground never gets in.
+    const low = make()
+    low.extend([{ ...later(1), turns: 16.45, ex: 0, ey: 0, drag: 0.01 }])
+    expect(low.meta.end).toBeLessThan(meta.measured! + 1 + AHEAD)
+    for (let t = meta.measured!; t < low.meta.end; t += 0.01) expect(length(low.position(t))).toBeGreaterThan(6378)
+    const wrong = make()
+    wrong.extend([{ ...later(1), ex: 0.3 }])
+    expect(wrong.measured).toBe(old.measured)
     // Nothing older gets in.
     const same = make()
     same.extend([later(-1)])

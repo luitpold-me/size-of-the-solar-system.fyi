@@ -4,9 +4,9 @@ import orbiters from './data/orbiters.json'
 import satelliteFile from './data/satellites.bin?url'
 import type { SetsMeta, Vec3 } from './ephemeris.ts'
 import { Cloud, DOT, type Frame, type SolarScene } from './scene.ts'
-import { STEPS_PER_DAY, type Answer, type Order } from './satellite-worker.ts'
-import { LIVE, readSwarm, type Swarm } from './set-files.ts'
-import { AHEAD, Sets } from './sets.ts'
+import type { Answer, Order } from './satellite-worker.ts'
+import { LIVE, STEPS_PER_DAY, readSwarm, type Swarm } from './set-files.ts'
+import { AHEAD, Sets, lastsFor } from './sets.ts'
 import { AU_KM, learn, physical, type SolarSystem } from './system.ts'
 import { fromUnix } from './time.ts'
 
@@ -184,7 +184,7 @@ export class Satellites {
     const [, year, launch] = /^(\d{4})-(\d{3})/.exec(launches[place]) ?? []
     meetSatellite({ id, number, name: names[place], ...(year && { launch: { year: Number(year), number: Number(launch) } }) })
     learn(id, { orbitDays: 1 / set.turns, from: {} })
-    const meta: SetsMeta = { id, target: String(number), center: '500@399', kind: 'sets', offset: 0, count: 1, days: 1 / set.turns, start: this.made - BEFORE, end: this.made + AHEAD, measured: set.epoch, worstKm: NaN, typicalKm: NaN }
+    const meta: SetsMeta = { id, target: String(number), center: '500@399', kind: 'sets', offset: 0, count: 1, days: 1 / set.turns, start: Math.min(this.made - BEFORE, set.epoch), end: set.epoch + lastsFor(set), measured: set.epoch, worstKm: NaN, typicalKm: NaN }
     this.system.add(id, new Sets(meta, [set]), 'earth')
     return id
   }

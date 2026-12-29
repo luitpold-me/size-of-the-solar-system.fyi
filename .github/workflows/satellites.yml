@@ -1,7 +1,10 @@
 # Gets the orbits of all active satellites from CelesTrak once a day and copies them to the server, into the folder "live". The site
 # itself stays as it is. If that fails, it goes on with the file from the day before, and says how old it is.
 #
-# It runs the script of the version that is online, because that is what reads the file. Before 1.11.0, there was none.
+# It runs the script of the newest version, because that is what reads the file. Versions that came before the script have no satellites.
+#
+# CelesTrak blocks who goes on asking after an error, so there is one try a day, and nobody misses a day or two. If this fails, read what
+# it said before starting it by hand, and wait two hours if only the copying has failed: https://celestrak.org/usage-policy.php
 #
 # GitHub stops this after 60 days without any change in the repository. "Enable workflow" on its page starts it again.
 #
@@ -10,9 +13,7 @@ name: Satellites
 
 on:
   schedule:
-    # The second one is for days on which the first has failed. After one that has worked, the script does nothing.
     - cron: '23 1 * * *'
-    - cron: '41 6 * * *'
   workflow_dispatch:
 
 permissions:

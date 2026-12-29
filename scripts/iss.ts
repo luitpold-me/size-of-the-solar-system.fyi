@@ -93,12 +93,14 @@ const outerOnes = (b: Bounds) => b.low[0] < -2 && !middleOne(b)
  * Something without an hour counts from noon. The first line that fits a piece decides.
  */
 const DAYS = {
-  // The minute is from https://en.wikipedia.org/wiki/Zarya_(ISS_module)
+  // NASA's list has the days of Houston. Zvezda docked in the first hours of the next one in UTC. P6 was attached at the beginning of a spacewalk, by the report
+  // named below. BEAM came folded on April 16, 2016, and is there from the day on which it was unfolded: https://en.wikipedia.org/wiki/Bigelow_Expandable_Activity_Module.
+  // The minute of the first launch is from https://en.wikipedia.org/wiki/Zarya_(ISS_module)
   zarya: '1998-11-20T06:40:00Z',
-  unity: '1998-12-06', zvezda: '2000-07-25', z1: '2000-10-14', p6: '2000-12-02', destiny: '2001-02-10', esp1: '2001-03-13', canadarm: '2001-04-21', quest: '2001-07-15',
+  unity: '1998-12-06', zvezda: '2000-07-26', z1: '2000-10-14', p6: '2000-12-03T18:34:00Z', destiny: '2001-02-10', esp1: '2001-03-13', canadarm: '2001-04-21', quest: '2001-07-15',
   s0: '2002-04-11', mobile: '2002-06-10', s1: '2002-10-10', p1: '2002-11-26', esp2: '2005-07-30', p3p4: '2006-09-12', p5: '2006-12-11', s3s4: '2007-06-11', s5: '2007-08-14',
   columbus: '2008-02-11', logistics: '2008-03-14', dextre: '2008-03-18', kibo: '2008-06-03', s6: '2009-03-19', facility: '2009-07-18', poisk: '2009-11-12', elc1: '2009-11-18', elc2: '2009-11-21',
-  tranquility: '2010-02-12', cupola: '2010-02-15', rassvet: '2010-05-18', elc4: '2011-02-26', leonardo: '2011-03-01', elc3: '2011-05-18', ams: '2011-05-19', beam: '2016-04-16', bishop: '2020-12-19',
+  tranquility: '2010-02-12', cupola: '2010-02-15', rassvet: '2010-05-18', elc4: '2011-02-26', leonardo: '2011-03-01', elc3: '2011-05-18', ams: '2011-05-19', beam: '2016-05-28', bishop: '2020-12-19',
   nauka: '2021-07-29', prichal: '2021-11-26',
   // The arrays of Zarya were folded one after the other in the last days of September: https://www.space.com/4420-space-station-primed-unfold-radiators.html
   // and 28 days before October 25 for one of them: https://ntrs.nasa.gov/citations/20150003833

@@ -186,7 +186,7 @@ const TABLE: Partial<Record<BodyId, Entry[]>> = {
   ],
   iss: [
     event('iss', '1998-12-06', tr('Unity, its first module by NASA'), 'issParts'),
-    event('iss', '2000-07-25', tr('Zvezda, where its first crews live'), 'issParts'),
+    event('iss', '2000-07-26', tr('Zvezda, where its first crews live'), 'issParts'),
     event('iss', '2000-12-04T19:00', tr('Its first two large panels open'), 'issOpen'),
     event('iss', '2001-02-10', tr('Destiny, the lab by NASA'), 'issParts'),
     event('iss', '2001-07-15', tr('Quest, its door to space'), 'issParts'),
@@ -196,7 +196,7 @@ const TABLE: Partial<Record<BodyId, Entry[]>> = {
     event('iss', '2008-06-03', tr('Kibo, the lab by Japan'), 'issParts'),
     event('iss', '2009-03-19', tr('The last two of eight large panels'), 'issParts'),
     event('iss', '2010-02-15', tr('Cupola, its window to Earth'), 'issParts'),
-    event('iss', '2016-04-16', tr('BEAM, a module that unfolds'), 'issParts'),
+    event('iss', '2016-05-28', tr('BEAM, a module that unfolds'), 'issParts'),
     event('iss', '2021-07-29', tr('Nauka, the lab by Russia'), 'issParts'),
     event('iss', '2026-11-05', tr('The last of eight new panels'), 'issParts'),
   ],

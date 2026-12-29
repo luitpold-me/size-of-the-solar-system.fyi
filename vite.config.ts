@@ -1,5 +1,6 @@
 import { defineConfig, runnerImport, type Plugin } from 'vite'
 import { version } from './package.json' with { type: 'json' }
+import { LIVE } from './src/set-files.ts'
 
 /** Gives every object its page, see scripts/pages.ts. It needs the modules of the app, so Vite has to load it. */
 const load = () => runnerImport<typeof import('./scripts/pages.ts')>('./scripts/pages.ts', { logLevel: 'error' }).then(({ module }) => module)
@@ -59,6 +60,7 @@ const offline: Plugin = {
     worker.code = worker.code
       .replace(/\bNEEDED\b/, () => JSON.stringify(files.filter((name) => !isLarge(name))))
       .replace(/\bLARGE\b/, () => JSON.stringify(files.filter(isLarge)))
+      .replace(/\bDAILY\b/, () => JSON.stringify(Object.values(LIVE)))
   },
 }
 

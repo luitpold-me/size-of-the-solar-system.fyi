@@ -68,6 +68,8 @@ export interface NearFile {
   made: number
   sets: Record<string, ElementSet[]>
 }
+/** How often a day all of them are calculated. In between, each follows its ellipse. That Earth is flat at the poles moves it by 100 m until the next time. */
+export const STEPS_PER_DAY = 288
 /** All other active satellites. */
 export interface Swarm {
   made: number

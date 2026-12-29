@@ -36,6 +36,17 @@ export function stateAt(record: SatRec, minutes: number): { place: Vec3; speed: 
 /** They turn so slowly that those of the last few hours will do: within 3 hours, by 0.03 arcseconds. */
 const SLOW = 8
 let axes = { at: NaN, rows: temeOf(0) }
+/** For how many days after it was measured the model has an orbit, up to `most`: the lowest ones burn up. */
+export function lastsFor(set: ElementSet, most = AHEAD) {
+  const record = recordOf(set)
+  // Eight times per turn, because it would come down where it is lowest.
+  const step = 1 / (8 * set.turns)
+  for (let days = 0; days <= most; days += step) if (!placeAt(record, days * 1440)) return Math.max(0, days - step)
+  return most
+}
+/** Whether an orbit stays above the ground, however damaged the file is that it comes from. */
+const isAbove = ({ turns, ex, ey }: ElementSet) => halfOf(turns) * (1 - Math.hypot(ex, ey)) > 6378 + 100
+
 /** From those axes to the ecliptic ones that everything here has. */
 export function toEcliptic([x, y, z]: Vec3, t: number): Vec3 {
   const at = Math.round(t * SLOW)
@@ -63,18 +74,19 @@ export class Sets extends Curve {
   /** The last one that came with the site. */
   private readonly known: number
   /** Times between two of them that are too long to say anything. */
-  private readonly holes: [from: number, to: number][] = []
+  private readonly holes: [from: number, to: number][]
 
   constructor(meta: SetsMeta, sets: ElementSet[]) {
     super({ ...meta })
     this.sets = sets
+    this.holes = [...(meta.holes ?? [])]
     this.known = this.measured = meta.measured ?? meta.end
   }
 
   /** Newer ones, from the file that is made every day. What is here already stays. */
   extend(newer: ElementSet[]) {
     const last = this.sets.at(-1)!
-    const more = newer.filter(({ epoch }) => epoch > last.epoch + 0.01 && epoch > this.measured - 0.5)
+    const more = newer.filter((set) => set.epoch > last.epoch + 0.01 && set.epoch > this.measured - 0.5 && isAbove(set))
     if (!more.length) return
     this.sets = this.sets.slice()
     for (const set of more) {
@@ -87,7 +99,7 @@ export class Sets extends Curve {
       this.sets.push({ ...set, from })
       this.measured = set.epoch
     }
-    this.meta.end = this.measured + AHEAD
+    this.meta.end = this.measured + lastsFor(this.sets.at(-1)!)
   }
 
   /** Whether the place at a moment rests on the daily file. */

@@ -385,7 +385,7 @@ export const SOURCES = {
   joyce: { label: 'Betelgeuse in a model, Joyce 2020', url: 'https://arxiv.org/abs/2006.09837' },
   starNames: { label: 'Star names approved by the International Astronomical Union', url: 'https://exopla.net/star-names/modern-iau-star-names/' },
   mirBuilt: { label: 'NASA, the story of Mir', url: 'https://www.nasa.gov/history/35-years-ago-launch-of-mir-space-stations-first-module/' },
-  mirEnd: { label: 'ESA, the end of Mir', url: 'https://www.esa.int/Science_Exploration/Human_and_Robotic_Exploration/Mir_FAQs_-_Facts_and_history' },
+  mirEnd: { label: 'Wikipedia, the end of Mir', url: 'https://en.wikipedia.org/wiki/Deorbit_of_Mir' },
   precession: { label: 'How Earth’s flat shape turns orbits, nodal precession', url: 'https://en.wikipedia.org/wiki/Nodal_precession' },
   ibex: { label: 'Shape of the heliosphere, IBEX, Reisenfeld 2021 (supplemental table)', url: 'https://doi.org/10.3847/1538-4365/abf658' },
   interstellar: { label: 'NASA, Voyager interstellar mission', url: 'https://science.nasa.gov/mission/voyager/interstellar-mission/' },
@@ -650,7 +650,7 @@ const FLIGHTS: Partial<Record<BodyId, Flight>> = {
   iss: { launched: 'November 20, 1998' },
   hubble: { launched: 'April 24, 1990' },
   tiangong: { launched: 'April 29, 2021' },
-  mir: { launched: 'February 19, 1986', by: 'mirBuilt', path: path(tr('Its place follows published tracking data. There was little of it from June to August 1986.')), over: path(tr('Mir burned up over the Pacific on March 23, 2001, as planned.'), 'mirEnd') },
+  mir: { launched: 'February 19, 1986', by: 'mirBuilt', path: path(tr('Its place follows published tracking data. For some weeks in its first years there is none.')), over: path(tr('Mir burned up over the Pacific on March 23, 2001, as planned.'), 'mirEnd') },
   goes: { launched: 'June 25, 2024' },
   chandra: { launched: 'July 23, 1999', path: path(tr('JPL’s path starts on August 7, 1999, two weeks after the launch. Its operators measure it. What comes after December 1, 2026, is a prediction.')) },
   cassini: { launched: 'October 15, 1997', over: path(tr('Cassini burned up in Saturn’s atmosphere on September 15, 2017.')) },
@@ -771,7 +771,7 @@ const CRAFT: Record<ModelId, { by: SourceId | SourceId[]; what?: string; size: O
     size: { label: tr('Width across its panels since 2009'), value: formatSize(0.109, 3), source: ['issFacts'] },
     notes: [
       { text: tr('It was put together in space, piece by piece, from November 1998 on. Here you see what was there on the date shown. From 2000 to 2007, its first two large panels stood on top. The last two of the smaller ones in front of them rolled out in fall 2026.'), source: ['issParts'] },
-      { text: tr('The ends of its long truss turn once per orbit, and each large panel turns around its own length, so that they follow the Sun. Here they always do. How they were really turned at a moment is not known here. The white radiators are mostly parked, and stand still here, and so do the small panels on the Russian modules.'), source: ['issGuide', 'issRadiators'] },
+      { text: tr('The ends of its long truss turn once per orbit, and each large panel turns around its own length, so that they follow the Sun. Here they always do. How they were really turned at a moment is not known here, and in some years the whole station often flew in other directions, too. The white radiators are mostly parked, and stand still here, and so do the small panels on the Russian modules.'), source: ['issGuide', 'issRadiators'] },
       { text: tr('Ships that visit are not shown, and neither is the small module Pirs, which was there from 2001 to 2021. What is mounted on the outside is there from the day on which its module came, as in NASA’s model.'), source: ['issModel', 'issParts'] },
     ],
   },
@@ -787,7 +787,7 @@ const CRAFT: Record<ModelId, { by: SourceId | SourceId[]; what?: string; size: O
     by: 'goesModel',
     size: { label: tr('Reach of its boom'), value: formatSize(0.00856, 3), source: ['goesBook'] },
     notes: [
-      { text: tr('Its cameras always look at Earth, and its panel points south. Once a day, the panel turns all the way around to follow the Sun, and so do two telescopes beside it that watch the Sun. Small corrections of its course are not shown.'), source: ['goesBook'] },
+      { text: tr('Its cameras always look at Earth, and its panel points south. Once a day, the panel turns all the way around to follow the Sun, and so do two instruments beside it that watch the Sun. How it unfolded in its first weeks is not shown, and neither are small corrections of its course.'), source: ['goesBook'] },
       { text: tr('The model shows the first of four satellites that are nearly alike. GOES-19 is the last one. It also has a small telescope for the outer air of the Sun, which is missing here.'), source: ['goesTools'] },
     ],
   },
@@ -799,10 +799,10 @@ const CRAFT: Record<ModelId, { by: SourceId | SourceId[]; what?: string; size: O
   mir: {
     by: 'mirModel',
     what: tr('Up close you see a model by the artist tashtego. It is brought to its true size by published lengths, and others can be off by up to a tenth. Its colors and how it shines were chosen by artists, not measured.'),
-    size: { label: tr('Span of its panels'), value: formatSize(0.02973, 3), source: ['mirParts'] },
+    size: { label: tr('Span of the panels of its core'), value: formatSize(0.02973, 3), source: ['mirParts'] },
     notes: [
       { text: tr('Mir grew for ten years. Its parts appear here on the days on which they reached their place, from Kvant in April 1987 to Priroda in April 1996. In summer 1995, the module Kristall moved back and forth between two places. Here it is at the last one from May 26 on.'), source: ['mirParts', 'mirDays'] },
-      { text: tr('Sometimes one side of Mir faced Earth, and sometimes it stayed turned to the Sun. How it was turned at a moment is not known here, so it always faces Earth, with Kristall down, as when a Space Shuttle came to dock. Its panels turned with the Sun, which is not shown.'), source: ['mirTurned', 'mirShuttle'] },
+      { text: tr('Sometimes one side of Mir faced Earth, and sometimes it stayed turned to the Sun. How it was turned at a moment is not known here, so it always faces Earth, as when a Space Shuttle came to dock. Its panels turned with the Sun, which is not shown.'), source: ['mirTurned', 'mirShuttle'] },
       { text: tr('Soyuz and Progress ships came and went at both ends, and are not shown.'), source: ['mirDays'] },
     ],
   },
@@ -833,7 +833,8 @@ export function absence(id: BodyId, t: number, system: SolarSystem): Note {
   if (satelliteOf(id)) return path(tr`The place of ${called(id)} is only known here from ${dayOf(start)} to ${dayOf(end)}.`, 'celestrak')
   const flight = FLIGHTS[id]
   const sets = setsOf(id, system)
-  if (sets && t > start && !flight?.over) return t > end ? path(tr`Nobody can say more than two weeks ahead where ${called(id)} will be.`, 'celestrak') : path(tr`There is no data for ${called(id)} on this date.`, 'celestrak')
+  if (sets && t > start && t <= end) return path(tr`There is no data for ${called(id)} on this date.`)
+  if (sets && t > end && !flight?.over) return path(tr`The place of ${called(id)} is only known here until ${dayOf(end)}.`, 'horizons', 'celestrak')
   if (t > end) return flight?.over ?? path(tr`JPL’s data for ${called(id)} ends in ${monthOf(end)}.`)
   return (flight && grounded(flight.launched, called(id), t, flight.by)) ?? path(tr`JPL’s data for ${called(id)} starts in ${monthOf(start)}.`)
 }
@@ -852,7 +853,7 @@ export function orbitFacts(ring: Ring): Fact[] {
 export function orbitNotes({ of }: Orbit, { turn }: Ring, system: SolarSystem): Note[] {
   const { measured, meta: { ahead } } = setsOf(of, system)!
   return [
-    path(tr`The line is the orbit of ${called(of)}, without its place on it. The last measurement shown here is from ${dayOf(measured)}, and nobody can say so far ahead when its engines push it up again.`, 'horizons', 'celestrak'),
+    path(tr`The line is the orbit of ${called(of)}, without its place on it. The last measurement shown here is from ${dayOf(measured)}. Thin air slows it down, more on some days than on others, so nobody can say where on the line it is.`, 'horizons', 'celestrak'),
     path(tr`Earth is not a perfect ball, and that turns the orbit by about ${Math.abs(turn).toFixed(0)}° a day. It goes on doing so here. In the past, half a year of that would usually have been off by about ${Math.max(1, Math.round(ahead!.half))}°, and at worst by ${ahead!.most}°. At 1 year per second, it is too fast to follow, so the line is hidden.`, 'satelliteModel', 'precession'),
   ]
 }
@@ -1281,11 +1282,14 @@ function lowFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fac
   const one = satelliteOf(id)
   const data: SourceId = one || sets.isNew(t) ? 'celestrak' : 'horizons'
   const from: SourceId[] = [data, 'satelliteModel']
-  const days = Math.abs(turns - 1) < 0.02
+  // As fast as Earth turns, to a degree a day, and never far from the equator.
+  const stands = Math.abs(turns - 1.00274) < 1 / 360 && tilt < 3 && far - close < 1000
   const { model } = info(id)
   const start = (): Fact[] => {
     if (!one) return [{ label: tr('Launched'), value: written(FLIGHTS[id]!.launched), source: [FLIGHTS[id]!.by ?? 'horizons'] }]
-    return [...(one.launch ? [{ label: tr('Launched'), value: tr`${one.launch.year}, launch ${one.launch.number} of that year`, source: ['celestrak'] } as Fact] : []), { label: tr('Number in the catalog'), value: String(one.number), source: ['celestrak'] }]
+    // What astronauts or a robot arm let go of there gets the number of the station's own first launch.
+    const from = one.launch && ({ '1998-67': 'iss', '2021-35': 'tiangong' } as Record<string, BodyId>)[`${one.launch.year}-${one.launch.number}`]
+    return [...(from ? [{ label: tr('Set free from'), value: info(from).name, source: ['celestrak'] } as Fact] : one.launch ? [{ label: tr('Launched'), value: tr`${one.launch.year}, launch ${one.launch.number} of that year`, source: ['celestrak'] } as Fact] : []), { label: tr('Number in the catalog'), value: String(one.number), source: ['celestrak'] }]
   }
   return [
     { label: tr('Above the ground'), value: formatKm(Math.round(height)), source: [...from, 'pck'], main: true },
@@ -1293,7 +1297,7 @@ function lowFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fac
       { label: tr('At its closest'), value: tr`About ${formatKm(close - wide, 2)}`, source: from, main: true },
       { label: tr('At its farthest'), value: tr`About ${formatKm(far - wide, 3)}`, source: from, main: true },
     ] : []),
-    ...(days ? [{ label: tr('Stands above the equator at'), value: standsAt(id, t, system), source: [...from, 'pck'], main: true } as Fact] : []),
+    ...(stands ? [{ label: tr('Stands above the equator at'), value: standsAt(id, t, system), source: [...from, 'pck'], main: true } as Fact] : []),
     { label: tr('Speed around Earth'), value: formatSpeed(system.speed(id, t, 'earth', 5) ?? 0, 3), source: from, main: true },
     { label: tr('One orbit takes'), value: formatDuration(Math.round(86400 / turns)), source: from, main: true },
     { label: tr`By car at ${CAR.speed}`, value: roughly(height / CAR.kmS), source: [data, CAR.source], main: true },
@@ -1308,7 +1312,7 @@ function standsAt(id: BodyId, t: number, system: SolarSystem) {
   const [x, y] = bodyAxes('earth', t)
   const p = system.curve(id).position(t)
   const east = (Math.atan2(dot(p, y), dot(p, x)) * 180) / Math.PI
-  return east < 0 ? tr`${sig(-east, 3)}° west` : tr`${sig(east, 3)}° east`
+  return east < 0 ? tr`${Math.round(-east)}° west` : tr`${Math.round(east)}° east`
 }
 
 /** What a card lists: what most people want to know, or `all` there is. */

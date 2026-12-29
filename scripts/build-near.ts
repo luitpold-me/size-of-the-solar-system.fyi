@@ -10,6 +10,7 @@ import type { SetsMeta, Vec3 } from '../src/ephemeris.ts'
 import { STEPS, packSets, type ElementSet } from '../src/set-files.ts'
 import { AHEAD, RING, placeAt, recordOf, turnOf } from '../src/sets.ts'
 import { temeOf } from '../src/teme.ts'
+import { toUnix } from '../src/time.ts'
 import { LAST, NEAR, wayOf, type NearId } from './near.ts'
 import { STRIDE } from './samples.ts'
 
@@ -249,11 +250,11 @@ if (!isMainThread) {
   }
   const [most, longest, apart] = LIMITS[id as NearId]
   const good = sane(some, apart)
-  parentPort!.postMessage({ ...row(good, most, longest), left: some.length - good.length })
+  parentPort!.postMessage({ ...row(good, most, longest), left: some.length - good.length, times: good.map(({ t }) => t) })
 }
 
 /** Fits a stretch in a thread of its own. */
-type Fitted = ReturnType<typeof row> & { left: number }
+type Fitted = ReturnType<typeof row> & { left: number; times: number[] }
 const fitted = (id: string, all: Float64Array) => new Promise<Fitted>((done, fail) => {
   const worker = new Worker(new URL(import.meta.url), { workerData: { id, all } })
   worker.once('message', done)
@@ -293,6 +294,8 @@ function predicted(sets: ElementSet[], all: Float64Array) {
   return { week: digits(middle(week)), weeks: digits(middle(weeks)), half: digits(middle(turned)), most: Math.ceil(Math.max(...turned)) }
 }
 
+/** Days without a single position that can be true, after which there is a hole. */
+const HOLE = 3
 /** Samples in one go. Where two stretches meet, a new set begins, which does no harm once in years. */
 const STRETCH = 12_000
 
@@ -315,7 +318,11 @@ if (isMainThread) {
     const all = parts.flatMap((p) => p.off)
     const off = Float64Array.from(all.filter((d) => !Number.isNaN(d))).sort()
     const share = (s: number) => off[Math.floor((off.length - 1) * s)]
-    await writeFile(new URL(`${id}.json`, kept), JSON.stringify({ sets, typical: share(0.5), worst: share(1) }))
+    // Without anything to go by for so long, the orbits before and after say little about the time between.
+    const times = parts.flatMap((p) => p.times)
+    const holes = times.flatMap((t, i) => (i && t - times[i - 1] > HOLE ? [[Number(times[i - 1].toFixed(5)), Number(t.toFixed(5))]] : []))
+    await writeFile(new URL(`${id}.json`, kept), JSON.stringify({ sets, holes, typical: share(0.5), worst: share(1) }))
+    for (const [from, until] of holes) console.log(`${id}: nothing from ${new Date(toUnix(from) * 1000).toISOString()} for ${(until - from).toFixed(1)} days`)
     console.log(`${id}: ${sets.length} sets. Off by ${[0.5, 0.95, 0.99, 0.999, 1].map((s) => share(s).toFixed(2)).join(', ')} km in 50, 95, 99, 99.9, 100% of all samples. Left out: ${parts.reduce((n, p) => n + p.left, 0)}, and ${all.length - off.length} fit nothing`)
   }
   const files: Buffer[] = []
@@ -323,9 +330,9 @@ if (isMainThread) {
   let offset = 0
   for (const x of NEAR) {
     const { id, target, from, to } = x
-    const { sets, typical, worst } = JSON.parse(await readFile(new URL(`${id}.json`, kept), 'utf8')) as { sets: ElementSet[]; typical: number; worst: number }
+    const { sets, holes, typical, worst } = JSON.parse(await readFile(new URL(`${id}.json`, kept), 'utf8')) as { sets: ElementSet[]; holes: [number, number][]; typical: number; worst: number }
     const file = Buffer.concat(packSets(sets))
-    curves.push({ kind: 'sets', id: `${id}@earth`, target, center: '500@399', start: Number(from.toFixed(5)), end: Number((to === LAST ? to + AHEAD : to).toFixed(5)), ...(to === LAST && { measured: Number(to.toFixed(5)) }), worstKm: Number(worst.toPrecision(3)), typicalKm: Number(typical.toPrecision(3)), offset, count: sets.length, days: Number(Math.max(...sets.map((s) => 1 / s.turns)).toPrecision(4)), ...(id in UPKEEP && { ahead: predicted(sets, await wayOf(x)) }) })
+    curves.push({ kind: 'sets', id: `${id}@earth`, target, center: '500@399', start: Number(from.toFixed(5)), end: Number((to === LAST ? to + AHEAD : to).toFixed(5)), ...(to === LAST && { measured: Number(to.toFixed(5)) }), worstKm: Number(worst.toPrecision(3)), typicalKm: Number(typical.toPrecision(3)), offset, count: sets.length, days: Number(Math.max(...sets.map((s) => 1 / s.turns)).toPrecision(4)), ...(holes.length && { holes }), ...(id in UPKEEP && { ahead: predicted(sets, await wayOf(x)) }) })
     files.push(file)
     offset += file.length
   }

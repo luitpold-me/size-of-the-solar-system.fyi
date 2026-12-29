@@ -2299,7 +2299,7 @@ async function start() {
     say(there ? tr`Where each satellite was then is not known here, only how many objects were tracked around Earth: ${n(there.all)}.` : tr('There is no list of satellites for this date.'))
   }
   function switchSatellites() {
-    const button = $('#title').querySelector<HTMLButtonElement>('button[name=satellites]')
+    const button = $('#title').querySelector<HTMLButtonElement>('.swarm')
     if (button) button.ariaPressed = String(settings.satellites)
     satellites.lost = false
     tellSatellites()
@@ -2309,8 +2309,7 @@ async function start() {
     if (settings.satellites && satellites.here && missing() !== why && !ride && tour === null && !isDeep(target as BodyId) && camera.height < 1e6) tellSatellites()
   }
   function satellitesButton() {
-    const el = mainButton('satellites', tr('Satellites'), () => menu.set('satellites', !settings.satellites), 'details')
-    el.name = 'satellites'
+    const el = mainButton('satellites', tr('Satellites'), () => menu.set('satellites', !settings.satellites), 'swarm')
     el.ariaPressed = String(settings.satellites)
     return el
   }
