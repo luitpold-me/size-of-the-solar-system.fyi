@@ -6,7 +6,7 @@ import { listOf, liveOf, rowsOf, setOf } from '../scripts/build-satellites.ts'
 import near from '../src/data/near.json'
 import orbiters from '../src/data/orbiters.json'
 import { orbitersAt } from '../src/orbiters.ts'
-import { COARSE, KEYS, packColumn, packSwarm, readColumn, readSwarm, type ElementSet } from '../src/set-files.ts'
+import { COARSE, KEYS, LIVE, packColumn, packSwarm, readColumn, readSwarm, type ElementSet } from '../src/set-files.ts'
 import type { BodyId } from '../src/bodies.ts'
 import { absence, facts, noteOf } from '../src/facts.ts'
 import { Satellites, isListed } from '../src/satellites.ts'
@@ -204,6 +204,15 @@ describe('the list from CelesTrak', () => {
     expect(() => listOf(list(), made + 20 * 86400)).toThrow('days ago')
     // What is docked has the orbit of the station, and is no dot of its own.
     expect(listOf(list(LINES[1].replace('ISS (ZARYA)', 'ISS (UNITY)').replace('25544', '25575')), made).swarm.sets.length).toBe(10_500)
+  })
+
+  test('the workflow gets the file that the script reads, and copies the folder that it writes', () => {
+    const workflow = readFileSync('.github/workflows/satellites.yml', 'utf8')
+    const [, wanted] = /--include='\/([^']+)' --exclude='\*'/.exec(workflow)!
+    expect(LIVE.near).toMatch(new RegExp(`^${wanted.replaceAll('.', '\\.').replace('*', '[^/]*')}$`))
+    expect(workflow).toContain('--live out --before "$RUNNER_TEMP/there"')
+    expect(workflow).toMatch(/ out\/live "/)
+    for (const name of Object.values(LIVE)) expect(name).toMatch(/^live\/[^/]+$/)
   })
 
   test('a damaged file on the server counts as missing', () => {

@@ -4,19 +4,20 @@
  * `node scripts/build-satellites.ts` writes what comes with the site: src/data/satellites.bin, and how many objects circled Earth in
  * every month since 1957, src/data/orbiters.json.
  *
- * `node scripts/build-satellites.ts --live out` is for the workflow "Satellites", which runs it every day and copies the folder to the
- * server. It needs no packages. If the server has a file from today, it asks for nothing and writes nothing.
+ * `node scripts/build-satellites.ts --live out --before there` is for the workflow "Satellites", which runs it every day and copies the
+ * folder `out` to the server. `there` has what the server has from the day before, if anything. If that is from today, this asks for
+ * nothing and writes nothing. It needs no packages.
  *
  * CelesTrak renews its lists every two hours, wants each of them asked for only once, and no more questions after an error:
  * https://celestrak.org/usage-policy.php. So nothing is tried again here.
  */
+import { existsSync } from 'node:fs'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import ways from '../src/data/near.json' with { type: 'json' }
 import { KEYS, LIVE, STEPS, packSwarm, readSwarm, type ElementSet, type NearFile, type Swarm } from '../src/set-files.ts'
 import { fromUnix } from '../src/time.ts'
 
-const ORIGIN = 'https://size-of-the-solar-system.fyi/'
 const LIST = 'https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=csv'
 const CATALOG = 'https://celestrak.org/pub/satcat.csv'
 /** Jonathan McDowell's General Catalog of Artificial Space Objects, CC BY 4.0. */
@@ -143,11 +144,9 @@ function packed(swarm: Swarm) {
 }
 
 async function live(out: string, made: number) {
-  const before = await fetch(ORIGIN + LIVE.near, { cache: 'no-store', signal: AbortSignal.timeout(60_000) }).then(async (answer) => {
-    if (answer.status === 404) return null
-    if (!answer.ok) throw new Error(`${answer.status} from the site itself`)
-    return liveOf(await answer.text(), made)
-  })
+  const there = option('--before')
+  // On the first day, there is none.
+  const before = there && existsSync(`${there}/${LIVE.near}`) ? liveOf(await readFile(`${there}/${LIVE.near}`, 'utf8'), made) : null
   const hours = before ? (made - before.made) / 3600 : Infinity
   if (hours < YOUNG) {
     console.log(`The site has a list from ${hours.toFixed(1)} hours ago. Nothing to do.`)
