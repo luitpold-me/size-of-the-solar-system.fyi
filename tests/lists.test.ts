@@ -1,17 +1,33 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { THINGS, type Thing } from '../src/addresses.ts'
 import { STARS, moonsOf, type BodyId } from '../src/bodies.ts'
 import { facts } from '../src/facts.ts'
-import { PLACES, anywhere, around, suggestions, wayOf, waysOf, type Moment, type Section } from '../src/lists.ts'
+import { PLACES, anywhere, around, isComing, suggestions, takeLists, wayOf, waysOf, type Moment, type Section, type StarLists } from '../src/lists.ts'
 import { SHELVES, countOf } from '../src/shelves.ts'
 import { SolarSystem } from '../src/system.ts'
 import { system } from './data.ts'
 
+const files = JSON.parse(readFileSync('src/data/lists.json', 'utf8')) as StarLists
 const at = (date: string): Moment => ({ t: Date.parse(date) / 864e5 - 10957.5, system })
 const today = at('2026-12-28')
 const all = (sections: Section[]) => sections.flatMap(({ rows }) => rows)
 const names = (sections: Section[]) => all(sections).map(({ name }) => name)
 const list = (shelf: (typeof SHELVES)[number]['id'], way?: string, m = today) => wayOf({ shelf, way }).sections(m)
+
+test('before they have arrived, the lists that were made in advance say so', () => {
+  for (const way of ['near', 'planets']) {
+    expect(isComing({ shelf: 'stars', way }), way).toBe(true)
+    expect(list('stars', way)).toEqual([{ note: 'This list is still on its way.', rows: [] }])
+  }
+  expect(isComing({ shelf: 'stars', way: 'bright' })).toBe(false)
+  // A file that did not arrive can come later.
+  takeLists(null)
+  expect(list('stars', 'near')).toEqual([{ note: 'This list could not be loaded. Choose it again for another try.', rows: [] }])
+  expect(isComing({ shelf: 'stars', way: 'near' })).toBe(true)
+  takeLists(files)
+  expect(isComing({ shelf: 'stars', way: 'near' })).toBe(false)
+})
 
 describe('shelves', () => {
   test('everything stands on exactly one', () => {
@@ -121,7 +137,8 @@ describe('values', () => {
     for (const date of ['2010-01-01', '2026-12-28']) {
       const m = at(date)
       const rows = (shelf: (typeof SHELVES)[number]['id'], way?: string) => all(list(shelf, way, m)).filter((r): r is typeof r & { to: BodyId } => typeof r.to === 'string')
-      for (const { to, value } of rows('stars', 'near')) expect(card(to, 'From Earth', m)!.startsWith(`${value} (`), `${to} ${value}`).toBe(true)
+      // Of those without a name, nobody has loaded a card here. What stands on it is compared below.
+      for (const { to, value } of [...rows('stars', 'near'), ...rows('stars', 'planets')].filter(({ to }) => to.startsWith('star-'))) expect(card(to, 'From Earth', m)!.startsWith(`${value} (`), `${to} ${value}`).toBe(true)
       for (const { to, value } of rows('stars', 'bright')) expect(card(to, 'Brightness from Earth'), to).toBe(value)
       const flying = rows('craft').filter(({ value }) => /km$/.test(value!))
       expect(flying.length).toBeGreaterThan(7)

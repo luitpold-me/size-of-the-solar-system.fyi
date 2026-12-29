@@ -5,8 +5,9 @@
 import type { BodyId, Star } from './bodies.ts'
 import { OBLIQUITY } from './elements.ts'
 import type { SourceId } from './facts.ts'
-import { BLOCK, DETAILS, FLAGS, KINDS, NOBODY, TILE, placesOf, radiusOf, readColumns, type Index, type Read } from './faint-files.ts'
+import { BLOCK, DETAILS, FLAGS, KINDS, NOBODY, SIGNS, TILE, placesOf, radiusOf, readColumns, type Index, type Read } from './faint-files.ts'
 import type { Answer, Order, Sky } from './faint-worker.ts'
+import { seenIn, sortOf } from './sorts.ts'
 import type { StarTable } from './stars.ts'
 import type { Shelf, Supply } from './supply.ts'
 import type { Physical } from './system.ts'
@@ -27,13 +28,20 @@ export function linkOf(query: string) {
   return name && `${name}-${Number(number) ? BigInt(number) : 0}`
 }
 
-/** Of one star in a tile. */
+/** Of one star in a tile. Hosts of planets can be known by another name than their first number. */
 const gaiaOf = (tile: Tile, i: number) => (BigInt(tile.high[i]) << 32n) | BigInt(tile.low[i])
-function namesOf(tile: Tile, i: number) {
+export function namesOf(tile: Tile, i: number, host?: string) {
   const [hip, hd, gaia] = [tile.hip[i], tile.hd[i], gaiaOf(tile, i)]
-  return { id: (hip ? `hip-${hip}` : hd ? `hd-${hd}` : `gaia-${gaia}`) as BodyId, numbers: [hip && `HIP ${hip}`, hd && `HD ${hd}`, `Gaia DR4 ${gaia}`].filter((x) => x) as string[] }
+  const numbers = [hip && `HIP ${hip}`, hd && `HD ${hd}`, `Gaia DR4 ${gaia}`].filter((x) => x) as string[]
+  return { id: (hip ? `hip-${hip}` : hd ? `hd-${hd}` : `gaia-${gaia}`) as BodyId, name: host ?? numbers[0], numbers }
 }
 
+const wordsIn = (text: string) => text.toLowerCase().split(/[^a-z\d]+/).filter((x) => x)
+const squeeze = (text: string) => wordsIn(text).join('')
+/** Letters of a name before anybody looks for it. */
+const ENOUGH = 4
+/** Stands for the list of all names among what could not be looked up. */
+const NAMES = ''
 /** After this long without another letter, a number is taken as complete. */
 const TYPING_MS = 250
 const RETRY_MS = 10_000
@@ -55,7 +63,7 @@ async function fetched(url: string) {
   return new Response(answer.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }
 
-function unpackTile(file: ArrayBuffer): Tile {
+export function unpackTile(file: ArrayBuffer): Tile {
   const tile = readColumns(DETAILS, file)
   return { ...tile, table: { count: tile.ra.length, ...placesOf(tile), ...waysOf(tile) } }
 }
@@ -70,9 +78,12 @@ function waysOf({ x, y, z, error, flags }: Read<typeof DETAILS>) {
 export class Faint {
   /** Null until the dots are there. */
   table: StarTable | null = null
+  /** What stands on the label of each star, see sorts.ts. */
+  signs: Uint32Array | null = null
   grid: Sky['grid'] | null = null
   private index: Index | null = null
   private readonly dots: Shelf<Sky>
+  private readonly labels: Shelf<Uint32Array>
   private readonly tiles: Shelf<Tile>
   private readonly blocks: Shelf<Uint32Array>
   private readonly hooks: Hooks
@@ -86,6 +97,8 @@ export class Faint {
   /** What could not be looked up, and when that was. The search asks again every second. */
   private readonly lost = new Map<string, number>()
   private typing: ReturnType<typeof setTimeout> | undefined
+  /** What the search waits for. */
+  private wanted: string | null = null
 
   constructor(supply: Supply, hooks: Hooks) {
     this.hooks = hooks
@@ -107,6 +120,8 @@ export class Faint {
       },
       came: (_, sky) => { this.silent = false; this.lay(sky) }, failed,
     })
+    // Without them, the stars are there all the same.
+    this.labels = supply.shelf({ load: async () => readColumns(SIGNS, await fetched(await this.fileOf('signs'))).sign, came: (_, signs) => { this.signs = signs } })
     this.tiles = supply.shelf({
       load: async (key) => unpackTile(await fetched(await this.fileOf(`tile-${key}`))), keep: 80,
       came: (key, tile) => { this.silent = false; this.move(+key, tile) }, failed,
@@ -116,7 +131,7 @@ export class Faint {
 
   private async fileOf(name: string) {
     const { FILES, index } = await import('./faint-addresses.ts')
-    this.index = index as Index
+    this.index = index as unknown as Index
     const file = FILES[`./data/faint/${name}.bin`]
     if (!file) throw new Error(`There is no ${name}`)
     return file
@@ -128,7 +143,7 @@ export class Faint {
   }
   /** To be asked in every picture that shows them. */
   need() {
-    this.dots.need('all', Infinity)
+    if (this.dots.need('all', Infinity)) this.labels.need('all')
   }
 
   private lay({ place, look, magnitude, grid }: Sky) {
@@ -165,21 +180,22 @@ export class Faint {
 
   private greet(place: number, tile: Tile) {
     const i = place % TILE
-    const { id, numbers } = namesOf(tile, i)
-    if (this.met.has(id)) return id
     const [index, { table }] = [this.index!, tile]
+    const host = index.hosts[place]?.[0]
+    const { id, name, numbers } = namesOf(tile, i, host)
+    if (this.met.has(id)) return id
     this.met.set(id, { table, at: i })
     const [hip, hd] = [tile.hip[i], tile.hd[i]]
     const type = index.types[tile.type[i]]
-    const from: SourceId[] = [...(hip ? ['hipparcos'] as const : []), ...(hd ? ['draper'] as const : []), 'dr4']
+    const from: SourceId[] = [...(host ? ['exoplanets'] as const : []), ...(hip ? ['hipparcos'] as const : []), ...(hd ? ['draper'] as const : []), 'dr4']
     // By its place where it only has a number of Gaia's fourth release, which is too new for many lists.
     const [x, y, z] = table.place.subarray(i * 3, i * 3 + 3)
     const [up, north] = [y * Math.cos(OBLIQUITY) - z * Math.sin(OBLIQUITY), y * Math.sin(OBLIQUITY) + z * Math.cos(OBLIQUITY)]
     const [ra, dec] = [((Math.atan2(up, x) * 180) / Math.PI + 360) % 360, (Math.asin(north / Math.hypot(x, y, z)) * 180) / Math.PI]
     const ask = hip || hd ? `sim-id?Ident=${encodeURIComponent(numbers[0])}` : `sim-coo?Coord=${encodeURIComponent(`${ra.toFixed(5)} ${dec < 0 ? '' : '+'}${dec.toFixed(5)}`)}&Radius=5&Radius.unit=arcsec`
     this.hooks.welcome({
-      id, name: numbers[0], at: place, con: index.cons[tile.con[i]], mag: table.magnitude[i] / 1000, article: 'Star', seen: 'dr4',
-      numbers: { text: numbers.join(', '), from, type: 'draper' }, ...(type && { type }), ...(tile.flags[i] & FLAGS.across && { across: true }),
+      id, name, at: place, con: index.cons[tile.con[i]], mag: table.magnitude[i] / 1000, article: 'Star', seen: 'dr4',
+      numbers: { text: [...new Set([name, ...numbers])].join(', '), from, type: 'draper' }, ...(type && { type }), ...(tile.flags[i] & FLAGS.across && { across: true }),
     }, this.physicalOf(tile, i), `https://simbad.cfa.harvard.edu/simbad/${ask}`, table, i)
     for (const link of [hip && `hip-${hip}`, hd && `hd-${hd}`, `gaia-${gaiaOf(tile, i)}`]) if (link) this.links.set(link, id)
     return id
@@ -191,8 +207,9 @@ export class Faint {
   }
 
   private physicalOf(tile: Tile, i: number): Physical {
-    const { looks, sources } = this.index!
-    const more = { ...(tile.planets[i] && { planets: tile.planets[i] }), ...(tile.flags[i] & FLAGS.unclear && { unclear: true as const }), ...(tile.flags[i] & FLAGS.pulled && { pulled: true as const }), ...(tile.flags[i] & FLAGS.rough && { rough: true as const }) }
+    const { looks, sources, types } = this.index!
+    const sort = sortOf(seenIn(tile, tile.table.look, i, types))
+    const more = { ...(sort && { sort }), ...(tile.planets[i] && { planets: tile.planets[i] }), ...(tile.flags[i] & FLAGS.unclear && { unclear: true as const }), ...(tile.flags[i] & FLAGS.pulled && { pulled: true as const }), ...(tile.flags[i] & FLAGS.rough && { rough: true as const }) }
     const kind = KINDS[tile.kind[i]]
     if (kind === 'none') return { ...more, from: {} }
     if (kind === 'double') return { ...more, dot: { why: kind, from: ['wds'] }, from: {} }
@@ -241,29 +258,44 @@ export class Faint {
     else await this.bring(place)
   }
 
-  /** The star with exactly this number, or null while it is being looked for. Calls back once that is settled. */
+  /** The hosts of planets with a name like this: "TOI-1136", "wasp" for all that were found by that project, or "ds tuc" for DS Tucanae A. */
+  hostsBy(query: string): Found[] {
+    if (!this.index || squeeze(query).length < ENOUGH) return []
+    const [asked, words] = [squeeze(query), wordsIn(query)]
+    const fits = (name: string) => squeeze(name).startsWith(asked) || words.every((w) => wordsIn(name).some((x) => x.startsWith(w)))
+    return Object.values(this.index.hosts).filter(([name]) => fits(name)).map(([name, link]) => ({ id: link as BodyId, name, kind: 'Star' }))
+  }
+
+  /** The star with exactly this number, or those with a name like this. Null while they are being looked for. Calls back once that is settled. */
   find(query: string, settled: () => void): Found[] | null {
-    this.stop()
     const link = linkOf(query)
-    if (!link) return []
-    const found = this.found.get(link)
-    if (found !== undefined) return found ? [found] : []
-    if (this.supply.now() - (this.lost.get(link) ?? -Infinity) < RETRY_MS) return null
+    if (!link && (this.index || squeeze(query).length < ENOUGH)) return this.stop(), this.hostsBy(query)
+    const found = link && this.found.get(link)
+    if (link && found !== undefined) return this.stop(), found ? [found] : []
+    const wanted = link ?? NAMES
+    // The search asks again and again while it waits.
+    if (this.wanted === wanted) return null
+    this.stop()
+    if (this.supply.now() - (this.lost.get(wanted) ?? -Infinity) < RETRY_MS) return link || /\d/.test(query) ? null : []
+    this.wanted = wanted
+    const done = (go: () => void) => () => { if (this.wanted === wanted) this.wanted = null; go() }
     // The beginning of a number is often one, too. So nothing is sent for while somebody types.
     this.typing = setTimeout(() => {
-      this.lookUp(link).then((star) => { this.found.set(link, star); settled() }, () => this.lost.set(link, this.supply.now()))
+      const looked = link ? this.lookUp(link).then((star) => { this.found.set(link, star) }) : this.fileOf('dots').then(() => {})
+      looked.then(done(settled), done(() => { this.lost.set(wanted, this.supply.now()); settled() }))
     }, TYPING_MS)
     return null
   }
-  /** Nobody looks for a number any more. */
+  /** Nobody looks for that any more. */
   stop() {
     clearTimeout(this.typing)
+    this.wanted = null
   }
   private async lookUp(link: string): Promise<Found | null> {
     const place = await this.placeOf(link)
     if (place < 0) return null
-    const { id, numbers } = namesOf(await this.tiles.bring(`${Math.floor(place / TILE)}`), place % TILE)
+    const { id, name, numbers } = namesOf(await this.tiles.bring(`${Math.floor(place / TILE)}`), place % TILE, this.index!.hosts[place]?.[0])
     const asked = numbers.find((x) => linkOf(x) === link)!
-    return { id, name: numbers[0], kind: asked === numbers[0] ? 'Star' : `${tr('Star')}, ${asked}` }
+    return { id, name, kind: asked === name ? 'Star' : `${tr('Star')}, ${asked}` }
   }
 }

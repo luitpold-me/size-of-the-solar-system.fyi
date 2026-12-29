@@ -89,6 +89,9 @@ input { -webkit-user-select: text; user-select: text; }
 .label.main { font-weight: 600; }
 .label.faint:where(:not(.picked)) { color: rgb(255 255 255 / 0.66); }
 .leaders .faint .dot { opacity: 0.7; }
+/* Words that say what is there are not its name. */
+.label.nameless { color: rgb(255 255 255 / 0.6); }
+.leaders .nameless .line { opacity: 0.6; }
 .label:is(:focus-visible, .on) { color: #000; }
 .label:is(:focus-visible, .on)::before { background: var(--signal); }
 /* After a tap, a phone goes on as if the finger were still there. So this is only for a mouse, here and below. */
@@ -692,7 +695,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 @media (prefers-contrast: more) {
   #panel { background: var(--ground); backdrop-filter: none; }
   :root { --plate: #000; --blur: none; --dim: #fff; --edge-line: #fff; }
-  .label.faint:where(:not(.picked)) { color: var(--ink); }
+  .label.faint:where(:not(.picked)), .label.nameless { color: var(--ink); }
   .leaders .faint .dot, .leaders .line { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
