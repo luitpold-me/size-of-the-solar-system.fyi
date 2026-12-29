@@ -11,7 +11,6 @@ import type { Curve } from '../src/ephemeris.ts'
 import { SOURCES, absence, sourceUrl, type Fact, type Note, type SourceId } from '../src/facts.ts'
 import { momentsOf } from '../src/moments.ts'
 import { ROW } from '../src/row.ts'
-import { orbitOf, spanOf } from '../src/orbits.ts'
 import { SHELVES } from '../src/shelves.ts'
 import { readStars, starCurves } from '../src/stars.ts'
 import { LY_KM, SolarSystem } from '../src/system.ts'
@@ -77,8 +76,6 @@ const asBody = (id: Thing['id']) => BODIES.find((b) => b.id === id)?.id ?? null
 
 /** The moment that values are given for: today, or the last day of something that is no more. */
 function momentOf(id: Thing['id'], today: number) {
-  const orbit = orbitOf(id)
-  if (orbit) return Math.min(today, orbit.last)
   const body = asBody(id)
   if (!body || system.exists(body, today)) return today
   const { start, end } = system.span(body)
@@ -87,8 +84,8 @@ function momentOf(id: Thing['id'], today: number) {
 
 /** Some moments from the whole time it is there. */
 function momentsIn(id: Thing['id']) {
-  const [orbit, body] = [orbitOf(id), asBody(id)]
-  const span = orbit ? spanOf(orbit) : body ? system.span(body) : RANGE
+  const body = asBody(id)
+  const span = body ? system.span(body) : RANGE
   const [start, end] = [Math.max(span.start, RANGE.start), Math.min(span.end, RANGE.end)]
   return [0.01, 0.21, 0.47, 0.76, 0.99].map((share) => start + share * (end - start)).filter((t) => !body || system.exists(body, t))
 }

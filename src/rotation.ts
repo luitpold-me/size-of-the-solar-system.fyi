@@ -1,6 +1,8 @@
 import { info } from './bodies.ts'
 import { OBLIQUITY, cross } from './elements.ts'
 import type { Vec3 } from './ephemeris.ts'
+import type { Bend } from './hull.ts'
+import type { Sets } from './sets.ts'
 import { AU_KM, add, dot, length, physical, scale, sub, unit, type BodyId, type SolarSystem } from './system.ts'
 import { fromUnix } from './time.ts'
 
@@ -128,6 +130,11 @@ const AIMS: Partial<Record<BodyId, { from?: number; at: BodyId; away?: true; lea
   bepicolombo: [{ at: 'sun' }, { from: since('2026-09-03T12:00Z'), at: 'sun', side: true }],
   // This axis stands on the sunshield. The telescope looks along the x axis, at a right angle to it.
   webb: [{ at: 'sun', away: true }],
+  // The side that has to face the Sun. The telescopes look along the x axis. At what is not in our data, so that is any direction that they could have:
+  // https://hst-docs.stsci.edu/hsp/past-hst-proposal-opportunities/the-hubble-space-telescope-primer-for-cycle-27/hst-cycle-27-primer-pointing-orientation-and-roll-constraints
+  // and https://cxc.harvard.edu/proposer/POG/html/chap3.html.
+  hubble: [{ at: 'sun' }],
+  chandra: [{ at: 'sun' }],
 }
 function aimed(id: BodyId, t: number, system: SolarSystem) {
   const { at, away, side, half, lean } = AIMS[id]!.findLast(({ from = -Infinity }) => t >= from)!
@@ -137,6 +144,35 @@ function aimed(id: BodyId, t: number, system: SolarSystem) {
   if (!lean) return [x, y, z] as Axes
   const [sin, cos] = [Math.sin(lean * RAD), Math.cos(lean * RAD)]
   return [sub(scale(x, cos), scale(z, sin)), y, add(scale(z, cos), scale(x, sin))] as Axes
+}
+
+/** One end ahead, starboard, and one side to Earth. */
+const level = (down: Vec3, flight: Vec3): Axes => {
+  const y = unit(cross(down, flight))
+  return [cross(y, down), y, down]
+}
+/** What keeps one side to Earth: its axes by the way down to the center of Earth, the way it flies, and north. */
+const LEVEL: Partial<Record<BodyId, (down: Vec3, flight: Vec3, north: Vec3) => Axes>> = {
+  // In these axes, the Shuttle came from below: https://www.nasa.gov/wp-content/uploads/2023/05/sts-074-press-kit.pdf.
+  mir: (down, flight) => {
+    const z = scale(down, -1)
+    const y = unit(cross(z, flight))
+    return [cross(y, z), y, z]
+  },
+  // The modules in front lead, and the window looks down: https://www.nasa.gov/wp-content/uploads/2017/09/np-2015-05-022-jsc-iss-guide-2015-update-111015-508c.pdf.
+  iss: level,
+  // The end where the modules meet, with a port that looks down: https://doi.org/10.34133/space.0035.
+  tiangong: level,
+  // "The +Z axis is Earth facing and the solar array is pointed south", says section 14 of https://www.ospo.noaa.gov/resources/documents/GOES-RSeriesDataBook.pdf.
+  goes: (down, _, north) => {
+    const y = unit(cross(down, cross(down, north)))
+    return [cross(y, down), y, down]
+  },
+}
+function levelled(id: BodyId, t: number, system: SolarSystem) {
+  const curve = system.curve(id) as Sets
+  const p = curve.position(t)
+  return LEVEL[id]!(scale(p, -1 / length(p)), curve.flight(t), bodyAxes('earth', t)[2])
 }
 
 type Table = [au: number, degrees: number][]
@@ -163,7 +199,7 @@ const AT_WORK = ([
 const JUICE_TURNS = since('2027-02-19T00:00Z')
 const facing = ([x, , z]: Vec3) => Math.atan2(x, z) / RAD
 /** How far the moving parts of a spacecraft are turned, in degrees, by the way to the Sun along its own axes, in km. */
-const BENDS: Partial<Record<BodyId, (sun: Vec3, t: number) => number>> = {
+const BENDS: Partial<Record<BodyId, (sun: Vec3, t: number) => Bend>> = {
   // While it leans, they turn back to the Sun.
   parker: (sun) => (facing(sun) < -1 ? facing(sun) : between(FOLDED, length(sun) / AU_KM)),
   // It turned them around while it flew with its back to the Sun.
@@ -172,8 +208,20 @@ const BENDS: Partial<Record<BodyId, (sun: Vec3, t: number) => number>> = {
   dart: facing,
   juice: (sun, t) => (t < JUICE_TURNS ? -70 : facing(sun)),
   bepicolombo: (sun, t) => (AT_WORK.find(([from, until]) => t >= from && t < until)?.[2] ?? between(SPARED, length(sun) / AU_KM)),
+  hubble: facing,
+  chandra: facing,
+  // The panel, the platform with the two telescopes for the Sun, which also turns up and down, and what the file has turned askew.
+  goes: (sun) => [facing(sun), Math.atan2(sun[1], Math.hypot(sun[0], sun[2])) / RAD, 0],
+  // The two ends of the truss, each array around its own length, and the white radiators, which are mostly parked: https://ntrs.nasa.gov/citations/20260002946.
+  iss: ([x, y, z]) => [Math.atan2(x, -z) / RAD, Math.asin(y / Math.hypot(x, y, z)) / RAD, 0],
+  // The wings of both labs with two joints, those of the core module with one, and the same for a lab while it was at the port in front.
+  tiangong: ([x, y, z]) => {
+    const far = Math.hypot(x, y, z)
+    const around = Math.atan2(x, -z) / RAD
+    return [around, Math.asin(y / far) / RAD, around, Math.atan2(y, -z) / RAD, Math.asin(x / far) / RAD]
+  },
 }
-export function bendOf(id: BodyId, t: number, axes: Axes, system: SolarSystem) {
+export function bendOf(id: BodyId, t: number, axes: Axes, system: SolarSystem): Bend {
   const bend = BENDS[id]
   if (!bend) return 0
   const place = system.position(id, t)
@@ -186,6 +234,7 @@ export function bendOf(id: BodyId, t: number, axes: Axes, system: SolarSystem) {
  */
 export function axesOf(id: BodyId, t: number, system: SolarSystem): Axes {
   if (AIMS[id]) return aimed(id, t, system)
+  if (LEVEL[id]) return levelled(id, t, system)
   const axes = bodyAxes(id, t)
   if (!physical(id)?.faces) return axes
   const [, , z] = axes

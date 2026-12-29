@@ -24,7 +24,7 @@ Zoom out far enough, and you see next to nothing. The planets are all there, the
 - **Look through everything there is**, like moons by their size, the nearest stars, stars with planets, or how far away the spacecraft are today. The disks in these lists are at true scale, too.
 - **Pick any day** between 1950 and 2100. Planets, moons, and spacecraft are where they were then, or where NASA expects them to be.
 - **Ride along with sunlight** at its true speed. It needs about four hours to reach Neptune, but you may fast-forward.
-- **Follow 22 spacecraft** and be there for their flybys, like [Voyager 2](https://size-of-the-solar-system.fyi/voyager-2/) at Neptune. See 16 of them up close, a few meters away.
+- **Follow 28 spacecraft** and be there for their flybys, like [Voyager 2](https://size-of-the-solar-system.fyi/voyager-2/) at Neptune. See 22 of them up close, a few meters away.
 - **Pull a [constellation](https://size-of-the-solar-system.fyi/orion/) apart** and see how far its stars are from each other.
 - **Line up the [planets side by side](https://size-of-the-solar-system.fyi/sizes/).** It's the only view without true distances, and it says so.
 - **Take a tour**, or start with the flight from the Sun to Pluto.
@@ -37,7 +37,8 @@ It works on phones, by keyboard, and after the first visit even without a connec
 |---|---|
 | Planets and dwarf planets | 8 and 5 |
 | Moons | 460, all that NASA's JPL has orbits for around the planets and Pluto |
-| Spacecraft | 22, and one of them is a Tesla Roadster |
+| Spacecraft | 28, and one of them is a Tesla Roadster |
+| Satellites around Earth | All that work, about 17,000, as dots where they are today |
 | Asteroids and other small bodies | 15 up close, and 27,090 as dots |
 | Stars | 8,989 in space, 193 of them with a measured size and 6,850 with an estimated one, and 282,955 more, nearly all within reach of binoculars |
 | Constellations | All 88 |

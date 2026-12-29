@@ -1,5 +1,6 @@
 import { info, isProbe, type BodyId } from './bodies.ts'
 import { Waves, type Curve, type Track, type Vec3 } from './ephemeris.ts'
+import { Sets } from './sets.ts'
 import { dot, physical, scale, sub, type SolarSystem } from './system.ts'
 
 /** A line through space, as moments and places. The arrays belong to the line and change with the next call. */
@@ -137,9 +138,9 @@ class Orbit extends Line {
   private readonly step: number
   private readonly places: Float64Array
   private readonly kept: Float64Array
-  /** Where the data of a few moons begins and ends, no further than half an orbit from a date the app can show. */
-  private readonly start: number
-  private readonly end: number
+  /** Where the data around the moment begins and ends. For a few moons, that is no further than half an orbit from a date the app can show. */
+  private start: number
+  private end: number
   /** A planet and a moon that circle a point between them have the same orbit, each its part of it, on opposite sides. For all others it is 1. */
   private readonly part: number
 
@@ -148,9 +149,12 @@ class Orbit extends Line {
     this.part = part
     this.half = physical(id)!.orbitDays! / 2
     const { meta } = system.curve(id)
-    const { start, end } = meta
+    const middle = (meta.start + meta.end) / 2
+    const [start, end] = system.curve(id).stretch(middle)
     ;[this.start, this.end] = [start, end]
-    const reach = Array.from({ length: 65 }, (_, i) => Math.hypot(...this.place((start + end) / 2 + (i / 32 - 1) * this.half * 0.98)))
+    // The middle can be in a hole of the data.
+    const about = Math.min(middle, end - this.half)
+    const reach = Array.from({ length: 65 }, (_, i) => Math.hypot(...this.place(about + (i / 32 - 1) * this.half * 0.98)))
     const [far, close] = [Math.max(...reach), Math.min(...reach)]
     // A long orbit rushes through its near end: take more steps the less round it is.
     const e = meta.kind === 'swing' ? meta.e : (far - close) / (far + close)
@@ -178,6 +182,7 @@ class Orbit extends Line {
 
   at(t: number, center: Vec3, focus: Vec3, height: number): Path {
     const { half, step, places, kept } = this
+    ;[this.start, this.end] = this.system.curve(this.id).stretch(t)
     const [back, ahead] = [Math.min(half, t - this.start), Math.min(half, this.end - t)]
     const fixed: Fixed = {
       from: Math.ceil((t - back) / step),
@@ -308,7 +313,7 @@ function measured(track: Track): Stretch {
 }
 
 export function pathOf(id: BodyId, system: SolarSystem): Line {
-  if (isProbe(id)) return new Flight(id, system)
+  if (isProbe(id) && !(system.curve(id) instanceof Sets)) return new Flight(id, system)
   const partner = system.partner(info(id).parent ?? id)
   return new Orbit(id, system, partner?.moon === id ? 1 - partner.share : 1)
 }

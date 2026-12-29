@@ -1,5 +1,5 @@
 import { figureOf } from './figures.ts'
-import { BODIES, called, info, isDeep, isProbe, isStar, moonsOf, starOf, type BodyId, type ModelId, type Star } from './bodies.ts'
+import { BODIES, called, info, isDeep, isProbe, isStar, moonsOf, satelliteOf, starOf, type BodyId, type ModelId, type Star } from './bodies.ts'
 import { OORT, SOUNDED, fieldOf, starsWithin, type Border } from './borders.ts'
 import type { Mark } from './galaxy.ts'
 import { CLOSE_STARS, HOLE, closeStarOf, type CloseStar } from './center.ts'
@@ -9,9 +9,10 @@ import type { Vec3 } from './ephemeris.ts'
 import { FAINT_RINGS, outerOf } from './faint-rings.ts'
 import type { Place } from './lists.ts'
 import { MAPS } from './maps.ts'
-import { heightOf, ringOf, spanOf, type Orbit } from './orbits.ts'
+import { orbitersAt } from './orbiters.ts'
+import { altitude, heightOf, orbitOf, setsOf, type Orbit, type Ring } from './orbits.ts'
 import { CAR } from './paces.ts'
-import { axesOf } from './rotation.ts'
+import { axesOf, bodyAxes } from './rotation.ts'
 import { SHAPES } from './shapes.ts'
 import { SUN_MAGNITUDE, kindOf, type Sort } from './sorts.ts'
 import { AU_KM, C_KM_S, dot, isPoint, length, LY_KM, outlineOf, physical, radiusOf, sub, unit, type SolarSystem } from './system.ts'
@@ -42,6 +43,10 @@ export const SOURCES = {
   haumeaMoons: { label: 'Axis of Haumea, and its direction in 2025, Proudfoot et al. 2026', url: 'https://doi.org/10.3847/2041-8213/aeace2' },
   haumeaDay: { label: 'How long Haumea takes to turn, Ortiz et al. 2017', url: 'https://doi.org/10.1038/nature24051' },
   bennuSpin: { label: 'Rotation of Bennu, NASA NAIF, OSIRIS-REx mission', url: 'https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/pck/bennu_v17.tpc' },
+  celestrak: { label: 'CelesTrak, which publishes the orbits of satellites as the US Space Force measures them, from Space-Track.org', url: 'https://celestrak.org/NORAD/elements/' },
+  satcat: { label: 'CelesTrak’s catalog of everything that is or was tracked in space', url: 'https://celestrak.org/satcat/search.php' },
+  gcat: { label: 'General Catalog of Artificial Space Objects, McDowell 2020', url: 'https://planet4589.org/space/gcat' },
+  satelliteModel: { label: 'The way of calculating the orbits of satellites, Vallado et al. 2006', url: 'https://doi.org/10.2514/6.2006-6753' },
   gm: { label: 'JPL DE440 masses', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc' },
   gravity: { label: 'NIST CODATA', url: 'https://physics.nist.gov/cgi-bin/cuu/Value?bg' },
   planets: { label: 'JPL planetary parameters', url: 'https://ssd.jpl.nasa.gov/planets/phys_par.html' },
@@ -132,6 +137,36 @@ export const SOURCES = {
   webbShield: { label: 'Webb’s sunshield, NASA', url: 'https://science.nasa.gov/mission/webb/webbs-sunshield/' },
   webbView: { label: 'Where Webb can look, Space Telescope Science Institute', url: 'https://jwst-docs.stsci.edu/jwst-observatory-characteristics/jwst-target-viewing-constraints/jwst-field-of-regard-for' },
   webbUnfolded: { label: 'Webb is unfolded, ESA', url: 'https://www.esa.int/Science_Exploration/Space_Science/Webb/Webb_deployment_complete' },
+  issModel: { label: 'Model of the ISS, NASA/JSC/IGOAL', url: 'https://science.nasa.gov/3d-resources/international-space-station-iss-d-igoal/' },
+  issParts: { label: 'What the ISS was built from, and when, NASA', url: 'https://www.nasa.gov/international-space-station/international-space-station-assembly-elements/' },
+  issOpen: { label: 'Report on the flight STS-97, NASA 2001', url: 'https://ibiblio.org/apollo/Shuttle/Reports/Mission%20Reports/STS-97%20Space%20Shuttle%20Mission%20Report.pdf' },
+  issFacts: { label: 'Facts about the ISS, NASA', url: 'https://www.nasa.gov/international-space-station/space-station-facts-and-figures/' },
+  issGuide: { label: 'Guide to the ISS, NASA 2015', url: 'https://www.nasa.gov/wp-content/uploads/2017/09/np-2015-05-022-jsc-iss-guide-2015-update-111015-508c.pdf' },
+  issRadiators: { label: 'The radiators of the ISS, NASA 2026', url: 'https://ntrs.nasa.gov/citations/20260002946' },
+  hubbleModel: { label: 'Model of Hubble, NASA Visualization Technology Applications and Development', url: 'https://science.nasa.gov/resource/hubble-space-telescope-3d-model/' },
+  hubbleNumbers: { label: 'Hubble in numbers, NASA', url: 'https://science.nasa.gov/mission/hubble/overview/hubble-by-the-numbers/' },
+  hubbleTurned: { label: 'How Hubble can be turned, Space Telescope Science Institute', url: 'https://hst-docs.stsci.edu/hsp/past-hst-proposal-opportunities/the-hubble-space-telescope-primer-for-cycle-27/hst-cycle-27-primer-pointing-orientation-and-roll-constraints' },
+  hubblePower: { label: 'The panels of Hubble, NASA', url: 'https://science.nasa.gov/mission/hubble/observatory/design/electrical-power/' },
+  hubbleVisit: { label: 'The last visit to Hubble, NASA', url: 'https://science.nasa.gov/mission/hubble/observatory/missions-to-hubble/servicing-mission-4/' },
+  goesModel: { label: 'Model of GOES-R, NASA', url: 'https://assets.science.nasa.gov/content/dam/science/missions/goes/spacecraft/3dmodel/GOES-R.glb' },
+  goesBook: { label: 'GOES-R Series Data Book, NOAA', url: 'https://www.ospo.noaa.gov/resources/documents/GOES-RSeriesDataBook.pdf' },
+  goesTools: { label: 'What GOES-19 has on board, NOAA', url: 'https://www.nesdis.noaa.gov/our-satellites/currently-flying/goes-east-west/goes-r-series-spacecraft-instruments' },
+  chandraModel: { label: 'Model of Chandra, NASA', url: 'https://science.nasa.gov/3d-resources/chandra-x-ray-observatory/' },
+  chandraCraft: { label: 'Chandra in numbers, Chandra X-ray Center', url: 'https://chandra.harvard.edu/about/specs.html' },
+  chandraTurned: { label: 'How Chandra can be turned, Chandra X-ray Center', url: 'https://cxc.harvard.edu/proposer/POG/html/chap3.html' },
+  mirModel: { label: 'Mir Station with Soyuz and Progress docked, by tashtego, CC BY-NC 4.0', url: 'https://skfb.ly/SqGr' },
+  mirParts: { label: 'Mir Hardware Heritage, NASA 1995', url: 'https://ntrs.nasa.gov/citations/19950016829' },
+  mirDays: { label: 'Mir Mission Chronicle, NASA 1998', url: 'https://www.nasa.gov/wp-content/uploads/static/history/SP-4225/documentation/mmc/mirfinal.pdf' },
+  mirTurned: { label: 'How Mir was turned while it was measured, NASA 1998', url: 'https://ntrs.nasa.gov/citations/19980237010' },
+  mirShuttle: { label: 'A Space Shuttle docks with Mir, NASA 1995', url: 'https://www.nasa.gov/wp-content/uploads/2023/05/sts-074-press-kit.pdf' },
+  tiangongBuilt: { label: 'How Tiangong is built, Wang et al. 2023', url: 'https://doi.org/10.34133/space.0035' },
+  tiangongSeen: { label: 'Tiangong, photographed by the crew of Shenzhou-16', url: 'https://www.space.com/china-tiangong-space-station-shenzhou-16-photos' },
+  tiangongPanels: { label: 'The panels of Tiangong, CGTN', url: 'https://news.cgtn.com/news/2022-08-17/China-Space-Station-Homegrown-solar-array-powers-nation-s-space-goal-1czLeC36wy4/index.html' },
+  tiangongAxes: { label: 'The axes of Tiangong, Chinese standard GB/T 42042-2022', url: 'https://openstd.samr.gov.cn/bzgk/gb/newGbInfo?hcno=827CA6E08AFD228C060C3C71D0DC5A7F' },
+  wentianDocks: { label: 'Wentian docks, CGTN', url: 'https://news.cgtn.com/news/2022-07-25/China-s-Wentian-lab-module-docks-with-Tianhe-core-module-combination-1bWGmlXesTu/index.html' },
+  wentianMoves: { label: 'Wentian moves to the side, The Paper', url: 'https://www.thepaper.cn/newsDetail_forward_20144331' },
+  mengtianDocks: { label: 'Mengtian docks, People’s Daily', url: 'https://en.people.cn/n3/2022/1101/c90000-10165603.html' },
+  mengtianMoves: { label: 'Mengtian moves to the side, China Daily', url: 'https://cn.chinadaily.com.cn/a/202211/03/WS63632247a310817f312f441b.html' },
   light: { label: 'BIPM, definition of the meter', url: 'https://www.bipm.org/en/si-base-units/metre' },
   au: { label: 'Astronomical unit', url: 'https://en.wikipedia.org/wiki/Astronomical_unit' },
   blueMarble: { label: 'NASA Earth Observatory, Blue Marble, December 2004', url: 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/' },
@@ -352,6 +387,8 @@ export const SOURCES = {
   milkyWay: { label: 'The Milky Way, NASA', url: 'https://imagine.gsfc.nasa.gov/science/objects/milkyway1.html' },
   joyce: { label: 'Betelgeuse in a model, Joyce 2020', url: 'https://arxiv.org/abs/2006.09837' },
   starNames: { label: 'Star names approved by the International Astronomical Union', url: 'https://exopla.net/star-names/modern-iau-star-names/' },
+  mirBuilt: { label: 'NASA, the story of Mir', url: 'https://www.nasa.gov/history/35-years-ago-launch-of-mir-space-stations-first-module/' },
+  mirEnd: { label: 'Wikipedia, the end of Mir', url: 'https://en.wikipedia.org/wiki/Deorbit_of_Mir' },
   precession: { label: 'How Earth’s flat shape turns orbits, nodal precession', url: 'https://en.wikipedia.org/wiki/Nodal_precession' },
   ibex: { label: 'Shape of the heliosphere, IBEX, Reisenfeld 2021 (supplemental table)', url: 'https://doi.org/10.3847/1538-4365/abf658' },
   interstellar: { label: 'NASA, Voyager interstellar mission', url: 'https://science.nasa.gov/mission/voyager/interstellar-mission/' },
@@ -514,6 +551,7 @@ const wider = (id: BodyId, digits: number) => formatKm(2 * (outlineOf(id) - radi
 
 /** Everything else worth knowing about a picture, or the lack of one. The brightened night side is added where it applies. */
 const NOTES: Partial<Record<BodyId, Note[]>> = {
+  earth: [{ text: tr('Its satellites, if they are switched on, are dots. Those show where each is, not how large. In truth, they are thousands of times smaller.'), source: ['celestrak'] }],
   'star-betelgeuse': [{ text: tr('Its distance is disputed. This one was measured with radio telescopes and the Hipparcos satellite. A model of how the star swells and shrinks puts it at about 550 light-years.'), source: ['harper', 'joyce'] }],
   'star-deneb': [{ text: tr('Its distance is disputed. This one is from the Hipparcos satellite. Its spectrum says about 2,600 light-years, and then it would be 1.7 times as large.'), source: ['schiller2008'] }],
   'star-rigel': [{ text: tr('It is too bright for the Gaia satellite, so this is the distance of its faint companion. The older Hipparcos satellite measured Rigel itself, less exactly, at 790 to 950 light-years.'), source: ['dr4', 'hipparcos'] }],
@@ -613,11 +651,17 @@ const FLIGHTS: Partial<Record<BodyId, Flight>> = {
   clipper: { launched: 'October 14, 2024', path: measured('December 9, 2026') },
   juice: { launched: 'April 14, 2023', path: measured('November 18, 2026') },
   ulysses: { launched: 'October 6, 1990', patched: true, path: measured('June 29, 2009', tr('calculated')) },
+  iss: { launched: 'November 20, 1998' },
+  hubble: { launched: 'April 24, 1990' },
+  tiangong: { launched: 'April 29, 2021' },
+  mir: { launched: 'February 19, 1986', by: 'mirBuilt', path: path(tr('Its place follows published tracking data. For some weeks in its first years there is none.')), over: path(tr('Mir burned up over the Pacific on March 23, 2001, as planned.'), 'mirEnd') },
+  goes: { launched: 'June 25, 2024' },
+  chandra: { launched: 'July 23, 1999', path: path(tr('JPL’s path starts on August 7, 1999, two weeks after the launch. Its operators measure it. What comes after December 1, 2026, is a prediction.')) },
   cassini: { launched: 'October 15, 1997', over: path(tr('Cassini burned up in Saturn’s atmosphere on September 15, 2017.')) },
 }
 
 /** What there is to say about a spacecraft up close: a size that people can picture, and how it is turned. */
-const CRAFT: Record<ModelId, { by: SourceId; what?: string; size: Omit<Fact, 'main'>; notes: Note[] }> = {
+const CRAFT: Record<ModelId, { by: SourceId | SourceId[]; what?: string; size: Omit<Fact, 'main'>; notes: Note[] }> = {
   voyager: {
     by: 'voyagerModel',
     size: { label: tr('Width of its antenna'), value: formatSize(0.00366, 3), source: ['voyagerRadio'] },
@@ -691,7 +735,7 @@ const CRAFT: Record<ModelId, { by: SourceId; what?: string; size: Omit<Fact, 'ma
   },
   dart: {
     by: 'dartModel',
-    what: tr('Up close you see a model by NASA. It is brought to its true size by one published length. The file has no colors, so all of it is plain gray. In the shadow of a planet, it stays lit here.'),
+    what: tr('Up close you see a model by NASA. It is brought to its true size by one published length. The file has no colors, so all of it is plain gray.'),
     size: { label: tr('Each panel'), value: formatSides([0.0086, 0.0023], 2), source: ['dartCraft'] },
     notes: [
       { text: tr('The end with its engine points to the Sun here, as on about half of the days on which it took pictures. On the others, it turned to stars or to Jupiter. From August 11, 2022, on, its camera points to Didymos, as it really did. Its panels follow the Sun. Before that day, how far the probe is turned around that line is not real here.'), source: ['dartPictures', 'dartReport'] },
@@ -700,7 +744,7 @@ const CRAFT: Record<ModelId, { by: SourceId; what?: string; size: Omit<Fact, 'ma
   },
   juice: {
     by: 'juiceModel',
-    what: tr('Up close you see a model by ESA at its true size. The file has no colors, so all of it is plain gray. In the shadow of a planet, it stays lit here.'),
+    what: tr('Up close you see a model by ESA at its true size. The file has no colors, so all of it is plain gray.'),
     size: { label: tr('Span of its panels'), value: formatSize(0.027, 2), source: ['juiceCraft'] },
     notes: [
       { text: tr('Within about 1.35 times Earth’s distance from the Sun, its antenna points there and shades the rest. Farther out, it points to Earth. What comes after December 2026 is the plan. From July 2023 to July 2025, it turned halfway around the direction of its antenna about once a day, which is not shown.'), source: ['juiceTurned', 'juiceShade'] },
@@ -710,7 +754,7 @@ const CRAFT: Record<ModelId, { by: SourceId; what?: string; size: Omit<Fact, 'ma
   },
   bepicolombo: {
     by: 'bepiModel',
-    what: tr('Up close you see a model by ESA at its true size. The file has no colors, so all of it is plain gray. In the shadow of a planet, it stays lit here.'),
+    what: tr('Up close you see a model by ESA at its true size. The file has no colors, so all of it is plain gray.'),
     size: { label: tr('Width of its antenna'), value: formatSize(0.0011, 2), source: ['bepiCraft'] },
     notes: [
       { text: tr('The closer it comes to the Sun, the farther its large panels are turned away from it, by up to 80°. While its ion engines ran, they faced the Sun more. That is shown for the longer of those times, with one angle for each. Only the side that points to the Sun is real here, not how far it is turned around that line.'), source: ['bepiTurned', 'bepiPanels', 'bepiCruise'] },
@@ -725,11 +769,62 @@ const CRAFT: Record<ModelId, { by: SourceId; what?: string; size: Omit<Fact, 'ma
       { text: tr('Until January 8, 2022, two weeks after its launch, it was still unfolding.'), source: ['webbUnfolded'] },
     ],
   },
+  iss: {
+    by: 'issModel',
+    what: tr('Up close you see a model by NASA at its true size. Rails, cables, and other small parts are left out. Its colors and how it shines were chosen by artists, not measured.'),
+    size: { label: tr('Width across its panels since 2009'), value: formatSize(0.109, 3), source: ['issFacts'] },
+    notes: [
+      { text: tr('It was put together in space, piece by piece, from November 1998 on. Here you see what was there on the date shown. From 2000 to 2007, its first two large panels stood on top. The last two of the smaller ones in front of them rolled out in fall 2026.'), source: ['issParts'] },
+      { text: tr('The ends of its long truss turn once per orbit, and each large panel turns around its own length, so that they follow the Sun. Here they always do. How they were really turned at a moment is not known here, and in some years the whole station often flew in other directions, too. The white radiators are mostly parked, and stand still here, and so do the small panels on the Russian modules.'), source: ['issGuide', 'issRadiators'] },
+      { text: tr('Ships that visit are not shown, and neither is the small module Pirs, which was there from 2001 to 2021. What is mounted on the outside is there from the day on which its module came, as in NASA’s model.'), source: ['issModel', 'issParts'] },
+    ],
+  },
+  hubble: {
+    by: 'hubbleModel',
+    size: { label: tr('Width of its mirror'), value: formatSize(0.0024, 2), source: ['hubbleNumbers'] },
+    notes: [
+      { text: tr('One side of it always faces the Sun, and its panels turn with the Sun. The telescope looks at something else every few hours, but never close to the Sun. Where it looks is not known here, so it just looks at a right angle to the Sun.'), source: ['hubbleTurned'] },
+      { text: tr('This is how Hubble has looked since astronauts last visited it in May 2009. Until March 2002, it had longer panels, which are not shown.'), source: ['hubblePower', 'hubbleVisit'] },
+    ],
+  },
+  goes: {
+    by: 'goesModel',
+    size: { label: tr('Reach of its boom'), value: formatSize(0.00856, 3), source: ['goesBook'] },
+    notes: [
+      { text: tr('Its cameras always look at Earth, and its panel points south. Once a day, the panel turns all the way around to follow the Sun, and so do two instruments beside it that watch the Sun. How it unfolded in its first weeks is not shown, and neither are small corrections of its course.'), source: ['goesBook'] },
+      { text: tr('The model shows the first of four satellites that are nearly alike. GOES-19 is the last one. It also has a small telescope for the outer air of the Sun, which is missing here.'), source: ['goesTools'] },
+    ],
+  },
+  chandra: {
+    by: 'chandraModel',
+    size: { label: tr('Span of its panels'), value: formatSize(0.0195, 3), source: ['chandraCraft'] },
+    notes: [{ text: tr('One side of it always faces the Sun, so that the other one stays cold. Its panels turn with the Sun. Where the telescope looks is not known here, so it just looks at a right angle to the Sun.'), source: ['chandraTurned'] }],
+  },
+  mir: {
+    by: 'mirModel',
+    what: tr('Up close you see a model by the artist tashtego. It is brought to its true size by published lengths, and others can be off by up to a tenth. Its colors and how it shines were chosen by artists, not measured.'),
+    size: { label: tr('Span of the panels of its core'), value: formatSize(0.02973, 3), source: ['mirParts'] },
+    notes: [
+      { text: tr('Mir grew for ten years. Its parts appear here on the days on which they reached their place, from Kvant in April 1987 to Priroda in April 1996. In summer 1995, the module Kristall moved back and forth between two places. Here it is at the last one from May 26 on.'), source: ['mirParts', 'mirDays'] },
+      { text: tr('Sometimes one side of Mir faced Earth, and sometimes it stayed turned to the Sun. How it was turned at a moment is not known here, so it always faces Earth, as when a Space Shuttle came to dock. Its panels turned with the Sun, which is not shown.'), source: ['mirTurned', 'mirShuttle'] },
+      { text: tr('Soyuz and Progress ships came and went at both ends, and are not shown.'), source: ['mirDays'] },
+    ],
+  },
+  tiangong: {
+    by: ['tiangongBuilt', 'tiangongSeen'],
+    what: tr('Up close you see our own simplified model, because no free one was found that is complete and accurate. It is measured from drawings by its builders and from a photo by a crew. Robot arms, antennas, engines, and visiting ships are missing. Its grays are chosen, not measured.'),
+    size: { label: tr('Span of the panels of each lab'), value: tr`About ${formatSize(0.055, 2)}`, source: ['tiangongPanels'] },
+    notes: [
+      { text: tr('The end where its modules meet flies ahead, and one of the ports there faces Earth. Before November 2022, it mostly kept its direction among the stars instead, which is not shown.'), source: ['tiangongBuilt', 'tiangongAxes'] },
+      { text: tr('The panels of both labs turn around two axes and always face the Sun here. Those of the core module have one axis, and come as close as it lets them. Times when they were turned away are not shown.'), source: ['tiangongBuilt'] },
+      { text: tr('The labs Wentian and Mengtian docked in front, on July 24 and October 31, 2022. On September 30 and November 3, they were moved to the sides.'), source: ['wentianDocks', 'wentianMoves', 'mengtianDocks', 'mengtianMoves'] },
+    ],
+  },
 }
 
 const inUTC = (options: Intl.DateTimeFormatOptions) => (t: number) => dateIn(new Date(toUnix(t) * 1000), options)
 export const monthOf = inUTC({ month: 'long', year: 'numeric' })
-const dayOf = inUTC({ month: 'long', day: 'numeric', year: 'numeric' })
+export const dayOf = inUTC({ month: 'long', day: 'numeric', year: 'numeric' })
 export const shortDay = inUTC({ month: 'short', day: 'numeric', year: 'numeric' })
 export const monthDay = inUTC({ month: 'long', day: 'numeric' })
 
@@ -739,38 +834,46 @@ const grounded = (launched: string, name: string, t: number, source: SourceId = 
 /** Why something cannot be shown at a moment outside its data. */
 export function absence(id: BodyId, t: number, system: SolarSystem): Note {
   const { start, end } = system.span(id)
+  if (satelliteOf(id)) return path(tr`The place of ${called(id)} is only known here from ${dayOf(start)} to ${dayOf(end)}.`, 'celestrak')
   const flight = FLIGHTS[id]
+  const sets = setsOf(id, system)
+  if (sets && t > start && t <= end) return path(tr`There is no data for ${called(id)} on this date.`)
+  if (sets && t > end && !flight?.over) return path(tr`The place of ${called(id)} is only known here until ${dayOf(end)}.`, 'horizons', 'celestrak')
   if (t > end) return flight?.over ?? path(tr`JPL’s data for ${called(id)} ends in ${monthOf(end)}.`)
   return (flight && grounded(flight.launched, called(id), t, flight.by)) ?? path(tr`JPL’s data for ${called(id)} starts in ${monthOf(start)}.`)
 }
 
-/** What is known about an orbit without a place on it. */
-export function orbitFacts(orbit: Orbit, t: number): Fact[] {
-  const ring = ringOf(orbit, t)!
+/** What there is to know about an orbit for which there is no place. */
+export function orbitFacts(ring: Ring): Fact[] {
   const gm = physical('earth')!.gm!
   return [
-    { label: tr('Above the ground'), value: tr`${formatKm(Math.round(heightOf(ring)))} on average`, source: ['horizons', 'pck'] },
-    { label: tr('Tilt to the equator'), value: `${sig(ring.tilt, 3)}°`, source: ['horizons', 'pck'] },
+    { label: tr('Above the ground'), value: tr`About ${formatKm(Math.round(heightOf(ring)))}`, source: ['horizons', 'satelliteModel', 'pck'] },
+    { label: tr('Tilt to the equator'), value: `${sig(ring.tilt, 3)}°`, source: ['horizons', 'satelliteModel'] },
     { label: tr('One orbit takes'), value: formatDuration(2 * Math.PI * Math.sqrt(ring.km ** 3 / gm)), source: ['horizons', 'gm'] },
     { label: tr('Speed around Earth'), value: formatSpeed(Math.sqrt(gm / ring.km), 3), source: ['horizons', 'gm'] },
-    { label: tr('Launched'), value: written(orbit.launched), source: ['horizons'] },
   ]
 }
 
-export function orbitNotes(orbit: Orbit, t: number): Note[] {
-  const { called, last, usualMiss, mostMiss } = orbit
-  const degrees = Math.abs(ringOf(orbit, t)!.turn).toFixed(0)
+export function orbitNotes({ of }: Orbit, { turn }: Ring, system: SolarSystem): Note[] {
+  const { measured, meta: { ahead } } = setsOf(of, system)!
   return [
-    path(tr`The line is the orbit of ${called}, without its place on it. Past places are known but not included, and future ones can be predicted for only a few days. At true scale it is far too small to see.`),
-    path(tr`Earth is not a perfect ball, and that turns the orbit by about ${degrees}° a day. At 1 year per second, that is too fast to follow, so the line is hidden.`, 'horizons', 'precession'),
-    ...(t > last ? [path(tr`JPL’s data shown here ends on ${dayOf(last)}. After that, the orbit goes on turning at the same pace here. In the past, half a year of that would usually have been off by about ${Math.max(1, Math.round(usualMiss))}°, and at worst by ${mostMiss}°.`)] : []),
+    path(tr`The line is the orbit of ${called(of)}, without its place on it. The last measurement shown here is from ${dayOf(measured)}. Thin air slows it down, more on some days than on others, so nobody can say where on the line it is.`, 'horizons', 'celestrak'),
+    path(tr`Earth is not a perfect ball, and that turns the orbit by about ${Math.abs(turn).toFixed(0)}° a day. It goes on doing so here. In the past, half a year of that would usually have been off by about ${Math.max(1, Math.round(ahead!.half))}°, and at worst by ${ahead!.most}°. At 1 year per second, it is too fast to follow, so the line is hidden.`, 'satelliteModel', 'precession'),
   ]
 }
 
-export function orbitAbsence(orbit: Orbit, t: number): Note {
-  const { called, last, launched } = orbit
-  if (t > last) return path(tr`The data shown here for the orbit of ${called} ends on ${dayOf(last)}. The orbit changes too much to be calculated for long after that.`)
-  return grounded(launched, called, t) ?? path(tr`JPL’s data for ${called} starts on ${dayOf(spanOf(orbit).start)}.`)
+/** What the place of something around Earth rests on, and for how long. */
+function lowPath(id: BodyId, system: SolarSystem): Note[] {
+  const sets = setsOf(id, system)
+  if (!sets) return []
+  const { measured, meta: { ahead, jumpKm } } = sets
+  // The path of Chandra comes from those who fly it. Only a Space Shuttle could move Hubble.
+  const jump = (jumpKm ?? 0) < 1000 ? [] : [id === 'hubble'
+    ? path(tr`While a Space Shuttle was there, its place can be a guess for up to three days. It jumps by up to ${formatKm(jumpKm!, 2)} then.`)
+    : path(tr`After its engines were on, its place can be a guess for hours, and for up to three days. It jumps by up to ${formatKm(jumpKm!, 2)} then.`)]
+  if (!ahead) return jump
+  const over = orbitOf(id) ? tr('After two weeks, only its orbit is shown.') : tr('After two weeks, it is not shown anymore.')
+  return [path(tr`Its place follows published tracking data until ${dayOf(measured)}. From then on it is a prediction. In the past, half of those were off by more than ${formatKm(ahead.week)} after one week, and by more than ${formatKm(ahead.weeks)} after two, nearly all of that ahead of its real place or behind it. ${over}`, 'horizons', 'celestrak', 'satelliteModel'), ...jump]
 }
 
 /** "5" and not "5 days" where "10 days" follows. */
@@ -937,12 +1040,17 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   const more = NOTES[id] ?? []
   const { first } = SHAPED[id] ?? {}
   const notes: Note[] = first ? [first] : []
+  if (satelliteOf(id)) return [
+    path(tr`Its place is calculated from the orbit that was measured on ${dayOf(setsOf(id, system)!.measured)}. For a day or two, it is right to within a few km. After two weeks, it can be off by a few hundred.`, 'celestrak', 'satelliteModel'),
+    { text: tr('Each satellite is a dot here, thousands of times larger than it is. Up close, there is nothing to see.'), source: ['celestrak'] },
+  ]
   if (isProbe(id)) {
     const { path, patched } = FLIGHTS[id]!
     if (path) notes.push(path)
+    notes.push(...lowPath(id, system))
     const { model } = info(id)
     if (model) notes.push(
-      { text: CRAFT[model].what ?? tr('Up close you see a model by NASA. It is brought to its true size by one published length, and others can be off by up to a quarter. Its colors and how it shines were chosen by artists, not measured. In the shadow of a planet, it stays lit here.'), source: [CRAFT[model].by] },
+      { text: CRAFT[model].what ?? tr('Up close you see a model by NASA. It is brought to its true size by one published length, and others can be off by up to a quarter. Its colors and how it shines were chosen by artists, not measured.'), source: [CRAFT[model].by].flat() },
       ...CRAFT[model].notes)
     else notes.push({ text: tr('Only its position is shown. At true scale it is far too small to see.'), source: ['horizons'] })
     if (patched) notes.push({ text: tr('JPL has two slightly different paths for its flybys, one around the Sun and one around the planet. Close to a planet the second is used, with a slow change between them over the months before and after.'), source: ['horizons'] })
@@ -1192,6 +1300,49 @@ const PASSES: Partial<Record<BodyId, [first: Pass, closest: Pass]>> = {
 type Pass = [star: string, thousandYears: number, parsecs: number]
 const passOf = ([star, thousandYears, parsecs]: Pass) => tr`${tr(star)} in ${sig(thousandYears * 1000, 3)} years, ${sig(parsecs * PARSEC_LY, 2)} light-years away`
 
+/** What circles Earth so close that its height says more than its distance. */
+function lowFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fact[] {
+  const height = altitude(id, t, system)
+  const sets = setsOf(id, system)!
+  const { turns, tilt } = sets.at(t)
+  const { far, close } = sets.reach(t)
+  const [wide] = physical('earth')!.radii!
+  const one = satelliteOf(id)
+  const data: SourceId = one || sets.isNew(t) ? 'celestrak' : 'horizons'
+  const from: SourceId[] = [data, 'satelliteModel']
+  // As fast as Earth turns, to a degree a day, and never far from the equator.
+  const stands = Math.abs(turns - 1.00274) < 1 / 360 && tilt < 3 && far - close < 1000
+  const { model } = info(id)
+  const start = (): Fact[] => {
+    if (!one) return [{ label: tr('Launched'), value: written(FLIGHTS[id]!.launched), source: [FLIGHTS[id]!.by ?? 'horizons'] }]
+    // What astronauts or a robot arm let go of there gets the number of the station's own first launch.
+    const from = one.launch && ({ '1998-67': 'iss', '2021-35': 'tiangong' } as Record<string, BodyId>)[`${one.launch.year}-${one.launch.number}`]
+    return [...(from ? [{ label: tr('Set free from'), value: info(from).name, source: ['celestrak'] } as Fact] : one.launch ? [{ label: tr('Launched'), value: tr`${one.launch.year}, launch ${one.launch.number} of that year`, source: ['celestrak'] } as Fact] : []), { label: tr('Number in the catalog'), value: String(one.number), source: ['celestrak'] }]
+  }
+  return [
+    { label: tr('Above the ground'), value: formatKm(Math.round(height)), source: [...from, 'pck'], main: true },
+    ...(far - close > 1000 ? [
+      { label: tr('At its closest'), value: tr`About ${formatKm(close - wide, 2)}`, source: from, main: true },
+      { label: tr('At its farthest'), value: tr`About ${formatKm(far - wide, 3)}`, source: from, main: true },
+    ] : []),
+    ...(stands ? [{ label: tr('Stays above the equator at'), value: standsAt(id, t, system), source: [...from, 'pck'], main: true } as Fact] : []),
+    { label: tr('Speed around Earth'), value: formatSpeed(length(sets.flight(t)), 3), source: from, main: true },
+    { label: tr('One orbit takes'), value: formatDuration(Math.round(86400 / turns)), source: from, main: true },
+    { label: tr`By car at ${CAR.speed}`, value: roughly(height / CAR.kmS), source: [data, CAR.source], main: true },
+    { label: tr('Tilt to the equator'), value: `${sig(tilt, tilt < 1 ? 1 : 3)}°`, source: from },
+    ...(all ? [{ label: tr('Light needs'), value: lightTime(height), source: [data, 'light'] } as Fact] : []),
+    ...(model ? [CRAFT[model].size] : []),
+    ...start(),
+  ]
+}
+/** The longitude below it. */
+function standsAt(id: BodyId, t: number, system: SolarSystem) {
+  const [x, y] = bodyAxes('earth', t)
+  const p = system.curve(id).position(t)
+  const east = (Math.atan2(dot(p, y), dot(p, x)) * 180) / Math.PI
+  return east < 0 ? tr`${Math.round(-east)}° west` : tr`${Math.round(east)}° east`
+}
+
 /** What a card lists: what most people want to know, or `all` there is. */
 export function facts(id: BodyId, t: number, system: SolarSystem, all = true): Fact[] {
   if (isStar(id)) return starFacts(id, t, system, all)
@@ -1203,6 +1354,8 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
     out.at(-1)!.main = true
   }
   const parent = system.around(id, t)
+  const low = setsOf(id, system)
+  if (low) return lowFacts(id, t, system, all)
   if (parent) (parent === 'earth' ? addMain : add)(tr`From ${info(parent).name}`, formatKm(system.distance(id, parent, t)), 'horizons')
   /** Astronomers count in au, most others do not. */
   const far = (label: string, km: number, au: boolean, main: boolean) => (main ? addMain : add)(label, `${formatKm(km)}${all && au ? ` (${formatAu(km)})` : ''}`, 'horizons', ...(all ? ['au' as const] : []))
@@ -1259,6 +1412,8 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
     add(tr(b.spinLabel ?? 'One rotation'), formatDuration(Math.abs(b.spinDays) * 86400) + how, from.spin!)
   }
   if (b.orbitDays) add(parent ? tr`One orbit of ${info(parent).name}` : tr('One orbit'), formatDuration(b.orbitDays * 86400), from.orbit!)
+  const count = id === 'earth' && orbitersAt(toUnix(t))
+  if (count) add(tr('Tracked around it'), tr`${n0.format(count.all)} objects, ${n0.format(count.satellites)} of them satellites, working or not`, 'satcat', 'gcat')
   // Some were lost and found again. Then each name comes with its own year.
   if (all && b.found) {
     const by = b.found.by.replace(/ and (\d+) others/, (_, n: string) => tr` and ${n} others`).replace(' and ', tr(' and '))

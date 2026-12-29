@@ -24,13 +24,15 @@ test('light meets every body exactly when it has come that far', () => {
   }
 })
 
-test('a flash from the Sun takes as long as the ride, one from Earth meets the Moon first', () => {
+test('a flash from the Sun takes as long as the ride, one from Earth passes its satellites and then meets the Moon', () => {
   const sun = flashFrom('sun', t0)
   for (const id of ['earth', 'jupiter', 'voyager2'] as const) {
     expect(sun.arrivals.find((a) => a.id === id)!.seconds).toBeCloseTo(system.aimLight(id, t0, radiusOf(id))!.seconds, 4)
   }
-  const [first] = flashFrom('earth', t0).arrivals
-  expect(first.id).toBe('moon')
+  const { arrivals } = flashFrom('earth', t0)
+  const at = arrivals.findIndex(({ id }) => id === 'moon')
+  expect(arrivals.slice(0, at).map(({ id }) => id).sort()).toEqual(['chandra', 'goes', 'hubble', 'iss', 'tiangong'])
+  const first = arrivals[at]
   // Center to center it is 1.17 to 1.36 light seconds over the year.
   expect(first.seconds + (radiusOf('earth') + radiusOf('moon')) / C_KM_S).toBeGreaterThan(1.16)
   expect(first.seconds).toBeLessThan(1.36)

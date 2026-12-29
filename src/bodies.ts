@@ -16,7 +16,7 @@ const asteroid = (name: string, more = {}) => ({ name, kind: 'Asteroid', look: '
 const probe = (name: string, more = {}) => ({ name, kind: 'Space probe', also: 'Spacecraft', look: 'probe' as Look, rank: 2.6, ...more })
 const leaving = (name: string, more = {}) => probe(name, { rank: 3, leaving: true, ...more })
 /** Spacecraft that can be seen up close. The two Voyagers are the same, and so are the two Pioneers. */
-export type ModelId = 'voyager' | 'cassini' | 'webb' | 'pioneer' | 'newhorizons' | 'galileo' | 'juno' | 'ulysses' | 'clipper' | 'parker' | 'messenger' | 'dart' | 'juice' | 'bepicolombo'
+export type ModelId = 'voyager' | 'cassini' | 'webb' | 'pioneer' | 'newhorizons' | 'galileo' | 'juno' | 'ulysses' | 'clipper' | 'parker' | 'messenger' | 'dart' | 'juice' | 'bepicolombo' | 'iss' | 'hubble' | 'tiangong' | 'mir' | 'goes' | 'chandra'
 
 interface Entry {
   /** Moons keep theirs in every language, but not our own. */
@@ -183,6 +183,12 @@ const TABLE = {
   juice: probe('Juice', { model: 'juice', article: 'Jupiter_Icy_Moons_Explorer' }),
   ulysses: probe('Ulysses', { model: 'ulysses', article: 'Ulysses_(spacecraft)' }),
   cassini: probe('Cassini', { model: 'cassini', article: 'Cassini%E2%80%93Huygens' }),
+  iss: probe('ISS', { called: 'the ISS', kind: 'International Space Station', model: 'iss', rank: 2.8, article: 'International_Space_Station' }),
+  hubble: probe('Hubble', { kind: 'Space telescope', model: 'hubble', article: 'Hubble_Space_Telescope' }),
+  tiangong: probe('Tiangong', { kind: 'Space station', model: 'tiangong', also: 'Spacecraft Chinese Space Station CSS', article: 'Tiangong_space_station' }),
+  mir: probe('Mir', { kind: 'Space station', model: 'mir' }),
+  goes: probe('GOES-19', { kind: 'Weather satellite', model: 'goes', also: 'Spacecraft GOES East', rank: 2.4 }),
+  chandra: probe('Chandra', { kind: 'Space telescope', model: 'chandra', also: 'Spacecraft X-ray Observatory', rank: 2.4, article: 'Chandra_X-ray_Observatory' }),
   sgra: { name: 'Sagittarius A*', kind: 'Black hole', also: 'Sgr A* Center of the Milky Way', look: 'hole' as Look, rank: 4, deep: true, article: 'Sagittarius_A*' },
 } satisfies Record<string, Entry>
 
@@ -197,7 +203,7 @@ export interface Body extends Entry {
   /** What it circles, if not the Sun. */
   parent?: BodyId
   wikipedia: string
-  /** Its entry in the database of astronomers, for a star without an article. */
+  /** Its entry in the database of astronomers, for a star without an article, or in the catalog of satellites. */
   record?: string
 }
 
@@ -243,12 +249,30 @@ const bodyOf = ([id, b]: [string, Entry]): Body => ({
 })
 export const BODIES: Body[] = [...Object.entries<Entry>(TABLE), ...DOTS, ...SUNS, ...NEAREST].map(bodyOf)
 const BY_ID = new Map(BODIES.map((b) => [b.id, b]))
-/** The stars without a name that somebody has come across, see catalog.ts. */
+/** The stars without a name and the satellites that somebody has come across, see catalog.ts and satellites.ts. */
 export const MET: Body[] = []
 export function meet(star: Star, record: string) {
   const body = { ...bodyOf(sunOf(star)), record }
   STAR_BY_ID.set(star.id, star)
   BY_ID.set(star.id, body)
+  MET.push(body)
+}
+/** One of thousands around Earth, when somebody has come across it. */
+export interface Satellite {
+  id: BodyId
+  /** In the catalog of the US Space Force. */
+  number: number
+  name: string
+  /** The how manieth of its year. Missing: nobody has said so yet. */
+  launch?: { year: number; number: number }
+}
+const SATELLITES = new Map<BodyId, Satellite>()
+export const satelliteOf = (id: BodyId) => SATELLITES.get(id)
+export function meetSatellite(satellite: Satellite) {
+  const { id, number, name } = satellite
+  const body = { ...bodyOf([id, { name, kind: 'Satellite', look: 'probe', rank: 0.5, dot: true }]), record: `https://celestrak.org/satcat/table-satcat.php?CATNR=${number}` }
+  SATELLITES.set(id, satellite)
+  BY_ID.set(id, body)
   MET.push(body)
 }
 export const info = (id: BodyId) => BY_ID.get(id)!
@@ -259,7 +283,7 @@ export const MARKED = BODIES.filter((b) => !b.dot && !b.deep)
 export const isStar = (id: BodyId) => STAR_BY_ID.has(id)
 /** Stars and what is among them, far outside the solar system. */
 export const isDeep = (id: BodyId) => info(id).deep ?? false
-/** A star without a name. */
+/** A star without a name, or one of thousands of satellites. */
 export const isMet = (id: string) => BY_ID.get(id as BodyId)?.record !== undefined
 export const isProbe = (id: BodyId) => info(id).look === 'probe'
 const CIRCLING = new Map<BodyId, BodyId[]>()

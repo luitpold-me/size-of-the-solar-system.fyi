@@ -4,7 +4,6 @@ import { info, isStar, type BodyId } from './bodies.ts'
 import { borderOf } from './borders.ts'
 import { figureOf } from './figures.ts'
 import { groupOf } from './groups.ts'
-import { orbitOf } from './orbits.ts'
 import { vistaOf } from './vistas.ts'
 import { tr } from './words.ts'
 
@@ -49,7 +48,7 @@ export const SHELVES: Shelf[] = [
   ]),
   shelf('moons', 'Moons', 'All moons', 'moons, satellites', PLANETS_WITH_MOONS.map((id): Sort =>
     [id, id === 'earth' ? 'Moon of Earth' : `Moons of ${info(id).key}`, (x) => isMoon(x) && parentOf(x) === id])),
-  shelf('craft', 'Spacecraft', 'All spacecraft', 'space probes, probes, missions', [['craft', 'Spacecraft', (x) => lookOf(x) === 'probe' || orbitOf(x.id) !== undefined]]),
+  shelf('craft', 'Spacecraft', 'All spacecraft', 'space probes, probes, missions', [['craft', 'Spacecraft', (x) => lookOf(x) === 'probe']]),
   shelf('small', 'Asteroids and belts', 'All asteroids and belts', 'asteroids, belts', [
     ['belts', 'Belts and swarms', (x) => groupOf(x.id) !== undefined],
     ['single', 'Small bodies up close', (x) => lookOf(x) === 'moon' && !isMoon(x)],

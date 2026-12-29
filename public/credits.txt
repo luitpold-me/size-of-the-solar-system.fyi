@@ -19,6 +19,10 @@ Positions, sizes, masses, rotation
   Lutetia), New Horizons, NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute, via NASA
   NAIF (rotation and place of Arrokoth), M. Tiscareno 2013 and 2018 (rotation of Daphnis, Methone, Pallene, and Aegaeon, Cassini, via NASA NAIF),
   Gomes-Júnior et al. 2020 (rotation of Phoebe), Ortiz et al. 2017 and 2026, Proudfoot et al. 2026 (rotation of Haumea)
+  Orbits of satellites: US Space Force, 18th and 19th Space Defense Squadrons, via Space-Track.org and CelesTrak
+  (T.S. Kelso), https://celestrak.org. Changed: rounded, and without what has a card of its own
+  Objects around Earth by date: SATCAT of the US Space Force via CelesTrak, and data from GCAT (J. McDowell,
+  planet4589.org/space/gcat), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Changed: counted by month
   The articles of Wikipedia on each object, and the papers they name
   Gravity of the flat shapes of Jupiter (Durante et al. 2020), Saturn (Iess et al. 2019), Uranus (Jacobson 2014) and
   Neptune (Jacobson 2009), for the motion of their outer moons
@@ -150,6 +154,22 @@ Models of spacecraft (craft-*.bin, craft-*.webp, craft.json)
   DART                NASA, https://science.nasa.gov/3d-resources/double-asteroid-redirection-test-dart/
   James Webb          NASA/Goddard Space Flight Center,
                       https://science.nasa.gov/3d-resources/james-webb-space-telescope-a/
+  International Space Station
+                      NASA/JSC/Integrated Graphics, Operations, and Analysis Laboratory (IGOAL),
+                      https://science.nasa.gov/3d-resources/international-space-station-iss-d-igoal/
+  Hubble              NASA Visualization Technology Applications and Development (VTAD),
+                      https://science.nasa.gov/resource/hubble-space-telescope-3d-model/
+  Chandra             NASA, https://science.nasa.gov/3d-resources/chandra-x-ray-observatory/
+  GOES-19             NASA, model of GOES-R,
+                      https://assets.science.nasa.gov/content/dam/science/missions/goes/spacecraft/3dmodel/GOES-R.glb
+  Mir                 "Mir Station with Soyuz and Progress docked" (https://skfb.ly/SqGr) by tashtego is licensed under
+                      Creative Commons Attribution-NonCommercial (http://creativecommons.org/licenses/by-nc/4.0/).
+  Tiangong            Our own model. Measured from figures 2 to 4 of Wang, X., Zhang, Q., and Wang, W., 2023, Design and
+                      Application Prospect of China's Tiangong Space Station, Space: Science & Technology 3, 0035,
+                      https://doi.org/10.34133/space.0035. License: CC BY 4.0,
+                      https://creativecommons.org/licenses/by/4.0/. Changed: only lengths were read from them.
+                      Its panels were measured in a photo by the crew of Shenzhou-16 (China Manned Space Agency),
+                      which is not part of this site
   Juice, BepiColombo  ESA SPICE Service and the teams of both missions,
                       https://spiftp.esac.esa.int/data/SPICE/JUICE/kernels/dsk/ and
                       https://spiftp.esac.esa.int/data/SPICE/BEPICOLOMBO/kernels/dsk/
@@ -161,7 +181,12 @@ Models of spacecraft (craft-*.bin, craft-*.webp, craft.json)
   and a boom of Ulysses, the boom of MESSENGER, and the probe of Galileo are brought to their real size. The radar
   antennas of Europa Clipper are moved to the other edge of its panels, and the small dish of Juice to its mount. One part
   of the flap at the end of James Webb is replaced by the mirror image of another. The files made from the models of ESA
-  are under the same license as those.
+  are under the same license as those. The International Space Station has far fewer triangles and one picture instead
+  of 39. Its parts are placed by date, some of them a second time, the panels of Zarya are unfolded, two of the panels
+  that roll out are copies of others, and its long radiators are white. The panels and the tube of Hubble and the panels
+  of GOES-19 are brought to their real size. Of Mir, the ships that are docked are left out, the modules and panels
+  beside the core are brought to their real length, the panels of the core are replaced by copies of those of Kvant-2,
+  and the parts have dates. The files made from the model of Mir are for non-commercial use only, too.
 
 
 Hubble OPAL program: clouds of Jupiter and Saturn, brightness and color of the rings
@@ -361,6 +386,6 @@ crossfaded and without the almost silent first seconds
 
 Software and typeface
 
-  three.js, MIT license: see licenses.txt
+  three.js and satellite.js, MIT license: see licenses.txt
   Oxanium by Severin Meyer, SIL Open Font License: see oxanium-license.txt
   Saira by the Saira Project Authors, for Vietnamese, SIL Open Font License: see saira-license.txt

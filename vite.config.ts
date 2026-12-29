@@ -1,5 +1,6 @@
 import { defineConfig, runnerImport, type Plugin } from 'vite'
 import { version } from './package.json' with { type: 'json' }
+import { LIVE } from './src/set-files.ts'
 
 /** Gives every object its page, see scripts/pages.ts. It needs the modules of the app, so Vite has to load it. */
 const load = () => runnerImport<typeof import('./scripts/pages.ts')>('./scripts/pages.ts', { logLevel: 'error' }).then(({ module }) => module)
@@ -48,8 +49,8 @@ const offline: Plugin = {
     const smallest = new Map<string, number>()
     for (const map of files.map(mapOf)) if (map) smallest.set(map[1], Math.min(smallest.get(map[1]) ?? Infinity, Number(map[2])))
     const isLarge = (name: string) => {
-      // Few people fly up close to all spacecraft, or meet more than some of the faint stars.
-      if (name.startsWith('assets/craft-') || /^assets\/(dots|signs|(tile|hip|hd)-\d+)-[^/]+\.bin$/.test(name)) return true
+      // Few people fly up close to all spacecraft, meet more than some of the faint stars, or switch on the satellites.
+      if (name.startsWith('assets/craft-') || /^assets\/(dots|signs|satellites|(tile|hip|hd)-\d+)-[^/]+\.bin$/.test(name)) return true
       const map = mapOf(name)
       return map !== null && Number(map[2]) > smallest.get(map[1])!
     }
@@ -59,13 +60,23 @@ const offline: Plugin = {
     worker.code = worker.code
       .replace(/\bNEEDED\b/, () => JSON.stringify(files.filter((name) => !isLarge(name))))
       .replace(/\bLARGE\b/, () => JSON.stringify(files.filter(isLarge)))
+      .replace(/\bDAILY\b/, () => JSON.stringify(Object.values(LIVE)))
   },
+}
+
+/** Leaves out the second version of satellite.js, as machine code, which nothing here uses. It is five times as large as the first one. */
+const lean: Plugin = {
+  name: 'lean',
+  enforce: 'pre',
+  resolveId: (id, from) => (id === './wasm/index.js' && from?.includes('/satellite.js/') ? '\0nothing' : null),
+  load: (id) => (id === '\0nothing' ? 'export {}' : null),
 }
 
 export default defineConfig({
   // Works at any address, also in a folder.
   base: './',
-  plugins: [pages, docs, offline],
+  plugins: [lean, pages, docs, offline],
+  worker: { plugins: () => [lean] },
   build: {
     // Small files would be packed into the code. The security policy in public/.htaccess does not let them be fetched from there.
     assetsInlineLimit: (file) => (/\.(bin|webp)$/.test(file) ? false : undefined),

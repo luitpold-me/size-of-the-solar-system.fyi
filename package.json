@@ -36,8 +36,9 @@
     "data:lists": "node scripts/build-lists.ts",
     "data:music": "node scripts/build-music.ts",
     "data:moons": "node scripts/build-moons.ts",
-    "data:orbits": "node scripts/build-orbits.ts",
+    "data:near": "node scripts/build-near.ts",
     "data:preview": "node scripts/build-preview.ts",
+    "data:satellites": "node scripts/build-satellites.ts",
     "data:rings": "node scripts/build-rings.ts",
     "data:shapes": "node --max-old-space-size=8000 scripts/build-shapes.ts",
     "data:sky": "node scripts/build-sky.ts",
@@ -48,6 +49,7 @@
   "dependencies": {
     "@fontsource-variable/oxanium": "^5.3.1",
     "@fontsource-variable/saira": "^5.3.1",
+    "satellite.js": "^7.2.0",
     "three": "^0.188.0"
   },
   "devDependencies": {

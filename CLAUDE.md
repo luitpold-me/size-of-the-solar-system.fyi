@@ -29,6 +29,9 @@ npm run test:browser    # interactions in real browsers, needs `npx playwright i
 
 ## Data
 
+- Everything is part of the repository but the orbits of satellites. `.github/workflows/satellites.yml` copies new ones
+  to `live/` on the server every day, with a single request to CelesTrak, which blocks who asks for more. The site has
+  to work without that folder.
 - **JPL Horizons gets one request at a time.** All access goes through `scripts/horizons.ts`, which holds a lock and
   caches every answer in `.cache`. Never call it any other way, and never from parallel agents.
 - Tests compare with JPL answers the fits have not seen. If one fails, find out why. Raising a limit needs a reason in

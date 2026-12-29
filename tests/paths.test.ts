@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { BODIES, isProbe, isStar, type BodyId } from '../src/bodies.ts'
+import { setsOf } from '../src/orbits.ts'
 import { pathOf, swingOf, type Path } from '../src/paths.ts'
 import { add, dot, length, sub } from '../src/system.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
@@ -18,8 +19,8 @@ test('every line exists at both ends of the time range, in order, and passes thr
     if (id === 'sun' || id === 'sgra' || isStar(id)) continue
     const line = pathOf(id, system)
     for (const t of [RANGE.start, 9850, RANGE.end]) {
-      // Moons without data at this date get no line. Probes keep their whole flight.
-      if (!isProbe(id) && !system.exists(id, t)) continue
+      // Moons without data at this date get no line, and neither does what circles Earth. Probes keep their whole flight.
+      if ((!isProbe(id) || setsOf(id, system)) && !system.exists(id, t)) continue
       const p = line.at(t, line.center(t), [0, 0, 0], 1e10, true)
       expect(p.count, id).toBeGreaterThan(30)
       expect(p.count, id).toBeLessThan(isProbe(id) ? 6000 : 2500)

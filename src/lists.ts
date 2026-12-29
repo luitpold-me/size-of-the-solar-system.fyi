@@ -5,7 +5,7 @@ import { BORDERS, borderOf } from './borders.ts'
 import counts from './data/lists-count.json' with { type: 'json' }
 import { brightness, digitsOf, formatFar, lightYears } from './facts.ts'
 import { FIGURES, figureOf, meaning } from './figures.ts'
-import { ORBITS, orbitOf, ringOf, spanOf } from './orbits.ts'
+import { altitude, setsOf } from './orbits.ts'
 import { SHELVES, countOf, shelfOf, type ShelfId } from './shelves.ts'
 import { AU_KM, LY_KM, physical, radiusOf, type SolarSystem } from './system.ts'
 import { toUnix } from './time.ts'
@@ -130,25 +130,23 @@ function moonList(moons: Thing[], whose: boolean): Section[] {
 
 // ---- spacecraft -------------------------------------------------------------------------
 /** Whether there is anything to show of it at that moment. */
-function isThere(x: Thing, { t, system }: Moment) {
-  const orbit = orbitOf(x.id)
-  return orbit ? ringOf(orbit, t) !== null : !('look' in x) || system.exists(x.id, t)
-}
+const isThere = (x: Thing, { t, system }: Moment) => !('look' in x) || system.exists(x.id, t)
 /** The date on the clock, which is that of the place where the visitor is. */
 const dayOf = (t: number) => dateIn(new Date(toUnix(t) * 1000), { timeZone: undefined, year: 'numeric', month: 'short', day: 'numeric' })
 const yearOf = (t: number) => new Date(toUnix(t) * 1000).getUTCFullYear()
 function craftList({ t, system }: Moment): Section[] {
   const all = allOf('craft')
-  const craft = all.filter((x) => !orbitOf(x.id))
   // Their paths load last. Until then, nobody can say which of them are there.
-  if (craft.some(({ id }) => !system.has(id as BodyId))) return [{ note: tr('Their distances are not here yet.'), rows: all.sort(byNames).map(kindly) }]
+  if (all.some(({ id }) => !system.has(id as BodyId))) return [{ note: tr('Their distances are not here yet.'), rows: all.sort(byNames).map(kindly) }]
   const away = (x: Thing) => system.distance(x.id as BodyId, 'sun', t)
   const row = (x: Thing): Row => {
     const planet = system.around(x.id as BodyId, t)
     return { ...plain(x), about: planet && tr`Near ${info(planet).name}`, value: formatKm(away(x), 4) }
   }
   const here = (x: Thing) => isThere(x, { t, system })
-  const flying = rising(craft.filter(here), (x) => -away(x))
+  /** Around Earth, their height says more than the way to the Sun, which is the same for all of them. */
+  const low = (x: Thing) => setsOf(x.id as BodyId, system) !== null
+  const flying = rising(all.filter((x) => here(x) && !low(x)), (x) => -away(x))
   // Before their last push by a planet, they were as bound to the Sun as all others.
   const leaving = ({ id }: Thing) => info(id as BodyId).leaving && system.speed(id as BodyId, t)! ** 2 > (2 * physical('sun')!.gm!) / system.distance(id as BodyId, 'sun', t)
   return [
@@ -156,13 +154,12 @@ function craftList({ t, system }: Moment): Section[] {
     ...(flying.length ? [{ note: tr`How far they are from the Sun on ${dayOf(t)}.`, rows: [] }] : []),
     { title: tr('Leaving the solar system'), rows: flying.filter(leaving).map(row) },
     { title: tr('Among the planets'), rows: flying.filter((x) => !leaving(x)).map(row) },
-    { title: tr('Around Earth'), rows: ORBITS.filter(here).map(kindly) },
+    { title: tr('Around Earth'), note: tr('How high above the ground they are.'), rows: rising(all.filter((x) => here(x) && low(x)), (x) => altitude(x.id as BodyId, t, system)).map((x) => ({ ...plain(x), value: formatKm(altitude(x.id as BodyId, t, system)) })) },
     {
       // Some of them are there all the same, like one that has just reached its planet.
       title: tr('No data for this date'), note: tr('The years are those that JPL has data for.'),
       rows: all.filter((x) => !here(x)).sort(byNames).map((x) => {
-        const orbit = orbitOf(x.id)
-        const { start, end } = orbit ? { start: spanOf(orbit).start, end: orbit.last } : system.span(x.id as BodyId)
+        const { start, end } = system.span(x.id as BodyId)
         const [from, to] = [yearOf(start), yearOf(end)]
         return { ...plain(x), value: from === to ? String(from) : tr`${from} to ${to}` }
       }),
@@ -334,7 +331,7 @@ export function suggestions({ t, system }: Moment): Row[] {
   const row = (x: Thing | null, about: string, value: (x: Thing) => string): Row[] => (x ? [{ ...plain(x), about, value: value(x) }] : [])
   const wide = (x: Thing) => sizeOf(x.id as BodyId).value!
   const known = moons.filter(lengthOf)
-  const outside = allOf('craft').filter((x) => !orbitOf(x.id) && isThere(x, { t, system }) && from('sun')(x) > PAST_JUPITER)
+  const outside = allOf('craft').filter((x) => isThere(x, { t, system }) && from('sun')(x) > PAST_JUPITER)
   return [
     ...row(first(outside, from('sun')), tr('Spacecraft farthest from the Sun'), (x) => formatKm(from('sun')(x), 4)),
     ...row(first(partOf('planets', 'planets').filter((x) => !['sun', 'earth'].includes(x.id)), (x) => -from('earth')(x)), tr('Planet closest to Earth'), (x) => formatKm(from('earth')(x), 3)),
@@ -354,10 +351,10 @@ export function around(id: Thing['id'], m: Moment): Section | null {
   const some = (rows: Row[], place: Place, name: string) => (rows.length && wayOf(place).count > FEW + 1 ? [...rows.slice(0, FEW), { to: place, name, value: tr`List of ${wayOf(place).count}` }] : rows)
   if (figure) return { title: tr`Stars of ${figure.name}`, rows: some(starsIn(figure.id).map(starRow(m, lightOf)), { shelf: 'stars', way: figure.id }, tr('All its stars with a name')) }
   const border = borderOf(id)
-  const body = border ? border.planet : (orbitOf(id) ? 'earth' : BODY_IDS.has(id) ? (id as BodyId) : undefined)
+  const body = border ? border.planet : BODY_IDS.has(id) ? (id as BodyId) : undefined
   if (!body) return null
   // A moon stands for its planet, whose other moons are the ones next to it.
-  const center = info(body).parent ?? body
+  const center = info(body).parent ?? (m.system.has(body) && setsOf(body, m.system) ? 'earth' : body)
   const circling = moonsOf(center).map(info)
   const hole = info(center).look === 'hole'
   const measured = hole ? [] : rising(circling.filter(lengthOf), shrinking)
@@ -365,7 +362,7 @@ export function around(id: Thing['id'], m: Moment): Section | null {
   const disks = measured.length > 1 ? { note: tr('The disks are to scale.'), full: lengthOf(measured[0])! } : {}
   const rows = hole ? some(circling.map(plain), { shelf: 'galaxy' }, shelfOf('galaxy').every)
     : some(measured.map((x) => sized(x)), { shelf: 'moons', way: center }, tr('All its moons'))
-  const more = [...(center === 'earth' ? ORBITS : []), ...BORDERS.filter((b) => b.planet === center)].map(kindly)
+  const more = [...(center === 'earth' ? allOf('craft').filter((x) => isThere(x, m) && setsOf(x.id as BodyId, m.system)) : []), ...BORDERS.filter((b) => b.planet === center)].map(kindly)
   return rows.length + more.length ? { title: tr`Around ${info(center).called ?? info(center).name}`, ...disks, rows: [...rows, ...more] } : null
 }
 const BODY_IDS = new Set<string>(SHELVES.flatMap(({ parts }) => parts.flatMap(({ all }) => all.filter((x) => 'look' in x).map(({ id }) => id))))
