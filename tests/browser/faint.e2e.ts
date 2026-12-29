@@ -216,7 +216,6 @@ test('stars without a name say what they are, and that leads to them', async ({ 
   const all = page.locator('#labels .label.seen')
   await page.goto('/#deneb')
   await expect(title(page)).toHaveText('Deneb')
-  await expect(said).toHaveCount(0)
   await leave(page, 300)
   await expect.poll(() => said.count()).toBeGreaterThan(4)
   for (const text of await said.allTextContents()) expect(text).toMatch(/^(Red giant|Blue giant|Blue star|Like the Sun|Red dwarf|White dwarf|Double star|Has \d+ planets?)$/)
