@@ -10,8 +10,6 @@ export interface Epoch extends Mark {
   name: string
   /** How close it comes, light-years, or how bright it is, as a magnitude. */
   value: number
-  /** One sentence about it. */
-  says: string
 }
 
 /** Sirius today, https://en.wikipedia.org/wiki/Sirius. */
@@ -25,11 +23,11 @@ export function epochsOf({ passes, peaks, names }: Moments, nameOf: (star: numbe
     ...passes.map(([star, years, ly]): Epoch => {
       const name = named(star)
       const says = name ? tr`${name} passes the Sun at ${sig(ly, 2)} light-years.` : tr`A star without a name passes the Sun at ${sig(ly, 2)} light-years.`
-      return { kind: 'pass', star, years, name, value: ly, says: ly === closest ? `${says} ${tr('No other known star comes this close.')}` : says }
+      return { kind: 'pass', star, years, name, value: ly, says: ly === closest ? `${says} ${tr('Of all flybys that are known well, this is the closest.')}` : says }
     }),
     ...peaks.map(([star, years, magnitude]): Epoch => {
       const [name, times] = [named(star), 10 ** (-0.4 * (magnitude - SIRIUS))]
-      const bright = times > 1.15 ? tr`${sig(times, 2)} times as bright as Sirius today` : times > 0.87 ? tr('about as bright as Sirius today') : tr`${Math.round(times * 100)}% as bright as Sirius today`
+      const bright = name === tr('Sirius') ? tr`${sig(times, 2)} times as bright as today` : times > 1.15 ? tr`${sig(times, 2)} times as bright as Sirius today` : times > 0.87 ? tr('about as bright as Sirius today') : tr`${Math.round(times * 100)}% as bright as Sirius today`
       return { kind: 'peak', star, years, name, value: magnitude, says: tr`${name || tr('A star without a name')} is the brightest star in the sky, ${bright}.` }
     }),
   ].sort((a, b) => a.years - b.years)

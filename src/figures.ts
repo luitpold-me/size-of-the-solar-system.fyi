@@ -19,6 +19,8 @@ export interface Figure {
   kind: string
   /** The English meaning and what people call a part of it, for the search. */
   also: string
+  /** That part. */
+  part?: string
   rank: number
   /** Numbers of stars along each line. */
   lines: number[][]
@@ -31,7 +33,7 @@ export interface Figure {
 /** Some share their name with a planet, a moon, or a word. */
 const plain = new Set(['Boötes', 'Canis Major', 'Canis Minor', 'Canes Venatici', 'Coma Berenices', 'Corona Australis', 'Corona Borealis', 'Leo Minor', 'Piscis Austrinus', 'Triangulum Australe', 'Ursa Major', 'Ursa Minor'])
 export const FIGURES: Figure[] = data.map(({ id, name, english, also, lines, sun }) => ({
-  id: `figure-${id}` as FigureId, name: tr(name), key: name, english, kind: 'Constellation', also: [`The ${english}`, also].join(' '), rank: 0.8, lines, sun, stars: [...new Set(lines.flat())],
+  id: `figure-${id}` as FigureId, name: tr(name), key: name, english, kind: 'Constellation', also: [`The ${english}`, also].join(' '), part: also, rank: 0.8, lines, sun, stars: [...new Set(lines.flat())],
   wikipedia: `https://en.wikipedia.org/wiki/${name.replace(/ /g, '_')}${plain.has(name) ? '' : '_(constellation)'}`,
 }))
 const BY_ID = new Map(FIGURES.map((f) => [f.id as string, f]))
@@ -48,7 +50,7 @@ export interface Shape {
 }
 
 /** "The Lion", or nothing where the English name is the same, like Andromeda. Other languages use names that already say it. */
-export const meaning = ({ key, english }: Figure) => (language !== 'en' || english === key ? '' : `The ${english}`)
+export const meaning = ({ key, english, part }: Figure) => (language !== 'en' || english === key ? '' : `The ${english}${part ? ` with the ${part}` : ''}`)
 
 const YEAR = 365.256
 /** When the Sun is in front of it, seen from Earth: the pass that is closest to a moment. Null if never, or not within our dates. */

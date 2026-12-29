@@ -82,6 +82,15 @@ describe('moments', () => {
     expect(Math.abs(closest[2] - 0.17)).toBeLessThan(0.02)
   })
 
+  it('leave open what nobody knows', () => {
+    // It passed closer than Gliese 710 by the third release of Gaia, and at 2 light-years by the fourth.
+    expect(Object.values(moments.names)).not.toContain('HD 7977')
+    const open = moments.brightest.filter(([, star]) => star < 0)
+    expect(open.length).toBeGreaterThan(0)
+    expect(brightestAt(moments, open[0][0])).toBe(-1)
+    expect(moments.brightest.every(([, star], i, all) => !i || star !== all[i - 1][1])).toBe(true)
+  })
+
   it('have the brightest stars of others, who have calculated them from older measurements', () => {
     // Tomkin 1998, as https://en.wikipedia.org/wiki/Historical_brightest_stars has it: when each is at its best, and its magnitude.
     for (const [name, years, magnitude] of [['Adhara', -4_700_000, -3.99], ['Aldebaran', -320_000, -1.54], ['Sirius', 60_000, -1.68], ['Eltanin', 1_550_000, -1.39]] as const) {
@@ -100,8 +109,8 @@ describe('moments', () => {
     expect(epochs).toHaveLength(moments.passes.length + moments.peaks.length)
     expect(epochs.map((e) => e.years)).toEqual(epochs.map((e) => e.years).toSorted((a, b) => a - b))
     for (const { says } of epochs) expect(says).toMatch(/^[A-Z].*\d.*\.$|^[A-Z].* about as bright as Sirius today\.$/)
-    expect(epochs.filter(({ says }) => says.includes('No other known star'))).toHaveLength(1)
-    expect(epochs.find((e) => e.name === 'Sirius')!.says).toBe('Sirius is the brightest star in the sky, 1.2 times as bright as Sirius today.')
+    expect(epochs.filter(({ says }) => says.includes('this is the closest')).map(({ name }) => name)).toEqual(['Gliese 710'])
+    expect(epochs.find((e) => e.name === 'Sirius')!.says).toBe('Sirius is the brightest star in the sky, 1.2 times as bright as today.')
   })
 })
 
@@ -113,6 +122,7 @@ describe('the line of years', () => {
   })
 
   it('says years as people do', () => {
+    expect(SOON).toBeLessThan(2100 - 2050)
     expect([0, SOON - 1, -36_000, 1_279_000, -999_600, 5e6, 82_345].map(whenIs)).toEqual(['Today', 'Today', '36,000 years ago', '1.28 million years from now', '1 million years ago', '5 million years from now', '82,300 years from now'])
   })
 })

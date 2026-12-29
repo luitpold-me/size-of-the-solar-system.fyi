@@ -32,7 +32,7 @@ const LEVEL = add(scale(GALACTIC[1], Math.cos(0.85)), scale(GALACTIC[2], -Math.s
 export const VISTAS: Vista[] = [
   { id: 'stars', name: tr('Stars we can see'), key: 'Stars we can see', kind: 'With the eye and binoculars, from Earth', also: 'Stars', rank: 2.35, viewKm: 2500 * LY_KM, middle: [0, 0, 0] },
   {
-    id: 'ages', name: tr('Stars over time'), key: 'Stars over time', kind: 'Five million years, calculated', rank: 2.355, viewKm: 160 * LY_KM, middle: [0, 0, 0],
+    id: 'ages', name: tr('Stars over time'), key: 'Stars over time', kind: 'Where they were, and where they will be', rank: 2.355, viewKm: 160 * LY_KM, middle: [0, 0, 0],
     also: ['Time travel', 'Timeline', 'Future', 'Past', 'Million years', 'Motion of the stars'].join(' '),
   },
   {

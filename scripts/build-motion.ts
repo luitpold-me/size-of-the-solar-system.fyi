@@ -13,7 +13,7 @@ import { cross } from '../src/elements.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
 import { FLAGS, MIDDLE, MOTION, TILE, doubtOf, paceStep, stepOfDoubt, writeColumns } from '../src/faint-files.ts'
 import { namesOf, unpackTile } from '../src/faint.ts'
-import { PARSEC_LY } from '../src/star-files.ts'
+import { PARSEC_LY, SOURCES } from '../src/star-files.ts'
 import { NOWHERE, PACE, POLE, readStars } from '../src/stars.ts'
 import { add, dot, length, scale, sub, unit } from '../src/system.ts'
 import { brightPlaces } from './bright-sources.ts'
@@ -24,21 +24,21 @@ import { faintPlaces } from './faint-sources.ts'
 const ACROSS = 4.740470463
 /** The largest error that is accepted for the speed on a card. */
 const GOOD_KMS = 2
-/** Speeds in HYG come without an error. For Capella, it is 7 km/s. */
-const OLD_KMS = 5
+/** Speeds in HYG come without an error. Where Gontcharov 2006 has the same star, nine in ten are within 4.7 km/s of that, and half are within 0.5. */
+const OLD_KMS = 3
 /**
  * If the error of the speed only makes a star come a little early or late, by less than this share of the time, its way is still known.
  * Without this, nobody could be sure of a star that passes close to the Sun.
  */
 const EARLY = 0.05
-/** Where something disturbs the measurement, the errors are several times larger than they say. */
+/** Where something disturbs the measurement, the errors are several times larger than they say. Only for those that Gaia's third release does not have. */
 const DISTURBED = 3
 
 const read = async (name: string) => new Uint8Array(await readFile(`src/data/${name}`))
 const table = readStars((await read('stars.bin')).buffer, (await read('distances.bin')).buffer)
 const tiles = await Promise.all(index.first.map(async (_, key) => unpackTile(new Uint8Array(gunzipSync(await read(`faint/tile-${key}.bin`))).buffer)))
 
-interface Star { /** Its number, counted like in sky.ts. */ at: number; id: string; name: string; place: Vec3; way: Vec3; /** From 10 parsecs away. */ magnitude: number; /** Of its speed toward us or away, km/s. */ off: number; error: number; disturbed: boolean; /** Of all of its speed, as a step. */ doubt: number }
+interface Star { /** Its number, counted like in sky.ts. */ at: number; id: string; name: string; place: Vec3; way: Vec3; /** From 10 parsecs away. */ magnitude: number; /** Of its speed toward us or away, km/s. */ off: number; error: number; disturbed: boolean; /** By how much two measurements of its motion across the sky disagree, thousandths of an arcsecond per year. */ jump: number; /** Of all of its speed, as a step. */ doubt: number }
 const three = (list: ArrayLike<number>, i: number): Vec3 => [list[i * 3], list[i * 3 + 1], list[i * 3 + 2]]
 const middle = (values: number[]) => values.sort((a, b) => a - b)[values.length >> 1]
 
@@ -55,6 +55,16 @@ for (let i = 0; i < silent.length; i += 1500) {
     if (Math.abs(+r.mag - +rows.get(r.source_id)!.mag) < 0.5) older.set(r.source_id, r)
   }
 }
+/** How the third release has the motion of those that something disturbs, mostly a companion. For HD 7977, the two are 25 times farther apart than their errors say. */
+const third = new Map<string, Row>()
+const disturbed = tiles.flatMap((tile) => Array.from(tile.hip, (_, i) => i).filter((i) => tile.flags[i] & (FLAGS.unclear | FLAGS.rough)).map((i) => idOf(tile, i))).sort()
+for (let i = 0; i < disturbed.length; i += 1500) {
+  for (const r of await gaiaJob(`SELECT n.source_id, n.angular_distance, g.pmra, g.pmdec, g.phot_g_mean_mag AS mag FROM gaiadr4.dr3_neighbourhood AS n JOIN gaiadr3.gaia_source AS g ON g.source_id = n.dr3_source_id WHERE n.source_id IN (${disturbed.slice(i, i + 1500).join(', ')}) AND g.pmra IS NOT NULL`)) {
+    if (Math.abs(+r.mag - +rows.get(r.source_id)!.mag) < 0.5) third.set(r.source_id, r)
+  }
+}
+/** Hipparcos saw the bright stars for three years, in which a companion can mislead it. Tycho-2 has compared places a century apart. */
+const century = new Map((await gaiaJob('SELECT hip, pm_ra, pm_de, e_pm_ra, e_pm_de FROM public.tycho2 WHERE hip IS NOT NULL AND vt_mag < 8 AND pm_ra IS NOT NULL')).map((r) => [+r.hip, r]))
 const good = [...rows.values()].filter(isGood)
 /** How fast stars usually come closer or move away. Without a measurement, nobody can say more. */
 const SPREAD = Math.sqrt(good.reduce((sum, r) => sum + (+r.rv) ** 2, 0) / good.length)
@@ -69,6 +79,16 @@ const errors = new Map((await brightPlaces()).filter((r) => r.radial_velocity &&
 const hips = new Map<number, number>([...catalog.stars, ...catalog.named].map((r) => [+r[0], +r[1]]))
 const named = new Map(STARS.map((s) => [s.at, s]))
 const letters = new Map(catalog.stars.map((r) => [+r[0], r]))
+/** For a star with its motion from Hipparcos, by how much Tycho-2 disagrees beyond its own error. */
+function apart(at: number, hip = 0) {
+  const old = century.get(hip)
+  if (!old || SOURCES[table.source[at]] !== 'hipparcos') return 0
+  const [place, way] = [three(table.place, at), three(table.way, at)]
+  const [there, ly] = [unit(place), length(place)]
+  const toEast = unit(cross(POLE, there))
+  const [east, north] = [toEast, cross(there, toEast)].map((axis) => ((dot(way, axis) / 50) * 1000 * PARSEC_LY) / ACROSS / ly)
+  return Math.sqrt(Math.max(0, (east - +old.pm_ra) ** 2 + (north - +old.pm_de) ** 2 - (+old.e_pm_ra) ** 2 - (+old.e_pm_de) ** 2))
+}
 for (let at = 0; at < table.count; at++) {
   const [s, row] = [named.get(at), letters.get(at)]
   const number = hips.get(at)
@@ -80,7 +100,7 @@ for (let at = 0; at < table.count; at++) {
   stars.push({
     at, id: s?.id ?? (number ? `hip-${number}` : row ? `${row[2] ? `hr-${row[2]}` : ''}` : ''), name: s?.name ?? '', place, magnitude: table.look[at * 2] / 1000,
     way: measured ? add(way, scale(there, measured.away - dot(way, there))) : way,
-    off: measured ? measured.off : table.older[at] === 2 ? SPREAD : table.older[at] ? OLD_KMS : errors.get(number ?? 0) ?? GOOD_KMS, error: table.error[at], disturbed: false, doubt: 0,
+    off: measured ? measured.off : table.older[at] === 2 ? SPREAD : table.older[at] ? OLD_KMS : errors.get(number ?? 0) ?? GOOD_KMS, error: table.error[at], disturbed: false, jump: apart(at, number), doubt: 0,
   })
 }
 console.log(`Of ${table.count} stars for the eye, ${stars.filter((_, i) => table.older[i] && ground.has(hips.get(i) ?? 0)).length} have their speed from the ground`)
@@ -111,7 +131,7 @@ for (const [key, tile] of tiles.entries()) for (let i = 0; i < tile.table.count;
   if (isGood(r) && wrong > 0.02 + length(way) / 1000) throw new Error(`The speed of ${id} is not that of its tile, by ${wrong} km/s`)
   const host = (index.hosts as unknown as Record<string, string[]>)[key * TILE + i]?.[0]
   const { id: link, name } = namesOf(tile, i, host)
-  stars.push({ at: table.count + key * TILE + i, id: link, name, place, way, magnitude: tile.table.look[i * 2] / 1000, off, error: tile.table.error[i], disturbed: Boolean(tile.flags[i] & (FLAGS.unclear | FLAGS.rough)), doubt: 0 })
+  stars.push({ at: table.count + key * TILE + i, id: link, name, place, way, magnitude: tile.table.look[i * 2] / 1000, off, error: tile.table.error[i], disturbed: Boolean(tile.flags[i] & (FLAGS.unclear | FLAGS.rough)), jump: third.has(id) ? Math.hypot(+r.pmra - +third.get(id)!.pmra, +r.pmdec - +third.get(id)!.pmdec) : 0, doubt: 0 })
 }
 console.log('Speeds of the stars for binoculars:', count)
 
@@ -122,7 +142,7 @@ for (const [n, s] of stars.entries()) {
   const aside = Math.sqrt(Math.max(0, 1 - toward * toward))
   const worse = s.disturbed ? DISTURBED : 1
   // The motion across the sky has about the same error as the parallax, once per year, and the distance has one, too.
-  const across = worse * Math.hypot(s.error * v * aside, s.error * ACROSS)
+  const across = Math.hypot(worse * s.error * v * aside, worse * s.error * ACROSS, (s.jump * ACROSS * ly) / PARSEC_LY / 1000)
   const [along, beside] = [Math.hypot(worse * s.off * toward, across * aside), Math.hypot(worse * s.off * aside, across * toward)]
   const doubt = along < EARLY * v ? beside : Math.hypot(along, beside)
   // Those of the stars that the eye sees were whole numbers of fiftieths of a km/s.
@@ -154,8 +174,8 @@ const STEP = 10_000
 const CLOSE_LY = PARSEC_LY
 interface Pass { s: Known; years: number; ly: number }
 const passes: Pass[] = []
-/** The brightest star at each step. */
-const first: { s: Known; magnitude: number }[] = []
+/** The brightest star at each step. Null where one that is not known well enough could be brighter. */
+const first: ({ s: Known; magnitude: number } | null)[] = []
 const steps = Array.from({ length: 2 * MOST_YEARS / STEP + 1 }, (_, i) => i * STEP - MOST_YEARS)
 const seen = steps.map(() => ({ eye: 0, near: 0, all: 0 }))
 const flat = new Float64Array(known.length * 8)
@@ -163,7 +183,7 @@ known.forEach((s, i) => flat.set([...s.place, ...s.pace, s.magnitude, doubtOf(s.
 const before = new Float64Array(known.length).fill(Infinity), earlier = new Float64Array(known.length).fill(Infinity)
 for (const [n, years] of steps.entries()) {
   const { place: a, pace: b } = flowAt(years * 365.25)
-  let [best, brightest] = [-1, Infinity]
+  let [best, brightest, rival] = [-1, Infinity, Infinity]
   for (let i = 0, k = 0; i < known.length; i++, k += 8) {
     let sum = 0
     for (let row = 0; row < 9; row += 3) sum += (a[row] * flat[k] + a[row + 1] * flat[k + 1] + a[row + 2] * flat[k + 2] + b[row] * flat[k + 3] + b[row + 1] * flat[k + 4] + b[row + 2] * flat[k + 5]) ** 2
@@ -171,14 +191,17 @@ for (const [n, years] of steps.entries()) {
     if (before[i] < earlier[i] && before[i] <= ly && before[i] < 12) passes.push({ s: known[i], years: years - STEP, ly: before[i] })
     earlier[i] = before[i]
     before[i] = ly
-    if (trust(flat[k + 7], years, ly) < 0.5) continue
+    const magnitude = flat[k + 6] + 5 * Math.log10(ly / PARSEC_LY / 10)
+    if (trust(flat[k + 7], years, ly) < 0.5) {
+      rival = Math.min(rival, magnitude)
+      continue
+    }
     seen[n].all++
     if (ly < 100) seen[n].near++
-    const magnitude = flat[k + 6] + 5 * Math.log10(ly / PARSEC_LY / 10)
     if (magnitude < 6.5) seen[n].eye++
     if (magnitude < brightest) [best, brightest] = [i, magnitude]
   }
-  first.push({ s: known[best], magnitude: brightest })
+  first.push(rival < brightest ? null : { s: known[best], magnitude: brightest })
 }
 /** Down to a hundred years. */
 const closest = ({ s, years }: Pass): Pass => {
@@ -189,35 +212,36 @@ const closest = ({ s, years }: Pass): Pass => {
 const close = passes.map(closest).filter(({ s, years, ly }) => Math.abs(years) > 1000 && Math.abs(years) < MOST_YEARS - STEP && shown(s, years, ly) > 0.5).sort((a, b) => a.ly - b.ly)
 console.log(`Closer than 5 light-years: ${close.filter((c) => c.ly < 5).length}`)
 console.log(close.slice(0, 16).map(({ s, years, ly }) => `${s.name || s.id} ${ly.toFixed(2)} ly, ${(years / 1e6).toFixed(3)} My, ${doubtOf(s.doubt).toFixed(4)} km/s, now ${Math.hypot(...s.place).toFixed(0)} ly, ${Math.hypot(...s.way).toFixed(0)} km/s, m ${brightness(s, ly).toFixed(1)}`).join('\n'))
-const reigns: { s: Known; from: number; to: number; peak: number; magnitude: number }[] = []
-for (const [n, { s, magnitude }] of first.entries()) {
+const reigns: { s: Known | null; from: number; to: number; peak: number; magnitude: number }[] = []
+for (const [n, one] of first.entries()) {
+  const { s, magnitude } = one ?? { s: null, magnitude: 0 }
   const now = reigns.at(-1)
   if (now?.s !== s) reigns.push({ s, from: steps[n], to: steps[n], peak: steps[n], magnitude })
   else { now.to = steps[n]; if (magnitude < now.magnitude) Object.assign(now, { peak: steps[n], magnitude }) }
 }
-console.log(reigns.map((r) => `${(r.from / 1e6).toFixed(2)} to ${(r.to / 1e6).toFixed(2)}: ${r.s.name || r.s.id} up to ${r.magnitude.toFixed(1)} at ${(r.peak / 1e6).toFixed(2)}, ${doubtOf(r.s.doubt).toFixed(3)} km/s`).join('\n'))
+console.log(reigns.map((r) => `${(r.from / 1e6).toFixed(2)} to ${(r.to / 1e6).toFixed(2)}: ${r.s ? `${r.s.name || r.s.id} up to ${r.magnitude.toFixed(1)} at ${(r.peak / 1e6).toFixed(2)}, ${doubtOf(r.s.doubt).toFixed(3)} km/s` : 'not known'}`).join('\n'))
 const show = [0, 1, 2, 3, 4, 5].flatMap((x) => (x ? [x, -x] : [0])).map((my) => { const s = seen[Math.round((my * 1e6 + MOST_YEARS) / STEP)]; return `${my}: ${s.eye} for the eye, ${s.near} within 100 ly, ${s.all} in all` })
 console.log(`Shown, by millions of years, at most ${LOST * 100}% off:\n${show.join('\n')}`)
 
 
 /** Only a real peak counts, and not where the next star takes over or the time ends. One for each star: when it is at its best. */
-const peaks = reigns.filter((r) => r.from < r.peak && r.peak < r.to).sort((a, b) => a.magnitude - b.magnitude).filter((r, i, all) => all.findIndex((o) => o.s === r.s) === i)
+const peaks = reigns.filter((r): r is typeof r & { s: Known } => r.s !== null).filter((r) => r.from < r.peak && r.peak < r.to).sort((a, b) => a.magnitude - b.magnitude).filter((r, i, all) => all.findIndex((o) => o.s === r.s) === i)
 const numbers = new Map(known.map((s) => [s, s.at]))
 const moments = {
   /** Who passes the Sun, with only the closest of those that travel together: its number, the year from now, and how close, light-years. */
   passes: close.filter((c) => c.ly < CLOSE_LY && !close.some((o) => o.ly < c.ly && Math.abs(o.years - c.years) < 5000 && Math.abs(o.ly - c.ly) < 0.3)).map(({ s, years, ly }) => [numbers.get(s)!, Math.round(years / 1000) * 1000, +ly.toFixed(2)]).sort((a, b) => a[1] - b[1]),
   /** Who is the brightest star of the sky at its best: its number, the year from now, and its magnitude. */
   peaks: peaks.map((r) => [numbers.get(r.s)!, r.peak, +r.magnitude.toFixed(1)]).sort((a, b) => a[1] - b[1]),
-  /** Who is the brightest star from which year on. */
-  brightest: reigns.map((r) => [r.from, numbers.get(r.s)!]),
+  /** Who is the brightest star from which year on, or -1 where that is not known well enough. */
+  brightest: reigns.map((r) => [r.from, r.s ? numbers.get(r.s)! : -1]),
   /** How many the eye sees from here five million years ago, today, and in five million years, as far as they are known. */
   eye: [seen[0].eye, seen[seen.length >> 1].eye, seen.at(-1)!.eye],
-  /** How many are within 100 light-years today, how many of those still are in five million years, and how many are by then. */
-  near: [seen[seen.length >> 1].near, known.filter((s) => Math.hypot(...s.place) < 100 && at(s, MOST_YEARS) < 100 && shown(s, MOST_YEARS, at(s, MOST_YEARS)) > 0.5).length, seen.at(-1)!.near],
+  /** How many are within 100 light-years today, and how many of those still are in five million years, also of those whose way is not known well. */
+  near: [seen[seen.length >> 1].near, known.filter((s) => Math.hypot(...s.place) < 100 && at(s, MOST_YEARS) < 100).length],
   /** Of those among them that only binoculars show today, if they have more than a long number. */
   names: {} as Record<number, string>,
 }
-for (const n of [...moments.passes.map(([n]) => n), ...moments.peaks.map(([n]) => n), ...moments.brightest.map(([, n]) => n)]) {
+for (const n of [...moments.passes.map(([n]) => n), ...moments.peaks.map(([n]) => n), ...moments.brightest.map(([, n]) => n).filter((n) => n >= 0)]) {
   const { name } = stars[n]
   if (n >= table.count && !name.startsWith('Gaia')) moments.names[n] = name
 }

@@ -133,7 +133,7 @@ export const BASICS: Guide = {
     },
     {
       title: tr('Time'), mode: 'free', view: within('mars'), pace: 86400, points: '#time', source: [],
-      text: () => tr('You start in the present. Make time run faster, stop it, or turn it back, anywhere from 1950 to 2100. Now brings you back.'),
+      text: () => tr('You start in the present. Make time run faster, stop it, or turn it back, from 1950 to 2100. Among the stars, it goes millions of years away. Now brings you back.'),
     },
     {
       title: tr('Light'), mode: 'free', view: overview, points: '#light', source: ['horizons', 'light'],
@@ -334,7 +334,7 @@ export const GUIDES: Trip[] = [
         text: () => tr('The stars seem to stand still. In truth, each of them races through space, as the Sun does. They are only so far away that nobody sees it in a lifetime. So let us wait a little longer.'),
       },
       {
-        title: tr('In 36,000 years'), about: 'ages', years: 36_000, ly: 12, source: ['dr4', 'groundSpeeds', 'starFlybys'],
+        title: tr('In 36,000 years'), about: 'ages', years: 36_000, ly: 12, source: ['dr4', 'groundSpeeds', 'gaiaFlybys'],
         text: () => tr('A small red star comes by. Ross 248 is about 10 light-years away today. By then, it will only be 3, closer than Proxima Centauri, and for some thousand years it will be the closest star to the Sun.'),
       },
       {
@@ -346,12 +346,12 @@ export const GUIDES: Trip[] = [
         text: () => tr`Gliese 710 is an orange star, too faint for the naked eye today. It comes almost straight toward us. At ${sig(PASS_710[2], 2)} light-years, it will pass through the Oort cloud of icy bodies around the Sun, and for a while no other star in the sky will be as bright.`,
       },
       {
-        title: tr('820,000 years ago'), about: 'ages', years: -820_000, sky: true, source: ['dr4', 'hipparcos', 'brightestStars'],
+        title: tr('820,000 years ago'), about: 'ages', years: -820_000, sky: true, source: ['dr4', 'groundSpeeds'],
         text: (system) => tr`Darlugal is an ordinary star in the constellation Lepus, ${sig(away('star-darlugal', system, 0), 2)} light-years away. Back then, it was only about ${sig(length(system.position('star-darlugal', -820_000 * 365.25)) / LY_KM, 1)} light-years from the Sun, and shone three times as bright as Sirius today.`,
       },
       {
         title: tr('In five million years'), about: 'ages', years: 5_000_000, ly: 160, source: ['dr4', 'turnOfGalaxy'],
-        text: () => tr`Of the ${n0(moments.near[0])} stars that this map has within 100 light-years of the Sun, only ${n0(moments.near[1])} are still here. Others have come, but most of them are too faint and too far away today to be known. So it looks emptier than it will be.`,
+        text: () => tr`Of the ${n0(moments.near[0])} stars that this map has within 100 light-years of the Sun, only about ${sig(moments.near[1], 1)} are still here. Others have come, but most of them are too faint and too far away today to be known. So it looks emptier than it will be.`,
       },
     ],
   },

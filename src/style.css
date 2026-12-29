@@ -287,11 +287,15 @@ sup a:last-child { padding-right: 9px; }
 /* The years among the stars, in the place of the ruler, also for those who have switched that off. */
 #ages, .ages #scale { visibility: hidden; }
 .ages #ages { visibility: visible; }
+/* The marks reach above the line. */
+#ages .track { top: -8px; }
 #ages .line { position: absolute; left: 50%; top: 0; width: 0; height: 100%; pointer-events: none; }
 #ages .ticks { width: 1px; }
 /* Yellow for a star that passes the Sun, white for the brightest one of the sky. */
 .moment { position: absolute; left: -4px; top: -5px; width: 9px; height: 9px; border: 2px solid #000; background: #fff; rotate: 45deg; }
 .moment.pass { background: var(--signal); }
+.pick .moment { position: static; flex: none; margin: 0 14px 0 4px; }
+.pick:has(.moment) b { flex: 1; }
 .flag p > span { display: none; }
 .awake .flag p > span { display: flex; align-items: baseline; }
 .flag svg { align-self: center; width: 17px; height: 17px; margin: 0 6px 2px 14px; fill: currentColor; }

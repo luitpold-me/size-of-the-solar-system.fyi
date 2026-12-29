@@ -154,22 +154,25 @@ function vistaAbout(id: VistaId, table: StarTable): About {
     return {
       name, kind,
       facts: [
-        fact(tr('Stars that move'), count.format(distances(table).length + faintStars.count), 'dr4', 'hipparcos'), fact(tr('For the naked eye today'), count.format(today), 'hyg'),
-        fact(tr('Five million years ago'), count.format(past), 'dr4', 'hipparcos', 'groundSpeeds'), fact(tr('In five million years'), count.format(future), 'dr4', 'hipparcos', 'groundSpeeds'),
+        fact(tr('Stars that move'), count.format(distances(table).length + faintStars.count), 'dr4', 'hipparcos'), fact(tr('Seen with the naked eye today'), tr`About ${sig(today, 2)}`, 'hyg', 'dr4'),
+        fact(tr('And five million years ago'), tr`About ${sig(past, 2)}`, 'dr4', 'hipparcos', 'groundSpeeds'), fact(tr('And in five million years'), tr`About ${sig(future, 2)}`, 'dr4', 'hipparcos', 'groundSpeeds'),
       ],
       notes: [
         [
-          note(tr('Nobody has seen any of this. It is calculated from where the stars are today and how fast they move, as far as telescopes can measure that.'), 'dr4', 'hipparcos', 'groundSpeeds'),
+          note(tr('Nobody has seen any of this. It is calculated from where the stars are today and how fast they move, as far as telescopes can measure that.'), 'dr4', 'dr3', 'hipparcos', 'groundSpeeds', 'hyg'),
           note(tr('The pull of the Milky Way bends their ways, and that of the Sun with them.'), 'turnOfGalaxy', 'densityHere'),
-          note(tr('Others who have calculated the same come to the same results for the stars that pass the Sun, and for the brightest stars of the sky.'), 'starFlybys', 'brightestStars'),
+          note(tr('Others who have calculated which stars pass the Sun come to the same results. Lists of the brightest stars of other times differ in part, because they rest on older measurements.'), 'starFlybys', 'brightestStars'),
         ],
-        [note(tr('The farther away in time, the less certain a place is. A star fades out once it may be off by more than 30% of its distance from the Sun.'))],
-        [note(tr`It looks emptier around the Sun at other times, but it is not. Of the ${count.format(near)} stars within 100 light-years that are here today, only ${count.format(stay)} still are in five million years. Those that come instead are far away now, and most are too faint to be in this map.`, 'dr4')],
+        [
+          note(tr('The farther away in time, the less certain a place is. A star fades out once it may be beside its way by more than 30% of its distance from the Sun. That it may come a little earlier or later does not count.')),
+          note(tr('HD 7977 may have passed the Sun even closer than Gliese 710 will, more than two million years ago. It has no mark, because the measurements of it disagree.'), 'starFlybys', 'gaiaFlybys'),
+        ],
+        [note(tr`It looks emptier around the Sun at other times, but it is not. Of the ${count.format(near)} stars within 100 light-years that are here today, only about ${sig(stay, 1)} still are in five million years. Those that come instead are far away now, and most are too faint to be in this map.`, 'dr4')],
         [
           note(tr('All stars keep the light that they have today. In truth, they change over such a time.')),
           note(tr('Betelgeuse, for example, will probably explode in some 100,000 years.'), 'betelgeuseEnd'),
         ],
-        [note(tr('The planets are not there, because this site has their places only from 1950 to 2100.'), 'horizons'), note(tr('The band of the Milky Way is a picture of today. It turns, because the Sun circles its center.'), 'deepStars', 'galaxyTurn')],
+        [note(tr('The planets are not there, because this site has their places only from 1950 to 2100.'), 'horizons'), note(tr('The band of the Milky Way is a picture of today. It turns, because the Sun circles its center.'), 'deepStars', 'turnOfGalaxy')],
       ],
     }
   }

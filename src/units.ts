@@ -28,8 +28,10 @@ export function formatKm(km: number, digits = 15) {
   const few = Math.min(digits, 4)
   if (km >= LY_KM) return tr`${sig(km / LY_KM, few)} light-year${sig(km / LY_KM, few) === '1' ? '' : 's'}`
   const x = Number(unitsOf(km).toPrecision(digits))
-  if (x >= 1e12) return trillions(km, few)
-  if (x >= 1e9) return us ? tr`${sig(x / 1e9)} billion miles` : tr`${sig(x / 1e9)} billion km`
+  // As the reader sees it, or there would be 1,000 million of something.
+  const shown = Number(x.toPrecision(few))
+  if (shown >= 1e12) return trillions(km, few)
+  if (shown >= 1e9) return us ? tr`${sig(x / 1e9)} billion miles` : tr`${sig(x / 1e9)} billion km`
   if (x >= 1e6) return us ? tr`${sig(x / 1e6)} million miles` : tr`${sig(x / 1e6)} million km`
   if (x >= 1) return formatSize(km, x >= 100 ? Math.min(digits, Math.floor(Math.log10(x)) + 1) : Math.min(digits, 3))
   return formatSize(km, Math.min(digits, 3))

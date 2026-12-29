@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { readView, writeView, type View } from '../src/share.ts'
+import { outOfRange, readView, writeView, type View } from '../src/share.ts'
 import { RANGE, fromUnix } from '../src/time.ts'
 
 const view: View = {
@@ -77,6 +77,8 @@ test('a link to another time among the stars has years, and nothing that only be
   expect(readView(link)).toMatchObject({ years: 1_279_000, t: null, speed: far.speed, paused: true })
   // Today is a year, too: the timeline is open.
   expect(readView(writeView({ ...far, years: 0 }))!.years).toBe(0)
-  for (const years of ['5000001', '-6e6', 'x', '']) expect(readView(link.replace('1279000', years))!.years).toBe(null)
+  for (const years of ['5000001', '-6e6', 'x', '']) expect(readView(link.replace('1279000', years))).toBe(null)
+  expect(outOfRange('#years=6000000')).toBe(true)
+  expect(outOfRange('#years=5000000')).toBe(false)
   expect(readView(`${link}&time=2026-12-24T00:00:00Z&flash=sun&after=5`)).toMatchObject({ t: null, light: null, years: 1_279_000 })
 })

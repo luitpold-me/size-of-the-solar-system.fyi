@@ -54,9 +54,11 @@ export function writeView(v: View) {
   return parts.join('&')
 }
 
-/** Whether a link asks for a date for which there is no data. */
+/** Whether a link asks for a date for which there is no data, or for more years than the stars are calculated for. */
 export function outOfRange(hash: string) {
-  const t = fromUnix(Date.parse(new URLSearchParams(hash.replace(/^#/, '')).get('time') ?? '') / 1000)
+  const q = new URLSearchParams(hash.replace(/^#/, ''))
+  if (q.has('years')) return Math.abs(Number(q.get('years'))) > MOST_YEARS
+  const t = fromUnix(Date.parse(q.get('time') ?? '') / 1000)
   return t < RANGE.start || t > RANGE.end
 }
 
@@ -84,6 +86,7 @@ export function readView(hash: string): View | null {
   if (t !== null && !(t >= RANGE.start && t <= RANGE.end)) return null
 
   const years = numbers('years', 1, MOST_YEARS)?.[0] ?? null
+  if (q.has('years') && years === null) return null
   const [after] = numbers('after', 1, 1e9) ?? [-1]
   const kind = body('ride') ? 'ride' : 'flash'
   const lit = body(kind)

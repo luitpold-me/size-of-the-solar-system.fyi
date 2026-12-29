@@ -3,6 +3,7 @@
  * else about one comes in a tile with its neighbors in the sky, when somebody points at it, looks for its number, or gets close.
  */
 import type { BodyId, Star } from './bodies.ts'
+import moments from './data/moments.json'
 import { OBLIQUITY } from './elements.ts'
 import type { Vec3 } from './ephemeris.ts'
 import type { SourceId } from './facts.ts'
@@ -105,7 +106,7 @@ export interface Paces {
   moments: Moments
 }
 /** All stars by their numbers, with those that the eye sees first. Years are counted from today. */
-export interface Moments { passes: [star: number, years: number, ly: number][]; peaks: [star: number, years: number, magnitude: number][]; brightest: [from: number, star: number][]; names: Record<number, string> }
+export interface Moments { passes: [star: number, years: number, ly: number][]; peaks: [star: number, years: number, magnitude: number][]; /** From which year on. -1 where nobody can say. */ brightest: [from: number, star: number][]; names: Record<number, string> }
 
 export class Faint {
   /** Null until the dots are there. */
@@ -163,7 +164,7 @@ export class Faint {
     })
     this.motion = supply.shelf({
       load: async (): Promise<Paces> => {
-        const [motion, naked, { default: moments }] = await Promise.all([this.fileOf('motion').then(fetched), this.fileOf('naked').then(fetched), import('./data/moments.json')])
+        const [motion, naked] = await Promise.all(['motion', 'naked'].map((name) => this.fileOf(name).then(fetched)))
         return { ...unpackPaces(motion), naked: unpackPaces(naked), moments: moments as unknown as Moments }
       },
       came: (_, paces) => {

@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { flowAt } from './ages.ts'
 import { UNMEASURED } from './star-files.ts'
 import { material, type Frame } from './scene.ts'
-import { PACE, speedsOf, type StarTable } from './stars.ts'
+import { PACE, type StarTable } from './stars.ts'
 import { LY_KM } from './system.ts'
 
 /** Pieces of a line. Over the time that it shows, a way hardly bends. */
@@ -58,11 +58,14 @@ export class Trails {
     this.renew(table)
   }
 
-  renew(table: StarTable) {
-    const { place, look, doubt, count } = table
+  /** The speeds for the travel through time have arrived. */
+  private fine = false
+  renew({ place, way, pace, look, doubt, count }: StarTable) {
+    if (this.fine) return
+    this.fine = pace !== undefined
     const { geometry: g } = this.mesh
     g.dispose()
-    for (const [name, list, size] of [['place', place, 3], ['way', speedsOf(table), 3], ['look', look, 2], ['doubt', doubt ?? new Uint8Array(count), 1]] as const) g.setAttribute(name, new THREE.InstancedBufferAttribute(list, size))
+    for (const [name, list, size] of [['place', place, 3], ['way', pace ?? way, 3], ['look', look, 2], ['doubt', doubt ?? new Uint8Array(count), 1]] as const) g.setAttribute(name, new THREE.InstancedBufferAttribute(list, size))
   }
 
   set(f: Frame, years: number, light: number) {

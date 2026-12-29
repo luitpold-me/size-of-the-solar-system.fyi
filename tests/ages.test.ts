@@ -32,8 +32,8 @@ describe('stars over millions of years', () => {
       }
       // The error of the measurement, and what another model of the Milky Way changes.
       expect(Math.abs(least - ly), `${id}: ${least} instead of ${ly} light-years`).toBeLessThan(error + 0.1)
-      // Their speeds are off by up to 4%, and they are those at the closest point.
-      expect(Math.abs(when / years - 1), `${id}: after ${when} years`).toBeLessThan(0.05)
+      // Their speeds are those at the closest point, and rounded.
+      expect(Math.abs(when / years - 1), `${id}: after ${when} years`).toBeLessThan(0.02)
     }
   })
 
@@ -68,14 +68,14 @@ describe('stars over millions of years', () => {
     const axes = [GALACTIC[0].map((x) => -x), GALACTIC[1], GALACTIC[2]] as unknown as Vec3[]
     const [sun, sunSpeed]: Vec3[] = [[SUN, 0, 0.0208], [-11.1, SPEED + 12.24, 7.25]]
     const LY = 1000 * PARSEC_LY
-    // The two know the Milky Way by different numbers, so they differ by a hundredth of the distance. Straight lines would miss by up to 34 light-years.
-    for (const my of [1.28, 5, -5]) for (const away of [60, 500]) for (const way of [[1, 0.2, 0.1], [-0.3, 1, -0.2], [0.1, -0.4, 1], [-0.6, -0.6, -0.5]] as Vec3[]) for (const speed of [[-30, 10, 8], [25, -40, -15]] as Vec3[]) {
+    // The two know the Milky Way by different numbers, and only close to the Sun does its pull change evenly. Toward the poles it changes most. Straight lines would miss by up to 34 light-years at 500.
+    for (const my of [1.28, 5, -5]) for (const [away, most] of [[60, 0.01], [500, 0.015], [1500, 0.04]]) for (const way of [[0, 0, 1], [0, 0, -1], [1, 0.2, 0.1], [-0.3, 1, -0.2], [0.1, -0.4, 1], [-0.6, -0.6, -0.5]] as Vec3[]) for (const speed of [[-30, 10, 8], [25, -40, -15]] as Vec3[]) {
       const place = way.map((x) => (x / length(way)) * away) as Vec3
       const star = orbit(sun.map((x, k) => x + place[k] / LY) as Vec3, sunSpeed.map((x, k) => x + speed[k]) as Vec3, my)
       const truth = sub(star, orbit(sun, sunSpeed, my)).map((x) => x * LY) as Vec3
       const flat = (v: Vec3) => [0, 1, 2].map((i) => axes.reduce((sum, axis, k) => sum + axis[i] * v[k], 0)) as Vec3
       const mine = after(my * 1e6, flat(place), flat(speed.map((x) => x / C_KM_S) as Vec3))
-      expect(length(sub(axes.map((axis) => dot(axis, mine)) as Vec3, truth)), `${away} light-years away, ${my} million years`).toBeLessThan(0.01 * Math.max(away, length(truth)))
+      expect(length(sub(axes.map((axis) => dot(axis, mine)) as Vec3, truth)), `${away} light-years away, ${my} million years`).toBeLessThan(most * Math.max(away, length(truth)))
     }
   })
 

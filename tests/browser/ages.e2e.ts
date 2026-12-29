@@ -38,10 +38,10 @@ test('a button among the stars opens the timeline, and Now leads back to the pla
   await expect(button(page, 'Play')).toBeVisible()
   const before = await years(page)
   await button(page, 'Play').click()
-  await expect(page.locator('#clock')).toContainText('10,000 years per second')
+  await expect(page.locator('#clock')).toContainText('30,000 years per second')
   await expect.poll(() => years(page)).toBeGreaterThan(before + 5000)
   await button(page, 'Slower, then backward').click()
-  await expect(page.locator('#clock')).toContainText('3,000 years per second')
+  await expect(page.locator('#clock')).toContainText('10,000 years per second')
   await button(page, 'Pause').click()
   await expect(clock(page)).toHaveText(/^Year [\d,]+$/)
   await button(page, 'Back to now').click()
@@ -56,7 +56,7 @@ test('a button among the stars opens the timeline, and Now leads back to the pla
 test('at another time, the view always says that it is calculated', async ({ page }) => {
   await openAt(page, 1_000_000)
   await expect(title(page)).toHaveText('1 million years from now')
-  for (const go of [async () => {}, () => button(page, 'Sky from the Sun').click(), () => search(page, 'vega'), () => search(page, 'orion')]) {
+  for (const go of [async () => {}, () => button(page, 'See it from the Sun').click(), () => search(page, 'vega'), () => search(page, 'orion')]) {
     await go()
     await frames(page, 10)
     await expect(page.locator('#ages .flag')).toHaveText(/calculated/)
@@ -85,13 +85,13 @@ test('dragging the line goes through the years, a tap on a mark leads to its mom
     await frames(page, 6)
   }
   await expect(flag(page)).toHaveText('1.28 million years from now')
-  await expect(words(page)).toContainText('No other known star comes this close.')
+  await expect(words(page)).toContainText('Of all flybys that are known well, this is the closest.')
   // The star that it is about has its name, and the line from the title.
   await expect(page.locator('#labels .label.seen:text-is("Gliese 710")')).toBeVisible()
   await page.keyboard.press('Home')
   await expect(flag(page)).toHaveText('5 million years ago')
   await expect(line(page)).toHaveAttribute('aria-valuetext', '5 million years ago, calculated')
-  await expect(button(page, 'The moment before')).toBeDisabled()
+  await expect(button(page, 'The mark before')).toBeDisabled()
   await page.keyboard.press('ArrowRight')
   await expect(flag(page)).toHaveText('4.9 million years ago')
   // A tap on the mark of Sirius, which is at its best in 60,000 years.
@@ -103,13 +103,13 @@ test('dragging the line goes through the years, a tap on a mark leads to its mom
 
 test('the sky from the Sun, and back between the stars', async ({ page }) => {
   await openAt(page, 100_000)
-  await button(page, 'Sky from the Sun').click()
-  await expect(button(page, 'Between the stars')).toBeVisible()
+  await button(page, 'See it from the Sun').click()
+  await expect(button(page, 'Fly among the stars')).toBeVisible()
   await expect.poll(() => eye(page)).toBeLessThan(0.01)
   // No planet, no orbit, and no border is there.
   await frames(page, 10)
   expect(await page.evaluate(() => window.app.places.filter(({ id }) => ['earth', 'jupiter', 'oort', 'voyager1'].includes(id)))).toEqual([])
-  await button(page, 'Between the stars').click()
+  await button(page, 'Fly among the stars').click()
   await expect.poll(() => eye(page)).toBeGreaterThan(10)
 })
 
@@ -175,7 +175,10 @@ test('links and the way back lead to the same years', async ({ page }) => {
   await expect(flag(page)).toBeHidden()
   await page.goBack()
   await expect(title(page)).toHaveText('Vega')
+  // Hidden, it would still have its old text.
+  await expect(flag(page)).toBeVisible()
   await expect(flag(page)).toHaveText('300,000 years from now')
+  expect(Math.abs((await years(page)) - 300_000)).toBeLessThan(100)
   await page.goBack()
   await expect(title(page)).toHaveText('300,000 years from now')
   await page.reload()
@@ -208,6 +211,182 @@ test('the tour through a million years shows each moment, and ends on the timeli
   await button(page, 'Finish').click()
   await expect(title(page)).toHaveText('5 million years from now')
   await expect(flag(page)).toBeVisible()
+})
+
+test('a tour through the years survives a new start of the page, and waits while somebody goes on alone', async ({ page }) => {
+  await page.goto('/the-sky-in-a-million-years/')
+  await expect(title(page)).toHaveText('The Big Dipper today', { timeout: 30000 })
+  await button(page, 'Next').click()
+  await expect(flag(page)).toHaveText('36,000 years from now')
+  // Its place is written down once a second.
+  await expect.poll(() => page.evaluate(() => (history.state as { guide?: { step: number } | null }).guide?.step)).toBe(1)
+  await page.reload()
+  await expect(title(page)).toHaveText('In 36,000 years', { timeout: 30000 })
+  await expect(flag(page)).toHaveText('36,000 years from now')
+  // The text of a stop is about its moment only.
+  await line(page).focus()
+  await page.keyboard.press('PageDown')
+  await expect(title(page)).toHaveText('27,000 years from now')
+  await button(page, 'Back to the tour').click()
+  await expect(title(page)).toHaveText('In 36,000 years')
+  await expect(flag(page)).toHaveText('36,000 years from now')
+  // From the timeline, another start of it begins at its first stop.
+  await button(page, 'End the tour').click()
+  await expect(title(page)).toHaveText('36,000 years from now')
+  await openMenu(page, 'Tours')
+  await page.getByRole('button', { name: /^The sky in a million years/ }).click()
+  await expect(title(page)).toHaveText('The Big Dipper today')
+  await expect(flag(page)).toBeVisible()
+})
+
+test('the card of a star goes along when the timeline opens', async ({ page }) => {
+  await start(page, 'free')
+  await search(page, 'betelgeuse')
+  await expect(words(page)).toContainText('from Earth')
+  await search(page, 'stars over time')
+  await expect(flag(page)).toHaveText('Today', { timeout: 30000 })
+  await expect(title(page)).toHaveText('Betelgeuse')
+  await expect(words(page)).toContainText('light-years from the Sun, today.')
+  await line(page).focus()
+  for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowRight')
+  await expect(words(page)).toContainText('Calculated from how it moves today.')
+})
+
+test('where a star is, and when it is closest, is only said if that is known', async ({ page }) => {
+  // Its old speed has no error, and it is far away.
+  await openAt(page, 1_000_000)
+  await search(page, 'wasat')
+  await expect(title(page)).toHaveText('Wasat')
+  await expect(words(page)).toHaveText('Where it is 1 million years from now is not known well enough. When it is closest to the Sun is not known well enough.')
+  await expect(page.locator('#labels .label.seen:text-is("Wasat")')).toHaveCount(0)
+  // By then, another star could be brighter than any of those that are known.
+  await openAt(page, 2_300_000)
+  await expect(words(page)).toContainText('Which star is the brightest in the sky by then is not known well enough.')
+})
+
+test('light, and a hand that still holds the line, leave the years alone', async ({ page }) => {
+  await openAt(page, 0)
+  await page.keyboard.press('f')
+  await expect(title(page)).toHaveText('Flash from the Sun')
+  await expect(flag(page)).toBeHidden()
+  await openAt(page, 300_000)
+  const box = (await page.locator('#ages').boundingBox())!
+  await page.mouse.move(700, box.y + 30)
+  await page.mouse.down()
+  await page.mouse.move(760, box.y + 30, { steps: 3 })
+  await page.keyboard.press('n')
+  await page.mouse.move(900, box.y + 30, { steps: 3 })
+  await page.mouse.up()
+  await expect(flag(page)).toBeHidden()
+  expect(Math.abs(await years(page))).toBeLessThan(0.01)
+  // The flag only says where one is.
+  await openAt(page, 1_000_000)
+  const plate = (await page.locator('#ages .flag p').boundingBox())!
+  await page.mouse.click(plate.x + plate.width / 2, plate.y + plate.height / 2)
+  await frames(page, 6)
+  await expect(flag(page)).toHaveText('1 million years from now')
+})
+
+test('links from elsewhere lead no further than what is calculated', async ({ page }) => {
+  await openAt(page, 5_000_000)
+  await expect(flag(page)).toHaveText('5 million years from now')
+  await page.goto('about:blank')
+  await openAt(page, 1_000_000, '&card=saturn')
+  await expect(title(page)).toHaveText('1 million years from now')
+  await page.goto('about:blank')
+  await page.goto('/#at=sun&view=free&km=1.3e15&turn=30,20&years=6000000')
+  await expect(page.locator('#status')).toContainText('more than five million years away', { timeout: 30000 })
+})
+
+test('a number on the line leads to exactly that year, and keeps the constellation', async ({ page }) => {
+  await openAt(page, 0)
+  await search(page, 'orion')
+  const tap = async (text: string) => {
+    const box = (await page.locator('#ages .stop', { hasText: text }).boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  }
+  // Marks are close to both of these.
+  for (const [text, wanted] of [['+100,000', 100_000], ['−1 million', -1_000_000]] as const) {
+    await tap(text)
+    expect(Math.abs((await years(page)) - wanted), text).toBeLessThan(1)
+    await expect(title(page), text).toHaveText('Orion')
+  }
+  // After a look at the past, Play goes ahead from today.
+  await button(page, 'Slower, then backward').click()
+  await button(page, 'Slower, then backward').click()
+  for (let i = 0; i < 4; i++) await button(page, 'Slower, then backward').click()
+  await expect(page.locator('#clock')).toContainText('Backward')
+  await tap('Today')
+  await button(page, 'Play').click()
+  await expect(page.locator('#clock')).toContainText('years per second')
+  await expect(page.locator('#clock')).not.toContainText('Backward')
+})
+
+test('a mouse on a mark says what happens there, all the way up to its tip', async ({ page }) => {
+  await openAt(page, 200_000)
+  const box = (await page.locator('#ages .moment[aria-label^="Gliese 710"]').boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + 1)
+  await expect(page.locator('#tip')).toContainText('Gliese 710 passes the Sun')
+  await page.mouse.click(box.x + box.width / 2, box.y + 1)
+  await expect(words(page)).toContainText('Gliese 710 passes the Sun')
+})
+
+test('from the sky of the Sun, marks stay there, and Now shows the planets', async ({ page }) => {
+  await openAt(page, 1_200_000)
+  await button(page, 'The next mark').click()
+  await expect(words(page)).toContainText('Gliese 710')
+  // The closest of all once kept the eye from getting there.
+  await button(page, 'See it from the Sun').click()
+  await expect.poll(() => eye(page)).toBeLessThan(0.001)
+  await expect(page.locator('#labels .label.seen:text-is("Gliese 710")')).toBeVisible()
+  await button(page, 'The mark before').click()
+  await expect(words(page)).toContainText('passes the Sun')
+  expect(await eye(page)).toBeLessThan(0.001)
+  await button(page, 'Back to now').click()
+  await expect(title(page)).toHaveText('Solar System')
+  await expect(page.locator('#labels .label.seen:text-is("Neptune")')).toBeVisible()
+})
+
+test('from a star, and with ever faster time, the way leads to the timeline', async ({ page }) => {
+  await start(page, 'free')
+  await search(page, 'sirius')
+  await expect(button(page, 'Travel through time')).toBeVisible()
+  for (let i = 0; i < 7; i++) await button(page, 'Faster, or forward again').click()
+  await expect(page.locator('#clock')).toContainText('1 year per second')
+  await expect(flag(page)).toBeHidden()
+  await button(page, 'Faster, or forward again').click()
+  await expect(flag(page)).toBeVisible({ timeout: 30000 })
+  await expect.poll(() => years(page)).toBeGreaterThan(1000)
+  await expect(title(page)).toHaveText('Sirius')
+  // The moment that many have heard of can be found like a place.
+  await search(page, 'gliese 710')
+  await expect(words(page)).toContainText('Gliese 710 passes the Sun at 0.17 light-years.')
+})
+
+test('the years right after the data of the planets are there as well', async ({ page }) => {
+  for (const at of [100, -140]) {
+    await page.goto('about:blank')
+    await openAt(page, at)
+    await expect(title(page)).toHaveText(at > 0 ? '100 years from now' : '140 years ago')
+  }
+})
+
+test.describe('with motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } })
+  test('the way to a moment can be stopped, and three presses lead three moments on', async ({ page }) => {
+    await openAt(page, 0)
+    for (let i = 0; i < 3; i++) await button(page, 'The next mark').click()
+    await expect(button(page, 'Pause')).toBeVisible()
+    await expect(flag(page)).toHaveText('60,000 years from now', { timeout: 30000 })
+    await expect(button(page, 'Play')).toBeVisible()
+    await button(page, 'The next mark').click()
+    await button(page, 'Pause').click()
+    await expect(button(page, 'Play')).toBeVisible()
+    const stopped = await years(page)
+    await frames(page, 10)
+    expect(await years(page)).toBeCloseTo(stopped, 0)
+    expect(stopped).toBeLessThan(82_000)
+  })
 })
 
 test.describe('trails', () => {

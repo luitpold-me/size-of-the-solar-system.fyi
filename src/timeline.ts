@@ -7,13 +7,15 @@ export interface Mark {
   years: number
   /** What it is about: that a star passes the Sun, or that it is the brightest one of the sky. */
   kind: 'pass' | 'peak'
+  /** One sentence about it. */
+  says: string
 }
 
 const plain = new Intl.NumberFormat(locale, { maximumSignificantDigits: 3 })
 /** A number of years as people say it: 36,000, or 1.28 million. */
 const manyYears = (years: number) => (years < 999_500 ? plain.format(years) : tr`${plain.format(years / 1e6)} million`)
-/** Closer to today than this, nothing among the stars looks different, years. */
-export const SOON = 500
+/** Closer than this is today, years. The view says of everything farther away that it is calculated. */
+export const SOON = 10
 /** When that is, for somebody who lives today. */
 export function whenIs(years: number) {
   if (Math.abs(years) < SOON) return tr('Today')
@@ -30,6 +32,8 @@ const TAP = 4
 const [CATCH, HIT] = [5, 14]
 /** What one press of an arrow key is worth, as a share of half of the line. */
 const STEP = 0.01
+/** So far below the upper edge of the line, a tap means a number, px. */
+const BELOW = 15
 /** Room between two numbers, px. */
 const AIR = 10
 
@@ -53,7 +57,11 @@ export class Timeline<M extends Mark> {
   private readonly go: (years: number, mark?: M) => void
   private readonly passed: () => void
   private marks: { mark: M; el: HTMLElement }[] = []
+  /** Those that have room, and from where to where, px from today. */
+  private numbers: { years: number; from: number; to: number }[] = []
   private years = 0
+  /** Where the years are going by themselves. Whoever wants the next moment means the one after that. */
+  goal: number | null = null
   private width = 0
   private half = HALF
   private moves = false
@@ -61,8 +69,8 @@ export class Timeline<M extends Mark> {
   /** The moment that the hand is at. */
   private caught: M | undefined
 
-  /** `go` is told where somebody wants to be, and at which moment if at one. `passed`, that the hand has come to one. */
-  constructor(root: HTMLElement, go: (years: number, mark?: M) => void, passed: () => void) {
+  /** `go` is told where somebody wants to be, and at which moment if at one. `passed`, that the hand has come to one, and `over`, which one a mouse points at. */
+  constructor(root: HTMLElement, go: (years: number, mark?: M) => void, passed: () => void, over: (el: HTMLElement | null) => void) {
     this.root = root
     this.go = go
     this.passed = passed
@@ -84,6 +92,13 @@ export class Timeline<M extends Mark> {
       if (!e.isPrimary || e.button) return
       this.held = { id: e.pointerId, x: e.clientX, place: placeOf(this.years), tap: true }
     })
+    root.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || e.buttons) return
+      const at = e.target === track ? this.under(e) : null
+      const mark = at && 'kind' in at ? at : undefined
+      root.style.cursor = at ? 'pointer' : ''
+      over(this.marks.find((m) => m.mark === mark)?.el ?? null)
+    })
     // The hand can leave the line before it counts as a drag, so all of these listen everywhere.
     addEventListener('pointermove', (e) => {
       const { held } = this
@@ -98,11 +113,11 @@ export class Timeline<M extends Mark> {
       if (this.held?.id !== e.pointerId) return
       const { tap } = this.held
       this.held = null
-      if (!tap || !root.contains(e.target as Node)) return
-      const place = (e.clientX - this.middle()) / this.half
-      const near = this.nearest(place, HIT)
-      if (near) this.go(near.years, near)
-      else this.ask(place, HIT)
+      // The flag only says where one is.
+      if (!tap || e.target !== track) return
+      const at = this.under(e)
+      if (at) this.go(at.years, 'kind' in at ? at : undefined)
+      else this.ask((e.clientX - this.middle()) / this.half, HIT)
     })
     addEventListener('pointercancel', (e) => { if (this.held?.id === e.pointerId) this.held = null })
     // With a mouse, the keys stay with the view.
@@ -129,18 +144,29 @@ export class Timeline<M extends Mark> {
   /** The moments, from the first to the last. */
   mark(marks: M[]) {
     for (const { el } of this.marks) el.remove()
-    this.marks = marks.map((mark) => ({ mark, el: node('i', `moment ${mark.kind}`) }))
+    this.marks = marks.map((mark) => {
+      const el = node('i', `moment ${mark.kind}`)
+      el.ariaLabel = mark.says
+      return { mark, el }
+    })
     this.line.append(...this.marks.map(({ el }) => el))
     this.draw()
   }
 
   /** The next moment after the one on the screen, or the one before it. */
   next(by: 1 | -1) {
-    const here = placeOf(this.years)
+    const here = placeOf(this.goal ?? this.years)
     // Whoever stands at one of them wants another one.
     const apart = 1e-4
     const all = this.marks.map(({ mark }) => mark)
     return by > 0 ? all.find((m) => placeOf(m.years) > here + apart) : all.findLast((m) => placeOf(m.years) < here - apart)
+  }
+
+  /** The number or the moment at the pointer. The numbers stand below the line, and the moments on it. */
+  private under({ clientX, clientY }: PointerEvent): M | { years: number } | undefined {
+    const x = clientX - this.middle()
+    const number = clientY - this.root.getBoundingClientRect().top > BELOW ? this.numbers.find(({ from, to }) => x > from && x < to) : undefined
+    return number ?? this.nearest(x / this.half, HIT)
   }
 
   private nearest(place: number, px: number) {
@@ -174,17 +200,18 @@ export class Timeline<M extends Mark> {
     this.ticks.innerHTML = `<path d="${lines([0, 1e4, 1e5, 1e6, MOST_YEARS], 12)}"/><path class="minor" d="${lines([...steps(1e4, 9e4), ...steps(1e5, 9e5), ...Array.from({ length: 16 }, (_, i) => 1.25e6 + i * 2.5e5)], 6)}"/>`
     for (const { mark, el } of this.marks) el.style.marginLeft = `${(placeOf(mark.years) * half).toFixed(1)}px`
     for (const el of line.querySelectorAll('.stop')) el.remove()
-    const taken: [number, number][] = []
+    this.numbers = []
     for (const years of NUMBERS) {
       const el = node('p', 'stop', years ? `${years < 0 ? '−' : '+'}${manyYears(Math.abs(years))}` : tr('Today'))
       line.append(el)
       const own = el.offsetWidth
       // At both ends, the number stands inside.
       const x = this.moves ? placeOf(years) * half : Math.max(own / 2 - half, Math.min(half - own / 2, placeOf(years) * half))
-      if (taken.some(([l, r]) => x + own / 2 + AIR > l && x - own / 2 - AIR < r)) el.remove()
+      const [from, to] = [x - own / 2, x + own / 2]
+      if (this.numbers.some((n) => to + AIR > n.from && from - AIR < n.to)) el.remove()
       else {
-        taken.push([x - own / 2, x + own / 2])
-        el.style.transform = `translateX(${(x - own / 2).toFixed(1)}px)`
+        this.numbers.push({ years, from, to })
+        el.style.transform = `translateX(${from.toFixed(1)}px)`
       }
     }
   }
@@ -205,6 +232,12 @@ export class Timeline<M extends Mark> {
   /** What takes room on the screen. */
   get parts() {
     return [this.root, this.plate]
+  }
+
+  /** Whatever a hand still holds, it holds no longer. */
+  rest() {
+    this.held = null
+    this.caught = undefined
   }
 
   /** Every frame: how many years from now it is. */

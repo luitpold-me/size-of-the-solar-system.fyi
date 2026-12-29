@@ -36,9 +36,6 @@ export interface StarTable {
   doubt?: Uint8Array
 }
 
-/** The finest speeds that are there. */
-export const speedsOf = ({ pace, way }: Pick<StarTable, 'pace' | 'way'>): Int16Array | Float32Array => pace ?? way
-
 /** For one whole number in `way`: light-years per year, which is the share of the speed of light. */
 export const PACE = 0.02 / C_KM_S
 /** Stars whose distance nobody knows well enough stand this many light-years away: a direction and no place. */
@@ -104,7 +101,9 @@ interface Way {
 export class Straight extends Curve {
   private readonly from: Vec3
   /** km per day. */
-  private pace: Vec3
+  private readonly pace: Vec3
+  /** The same for the travel through time. A rough speed is better than none there, but it stays off the card. */
+  private far: Vec3 | null = null
   /** Relative to the Sun. */
   readonly kmPerSecond: number
   /** How far off its distance may be, as a share of it. */
@@ -124,13 +123,13 @@ export class Straight extends Curve {
     this.older = older
   }
 
-  /** For the travel through time, a rough speed is better than none. It stays off the card. */
+  /** For millions of years. From 1950 to 2100, it goes on as its card says. */
   goes(kmPerSecond: Vec3) {
-    this.pace = scale(kmPerSecond, 86400)
+    this.far = scale(kmPerSecond, 86400)
   }
 
   protected read(t: number): Vec3 {
-    if (isAges(t)) return flown(flowAt(t), this.from, scale(this.pace, 365.25))
+    if (isAges(t)) return flown(flowAt(t), this.from, scale(this.far ?? this.pace, 365.25))
     return [this.from[0] + this.pace[0] * t, this.from[1] + this.pace[1] * t, this.from[2] + this.pace[2] * t]
   }
 }

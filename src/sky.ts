@@ -10,7 +10,7 @@ import { closestIn, type Grid } from './grid.ts'
 import { lineWidth, material, pixels, type Frame } from './scene.ts'
 import { apart, pairOf, partOf } from './pairs.ts'
 import { PARSEC_LY, UNMEASURED } from './star-files.ts'
-import { NOWHERE, PACE, speedsOf, type StarTable } from './stars.ts'
+import { NOWHERE, PACE, type StarTable } from './stars.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { C_KM_S, length, LY_KM, scale, sub } from './system.ts'
 import { Trails } from './trails.ts'
@@ -137,9 +137,7 @@ in float vSide;
 void main() { outColor = vec4(vColor.rgb * vColor.a * clamp(uLine * 0.5 + 0.5 - abs(vSide), 0.0, 1.0), 1.0); }`
 
 /** All lines of all figures, and a line of sight from the Sun to each of their stars. */
-function linesOf(table: StarTable) {
-  const { place, doubt } = table
-  const way = speedsOf(table)
+function linesOf({ place, way, pace, doubt }: StarTable) {
   const g = new THREE.InstancedBufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3))
   g.setIndex([0, 1, 2, 0, 2, 3])
@@ -153,6 +151,10 @@ function linesOf(table: StarTable) {
   add('b', 3, pairs.flatMap(([, i]) => from(place, i)))
   add('bWay', 3, pairs.flatMap(([, i]) => from(way, i)))
   add('doubts', 2, pairs.flatMap(([i, j]) => [i < 0 ? 0 : doubt?.[i] ?? 0, doubt?.[j] ?? 0]))
+  if (pace) {
+    add('aPace', 3, pairs.flatMap(([i]) => from(pace, i)))
+    add('bPace', 3, pairs.flatMap(([, i]) => from(pace, i)))
+  }
   add('whose', 2, pairs.flatMap(([, , n, sight]) => [n, sight]))
   g.instanceCount = pairs.length
   return g
@@ -239,8 +241,7 @@ export class Sky {
     if (star === this.lone.star) return
     this.lone.star = star
     if (!star) return
-    const { place, look } = star.table
-    const way = speedsOf(star.table)
+    const { place, way, look } = star.table
     const own = { place: place.slice(star.at * 3, star.at * 3 + 3), way: way.slice(star.at * 3, star.at * 3 + 3), look: look.slice(star.at * 2, star.at * 2 + 2) }
     for (const [name, values] of Object.entries(own)) {
       const kept = this.lone.pass.points.geometry.getAttribute(name) as THREE.BufferAttribute
@@ -250,21 +251,22 @@ export class Sky {
   }
   /** The motion of some of them is known now. */
   moveFaint(from: number, count: number) {
-    // Those for the travel through time are the same, only finer.
-    if (this.faint!.table.pace) return
-    const way = this.faint!.pass.points.geometry.getAttribute('way') as THREE.BufferAttribute
+    const { way } = this.faint!.pass
     way.addUpdateRange(from * 3, count * 3)
     way.needsUpdate = true
   }
-  /** How all of them move over millions of years is known now. */
-  pace() {
-    for (const [pass, { pace, doubt }] of [[this.faint!.pass, this.faint!.table], [this.places, this.table]] as const) {
-      pass.renew({ way: new THREE.BufferAttribute(pace!, 3), doubt: new THREE.BufferAttribute(doubt!, 1) })
-    }
-    const lines = linesOf(this.table)
-    for (const name of ['aWay', 'bWay', 'doubts']) this.places.lines!.geometry.setAttribute(name, lines.getAttribute(name))
-    this.trails.renew(this.table)
-    this.lone.star = null
+  /**
+   * Whether somebody travels through millions of years. That takes the finer speeds. At all other times, the same ones count as on the cards,
+   * or a dot would stand beside its globe.
+   */
+  travel(on: boolean) {
+    this.ages = on
+    if (on) this.trails.renew(this.table)
+    this.places.travel(on, this.table)
+    this.faint?.pass.travel(on, this.faint.table)
+  }
+  private speedsOf({ pace, way }: StarTable): Int16Array | Float32Array {
+    return (this.ages && pace) || way
   }
   /** What to calculate with for a moment. */
   private moveAt(t: number): Move {
@@ -274,7 +276,7 @@ export class Sky {
   }
   /** Where a star is, light-years from the Sun. */
   private placeAt(table: StarTable, at: number, { rows: m }: Move): Vec3 {
-    const [place, way] = [table.place, speedsOf(table)]
+    const [place, way] = [table.place, this.speedsOf(table)]
     const i = at * 3
     const [x, y, z, u, v, w] = [place[i], place[i + 1], place[i + 2], way[i], way[i + 1], way[i + 2]]
     return [
@@ -414,7 +416,7 @@ export class Sky {
   /** Goes through a part of a table, and tells about those stars on the screen that shine more than `least`. The answer is how much the next ones have to. */
   private through(table: StarTable, base: number, swing: ArrayLike<number> | null, { f, deep, out, move, half, bend }: Sight, from: number, to: number, least: number, tell: Tell) {
     const { place, look } = table
-    const way = speedsOf(table)
+    const way = this.speedsOf(table)
     const { bends, rows: [ax1, ax2, ax3, ay1, ay2, ay3, az1, az2, az3, bx1, bx2, bx3, by1, by2, by3, bz1, bz2, bz3] } = move
     const [rx, ry, rz] = f.basis.right
     const [ux, uy, uz] = f.basis.up
@@ -518,11 +520,10 @@ export class Sky {
 }
 
 /** What the graphics chip has to know about stars. */
-function starsOf(table: Pick<StarTable, 'place' | 'way' | 'pace' | 'look' | 'count' | 'doubt'>) {
-  const { place, look, count, doubt } = table
+function starsOf({ place, way, look, count, doubt }: Pick<StarTable, 'place' | 'way' | 'look' | 'count' | 'doubt'>) {
   const g = new THREE.BufferGeometry()
   g.setAttribute('place', new THREE.BufferAttribute(place, 3))
-  g.setAttribute('way', new THREE.BufferAttribute(speedsOf(table), 3))
+  g.setAttribute('way', new THREE.BufferAttribute(way, 3))
   g.setAttribute('look', new THREE.BufferAttribute(look, 2))
   g.setAttribute('doubt', new THREE.BufferAttribute(doubt ?? new Uint8Array(count), 1))
   g.setDrawRange(0, count)
@@ -551,21 +552,35 @@ class Pass {
 
   /** The faintest magnitude that shows. */
   least = 100
+  /** The speeds of its stars from 1950 to 2100. */
+  readonly way: THREE.BufferAttribute
+  private far: { way: THREE.BufferAttribute; doubt: THREE.BufferAttribute } | null = null
+  private farLines: Record<'near' | 'far', Record<string, THREE.BufferAttribute | THREE.InterleavedBufferAttribute>> | null = null
 
   /** Without lines, it is for stars that belong to no pair and no figure. */
   constructor(stars: THREE.BufferGeometry, lines: THREE.BufferGeometry | null) {
     const look = { depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }
+    this.way = stars.getAttribute('way') as THREE.BufferAttribute
     this.points = new THREE.Points(stars, material((lines ? '#define SWINGS\n' : '') + PLACE + VERTEX, FRAGMENT, this.own, look))
     this.lines = lines && new THREE.Mesh(lines, material(PLACE + LINE_VERTEX, LINE_FRAGMENT, this.own, look))
     for (const part of [this.points, this.lines]) if (part) part.frustumCulled = false
   }
 
-  /** Something else is known about its stars. */
-  renew(parts: Record<string, THREE.BufferAttribute>) {
+  /** Changes between the speeds that are on the cards and those for the travel through time. Both stay with the graphics chip. */
+  travel(on: boolean, table: StarTable) {
+    if (table.pace && !this.far) {
+      this.far = { way: new THREE.BufferAttribute(table.pace, 3), doubt: new THREE.BufferAttribute(table.doubt!, 1) }
+      if (this.lines) {
+        const { attributes: near } = this.lines.geometry
+        const { aPace, bPace, doubts } = linesOf(table).attributes
+        this.farLines = { near: { aWay: near.aWay, bWay: near.bWay, doubts: near.doubts }, far: { aWay: aPace, bWay: bPace, doubts } }
+      }
+    }
+    if (!this.far) return
     const { geometry } = this.points
-    // Or the graphics chip would keep what is there no longer.
-    geometry.dispose()
-    for (const [name, part] of Object.entries(parts)) geometry.setAttribute(name, part)
+    geometry.setAttribute('way', on ? this.far.way : this.way)
+    geometry.setAttribute('doubt', this.far.doubt)
+    for (const [name, part] of Object.entries(this.farLines?.[on ? 'far' : 'near'] ?? {})) this.lines!.geometry.setAttribute(name, part)
   }
 
   /** `all` and `full` are the strengths of all figures and of the one that is chosen, `sight` that of its lines from the Sun. */

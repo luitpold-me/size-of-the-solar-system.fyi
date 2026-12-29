@@ -43,6 +43,20 @@ test('somebody can pick Vietnamese, and the view stays where it is', async ({ pa
 test.describe('far from Greenwich', () => {
   test.use({ timezoneId: 'America/New_York' })
 
+  test('new units leave the time alone, also if somebody has only just stopped it', async ({ page }) => {
+    await page.goto('/#at=earth&view=free&km=30000&turn=30,20&time=1999-05-05T00:00:00Z&speed=3600')
+    await expect(page.locator('#title h1')).toHaveText('Earth')
+    await page.keyboard.press('Space')
+    await page.locator('#menu-button').click()
+    await page.getByRole('button', { name: 'Options' }).click()
+    const stopped = await page.evaluate(() => window.app.t)
+    await page.locator('summary', { hasText: 'Units' }).click()
+    await Promise.all([page.waitForEvent('load'), page.getByRole('radiogroup', { name: 'Units' }).locator('label', { hasText: 'US' }).click()])
+    await expect(page.locator('#title')).toContainText('miles')
+    await expect(page.locator('#clock')).toContainText('Paused')
+    expect(Math.abs((await page.evaluate(() => window.app.t)) - stopped)).toBeLessThan(1e-4)
+  })
+
   test('the clock shows the time of the visitor, with 24 or 12 hours, and units can be changed', async ({ page }) => {
     const clock = page.locator('#clock time')
     const detail = async () => {
