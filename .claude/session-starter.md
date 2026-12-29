@@ -110,7 +110,8 @@ test or the code has made needless.
 - Check fits with moments they have not seen, and values against physics. Kepler's third law exposes impossible orbits
   and typing errors in catalogs.
 - Cite the source that measured that very value. Look up every DOI and arXiv number by its title, and look for a newer
-  paper by the same authors and for an online supplement.
+  paper by the same authors and for an online supplement. Open every link: of ten written from memory, four were missing
+  or did not say it.
 - The newest paper is not always right, and a smaller stated error is not the better measurement. Catalogs that collect
   values hold outdated ones. Recompute what a paper says it calculated.
 - Masses of small moons on Wikipedia can come from an assumed density. Published rotation models of small moons drift
@@ -127,6 +128,11 @@ test or the code has made needless.
   far away look like one of our closest neighbors.
 - Licenses of two sources may not mix, and the license of a piece of music may not cover the samples in it. Listen for
   voices.
+- The error of a fit says nothing about what the fit has left out. Count that, too, and say what is shown there.
+- A text that several objects share has to be true for each of them. Hubble has no engines, and where Chandra will be is
+  known for months.
+- Catalogs give a fragment the launch of what it was once a part of, and a small satellite that the ISS has let go of
+  the launch of the ISS in 1998.
 - Sites that limit requests get few, large ones. When `BODIES` grows, rerun every build script that loops over it.
 
 ### Numbers and drawing
@@ -138,6 +144,12 @@ test or the code has made needless.
   pixel values.
 - The sign of a value that is 0 in theory is decided by rounding and flips from frame to frame. Round after converting
   units, not before.
+- Values that belong together are rounded together. The moment of an orbit, rounded alone, moved satellites by 1.5 km.
+  Test what is read back from the file.
+- Take speed and direction from the model, not from two places. At the end of the data and where two orbits meet, their
+  difference is nothing or a jump.
+- Among thousands of objects, some have no value at some moment, like a satellite that has burned up. One of them is
+  enough to throw in every frame.
 - A sampled path must include its last moment. A search for a maximum needs steps shorter than the fastest event.
 - Turning by half a circle needs to be told the side. A state that may be 0 is compared with null.
 - After a pause, the first animation frame can carry a time from before it. Two clocks for one gap count it twice.
@@ -152,6 +164,7 @@ test or the code has made needless.
   the top can fail in the free view.
 - Look at every layout at 360 × 640 in Vietnamese, on a phone on its side, with a crowded date, and with forced colors.
   A longer label pushes others out of room.
+- Links have to wait for data that arrives late. What it replaces has to leave the scene, and not only the list.
 - Where no frames run, as behind the menu, buttons do not refresh their state by themselves. An option must show at once
   there, too.
 - Shared rules with an id beat rules for a state with a class. Search the whole stylesheet for a new class name first. A
@@ -180,7 +193,8 @@ test or the code has made needless.
 - Browsers freeze `history.state` before `pagehide`. Test an entry of the history by leaving it for the second time.
 - `\b` in regular expressions only knows ASCII letters, so it fails in Vietnamese.
 - `npm run dev` working does not mean that the build works. A running server keeps the old Vite config and the old
-  `scripts/pages.ts`. What a worker imports is bundled a second time.
+  `scripts/pages.ts`. What a worker imports is bundled a second time, and importing a constant from the file of a worker
+  runs that file in the page.
 
 ### Tests
 
@@ -188,6 +202,9 @@ test or the code has made needless.
   the code.
 - Browser tests run on today's date. Never expect what only today's positions give, or set the date in the test. Set the
   time zone, and pick by name, not by place in a list.
+- Set the clock three weeks ahead, and let the server answer late or never. That is how a version looks after a while.
+- A cast to a type hides a field that is missing in a JSON file.
+- Browser tests need port 5173. The settings that skip the first visit belong to that address.
 - A test that fails only sometimes may be right: one of ours pointed to a freeze of 0.4 s, not to bad timing. If it
   fails alone as well, it is real. Then try it on the last commit before searching the new code.
 - `| tail`, `| grep` and `;` hide a failing exit code: chain with `&&` before a commit. A log that ends in the middle of
@@ -203,8 +220,10 @@ test or the code has made needless.
   failure alone, and on the last commit, before searching the code.
 - `npm run data:preview readme` opens eight pages first that it does not need, which is too much for a slow computer.
 - Real files show what placeholders hide: the music came in 96 kHz.
-- Leave `src` alone while browser tests, reviewers or the user's phone are on the development server. Unit tests with
-  time limits do not run beside browser tests, and GitHub's machines are slower.
+- Leave `src` alone while browser tests, reviewers or the user's phone are on the development server. With a checkout of
+  their own (`git worktree add`), the work can go on beside them. Below `.claude/worktrees`, `git add -A` takes it
+  along, and the unit tests run twice. Unit tests with time limits do not run beside browser tests, and GitHub's
+  machines are slower.
 
 ### Reviews and release
 
@@ -212,8 +231,13 @@ test or the code has made needless.
   check what they correct. Look for files that reviewers left behind.
 - The complete browser run comes once, after the last change of a round and before the push, not after every small fix.
 - A mistake in `public/.htaccess` takes the whole site down. Try it in a local Apache first, with a copy of `dist`.
-- Hostinger does not always answer GitHub's machines: run the job again. Its delivery network repacks JPG and PNG and
-  does not pass on `Accept`, so an address has one content only.
+- Hostinger does not always answer GitHub's machines: run the job again. When one read the site itself, the answer was
+  403, so a workflow gets what it needs from the server over SSH. The delivery network repacks JPG and PNG and does not
+  pass on `Accept`, so an address has one content only.
+- Try each request of a new workflow from GitHub's machines before the release that needs it, also those to our own
+  site. "Satellites" runs the script of the newest version, so a fix to that only counts once it is online.
+- An older npm than that of the Node in `.nvmrc` drops lines from `package-lock.json`. Look at the changes before a
+  commit.
 - Compare the live files with the build, byte for byte. The first time, this showed pages that named a day but gave
   values for a minute.
 - Deployment has its own key. Never use one of the user's.
