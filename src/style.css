@@ -298,6 +298,9 @@ sup a:last-child { padding-right: 9px; }
 #hint:empty { display: none; }
 #status { max-width: 620px; background: var(--signal); color: #000; font-size: 17px; font-weight: 500; opacity: 0; transition: opacity 0.4s; }
 #status:empty { padding: 0; }
+/* It turns while something is on its way. */
+#status.busy::before { content: ''; display: inline-block; width: 13px; height: 13px; margin-right: 9px; border: 2px solid; border-right-color: transparent; border-radius: 50%; vertical-align: -2.5px; animation: turn 0.9s linear infinite; }
+@keyframes turn { to { rotate: 1turn; } }
 #status.on { opacity: 1; }
 
 /* What is playing hangs from the icon of the music, like a name from its object. */

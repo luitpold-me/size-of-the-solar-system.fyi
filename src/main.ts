@@ -104,8 +104,8 @@ async function start() {
     if (!model) continue
     const loading = tr`Loading the model of ${called(id)}`
     scene.board(id, new Craft(model, hangar, {
-      slow: () => say(loading),
-      there: () => { if (status.textContent === loading) status.classList.remove('on') },
+      slow: () => say(loading, true),
+      there: () => unsay(loading),
       failed: () => {
         say(tr`The model of ${called(id)} could not be loaded.`)
         // Up close, there would be nothing to see.
@@ -225,13 +225,13 @@ async function start() {
   const whenNumbered = (link: string, go: () => void) => wait(go, tr('Loading the stars without a name'), () => loadStars(link), () => !needsCatalog(link), () => (catalog ? NO_FAINT : ''))
   /** `lost` is what to say if it did not arrive, where whoever loads it does not say so each time. */
   function wait(go: () => void, says: string, bring: () => Promise<void>, there: () => boolean, lost = () => '') {
-    say(says)
+    say(says, true)
     wish = go
     const how = quiet
     bring().then(() => {
+      unsay(says)
       if (wish !== go) return
       if (!there()) return void (lost() && say(lost()))
-      status.classList.remove('on')
       if (how) quietly(go)
       else go()
     })
@@ -1034,12 +1034,13 @@ async function start() {
   function moveOn() {
     if (!wish || wish !== tapped) return
     wish = null
-    status.classList.remove('on')
+    unsay()
   }
 
   /** Before the camera goes somewhere else. Keys still held must not stop it on the way. */
   function letGo() {
     wish = awaited = null
+    unsay()
     held.clear()
     bound = posed = null
     hand.turn = hand.zoom = turning.around = null
@@ -2259,11 +2260,17 @@ async function start() {
 
   const status = $('#status')
   let statusTimer = 0
-  function say(text: string) {
+  function say(text: string, busy = false) {
     status.textContent = text
     status.classList.add('on')
+    status.classList.toggle('busy', busy)
     clearTimeout(statusTimer)
-    statusTimer = window.setTimeout(() => status.classList.remove('on'), 6000)
+    // What is on its way says so until it is there.
+    if (!busy) statusTimer = window.setTimeout(() => status.classList.remove('on'), 6000)
+  }
+  /** Nobody waits any more: for this, or for anything. Something else may have been said since. */
+  function unsay(text = status.textContent) {
+    if (status.classList.contains('busy') && status.textContent === text) status.classList.remove('on')
   }
 
   function refuse(text: string) {
