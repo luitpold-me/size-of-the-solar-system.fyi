@@ -1,0 +1,75 @@
+# Gets the orbits of all active satellites from CelesTrak once a day and copies them to the server, into the folder "live". The site
+# itself stays as it is. If that fails, it goes on with the file from the day before, and says how old it is.
+#
+# It runs the script of the newest version, because that is what reads the file. Versions that came before the script have no satellites.
+#
+# CelesTrak blocks who goes on asking after an error, so there is one try a day, and nobody misses a day or two. If this fails, read what
+# it said before starting it by hand, and wait two hours if only the copying has failed: https://celestrak.org/usage-policy.php
+#
+# GitHub stops this after 60 days without any change in the repository. "Enable workflow" on its page starts it again.
+#
+# Needs the same secrets as deploy.yml, and only lists what it would copy until the variable DEPLOY_DRY_RUN is `false`.
+name: Satellites
+
+on:
+  schedule:
+    - cron: '23 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: satellites
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  copy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # All tags.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # Over the same connection as the copying: the host does not let the machines of GitHub read the site itself. If nobody answers
+      # here, CelesTrak is not asked for a list that could not be copied.
+      - name: Get what is there
+        env:
+          KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          HOST: ${{ secrets.SSH_HOST }}
+          PORT: ${{ secrets.SSH_PORT }}
+          NAME: ${{ secrets.SSH_USER }}
+        run: |
+          if [ -z "$KEY" ] || [ -z "$HOSTS" ]; then echo "::error::SSH_PRIVATE_KEY or SSH_KNOWN_HOSTS is not set."; exit 1; fi
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$KEY" | tr -d '\r' > ~/.ssh/id_ed25519)
+          printf '%s\n' "$HOSTS" | tr -d '\r' >> ~/.ssh/known_hosts
+          ssh="ssh -p $PORT -i $HOME/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=20 -o ConnectionAttempts=5"
+          # Asked for in this way, it is no error if the folder is not there yet.
+          rsync -rtvz -e "$ssh" --include=/live/ --include='/live/near-*.json' --exclude='*' "$NAME@$HOST:domains/size-of-the-solar-system.fyi/public_html/" "$RUNNER_TEMP/there/"
+      - name: Get the list
+        run: |
+          git checkout --quiet "$(git tag --list 'v*' | sort -V | tail -n 1)"
+          if [ -f scripts/build-satellites.ts ]; then node scripts/build-satellites.ts --live out --before "$RUNNER_TEMP/there"; else echo "::notice::The version online has no satellites."; fi
+          [ -d out/live ] && echo "fresh=true" >> "$GITHUB_ENV" || true
+      - name: Copy it
+        if: env.fresh == 'true'
+        env:
+          HOST: ${{ secrets.SSH_HOST }}
+          PORT: ${{ secrets.SSH_PORT }}
+          NAME: ${{ secrets.SSH_USER }}
+          DRY: ${{ vars.DEPLOY_DRY_RUN == 'false' && ' ' || '--dry-run' }}
+        run: |
+          ssh="ssh -p $PORT -i $HOME/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=20 -o ConnectionAttempts=5"
+          rsync -rlvzc $DRY -e "$ssh" --delay-updates out/live "$NAME@$HOST:domains/size-of-the-solar-system.fyi/public_html/"

@@ -8,6 +8,8 @@ import { SOURCES, absence, facts, formatFar, noteOf, sourceUrl, yearLeft } from 
 import { axesOf, bodyAxes } from '../src/rotation.ts'
 import { AU_KM, C_KM_S, LY_KM, SolarSystem, dot, length, physical, scale, sub } from '../src/system.ts'
 import { RANGE, fromUnix, toUnix } from '../src/time.ts'
+import near from '../src/data/near.json'
+import { Sets } from '../src/sets.ts'
 import { SHAPES } from '../src/shapes.ts'
 import { netOf, readHeights, surfaceOf } from '../src/surface.ts'
 import { AWAY_BYTES, PARSEC_LY, SKY_BYTES, UNMEASURED } from '../src/star-files.ts'
@@ -49,13 +51,14 @@ describe('curves match JPL Horizons', () => {
   }
   test('answers of JPL that the fits have never seen lie within the limits', () => {
     // Arrokoth is led away from JPL's orbit, see the next test.
-    const rows = [...curves].filter(([id]) => id !== 'arrokoth').map(([id, curve]) => {
+    // What circles Earth has limits of its own, see near.test.ts.
+    const rows = [...curves].filter(([id, curve]) => id !== 'arrokoth' && !(curve instanceof Sets)).map(([id, curve]) => {
       const mine = fixtures.positions.filter((r) => r.id === id && r.what === 'curve')
       expect(mine.length, id).toBeGreaterThanOrEqual(curve instanceof Fall ? 4 : 12)
       return { id, worst: worstOf(mine, (r) => curve.position(r.t)), limit: LIMITS[id] ?? limitOf(curve, 10) }
     })
     // Five probes come in two parts: the way to a planet and the time around it.
-    expect(rows.length).toBe(BODIES.filter((b) => b.id !== 'sun' && b.id !== 'arrokoth' && !isDeep(b.id)).length + 5)
+    expect(rows.length).toBe(BODIES.filter((b) => b.id !== 'sun' && b.id !== 'arrokoth' && !isDeep(b.id)).length + 5 - near.length)
     expect(rows.filter((r) => !(r.worst < r.limit))).toEqual([])
   })
 
@@ -78,6 +81,7 @@ describe('curves match JPL Horizons', () => {
 
   test('no moon strays further than the known limits say, at any of the samples of 150 years', () => {
     for (const curve of curves.values()) {
+      if (curve instanceof Sets) continue
       const { id, worstKm } = curve.meta as CurveMeta
       if (curve.meta.kind === 'track' && curve.meta.jump) continue // JPL's own jumps, see docs/known-limits.md
       expect(worstKm, id).toBeLessThan(WORST[id] ?? limitOf(curve, 15))

@@ -1,15 +1,15 @@
 /** Independent Horizons answers at arbitrary times, used only by the tests. `node scripts/build-fixtures.ts lutetia` asks only for these and keeps the others. */
 import { readFile, writeFile } from 'node:fs/promises'
 import { BODIES, type BodyId } from '../src/bodies.ts'
-import { ORBITS } from '../src/orbits.ts'
 import manifest from '../src/data/ephemeris.json' with { type: 'json' }
 import { J2000 } from '../src/ephemeris.ts'
 import { physical } from '../src/system.ts'
 import { download } from './download.ts'
 import { VECTORS, answer, parseState } from './horizons.ts'
 import { MOONS } from './moons.ts'
+import { NEAR } from './near.ts'
 import { outerMoons } from './outer-moons.ts'
-import { FADED, FLYBYS, LOW, PASSES, TRACKS, daysOf } from './tracks.ts'
+import { FADED, FLYBYS, PASSES, TRACKS, daysOf } from './tracks.ts'
 
 // Pseudo-random days, so that no test time falls on a sample the fit has seen. The same name always gets the same days.
 function times(from: number, to: number, count: number, name: string) {
@@ -61,6 +61,8 @@ cases.push(
   // The weeks after a flyby, up to where JPL's two answers begin to agree and beyond.
   ...FLYBYS.filter((f) => f.until).map(({ id, planet, date }): Case =>
     ({ id, what: 'departure', near: PLANET_OF[planet], target: TRACKS.find((t) => t.id === id)!.target, center: `500@${planet}`, jds: times(day(date) + 2, day(date) + 110, 24, `after ${id}`) })),
+  // Around Earth, engines make jumps that only some of them meet.
+  ...NEAR.map(({ id, target, from, to }): Case => ({ id: `${id}@earth`, what: 'curve', target, center: '500@399', jds: times(from + J2000 + 1, to + J2000 - 1, 80, id) })),
   { id: 'apophis', what: 'curve', target: '99942;', center: sun, jds: times(day('2029-04-13') - 1, day('2029-04-13') + 2, 12, 'apophis') },
 )
 
@@ -71,15 +73,6 @@ for (const c of cases.filter(({ id }) => wanted(id))) {
     const s = parseState(l)
     positions.push({ id: c.id, what: c.what, near: c.near, t: s.jd - J2000, p: s.p })
   }
-}
-
-// Places of what is only shown as an orbit: they have to lie on it.
-const orbits: { id: string; t: number; p: number[] }[] = []
-for (const { id, target } of LOW.filter(({ id }) => wanted(id))) {
-  const { knots, last } = ORBITS.find((o) => o.id === id)!
-  const jds = times(knots[0][0] + J2000 + 1, last + J2000 - 1, 40, id)
-  const lines = await answer({ ...VECTORS, COMMAND: target, CENTER: '500@399', TLIST: jds.join(' '), TLIST_TYPE: 'JD' })
-  for (const s of lines.map(parseState)) orbits.push({ id, t: s.jd - J2000, p: s.p })
 }
 
 // Longitude and latitude facing the Sun: an end-to-end check of the rotation model.
@@ -124,7 +117,7 @@ for (const [id, asteroid] of Object.entries(LIGHT).filter(([id]) => wanted(id)))
   light.push({ id, nights: [0, 1, 2, 3, 4].map((k) => nights.filter((n) => fifth(n) === k)).filter((all) => all.length).map((all) => all.reduce((a, b) => (long(b) > long(a) ? b : a)))
     .map((night) => night.filter((_, i) => i % Math.ceil(night.length / 25) === 0)) })
 }
-const before = only.length ? JSON.parse(await readFile(FILE, 'utf8')) as { positions: typeof positions; facing: typeof facing; orbits: typeof orbits; light: typeof light } : { positions: [], facing: [], orbits: [], light: [] }
+const before = only.length ? JSON.parse(await readFile(FILE, 'utf8')) as { positions: typeof positions; facing: typeof facing; light: typeof light } : { positions: [], facing: [], light: [] }
 const others = <T extends { id: string }>(all: T[]) => all.filter(({ id }) => !wanted(id))
-await writeFile(FILE, JSON.stringify({ positions: [...others(before.positions), ...positions], facing: [...others(before.facing), ...facing], orbits: [...others(before.orbits), ...orbits], light: [...others(before.light ?? []), ...light] }) + '\n')
+await writeFile(FILE, JSON.stringify({ positions: [...others(before.positions), ...positions], facing: [...others(before.facing), ...facing], light: [...others(before.light ?? []), ...light] }) + '\n')
 console.log(positions.length, 'positions', facing.length, 'orientations of', new Set(facing.map((f) => f.id)).size, 'bodies')

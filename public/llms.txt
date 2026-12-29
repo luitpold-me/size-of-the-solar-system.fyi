@@ -1,6 +1,6 @@
 # Size of the Solar System
 
-> The solar system at true scale, in the browser. Nothing is enlarged, and every value has a source. It shows the Sun, planets, dwarf planets, every moon of a planet or Pluto whose orbit is known, asteroids, spacecraft, the stars that the naked eye and binoculars show, star clusters, the constellations, and the Milky Way, from 1950 to 2100. The stars can also be seen up to five million years in the past and in the future, calculated from how they move today.
+> The solar system at true scale, in the browser. Nothing is enlarged, and every value has a source. It shows the Sun, planets, dwarf planets, every moon of a planet or Pluto whose orbit is known, asteroids, spacecraft, all active satellites around Earth, the stars that the naked eye and binoculars show, star clusters, the constellations, and the Milky Way, from 1950 to 2100. The stars can also be seen up to five million years in the past and in the future, calculated from how they move today.
 
 Every object has a page of its own that can be read without running the app. It holds the values, what they come from, and what was changed for the picture. The same values are in the page as JSON-LD, under `mainEntity.variableMeasured`. Values that change with time name their date.
 
@@ -24,6 +24,8 @@ The address of an object opens it. For an exact view, the part after `#` can hol
 - `card`: whose values are shown
 
 Stars without a name have no page of their own. After `#`, their number alone leads to them: `hip-` with the number in Hipparcos, `hd-` with that of Henry Draper, `gaia-` with that of Gaia's fourth release, or `gl-` or `hr-` for the few without any of these. For example, 18 Scorpii: https://size-of-the-solar-system.fyi/#hip-79672
+
+Satellites that are only dots have no page either. `sat-` with the number in the catalog of the US Space Force leads to them, as long as they work: https://size-of-the-solar-system.fyi/#sat-7530
 
 For example, Voyager 1 at Saturn: https://size-of-the-solar-system.fyi/#at=saturn&view=top&km=4000000&turn=0,90&time=1980-11-12T23:45:00Z&card=voyager-1
 

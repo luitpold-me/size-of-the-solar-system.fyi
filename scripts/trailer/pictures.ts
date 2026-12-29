@@ -43,7 +43,7 @@ export const PICTURES: Record<string, Picture> = {
   'mimas': { utc: '2017-11-01T22:06:00Z', of: 'mimas', km: 1700, toward: 'saturn', from: [-17, 9], put: [0.2, -0.1], tall: { put: [0.2, -0.2], km: 1900 } },
   'io': { utc: '2019-08-02T06:51:00Z', of: 'io', km: 9500, toward: 'jupiter', from: [14, -3], put: [0.1, 0], tall: { km: 17000, from: [8, -8], put: [-0.25, -0.3] } },
   'earth-evening': { utc: '2026-12-25T16:33:10Z', of: 'earth', km: 17e3, from: [100, 14], put: [0.35, -0.25], tall: { km: 31e3, put: [0, -0.25] } },
-  'earth-evening-orbits': { utc: '2026-12-25T16:33:10Z', of: 'earth', km: 23e3, from: [118, 10], put: [0.3, 0], orbits: 'spacecraft', only: ['ISS orbit', 'Hubble orbit'], tall: { km: 33e3, put: [0, -0.15] } },
+  'earth-evening-orbits': { utc: '2026-12-25T16:33:10Z', of: 'earth', km: 23e3, from: [118, 10], put: [0.3, 0], orbits: 'spacecraft', only: ['ISS', 'Hubble'], tall: { km: 33e3, put: [0, -0.15] } },
   'earth-and-moon': { empty: true, utc: '2026-12-31T00:00:00Z', of: 'earth', km: 560e3, toward: 'moon', from: [-88, 5], put: [0.5, -0.1] },
   'pluto': { utc: '2015-07-14T11:50:00Z', of: 'pluto', km: 5200, from: [-18, 4], put: [0.35, 0] },
   'black-hole': { utc: '2026-12-25T16:33:10Z', of: 'sgra', km: 1.6e8, from: [118, 10], put: [0.25, 0], tall: { km: 2.8e8, put: [0, -0.1] } },

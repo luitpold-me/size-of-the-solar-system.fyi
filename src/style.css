@@ -242,17 +242,17 @@ h3 + .everything { border-top: 1px solid var(--rule); }
 #title .act > :not(.go, p, [aria-pressed='true']) { border: 1px solid var(--edge-line); background: var(--plate); backdrop-filter: var(--blur); }
 #title .act [data-icon] { width: var(--button); height: var(--button); }
 #title .act p { color: var(--dim); line-height: 2; }
-.go, .details, .up { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; text-align: left; white-space: nowrap; transition: background 0.12s, color 0.12s; }
+.go, .details, .swarm, .up { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; text-align: left; white-space: nowrap; transition: background 0.12s, color 0.12s; }
 .go { background: #fff; color: #000; font-weight: 600; }
 @media (hover: hover) { .go:hover { background: var(--signal); } }
 /* On white, a yellow ring would not be seen. */
 .go:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
-:is(.go, .details, .up) svg { width: 20px; height: 20px; }
-@media (hover: hover) { :is(.details, .up):hover { color: var(--signal); } }
+:is(.go, .details, .swarm, .up) svg { width: 20px; height: 20px; }
+@media (hover: hover) { :is(.details, .swarm, .up):hover { color: var(--signal); } }
 .either { display: grid; }
 .either > * { grid-area: 1 / 1; }
 .either > .off { visibility: hidden; }
-#title .details[aria-expanded='true'] { border-color: var(--signal); background: var(--signal); color: #000; }
+#title :is(.details[aria-expanded='true'], .swarm[aria-pressed='true']) { border-color: var(--signal); background: var(--signal); color: #000; }
 .text { min-height: 44px; padding: 0 12px; }
 @media (hover: hover) { .text:hover { color: var(--signal); } }
 .text[aria-pressed='true'] { background: var(--signal); color: #000; }
@@ -550,6 +550,9 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #title .act > button { gap: 8px; padding-inline: 11px; }
   #title .act [data-icon] { padding: 0; }
   #title .act svg { width: 16px; height: 16px; }
+  /* Beside two others, there is only room for its icon. */
+  #title .act > .swarm { justify-content: center; width: var(--button); padding: 0; }
+  #title .act > .swarm > span { display: none; }
   /* In line with the buttons of the title, which leave it the room. */
   #title .act { padding-right: 42px; }
   #title:not(:has(.act)) > .far { margin-right: 42px; }

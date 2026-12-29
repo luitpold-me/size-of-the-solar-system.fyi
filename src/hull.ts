@@ -11,12 +11,19 @@ export interface HullPart {
   hinge?: Hinge
   /** Where it begins and ends along the y axis, km. That axis stands upright in the first view. */
   tall: [low: number, high: number]
+  /** How far it reaches from the middle, km. */
+  far: number
   /** It was only there from or until then, days since J2000. */
   from?: number
   until?: number
 }
 /** What turns against the rest: around one of the axes of the spacecraft, at a place in km. */
 export interface Hinge {
+  /** Which of the angles of the spacecraft it follows, if there are several. */
+  turn?: number
+  /** The joint that this one sits on. It turns afterwards, and takes this one along. */
+  on?: Hinge
+
   at: number[]
   about: 0 | 1 | 2
   /** The axis for angles below 0, of wings that do both: fold back, and turn around their length. */
@@ -52,6 +59,12 @@ export function tallAt(info: HullInfo, t: number) {
   let [low, high] = [0, 0]
   info.parts.forEach(({ tall }, i) => there[i] && ([low, high] = [Math.min(low, tall[0]), Math.max(high, tall[1])]))
   return Math.min(-low, high)
+}
+
+/** How far it reaches from its middle at a moment, km, but for what is left out of the first view. */
+export function farAt(info: HullInfo, t: number) {
+  const there = partsAt(info, t)
+  return Math.min(info.frame ?? Infinity, info.parts.reduce((most, { far }, i) => (there[i] ? Math.max(most, far) : most), 0))
 }
 
 /** Steps of a place in a picture. It can lie beyond the edge, where the picture repeats. */
@@ -94,29 +107,74 @@ export function readHull(file: ArrayBuffer, { corners, parts }: HullInfo) {
 }
 export type Hull = ReturnType<typeof readHull>
 
-/** Turns the parts that have a hinge. Without one, nothing is copied. */
-export function bent(hull: Pick<Hull, 'position' | 'normal'>, nets: Uint32Array[], { parts, step }: HullInfo, bend: number) {
+/** How far the joints of a spacecraft are turned, in degrees: one angle, or several that `turn` tells apart. */
+export type Bend = number | readonly number[]
+
+/** Where a hinge, and all that it sits on, brings the three axes and the zero of the spacecraft, in steps of a coordinate. */
+function turnedBy(hinge: Hinge, step: number, bend: Bend) {
+  const rows = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]
+  for (let joint: Hinge | undefined = hinge; joint; joint = joint.on) {
+    const by = typeof bend === 'number' ? bend : bend[joint.turn ?? 0]
+    const below = joint.below !== undefined && by < 0
+    const about = below ? joint.below! : joint.about
+    const angle = ((below ? by : joint.by * by + joint.zero) * Math.PI) / 180
+    const [sin, cos] = [Math.sin(angle), Math.cos(angle)]
+    const [a, b] = [rows[(about + 1) % 3], rows[(about + 2) % 3]]
+    const [ma, mb] = [joint.at[(about + 1) % 3] / step, joint.at[(about + 2) % 3] / step]
+    for (let k = 0; k < 4; k++) {
+      const [x, y] = [a[k] - (k === 3 ? ma : 0), b[k] - (k === 3 ? mb : 0)]
+      a[k] = x * cos - y * sin + (k === 3 ? ma : 0)
+      b[k] = x * sin + y * cos + (k === 3 ? mb : 0)
+    }
+  }
+  return rows
+}
+
+const KNOWN = new WeakMap<Uint32Array[], [from: number, until: number][]>()
+/** Which corners belong to each part. They follow each other, and parts share none. */
+function cornersOf(nets: Uint32Array[]) {
+  let known = KNOWN.get(nets)
+  if (!known) {
+    known = nets.map((net) => {
+      let next = net[0] ?? 0
+      for (const c of net) if (c >= next) next = c + 1
+      return [net[0] ?? 0, next]
+    })
+    KNOWN.set(nets, known)
+  }
+  return known
+}
+/** The corners of the parts that have a hinge, from where and how many. */
+export function movable(nets: Uint32Array[], { parts }: HullInfo) {
+  const out: [from: number, count: number][] = []
+  cornersOf(nets).forEach(([from, until], i) => {
+    if (!parts[i].hinge || until === from) return
+    const last = out.at(-1)
+    if (last && last[0] + last[1] === from) last[1] += until - from
+    else out.push([from, until - from])
+  })
+  return out
+}
+
+type Corners = Pick<Hull, 'position' | 'normal'>
+/** Turns the parts that have a hinge. Without one, nothing is copied. With `into`, what this has made before, only they are written again. */
+export function bent(hull: Corners, nets: Uint32Array[], { parts, step }: HullInfo, bend: Bend, into?: Corners | null): Corners {
   if (!parts.some((p) => p.hinge)) return hull
-  const [position, normal] = [hull.position.slice(), hull.normal.slice()]
+  const { position, normal } = into ?? { position: hull.position.slice(), normal: hull.normal.slice() }
+  const corners = cornersOf(nets)
   parts.forEach(({ hinge }, i) => {
     if (!hinge) return
-    const below = hinge.below !== undefined && bend < 0
-    const about = below ? hinge.below! : hinge.about
-    const angle = ((below ? bend : hinge.by * bend + hinge.zero) * Math.PI) / 180
-    const [sin, cos] = [Math.sin(angle), Math.cos(angle)]
-    const [a, b] = [(about + 1) % 3, (about + 2) % 3]
-    const [ma, mb] = [hinge.at[a] / step, hinge.at[b] / step]
-    // Parts share no corners, but the triangles of one do.
-    let next = nets[i][0]
-    for (const c of nets[i]) {
-      if (c < next) continue
-      next = c + 1
-      const [x, y] = [hull.position[c * 3 + a] - ma, hull.position[c * 3 + b] - mb]
-      position[c * 3 + a] = Math.round(ma + x * cos - y * sin)
-      position[c * 3 + b] = Math.round(mb + x * sin + y * cos)
-      const [u, v] = [hull.normal[c * 3 + a], hull.normal[c * 3 + b]]
-      normal[c * 3 + a] = Math.round(u * cos - v * sin)
-      normal[c * 3 + b] = Math.round(u * sin + v * cos)
+    const [[ax, ay, az, a], [bx, by, bz, b], [cx, cy, cz, c]] = turnedBy(hinge, step, bend)
+    const until = corners[i][1] * 3
+    for (let at = corners[i][0] * 3; at < until; at += 3) {
+      const [x, y, z] = [hull.position[at], hull.position[at + 1], hull.position[at + 2]]
+      const [u, v, w] = [hull.normal[at], hull.normal[at + 1], hull.normal[at + 2]]
+      position[at] = Math.round(ax * x + ay * y + az * z + a)
+      position[at + 1] = Math.round(bx * x + by * y + bz * z + b)
+      position[at + 2] = Math.round(cx * x + cy * y + cz * z + c)
+      normal[at] = Math.round(ax * u + ay * v + az * w)
+      normal[at + 1] = Math.round(bx * u + by * v + bz * w)
+      normal[at + 2] = Math.round(cx * u + cy * v + cz * w)
     }
   })
   return { position, normal }

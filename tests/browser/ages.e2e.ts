@@ -363,6 +363,24 @@ test('from a star, and with ever faster time, the way leads to the timeline', as
   await expect(words(page)).toContainText('Gliese 710 passes the Sun at 0.17 light-years.')
 })
 
+test.describe('with all satellites', () => {
+  test.use({ storageState: settings({ satellites: true }) })
+  test('they are gone at other times, and come back with Earth', async ({ page }) => {
+    const dots = () => page.evaluate(() => window.app.satellites.near)
+    await page.goto('/#at=earth&view=free&km=90000&turn=30,20&card=earth')
+    await expect(title(page)).toHaveText('Earth', { timeout: 30000 })
+    await expect.poll(dots).toBe(true)
+    await search(page, 'stars over time')
+    await expect(flag(page)).toBeVisible({ timeout: 30000 })
+    expect(await dots()).toBe(false)
+    await line(page).focus()
+    await page.keyboard.press('End')
+    await expect(flag(page)).toHaveText('5 million years from now')
+    await search(page, 'earth')
+    await expect.poll(dots).toBe(true)
+  })
+})
+
 test('the years right after the data of the planets are there as well', async ({ page }) => {
   for (const at of [100, -140]) {
     await page.goto('about:blank')

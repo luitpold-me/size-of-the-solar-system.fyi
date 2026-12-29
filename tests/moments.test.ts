@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest'
-import { BODIES, isProbe, type BodyId } from '../src/bodies.ts'
+import { BODIES, isProbe, type BodyId, type ModelId } from '../src/bodies.ts'
 import { borderOf } from '../src/borders.ts'
+import models from '../src/data/craft.json'
+import { partsAt, type HullInfo } from '../src/hull.ts'
 import { momentsOf, stagingOf } from '../src/moments.ts'
-import { radiusOf } from '../src/system.ts'
+import { farOf, radiusOf } from '../src/system.ts'
 import { fromUnix } from '../src/time.ts'
 import { system } from './data.ts'
 
@@ -20,7 +22,7 @@ test('every probe has moments, in order, while there is data for it', () => {
   for (const id of probes) {
     const list = momentsOf(id, system)
     const { start, end } = system.span(id)
-    expect(list[0], id).toMatchObject({ text: 'Leaves Earth', t: start })
+    expect(list[0], id).toMatchObject({ text: id === 'hubble' ? 'Leaves the Space Shuttle' : id === 'chandra' ? 'Arrives in its orbit' : 'Leaves Earth', t: start })
     list.forEach((m, i) => {
       expect(m.t, `${id}, ${m.text}`).toBeLessThanOrEqual(end)
       if (i) expect(m.t, `${id}, ${m.text}`).toBeGreaterThan(list[i - 1].t)
@@ -110,4 +112,23 @@ test('a moment is shown so that both can be seen, at a pace that can be followed
       expect(pace, `${id}, ${m.text}`).toBeLessThanOrEqual(86400)
     }
   }
+})
+
+test('at every new part of a station, the model gets one, and the view is close enough to see it', () => {
+  let count = 0
+  for (const id of ['iss', 'mir', 'tiangong'] as const) {
+    const hull = (models as unknown as Record<ModelId, HullInfo>)[id]
+    for (const moment of momentsOf(id, system).filter(({ near }) => near === id)) {
+      const [before, after] = [-1, 1].map((minutes) => partsAt(hull, moment.t + minutes / 1440))
+      expect(after.some((there, i) => there !== before[i]), `${id}, ${moment.text}`).toBe(true)
+      const { center, km, pace } = stagingOf(id, moment, system, (of, t) => farOf(of, t))
+      expect([center, pace]).toEqual([id, 60])
+      expect(km).toBeGreaterThan(0.005)
+      expect(km).toBeLessThan(0.07)
+      count++
+    }
+  }
+  expect(count).toBe(24)
+  // The first modules of the ISS are far smaller than all of it.
+  expect(farOf('iss', at('1998-12-10')) * 3).toBeLessThan(farOf('iss', at('2026-12-01')))
 })

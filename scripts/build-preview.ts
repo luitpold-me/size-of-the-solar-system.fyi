@@ -91,7 +91,7 @@ const GLOBES = new Set<string>([...Object.keys(maps), ...Object.keys(shapes), 'v
 const todo = THINGS.filter(({ id }) => !only.length || only.includes(addressOf(id))).flatMap((thing) => {
   const { id } = thing
   const how = id === 'saturn' ? async () => SATURN : GLOBES.has(id) ? globe : 'leaving' in thing && thing.leaving ? leaving
-    : !('look' in thing) && !['iss', 'hubble'].includes(id) || id === 'sgra' ? async () => addressOf(id) + '/' : null
+    : !('look' in thing) || id === 'sgra' ? async () => addressOf(id) + '/' : null
   return how ? [{ thing, how }] : []
 })
 await mkdir('public/previews', { recursive: true })

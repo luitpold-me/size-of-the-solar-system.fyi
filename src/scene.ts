@@ -11,6 +11,7 @@ import { HAZES, HazeLoader, type HazeTables } from './hazes.ts'
 import { MAPS, MapLoader, RETRY_MS, loadPicture, type MapInfo, type Worn } from './maps.ts'
 import type { Path } from './paths.ts'
 import { RINGS, RINGS_FRAGMENT, RINGS_GLSL, ringLevels } from './rings.ts'
+import type { Bend } from './hull.ts'
 import type { Axes } from './rotation.ts'
 import { SHAPES, ShapeLoader } from './shapes.ts'
 import { AU_KM, add, dot, physical, reachOf, scale, type Light } from './system.ts'
@@ -667,8 +668,8 @@ export interface Solid {
   need?(reach: number): void
   /** Draws only what covers enough of a pixel to be seen. `pxPerKm` is measured at its own distance. */
   show(pxPerKm: number): void
-  /** `bend` is how far its moving parts are turned, in degrees. */
-  place(center: Vec3, axes: Axes, toSun: Vec3, b: Basis, t: number, bend: number): void
+  /** `bend` is how far its moving parts are turned, in degrees, and `sunlit` how much of the Sun no planet hides. */
+  place(center: Vec3, axes: Axes, toSun: Vec3, b: Basis, t: number, bend?: Bend, sunlit?: number): void
   /** Called before anything else is drawn. */
   drawShade(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void
   /** The shadows have to be drawn again. */
@@ -950,6 +951,12 @@ export class PathLine {
     this.mesh.frustumCulled = false
   }
 
+  /** Gives back what it holds on the graphics card. */
+  release() {
+    this.geometry.dispose()
+    ;(this.mesh.material as THREE.Material).dispose()
+  }
+
   private grow(points: number) {
     this.geometry.dispose()
     this.data = new Float32Array(Math.ceil(points * 1.3) * 4)
@@ -1018,32 +1025,48 @@ void main() {
 const CLOUD_FRAGMENT = /* glsl */ `
 in float vZ;
 uniform float uLight;
+uniform vec3 uColor;
 void main() {
   float r = length(gl_PointCoord - 0.5) * 2.0;
-  outColor = vec4(0.62, 0.66, 0.76, uLight * smoothstep(1.0, 0.4, r));
+  outColor = vec4(uColor, uLight * smoothstep(1.0, 0.4, r));
   gl_FragDepth = depthOf(vZ);
 }`
 /** Width of a dot on the screen. Seen are its middle parts only. */
 export const DOT = 1.9
 const dotSize = { value: 1 }
+/** Of what is nature. */
+const DOT_COLOR = new THREE.Vector3(0.62, 0.66, 0.76)
 
-/** A part of the small bodies, each a dot of the same size: a marker, far larger than what it stands for. */
+const SUN: Vec3 = [0, 0, 0]
+/** Many small bodies, each a dot of the same size: a marker, far larger than what it stands for. */
 export class Cloud {
   readonly mesh: THREE.Points
   /** The moment of the state it holds. */
   at = NaN
-  private readonly buffer: THREE.InterleavedBuffer
-  private readonly own = { uDays: { value: 0 }, uFocus: { value: new THREE.Vector3() }, uView: { value: new THREE.Matrix3() }, uLight: { value: 0 } }
+  private buffer!: THREE.InterleavedBuffer
+  private readonly own = { uDays: { value: 0 }, uFocus: { value: new THREE.Vector3() }, uView: { value: new THREE.Matrix3() }, uLight: { value: 0 }, uSun: { value: 0 } }
 
-  constructor(count: number, sun: number) {
+  /** `pull` is the mass of what they circle times the gravitational constant, au^3/day^2. */
+  constructor(count: number, pull: number, color?: string) {
+    const uColor = { value: color ? new THREE.Vector3(...new THREE.Color().setStyle(color, THREE.LinearSRGBColorSpace)) : DOT_COLOR }
+    this.mesh = new THREE.Points(new THREE.BufferGeometry(), material(CLOUD_VERTEX, CLOUD_FRAGMENT, { ...this.own, uColor, uSize: dotSize }, { transparent: true, depthWrite: false }))
+    this.mesh.frustumCulled = false
+    this.mesh.visible = false
+    this.resize(count, pull)
+  }
+
+  resize(count: number, pull: number) {
+    this.own.uSun.value = pull
     this.buffer = new THREE.InterleavedBuffer(new Float32Array(count * 6), 6).setUsage(THREE.DynamicDrawUsage)
-    const g = new THREE.BufferGeometry()
+    const g = this.mesh.geometry
+    g.dispose()
     g.setAttribute('place', new THREE.InterleavedBufferAttribute(this.buffer, 3, 0))
     g.setAttribute('speed', new THREE.InterleavedBufferAttribute(this.buffer, 3, 3))
     g.setDrawRange(0, count)
-    this.mesh = new THREE.Points(g, material(CLOUD_VERTEX, CLOUD_FRAGMENT, { ...this.own, uSun: { value: sun }, uSize: dotSize }, { transparent: true, depthWrite: false }))
-    this.mesh.frustumCulled = false
-    this.mesh.visible = false
+  }
+
+  get light() {
+    return this.own.uLight.value
   }
 
   set(state: Float32Array, at: number) {
@@ -1052,13 +1075,14 @@ export class Cloud {
     this.at = at
   }
 
-  draw(t: number, light: number, fade: number, { focus, basis: { right, up, forward } }: Frame) {
+  /** `center` is where what they circle is, km from the Sun. */
+  draw(t: number, light: number, fade: number, { focus, basis: { right, up, forward } }: Frame, [x, y, z]: Vec3 = SUN) {
     const { uDays, uFocus, uView, uLight } = this.own
     uLight.value += (light - uLight.value) * fade
     this.mesh.visible = uLight.value > 0.004
     if (!this.mesh.visible) return
     uDays.value = t - this.at
-    uFocus.value.set(focus[0] / AU_KM, focus[1] / AU_KM, focus[2] / AU_KM)
+    uFocus.value.set((focus[0] - x) / AU_KM, (focus[1] - y) / AU_KM, (focus[2] - z) / AU_KM)
     uView.value.set(...right, ...up, ...forward)
   }
 }
@@ -1086,7 +1110,7 @@ export class Dots {
     this.attribute = new THREE.BufferAttribute(this.places, 3).setUsage(THREE.DynamicDrawUsage)
     const g = new THREE.BufferGeometry()
     g.setAttribute('place', this.attribute)
-    this.mesh = new THREE.Points(g, material(DOT_VERTEX, CLOUD_FRAGMENT, { uLight: this.uLight, uSize: dotSize }, { transparent: true, depthWrite: false }))
+    this.mesh = new THREE.Points(g, material(DOT_VERTEX, CLOUD_FRAGMENT, { uLight: this.uLight, uColor: { value: DOT_COLOR }, uSize: dotSize }, { transparent: true, depthWrite: false }))
     this.mesh.frustumCulled = false
     this.mesh.visible = false
   }
@@ -1404,6 +1428,9 @@ export class SolarScene {
 
   add({ mesh }: { mesh: THREE.Object3D }) {
     this.guides.add(mesh)
+  }
+  remove({ mesh }: { mesh: THREE.Object3D }) {
+    this.guides.remove(mesh)
   }
 
   /** What lies behind everything else. */

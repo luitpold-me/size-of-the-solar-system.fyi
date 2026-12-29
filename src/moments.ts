@@ -8,7 +8,7 @@ import { fromUnix } from './time.ts'
 import { tr } from './words.ts'
 
 interface Entry {
-  /** What it comes close to. The Sun also stands for places in the solar system where nothing else is shown. */
+  /** What it comes close to, or itself if it gets a new part. The Sun also stands for places in the solar system where nothing else is shown. */
   near: BodyId | BorderId
   /** UTC. Only a date where no source has more. */
   at: string
@@ -184,7 +184,52 @@ const TABLE: Partial<Record<BodyId, Entry[]>> = {
     pass('enceladus', '2015-10-28T15:22', tr('Through the plume of Enceladus')),
     event('saturn', '2017-09-15T10:28', tr('Falls into Saturn')),
   ],
+  iss: [
+    event('iss', '1998-12-06', tr('Unity, its first module by NASA'), 'issParts'),
+    event('iss', '2000-07-26', tr('Zvezda, where its first crews live'), 'issParts'),
+    event('iss', '2000-12-04T19:00', tr('Its first two large panels open'), 'issOpen'),
+    event('iss', '2001-02-10', tr('Destiny, the lab by NASA'), 'issParts'),
+    event('iss', '2001-07-15', tr('Quest, its door to space'), 'issParts'),
+    event('iss', '2006-09-12', tr('Two more large panels, on its long truss'), 'issParts'),
+    event('iss', '2007-06-11', tr('Two more large panels, at the other end'), 'issParts'),
+    event('iss', '2008-02-11', tr('Columbus, the lab by ESA'), 'issParts'),
+    event('iss', '2008-06-03', tr('Kibo, the lab by Japan'), 'issParts'),
+    event('iss', '2009-03-19', tr('The last two of eight large panels'), 'issParts'),
+    event('iss', '2010-02-15', tr('Cupola, its window to Earth'), 'issParts'),
+    event('iss', '2016-05-28', tr('BEAM, a module that unfolds'), 'issParts'),
+    event('iss', '2021-07-29', tr('Nauka, the lab by Russia'), 'issParts'),
+    event('iss', '2026-11-05', tr('The last of eight new panels'), 'issParts'),
+  ],
+  mir: [
+    event('mir', '1987-04-12', tr('Kvant, with telescopes for X-rays'), 'mirParts'),
+    event('mir', '1989-12-08', tr('Kvant-2, with a door to space'), 'mirParts'),
+    event('mir', '1990-06-11', tr('Kristall, a lab for materials'), 'mirParts'),
+    event('mir', '1995-06-02', tr('Spektr, a lab to watch Earth'), 'mirDays'),
+    event('mir', '1995-11-15', tr('A port for the Space Shuttle'), 'mirDays'),
+    event('mir', '1996-04-27', tr('Priroda, its last module'), 'mirDays'),
+    event('earth', '2001-03-23T04:49', tr('An hour before it burns up'), 'mirEnd'),
+  ],
+  tiangong: [
+    event('tiangong', '2022-07-24T19:13', tr('The lab Wentian docks in front'), 'wentianDocks'),
+    event('tiangong', '2022-09-30T04:44', tr('Wentian moves to the side'), 'wentianMoves'),
+    event('tiangong', '2022-10-31T20:27', tr('The lab Mengtian docks in front'), 'mengtianDocks'),
+    event('tiangong', '2022-11-03T01:32', tr('Mengtian moves to the other side'), 'mengtianMoves'),
+  ],
+  // When the Space Shuttle, which is not shown, caught it.
+  hubble: [
+    event('earth', '1993-12-04', tr('Astronauts correct its sight')),
+    event('earth', '1997-02-13', tr('Second visit by astronauts')),
+    event('earth', '1999-12-22', tr('Third visit by astronauts')),
+    event('earth', '2002-03-03', tr('Fourth visit by astronauts, with new panels')),
+    event('earth', '2009-05-13', tr('Last visit by astronauts')),
+  ],
+  goes: [event('earth', '2025-04-07', tr('Becomes GOES East, above the Americas'))],
+  chandra: [],
 }
+/** Where the path begins later than the flight. */
+const BEGINS: Partial<Record<BodyId, string>> = { hubble: tr('Leaves the Space Shuttle'), chandra: tr('Arrives in its orbit') }
+/** For what gets a new part: a minute in one second. */
+const BUILDING = 60
 
 const AGAIN = ['', tr(' again'), tr(' a third time'), tr(' a fourth time'), tr(' a fifth time'), tr(' a sixth time'), tr(' a seventh time'), tr(' an eighth time')]
 const HOUR = 1 / 24
@@ -237,11 +282,12 @@ export function momentsOf(id: BodyId, system: SolarSystem): Moment[] {
     const times = (seen[near] = (seen[near] ?? 0) + 1)
     return { text: text ?? tr`Passes ${called(body)}${AGAIN[times - 1]}`, near, t: best, within: roundUp(length(way) - surface, surface), source }
   })
-  return [{ text: tr('Leaves Earth'), near: 'earth', t: system.span(id).start }, ...list]
+  return [{ text: BEGINS[id] ?? tr('Leaves Earth'), near: 'earth', t: system.span(id).start }, ...list]
 }
 
 /** How to watch a moment: around what, how many km the view shows, and how many seconds should pass in one. */
-export function stagingOf(id: BodyId, { near, t }: Moment, system: SolarSystem, least: (id: BodyId) => number) {
+export function stagingOf(id: BodyId, { near, t }: Moment, system: SolarSystem, least: (id: BodyId, t: number) => number) {
+  if (near === id) return { center: id, km: least(id, t), pace: BUILDING }
   const border = borderOf(near)
   const center = border ? 'sun' : (near as BodyId)
   const { start, end } = system.span(id)
@@ -249,6 +295,6 @@ export function stagingOf(id: BodyId, { near, t }: Moment, system: SolarSystem, 
   if (t === start) return { center, km: Math.max(LAUNCH_KM, length(way(t)) * 3), pace: 600 }
   const before = Math.min(t, end) - 60 / 86400
   const speed = length(sub(way(before + 60 / 86400), way(before))) / 60
-  const km = border ? border.unit * border.view : Math.max(length(way(t)) * 3, least(center))
+  const km = border ? border.unit * border.view : Math.max(length(way(t)) * 3, least(center, t))
   return { center, km, pace: Math.min(86400, km / 9 / speed) }
 }

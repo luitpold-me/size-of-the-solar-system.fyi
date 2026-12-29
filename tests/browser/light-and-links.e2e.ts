@@ -143,7 +143,8 @@ test('a flash of light meets the Moon, goes on and ends', async ({ page }) => {
   await page.evaluate((t) => window.app.setTime(t), left + 1.5 / 86400)
   await expect(page.locator('#title .far')).toContainText(/Reaches .* in \d/)
   await openDetails(page)
-  await expect(page.locator('#panel .body > dl')).toContainText('Moon, 1 of ')
+  // Before it, the light meets those that circle Earth. How many of them have a place depends on the day.
+  await expect(page.locator('#panel .body > dl')).toContainText(/Moon, [1-6] of /)
   // Another object can be chosen meanwhile. Leaving it leads back to the light.
   await page.evaluate(() => window.app.select('moon'))
   await expect(title(page)).toHaveText('Moon')
