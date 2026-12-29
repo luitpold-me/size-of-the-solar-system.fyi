@@ -341,11 +341,12 @@ for (const width of [360, 390, 412]) {
           text.selectNodeContents(el)
           const icon = el.querySelector('svg')
           const r = (el.matches('button') && icon ? icon : el.matches('time') ? text : el).getBoundingClientRect()
-          return { name: el.id || el.ariaLabel || el.tagName, l: r.left, r: r.right, t: r.top, b: r.bottom }
+          return { name: el.id || el.ariaLabel || el.tagName, clock: el.closest('#clock') !== null, l: r.left, r: r.right, t: r.top, b: r.bottom }
         })
       for (const a of shown) {
         if (a.l < 0 || a.r > innerWidth || a.t < 0 || a.b > innerHeight) found.push(`${a.name} is cut off`)
-        for (const b of shown) if (a.name < b.name && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b) found.push(`${a.name} covers ${b.name}`)
+        // The button on the clock lies over its words on purpose.
+        for (const b of shown) if (a.name < b.name && !(a.clock && b.clock) && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b) found.push(`${a.name} covers ${b.name}`)
       }
       return found
     })

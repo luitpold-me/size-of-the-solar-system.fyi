@@ -137,9 +137,9 @@ input { -webkit-user-select: text; user-select: text; }
 #clock { position: relative; display: grid; justify-items: end; margin: 0 12px 0 24px; font-size: 15px; line-height: 1.2; white-space: nowrap; }
 #clock span { color: var(--signal); font-size: 13px; }
 #now.off { display: none; }
-/* The date can be pressed. */
+/* The date can be pressed. A taller button would leave the screen on a phone. */
 #clock time { text-decoration: underline dotted 1px var(--soft); text-underline-offset: 4px; }
-#date { position: absolute; inset: 50% -4px auto -8px; height: max(100%, 44px); transform: translateY(-50%); background: none; }
+#date { position: absolute; inset: 50% -4px auto -8px; height: max(100%, 40px); transform: translateY(-50%); background: none; }
 @media (hover: hover) { #clock:has(#date:hover) time { color: var(--signal); } }
 #when { position: fixed; inset: calc(var(--edge) + var(--high) + var(--touch) + 4px) calc(var(--edge) + var(--right)) auto auto; width: 340px; padding: 16px 18px; border: 0; border-top: 1px solid #fff; background: #000; color: inherit; pointer-events: auto; }
 #when:popover-open { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
