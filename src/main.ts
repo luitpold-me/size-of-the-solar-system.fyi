@@ -307,7 +307,8 @@ async function start() {
 
   function goNow() {
     // Whoever looked at the sky from beside the Sun would find nothing there but the same sky without its years.
-    const [home, chart] = [ages && fromHome(), figure()]
+    const home = ages && fromHome()
+    const chart = home && figure()
     if (home) today('earth')
     jumpTo(now())
     gear = 1

@@ -33,7 +33,7 @@ const spots = (page: Page, ids: readonly string[]) => page.evaluate((ids) => {
 }, ids)
 /** From a star that is seen up close, step by step out to where the Sun is beside it. */
 async function outToSun(page: Page) {
-  const go = page.locator('#title .act .go')
+  const go = page.locator('#title .act .go').first()
   await expect(go).toHaveText(/With the Sun|Both stars/)
   if ((await go.innerText()) === 'Both stars') await go.click()
   await expect(go).toHaveText('With the Sun')
@@ -338,7 +338,7 @@ test('two stars of a pair circle each other, each with its name and card', async
   await frames(page, 20)
   await expect(label(page, 'Sirius')).toBeVisible()
   // One button leads from the pair out to the Sun, and from there to the star and out again.
-  const go = page.locator('#title .act .go')
+  const go = page.locator('#title .act .go').first()
   await expect(go).toHaveText('With the Sun')
   await go.click()
   await expect(label(page, 'Sun')).toBeVisible()
