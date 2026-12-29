@@ -138,7 +138,8 @@ export class References {
       const number = this.used.indexOf(id) + 1
       const a = link(sourceUrl(id, this.about), String(number))
       a.title = tr`Source ${number}: ${SOURCES[id].label}`
-      a.ariaLabel = a.title
+      // Heard after every value, so it is short. The rest is its description.
+      a.ariaLabel = tr`Source ${number}`
       el.append(a)
     }
     return el

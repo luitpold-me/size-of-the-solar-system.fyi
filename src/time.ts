@@ -22,5 +22,8 @@ export function toUnix(t: number) {
   return tdb - offsetAt(tdb - offsetAt(tdb))
 }
 
+/** The moment as the browser counts it. Rounded, because the way there and back can lose a millionth of a second, and with it a whole minute on the clock. */
+export const dateAt = (t: number) => new Date(Math.round(toUnix(t) * 1000))
+
 export const now = () => fromUnix(Date.now() / 1000)
 export const RANGE = { start: fromUnix(Date.UTC(1950, 0, 1) / 1000), end: fromUnix(Date.UTC(2100, 0, 1) / 1000) }

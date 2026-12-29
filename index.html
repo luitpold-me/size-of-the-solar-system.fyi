@@ -107,7 +107,7 @@
           <button data-icon="free" data-mode="free" aria-describedby="about-free" aria-label="Free view" data-key="3"><small>Free</small><span id="about-free">Turn it, and fly through it</span></button>
           <button id="row-button" data-icon="row" data-mode="row" aria-describedby="about-row" aria-label="Sizes side by side" data-key="4"><small>Sizes</small><span id="about-row">The planets, without the distances</span></button>
           <button id="turn" data-icon="turn" aria-label="Turn by 90°" data-key="E"><small>Turn</small><span>By 90°</span></button>
-          <button id="hide" data-icon="hide" aria-describedby="about-hide" aria-label="Nothing but space" data-key="U"><small>Hide</small><span id="about-hide">No names, no words, no controls</span></button>
+          <button id="hide" data-icon="hide" aria-describedby="about-hide" aria-label="Hide all but space" data-key="U"><small>Hide</small><span id="about-hide">No names, no lines, no controls</span></button>
         </div>
       </div>
       <div class="end">
@@ -118,7 +118,9 @@
           <button id="share" data-icon="share" aria-label="Share this view" data-key="C"><small>Share</small></button>
         </div>
         <div id="time" role="group" aria-label="Time">
-          <p id="clock"><time></time><span></span></p>
+          <!-- The button lies on top of the clock. Its name stays the same while time runs, or a screen reader would never stop. -->
+          <p id="clock"><time id="shown"></time><span aria-live="polite"></span><button id="date" popovertarget="when" aria-label="Go to a date" aria-describedby="shown" data-key="T"></button></p>
+          <form id="when" popover></form>
           <button data-icon="now" id="now" aria-label="Back to now" data-key="N"><small>Now</small></button>
           <button data-icon="slower" id="slower" aria-label="Slower, then backward" data-key=","><small>Slower</small></button>
           <button data-icon="pause" id="play" aria-label="Pause" data-key="Space"><small>Pause</small></button>
@@ -145,6 +147,8 @@
     <div id="messages">
       <p id="status" role="status" aria-live="polite"></p>
       <p id="hint"></p>
+      <!-- Only for screen readers: what others see pass by. -->
+      <p id="spoken" class="unseen" aria-live="polite"></p>
     </div>
 
     <div id="search" role="search" hidden></div>

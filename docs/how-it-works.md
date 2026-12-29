@@ -402,7 +402,7 @@ The name of what is chosen stands large in space, with one line about it and wha
 
 [`src/scale.ts`](../src/scale.ts)
 
-How much space the screen shows from top to bottom, on a logarithmic ruler along the lower edge, with stops at sizes that many people know. A stop leads to what it names. Dragging the ruler zooms, and the arrow keys do the same. On a phone the ruler moves below its flag, with arrows where it goes on, and the stops for the whole system and the galaxy wait at its ends. An option hides it. While somebody rides a light, it is the way from the Sun instead, with the planets at their true shares of it.
+How much space the screen shows from top to bottom, on a logarithmic ruler along the lower edge, with stops at sizes that many people know. In the free view, where sizes only hold at one distance, that is the edge of what is in focus (`depthOf` in [`src/camera.ts`](../src/camera.ts)): the rim of a globe, or the ground at the edge of the screen once the globe is larger than that. A stop leads to what it names. Dragging the ruler zooms, and the arrow keys do the same. On a phone the ruler moves below its flag, with arrows where it goes on, and the stops for the whole system and the galaxy wait at its ends. An option hides it. While somebody rides a light, it is the way from the Sun instead, with the planets at their true shares of it.
 
 ### Signs
 
@@ -464,9 +464,9 @@ American English is written in the code, and Vietnamese in a dictionary whose ke
 
 ### Units and time
 
-[`src/units.ts`](../src/units.ts), [`src/main.ts`](../src/main.ts)
+[`src/units.ts`](../src/units.ts), [`src/when.ts`](../src/when.ts), [`src/main.ts`](../src/main.ts)
 
-Metric and 24 hours, with US units and 12 hours as options. Values are converted first and rounded then. The clock shows the time of the place where the visitor is, as the browser knows it. Dates in texts and links are in UTC, the same for everybody. Light-years, astronomical units, and wavelengths in millimeters stay as they are.
+Metric and 24 hours, with US units and 12 hours as options. Values are converted first and rounded then. The clock shows the time of the place where the visitor is, as the browser knows it. A press on it, or the key T, opens a field for any other date. It is the one that the browser brings, so it works by typing, with a wheel, or with a calendar, whatever people know from their device. From the chosen date on, time runs at its normal pace. A screen reader hears every change of the pace, but not the running clock. Dates in texts and links are in UTC, the same for everybody. Light-years, astronomical units, and wavelengths in millimeters stay as they are.
 
 ## The site
 

@@ -40,6 +40,7 @@ export class Lead {
   constructor(root: Element, calm: () => boolean) {
     this.calm = calm
     const sheet = svg('svg', 'leaders')
+    sheet.ariaHidden = 'true'
     sheet.append(this.line, this.ray, this.brackets)
     root.append(sheet)
     // For the way in, which goes along the whole line however long it is.

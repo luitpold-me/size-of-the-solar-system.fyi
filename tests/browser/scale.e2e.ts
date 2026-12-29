@@ -123,13 +123,18 @@ test('in the free view the scale goes to the ground and no further', async ({ pa
   await goTo(page, 'mars')
   await expect(flag(page)).toContainText('at Mars')
   await expect(track(page)).toHaveAttribute('aria-valuetext', /at Mars, top to bottom$/)
-  const before = length(await eyeFrom(page, 'mars'))
+  // Mars fits on the screen, so its rim counts, which is a bit closer than its center.
+  const rim = async () => { const far = length(await eyeFrom(page, 'mars')); return far - 3396.2 ** 2 / far }
+  const before = await rim()
+  expect(Number(await track(page).getAttribute('aria-valuenow'))).toBeCloseTo(Math.log10(2 * TAN * before), 1)
   await track(page).focus()
   await page.keyboard.press('ArrowUp')
-  await expect.poll(async () => length(await eyeFrom(page, 'mars')) / before).toBeCloseTo(10 ** 0.1, 2)
+  await expect.poll(async () => (await rim()) / before).toBeCloseTo(10 ** 0.1, 2)
   await page.keyboard.press('Home')
   await expect.poll(async () => length(await eyeFrom(page, 'mars')) / 3389.5).toBeLessThan(1.08)
   expect(length(await eyeFrom(page, 'mars')) / 3389.5).toBeGreaterThan(1.04)
+  // Down here it is the ground: from 170 km above it, about 140 km from top to bottom.
+  await expect.poll(async () => 10 ** Number(await track(page).getAttribute('aria-valuenow'))).toBeLessThan(160)
   const { x, y } = await box(page)
   await page.mouse.move(x + 300, y + 8)
   await page.mouse.wheel(0, 400)

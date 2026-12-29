@@ -134,9 +134,20 @@ input { -webkit-user-select: text; user-select: text; }
 #bar { position: fixed; inset: calc(var(--edge) + var(--high)) 0 auto; z-index: 1; display: flex; justify-content: space-between; padding: 0 calc(var(--edge) + var(--right)) 0 calc(var(--edge) + var(--left)); pointer-events: none; }
 #views, .end > div { display: flex; align-items: center; background: #000; pointer-events: auto; }
 .end { display: flex; }
-#clock { display: grid; justify-items: end; margin: 0 12px 0 24px; font-size: 15px; line-height: 1.2; white-space: nowrap; }
+#clock { position: relative; display: grid; justify-items: end; margin: 0 12px 0 24px; font-size: 15px; line-height: 1.2; white-space: nowrap; }
 #clock span { color: var(--signal); font-size: 13px; }
-#clock span:empty, #now.off { display: none; }
+#now.off { display: none; }
+/* The date can be pressed. */
+#clock time { text-decoration: underline dotted 1px var(--soft); text-underline-offset: 4px; }
+#date { position: absolute; inset: 50% -4px auto -8px; height: max(100%, 44px); transform: translateY(-50%); background: none; }
+@media (hover: hover) { #clock:has(#date:hover) time { color: var(--signal); } }
+#when { position: fixed; inset: calc(var(--edge) + var(--high) + var(--touch) + 4px) calc(var(--edge) + var(--right)) auto auto; width: 340px; padding: 16px 18px; border: 0; border-top: 1px solid #fff; background: #000; color: inherit; pointer-events: auto; }
+#when:popover-open { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+#when label { font-size: 17px; }
+#when :is(label, p) { grid-column: 1 / -1; }
+#when p { color: var(--dim); font-size: 13px; }
+/* Smaller text would make an iPhone zoom in. */
+#when input { min-width: 0; height: 44px; padding: 0 10px; border: 1px solid var(--dim); border-radius: 0; background: none; color: var(--ink); font: 400 16px var(--face), system-ui, sans-serif; color-scheme: dark; }
 
 /* ---- search: there only while somebody searches ---- */
 /* Everything in it keeps the same distance from both edges, and names beside a disk, the field, and the title of a list the one after it. */
@@ -499,6 +510,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #time { position: fixed; inset: 0 0 auto; padding: var(--high) calc(4px + var(--right)) 0 var(--left); }
   #clock { flex: 1; display: flex; flex-wrap: wrap; gap: 0 10px; justify-items: start; margin: 0 4px 0 16px; font-size: 13px; }
   #clock span { font-size: 12px; }
+  #when { inset: calc(var(--high) + var(--touch)) 0 auto; width: auto; padding-inline: max(16px, (100vw - 560px) / 2); }
   /* All four, next to the longest date. */
   #time [data-icon] { flex: 0 1 44px; min-width: 36px; height: 42px; }
   #time svg { width: 18px; height: 18px; }

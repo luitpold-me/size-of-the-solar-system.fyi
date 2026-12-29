@@ -4,7 +4,7 @@ import type { Vec3 } from './ephemeris.ts'
 import type { Bend } from './hull.ts'
 import type { Sets } from './sets.ts'
 import { AU_KM, add, dot, length, physical, scale, sub, unit, type BodyId, type SolarSystem } from './system.ts'
-import { fromUnix } from './time.ts'
+import { RANGE, fromUnix } from './time.ts'
 
 const RAD = Math.PI / 180
 const CE = Math.cos(OBLIQUITY)
@@ -60,6 +60,20 @@ export function bodyAxes(id: BodyId, t: number): Axes {
     toEcliptic(-sw * nx + cw * qx, -sw * ny + cw * qy, cw * qz),
     toEcliptic(cd * ca, cd * sa, sd),
   ]
+}
+
+/**
+ * How far its axis leans from that of its way around the Sun, in degrees. Above 90, it turns against the direction in
+ * which it circles. Null where nobody knows the axis.
+ */
+export function tiltOf(id: BodyId, t: number, system: SolarSystem) {
+  const { model, spinDays } = physical(id) ?? {}
+  if (id === 'sun' || !model || !spinDays) return null
+  // Of the center of mass, or Pluto would swing it by a third of a degree. On the last day, a step back.
+  const step = t + 1 > RANGE.end ? -1 : 1
+  const center = (when: number) => system.curve(id).position(when)
+  const orbit = scale(unit(cross(center(t), center(t + step))), step * Math.sign(spinDays))
+  return Math.acos(dot(bodyAxes(id, t)[2], orbit)) / RAD
 }
 
 /** Earth's equator at a moment: toward the spring point, 90 degrees further east, and toward the north pole. */

@@ -50,6 +50,12 @@ export function writeView(v: View) {
   return parts.join('&')
 }
 
+/** The stop of the tour that a link leads to, counted from 0, or null. The tour itself is what the address stands for. */
+export function stopIn(hash: string) {
+  const stop = Number(new URLSearchParams(hash.replace(/^#/, '')).get('stop'))
+  return Number.isInteger(stop) && stop > 0 ? stop - 1 : null
+}
+
 /** Whether a link asks for a date for which there is no data. */
 export function outOfRange(hash: string) {
   const t = fromUnix(Date.parse(new URLSearchParams(hash.replace(/^#/, '')).get('time') ?? '') / 1000)
