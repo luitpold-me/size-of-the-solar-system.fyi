@@ -29,6 +29,9 @@ const LIGHT = 0.8
 /** Whether a link asks for one of them, like `sat-900`. */
 export const isListed = (link: string) => /(?:^#?|[=&/])sat-\d/.test(link)
 
+/** As somebody types it, without spaces and dashes. */
+const typed = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+
 const between = ([from, to]: number[], x: number) => Math.max(0, Math.min(1, Math.log(x / from) / Math.log(to / from)))
 
 /** All active satellites but those that have a marker: dots, each at its place at this moment. */
@@ -42,6 +45,7 @@ export class Satellites {
   private wanted = NaN
   private file: ArrayBuffer | null = null
   private swarm: Swarm | null = null
+  private typed: string[] | null = null
   /** The number of each that has a card by now. */
   private readonly met = new Set<number>()
   private state: Float32Array | null = null
@@ -109,9 +113,12 @@ export class Satellites {
   get here() {
     return this.file !== null
   }
-  /** Whether there is anything to say about where they are at a moment. */
-  covers(t: number) {
-    return t >= this.made - BEFORE && t <= this.made + AHEAD
+  /** From when to when there is anything to say about where they are. */
+  get start() {
+    return this.made - BEFORE
+  }
+  get end() {
+    return this.made + AHEAD
   }
 
   /** `aids` is how much light they have, 0 to 1, `rate` in seconds per second, and `kmPerPx` the scale at Earth. */
@@ -121,7 +128,7 @@ export class Satellites {
     this.t = t
     this.near = height < WIDE[1] && Math.hypot(center[0] - f.focus[0], center[1] - f.focus[1], center[2] - f.focus[2]) < AWAY
     if (aids > 0 && this.near && !this.coming && !this.lost) this.load()
-    const shown = aids > 0 && this.near && height > CLOSE[0] && this.here && this.covers(t) && Math.abs(rate) < FAST
+    const shown = aids > 0 && this.near && height > CLOSE[0] && this.here && t >= this.start && t <= this.end && Math.abs(rate) < FAST
     if (shown) {
       const step = Math.round(t * STEPS_PER_DAY)
       if (step !== this.wanted) this.ask({ step })
@@ -198,9 +205,22 @@ export class Satellites {
     const [, year, launch] = /^(\d{4})-(\d{3})/.exec(launches[place]) ?? []
     meetSatellite({ id, number, name: names[place], ...(year && { launch: { year: Number(year), number: Number(launch) } }) })
     learn(id, { orbitDays: 1 / set.turns, from: {} })
-    const meta: SetsMeta = { id, target: String(number), center: '500@399', kind: 'sets', offset: 0, count: 1, days: 1 / set.turns, start: Math.min(this.made - BEFORE, set.epoch), end: set.epoch + lastsFor(set), measured: set.epoch, worstKm: NaN, typicalKm: NaN }
+    const meta: SetsMeta = { id, target: String(number), center: '500@399', kind: 'sets', offset: 0, count: 1, days: 1 / set.turns, start: Math.min(this.start, set.epoch), end: set.epoch + lastsFor(set), measured: set.epoch, worstKm: NaN, typicalKm: NaN }
     this.system.add(id, new Sets(meta, [set]), 'earth')
     return id
+  }
+  /** Those whose name has something in it, or whose number it is. The ones that begin with it come first. Nothing is loaded for that. */
+  find(query: string) {
+    const asked = typed(query)
+    if (asked.length < 3 || !this.file) return []
+    const { names, numbers } = (this.swarm ??= readSwarm(this.file))
+    this.typed ??= names.map(typed)
+    const hits: { id: string; name: string; kind: string; at: number }[] = []
+    this.typed.forEach((name, i) => {
+      const at = String(numbers[i]) === asked ? -1 : name.indexOf(asked)
+      if (at >= 0 || String(numbers[i]) === asked) hits.push({ id: `sat-${numbers[i]}`, name: names[i], kind: 'Satellite', at: Math.min(at, 1) })
+    })
+    return hits.sort((a, b) => a.at - b.at)
   }
   /** One of them by its short name, like `sat-900`. */
   known(link: string): BodyId | undefined {

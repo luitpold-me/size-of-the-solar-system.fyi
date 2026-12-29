@@ -63,7 +63,7 @@ describe('what circles Earth', () => {
     expect(tilt).toBeGreaterThan(41)
     expect(tilt).toBeLessThan(43)
     // Its place in the east: 75.2° west, by section 2 of https://www.ospo.noaa.gov/resources/documents/GOES-RSeriesDataBook.pdf.
-    expect(value('goes', 'Stands above the equator at', '2026-06-01')).toBe('75° west')
+    expect(value('goes', 'Stays above the equator at', '2026-06-01')).toBe('75° west')
     expect(Math.abs(altitude('goes', at('2026-06-01'), system) - 35786)).toBeLessThan(60)
   })
 

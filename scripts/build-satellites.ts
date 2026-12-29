@@ -10,7 +10,7 @@
  * CelesTrak renews its lists every two hours, wants each of them asked for only once, and no more questions after an error:
  * https://celestrak.org/usage-policy.php. So nothing is tried again here.
  */
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import ways from '../src/data/near.json' with { type: 'json' }
 import { KEYS, LIVE, STEPS, packSwarm, readSwarm, type ElementSet, type NearFile, type Swarm } from '../src/set-files.ts'
@@ -171,7 +171,7 @@ async function live(out: string, made: number) {
 }
 
 async function bundled(made: number) {
-  const { near, swarm } = listOf(await ask(LIST, option('--from')), made)
+  const { swarm } = listOf(await ask(LIST, option('--from')), made)
   const file = packed(swarm)
   await writeFile(new URL('../src/data/satellites.bin', import.meta.url), file)
   // Everything that has ever been cataloged, with the days on which it came and went. For a fragment, CelesTrak has the launch of what it
@@ -196,12 +196,14 @@ async function bundled(made: number) {
   const [day] = last.toISOString().split('T')
   const alone = catalog.filter(({ until }) => !until || until >= day).length
   if (Math.abs(months.at(-1)![0] / alone - 1) > 0.03) throw new Error(`${months.at(-1)![0]} objects, but CelesTrak has ${alone}`)
-  await writeFile(new URL('../src/data/orbiters.json', import.meta.url), `${JSON.stringify({ made, from: [1957, 11], active: swarm.sets.length + near.length, months })}\n`)
+  await writeFile(new URL('../src/data/orbiters.json', import.meta.url), `${JSON.stringify({ made, from: [1957, 11], active: swarm.sets.length, months })}\n`)
   console.log(`${swarm.sets.length} satellites in ${(file.length / 1024).toFixed(0)} KB, ${months.length} months, now ${months.at(-1)!.join(' objects, ')} satellites`)
 }
 
 if (import.meta.main ?? process.argv[1]?.endsWith('build-satellites.ts')) {
-  const now = Math.floor(Date.now() / 1000)
+  const from = option('--from')
+  // A list that was downloaded before is as old as its file.
+  const now = Math.floor((from ? (await stat(from)).mtimeMs : Date.now()) / 1000)
   const out = option('--live')
   await (out ? live(out, now) : bundled(now))
 }

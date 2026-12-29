@@ -548,6 +548,7 @@ const wider = (id: BodyId, digits: number) => formatKm(2 * (outlineOf(id) - radi
 
 /** Everything else worth knowing about a picture, or the lack of one. The brightened night side is added where it applies. */
 const NOTES: Partial<Record<BodyId, Note[]>> = {
+  earth: [{ text: tr('Its satellites, if they are switched on, are dots. Those show where each is, not how large. In truth, they are thousands of times smaller.'), source: ['celestrak'] }],
   'star-betelgeuse': [{ text: tr('Its distance is disputed. This one was measured with radio telescopes and the Hipparcos satellite. A model of how the star swells and shrinks puts it at about 550 light-years.'), source: ['harper', 'joyce'] }],
   'star-deneb': [{ text: tr('Its distance is disputed. This one is from the Hipparcos satellite. Its spectrum says about 2,600 light-years, and then it would be 1.7 times as large.'), source: ['schiller2008'] }],
   'star-rigel': [{ text: tr('It is too bright for the Gaia satellite, so this is the distance of its faint companion. The older Hipparcos satellite measured Rigel itself, less exactly, at 790 to 950 light-years.'), source: ['dr4', 'hipparcos'] }],
@@ -820,7 +821,7 @@ const CRAFT: Record<ModelId, { by: SourceId | SourceId[]; what?: string; size: O
 
 const inUTC = (options: Intl.DateTimeFormatOptions) => (t: number) => dateIn(new Date(toUnix(t) * 1000), options)
 export const monthOf = inUTC({ month: 'long', year: 'numeric' })
-const dayOf = inUTC({ month: 'long', day: 'numeric', year: 'numeric' })
+export const dayOf = inUTC({ month: 'long', day: 'numeric', year: 'numeric' })
 export const shortDay = inUTC({ month: 'short', day: 'numeric', year: 'numeric' })
 export const monthDay = inUTC({ month: 'long', day: 'numeric' })
 
@@ -1023,7 +1024,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   const { first } = SHAPED[id] ?? {}
   const notes: Note[] = first ? [first] : []
   if (satelliteOf(id)) return [
-    path(tr`Its place is calculated from the orbit that was measured on ${dayOf(setsOf(id, system)!.measured)}. For a day or two, that is good to a few km, and after two weeks to some hundred.`, 'celestrak', 'satelliteModel'),
+    path(tr`Its place is calculated from the orbit that was measured on ${dayOf(setsOf(id, system)!.measured)}. For a day or two, it is right to within a few km. After two weeks, it can be off by a few hundred.`, 'celestrak', 'satelliteModel'),
     { text: tr('Each satellite is a dot here, thousands of times larger than it is. Up close, there is nothing to see.'), source: ['celestrak'] },
   ]
   if (isProbe(id)) {
@@ -1301,7 +1302,7 @@ function lowFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fac
       { label: tr('At its closest'), value: tr`About ${formatKm(close - wide, 2)}`, source: from, main: true },
       { label: tr('At its farthest'), value: tr`About ${formatKm(far - wide, 3)}`, source: from, main: true },
     ] : []),
-    ...(stands ? [{ label: tr('Stands above the equator at'), value: standsAt(id, t, system), source: [...from, 'pck'], main: true } as Fact] : []),
+    ...(stands ? [{ label: tr('Stays above the equator at'), value: standsAt(id, t, system), source: [...from, 'pck'], main: true } as Fact] : []),
     { label: tr('Speed around Earth'), value: formatSpeed(length(sets.flight(t)), 3), source: from, main: true },
     { label: tr('One orbit takes'), value: formatDuration(Math.round(86400 / turns)), source: from, main: true },
     { label: tr`By car at ${CAR.speed}`, value: roughly(height / CAR.kmS), source: [data, CAR.source], main: true },

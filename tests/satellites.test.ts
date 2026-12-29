@@ -32,7 +32,7 @@ describe('the list of satellites', () => {
   test('has thousands of them, each with a number, a name, and an orbit that can be', () => {
     const { numbers, names, launches, sets } = swarm
     expect(sets.length).toBeGreaterThan(10000)
-    expect(orbiters.active).toBe(sets.length + near.filter(({ id }) => id !== 'mir@earth').length)
+    expect(orbiters.active).toBe(sets.length)
     expect(new Set(numbers).size).toBe(sets.length)
     for (const list of [numbers, names, launches]) expect(list.length).toBe(sets.length)
     names.forEach((name, i) => expect(name.trim(), String(numbers[i])).not.toBe(''))
@@ -147,9 +147,9 @@ describe('a satellite with a card', () => {
     expect(value(known(swarm.numbers[small]), 'Set free from')).toBe('ISS')
     // Once around in a day, but tilted by 60°: its place on the ground draws an eight.
     const tilted = swarm.sets.findIndex(({ turns, tilt }) => Math.abs(turns - 1.0027) < 0.001 && tilt > 20)
-    expect(value(known(swarm.numbers[tilted]), 'Stands above the equator at')).toBeUndefined()
+    expect(value(known(swarm.numbers[tilted]), 'Stays above the equator at')).toBeUndefined()
     const still = swarm.sets.findIndex(({ turns, tilt }) => Math.abs(turns - 1.00274) < 0.0001 && tilt < 0.1)
-    expect(value(known(swarm.numbers[still]), 'Stands above the equator at')).toMatch(/^\d+° (west|east)$/)
+    expect(value(known(swarm.numbers[still]), 'Stays above the equator at')).toMatch(/^\d+° (west|east)$/)
   })
   test('is not found by a number that is not in the list', () => {
     for (const link of ['sat-1', 'sat-', 'sat-99999999999', 'hip-7530', 'sat-7530x']) expect(all.known(link)).toBeUndefined()

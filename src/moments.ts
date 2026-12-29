@@ -223,7 +223,7 @@ const TABLE: Partial<Record<BodyId, Entry[]>> = {
     event('earth', '2002-03-03', tr('Fourth visit by astronauts, with new panels')),
     event('earth', '2009-05-13', tr('Last visit by astronauts')),
   ],
-  goes: [event('earth', '2025-04-07', tr('Takes over the watch in the east'))],
+  goes: [event('earth', '2025-04-07', tr('Becomes GOES East, above the Americas'))],
   chandra: [],
 }
 /** Where the path begins later than the flight. */

@@ -20,7 +20,7 @@ import { basisOf, Camera, FOV, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toVi
 import { Craft, Hangar, SIDES } from './craft.ts'
 import { Dust } from './dust.ts'
 import { loadCurves, type Curve, type EphemerisManifest, type SetsMeta, type Vec3 } from './ephemeris.ts'
-import { SOURCES, absence, facts, formatAu, formatDuration, formatFar, lightTime, monthOf, nightNotes, noteOf, orbitFacts, orbitNotes, roughly, shortDay, yearLeft, type Fact } from './facts.ts'
+import { SOURCES, absence, dayOf, facts, formatAu, formatDuration, formatFar, lightTime, monthOf, nightNotes, noteOf, orbitFacts, orbitNotes, roughly, shortDay, yearLeft, type Fact } from './facts.ts'
 import { FIGURES, figureOf, meaning, shapeOf, sideOf, type Figure, type FigureId } from './figures.ts'
 import { FAINT_RINGS } from './faint-rings.ts'
 import { CLUSTERS, clusterOf } from './clusters.ts'
@@ -39,7 +39,7 @@ import { Menu, type Settings } from './menu.ts'
 import { momentsOf, stagingOf, type Moment } from './moments.ts'
 import { BASICS, GUIDES, OVERVIEW_KM, type Guide } from './guides.ts'
 import { orbitersAt } from './orbiters.ts'
-import { ORBITS, altitude, orbitOf, ringOf, setsOf } from './orbits.ts'
+import { ORBITS, altitude, heightOf, orbitOf, ringOf, setsOf } from './orbits.ts'
 import { Outlines } from './outlines.ts'
 import { PACES } from './paces.ts'
 import { circle, pathOf, swingOf, type Line } from './paths.ts'
@@ -1869,6 +1869,8 @@ async function start() {
           up.ariaLabel = tr`Go to ${called(parent)}`
           content[2].append(up)
         }
+        // A dot leads back to what it circles.
+        if (satelliteOf(id)) content[2].append(mainButton('overview', info('earth').name, () => select('earth'), 'up'))
         if (craft) content[2].append(craft.el)
         if (others) content[2].append(others)
         return {
@@ -1900,8 +1902,8 @@ async function start() {
           update() {
             const ring = ringOf(orbitOf(id)!, t, system)
             if (!ring) return
-            const [height, , takes] = orbitFacts(ring)
-            tell(far, tr`${height.value} above the ground, and one round takes ${takes.value}. Where on its orbit it will be, nobody can say so far ahead.`)
+            const [, , takes] = orbitFacts(ring)
+            tell(far, tr`About ${formatKm(Math.round(heightOf(ring)))} above the ground, and one orbit takes ${takes.value}. Its place on the orbit is only known here until ${dayOf(system.span(id).end)}.`)
           },
         }
       }
@@ -2038,8 +2040,10 @@ async function start() {
       el.append(node('b', '', m.text, ...(more ? [node('small', '', more)] : [])), node('time', '', shortDay(m.t)))
       return el
     })
-    const note = node('p', 'more', tr('Distances count from the surface or the clouds.'), refs.cite(['horizons', 'pck', 'wikipedia', ...list.flatMap((m) => m.source ?? [])]),
-      list.some((m) => m.dayOnly) ? tr(' Where only the day is known, the view goes to noon.') : '')
+    const [far, noon] = [list.some((m) => m.within), list.some((m) => m.dayOnly)]
+    const cite = refs.cite(['horizons', 'pck', 'wikipedia', ...list.flatMap((m) => m.source ?? [])])
+    const note = far || !noon ? node('p', 'more', tr('Distances count from the surface or the clouds.'), cite, noon ? tr(' Where only the day is known, the view goes to noon.') : '')
+      : node('p', 'more', tr(' Where only the day is known, the view goes to noon.').trim(), cite)
     return [foldOf('moments', [tr('Moments of its flight'), node('span', '', String(list.length))], ...rows, note)]
   }
 
@@ -2312,7 +2316,9 @@ async function start() {
 
   // ---- satellites -------------------------------------------------------------------------
   /** Why there are none to see, although somebody wants to. */
-  const missing = () => (!satellites.near || row ? 'away' : !satellites.here ? 'file' : !satellites.covers(t) ? 'date' : Math.abs(rate()) >= FAST ? 'pace' : '')
+  const missing = () => (!satellites.near || row ? 'away' : !satellites.here ? 'file' : t < SPUTNIK ? 'none' : t < satellites.start ? 'past' : t > satellites.end ? 'later' : Math.abs(rate()) >= FAST ? 'pace' : '')
+  /** On this day, there was the first one. */
+  const SPUTNIK = fromUnix(Date.UTC(1957, 9, 4) / 1000)
   /** What was said last about them. */
   let why = ''
   function tellSatellites() {
@@ -2322,7 +2328,9 @@ async function start() {
     if (why === 'file') return say(tr('Loading the satellites'))
     if (why === 'pace') return say(tr('The satellites are hidden, because time runs too fast to follow them.'))
     const n = (x: number) => x.toLocaleString(locale)
-    if (why === '') return say(coarse.matches ? tr`${n(satellites.count)} active satellites, each a dot. Tap one for its name.` : tr`${n(satellites.count)} active satellites, each a dot. Point at one for its name.`)
+    if (why === 'none') return say(tr('There were no satellites yet.'))
+    if (why === 'later') return say(tr`The places of the satellites are only known here until ${dayOf(satellites.end)}.`)
+    if (why === '') return say(coarse.matches ? tr`${n(satellites.count)} active satellites. The dots show where they are, not how large. Tap one for its name.` : tr`${n(satellites.count)} active satellites. The dots show where they are, not how large. Point at one for its name.`)
     const there = orbitersAt(toUnix(t))
     say(there ? tr`Where each satellite was then is not known here, only how many objects were tracked around Earth: ${n(there.all)}.` : tr('There is no list of satellites for this date.'))
   }
@@ -2499,6 +2507,7 @@ async function start() {
     { id: 'tour-first', name: tr('From the Sun to Pluto'), go: startTour },
     ...[BASICS, ...GUIDES].map((g) => ({ id: `tour-${g.id}`, name: g.name, go: () => startGuide(g) })),
     { id: 'tour-row', name: ROUTES[0].name, kind: 'Side by side', go: () => lineUp() },
+    { id: 'swarm', name: tr('Satellites around Earth'), key: 'Satellites around Earth', kind: 'Option', go: () => { select('earth'); menu.set('satellites', true) } },
   ].map((trip) => ({ kind: 'Tour', key: trip.name, rank: 0.9, ...trip }))
   const search = new Search($('#search'), $('#find-button'), [...THINGS, ...TRIPS], {
     choose: (id) => choose(id as Thing['id']),
@@ -2523,7 +2532,7 @@ async function start() {
         loadCatalog()
         return null
       }
-      const hits = catalog.find(query)
+      const hits = [...catalog.find(query), ...satellites.find(query)]
       if (hits.length) faint.stop()
       return hits.length ? hits : faint.find(query, () => search.refresh())
     },
@@ -2631,7 +2640,7 @@ async function start() {
   tip.id = 'tip'
   tip.hidden = true
   document.body.append(tip)
-  const iconAt = (e: Event) => (e.target as Element).closest<HTMLElement>('[data-icon], .stop[data-key]')
+  const iconAt = (e: Event) => (e.target as Element).closest<HTMLElement>(layout === 'wide' ? '[data-icon], .stop[data-key]' : '[data-icon], .stop[data-key], .swarm')
   const showTip = (b: HTMLElement) => {
     tip.replaceChildren(b.ariaLabel ?? b.textContent, ...(b.dataset.key && settings.keys ? [node('kbd', '', tr(b.dataset.key))] : []))
     tip.hidden = false

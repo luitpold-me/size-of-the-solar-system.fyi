@@ -38,7 +38,7 @@ const VIEW: Switch[] = [
   { key: 'names', name: tr('Names'), text: tr('Off, only what you point at has one.') },
   { key: 'dots', name: tr('Dots'), text: tr('Mark what is too small to see.') },
   { key: 'belts', name: tr('Small bodies'), text: tr`${(GROUPS.reduce((sum, g) => sum + g.shown, 0) + BODIES.filter((b) => b.dot && b.parent).length).toLocaleString(locale)} asteroids, icy bodies, and small moons. Hidden when you come close.` },
-  { key: 'satellites', name: tr('Satellites'), text: tr`${orbiters.active.toLocaleString(locale)} that work, each a dot around Earth. The button beside Earth’s name does the same. Their list takes 0.4 MB.` },
+  { key: 'satellites', name: tr('Satellites'), text: tr`${orbiters.active.toLocaleString(locale)} that work, each a dot around Earth, much larger than it is. The button beside Earth’s name does the same. Their list takes 0.4 MB.` },
   { key: 'borders', name: tr('Invisible borders'), text: tr('Magnetic fields, the heliosphere, the Oort cloud, the arms of the galaxy, and the edge of this map. Off, only the one you pick.') },
   { key: 'faint', name: tr('Faint stars'), text: tr`${FAINT_STARS.count.toLocaleString(locale)} more, nearly all within reach of binoculars. They light up once you leave for the stars. They take 2.4 MB, so they stay away if your browser saves data.` },
   { key: 'band', name: tr('Milky Way in the sky'), text: tr('The light of 1.7 billion faint stars, brighter than the eye sees it. In the free view, near the Sun.') },

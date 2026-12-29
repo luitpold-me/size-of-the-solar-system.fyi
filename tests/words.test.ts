@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { parseAst } from 'vite'
 import { describe, expect, test, vi } from 'vitest'
-import type { BodyId } from '../src/bodies.ts'
+import { BODIES, type BodyId } from '../src/bodies.ts'
 import words from '../src/vi.ts'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -32,6 +32,10 @@ describe('Vietnamese', () => {
     const keys = written()
     expect(keys.size).toBeGreaterThan(700)
     expect([...keys, ...labels].filter((key) => !words[key])).toEqual([])
+    // The kinds of things are only asked for by the thing.
+    const kinds = new Set([...BODIES.map(({ kind }) => kind), 'Satellite', 'Option', 'Tour', 'Side by side', 'Whole system'])
+    expect(kinds.size).toBeGreaterThan(20)
+    expect([...kinds].filter((kind) => !words[kind])).toEqual([])
   })
 
   test('values and numbers are the same in both languages', () => {

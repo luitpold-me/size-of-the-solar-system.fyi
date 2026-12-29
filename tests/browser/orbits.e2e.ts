@@ -3,7 +3,7 @@ import { gzipSync } from 'node:zlib'
 import near from '../../src/data/near.json' with { type: 'json' }
 import orbiters from '../../src/data/orbiters.json' with { type: 'json' }
 import { packSwarm, type ElementSet } from '../../src/set-files.ts'
-import { expect, frames, openDetails, openMenu, start, test, title } from './app.ts'
+import { expect, frames, openDetails, openMenu, search, start, test, title } from './app.ts'
 
 const label = (name: string) => `#labels .label:text-is("${name}")`
 const DAY = 864e5
@@ -50,7 +50,7 @@ test('a station grows: its card leads to the days on which something new arrived
 test('two weeks after the last measurement, only the orbits are left, and half a year later nothing', async ({ page }) => {
   await open(page, link(TODAY, 'iss'))
   await page.evaluate((t) => window.app.setTime(t), measured + 40)
-  await expect(page.locator('#title')).toContainText('nobody can say so far ahead')
+  await expect(page.locator('#title')).toContainText('Its place on the orbit is only known here until')
   await openDetails(page)
   await expect(page.locator('#panel')).toContainText('without its place on it')
   await expect(page.locator(label('Hubble orbit'))).toBeVisible()
@@ -119,7 +119,7 @@ test('the button beside Earth’s name shows all satellites, and each has a card
   await open(page, link(TODAY))
   await expect(swarm(page)).toHaveAttribute('aria-pressed', 'false')
   await swarm(page).click()
-  await expect(status(page)).toContainText('active satellites, each a dot')
+  await expect(status(page)).toContainText('active satellites. The dots show')
   await expect(swarm(page)).toHaveAttribute('aria-pressed', 'true')
   await frames(page, 20)
   // Somewhere on the disk of Earth, there is one below the pointer.
@@ -147,7 +147,7 @@ test('the button beside Earth’s name shows all satellites, and each has a card
 test('the wheel over a dot keeps Earth in the middle, and what the pointer has passed leaves nothing behind', async ({ page }) => {
   await open(page, link(TODAY))
   await swarm(page).click()
-  await expect(status(page)).toContainText('active satellites, each a dot')
+  await expect(status(page)).toContainText('active satellites. The dots show')
   const { x, y } = await page.evaluate(() => window.app.places.find(({ id }) => id === 'earth')!)
   const met = () => page.evaluate(() => window.app.lines.filter((name) => name.startsWith('sat-')).length)
   let seen = 0
@@ -167,6 +167,18 @@ test('the wheel over a dot keeps Earth in the middle, and what the pointer has p
   await expect.poll(met).toBe(0)
 })
 
+test('by keyboard, the search switches them on and finds one by its name, and a button leads back to Earth', async ({ page }) => {
+  await start(page)
+  await search(page, 'satellites around')
+  await expect(status(page)).toContainText('active satellites. The dots show')
+  await expect(title(page)).toHaveText('Earth')
+  await expect(swarm(page)).toHaveAttribute('aria-pressed', 'true')
+  await search(page, 'calsphere 1')
+  await expect(title(page)).toHaveText('CALSPHERE 1')
+  await page.locator('#title .up').click()
+  await expect(title(page)).toHaveText('Earth')
+})
+
 test('a link to a satellite that has left the list leads to Earth', async ({ page }) => {
   await open(page, '/#sat-1')
   await expect(status(page)).toContainText('not in the list of active ones')
@@ -182,8 +194,12 @@ test('without a place for the satellites, it says why', async ({ page }) => {
   await open(page, link(Date.UTC(1980, 5, 1)))
   await swarm(page).click()
   await expect(status(page)).toContainText('only how many objects were tracked around Earth: 5,')
+  await page.evaluate(() => window.app.setTime(Date.UTC(1950, 5, 1) / 864e5 - 10957.5))
+  await expect(status(page)).toContainText('There were no satellites yet.')
+  await page.evaluate(() => window.app.setTime(Date.UTC(2050, 5, 1) / 864e5 - 10957.5))
+  await expect(status(page)).toContainText('only known here until')
   await page.evaluate((t) => window.app.setTime(t), at(TODAY))
-  await expect(status(page)).toContainText('active satellites, each a dot')
+  await expect(status(page)).toContainText('active satellites. The dots show')
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Faster' }).click()
   await expect(status(page)).toContainText('time runs too fast')
   // The option in the menu is the same switch.
@@ -235,7 +251,7 @@ test.describe('orbits from today', () => {
     await page.route('**/live/satellites-1.bin', (route) => route.fulfill({ body: Buffer.from(gzipSync(Buffer.from('nothing'))), contentType: 'application/octet-stream' }))
     await open(page, link(TODAY))
     await swarm(page).click()
-    await expect(status(page)).toContainText(`${(orbiters.active - 5).toLocaleString('en-US')} active satellites`)
+    await expect(status(page)).toContainText(`${orbiters.active.toLocaleString('en-US')} active satellites`)
     expect(await page.evaluate((t) => window.app.system.exists('iss', t), measured + 16)).toBe(false)
   })
 })
