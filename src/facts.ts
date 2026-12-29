@@ -13,6 +13,7 @@ import { heightOf, ringOf, spanOf, type Orbit } from './orbits.ts'
 import { CAR } from './paces.ts'
 import { axesOf } from './rotation.ts'
 import { SHAPES } from './shapes.ts'
+import { SUN_MAGNITUDE, kindOf, type Sort } from './sorts.ts'
 import { AU_KM, C_KM_S, dot, isPoint, length, LY_KM, outlineOf, physical, radiusOf, sub, unit, type SolarSystem } from './system.ts'
 import { PARSEC_LY } from './star-files.ts'
 import { pairOf, partnerOf } from './pairs.ts'
@@ -272,6 +273,8 @@ export const SOURCES = {
   gontcharov: { label: 'Speeds of 35,495 stars, Gontcharov 2006', url: 'https://arxiv.org/abs/1606.08053' },
   griffin1998: { label: 'Speeds of the stars of Alula Australis, Griffin 1998', url: 'https://adsabs.harvard.edu/full/1998Obs...118..273G' },
   sunHeat: { label: 'Temperature of the Sun, International Astronomical Union 2015', url: 'https://arxiv.org/abs/1510.07674' },
+  sunColor: { label: 'The colors of the Sun as a star, Ramírez 2012', url: 'https://arxiv.org/abs/1204.0828' },
+  diagram: { label: 'Stars by color and true brightness, Gaia Collaboration 2018', url: 'https://arxiv.org/abs/1804.09378' },
   sunMagnitude: { label: 'How bright the Sun is as a star, Willmer 2018', url: 'https://arxiv.org/abs/1804.07788' },
   starlight: { label: 'Modeled spectra of stars, Castelli & Kurucz 2004', url: 'https://www.stsci.edu/hst/instrumentation/reference-data-for-calibration-and-tools/astronomical-catalogs/castelli-and-kurucz-atlas' },
   coolStarlight: { label: 'Modeled spectra of cool stars, PHOENIX, Allard 2012', url: 'https://www.stsci.edu/hst/instrumentation/reference-data-for-calibration-and-tools/astronomical-catalogs/phoenix-models-available-in-synphot' },
@@ -861,8 +864,22 @@ function estimated(source: keyof typeof estimates.tests, doubtful: boolean, dist
   ]
 }
 
+/** Why a star without a name is called what its label says. That it is double has a note of its own. */
+const WHY: Record<Exclude<Sort, 'Double star'>, Note> = {
+  'Red giant': { text: tr('It is called a red giant because of its color and its true brightness. A star this red can only be so bright if it is very large.'), source: ['diagram'] },
+  'Blue giant': { text: tr('It is called a blue giant because of its color, and because its spectrum says that it is larger than most stars this hot.'), source: ['diagram', 'brightStars'] },
+  'Blue star': { text: tr('It is called a blue star because of its color. Only very hot stars have that.'), source: ['diagram'] },
+  'Like the Sun': { text: tr('It is called a star like the Sun because its color and its true brightness are close to those of the Sun. That says nothing about its age, or whether anybody could live there.'), source: ['sunColor', 'sunMagnitude'] },
+  'Red dwarf': { text: tr('It is called a red dwarf because of its color and its true brightness. It is as red as a giant, but so faint that it has to be small.'), source: ['diagram'] },
+  'White dwarf': { text: tr('It is called a white dwarf because it is far too faint for its color. It is what is left of a star that has burned out, about as small as Earth.'), source: ['diagram'] },
+}
+
 function starNotes(id: BodyId, system: SolarSystem): Note[] {
   const b = physical(id)
+  const why: Note[] = [
+    ...(b?.sort && b.sort !== 'Double star' ? [WHY[b.sort]] : []),
+    ...(b?.planets ? [{ text: tr('Its planets are not on this map.'), source: ['exoplanets'] } as Note] : []),
+  ]
   const { measured } = straightOf(id, system)
   const seen = starOf(id)?.seen ?? 'hyg'
   const dot = tr('a dot, as bright as the star would look from there. More than 100 light-years away from the Sun, all stars are brightened so that you can see them.')
@@ -881,7 +898,7 @@ function starNotes(id: BodyId, system: SolarSystem): Note[] {
     ...(b?.dot?.why === 'double' ? [{ text: tr('It is really two stars or more, less than an arcsecond apart in our sky. Estimates of its size take the light of all for that of one.'), source: b.dot.from }] : []),
     ...(b?.dot?.why === 'eclipses' ? [{ text: tr('It is really two stars, which pass in front of each other. Estimates of its size take the light of both for that of one.'), source: b.dot.from }] : []),
     ...(b?.dot?.why === 'disagree' ? [{ text: tr('There are estimates of its size, but they are more than 30% apart, or do not fit how bright it looks.'), source: b.dot.from }] : []),
-    ...unclear, ...twins,
+    ...why, ...unclear, ...twins,
   ]
   const { radii, light, from } = b
   const small = radii[0] < 0.05 * radiusOf('sun')
@@ -894,7 +911,7 @@ function starNotes(id: BodyId, system: SolarSystem): Note[] {
     { text: tr('It is shown overexposed, like a lamp in a photo, so its disk is whiter than its light. Its color shows best in its glow. The hotter the star, the stronger the glow, but by far less than in reality. Spots are not shown.'), source: ['wikipedia'] },
     { text: tr('The glow is light that scatters in the eye of whoever looks at something so bright. No screen can do that, so it is drawn. Compared with the disk, it is much stronger than in an eye.'), source: ['glare'] },
     { text: tr`From farther away it is ${dot}`, source: [seen] },
-    ...unclear, ...twins,
+    ...why, ...unclear, ...twins,
   ]
 }
 
@@ -1038,11 +1055,18 @@ export function yearLeft(id: BodyId, t: number, system: SolarSystem) {
   return tr`around ${Math.round(year / step) * step}`
 }
 
+/** What a star is, in one line, if there is more to say than that. Null for most. */
+export function starSort(id: BodyId) {
+  const { planets, sort } = physical(id) ?? {}
+  return planets ? (planets === 1 ? tr('Star with a known planet') : tr`Star with ${planets} known planets`) : sort ? tr(kindOf(sort)) : null
+}
+
 /** A distance from or to a star, with as many digits as its error allows. */
 export function formatFar(km: number, id: BodyId, system: SolarSystem) {
-  const { error } = straightOf(id, system)
-  return km < LY_KM ? formatKm(km) : tr`${sig(km / LY_KM, Math.max(2, Math.min(4, 1 - Math.floor(Math.log10(error)))))} light-years`
+  return km < LY_KM ? formatKm(km) : lightYears(km / LY_KM, straightOf(id, system).error)
 }
+/** `error` is how far off that may be, as a share of it. */
+export const lightYears = (ly: number, error: number) => tr`${sig(ly, Math.max(2, Math.min(4, 1 - Math.floor(Math.log10(error)))))} light-years`
 
 /** How many digits of the size of a star are certain. */
 export function digitsOf(id: BodyId) {
@@ -1079,8 +1103,7 @@ function starSize(id: BodyId, all: boolean, measured: SourceId): Fact[] {
   ]
 }
 
-/** How bright the Sun is as a star, 10 parsecs away. */
-const SUN_MAGNITUDE = 4.81
+/** How bright the Sun would look from there. */
 function sunFrom(id: BodyId, t: number, system: SolarSystem) {
   const magnitude = SUN_MAGNITUDE + 5 * Math.log10(system.distance(id, 'sun', t) / LY_KM / PARSEC_LY / 10)
   return magnitude > 6.5 ? tr('Too faint for the naked eye') : tr`A star of magnitude ${sig(magnitude, 2)}`
@@ -1099,7 +1122,7 @@ function starFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fa
     { label: tr('Brightness from Earth'), value: brightness(star), source: [star.seen ?? 'hyg'] },
     ...heatOf(id, all),
     { label: tr('The Sun from there'), value: sunFrom(id, t, system), source: [measured, 'sunMagnitude'] },
-    ...(physical(id)?.planets ? [{ label: tr('Known planets'), value: String(physical(id)!.planets), source: ['exoplanets'] } as Fact] : []),
+    ...(physical(id)?.planets ? [{ label: tr('Known planets'), value: String(physical(id)!.planets), source: ['exoplanets'], main: true } as Fact] : []),
     ...(pair ? [
       { label: tr`Its partner ${info(partner!).name}`, value: formatKm(system.distance(id, partner!, t), 3), source: pair.from, main: true, to: partner },
       { label: tr('One orbit'), value: tr`${sig(pair.days / 365.25, pair.days > 36525 ? 2 : 3)} years`, source: pair.from },

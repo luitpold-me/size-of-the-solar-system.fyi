@@ -48,6 +48,8 @@ export const DETAILS = {
   look: { bytes: 2 }, size: { bytes: 1 }, heat: { bytes: 1 },
   planets: { bytes: 1 },
 } satisfies Record<string, Column>
+/** What stands on the label of each star, see sorts.ts. */
+export const SIGNS = { sign: { bytes: 1 } } satisfies Record<string, Column>
 export const FLAGS = {
   /** Nobody has measured how fast it comes closer or moves away. */
   across: 1,
@@ -75,6 +77,7 @@ export const stepOfColor = (color: number) => Math.max(0, Math.min(255, Math.rou
 
 type Columns = Record<string, Column>
 export type Read<C extends Columns> = Record<keyof C, Uint32Array>
+export type Values<C extends Columns> = Record<keyof C, ArrayLike<number>>
 const names = <C extends Columns>(form: C) => Object.keys(form) as (keyof C)[]
 export const widthOf = (form: Columns) => Object.values(form).reduce((sum, { bytes }) => sum + bytes, 0)
 
@@ -113,7 +116,7 @@ export function readColumns<C extends Columns>(form: C, buffer: ArrayBuffer): Re
 }
 
 /** Where stars are in light-years on ecliptic axes, and how bright and in which color, as stars.ts has it. */
-export function placesOf({ ra, dec, far, mag, color }: Read<typeof DOTS>) {
+export function placesOf({ ra, dec, far, mag, color }: Values<typeof DOTS>) {
   const n = ra.length
   const [place, look, magnitude] = [new Float32Array(n * 3), new Int16Array(n * 2), new Int16Array(n)]
   const [sin, cos] = [Math.sin(OBLIQUITY), Math.cos(OBLIQUITY)]
@@ -141,4 +144,6 @@ export interface Index {
   types: string[]
   cons: string[]
   sources: string[]
+  /** What the hosts of planets are called where that is not their first number, and their links, by their place. */
+  hosts: Record<string, [name: string, link: string]>
 }

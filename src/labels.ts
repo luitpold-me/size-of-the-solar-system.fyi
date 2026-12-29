@@ -4,12 +4,16 @@ import { MARKED, info, isMet, isProbe, type BodyId } from './bodies.ts'
 import { BORDERS, borderOf, type BorderId } from './borders.ts'
 import { figureOf, type FigureId } from './figures.ts'
 import { ORBITS, orbitOf, type OrbitId } from './orbits.ts'
+import { strangerOf, textOf, type StrangerId } from './sorts.ts'
 import { isPoint } from './system.ts'
 import { vistaOf, type VistaId } from './vistas.ts'
 
 /** What can have a name on the screen. */
-export type LabelId = BodyId | OrbitId | BorderId | FigureId | TraceId | VistaId
-const about = (id: LabelId): { name: string; label?: string; rank: number; parent?: BodyId } => orbitOf(id) ?? borderOf(id) ?? figureOf(id) ?? vistaOf(id) ?? traceOf(id) ?? info(id as BodyId)
+export type LabelId = BodyId | OrbitId | BorderId | FigureId | TraceId | VistaId | StrangerId
+type About = { name: string; label?: string; rank: number; parent?: BodyId }
+/** What stands there instead of a name comes after all names. */
+const instead = (id: LabelId): About | null => { const dot = strangerOf(id); return dot && { name: textOf(dot.sign), rank: 0 } }
+const about = (id: LabelId): About => instead(id) ?? orbitOf(id) ?? borderOf(id) ?? figureOf(id) ?? vistaOf(id) ?? traceOf(id) ?? info(id as BodyId)
 
 interface Point {
   x: number
@@ -70,6 +74,8 @@ const MORE_SPOTS = [...SPOTS, ...[1, -1].flatMap((x) => [16, 32, 64].map((aside)
 export const SEEN = 1.5
 /** Planets always get a name if there is room. All others only as long as every name has this much of the screen, px²: about 11 on a phone. */
 const AIR = 30000
+/** What stands instead of a name only fills up, to no more than so many labels. A large screen has room for more, but the same few words over and over say less than the stars themselves. */
+const FULL = 16
 const MAIN = 4
 /** While the view flies, room can open or close for a single picture. A name waits this long, s, before it comes or goes, or it would flash. */
 const LASTS = 0.2
@@ -101,6 +107,8 @@ export class Labels {
   /** Until when a body shows that light has just met it. */
   private lit = new Map<LabelId, number>()
   private items = new Map<LabelId, Item>()
+  /** How wide words are that stand instead of a name, px. */
+  private readonly widths = new Map<string, number>()
   private shown = new Set<LabelId>()
   private readonly calm: () => boolean
   private readonly root: HTMLElement
@@ -113,7 +121,10 @@ export class Labels {
     this.onSelect = onSelect
     root.append(this.sheet)
     for (const { id } of [...MARKED, ...ORBITS, ...BORDERS]) this.make(id)
-    const measure = () => { for (const i of this.items.values()) i.width = i.el.offsetWidth }
+    const measure = () => {
+      this.widths.clear()
+      for (const i of this.items.values()) i.width = i.el.offsetWidth
+    }
     measure()
     document.fonts.ready.then(measure)
   }
@@ -128,7 +139,7 @@ export class Labels {
     el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.hovered = id })
     el.addEventListener('pointerleave', () => { if (this.hovered === id) this.hovered = null })
     this.root.append(el)
-    const kind = about(id).rank >= MAIN ? 'main' : isPoint(id as BodyId) || isProbe(id as BodyId) ? 'faint' : ''
+    const kind = strangerOf(id) ? 'nameless' : about(id).rank >= MAIN ? 'main' : isPoint(id as BodyId) || isProbe(id as BodyId) ? 'faint' : ''
     if (kind) el.classList.add(kind)
     const group = svg('g', kind)
     for (const part of [el, group]) part.style.setProperty('--c', accentOf(id))
@@ -156,7 +167,10 @@ export class Labels {
     let item = this.items.get(id)
     if (!item) {
       item = this.make(id)
-      item.width = item.el.offsetWidth
+      // The same few words come again and again.
+      const words = strangerOf(id) && item.el.textContent
+      item.width = (words && this.widths.get(words)) || item.el.offsetWidth
+      if (words) this.widths.set(words, item.width)
     }
     return item
   }
@@ -173,7 +187,7 @@ export class Labels {
   }
 
   /** Whether its name can be read now. */
-  reads(id: BodyId) {
+  reads(id: LabelId) {
     return this.items.get(id)?.el.classList.contains('seen') ?? false
   }
 
@@ -186,6 +200,13 @@ export class Labels {
   private steady(id: LabelId) {
     const item = this.items.get(id)
     return !!item?.knee && item.free > LASTS && !this.calm()
+  }
+
+  /** How many stars without a name to have ready, after all names that can be read. Some of them will find no room for their words. */
+  wanted({ l, r, t, b }: Box) {
+    let names = 0
+    for (const [id, { el }] of this.items) if (el.classList.contains('seen') && !strangerOf(id)) names++
+    return Math.max(0, Math.ceil((Math.min(FULL, ((r - l) * (b - t)) / AIR) - names) * 1.5))
   }
 
   /** How wide its name is, px. */
@@ -219,7 +240,8 @@ export class Labels {
       if (crowded) passed.add(p)
     }
     this.shown = new Set([...shown].map((p) => p.id))
-    const bodies = [...shown].map((p) => {
+    // A star without a name that has no room for its words is only a dot like all others.
+    const bodies = [...shown].filter((p) => !strangerOf(p.id) || this.reads(p.id)).map((p) => {
       const r = p.radius > SEEN ? p.radius * 0.75 : 4
       return { l: p.x - r, r: p.x + r, t: p.y - r, b: p.y + r }
     })
@@ -236,7 +258,7 @@ export class Labels {
       item.room = false
       item.free = Math.max(0, item.free - dt)
       // Of these there are thousands, and a pointer may pass over many.
-      if (!item.free && isMet(id) && item.el !== focused && !places.some((p) => p.id === id)) this.forget(id, item)
+      if (!item.free && (isMet(id) || strangerOf(id)) && item.el !== focused && !places.some((p) => p.id === id)) this.forget(id, item)
     }
     for (const p of shown) {
       const item = this.item(p.id)
@@ -258,7 +280,7 @@ export class Labels {
           !lines.some((o) => parts.some((part) => cross(part, o)) || through(o, box)) && !names.some((o) => parts.some((part) => through(part, o)))
         return { spot, x, y, box, parts, free }
       }
-      const enough = names.length >= most && about(p.id).rank < MAIN
+      const enough = names.length >= (strangerOf(p.id) ? Math.min(FULL, most) : most) && about(p.id).rank < MAIN
       const steady = this.steady(p.id)
       // A second name would only repeat the large one.
       const named = isActive || (p.id !== titled && this.names && (!enough || steady))
@@ -289,7 +311,8 @@ export class Labels {
 
       // Without its name, an object can still be reached by keyboard and screen reader.
       el.classList.toggle('off', !named)
-      el.style.visibility = best || p.name || !named ? 'visible' : 'hidden'
+      // Words that stand for nothing in sight would only be more of the same.
+      el.style.visibility = best || p.name || (!named && !strangerOf(p.id)) ? 'visible' : 'hidden'
       // Only these get a blur. Safari would stop for seconds to prepare one for each of the hundreds that nobody sees.
       el.classList.toggle('seen', named && (best !== null || p.name !== undefined))
       el.classList.toggle('on', isActive)

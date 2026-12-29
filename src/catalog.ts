@@ -4,8 +4,10 @@
  */
 import { STARS, info, isStar, meet, type Body, type BodyId, type Star } from './bodies.ts'
 import type { SourceId } from './facts.ts'
+import { kindOf, signOf, sortOf, type Seen } from './sorts.ts'
+import { UNMEASURED } from './star-files.ts'
 import { wayOf, type StarTable } from './stars.ts'
-import { learn, type Physical, type SolarSystem } from './system.ts'
+import { learn, length, type Physical, type SolarSystem } from './system.ts'
 import { tr } from './words.ts'
 
 type Numbers = [at: number, hip: number, hr: number, hd: number, letter: string, gliese: string, con: string, type: string, planets: number]
@@ -23,7 +25,12 @@ export interface CatalogFile {
   stars: Row[]
   /** Only the numbers of those with a name. */
   named: [at: number, hip: number, hr: number, hd: number, gliese: string][]
+  /** What the hosts of planets are called where that is not one of their numbers, or not the first. */
+  hosts: Record<string, string>
 }
+
+/** With a distance that can be off by this share, a star may really be a third fainter than it seems, or nearly half as bright again. */
+const UNSURE = 0.2
 
 /** Whether a link leads to one of these stars, by their short names below. */
 export const isNumbered = (link: string) => /(?:^#?|[=&/])(?:hip|hr|gl|hd|gaia)-\d/i.test(link)
@@ -42,7 +49,7 @@ const wordsIn = (text: string) => plain(text).split(/[^\p{L}\p{N}]+/u).filter((x
 /** Makes a star without a name an object like all others, with a card, an address, and up close a globe. */
 export function greet(star: Star, physical: Physical, record: string, table: StarTable, system: SolarSystem, at = star.at) {
   learn(star.id, physical)
-  meet(star, record)
+  meet({ ...star, kind: kindOf(physical.sort ?? null) }, record)
   system.add(star.id, wayOf(star.id, at, table))
 }
 
@@ -93,11 +100,12 @@ export class Catalog {
     return id
   }
 
-  private namesOf([, hip, hr, hd, letter, gliese]: Row) {
+  private namesOf([at, hip, hr, hd, letter, gliese]: Row) {
     // Two stars of a pair can share a letter. Then it is none of their names, but still a way to find them.
     const shared = letter.startsWith('~')
     const numbers = numbersOf(hip, hr, hd, gliese)
-    return { name: (!shared && letter) || numbers[0], letter: letter.replace('~', ''), numbers }
+    const host = this.file.hosts[at]
+    return { name: (!shared && letter) || (host ?? numbers[0]), letter: letter.replace('~', ''), numbers: [...new Set([...(host ? [host] : []), ...numbers])] }
   }
 
   private welcome(id: BodyId, row: Row) {
@@ -111,8 +119,30 @@ export class Catalog {
     greet(star, this.physicalOf(row, planets), record, this.table, this.system)
   }
 
+  /** What is known about one of them that says what it is. */
+  private seenOf(row: Row): Seen {
+    const [at, , , , , , , type] = row
+    const rest = row.slice(9) as [] | Dot | Size
+    const kind = !rest.length ? 'none' : typeof rest[0] === 'string' ? rest[0] as Dot[0] : KINDS[(rest as Size)[7]] ?? 'measured'
+    return { magnitude: this.table.look[at * 2] / 1000, color: this.table.look[at * 2 + 1] / 1000, type, kind, sure: this.table.error[at] < UNSURE && this.table.look[at * 2 + 1] !== UNMEASURED }
+  }
+
+  /** What stands on the label of each star, see sorts.ts. Those with a name have that instead. */
+  signs() {
+    const signs = new Uint8Array(this.table.count)
+    for (const row of this.file.stars) signs[row[0]] = signOf(this.seenOf(row), row[8])
+    return signs
+  }
+
+  /** How far one of them is at a time, km from the Sun, without making it an object. */
+  distance(id: string, t: number) {
+    const row = this.rows.get(id as BodyId)
+    return row && length(wayOf(id, row[0], this.table).position(t))
+  }
+
   private physicalOf(row: Row, planets: number): Physical {
-    const more = planets ? { planets } : {}
+    const sort = sortOf(this.seenOf(row))
+    const more = { ...(planets && { planets }), ...(sort && { sort }) }
     const rest = row.slice(9) as [] | Dot | Size
     const { sources, looks } = this.file
     if (!rest.length) return { ...more, from: {} }
@@ -140,7 +170,7 @@ export class Catalog {
       }),
       ...this.file.stars.map((row) => {
         const { name, letter, numbers } = this.namesOf(row)
-        return { id: idOf(row), at: row[0], name, numbers, words: letter ? [...wordsIn(letter), row[6].toLowerCase()] : [] }
+        return { id: idOf(row), at: row[0], name, numbers, words: [...(letter ? [...wordsIn(letter), row[6].toLowerCase()] : []), ...wordsIn(this.file.hosts[row[0]] ?? '')] }
       }),
     ]
     return this.index.flatMap(({ id, at, name, numbers, words: own }) => {

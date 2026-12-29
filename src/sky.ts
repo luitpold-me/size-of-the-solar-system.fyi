@@ -9,6 +9,7 @@ import { lineWidth, material, pixels, type Frame } from './scene.ts'
 import { apart, pairOf, partOf } from './pairs.ts'
 import { PARSEC_LY, UNMEASURED } from './star-files.ts'
 import { NOWHERE, PACE, type StarTable } from './stars.ts'
+import type { Vec3 } from './ephemeris.ts'
 import { length, LY_KM, scale, sub } from './system.ts'
 
 /** Where a star is in the view, in light-years from the focus. */
@@ -153,6 +154,10 @@ const PLAIN = 5.5
 const POWER = Float32Array.from({ length: 65536 }, (_, i) => 10 ** (-0.4e-3 * (i - 32768)))
 /** A star in view: its number, where it is, and how bright. */
 interface Shining { at: number; x: number; y: number; shine: number }
+/** A picture, in light-years. `least` is the light of the faintest star that is easy to see: its power over the square of its distance. */
+export interface Sight { f: Frame; deep: number; out: number; years: number; half: number; bend: number; least: number }
+/** Hears of a star, how far it is from the eye, and how bright, and answers how bright the next ones have to be. */
+type Tell = (at: number, x: number, y: number, away: number, shine: number) => number
 /** From here to ten times as far from the Sun, the faint stars light up, light-years. */
 const NEAR_LY = 0.3
 /** Farther than any star, light-years. */
@@ -283,7 +288,7 @@ export class Sky {
     const { last: { t, f }, inView: old } = this
     const lit = this.faintLight > 0.5
     // While somebody only points around, all stars stay where they are.
-    if (!old || old.most !== most || old.lit !== lit || Math.abs(old.t - t) > STILL_DAYS || !isStill(old.f, f)) this.inView = { most, lit, t, f, stars: this.shining(t, f, Math.ceil(most)) }
+    if (!old || old.most !== most || old.lit !== lit || !isStill(old, { t, f })) this.inView = { most, lit, t, f, stars: this.shining(t, f, Math.ceil(most)) }
     let best: number | undefined
     for (const star of this.inView!.stars) {
       const away = Math.hypot(star.x - x, star.y - y)
@@ -294,50 +299,86 @@ export class Sky {
 
   /** The stars on the screen that are easy to see, of all tables, but no more than the brightest `most`. */
   private shining(t: number, f: Frame, most: number, lit = this.faintLight > 0.5) {
-    const { unit, deep, gain, out } = this.look(f)
-    const [half, bend, whole] = [f.height / 2 / LY_KM, f.k * LY_KM, unit * LY_KM]
     const found: Shining[] = []
-    // How bright a star is, is compared as its power over the square of its distance. In this unit, the faintest that counts has:
-    let least = 10 ** (-0.4 * (PLAIN + gain)) / (10 * PARSEC_LY * whole) ** 2
+    const sight = this.sightOf(t, f)
+    let { least } = sight
     const brightest = () => {
       found.sort((a, b) => b.shine - a.shine)
       if (found.length > most) found.length = most
     }
+    const tell: Tell = (at, x, y, _, shine) => {
+      found.push({ at, x, y, shine })
+      if (found.length < 4 * most) return least
+      brightest()
+      return least = found[most - 1].shine
+    }
+    this.through(this.table, 0, this.swing.array, sight, 0, this.table.count, least, tell)
+    if (this.faint && lit) this.through(this.faint.table, this.table.count, null, sight, 0, this.faint.table.count, least, tell)
+    brightest()
+    return found
+  }
+
+  /** How many stars show, of all tables. */
+  get count() {
+    return this.table.count + (this.faint && this.faintLight > 0.5 ? this.faint.table.count : 0)
+  }
+  /** Tells about those stars that are easy to see on the screen, from one place in the counting here to another. */
+  survey(sight: Sight, from: number, to: number, tell: (at: number, x: number, y: number, away: number) => void) {
+    const { count } = this.table
+    const each: Tell = (at, x, y, away) => { tell(at, x, y, away); return sight.least }
+    if (from < count) this.through(this.table, 0, this.swing.array, sight, from, Math.min(to, count), sight.least, each)
+    if (to > count && this.faint) this.through(this.faint.table, count, null, sight, Math.max(0, from - count), to - count, sight.least, each)
+  }
+  /** Where one of them is in a picture, if it is easy to see there. */
+  spot(at: number, sight: Sight) {
+    let spot: { x: number; y: number } | null = null
+    if (at < this.count) this.survey(sight, at, at + 1, (_, x, y) => { spot = { x, y } })
+    return spot as { x: number; y: number } | null
+  }
+  /** Where it is, km from the Sun. */
+  positionOf(at: number, t: number): Vec3 {
+    const [{ place, way }, i] = at < this.table.count ? [this.table, at * 3] : [this.faint!.table, (at - this.table.count) * 3]
+    const years = (t / 365.25) * PACE
+    return [(place[i] + way[i] * years) * LY_KM, (place[i + 1] + way[i + 1] * years) * LY_KM, (place[i + 2] + way[i + 2] * years) * LY_KM]
+  }
+
+  /** What the search for stars has to know about a picture. */
+  sightOf(t: number, f: Frame): Sight {
+    const { unit, deep, gain, out, real } = this.look(f)
+    return {
+      f, deep, out, years: (t / 365.25) * PACE, half: f.height / 2 / LY_KM, bend: f.k * LY_KM,
+      least: real < 0.5 ? Infinity : 10 ** (-0.4 * (PLAIN + gain)) / (10 * PARSEC_LY * unit * LY_KM) ** 2,
+    }
+  }
+  /** Goes through a part of a table, and tells about those stars on the screen that shine more than `least`. The answer is how much the next ones have to. */
+  private through({ place, way, look }: StarTable, base: number, swing: ArrayLike<number> | null, { f, deep, out, years, half, bend }: Sight, from: number, to: number, least: number, tell: Tell) {
     const [rx, ry, rz] = f.basis.right
     const [ux, uy, uz] = f.basis.up
     const [ax, ay, az] = f.basis.forward
     const [fx, fy, fz] = [f.focus[0] / LY_KM, f.focus[1] / LY_KM, f.focus[2] / LY_KM]
-    const years = (t / 365.25) * PACE
     // There can be hundreds of thousands, so whatever is too faint has to drop out before anything else is calculated.
-    const search = ({ place, way, look, count }: StarTable, base: number, swing: ArrayLike<number> | null) => {
-      for (let at = 0, i = 0; at < count; at++, i += 3) {
-        let x = place[i] + way[i] * years - fx
-        let y = place[i + 1] + way[i + 1] * years - fy
-        let z = place[i + 2] + way[i + 2] * years - fz
-        if (swing) {
-          x += swing[i]
-          y += swing[i + 1]
-          z += swing[i + 2]
-        }
-        const depth = x * ax + y * ay + z * az
-        const w = 1 + depth * bend
-        const shine = POWER[look[at * 2] + 32768] / ((x * x + y * y + z * z - depth * depth) * bend * bend + w * w)
-        if (shine < least || w <= 0 || Math.abs(depth) > deep * 1.5) continue
-        const right = (x * rx + y * ry + z * rz) / half / w
-        const up = (x * ux + y * uy + z * uz) / half / w
-        if (Math.abs(right) > f.aspect * 1.5 || Math.abs(up) > 1.5) continue
-        // Those that are only a direction are gone out here.
-        if (out > 0.5 && Math.abs(place[i]) + Math.abs(place[i + 1]) + Math.abs(place[i + 2]) > NOWHERE / 2) continue
-        found.push({ at: base + at, x: right, y: up, shine })
-        if (found.length < 4 * most) continue
-        brightest()
-        least = found[most - 1].shine
+    for (let at = from, i = from * 3; at < to; at++, i += 3) {
+      let x = place[i] + way[i] * years - fx
+      let y = place[i + 1] + way[i + 1] * years - fy
+      let z = place[i + 2] + way[i + 2] * years - fz
+      if (swing) {
+        x += swing[i]
+        y += swing[i + 1]
+        z += swing[i + 2]
       }
+      const depth = x * ax + y * ay + z * az
+      const w = 1 + depth * bend
+      const far = (x * x + y * y + z * z - depth * depth) * bend * bend + w * w
+      const shine = POWER[look[at * 2] + 32768] / far
+      if (shine < least || w <= 0 || Math.abs(depth) > deep * 1.5) continue
+      const right = (x * rx + y * ry + z * rz) / half / w
+      const up = (x * ux + y * uy + z * uz) / half / w
+      if (Math.abs(right) > f.aspect * 1.5 || Math.abs(up) > 1.5) continue
+      // Those that are only a direction are gone out here.
+      if (out > 0.5 && Math.abs(place[i]) + Math.abs(place[i + 1]) + Math.abs(place[i + 2]) > NOWHERE / 2) continue
+      // A map has no eye, so there it is the distance from the middle.
+      least = tell(base + at, right, up, bend ? Math.sqrt(far) / bend : Math.hypot(x, y, z), shine)
     }
-    search(this.table, 0, this.swing.array)
-    if (this.faint && lit) search(this.faint.table, this.table.count, null)
-    brightest()
-    return found
   }
 
   /** The star closest to a point in space, km from the Sun, if it is within `reach` light-years. */
@@ -412,8 +453,11 @@ function starsOf({ place, way, look, count }: Pick<StarTable, 'place' | 'way' | 
 }
 /** Between two pictures so little apart, no star moves by more than a small part of a pixel. */
 const STILL_DAYS = 30
-const isStill = (a: Frame, b: Frame) => a.k === b.k && a.height === b.height && a.aspect === b.aspect && length(sub(a.focus, b.focus)) < 1e-4 * b.height &&
+/** The last digits tremble while nothing moves. */
+const isAbout = (a: number, b: number) => Math.abs(a - b) <= 1e-6 * Math.abs(b)
+const isSame = (a: Frame, b: Frame) => isAbout(a.k, b.k) && isAbout(a.height, b.height) && a.aspect === b.aspect && length(sub(a.focus, b.focus)) < 1e-4 * b.height &&
   (['right', 'up', 'forward'] as const).every((way) => length(sub(a.basis[way], b.basis[way])) < 1e-6)
+export const isStill = (a: { t: number; f: Frame }, b: { t: number; f: Frame }) => Math.abs(a.t - b.t) <= STILL_DAYS && isSame(a.f, b.f)
 const smooth = (x: number) => { const y = Math.max(0, Math.min(1, x)); return y * y * (3 - 2 * y) }
 
 const lineDots = () => Math.min(2, devicePixelRatio)

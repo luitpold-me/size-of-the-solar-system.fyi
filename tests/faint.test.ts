@@ -12,13 +12,14 @@ import index from '../src/data/faint.json' with { type: 'json' }
 import { OBLIQUITY, cross } from '../src/elements.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
 import { SOURCES, noteOf } from '../src/facts.ts'
-import { BLOCK, DETAILS, KINDS, NOBODY, TILE, distanceOf, radiusOf, readColumns, stepOfDistance, stepOfRadius, writeColumns, type Read } from '../src/faint-files.ts'
+import { BLOCK, DETAILS, KINDS, NOBODY, SIGNS, TILE, distanceOf, radiusOf, readColumns, stepOfDistance, stepOfRadius, writeColumns, type Read } from '../src/faint-files.ts'
 import { unpack, type Sky } from '../src/faint-worker.ts'
 import { Faint, linkOf, linksIn } from '../src/faint.ts'
 import { GALACTIC } from '../src/galactic.ts'
 import { closestIn, gridOf } from '../src/grid.ts'
 import type { Frame } from '../src/scene.ts'
 import { Sky as Dots } from '../src/sky.ts'
+import { SORTS, kindOf } from '../src/sorts.ts'
 import { PARSEC_LY } from '../src/star-files.ts'
 import { distances } from '../src/stars.ts'
 import { Supply } from '../src/supply.ts'
@@ -238,8 +239,8 @@ test('a star is found by each of its numbers, and brings only what it needs', as
   expect(asked.toSorted()).toEqual([`hd-${Math.floor(189733 / BLOCK)}`, `tile-${Math.floor(placeOf(98505) / TILE)}`].toSorted())
   expect(heard).toEqual({ shine: 0, moved: 0, failed: 0 })
   const [{ star, record }] = met
-  expect(star).toMatchObject({ id: 'hip-98505', name: 'HIP 98505', con: 'Vul' })
-  expect(star.numbers!.text).toMatch(/^HIP 98505, HD 189733, Gaia DR4 \d+$/)
+  expect(star).toMatchObject({ id: 'hip-98505', name: 'HD 189733', con: 'Vul' })
+  expect(star.numbers!.text).toMatch(/^HD 189733, HIP 98505, Gaia DR4 \d+$/)
   expect(record).toContain('HIP%2098505')
   // Half of its diameter in km, and how far off that and the temperature may be. JMMC says how large it is, spectra how hot.
   const { light, from } = physical('hip-98505' as BodyId)!
@@ -250,7 +251,7 @@ test('a star is found by each of its numbers, and brings only what it needs', as
   const gaia = star.numbers!.text.split(' ').at(-1)!
   for (const link of ['hip-98505', `gaia-${gaia}`]) { await faint.seek(link); expect(faint.known(link)).toBe('hip-98505') }
   expect(met).toHaveLength(1)
-  expect(info('hip-98505' as BodyId).name).toBe('HIP 98505')
+  expect(info('hip-98505' as BodyId).name).toBe('HD 189733')
   expect(physical('hip-98505' as BodyId)!.planets).toBe(1)
   // It moves, and stays where it is by its distance.
   const [then, now] = [0, 36000].map((t) => system.position('hip-98505' as BodyId, t))
@@ -278,7 +279,7 @@ test('the search says that it is looking, then shows the star, and asks nothing 
   for (const beginning of ['hd 1897', 'hd 18973']) expect(faint.find(beginning, () => {})).toBeNull()
   await ask('HD 189733')
   expect(asked).toHaveLength(2)
-  expect(faint.find('hd189733', () => {})).toEqual([{ id: 'hip-98505', name: 'HIP 98505', kind: 'Star, HD 189733' }])
+  expect(faint.find('hd189733', () => {})).toEqual([{ id: 'hip-98505', name: 'HD 189733', kind: 'Star' }])
   const before = asked.length
   expect(faint.find('hd 189733', () => {})).toHaveLength(1)
   expect(asked).toHaveLength(before)
@@ -287,6 +288,57 @@ test('the search says that it is looking, then shows the star, and asks nothing 
   await ask('hip 119999')
   expect(faint.find('hip 119999', () => {})).toEqual([])
   expect(faint.find('saturn', () => {})).toEqual([])
+  vi.unstubAllGlobals()
+})
+
+test('the card of a star says the same as its label', async () => {
+  const { faint } = withFiles()
+  const signs = readColumns(SIGNS, read('signs')).sign
+  for (const [i, sort] of SORTS.entries()) {
+    const place = signs.lastIndexOf(i + 1)
+    if (place < 0) continue
+    const id = await faint.bring(place)
+    expect(physical(id)!.sort, id).toBe(sort)
+    expect(info(id).kind, id).toBe(kindOf(sort))
+  }
+  const id = await faint.bring(signs.indexOf(0))
+  expect(info(id).kind).toBe('Star')
+  vi.unstubAllGlobals()
+})
+
+test('while the search waits, it asks again many times a second, and still gets its answer', async () => {
+  for (const query of ['saturn', 'HD 189733']) {
+    const { faint, asked } = withFiles()
+    let settled = 0
+    let last: unknown = null
+    // Longer than it waits for another letter, and each time sooner than that.
+    for (let i = 0; i < 8 && last === null; i++) {
+      last = faint.find(query, () => settled++)
+      await new Promise((done) => setTimeout(done, 100))
+    }
+    await vi.waitFor(() => expect(settled, query).toBe(1))
+    expect(faint.find(query, () => settled++)).toHaveLength(query === 'saturn' ? 0 : 1)
+    expect(new Set(asked).size).toBe(asked.length)
+    vi.unstubAllGlobals()
+  }
+})
+
+test('hosts of planets are found by the name that people know, once the list of those is there', async () => {
+  const { faint, asked } = withFiles()
+  // So few letters could be anything.
+  expect(faint.find('toi', () => {})).toEqual([])
+  await new Promise<void>((settled) => expect(faint.find('TOI-1136', settled)).toBeNull())
+  const [star, ...others] = faint.find('toi 1136', () => {})!
+  expect(star).toMatchObject({ name: 'TOI-1136', kind: 'Star' })
+  expect(others).toEqual([])
+  expect(faint.find('teegarden', () => {})!.map(({ name }) => name)).toEqual(['Teegarden’s Star'])
+  expect(faint.find('wasp', () => {})!.length).toBeGreaterThan(5)
+  // No file of any star was needed for that.
+  expect(asked).toEqual([])
+  await faint.seek(star.id)
+  expect(faint.known(star.id)).toBe(star.id)
+  expect(info(star.id)).toMatchObject({ name: 'TOI-1136' })
+  expect(physical(star.id)!.planets).toBe(6)
   vi.unstubAllGlobals()
 })
 

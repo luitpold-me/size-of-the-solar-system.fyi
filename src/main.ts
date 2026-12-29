@@ -4,10 +4,11 @@ import { aboutOf } from './about.ts'
 import { ROUTES, SITE, THINGS, addressOf, lookFurther, routeAt, thingAt, type Thing } from './addresses.ts'
 import { ALBUMS, Zones, type Track, type Zone } from './albums.ts'
 import { TRACES, armOf, traceOf } from './arms.ts'
-import { BODIES, MARKED, MET, STARS, called, info, isDeep, isMet, isProbe, isStar, moonsOf, type Body, type BodyId } from './bodies.ts'
+import { BODIES, MARKED, MET, STARS, called, info, isDeep, isMet, isProbe, isStar, moonsOf, starOf, type Body, type BodyId } from './bodies.ts'
 import paths from './data/ephemeris.json'
 import firstFile from './data/ephemeris-first.bin?url'
 import catalogFile from './data/catalog.json?url'
+import listsFile from './data/lists.json?url'
 import restFile from './data/ephemeris-rest.bin?url'
 import ringsFile from './data/rings.bin?url'
 import starsFile from './data/stars.bin?url'
@@ -18,7 +19,7 @@ import { basisOf, Camera, FOV, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toVi
 import { Craft, Hangar, SIDES } from './craft.ts'
 import { Dust } from './dust.ts'
 import { loadCurves, type Curve, type EphemerisManifest, type Vec3 } from './ephemeris.ts'
-import { SOURCES, absence, facts, formatAu, formatDuration, formatFar, lightTime, monthOf, nightNotes, noteOf, orbitAbsence, orbitFacts, orbitNotes, roughly, shortDay, yearLeft, type Fact } from './facts.ts'
+import { SOURCES, absence, facts, formatAu, formatDuration, formatFar, lightTime, monthOf, nightNotes, noteOf, orbitAbsence, orbitFacts, orbitNotes, roughly, shortDay, starSort, yearLeft, type Fact } from './facts.ts'
 import { FIGURES, figureOf, meaning, shapeOf, sideOf, type Figure, type FigureId } from './figures.ts'
 import { FAINT_RINGS } from './faint-rings.ts'
 import { CLUSTERS, clusterOf } from './clusters.ts'
@@ -32,6 +33,7 @@ import { cross } from './elements.ts'
 import { flashFrom, radiusAt, type Flash } from './flash.ts'
 import { listen, type InputHandlers } from './input.ts'
 import { Labels, SEEN, type Box, type LabelId, type Placement } from './labels.ts'
+import { takeLists, type StarLists } from './lists.ts'
 import { Lead } from './lead.ts'
 import { Menu, type Settings } from './menu.ts'
 import { momentsOf, stagingOf, type Moment } from './moments.ts'
@@ -44,6 +46,7 @@ import { pairOf, partnerOf } from './pairs.ts'
 import { axesOf, bendOf } from './rotation.ts'
 import { ROW, rowOf, systemKm, type Row } from './row.ts'
 import { Scale, type Stop } from './scale.ts'
+import { Scout } from './scout.ts'
 import { PathLine, SolarScene, type Frame } from './scene.ts'
 import { Search, type Goal } from './search.ts'
 import { outOfRange, readView, writeView, type View } from './share.ts'
@@ -53,6 +56,7 @@ import { Music } from './music.ts'
 import { Sound } from './sound.ts'
 import { answers } from './answers.ts'
 import { Sky } from './sky.ts'
+import { strangerId, strangerOf } from './sorts.ts'
 import { LoadError, distances, readStars, starCurves } from './stars.ts'
 import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, LY_KM, orbitKm, outlineOf, physical, radiusOf, reachOf, scale, sub, tallOf, unit, wholeOf } from './system.ts'
 import { RANGE, fromUnix, now, toUnix } from './time.ts'
@@ -183,12 +187,25 @@ async function start() {
     say(tr('The small moons, asteroids, and probes could not be loaded.'))
   }))
   let numbers: Promise<void> | null = null
+  /** What stands on the labels of those that the eye sees. */
+  let nakedSigns: Uint8Array | null = null
   const loadCatalog = () => (numbers ??= load(catalogFile).then((file) => {
     catalog = new Catalog(JSON.parse(new TextDecoder().decode(file)) as CatalogFile, table, system)
+    nakedSigns = catalog.signs()
     search.refresh()
   }).catch(() => {
     numbers = null
     say(tr('The stars without a name could not be loaded.'))
+  }))
+  let lists: Promise<void> | null = null
+  /** Of the stars in the search, those that need more than what is here from the beginning. */
+  const loadLists = () => void (lists ??= load(listsFile).then((file) => {
+    takeLists(JSON.parse(new TextDecoder().decode(file)) as StarLists, (id, t) => catalog?.distance(id, t))
+    search.refresh()
+  }).catch(() => {
+    lists = null
+    takeLists(null)
+    search.refresh()
   }))
   // The card of the Oort cloud says when Voyager 1 gets there.
   const LATE = new Set([...manifest.curves.rest.map(({ id }) => id.split('@')[0]), 'oort'])
@@ -1815,6 +1832,8 @@ async function start() {
             craft?.update()
             const km = system.distance(id === 'earth' ? 'moon' : id, 'earth', t)
             visit?.update()
+            const sort = starSort(id)
+            if (sort) return tell(far, tr`${sort}, ${formatFar(km, id, system)} from Earth. The light we see left it ${yearLeft(id, t, system)}.`)
             if (isDeep(id)) return tell(far, tr`${formatFar(km, id, system)} from Earth. The light we see left it ${yearLeft(id, t, system)}.`)
             tell(far, `${formatKm(km)} ${id === 'earth' ? tr('to the Moon') : tr('from Earth')}`, lightTime(km))
           },
@@ -2421,6 +2440,7 @@ async function start() {
       const about = topic()
       return 'id' in about ? about.id : null
     },
+    wants: loadLists,
     others(query) {
       if (!catalog) {
         // Once more, if they could not be loaded.
@@ -2428,8 +2448,9 @@ async function start() {
         return null
       }
       const hits = catalog.find(query)
-      if (hits.length) faint.stop()
-      return hits.length ? hits : faint.find(query, () => search.refresh())
+      if (!hits.length) return faint.find(query, () => search.refresh())
+      faint.stop()
+      return [...hits, ...faint.hostsBy(query)]
     },
   })
   /** Whether a globe can be on the screen, or its edge. */
@@ -2798,7 +2819,9 @@ async function start() {
     // Each has this many px² of the screen, so that there is room for a tap beside them. A mouse needs less.
     const [reach, room] = finger ? [12, 5000] : [8, 1500]
     const most = (innerWidth * innerHeight) / room
-    return sky.nearest(...pointAt(x, y), reach / (innerHeight / 2), most, (star) => !chart || chart.stars.includes(star))
+    // Whatever its light, a star that has a label can be meant.
+    const said = chart ? undefined : scout.nearest(...pointAt(x, y), reach / (innerHeight / 2), (star) => labels.reads(strangerId(star.at, star.sign)))
+    return said ?? sky.nearest(...pointAt(x, y), reach / (innerHeight / 2), most, (star) => !chart || chart.stars.includes(star))
   }
   const pointedAt = (x: number, y: number) => {
     const at = starAt(x, y, false)
@@ -2899,7 +2922,21 @@ async function start() {
   }
   listen(canvas, hands)
 
-  const labels = new Labels($('#labels'), (id) => (isChosen(id) ? goBack() : choose(id)), calm)
+  const labels = new Labels($('#labels'), (id) => {
+    const dot = strangerOf(id)
+    if (dot) meetStranger(dot.at)
+    else if (isChosen(id)) goBack()
+    else choose(id)
+  }, calm)
+  /** Enters a star by the words that stand instead of its name. */
+  function meetStranger(at: number) {
+    moveOn()
+    const id = meetAt(at)
+    if (id) enter(id)
+    else enterStranger(sky.faintAt(at)!)
+  }
+  // As long as nobody knows what stands on their labels, there is nothing to look for.
+  const scout = new Scout(sky, () => (!nakedSigns ? 0 : faint.signs ? sky.count : table.count), (at) => (at < table.count ? nakedSigns?.[at] : faint.signs?.[at - table.count]) ?? 0)
   const lead = new Lead($('#labels'), calm)
   /** What its brackets are around. */
   let framed: BodyId | null = null
@@ -3036,7 +3073,8 @@ async function start() {
     // screen, because close to the ground the center of the globe can lie beside or behind the eye.
     const big = cast.filter(({ id }) => !isPoint(id) && !blurred(id) && radiusOf(id) * pxPerKm > 6 * k * length(sub(system.position(id, t), eye)))
       .map(({ id }) => ({ id, p: system.position(id, t), r: outlineOf(id) }))
-    const hidden = (id: BodyId, p = system.position(id, t)) => {
+    const hidden = (id: BodyId) => isBehind(system.position(id, t), id)
+    const isBehind = (p: Vec3, id?: BodyId) => {
       const away = sub(eye, p)
       const km = length(away)
       return big.some((o) => {
@@ -3065,7 +3103,7 @@ async function start() {
     if (settings.names && tour === null && starry && amongStars() < GALAXY_LY) places.push(...sky.brightest(t, f, 30, wanted).filter(({ id }) => !hidden(id)).map(({ id, x, y }, i) => (
       { id, x: center.x + (x * innerHeight) / 2, y: center.y - (y * innerHeight) / 2, radius: 0, visible: true, rank: (spoken?.includes(id) ? 2 : 1) - i / 100, first: spoken?.includes(id), ...bare })))
     pointOut()
-    labels.update([...places, ...drawLoops(), ...drawBorders(), ...nameSky(), ...nameTraces(), ...nameClusters()], selected() ?? orbit() ?? border() ?? armNow() ?? clusterOf(vista() ?? '')?.id ?? null, titled(), screen, [...taken, ...lead.boxes], dt)
+    labels.update([...places, ...drawLoops(), ...drawBorders(), ...nameSky(), ...nameTraces(), ...nameClusters(), ...describeStars()], selected() ?? orbit() ?? border() ?? armNow() ?? clusterOf(vista() ?? '')?.id ?? null, titled(), screen, [...taken, ...lead.boxes], dt)
 
     /** Marks what the title is about, and leads from its name to there. The whole system and the stars have the Sun, the galaxy has its center. */
     /** The body that the title names. Borders and orbits have no line from there, so they keep their small names. */
@@ -3155,6 +3193,26 @@ async function start() {
         return w > 1e-6 && x > 0 && y > 0 && x < innerWidth && y < innerHeight ? [{ id, x, y, wide: half / w }] : []
         // Where there is little room, they take turns with the brightest stars: one after three of those, and what looks largest first.
       }).sort((a, b) => b.wide - a.wide).map(({ id, x, y }, i) => ({ id, x, y, radius: 0, visible: true, bare: true, rank: 1 - (3 * i + 2.5) / 100 }))
+    }
+
+    /** Most stars have no name. What some of them are stands beside them, or nobody would think that there is something to read about. */
+    function describeStars(): Placement<LabelId>[] {
+      if (!settings.names || plain || stop || surroundings().kind === 'system' || amongStars() >= GALAXY_LY) return scout.rest(), []
+      const place = (x: number, y: number) => ({ x: center.x + (x * innerHeight) / 2, y: center.y - (y * innerHeight) / 2 })
+      const free = (x: number, y: number) => {
+        const p = place(x, y)
+        return p.x > screen.l && p.x < screen.r && p.y > screen.t && p.y < screen.b && !blocked.some((b) => p.x > b.l && p.x < b.r && p.y > b.t && p.y < b.b)
+      }
+      const met = new Set(cast.flatMap(({ id }) => (isMet(id) ? [starOf(id)!.at + (faint.spotOf(id) ? table.count : 0)] : [])))
+      const dot = labels.hovered && strangerOf(labels.hovered)
+      // Whoever points at it probably wants to go there.
+      if (dot) meetAt(dot.at)
+      return scout.update(t, f, performance.now() / 1000, labels.wanted(screen), free, (at) => met.has(at) || (big.length > 0 && isBehind(sky.positionOf(at, t))))
+        .map(({ at, sign, x, y }, i) => {
+          const id = strangerId(at, sign)
+          // What can be read stays, before others get their place.
+          return { id, ...place(x, y), radius: 0, visible: true, bare: true, rank: -i / 1000 - (labels.reads(id) ? 0 : 1) }
+        })
     }
 
     /** Orbits without a place on them. The name goes to the point that stands out furthest beside Earth, which is never behind it. */

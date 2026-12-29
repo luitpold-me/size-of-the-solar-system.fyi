@@ -12,13 +12,14 @@ import catalog from '../src/data/catalog.json' with { type: 'json' }
 import estimates from '../src/data/estimates.json' with { type: 'json' }
 import { OBLIQUITY } from '../src/elements.ts'
 import type { SourceId } from '../src/facts.ts'
-import { BLOCK, DETAILS, DOTS, FLAGS, KINDS, NOBODY, TILE, colorOf, distanceOf, radiusOf, stepOfColor, stepOfDistance, stepOfRadius, writeColumns, type Column, type Kind } from '../src/faint-files.ts'
+import { BLOCK, DETAILS, DOTS, FLAGS, KINDS, NOBODY, SIGNS, TILE, colorOf, distanceOf, radiusOf, stepOfColor, stepOfDistance, stepOfRadius, writeColumns, type Column, type Kind } from '../src/faint-files.ts'
+import { signsOf } from '../src/sorts.ts'
 import { PARSEC_LY } from '../src/star-files.ts'
 import { NOWHERE, PACE, readStars } from '../src/stars.ts'
 import { LY_KM } from '../src/system.ts'
 import { paper, type Row } from './download.ts'
 import { BRIGHT, NEAR_MAS, YEARS_M, describe, faintPlaces, trusted } from './faint-sources.ts'
-import { planetsOf } from './planets.ts'
+import { calledThere, planetsOf } from './planets.ts'
 import { LIMIT, RAD, SUN_KM, alike, belongs, constellationOf, fits, gravityOf, lookOf, looks, match, pairs, share, shineAt, type Entry, type Placed } from './sizes.ts'
 import { heatOf } from './suns.ts'
 
@@ -146,6 +147,9 @@ const SWAPPED: Record<string, string> = { 93308: '303308', 303308: '93308' }
 const draper = (await paper('IV/25/tyc2_hd', ['HD', 'SpType', 'n_HD', 'n_TYC', '_RA', '_DE'])).filter((r) => r[4])
 const typesOf = new Map(draper.map(([hd, type]) => [hd, type.trim()]))
 const drapers = match('Henry Draper', everybody, draper.map(([found, , , , ra, dec]) => { const hd = SWAPPED[found] ?? found; return { hd: +hd, type: typesOf.get(hd)!, ra: +ra * RAD, dec: +dec * RAD } }), 2000, 5, alike)
+/** Where Hipparcos has the stars of Henry Draper. In the other list, some numbers stand for a neighbor. */
+const drapersIn = new Map(hipparcos.filter(({ hd }) => hd).map((h) => [h.hd, h]))
+const isElsewhere = (s: Star, hd: number) => { const h = drapersIn.get(hd); return h !== undefined && Math.hypot((h.ra - s.ra) * Math.cos(s.dec), h.dec - s.dec) > (30 / 3600) * RAD }
 const hipOf = (s: Star) => { const hip = hips.get(s.at)?.hip ?? 0; return oldHip.has(hip) ? 0 : hip }
 /** Two stars can share a number of Henry Draper. Then the brighter one has it. */
 const hdOf = new Map<number, number>()
@@ -153,7 +157,8 @@ const hdOf = new Map<number, number>()
   const owners = new Map<number, Star>()
   for (const s of stars) {
     const hd = drapers.get(s.at)?.hd || hips.get(s.at)?.hd
-    if (hd && !oldHd.has(hd) && !(owners.get(hd)?.mag! <= s.mag)) owners.set(hd, s)
+    if (hd && isElsewhere(s, hd)) console.log(`HD ${hd} is not ${s.row.source_id}, magnitude ${s.mag.toFixed(1)}, but ${drapersIn.get(hd)!.hip} in Hipparcos, magnitude ${drapersIn.get(hd)!.mag}`)
+    else if (hd && !oldHd.has(hd) && !(owners.get(hd)?.mag! <= s.mag)) owners.set(hd, s)
   }
   for (const [hd, s] of owners) hdOf.set(s.at, hd)
 }
@@ -254,7 +259,14 @@ console.log(count)
 
 // ---- planets -----------------------------------------------------------------------------
 // Each host is compared with every star, so only with those that can be one: the rest of the sky is far away.
-const planets = await planetsOf(everybody.map((s) => ({ id: String(s.at), hip: String(hips.get(s.at)?.hip ?? ''), hd: String(drapers.get(s.at)?.hd ?? ''), ra: s.ra, dec: s.dec, east: s.east, north: s.north })), false)
+const planets = await planetsOf(everybody.map((s) => ({ id: String(s.at), hip: String(hips.get(s.at)?.hip ?? ''), hd: String(drapers.get(s.at)?.hd ?? ''), ra: s.ra, dec: s.dec, east: s.east, north: s.north, ...('row' in s ? { mag: +(s as Star).row.mag, light: 'gaia' as const } : { mag: s.mag, light: 'eye' as const }) })), false)
+
+/** What the archive calls a host. This is how people know it: "WASP-33", or "HD 209458" and not "HIP 108859". */
+const hosts = Object.fromEntries(stars.flatMap((s, i) => {
+  const name = calledThere(planets[s.at]?.name ?? '')
+  if (!name || name === `HIP ${hipOf(s)}` || (!hipOf(s) && name === `HD ${hdOf.get(s.at)}`)) return []
+  return [[i, [name, hipOf(s) ? `hip-${hipOf(s)}` : hdOf.has(s.at) ? `hd-${hdOf.get(s.at)}` : `gaia-${s.row.source_id}`]]]
+}))
 
 // ---- the files ---------------------------------------------------------------------------
 const listOf = <T>() => {
@@ -285,7 +297,7 @@ for (const s of stars) {
   ;(['x', 'y', 'z'] as const).forEach((axis, i) => details[axis].push(Math.round(speed[i] * 50) + 32768))
   details.error.push(Math.round(s.error * 1e4))
   details.flags.push((s.speed === null ? FLAGS.across : 0) + (unclear(s) ? FLAGS.unclear : 0) + (pulled(s) ? FLAGS.pulled : 0) + (rough(s) ? FLAGS.rough : 0))
-  details.planets.push(planets[s.at] ?? 0)
+  details.planets.push(planets[s.at]?.count ?? 0)
   const size = sizes[s.at]
   const sized = typeof size === 'object'
   details.kind.push(KINDS.indexOf(sized ? size.kind : size))
@@ -309,6 +321,8 @@ const write = async (name: string, file: Uint8Array) => {
   return packed.length
 }
 console.log('Dots:', await write('dots', writeColumns(DOTS, stars.length, dots)), 'bytes')
+const signs = signsOf({ ...details, ...dots }, types.list)
+console.log('What stands on their labels:', await write('signs', writeColumns(SIGNS, stars.length, { sign: signs })), 'bytes')
 const cut = <K extends string>(all: Record<K, number[]>, from: number, to: number) => Object.fromEntries(Object.entries(all).map(([k, list]) => [k, (list as number[]).slice(from, to)])) as Record<K, number[]>
 const first: string[] = []
 bytes = 0
@@ -330,7 +344,7 @@ for (const [name, numbers] of [['hip', stars.map(hipOf)], ['hd', stars.map((s) =
 }
 console.log(bytes, 'bytes of blocks')
 const index = {
-  count: stars.length, first, looks: keys.list.map((key) => [...looks.get(key)!.color, ...looks.get(key)!.edge]), types: types.list, cons: cons.list, sources: sources.list,
+  count: stars.length, first, looks: keys.list.map((key) => [...looks.get(key)!.color, ...looks.get(key)!.edge]), types: types.list, cons: cons.list, sources: sources.list, hosts,
 }
 await writeFile('src/data/faint.json', `${JSON.stringify(index)}\n`)
 /** For the texts, which have to say how many there are before the files arrive. */

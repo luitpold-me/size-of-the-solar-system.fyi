@@ -15,7 +15,7 @@ import { NOWHERE, PACE, readStars } from '../src/stars.ts'
 import { LY_KM, type Physical } from '../src/system.ts'
 import { gaia, paper } from './download.ts'
 import { GREEK, OF } from './letters.ts'
-import { planetsOf } from './planets.ts'
+import { calledThere, planetsOf } from './planets.ts'
 import { LIMIT, RAD, SUN_KM, alike, belongs, constellationOf, fits, gravityOf, lookOf, looks, match, pairs, share, shineAt, type Entry } from './sizes.ts'
 import { fromTables, heatOf, round } from './suns.ts'
 
@@ -229,7 +229,8 @@ function sizeOf(star: Ours): Sized | Dot | null {
 }
 
 const found = new Map(ours.map((star) => [star.at, sizeOf(star)]))
-const hosts = ours.filter((s) => !s.id).map((s) => ({ id: String(s.at), hip: String(hip.get(s.at)?.hip ?? ''), hd: String(hdOf(s) || ''), ra: s.ra, dec: s.dec, east: s.east, north: s.north }))
+// With those that have a name, or a companion could get the planets of one.
+const hosts = ours.map((s) => ({ id: String(s.at), hip: String(hip.get(s.at)?.hip ?? ''), hd: String(hdOf(s) || ''), ra: s.ra, dec: s.dec, east: s.east, north: s.north, mag: s.mag, light: 'eye' as const }))
 const planets = await planetsOf(hosts)
 
 const estimates: Record<string, object> = {}
@@ -262,6 +263,8 @@ const keys: string[] = []
 /** How long a row is that has a size. */
 const WHOLE = 17
 const nameless: number[] = []
+/** What NASA's archive calls the hosts of planets that have no name and no letter here. This is how people know them. */
+const hostNames: Record<number, string> = {}
 const list: (string | number)[][] = []
 for (const star of ours) {
   if (star.id) continue
@@ -275,13 +278,15 @@ for (const star of ours) {
     continue
   }
   const s = found.get(star.at)
-  const row: (string | number)[] = [star.at, h, b?.hr ?? 0, hdOf(star), own || (letter && `~${letter}`), gliese, constellationOf(star), ((b ? b.type : n?.type) ?? '').replace(/\s+/g, ' ').trim(), planets[star.at] ?? 0]
+  const row: (string | number)[] = [star.at, h, b?.hr ?? 0, hdOf(star), own || (letter && `~${letter}`), gliese, constellationOf(star), ((b ? b.type : n?.type) ?? '').replace(/\s+/g, ' ').trim(), planets[star.at]?.count ?? 0]
   if (s && 'why' in s) row.push(s.why, ...s.from.map(placeOf))
   else if (s) {
     const key = await lookOf(s.heat.kelvin, s.gravity)
     if (!keys.includes(key)) keys.push(key)
     row.push(round(s.suns * SUN_KM, 4), round(s.off, 2), Math.round(s.heat.kelvin), Math.round(s.heat.off ?? 0), keys.indexOf(key), placeOf(s.from), placeOf(s.heat.from), s.kind)
   }
+  const there = own ? '' : calledThere(planets[star.at]?.name ?? '')
+  if (there && there !== (gliese || (b ? `HR ${b.hr}` : `HIP ${h}`))) hostNames[star.at] = there
   list.push(row)
 }
 
@@ -291,8 +296,8 @@ const kinds = list.filter((r) => r.length === WHOLE).map((r) => r.at(-1))
 const others = { measured: kinds.filter((k) => k === MEASURED).length, estimated: kinds.filter((k) => k !== MEASURED).length }
 const lines = (items: unknown[]) => `[\n${items.map((x) => JSON.stringify(x)).join(',\n')}\n]`
 await Promise.all([
-  writeFile('src/data/estimates.json', `{"tests":${JSON.stringify(tests)},"others":${JSON.stringify(others)},\n"stars":{\n${Object.entries(estimates).map(([id, x]) => `${JSON.stringify(id)}:${JSON.stringify(x)}`).join(',\n')}\n}}\n`),
-  writeFile('src/data/catalog.json', `{"sources":${JSON.stringify(sources)},\n"looks":${lines(keys.map((key) => [...looks.get(key)!.color, ...looks.get(key)!.edge]))},\n"named":${JSON.stringify(named)},\n"stars":${lines(list)}}\n`),
+  writeFile('src/data/estimates.json', `{"tests":${JSON.stringify(tests)},"others":${JSON.stringify(others)},\n"planets":${JSON.stringify(Object.fromEntries(ours.flatMap((s) => (s.id && planets[s.at] ? [[s.id, planets[s.at].count]] : []))))},\n"stars":{\n${Object.entries(estimates).map(([id, x]) => `${JSON.stringify(id)}:${JSON.stringify(x)}`).join(',\n')}\n}}\n`),
+  writeFile('src/data/catalog.json', `{"sources":${JSON.stringify(sources)},\n"looks":${lines(keys.map((key) => [...looks.get(key)!.color, ...looks.get(key)!.edge]))},\n"named":${JSON.stringify(named)},\n"hosts":${JSON.stringify(hostNames)},\n"stars":${lines(list)}}\n`),
 ])
 console.log(`${Object.values(estimates).filter((x) => 'radii' in x).length} stars with a name have an estimated size, of ${list.length} others ${others.measured} have a measured one and ${others.estimated} an estimated one`, count)
 console.log('Without any number:', nameless.length, nameless.slice(0, 20).map((at) => `${at} V${table.magnitude[at] / 1000}`).join(', '))

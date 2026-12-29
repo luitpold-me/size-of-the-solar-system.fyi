@@ -1,7 +1,7 @@
 import type { Thing } from './addresses.ts'
 import { almost } from './almost.ts'
 import type { Body } from './bodies.ts'
-import { PLACES, anywhere, around, suggestions, wayOf, waysOf, type Moment, type Place, type Row, type Section } from './lists.ts'
+import { PLACES, anywhere, around, isComing, suggestions, wayOf, waysOf, type Moment, type Place, type Row, type Section } from './lists.ts'
 import { SHELVES, countOf, shelfOf } from './shelves.ts'
 import { button, icon, iconButton, node } from './ui.ts'
 import { alsoCalled, locale, tr } from './words.ts'
@@ -126,6 +126,8 @@ export interface SearchActions {
   at(): Thing['id'] | null
   /** What else fits, from lists that are too long to look at. Null while they are still on their way. */
   others(query: string): Other[] | null
+  /** A list has opened that is not there yet. */
+  wants(): void
 }
 
 /** So many lines are made at once. More come while somebody scrolls, or a phone would stand still at a thousand of them. */
@@ -347,8 +349,17 @@ export class Search {
     })
   }
 
+  private found(others: Other[] | null) {
+    return look(this.input.value, this.goals, suggestions(this.on.moment()), others ?? [])
+  }
+
   /** Looks once more for what is typed. What comes late comes last, so nobody loses their place. */
   private again() {
+    this.refreshed = performance.now()
+    const others = this.on.others(this.input.value)
+    const { hits, how } = this.found(others)
+    // What is pressed at this moment must not be replaced by the same once more.
+    if (hits.length && how === 'found' && JSON.stringify(hits) === JSON.stringify(this.hits)) return void (this.waits = others === null)
     const [{ active }, { scrollTop }] = [this, this.lists]
     this.update()
     if (!this.hits.length) return
@@ -515,7 +526,7 @@ export class Search {
     }
     const others = this.on.others(this.input.value)
     this.waits = others === null
-    const { hits, how } = look(this.input.value, this.goals, suggestions(this.on.moment()), others ?? [])
+    const { hits, how } = this.found(others)
     this.hits = hits
     const nothing = this.waits ? tr('The stars without a name are still on their way.') : tr('Nothing by this name.')
     const why = {
@@ -630,6 +641,7 @@ export class Search {
 
   /** Makes the lines of the list that is open. */
   private fill() {
+    if (isComing(this.place!)) this.on.wants()
     const way = wayOf(this.place!)
     const drawn = this.drawn()
     const all = way.sections(this.on.moment())
@@ -656,6 +668,7 @@ export class Search {
     this.place = { shelf: this.place!.shelf, way }
     this.unfolded = false
     for (const el of this.shelves.querySelectorAll<HTMLElement>('.ways button')) el.ariaPressed = String(el.dataset.way === way)
+    this.shelves.querySelector('.head h2')!.textContent = wayOf(this.place).title ?? shelfOf(this.place.shelf).name
     this.shelves.querySelector('.head small')!.textContent = wayOf(this.place).count.toLocaleString(locale)
     this.fill()
     this.lists.scrollTop = 0
