@@ -17,6 +17,7 @@ import { download } from './download.ts'
 import { readGlb, type Material, type Part } from './glb.ts'
 import { readShape } from './dsk.ts'
 import { partOf, readStl } from './stl.ts'
+import { makeTiangong, type Made } from './tiangong.ts'
 
 type Bounds = { low: Vec3; high: Vec3 }
 interface Source {
@@ -43,6 +44,8 @@ interface Source {
    * them to its axes, and `at` says where they belong.
    */
   more?: { url: string; scale: number; rows?: Vec3[]; at?: Vec3; pick?: (piece: Bounds) => boolean; color: number[]; from?: string; until?: string; hinge?: Hinge }[]
+  /** Parts that are not from a file, but made here from measurements, in the axes of the model and at their true size. */
+  made?: () => Made[]
   /** Colors that went wrong on the way into the file, by the name of the material. */
   paint?: Record<string, number[]>
   /** Moves what is too long or too short to where it belongs, in meters along the axes of the model. */
@@ -311,6 +314,14 @@ const SOURCES: Partial<Record<ModelId, Source>> = {
     published: 14.162, measure: wide(2, (p) => /shld_silv/.test(p.material.name)),
     slack: 0.004,
   },
+  tiangong: {
+    without: () => false,
+    made: makeTiangong,
+    turn: (p) => p,
+    // Where the modules meet. The wings reach as far ahead of it as behind.
+    middle: [0, 0, 0], core: 4.5,
+    published: 1, measure: () => 1,
+  },
 }
 
 /** Splits a part into pieces that hang together, and tells for each triangle which one it belongs to. */
@@ -445,6 +456,7 @@ async function build(id: ModelId) {
     parts.push(own)
     times.set(own, { from, until, hinge })
   }
+  for (const { part, ...when } of source.made?.() ?? []) parts.push(part), times.set(part, when)
   const files = new Map<string, string>()
   /** Two materials can use the same picture. */
   const picture = async (at: number | undefined, dents: boolean) => {

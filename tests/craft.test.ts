@@ -388,3 +388,89 @@ test('a link can lead to a view of a few meters', () => {
   expect(back.km).toBeCloseTo(view.km, 6)
   back.offset.forEach((x, i) => expect(x).toBeCloseTo(view.offset[i], 6))
 })
+
+describe('Tiangong, made from measurements', () => {
+  const { parts } = MODELS.tiangong
+  const MONTHS = { alone: at('2021-06-01'), ahead: at('2022-08-15'), corner: at('2022-10-15'), both: at('2022-11-02'), whole: at('2023-06-01') }
+  /** Corners of what is there at a moment, in meters from the middle of the ball where the modules meet. */
+  const there = (t: number, pick: (hinge: HullInfo['parts'][number]['hinge'], look: number) => boolean = () => true) => {
+    const shown = partsAt(MODELS.tiangong, t)
+    return cornersOf('tiangong', (part, look) => shown[part] && pick(parts[part].hinge, look))
+  }
+  const ends = (points: Vec3[], axis: number) => [points.reduce((m, p) => Math.min(m, p[axis]), Infinity), points.reduce((m, p) => Math.max(m, p[axis]), -Infinity)]
+  const CELLS = lookOf('tiangong', 0.03, 0.03, 0.03)
+
+  test('its modules and wings are as long and wide as published', () => {
+    // Lengths and the diameter: https://doi.org/10.34133/space.0035. The white shell stands out by 0.1 m.
+    const core = there(MONTHS.alone, (hinge) => !hinge)
+    expect(wide(core, 0)).toBeCloseTo(16.6, 1)
+    expect(wide(core.filter((p) => p[0] < -12.5), 2)).toBeCloseTo(4.2, 1)
+    expect(wide(core.filter((p) => p[0] < -7), 2)).toBeCloseTo(4.4, 1)
+    for (const side of [1, -1]) {
+      // Only what does not turn, or turns with the axis of the lab and not with its wings.
+      const lab = there(MONTHS.whole, (hinge) => !hinge || (!hinge.turn && !hinge.on)).map((p) => p[1] * side).filter((y) => y > 1.4)
+      expect(ends(lab.map((y) => [y, 0, 0]), 0)[1] - 1.47).toBeCloseTo(17.9, 1)
+    }
+    // "Over 55 meters" from tip to tip: https://news.cgtn.com/news/2022-08-17/China-Space-Station-Homegrown-solar-array-powers-nation-s-space-goal-1czLeC36wy4/index.html
+    const wings = there(MONTHS.whole, (hinge) => hinge?.turn === 1)
+    expect(wide(wings, 0)).toBeCloseTo(55, 1)
+    // 110 square meters each there, which the two sheets have if their frames count. The cells alone have a little less.
+    const cells = there(MONTHS.whole, (hinge, look) => hinge?.turn === 1 && look === CELLS).filter((p) => p[0] > 0 && p[1] > 0)
+    const [near, far] = ends(cells, 0)
+    const across = cells.map((p) => p[1] - 18.47)
+    const sheet = ends(across.filter((y) => y > 0).map((y) => [y, 0, 0]), 0)
+    expect(((far - near) * 2 * (sheet[1] - sheet[0])) / 110).toBeGreaterThan(0.9)
+    expect(((far - near) * 2 * (sheet[1] - sheet[0])) / 110).toBeLessThan(1)
+    // Those of Tianhe reach 12.6 m from their mount, which is 1.5 m from the axis.
+    expect(ends(there(MONTHS.alone, (hinge) => hinge?.turn === 2), 1)[1] - 1.5).toBeCloseTo(12.6, 1)
+  })
+
+  test('Wentian came in July 2022 and Mengtian in October, and both moved from the front to a side', () => {
+    const count = (t: number) => partsAt(MODELS.tiangong, t).filter(Boolean).length
+    expect([MONTHS.alone, MONTHS.ahead, MONTHS.corner, MONTHS.both, MONTHS.whole].map(count)).toEqual([2, 5, 5, 8, 8])
+    /** How far it reaches ahead, to port, and to starboard, without its wings. */
+    const reach = (t: number) => { const hull = there(t, (hinge) => !hinge); return [ends(hull, 0)[1], -ends(hull, 1)[0], ends(hull, 1)[1]] }
+    const long = [MONTHS.alone, MONTHS.ahead, MONTHS.corner, MONTHS.both, MONTHS.whole].map((t) => reach(t).map((m) => m > 10))
+    expect(long).toEqual([[false, false, false], [true, false, false], [false, false, true], [true, false, true], [false, true, true]])
+    // The door that only Mengtian has lies on the side where the station flies.
+    expect(ends(there(MONTHS.whole, (hinge) => !hinge).filter((p) => p[1] < -5), 0)[1]).toBeCloseTo(3.2, 1)
+    // The hours: 3:13 on July 25, 12:44 on September 30, 4:27 on November 1, and 9:32 on November 3, in Beijing.
+    for (const hour of ['2022-07-24T19:13Z', '2022-09-30T04:44Z', '2022-10-31T20:27Z', '2022-11-03T01:32Z']) {
+      const [before, after] = [-1, 1].map((minutes) => partsAt(MODELS.tiangong, at(hour) + minutes / 1440).join())
+      expect(before, hour).not.toBe(after)
+    }
+  })
+
+  test('its wings turn to the Sun', () => {
+    const DEGREES = 180 / Math.PI
+    /** The rule that scripts/tiangong.ts gives for its five joints. */
+    const bend = ([x, y, z]: Vec3) => [Math.atan2(x, -z), Math.asin(y), Math.atan2(x, -z), Math.atan2(y, -z), Math.asin(x)].map((angle) => Math.round(angle * DEGREES))
+    const { nets, look } = hulls.tiangong
+    for (const way of [[0, 0, -1], [1, 0, 0], [-1, 0.2, 0.1], [0.3, 0.6, -0.5], [-0.4, -0.7, 0.9], [0.8, -0.3, 0.6], [0.1, 0.95, 0.2], [0, 0, 1]] as Vec3[]) {
+      const sun = unit(way)
+      const { normal } = bent(hulls.tiangong, nets, MODELS.tiangong, bend(sun))
+      parts.forEach(({ hinge }, i) => {
+        if (!hinge?.turn || hinge.turn === 3) return
+        // The cells look out of one side of the sheets, and all of them the same way.
+        const cells = Array.from(nets[i]).filter((c) => look[c] === CELLS)
+        const facing = cells.map((c) => [0, 1, 2].map((k) => normal[c * 3 + k]) as Vec3)
+        expect(facing.length).toBeGreaterThan(0)
+        // Those of Tianhe have one axis, and come as close as it lets them.
+        const best = hinge.turn === 2 ? Math.hypot(sun[0], sun[2]) : 1
+        for (const n of facing) expect(dot(unit(n), sun), `${way} ${hinge.turn}`).toBeGreaterThan(best * Math.cos(2 / DEGREES))
+      })
+    }
+    // The first joint turns them from space toward where the station flies, and the second toward starboard.
+    const turned = (angles: number[], turn: number) => {
+      const { normal } = bent(hulls.tiangong, nets, MODELS.tiangong, angles)
+      const c = Array.from(nets[parts.findIndex((p) => p.hinge?.turn === turn)]).find((k) => look[k] === CELLS)!
+      return [0, 1, 2].map((k) => Math.round(normal[c * 3 + k] / 127) + 0)
+    }
+    expect(turned([0, 0, 0, 0, 0], 1)).toEqual([0, 0, -1])
+    expect(turned([90, 0, 0, 0, 0], 1)).toEqual([1, 0, 0])
+    expect(turned([0, 90, 0, 0, 0], 1)).toEqual([0, 1, 0])
+    expect(turned([0, 0, 90, 0, 0], 2)).toEqual([1, 0, 0])
+    expect(turned([0, 0, 0, 90, 0], 4)).toEqual([0, 1, 0])
+    expect(turned([0, 0, 0, 0, 90], 4)).toEqual([1, 0, 0])
+  })
+})
