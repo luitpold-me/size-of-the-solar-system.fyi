@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { HOLE } from '../../src/center.ts'
-import { copyLink, expect, eyeFrom, frames, goTo, length, listenToClipboard, openDetails, openMenu, start, sub, test, title } from './app.ts'
+import { copyLink, expect, eyeFrom, frames, goTo, length, listenToClipboard, openDetails, openMenu, search, start, sub, test, title } from './app.ts'
 
 const pose = (page: Page) => page.evaluate(() => {
   const { mode, yaw, pitch, height } = window.app.camera
@@ -247,4 +247,67 @@ test('what ends by itself does not close a list that somebody reads', async ({ p
   await expect(title(page)).toHaveText('Sources')
   await page.keyboard.press('Escape')
   await expect(title(page)).toHaveText('Earth')
+})
+
+test('somebody picks the day of a birthday, sees where the Sun was, and shares exactly that', async ({ page, context }) => {
+  await listenToClipboard(page)
+  await start(page, 'free')
+  const [clock, form] = [page.locator('#clock'), page.locator('#when')]
+  await expect(form).toBeHidden()
+  await clock.click()
+  await expect(form.getByLabel('Date')).toBeFocused()
+  await form.getByLabel('Date').fill('1990-06-12')
+  await form.getByLabel('Time of day').fill('08:15')
+  // Most people born on this day are Gemini in a horoscope.
+  await form.getByRole('button', { name: 'The Sun in Taurus' }).click()
+  await expect(form).toBeHidden()
+  await expect(title(page)).toHaveText('Taurus')
+  await expect(clock).toContainText('Jun 12, 1990, 08:15')
+  await expect(page.locator('#title')).toContainText('The Sun is in front of it.')
+  await expect(page.locator('#labels .label.seen:text-is("Sun")')).toBeVisible()
+  await openDetails(page)
+  await expect(page.locator('#panel')).toContainText('The signs of horoscopes are something else')
+  const url = await copyLink(page)
+  expect(url).toContain('time=1990-06-12T08:15')
+  await expect(page.locator('#status')).toHaveText('Link copied, with this date and time')
+  const other = await context.newPage()
+  await other.goto(url)
+  await expect(title(other)).toHaveText('Taurus', { timeout: 30000 })
+  await expect(other.locator('#clock')).toContainText('Jun 12, 1990, 08:15')
+  await expect(other.locator('#labels .label.seen:text-is("Sun")')).toBeVisible()
+})
+
+test('the form for a date works by keyboard, refuses what has no data, and keeps the view', async ({ page }) => {
+  await start(page, 'free')
+  await search(page, 'saturn')
+  await page.keyboard.press('Space')
+  await page.keyboard.press('t')
+  const form = page.locator('#when')
+  const date = form.getByLabel('Date')
+  await expect(date).toBeFocused()
+  await date.fill('1949-06-12')
+  await page.keyboard.press('Enter')
+  await expect(form).toBeVisible()
+  await expect(form.getByRole('button', { name: /^The Sun in/ })).toBeHidden()
+  await date.fill('1977-09-05')
+  await page.keyboard.press('Enter')
+  await expect(form).toBeHidden()
+  await expect(page.locator('#clock')).toContainText('Sep 5, 1977')
+  // Whoever stopped the time still wants it to stand.
+  await expect(page.locator('#clock span')).toHaveText('Paused')
+  await expect(title(page)).toHaveText('Saturn')
+  // Escape closes only the form.
+  await page.keyboard.press('t')
+  await expect(form).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(form).toBeHidden()
+  await expect(title(page)).toHaveText('Saturn')
+  // A date can be typed into the search, too.
+  await page.keyboard.press('/')
+  await page.keyboard.type('june 12 1985')
+  await expect(page.locator('#search')).toContainText('Go to a date')
+  await page.keyboard.press('Enter')
+  await expect(date).toHaveValue('1985-06-12')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#clock')).toContainText('Jun 12, 1985')
 })

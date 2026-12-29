@@ -369,6 +369,7 @@ export const SOURCES = {
   flybys: { label: 'Which stars the Voyagers and Pioneers will pass, Bailer-Jones & Farnocchia 2019', url: 'https://arxiv.org/abs/1912.03503' },
   constellationBorders: { label: 'Official borders of the constellations, from d3-celestial', url: 'https://github.com/ofrohn/d3-celestial' },
   ursaMajorGroup: { label: 'Ursa Major moving group on Wikipedia', url: 'https://en.wikipedia.org/wiki/Ursa_Major_moving_group' },
+  zodiac: { label: 'Zodiac on Wikipedia', url: 'https://en.wikipedia.org/wiki/Zodiac' },
   ophiuchus: { label: 'Ophiuchus on Wikipedia', url: 'https://en.wikipedia.org/wiki/Ophiuchus' },
   deepStars: { label: 'Deep Star Maps 2020, NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC', url: 'https://svs.gsfc.nasa.gov/4851' },
   galaxyModel: { label: 'Stars and gravity of the Milky Way, Hunter 2024', url: 'https://arxiv.org/abs/2403.18000' },

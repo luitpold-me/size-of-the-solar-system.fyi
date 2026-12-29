@@ -381,6 +381,18 @@ test.describe('with all satellites', () => {
   })
 })
 
+test('a date leads from millions of years back to the planets', async ({ page }) => {
+  await openAt(page, 1_000_000)
+  await page.locator('#clock').click()
+  await page.locator('#when').getByLabel('Date').fill('1969-07-20')
+  await page.keyboard.press('Enter')
+  await expect(flag(page)).toBeHidden()
+  await expect(clock(page)).toContainText('Jul 20, 1969')
+  await search(page, 'earth')
+  await expect(title(page)).toHaveText('Earth')
+  await expect(clock(page)).toContainText('Jul 20, 1969')
+})
+
 test('the years right after the data of the planets are there as well', async ({ page }) => {
   for (const at of [100, -140]) {
     await page.goto('about:blank')

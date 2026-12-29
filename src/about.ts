@@ -71,7 +71,10 @@ function figureAbout(f: Figure, t: number, system: SolarSystem, table: StarTable
         return star ? [{ ...fact(star.name, ...far(i)), to: star.id }] : []
       }),
     },
-    notes: [[note(tr('The lines are a custom of star charts, and other peoples have drawn other figures.'), 'figures')]],
+    notes: [
+      ...(f.sun ? [[note(tr('The signs of horoscopes are something else: twelve equal parts of the Sun’s way, counted from where it is at the March equinox. That was in Aries once, and is in Pisces today, because the direction of Earth’s axis slowly changes.'), 'zodiac')]] : []),
+      [note(tr('The lines are a custom of star charts, and other peoples have drawn other figures.'), 'figures')],
+    ],
   }
 }
 

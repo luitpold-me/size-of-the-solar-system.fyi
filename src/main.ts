@@ -23,10 +23,11 @@ import { Craft, Hangar, SIDES } from './craft.ts'
 import { Dust } from './dust.ts'
 import { loadCurves, type Curve, type EphemerisManifest, type SetsMeta, type Vec3 } from './ephemeris.ts'
 import { SOURCES, absence, dayOf, facts, formatAu, formatDuration, formatFar, lightTime, monthOf, nightNotes, noteOf, orbitFacts, orbitNotes, roughly, shortDay, starSort, yearLeft, type Fact } from './facts.ts'
-import { FIGURES, figureOf, meaning, shapeAt, shapeOf, sideOf, type Figure, type FigureId } from './figures.ts'
+import { FIGURES, figureOf, meaning, shapeAt, shapeOf, sideOf, sunIn, type Figure, type FigureId } from './figures.ts'
 import { brightestAt, epochsOf, type Epoch } from './epochs.ts'
 import { FAINT_RINGS } from './faint-rings.ts'
 import { CLUSTERS, clusterOf } from './clusters.ts'
+import { Calendar, dateIn, dayText } from './calendar.ts'
 import { Catalog, greet, isNumbered, type CatalogFile } from './catalog.ts'
 import { doubtOf } from './faint-files.ts'
 import { Faint, linksIn } from './faint.ts'
@@ -351,15 +352,22 @@ async function start() {
     slowdown = null
   }
 
-  function goNow() {
+  /** To a date with planets. From there, time goes on as it does in reality, unless it stands. */
+  function goToDate(date: number) {
     // Whoever looked at the sky from beside the Sun would find nothing there but the same sky without its years.
     const home = ages && fromHome()
     const chart = home && figure()
+    const still = paused
     if (home) today('earth')
-    jumpTo(now())
+    endFlash()
+    jumpTo(date)
     gear = 1
-    paused = false
+    paused = still
     if (home) chart ? seeFigure(chart.id) : overview()
+  }
+  function goNow() {
+    goToDate(now())
+    paused = false
   }
 
   /** Seconds between the start of a scene and its moment, and again until time slows down. */
@@ -1690,7 +1698,7 @@ async function start() {
       if (coarse.matches && navigator.share) await navigator.share({ title: document.title, url: location.href })
       else {
         await navigator.clipboard.writeText(location.href)
-        say(tr('Link copied'))
+        say(viewNow().t === null ? tr('Link copied') : tr('Link copied, with this date and time'))
         sound.play('done')
       }
     } catch (error) {
@@ -1831,9 +1839,10 @@ async function start() {
     if (!on && wasAt) (wasAt.checkVisibility() ? wasAt : viewButton).focus()
   }
 
-  /** On a phone, one thing at a time lies above the bar. Elsewhere, only the list of views would cover what opens. */
-  function makeRoom(from: 'menu' | 'search' | 'sheet' | 'views') {
+  /** On a phone, one thing at a time lies above the bar. Elsewhere, only the list of views and the form for a date would cover what opens. */
+  function makeRoom(from: 'menu' | 'search' | 'sheet' | 'views' | 'date') {
     if (from !== 'views') modes.hidePopover()
+    if (from !== 'date') when.hidePopover()
     wasAt = null
     setClean(false)
     if (layout !== 'tall') return
@@ -2188,7 +2197,9 @@ async function start() {
             const unknown = f.stars.length > away.length
             if (look === 'apart') return tell(far, tr`The same stars from elsewhere. The lines from the Sun to them are ${span} long.${unknown ? tr(' One star is left out, because its distance is not well known.') : ''}`)
             const start = look === 'home' ? tr`${meaning(f) ? tr`${meaning(f)}, seen` : tr('Seen')} from Earth. It looks flat, but its stars are ${span} away.` : `${meaning(f) ? `${meaning(f)}. ` : ''}${tr`Its stars are ${span} away.`}`
-            tell(far, `${start}${unknown ? tr(' The distance of one more is not well known.') : ''}`)
+            const pass = look === 'home' ? sunIn(f, t, system) : null
+            const sun = pass && pass[0] <= t && t < pass[1] ? ` ${tr('The Sun is in front of it.')}` : ''
+            tell(far, `${start}${sun}${unknown ? tr(' The distance of one more is not well known.') : ''}`)
           },
         }
       }
@@ -2921,8 +2932,11 @@ async function start() {
     ...[BASICS, ...GUIDES].map((g) => ({ id: `tour-${g.id}`, name: g.name, go: () => startGuide(g) })),
     { id: 'pass-710', name: 'Gliese 710', kind: 'A star that will pass close to the Sun', go: toPass },
     { id: 'tour-row', name: ROUTES[0].name, kind: 'Side by side', go: () => lineUp() },
+    { id: 'date', name: tr('Go to a date'), key: 'Go to a date', kind: '1950 to 2100', also: 'Birthday Calendar Year Day', go: () => calendar.show(typed) },
     { id: 'swarm', name: tr('Satellites around Earth'), key: 'Satellites around Earth', kind: 'Option', go: () => { select('earth'); menu.set('satellites', true) } },
   ].map((trip) => ({ kind: 'Tour', key: trip.name, rank: 0.9, ...trip }))
+  /** A date that somebody has typed into the search. */
+  let typed: number | null = null
   const search = new Search($('#search'), $('#find-button'), [...THINGS, ...TRIPS], {
     choose: (id) => choose(id as Thing['id']),
     moved: () => sound.play('notch'),
@@ -2942,12 +2956,14 @@ async function start() {
     },
     wants: loadLists,
     others(query) {
+      typed = dateIn(query, now())
+      const date = typed === null ? [] : [{ id: 'date', name: tr('Go to a date'), kind: dayText(typed) }]
       if (!catalog) {
         // Once more, if they could not be loaded.
         loadCatalog()
-        return null
+        return date.length ? date : null
       }
-      const hits = [...catalog.find(query), ...satellites.find(query)]
+      const hits = [...date, ...catalog.find(query), ...satellites.find(query)]
       if (!hits.length) return faint.find(query, () => search.refresh())
       faint.stop()
       return [...hits, ...faint.hostsBy(query)]
@@ -2985,9 +3001,9 @@ async function start() {
   const listed = (el: EventTarget | null) => el instanceof Node && (modes.contains(el) || viewButton.contains(el))
   // The keyboard has gone on, to something that the list would cover.
   for (const el of [modes, viewButton]) el.addEventListener('focusout', ({ relatedTarget: next }) => { if (next && !listed(next)) modes.hidePopover() })
-  // A tap on space closes the list, and does nothing else.
+  // A tap on space closes the list or the form, and does nothing else.
   let closes = false
-  addEventListener('pointerdown', ({ target: on }) => { closes = modes.matches(':popover-open') && on instanceof Element && on.closest('#view, #labels') !== null }, true)
+  addEventListener('pointerdown', ({ target: on }) => { closes = (modes.matches(':popover-open') || when.matches(':popover-open')) && on instanceof Element && on.closest('#view, #labels') !== null }, true)
   addEventListener('click', (e) => {
     if (closes && e.detail) e.stopPropagation()
     closes = false
@@ -2997,6 +3013,29 @@ async function start() {
     if (newState === 'open') makeRoom('views')
     viewButton.ariaExpanded = String(newState === 'open')
     sound.play(newState === 'open' ? 'open' : 'close')
+  })
+  const [clock, when] = [$('#clock'), $('#when')]
+  const calendar = new Calendar(when, {
+    now: day,
+    behind(date) {
+      const of = FIGURES.find((f) => { const [from, to] = sunIn(f, date, system) ?? []; return from !== undefined && to !== undefined && from <= date && date < to })
+      return of ?? null
+    },
+    go(date, constellation) {
+      goToDate(date)
+      sound.play('go')
+      if (constellation) {
+        seeFigure(constellation as FigureId)
+        say(tr('This is where the Sun really was. The signs of horoscopes no longer match the constellations.'))
+      }
+      showStates()
+    },
+  })
+  when.addEventListener('beforetoggle', (e) => {
+    const opens = (e as ToggleEvent).newState === 'open'
+    if (opens) makeRoom('date')
+    clock.ariaExpanded = String(opens)
+    sound.play(opens ? 'open' : 'close')
   })
   const toggleLight = () => {
     if (ride) return overview()
@@ -3063,9 +3102,11 @@ async function start() {
   tip.id = 'tip'
   tip.hidden = true
   document.body.append(tip)
-  const iconAt = (e: Event) => (e.target as Element).closest<HTMLElement>(layout === 'wide' ? '[data-icon], .stop[data-key]' : '[data-icon], .stop[data-key], .swarm')
+  const iconAt = (e: Event) => (e.target as Element).closest<HTMLElement>(layout === 'wide' ? '[data-icon], .stop[data-key], #clock' : '[data-icon], .stop[data-key], #clock, .swarm')
+  /** Of the clock, not the date, which can be read there anyway. */
+  const wordsOf = (b: HTMLElement) => b.ariaLabel ?? (b.querySelector('.unseen') ?? b).textContent
   function showTip(b: HTMLElement) {
-    tip.replaceChildren(b.ariaLabel ?? b.textContent, ...(b.dataset.key && settings.keys ? [node('kbd', '', tr(b.dataset.key))] : []))
+    tip.replaceChildren(wordsOf(b), ...(b.dataset.key && settings.keys ? [node('kbd', '', tr(b.dataset.key))] : []))
     tip.hidden = false
     hint()
     const r = b.getBoundingClientRect()
@@ -3077,7 +3118,6 @@ async function start() {
   function hideTip() {
     tip.hidden = true
   }
-  const wordsOf = (b: HTMLElement) => b.ariaLabel ?? b.textContent
   /** Pressed just now. Its name stays away until the pointer has been somewhere else, also when the button is made anew. */
   let pressed: string | null = null
   document.addEventListener('pointerover', (e) => {
@@ -3147,17 +3187,17 @@ async function start() {
         const inside = $('#ages').contains(document.activeElement)
         goNow()
         if (inside) $('#play').focus({ preventScroll: true })
-      }, h: overview, g: toGalaxy, l: toggleLight, m: toggleMusic, c: share, r: () => strayed() && recenter(), u: () => setClean(!clean), f: () => startFlash(inFocus() ?? 'sun'),
+      }, h: overview, g: toGalaxy, l: toggleLight, m: toggleMusic, c: share, r: () => strayed() && recenter(), t: () => calendar.show(), u: () => setClean(!clean), f: () => startFlash(inFocus() ?? 'sun'),
       escape: () => {
-        // The browser closes the list of views.
-        if (modes.matches(':popover-open')) return
+        // The browser closes the list of views and the form.
+        if (modes.matches(':popover-open') || when.matches(':popover-open')) return
         // Otherwise the browser takes the same key press as a wish to close the menu again, or to go back once more.
         e.preventDefault()
         if (!goBack()) menu.show()
       },
     }
     // Whatever a key opens would lie behind the list.
-    if (actions[key] && key !== 'escape') modes.hidePopover()
+    if (actions[key] && key !== 'escape') for (const el of [modes, when]) el.hidePopover()
     if (key === '/') {
       e.preventDefault()
       search.show()

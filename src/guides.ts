@@ -133,7 +133,7 @@ export const BASICS: Guide = {
     },
     {
       title: tr('Time'), mode: 'free', view: within('mars'), pace: 86400, points: '#time', source: [],
-      text: () => tr('You start in the present. Make time run faster, stop it, or turn it back, from 1950 to 2100. Among the stars, it goes millions of years away. Now brings you back.'),
+      text: () => tr('You start in the present. Make time run faster, stop it, or turn it back. Press the date to pick one from 1950 to 2100. Among the stars, there are millions of years.'),
     },
     {
       title: tr('Light'), mode: 'free', view: overview, points: '#light', source: ['horizons', 'light'],

@@ -4,6 +4,19 @@
  * common names given there. Moons, probes, and most stars keep their names. tests/words.test.ts finds what is missing.
  */
 const words: Record<string, string> = {
+  // A date of one's own
+  'Tap it to go to another one': 'Chạm để đến một ngày khác',
+  'Date': 'Ngày',
+  'This is where the Sun really was. The signs of horoscopes no longer match the constellations.': 'Đây mới là vị trí thật của Mặt Trời. Các cung trong tử vi không còn khớp với các chòm sao nữa.',
+  'The Sun is in front of it.': 'Mặt Trời ở phía trước nó.',
+  'The signs of horoscopes are something else: twelve equal parts of the Sun’s way, counted from where it is at the March equinox. That was in Aries once, and is in Pisces today, because the direction of Earth’s axis slowly changes.': 'Các cung trong tử vi là chuyện khác: mười hai phần bằng nhau trên đường đi của Mặt Trời, tính từ vị trí của nó vào điểm xuân phân tháng 3. Điểm đó từng nằm trong Bạch Dương, còn hôm nay nằm trong Song Ngư, vì hướng của trục Trái Đất thay đổi chậm.',
+  'Go to a date': 'Đến một ngày',
+  'Show it': 'Hiển thị',
+  'Time of day': 'Giờ',
+  'From 1950 to 2100, by your clock. A link to the view leads to the same moment.': 'Từ năm 1950 đến 2100, theo đồng hồ của bạn. Liên kết đến góc nhìn này dẫn đến cùng một thời điểm.',
+  'The Sun in {0}': 'Mặt Trời ở {0}',
+  '1950 to 2100': '1950 đến 2100',
+  'Link copied, with this date and time': 'Đã sao chép liên kết, kèm ngày giờ này',
   // Millions of years among the stars
   'Fly among the stars': 'Bay giữa các ngôi sao',
   'All stars move, each its own way. Calculated from how they move today.': 'Mọi ngôi sao đều chuyển động, mỗi ngôi một hướng. Được tính từ chuyển động của chúng hôm nay.',
@@ -389,7 +402,7 @@ const words: Record<string, string> = {
   'The planets side by side, with true sizes and tilts. The distances and the light are not true here. In every other view, the distances are.': 'Các hành tinh cạnh nhau, với kích thước và độ nghiêng thật. Ở đây, khoảng cách và ánh sáng không thật. Trong mọi góc nhìn khác, khoảng cách là thật.',
   'The ruler': 'Thước tỷ lệ',
   'It shows how much space fits on the screen, from top to bottom. Drag it to zoom, all the way out to the galaxy. An option hides it.': 'Nó cho biết màn hình chứa bao nhiêu không gian, từ trên xuống dưới. Kéo để thu phóng, ra xa đến tận thiên hà. Có thể ẩn nó trong phần tùy chọn.',
-  'You start in the present. Make time run faster, stop it, or turn it back, from 1950 to 2100. Among the stars, it goes millions of years away. Now brings you back.': 'Bạn bắt đầu ở hiện tại. Hãy cho thời gian chạy nhanh hơn, dừng lại hoặc quay ngược, trong khoảng từ năm 1950 đến 2100. Giữa các ngôi sao, bạn có thể đi xa hàng triệu năm. Nút Hiện tại đưa bạn trở về.',
+  'You start in the present. Make time run faster, stop it, or turn it back. Press the date to pick one from 1950 to 2100. Among the stars, there are millions of years.': 'Bạn bắt đầu ở hiện tại. Hãy cho thời gian chạy nhanh hơn, dừng lại hoặc quay ngược. Nhấn vào ngày để chọn một ngày từ 1950 đến 2100. Giữa các ngôi sao có hàng triệu năm.',
   'Ride along with sunlight, at its true speed. It needs {0} to reach Earth, and {1} to reach Neptune.': 'Đi cùng ánh nắng, với tốc độ thật của nó. Nó cần {0} để đến Trái Đất, và {1} để đến Sao Hải Vương.',
   'Find and menu': 'Tìm và menu',
   'Find takes you to anything by its name, and shows all there is. The menu has tours, music, options, and a list of all controls. Hide, among the views, leaves only space.': 'Nút Tìm đưa bạn đến bất kỳ thiên thể nào theo tên, và cho xem tất cả những gì có ở đây. Menu có các chuyến tham quan, nhạc, tùy chọn và danh sách mọi thao tác. Nút Ẩn, cạnh các góc nhìn, chỉ để lại không gian.',
