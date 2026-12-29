@@ -143,6 +143,13 @@ async function start() {
     }
     return line
   }
+  function dropLine(name: string) {
+    const line = lines.get(name)
+    if (!line) return
+    scene.remove(line.drawn)
+    line.drawn.release()
+    lines.delete(name)
+  }
 
   /** Lines for what has an orbit but no place on it. */
   const loops = ORBITS.map((of) => {
@@ -180,29 +187,39 @@ async function start() {
   let wish: (() => void) | null = null
   /** The wish of somebody who has only tapped at a star. That goes away once they do anything else. */
   let tapped: (() => void) | null = null
-  const loadRest = () => (coming ??= Promise.all([load(restFile, true), load(nearFile, true)]).then(([file, low]) => {
-    loadSets(near as SetsMeta[], low, curves)
-    system.take(loadCurves(manifest, 'rest', file, curves))
-    smallMoons = new SmallMoons(scene, system)
-    // Until now it could not say where the probes are.
-    search.refresh()
+  /** For how long, ms, everything else waits for the orbits from today. A link to the ISS may need them. */
+  const NEWS_MS = 2500
+  function loadRest() {
+    if (coming) return coming
     // Not there, or not what it should be: then nothing changes.
-    loadNews().catch(() => {})
-  }).catch(() => {
-    coming = null
-    say(tr('The small moons, asteroids, and probes could not be loaded.'))
-  }))
+    const news = loadNews().catch(() => null)
+    return (coming = Promise.all([load(restFile, true), load(nearFile, true)]).then(async ([file, low]) => {
+      loadSets(near as SetsMeta[], low, curves)
+      system.take(loadCurves(manifest, 'rest', file, curves))
+      await Promise.race([news.then(takeNews), new Promise((go) => setTimeout(go, NEWS_MS))])
+      smallMoons = new SmallMoons(scene, system)
+      // Until now it could not say where the probes are.
+      search.refresh()
+    }).catch(() => {
+      coming = null
+      say(tr('The small moons, asteroids, and probes could not be loaded.'))
+    }))
+  }
   /** Orbits from today, if the server has them. Without them, those that came with the site go on for two weeks. */
   async function loadNews() {
     const res = await fetch(new URL(LIVE.near, new URL(import.meta.env.BASE_URL, document.baseURI)), { cache: 'no-cache' })
-    if (!res.ok) return
-    const { sets } = (await res.json()) as NearFile
+    return res.ok ? ((await res.json()) as NearFile).sets : null
+  }
+  function takeNews(sets: NearFile['sets'] | null) {
+    if (!sets) return
     for (const { id } of near) {
       const [name] = id.split('@') as [BodyId]
       const newer = sets[name]
       if (!Array.isArray(newer) || !newer.every((set) => KEYS.every((key) => Number.isFinite(set[key])))) continue
-      setsOf(name, system)?.extend(newer)
-      lines.delete(name)
+      if (!setsOf(name, system)?.extend(newer)) continue
+      dropLine(name)
+      // They came late, and the card says until when its place was measured.
+      if (sheet === 'details' && isChosen(name)) renderSheet()
     }
   }
   let numbers: Promise<void> | null = null
@@ -261,7 +278,9 @@ async function start() {
   let waiting = false
   /** Where fast time ends: after a moment of a flight, or for good at the last known place of a probe. */
   let slowdown: { t: number; pause: boolean } | null = null
-  const rate = () => (paused ? 0 : Math.sign(gear) * SPEEDS[Math.abs(gear) - 1][0])
+  /** Seconds per second once it runs, and right now. */
+  const geared = () => Math.sign(gear) * SPEEDS[Math.abs(gear) - 1][0]
+  const rate = () => (paused ? 0 : geared())
   function shift(by: number) {
     paused = waiting = false
     slowdown = null
@@ -422,9 +441,9 @@ async function start() {
     if (isLow(id)) {
       // One of many dots: somebody who points at it sees it already.
       if (satelliteOf(id) && target === 'earth') return tellOf({ kind: 'body', id })
-      if (!isNear(id, km)) return around(km, { kind: 'body', id }, 'earth')
+      if (!isNear(id, km)) return around(km, { kind: 'body', id }, 'earth', undefined, focus)
       // Beside it, Earth would race past many times a second.
-      if (blurred(id)) gear = 1
+      if (blurred(id, geared())) gear = 1
     }
     leave()
     leaveRow(id)
@@ -450,7 +469,7 @@ async function start() {
   }
 
   /** Looks at everything around the Sun or a planet up to a distance, or around a point `aside` from there. */
-  function around(km: number, card: Subject | null = null, center: BodyId = 'sun', aside?: Vec3) {
+  function around(km: number, card: Subject | null = null, center: BodyId = 'sun', aside?: Vec3, focus = true) {
     leave()
     leaveRow(center === 'sun' ? null : center)
     const mode = ride?.before ?? camera.mode
@@ -460,7 +479,7 @@ async function start() {
     endRide()
     letGo()
     // A card that stays open keeps the focus and its place in the list.
-    if (!card || card !== panel) open(card ?? resting())
+    if (!card || card !== panel) open(card ?? resting(), focus)
     follow(center)
     // Not before, or what was let go of would get its name back for a moment.
     dropped = null
@@ -1444,7 +1463,7 @@ async function start() {
     measure()
   }
   /** Whether a name is what the title is about already. */
-  const isChosen = (id: string) => panel !== null && 'id' in panel && panel.id === id
+  const isChosen = (id: string) => panel !== null && 'id' in panel && panel.id === (orbitOf(id)?.of ?? id)
 
   function showSheet(next: typeof sheet, answer = true) {
     // Its list has the probes that leave the solar system.
@@ -2036,7 +2055,8 @@ async function start() {
       node('p', 'more', tr('In a straight line, at the distance on this date. Only light really travels like that.')),
     ]
     const update = () => {
-      const km = system.distance(id, 'earth', t)
+      // From the ground, as above, if that is what counts.
+      const km = isLow(id) ? altitude(id, t, system) : system.distance(id, 'earth', t)
       for (const { value, kmS } of paces) set(value, roughly(km / kmS))
     }
     if (!isGoal(id)) return { straight, real: [], update }
@@ -2112,6 +2132,13 @@ async function start() {
     }
   }
 
+  /** Where there is more about it. Nearly no star with a number and no satellite has an article. */
+  function aboutLink(id: BodyId) {
+    const b = info(id)
+    if (!b.record) return link(b.wikipedia, tr`${titleOf(b)} on Wikipedia`)
+    return link(b.record, isStar(id) ? tr`${b.name} in SIMBAD` : tr`${b.name} in the catalog of CelesTrak`)
+  }
+
   function bodyPanel(id: BodyId) {
     const b = info(id)
     const refs = new References(id)
@@ -2145,7 +2172,7 @@ async function start() {
       ...moments, ...(travel ? [travel.el] : []),
       foldOf('values', [isStar(id) ? tr('Brightness and speed') : isDeep(id) ? tr('Place and motion') : isProbe(id) ? tr('Distances and launch') : tr('Orbit and rotation')], node('dl', '', ...part(false)), ...(more ? [toggle] : [])),
       foldOf('notes', [tr('What you see here')], note),
-      ...endOf(refs, b.record ? link(b.record, isStar(id) ? tr`${b.name} in SIMBAD` : tr`${b.name} in the catalog of CelesTrak`) : link(b.wikipedia, tr`${titleOf(b)} on Wikipedia`)),
+      ...endOf(refs, aboutLink(id)),
     ]
   }
 
@@ -2166,7 +2193,7 @@ async function start() {
     refreshSheet = () => { if (absence(id, t, system).text !== why.text) renderSheet() }
     return [
       ...headOf(b), backButton(system.span(id), id), node('p', 'note', why.text, refs.cite(why.source)),
-      ...endOf(refs, link(b.wikipedia, tr`${titleOf(b)} on Wikipedia`)),
+      ...endOf(refs, aboutLink(id)),
     ]
   }
 
@@ -2285,12 +2312,13 @@ async function start() {
 
   // ---- satellites -------------------------------------------------------------------------
   /** Why there are none to see, although somebody wants to. */
-  const missing = () => (!satellites.here ? 'file' : !satellites.covers(t) ? 'date' : Math.abs(rate()) >= FAST ? 'pace' : '')
+  const missing = () => (!satellites.near || row ? 'away' : !satellites.here ? 'file' : !satellites.covers(t) ? 'date' : Math.abs(rate()) >= FAST ? 'pace' : '')
   /** What was said last about them. */
   let why = ''
   function tellSatellites() {
     if (!settings.satellites) return
     why = missing()
+    if (why === 'away') return say(tr('The satellites can be seen around Earth.'))
     if (why === 'file') return say(tr('Loading the satellites'))
     if (why === 'pace') return say(tr('The satellites are hidden, because time runs too fast to follow them.'))
     const n = (x: number) => x.toLocaleString(locale)
@@ -2306,7 +2334,7 @@ async function start() {
   }
   /** Says so once when they go away or come back while somebody looks at Earth. */
   function watchSatellites() {
-    if (settings.satellites && satellites.here && missing() !== why && !ride && tour === null && !isDeep(target as BodyId) && camera.height < 1e6) tellSatellites()
+    if (settings.satellites && satellites.here && satellites.near && missing() !== why && !row && !ride && tour === null) tellSatellites()
   }
   function satellitesButton() {
     const el = mainButton('satellites', tr('Satellites'), () => menu.set('satellites', !settings.satellites), 'swarm')
@@ -2943,8 +2971,10 @@ async function start() {
         camera.dolly(factor)
         return
       }
-      if (id && !row) follow(id)
-      camera.zoom(factor, { x: px, y: py, body: id !== undefined && !row })
+      // One of many dots does not take the place of Earth.
+      const goal = row || (id && satelliteOf(id) && id !== target) ? undefined : id
+      if (goal) follow(goal)
+      camera.zoom(factor, { x: px, y: py, body: goal !== undefined })
     },
     tap(x, y, finger) {
       if (clean) return void setClean(false)
@@ -3016,7 +3046,7 @@ async function start() {
   /** Moons get their markers when their orbit is this wide on the screen, px. */
   const APART = 8
   /** At high speed some bodies circle faster than the eye can follow. Then only their lines stay. */
-  const blurred = (id: BodyId) => Math.abs(rate()) / DAY / (physical(id)?.orbitDays ?? Infinity) > (info(id).parent || isLow(id) ? 0.45 : 3)
+  const blurred = (id: BodyId, speed = rate()) => Math.abs(speed) / DAY / (physical(id)?.orbitDays ?? Infinity) > (info(id).parent || isLow(id) ? 0.45 : 3)
 
   /** From this speed on, seconds per second, the orbits around Earth would flicker: they turn once in about two months. Their cards say so. */
   const STROBE = 100 * DAY
@@ -3329,7 +3359,12 @@ async function start() {
       const partner = system.partner(b.id)
       if (partner) trace(b, i, partner)
     })
-    for (const line of lines.values()) if (!line.drawn.mesh.visible) line.full = 0
+    for (const [name, line] of lines) {
+      if (line.drawn.mesh.visible) continue
+      line.full = 0
+      // There are thousands, and each that the pointer passes gets one.
+      if (isListed(name)) dropLine(name)
+    }
 
     // Behind the open menu no time passes, but its switches show at once.
     belts.draw(t, settings.belts && !chart, group(), aids, camera.height, Math.max(1, Math.abs(1 + toView([0, 0, 0], focus, basis)[2] * camera.k)) / pxPerKm, menu.open ? 1 : fade, f)
@@ -3603,6 +3638,12 @@ async function start() {
     const view = readView(hash)
     const path = hash.length > 1 ? hash.slice(1) : pathname
     const [thing, route] = [thingAt(path), routeAt(path)]
+    // The list changes every day. Where it was, there is still Earth.
+    if (satellites.here && isListed(hash) && !satellites.known(/sat-\d+/.exec(hash)![0])) {
+      readAddress({ hash: hash.replace(/sat-\d+/g, 'earth'), pathname })
+      say(tr('The satellite in this link is not in the list of active ones.'))
+      return true
+    }
     addressed = ''
     quietly(() => {
       if (view) {
@@ -3654,7 +3695,7 @@ async function start() {
   })
 
   if (import.meta.env.DEV) {
-    Object.assign(window, { app: { camera, system, belts, sky, faint, radius: radiusOf, select, startRide, eye: eyeInSpace, setTime: (x: number) => (t = x), get t() { return t }, get places() { return places }, get complete() { return smallMoons !== null }, get met() { return catalog && MET } } })
+    Object.assign(window, { app: { camera, system, belts, sky, faint, radius: radiusOf, select, startRide, eye: eyeInSpace, setTime: (x: number) => (t = x), get t() { return t }, get places() { return places }, get complete() { return smallMoons !== null }, get lines() { return [...lines.keys()] }, get met() { return catalog && MET } } })
   }
 }
 

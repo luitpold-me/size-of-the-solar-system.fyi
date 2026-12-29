@@ -53,6 +53,8 @@ export class Satellites {
   count = 0
   /** After a failed download, nothing happens until somebody asks again. */
   lost = false
+  /** Whether the view is one in which they can be seen. */
+  near = false
 
   constructor(scene: SolarScene, system: SolarSystem, heard: (lost: boolean) => void) {
     this.system = system
@@ -117,9 +119,9 @@ export class Satellites {
     this.frame = f
     this.center = center
     this.t = t
-    const near = Math.hypot(center[0] - f.focus[0], center[1] - f.focus[1], center[2] - f.focus[2]) < AWAY
-    if (aids > 0 && near && height < WIDE[1] && !this.coming && !this.lost) this.load()
-    const shown = aids > 0 && near && this.here && this.covers(t) && Math.abs(rate) < FAST
+    this.near = height < WIDE[1] && Math.hypot(center[0] - f.focus[0], center[1] - f.focus[1], center[2] - f.focus[2]) < AWAY
+    if (aids > 0 && this.near && !this.coming && !this.lost) this.load()
+    const shown = aids > 0 && this.near && height > CLOSE[0] && this.here && this.covers(t) && Math.abs(rate) < FAST
     if (shown) {
       const step = Math.round(t * STEPS_PER_DAY)
       if (step !== this.wanted) this.ask({ step })
@@ -137,6 +139,7 @@ export class Satellites {
     const { frame, state, center, cloud } = this
     if (!frame || !state || cloud.light < LIGHT / 8) return
     const { k, height, focus, basis: { right, up, forward } } = frame
+    const [[rx, ry, rz], [ux, uy, uz], [fx, fy, fz]] = [right, up, forward]
     const days = this.t - cloud.at
     const gm = physical('earth')!.gm! * 86400 ** 2 / AU_KM ** 3
     const [wide] = physical('earth')!.radii!
@@ -145,22 +148,33 @@ export class Satellites {
     const [ex, ey, ez] = [along(right), along(up), along(forward)]
     /** Where the eye is, in the same directions. Without perspective, all looks are parallel. */
     const eye = k ? -1 / k : -Infinity
+    const ground = (wide / AU_KM) ** 2
     let best = -1
     for (let i = 0; i < state.length; i += 6) {
+      const [sx, sy, sz] = [state[i], state[i + 1], state[i + 2]]
+      const square = sx * sx + sy * sy + sz * sz
+      // Those that have no orbit anymore wait inside of Earth.
+      if (square < ground) continue
       // For the few minutes since the last step, a parabola is good to some km.
-      const far = Math.hypot(state[i], state[i + 1], state[i + 2])
-      const fall = 1 - (gm * days * days) / (2 * far ** 3)
-      const [px, py, pz] = [0, 1, 2].map((j) => (state[i + j] * fall + state[i + 3 + j] * days) * AU_KM)
-      const vx = px * right[0] + py * right[1] + pz * right[2]
-      const vy = px * up[0] + py * up[1] + pz * up[2]
-      const vz = px * forward[0] + py * forward[1] + pz * forward[2]
+      const fall = 1 - (gm * days * days) / (2 * square * Math.sqrt(square))
+      const px = (sx * fall + state[i + 3] * days) * AU_KM
+      const py = (sy * fall + state[i + 4] * days) * AU_KM
+      const pz = (sz * fall + state[i + 5] * days) * AU_KM
+      const vz = px * fx + py * fy + pz * fz
       const half = (height / 2) * (1 + (vz + ez) * k)
       if (half <= 0) continue
-      const away = Math.hypot((vx + ex) / half - x, (vy + ey) / half - y)
+      const vx = px * rx + py * ry + pz * rz
+      const vy = px * ux + py * uy + pz * uz
+      const [dx, dy] = [(vx + ex) / half - x, (vy + ey) / half - y]
+      const away = Math.sqrt(dx * dx + dy * dy)
       if (away >= reach || this.hidden(vx, vy, vz, ex, ey, ez, eye, wide)) continue
-      ;[best, reach] = [i / 6, away]
+      best = i / 6
+      reach = away
     }
-    return best < 0 ? undefined : this.meet(best)
+    if (best < 0) return
+    const id = this.meet(best)
+    // In its last minutes, the dot can be there a moment longer.
+    return this.system.exists(id, this.t) ? id : undefined
   }
   /** Whether Earth stands between the eye and a point, which is given from the middle of Earth. */
   private hidden(x: number, y: number, z: number, ex: number, ey: number, ez: number, eye: number, wide: number) {

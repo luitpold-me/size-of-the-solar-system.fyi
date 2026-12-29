@@ -129,6 +129,41 @@ describe('what circles Earth', () => {
     }
   })
 
+  test('flies the way its places lead, and has a speed until the very end', () => {
+    for (const id of LOW) {
+      const sets = setsOf(id, system)!
+      const { start, end } = system.span(id)
+      for (let i = 1; i < 200; i++) {
+        const t = start + ((end - start) * i) / 200
+        const s = 2 / 86400
+        if (!sets.covers(t - s) || !sets.covers(t + s) || sets.at(t - s) !== sets.at(t + s)) continue
+        const by = sub(sets.position(t + s), sets.position(t - s)).map((x) => x / 4) as Vec3
+        expect(length(sub(sets.flight(t), by)), `${id} at ${t}`).toBeLessThan(4e-3)
+      }
+      for (const t of [start, end]) {
+        expect(length(sets.flight(t)), id).toBeGreaterThan(0.5)
+        expect(facts(id, t, system).find(({ label }) => label === 'Speed around Earth')!.value, id).not.toMatch(/^0 /)
+      }
+    }
+    expect(() => setsOf('mir', system)!.flight(system.span('mir').end + 0.001)).toThrow('no data')
+  })
+
+  test('jumps no further from one orbit to the next than the cards say', () => {
+    for (const id of LOW) {
+      const sets = setsOf(id, system)!
+      const { jumpKm } = near.find((x) => x.id === `${id}@earth`)!
+      let most = 0
+      for (const { from } of (sets as unknown as { sets: ElementSet[] }).sets.slice(1)) {
+        const s = 1e-7
+        if (sets.covers(from - s) && sets.covers(from + s)) most = Math.max(most, length(sub(sets.position(from + s), sets.position(from - s))))
+      }
+      // It flies on by 0.1 km in between.
+      expect(most, id).toBeLessThan(jumpKm + 0.5)
+      expect(most, id).toBeGreaterThan(jumpKm - 2)
+      expect(noteOf(id, system).some(({ text }) => text.includes('It jumps by up to')), id).toBe(id !== 'chandra')
+    }
+  })
+
   test('newer orbits go on where the file ends, and a long gap stays empty', () => {
     const meta = near.find(({ id }) => id === 'iss@earth')! as SetsMeta
     const file = new Uint8Array(gunzipSync(readFileSync('src/data/near.bin'))).buffer

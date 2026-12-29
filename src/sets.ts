@@ -83,11 +83,11 @@ export class Sets extends Curve {
     this.known = this.measured = meta.measured ?? meta.end
   }
 
-  /** Newer ones, from the file that is made every day. What is here already stays. */
+  /** Newer ones, from the file that is made every day. What is here already stays. Says whether there were any. */
   extend(newer: ElementSet[]) {
     const last = this.sets.at(-1)!
     const more = newer.filter((set) => set.epoch > last.epoch + 0.01 && set.epoch > this.measured - 0.5 && isAbove(set))
-    if (!more.length) return
+    if (!more.length) return false
     this.sets = this.sets.slice()
     for (const set of more) {
       // Between two of them, each counts for half of the time.
@@ -100,6 +100,7 @@ export class Sets extends Curve {
       this.measured = set.epoch
     }
     this.meta.end = this.measured + lastsFor(this.sets.at(-1)!)
+    return true
   }
 
   /** Whether the place at a moment rests on the daily file. */
@@ -140,16 +141,25 @@ export class Sets extends Curve {
     return { far: half * (1 + e), close: half * (1 - e) }
   }
 
-  protected read(t: number): Vec3 {
+  private state(t: number) {
     const set = this.at(t)
     let record = this.records.get(set)
     if (!record) {
       if (this.records.size >= PREPARED) this.records.delete(this.records.keys().next().value!)
       this.records.set(set, (record = recordOf(set)))
     }
-    const place = placeAt(record, (t - set.epoch) * 1440)
-    if (!place) throw new RangeError(`${this.meta.id}: no orbit at t=${t}`)
-    return toEcliptic(place, t)
+    const state = stateAt(record, (t - set.epoch) * 1440)
+    if (!state) throw new RangeError(`${this.meta.id}: no orbit at t=${t}`)
+    return state
+  }
+  protected read(t: number): Vec3 {
+    return toEcliptic(this.state(t).place, t)
+  }
+
+  /** Its speed around Earth and where it leads, km/s. From one orbit alone, because the place can jump where the next one begins. */
+  flight(t: number): Vec3 {
+    if (!this.covers(t)) throw new RangeError(`${this.meta.id}: no data at t=${t}`)
+    return toEcliptic(this.state(t).speed, t)
   }
 }
 

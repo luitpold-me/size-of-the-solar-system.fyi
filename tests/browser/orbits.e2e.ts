@@ -144,6 +144,40 @@ test('the button beside Earth’s name shows all satellites, and each has a card
   await expect(title(page)).toHaveText(name)
 })
 
+test('the wheel over a dot keeps Earth in the middle, and what the pointer has passed leaves nothing behind', async ({ page }) => {
+  await open(page, link(TODAY))
+  await swarm(page).click()
+  await expect(status(page)).toContainText('active satellites, each a dot')
+  const { x, y } = await page.evaluate(() => window.app.places.find(({ id }) => id === 'earth')!)
+  const met = () => page.evaluate(() => window.app.lines.filter((name) => name.startsWith('sat-')).length)
+  let seen = 0
+  for (let i = 0; i < 24 && seen < 4; i++) {
+    await page.mouse.move(x + 6 * i - 70, y + 3 * i - 40)
+    await frames(page, 2)
+    if (!(await met())) continue
+    seen++
+    await page.mouse.wheel(0, seen % 2 ? 60 : -60)
+    await frames(page, 2)
+    expect(await met()).toBeLessThan(3)
+  }
+  expect(seen).toBeGreaterThan(2)
+  await expect(title(page)).toHaveText('Earth')
+  await expect(page).not.toHaveURL(/at=sat-/)
+  await page.mouse.move(5, 5)
+  await expect.poll(met).toBe(0)
+})
+
+test('a link to a satellite that has left the list leads to Earth', async ({ page }) => {
+  await open(page, '/#sat-1')
+  await expect(status(page)).toContainText('not in the list of active ones')
+  await expect(title(page)).toHaveText('Earth')
+  await page.goto('about:blank')
+  await open(page, link(TODAY, 'sat-1'))
+  await expect(status(page)).toContainText('not in the list of active ones')
+  await expect(title(page)).toHaveText('Earth')
+  await expect.poll(() => page.evaluate(() => window.app.camera.height)).toBeLessThan(5e4)
+})
+
 test('without a place for the satellites, it says why', async ({ page }) => {
   await open(page, link(Date.UTC(1980, 5, 1)))
   await swarm(page).click()
@@ -159,6 +193,12 @@ test('without a place for the satellites, it says why', async ({ page }) => {
   await option.click()
   await page.keyboard.press('Escape')
   await expect(swarm(page)).toHaveAttribute('aria-pressed', 'false')
+  // Away from Earth, nothing is loaded for them.
+  await page.evaluate(() => window.app.camera.jump(1e7))
+  await frames(page)
+  await openMenu(page, 'Options')
+  await option.click()
+  await expect(status(page)).toContainText('can be seen around Earth')
 })
 
 test.describe('orbits from today', () => {
@@ -177,6 +217,17 @@ test.describe('orbits from today', () => {
     await page.waitForFunction(() => window.app?.places.length && window.app.complete)
     await swarm(page).click()
     await expect(status(page)).toContainText(/^1 active satellites/)
+  })
+
+  test('a link to the ISS waits for them, also up close and long after the site was made', async ({ page }) => {
+    await page.route('**/live/near-1.json', async (route) => {
+      await new Promise((go) => setTimeout(go, 400))
+      await route.fulfill({ json: { made: orbiters.made + 20 * 86400, sets: { iss: [orbit(measured + 19), orbit(measured + 20)] } } })
+    })
+    await open(page, `/#at=iss&view=free&km=0.15&turn=45,20&time=${new Date((measured + 21 + 10957.5) * DAY).toISOString()}&card=iss&paused`)
+    await expect(title(page)).toHaveText('ISS')
+    expect(await page.evaluate(() => window.app.camera.height)).toBeLessThan(1)
+    await expect(page.locator('#title')).toContainText('above the ground')
   })
 
   test('without them, or with damaged ones, those that came along are used', async ({ page }) => {

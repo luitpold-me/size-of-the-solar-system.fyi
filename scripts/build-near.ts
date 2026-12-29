@@ -296,6 +296,18 @@ function predicted(sets: ElementSet[], all: Float64Array) {
 
 /** Days without a single position that can be true, after which there is a hole. */
 const HOLE = 3
+/** How far the place jumps at most from one orbit to the next, km, but for the holes. */
+function jumped(sets: ElementSet[], holes: [number, number][]) {
+  let most = 0
+  for (let i = 1; i < sets.length; i++) {
+    const t = sets[i].from
+    if (holes.some(([from, until]) => t >= from && t <= until)) continue
+    const [p, q] = [sets[i - 1], sets[i]].map((set) => placeAt(recordOf(set), (t - set.epoch) * 1440))
+    if (p && q) most = Math.max(most, Math.hypot(...p.map((x, k) => x - q[k])))
+  }
+  return most
+}
+
 /** Samples in one go. Where two stretches meet, a new set begins, which does no harm once in years. */
 const STRETCH = 12_000
 
@@ -332,7 +344,7 @@ if (isMainThread) {
     const { id, target, from, to } = x
     const { sets, holes, typical, worst } = JSON.parse(await readFile(new URL(`${id}.json`, kept), 'utf8')) as { sets: ElementSet[]; holes: [number, number][]; typical: number; worst: number }
     const file = Buffer.concat(packSets(sets))
-    curves.push({ kind: 'sets', id: `${id}@earth`, target, center: '500@399', start: Number(from.toFixed(5)), end: Number((to === LAST ? to + AHEAD : to).toFixed(5)), ...(to === LAST && { measured: Number(to.toFixed(5)) }), worstKm: Number(worst.toPrecision(3)), typicalKm: Number(typical.toPrecision(3)), offset, count: sets.length, days: Number(Math.max(...sets.map((s) => 1 / s.turns)).toPrecision(4)), ...(holes.length && { holes }), ...(id in UPKEEP && { ahead: predicted(sets, await wayOf(x)) }) })
+    curves.push({ kind: 'sets', id: `${id}@earth`, target, center: '500@399', start: Number(from.toFixed(5)), end: Number((to === LAST ? to + AHEAD : to).toFixed(5)), ...(to === LAST && { measured: Number(to.toFixed(5)) }), worstKm: Number(worst.toPrecision(3)), typicalKm: Number(typical.toPrecision(3)), offset, count: sets.length, days: Number(Math.max(...sets.map((s) => 1 / s.turns)).toPrecision(4)), jumpKm: Math.ceil(jumped(sets, holes)), ...(holes.length && { holes }), ...(id in UPKEEP && { ahead: predicted(sets, await wayOf(x)) }) })
     files.push(file)
     offset += file.length
   }

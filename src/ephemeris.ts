@@ -87,6 +87,8 @@ export interface SetsMeta extends Meta {
   count: number
   /** Until when it was measured, if `end` is later. */
   measured?: number
+  /** The most that its place jumps from one orbit to the next, km. */
+  jumpKm?: number
   /** From when to when nothing is known in between. */
   holes?: [from: number, until: number][]
   /** Its longest time for one turn, days. */

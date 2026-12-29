@@ -5,7 +5,7 @@ import { BODIES, info, isProbe, type BodyId, type ModelId } from '../src/bodies.
 import models from '../src/data/craft.json'
 import type { Vec3 } from '../src/ephemeris.ts'
 import { facts, noteOf } from '../src/facts.ts'
-import { bent, partsAt, readHull, type HullInfo } from '../src/hull.ts'
+import { bent, movable, partsAt, readHull, type HullInfo } from '../src/hull.ts'
 import { setsOf } from '../src/orbits.ts'
 import { axesOf, bendOf } from '../src/rotation.ts'
 import { readView, writeView } from '../src/share.ts'
@@ -724,4 +724,25 @@ describe('the International Space Station up close', () => {
     const out = (date: string) => rolled.filter((i) => partsAt(iss, at(date))[i]).length
     expect(['2021-06-01', '2021-07-01', '2022-12-10', '2023-01-01', '2023-07-01', '2026-11-01', now].map(out)).toEqual([0, 2, 3, 4, 6, 7, 8])
   })
+})
+
+test('turning again writes only the corners of what can turn, and ends the same', () => {
+  for (const id of ids) {
+    const hull = hulls[id]
+    const { parts } = MODELS[id]
+    const bend = parts.some((p) => p.hinge?.turn !== undefined || p.hinge?.on) ? [20, -31, 47, 12, 5] : 20
+    const fresh = bent(hull, hull.nets, MODELS[id], bend)
+    const kept = bent(hull, hull.nets, MODELS[id], typeof bend === 'number' ? -70 : bend.map((x) => x - 90))
+    const again = bent(hull, hull.nets, MODELS[id], bend, kept)
+    expect(again.position, id).toBe(kept.position)
+    expect(Buffer.compare(Buffer.from(again.position.buffer), Buffer.from(fresh.position.buffer)), id).toBe(0)
+    expect(Buffer.compare(Buffer.from(again.normal.buffer), Buffer.from(fresh.normal.buffer)), id).toBe(0)
+    // What is sent again holds every corner that has moved.
+    const moved = new Set<number>()
+    fresh.position.forEach((x, i) => { if (x !== hull.position[i]) moved.add(Math.floor(i / 3)) })
+    const ranges = movable(hull.nets, MODELS[id])
+    expect(ranges.length > 0, id).toBe(parts.some((p) => p.hinge))
+    for (const c of moved) if (!ranges.some(([from, count]) => c >= from && c < from + count)) throw new Error(`${id}: corner ${c} is not sent`)
+    expect(ranges.reduce((sum, [, count]) => sum + count, 0), id).toBeLessThan(hull.position.length / 3)
+  }
 })

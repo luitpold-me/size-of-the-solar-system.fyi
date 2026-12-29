@@ -130,26 +130,51 @@ function turnedBy(hinge: Hinge, step: number, bend: Bend) {
   return rows
 }
 
-/** Turns the parts that have a hinge. Without one, nothing is copied. */
-export function bent(hull: Pick<Hull, 'position' | 'normal'>, nets: Uint32Array[], { parts, step }: HullInfo, bend: Bend) {
+const KNOWN = new WeakMap<Uint32Array[], [from: number, until: number][]>()
+/** Which corners belong to each part. They follow each other, and parts share none. */
+function cornersOf(nets: Uint32Array[]) {
+  let known = KNOWN.get(nets)
+  if (!known) {
+    known = nets.map((net) => {
+      let next = net[0] ?? 0
+      for (const c of net) if (c >= next) next = c + 1
+      return [net[0] ?? 0, next]
+    })
+    KNOWN.set(nets, known)
+  }
+  return known
+}
+/** The corners of the parts that have a hinge, from where and how many. */
+export function movable(nets: Uint32Array[], { parts }: HullInfo) {
+  const out: [from: number, count: number][] = []
+  cornersOf(nets).forEach(([from, until], i) => {
+    if (!parts[i].hinge || until === from) return
+    const last = out.at(-1)
+    if (last && last[0] + last[1] === from) last[1] += until - from
+    else out.push([from, until - from])
+  })
+  return out
+}
+
+type Corners = Pick<Hull, 'position' | 'normal'>
+/** Turns the parts that have a hinge. Without one, nothing is copied. With `into`, what this has made before, only they are written again. */
+export function bent(hull: Corners, nets: Uint32Array[], { parts, step }: HullInfo, bend: Bend, into?: Corners | null): Corners {
   if (!parts.some((p) => p.hinge)) return hull
-  const [position, normal] = [hull.position.slice(), hull.normal.slice()]
+  const { position, normal } = into ?? { position: hull.position.slice(), normal: hull.normal.slice() }
+  const corners = cornersOf(nets)
   parts.forEach(({ hinge }, i) => {
     if (!hinge) return
-    const rows = turnedBy(hinge, step, bend)
-    // Parts share no corners, but the triangles of one do.
-    let next = nets[i][0]
-    for (const c of nets[i]) {
-      if (c < next) continue
-      next = c + 1
-      const at = c * 3
+    const [[ax, ay, az, a], [bx, by, bz, b], [cx, cy, cz, c]] = turnedBy(hinge, step, bend)
+    const until = corners[i][1] * 3
+    for (let at = corners[i][0] * 3; at < until; at += 3) {
       const [x, y, z] = [hull.position[at], hull.position[at + 1], hull.position[at + 2]]
       const [u, v, w] = [hull.normal[at], hull.normal[at + 1], hull.normal[at + 2]]
-      for (let k = 0; k < 3; k++) {
-        const r = rows[k]
-        position[at + k] = Math.round(r[0] * x + r[1] * y + r[2] * z + r[3])
-        normal[at + k] = Math.round(r[0] * u + r[1] * v + r[2] * w)
-      }
+      position[at] = Math.round(ax * x + ay * y + az * z + a)
+      position[at + 1] = Math.round(bx * x + by * y + bz * z + b)
+      position[at + 2] = Math.round(cx * x + cy * y + cz * z + c)
+      normal[at] = Math.round(ax * u + ay * v + az * w)
+      normal[at + 1] = Math.round(bx * u + by * v + bz * w)
+      normal[at + 2] = Math.round(cx * u + cy * v + cz * w)
     }
   })
   return { position, normal }

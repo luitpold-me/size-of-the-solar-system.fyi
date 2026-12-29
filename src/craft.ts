@@ -4,7 +4,7 @@ import type { ModelId } from './bodies.ts'
 import type { Basis } from './camera.ts'
 import models from './data/craft.json'
 import type { Vec3 } from './ephemeris.ts'
-import { UV_STEPS, bent, partsAt, readHull, type Bend, type Hull, type HullInfo, type HullPart } from './hull.ts'
+import { UV_STEPS, bent, movable, partsAt, readHull, type Bend, type Hull, type HullInfo, type HullPart } from './hull.ts'
 import { RETRY_MS, STILL_NEEDED_MS } from './maps.ts'
 import type { Axes } from './rotation.ts'
 import { Shade, WHITE, material, night, type Solid } from './scene.ts'
@@ -221,6 +221,9 @@ export class Craft implements Solid {
   /** The parts that are there on the date shown, and how far they are turned. */
   private shown = ''
   private turned = ''
+  /** Its corners with everything turned, and which of them can turn. */
+  private corners: ReturnType<typeof bent> | null = null
+  private movable: ReturnType<typeof movable> = []
   private sun: Vec3 = [0, 0, 1]
 
   constructor(model: ModelId, hangar: Hangar, news: News) {
@@ -247,13 +250,15 @@ export class Craft implements Solid {
   wear(loaded: Loaded) {
     this.loaded = loaded
     this.shown = ''
+    this.corners = null
+    this.movable = movable(loaded.hull.nets, this.info)
     const picture = (name?: string) => ({ value: (name && loaded.pictures.get(name)) || WHITE })
     this.mesh.material = this.info.parts.map(({ picture: colors, dents, deep = 1 }) =>
       material(vertex(this.info), `${dents ? '#define HAS_DENTS\n' : ''}${FRAGMENT}`, { ...this.uniforms, uMap: picture(colors), uDents: picture(dents), uDeep: { value: deep } }))
   }
 
   undress() {
-    this.loaded = null
+    this.loaded = this.corners = null
     this.mesh.visible = false
     this.mesh.geometry.dispose()
     for (const m of this.mesh.material as THREE.Material[]) m.dispose()
@@ -291,14 +296,16 @@ export class Craft implements Solid {
     const key = there.join()
     if (key === this.shown && String(bend) === this.turned) return
     const { uv, look, nets, ...plain } = this.loaded!.hull
-    const { position, normal } = bent(plain, nets, this.info, bend)
+    const { position, normal } = (this.corners = bent(plain, nets, this.info, bend, this.corners))
     this.turned = String(bend)
     if (key === this.shown) {
       // The rest is on the graphics card already.
       const { attributes } = this.mesh.geometry as THREE.BufferGeometry<{ position: THREE.BufferAttribute; normal: THREE.BufferAttribute }>
-      attributes.position.array = position
-      attributes.normal.array = normal
-      attributes.position.needsUpdate = attributes.normal.needsUpdate = true
+      for (const attribute of [attributes.position, attributes.normal]) {
+        attribute.clearUpdateRanges()
+        for (const [from, count] of this.movable) attribute.addUpdateRange(from * 3, count * 3)
+        attribute.needsUpdate = true
+      }
       this.shade.forget()
       return
     }

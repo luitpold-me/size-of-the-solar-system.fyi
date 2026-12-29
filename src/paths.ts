@@ -149,9 +149,12 @@ class Orbit extends Line {
     this.part = part
     this.half = physical(id)!.orbitDays! / 2
     const { meta } = system.curve(id)
-    const { start, end } = meta
+    const middle = (meta.start + meta.end) / 2
+    const [start, end] = system.curve(id).stretch(middle)
     ;[this.start, this.end] = [start, end]
-    const reach = Array.from({ length: 65 }, (_, i) => Math.hypot(...this.place((start + end) / 2 + (i / 32 - 1) * this.half * 0.98)))
+    // The middle can be in a hole of the data.
+    const about = Math.min(middle, end - this.half)
+    const reach = Array.from({ length: 65 }, (_, i) => Math.hypot(...this.place(about + (i / 32 - 1) * this.half * 0.98)))
     const [far, close] = [Math.max(...reach), Math.min(...reach)]
     // A long orbit rushes through its near end: take more steps the less round it is.
     const e = meta.kind === 'swing' ? meta.e : (far - close) / (far + close)

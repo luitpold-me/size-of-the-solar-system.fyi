@@ -2,6 +2,7 @@ import { info } from './bodies.ts'
 import { OBLIQUITY, cross } from './elements.ts'
 import type { Vec3 } from './ephemeris.ts'
 import type { Bend } from './hull.ts'
+import type { Sets } from './sets.ts'
 import { AU_KM, add, dot, length, physical, scale, sub, unit, type BodyId, type SolarSystem } from './system.ts'
 import { fromUnix } from './time.ts'
 
@@ -169,12 +170,9 @@ const LEVEL: Partial<Record<BodyId, (down: Vec3, flight: Vec3, north: Vec3) => A
   },
 }
 function levelled(id: BodyId, t: number, system: SolarSystem) {
-  const SECOND = 1 / 86400
-  const curve = system.curve(id)
+  const curve = system.curve(id) as Sets
   const p = curve.position(t)
-  // Backward, so that the last moment has one, too.
-  const flight = t - SECOND < curve.meta.start ? sub(curve.position(t + SECOND), p) : sub(p, curve.position(t - SECOND))
-  return LEVEL[id]!(scale(p, -1 / length(p)), flight, bodyAxes('earth', t)[2])
+  return LEVEL[id]!(scale(p, -1 / length(p)), curve.flight(t), bodyAxes('earth', t)[2])
 }
 
 type Table = [au: number, degrees: number][]

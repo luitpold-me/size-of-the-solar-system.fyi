@@ -862,10 +862,14 @@ export function orbitNotes({ of }: Orbit, { turn }: Ring, system: SolarSystem): 
 function lowPath(id: BodyId, system: SolarSystem): Note[] {
   const sets = setsOf(id, system)
   if (!sets) return []
-  const { measured, meta: { ahead } } = sets
-  if (!ahead) return []
+  const { measured, meta: { ahead, jumpKm } } = sets
+  // The path of Chandra comes from those who fly it. Only a Space Shuttle could move Hubble.
+  const jump = (jumpKm ?? 0) < 1000 ? [] : [id === 'hubble'
+    ? path(tr`While a Space Shuttle was there, its place can be a guess for up to three days. It jumps by up to ${formatKm(jumpKm!, 2)} then.`)
+    : path(tr`After its engines were on, its place can be a guess for hours, and for up to three days. It jumps by up to ${formatKm(jumpKm!, 2)} then.`)]
+  if (!ahead) return jump
   const over = orbitOf(id) ? tr('After two weeks, only its orbit is shown.') : tr('After two weeks, it is not shown anymore.')
-  return [path(tr`Its place follows published tracking data until ${dayOf(measured)}. From then on it is a prediction. In the past, half of those were off by more than ${formatKm(ahead.week)} after one week, and by more than ${formatKm(ahead.weeks)} after two, nearly all of that ahead of its real place or behind it. ${over}`, 'horizons', 'celestrak', 'satelliteModel')]
+  return [path(tr`Its place follows published tracking data until ${dayOf(measured)}. From then on it is a prediction. In the past, half of those were off by more than ${formatKm(ahead.week)} after one week, and by more than ${formatKm(ahead.weeks)} after two, nearly all of that ahead of its real place or behind it. ${over}`, 'horizons', 'celestrak', 'satelliteModel'), ...jump]
 }
 
 /** "5" and not "5 days" where "10 days" follows. */
@@ -1298,7 +1302,7 @@ function lowFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fac
       { label: tr('At its farthest'), value: tr`About ${formatKm(far - wide, 3)}`, source: from, main: true },
     ] : []),
     ...(stands ? [{ label: tr('Stands above the equator at'), value: standsAt(id, t, system), source: [...from, 'pck'], main: true } as Fact] : []),
-    { label: tr('Speed around Earth'), value: formatSpeed(system.speed(id, t, 'earth', 5) ?? 0, 3), source: from, main: true },
+    { label: tr('Speed around Earth'), value: formatSpeed(length(sets.flight(t)), 3), source: from, main: true },
     { label: tr('One orbit takes'), value: formatDuration(Math.round(86400 / turns)), source: from, main: true },
     { label: tr`By car at ${CAR.speed}`, value: roughly(height / CAR.kmS), source: [data, CAR.source], main: true },
     { label: tr('Tilt to the equator'), value: `${sig(tilt, tilt < 1 ? 1 : 3)}°`, source: from },

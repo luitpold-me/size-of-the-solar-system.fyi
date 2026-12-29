@@ -951,6 +951,12 @@ export class PathLine {
     this.mesh.frustumCulled = false
   }
 
+  /** Gives back what it holds on the graphics card. */
+  release() {
+    this.geometry.dispose()
+    ;(this.mesh.material as THREE.Material).dispose()
+  }
+
   private grow(points: number) {
     this.geometry.dispose()
     this.data = new Float32Array(Math.ceil(points * 1.3) * 4)
@@ -1422,6 +1428,9 @@ export class SolarScene {
 
   add({ mesh }: { mesh: THREE.Object3D }) {
     this.guides.add(mesh)
+  }
+  remove({ mesh }: { mesh: THREE.Object3D }) {
+    this.guides.remove(mesh)
   }
 
   /** What lies behind everything else. */
