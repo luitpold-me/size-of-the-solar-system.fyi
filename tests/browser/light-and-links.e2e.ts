@@ -269,3 +269,13 @@ test('a link shared on a tour leads to the same stop of the tour', async ({ page
   await other.waitForFunction(() => window.app?.complete)
   await expect(other.locator('#title')).not.toContainText('of 7')
 })
+
+test('a link to a stop shows its view, even if the numbers for the text do not arrive', async ({ browser }) => {
+  // Without the check of the console, because the browser reports what is missing.
+  const page = await browser.newPage()
+  await page.route(/ephemeris-rest/, (route) => route.abort())
+  await page.goto('/how-big-is-it/#at=sun&view=free&km=30000000&turn=0,-30&stop=3')
+  await page.waitForFunction(() => window.app?.places.length)
+  await expect.poll(() => page.evaluate(() => window.app.camera.height)).toBeCloseTo(3e7, -3)
+  await page.close()
+})

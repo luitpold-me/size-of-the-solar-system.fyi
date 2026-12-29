@@ -667,7 +667,7 @@ const CRAFT: Record<ModelId, { by: SourceId | SourceId[]; what?: string; size: O
     by: 'voyagerModel',
     size: { label: tr('Width of its antenna'), value: formatSize(0.00366, 3), source: ['voyagerRadio'] },
     notes: [
-      { text: tr('The golden disk on its side is the cover of the Golden Record, with sounds and pictures from Earth for whoever may find it. What is engraved there says how to play it, and where Earth is.'), source: ['goldenRecord'] },
+      { text: tr('The golden disk on its side is a cover. Below it is the Golden Record, with sounds and pictures from Earth for whoever may find it. What is engraved on the cover says how to play it, and where Earth is.'), source: ['goldenRecord'] },
       { text: tr('Its antenna points to Earth, because that is how the probe stays in touch. In its first weeks, it pointed roughly to the Sun instead. Short turns are not shown, and after the last contact nobody will know where it points. Only the direction of the antenna is real here, not how far the probe is turned around it.'), source: ['voyagerCraft', 'voyagerTurned'] },
     ],
   },
@@ -1346,6 +1346,9 @@ function standsAt(id: BodyId, t: number, system: SolarSystem) {
   return east < 0 ? tr`${Math.round(-east)}° west` : tr`${Math.round(east)}° east`
 }
 
+/** Whose axis is from another source than the length of a turn. */
+const AXIS_FROM: Partial<Record<BodyId, SourceId>> = { saturn: 'pck', haumea: 'haumeaMoons' }
+
 /** What a card lists: what most people want to know, or `all` there is. */
 export function facts(id: BodyId, t: number, system: SolarSystem, all = true): Fact[] {
   if (isStar(id)) return starFacts(id, t, system, all)
@@ -1409,14 +1412,15 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
     else if (b.kg === null || !b.gm) add(tr('Mass'), tr('Not measured yet'), from.mass ?? 'wikipedia')
     else add(tr('Mass'), formatMass(b.gm / G), from.mass!, 'gravity')
   }
+  const tilt = parent ? null : tiltOf(id, t, system)
   if (b.spinDays) {
     const locked = parent && b.orbitDays && Math.abs(Math.abs(b.spinDays) / b.orbitDays - 1) < 1e-3
-    const how = locked ? tr`, always facing ${info(parent).name}` : b.spinDays < 0 && !parent ? tr(', backward') : ''
+    // The sign of the period does not say it: the models count the north pole of small bodies in another way than that of planets.
+    const how = locked ? tr`, always facing ${info(parent).name}` : tilt !== null && tilt > 90 ? tr(', backward') : ''
     add(tr(b.spinLabel ?? 'One rotation'), formatDuration(Math.abs(b.spinDays) * 86400) + how, from.spin!)
   }
-  const tilt = parent ? null : tiltOf(id, t, system)
-  // The axes of small bodies are only known to a few degrees.
-  if (tilt !== null) add(tr('Tilt of its axis'), `${info(id).kind === 'Planet' ? sig(tilt, tilt < 1 ? 1 : 3) : Math.round(tilt)}°`, from.spin!, 'horizons')
+  // Most axes of small bodies were worked out from Earth, and are only known to a few degrees.
+  if (tilt !== null) add(tr('Tilt of its axis'), `${info(id).kind === 'Planet' ? sig(tilt, tilt < 1 ? 1 : 3) : Math.round(tilt)}°`, AXIS_FROM[id] ?? from.spin!, 'horizons')
   if (b.orbitDays) add(parent ? tr`One orbit of ${info(parent).name}` : tr('One orbit'), formatDuration(b.orbitDays * 86400), from.orbit!)
   const count = id === 'earth' && orbitersAt(toUnix(t))
   if (count) add(tr('Tracked around it'), tr`${n0.format(count.all)} objects, ${n0.format(count.satellites)} of them satellites, working or not`, 'satcat', 'gcat')

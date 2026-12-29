@@ -47,7 +47,7 @@ import { PACES } from './paces.ts'
 import { circle, pathOf, swingOf, type Line } from './paths.ts'
 import { pairOf, partnerOf } from './pairs.ts'
 import { axesOf, bendOf, bodyAxes } from './rotation.ts'
-import { ROW, rowOf, systemKm, type Row } from './row.ts'
+import { nameHeights, ROW, rowOf, systemKm, type Row } from './row.ts'
 import { Scale, type Stop } from './scale.ts'
 import { Scout } from './scout.ts'
 import { PathLine, SolarScene, type Frame } from './scene.ts'
@@ -1538,8 +1538,9 @@ async function start() {
   }
 
   /** On a phone, one thing at a time lies above the bar. Elsewhere, only the list of views would cover what opens. */
-  function makeRoom(from: 'menu' | 'search' | 'sheet' | 'views') {
+  function makeRoom(from: 'menu' | 'search' | 'sheet' | 'views' | 'date') {
     if (from !== 'views') modes.hidePopover()
+    if (from !== 'date') when.hidePopover()
     wasAt = null
     setClean(false)
     if (layout !== 'tall') return
@@ -1738,14 +1739,21 @@ async function start() {
     if (sheet && layout === 'tall') showSheet(null, false)
     quietly(() => {
       if (!seen) return void (readAddress({ hash: view === undefined ? location.hash : '', pathname: location.pathname }) || overview())
-      if (!smallMoons && (of || needsRest(seen))) return later(() => goTo({ entry, view, guide: at, closed }))
+      if (!smallMoons && needsRest(seen)) return later(() => goTo({ entry, view, guide: at, closed }))
       sound.play('go', -5)
       show(seen, !closed)
       if (!calm()) canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350)
       if (!of?.stops[at!.step]) return
-      guide = stopOf(of, at!.step)
-      if (at!.open) open({ kind: 'guide' }, false)
-      else render()
+      const words = () => {
+        awaited = null
+        guide = stopOf(of, at!.step)
+        if (at!.open) open({ kind: 'guide' }, false)
+        else render()
+      }
+      if (smallMoons) return words()
+      // The view does not have to wait for the numbers in the text.
+      later(words)
+      awaited = { view, guide: at, closed }
     })
   }
 
@@ -2626,7 +2634,12 @@ async function start() {
     // Whoever has picked a day wants to stay there.
     gear = 1
     sound.play('go')
+    speak(dates[settings.clock].format(dateAt(date)))
   })
+  // What covers the clock on a narrow screen would keep the keyboard out of the box, too.
+  when.addEventListener('beforetoggle', ({ newState }) => { if (newState === 'open') makeRoom('date') })
+  // The keyboard has gone on, to something that the box could cover.
+  when.addEventListener('focusout', ({ relatedTarget: next }) => { if (next instanceof Node && !when.contains(next)) when.hidePopover() })
   const popped = () => [modes, when].some((el) => el.matches(':popover-open'))
   // A tap on space closes either of them, and does nothing else.
   let closes = false
@@ -2787,13 +2800,12 @@ async function start() {
       },
     }
     // Whatever a key opens would lie behind the list.
-    if (actions[key] && key !== 'escape') modes.hidePopover()
+    if (actions[key] && key !== 'escape') for (const el of [modes, when]) el.hidePopover()
     if (key === '/') {
       e.preventDefault()
       search.show()
     } else if (key === 't') {
       e.preventDefault()
-      setClean(false)
       when.togglePopover()
     } else if (key === ' ' && !onButton) {
       e.preventDefault()
@@ -3429,7 +3441,7 @@ async function start() {
 
     // A calculated flight, with a dot where the probe would be.
     if (voyage && (t < voyage.flight.leave - 1 || t > voyage.flight.arrive + 1)) voyage = null
-    wake.mesh.visible = voyage !== null
+    wake.mesh.visible = voyage !== null && !clean
     const { leave = 0, arrive = 0 } = voyage?.flight ?? {}
     const [cx, cy, cz] = voyage ? toView(voyage.path.place(Math.max(leave, Math.min(arrive, t))), focus, basis) : [0, 0, 0]
     const cw = 1 + cz * camera.k
@@ -3490,7 +3502,7 @@ async function start() {
     satellites.draw(t, settings.satellites && !chart && !plain && tour === null ? aids : 0, rate(), camera.height, Math.max(0.1, 1 + toView(earth, focus, basis)[2] * camera.k) / pxPerKm, menu.open ? 1 : fade, f, earth)
     watchSatellites()
 
-    front.mesh.visible = flash !== null
+    front.mesh.visible = flash !== null && !clean
     if (flash) front.set(circle(flash.center, radiusAt(flash, t), focus, camera.height), 1, 0, false, f)
 
     // On the way from one planet to another, the first is what somebody sees shrink.
@@ -3498,7 +3510,7 @@ async function start() {
     const near = camera.perspective ? Math.min(camera.away, length(sub(eyeHere, system.position(nearestSurface(eyeHere).id, t)))) : camera.away
     dust.draw(camera.moved(), near, camera.away, dt, settings.dust && !calm(), f)
 
-    sky.draw(t, f, settings.figures && tour === null ? 1 : 0, chart?.id ?? null, line, settings.band, !plain, traced(), [armNow() ?? '', labels.hovered ?? ''], faintGlow, plain ? null : faint.spotOf(selected() ?? (target as BodyId)))
+    sky.draw(t, f, settings.figures && tour === null && !clean ? 1 : 0, chart?.id ?? null, clean ? 0 : line, settings.band, !plain, traced() && !clean, [armNow() ?? '', labels.hovered ?? ''], faintGlow, plain ? null : faint.spotOf(selected() ?? (target as BodyId)))
     scene.render(f)
   }
 
@@ -3578,25 +3590,12 @@ async function start() {
   const namesWide = () => Math.max(...ROW.map(({ id }) => labels.widthOf(id))) + 12
   /** The planets below each other have their names in a column beside them, with room for a finger on each. Lines lead there. */
   function nameColumn(arrived: (i: number) => boolean): Placement[] {
-    const [MOST, LEAST] = [46, 28]
-    const [top, bottom] = [area.top, area.top + area.height]
     const all = places.map((p, i) => {
       // Most of the Sun is off the screen, so its line begins at the edge.
       const x = p.id === 'sun' ? p.x + 70 : p.x + p.radius + 6
       return { ...p, i, from: { x, y: p.id === 'sun' ? p.y + Math.sqrt(Math.max(0, p.radius ** 2 - 70 ** 2)) - 4 : p.y } }
     }).filter(({ from }) => from.y > 0 && from.y < innerHeight)
-    // Next to the planet if there is room, else as close as the others allow.
-    const ys = all.map(({ from }) => from.y)
-    /** Whether a name would stand beside another planet than its own. The small ones have no height of their own to stand at. */
-    const strays = () => all.some(({ radius, from }, i) => radius > 12 && Math.abs(ys[i] - from.y) > radius)
-    let pitch = Math.min(MOST, area.height / all.length)
-    for (;;) {
-      ys.forEach((_, i) => (ys[i] = Math.max(all[i].from.y, i ? ys[i - 1] + pitch : top + pitch / 2)))
-      for (let i = ys.length - 1; i >= 0; i--) ys[i] = Math.min(ys[i], i < ys.length - 1 ? ys[i + 1] - pitch : bottom - pitch / 2)
-      if (pitch <= LEAST || !strays()) break
-      // A finger still finds each, because every point belongs to the closest one.
-      pitch = Math.max(LEAST, pitch - 3)
-    }
+    const ys = nameHeights(all.map(({ from, radius }) => ({ y: from.y, radius })), area.top, area.top + area.height)
     return all.map(({ i, ...p }, at) => ({ ...p, ...p.from, radius: 0, visible: arrived(i), bare: true, name: { x: area.left + area.width, y: ys[at] } }))
   }
 

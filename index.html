@@ -118,8 +118,8 @@
           <button id="share" data-icon="share" aria-label="Share this view" data-key="C"><small>Share</small></button>
         </div>
         <div id="time" role="group" aria-label="Time">
-          <!-- The button lies on top of the clock. Its name stays the same while time runs, or a screen reader would never stop. -->
-          <p id="clock"><time id="shown"></time><span aria-live="polite"></span><button id="date" popovertarget="when" aria-label="Go to a date" aria-describedby="shown" data-key="T"></button></p>
+          <!-- The button lies on top of the clock. Nothing about it changes while time runs, or a screen reader would never stop. -->
+          <p id="clock"><time></time><span aria-live="polite"></span><button id="date" popovertarget="when" aria-label="Go to a date" data-key="T"></button></p>
           <form id="when" popover></form>
           <button data-icon="now" id="now" aria-label="Back to now" data-key="N"><small>Now</small></button>
           <button data-icon="slower" id="slower" aria-label="Slower, then backward" data-key=","><small>Slower</small></button>

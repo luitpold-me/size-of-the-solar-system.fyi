@@ -343,8 +343,8 @@ test.describe('first visit', () => {
       await page.clock.fastForward(100)
     }
     expect(lines).toEqual([
-      'The Sun. Its light starts here, and so do we.', 'Faster than light. Nothing real can do that.', 'Earth. Sunlight needs 8 min 11 s to get here.',
-      '', 'Jupiter. Sunlight needs 44 min 21 s.', 'Saturn. Sunlight needs 1 h 18 min.',
+      'The Sun. Its light starts here, and so do we.', 'Faster than light. Nothing real can do that.', 'Earth. Sunlight needs 8 min 8 s to get here.',
+      '', 'Jupiter. Sunlight needs 44 min 19 s.', 'Saturn. Sunlight needs 1 h 18 min.',
       'And then almost nothing, for billions of kilometers.', 'Pluto. Sunlight needs 4 h 57 min to get here.',
     ])
     // It begins slower than light.

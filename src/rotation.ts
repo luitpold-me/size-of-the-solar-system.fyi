@@ -64,7 +64,7 @@ export function bodyAxes(id: BodyId, t: number): Axes {
 
 /**
  * How far its axis leans from that of its way around the Sun, in degrees. Above 90, it turns against the direction in
- * which it circles. Null where nobody knows the axis.
+ * which it circles. Null where there is no model of its rotation here.
  */
 export function tiltOf(id: BodyId, t: number, system: SolarSystem) {
   const { model, spinDays } = physical(id) ?? {}

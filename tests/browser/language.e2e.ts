@@ -136,12 +136,13 @@ test.describe('in a browser set to Vietnamese', () => {
       await page.keyboard.press('Escape')
     }
     // The longest that the clock can say, with a way back to now.
-    for (let i = 0; i < 4; i++) await page.locator('#time button').nth(1).click()
+    const buttons = page.locator('#time > button')
+    for (let i = 0; i < 4; i++) await buttons.nth(1).click()
     await expect(page.locator('#clock')).toContainText('Chạy ngược')
-    await expect(page.locator('#time button').filter({ visible: true })).toHaveCount(4)
-    const buttons = await page.locator('#time button').evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map(({ width, right }) => [width, right]))
-    expect(Math.min(...buttons.map(([width]) => width))).toBeGreaterThan(35.9)
-    expect(Math.max(...buttons.map(([, right]) => right))).toBeLessThan(360.1)
+    await expect(buttons.filter({ visible: true })).toHaveCount(4)
+    const sizes = await buttons.evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map(({ width, right }) => [width, right]))
+    expect(Math.min(...sizes.map(([width]) => width))).toBeGreaterThan(35.9)
+    expect(Math.max(...sizes.map(([, right]) => right))).toBeLessThan(360.1)
     // In the row, the names stand in a column with room for a finger, in the order of the planets, and lines lead there.
     await page.keyboard.press('4')
     await expect(title(page)).toHaveText('Kích thước')
@@ -154,7 +155,8 @@ test.describe('in a browser set to Vietnamese', () => {
     for (const [i, box] of boxes.entries()) {
       expect(box.x + box.width).toBeLessThanOrEqual(360)
       if (i) expect(box.x).toBeCloseTo(boxes[0].x, 0)
-      if (i) expect(box.y - boxes[i - 1].y).toBeGreaterThan(32)
+      // Closer than this, a finger would hit two of them. Farther apart, Jupiter's would stand beside Saturn.
+      if (i) expect(box.y - boxes[i - 1].y).toBeGreaterThan(27)
     }
     const { x, y, radius } = await place(page, 'earth')
     const from = await page.locator('.leaders .line').evaluateAll((all) => all.filter((el) => (el as SVGElement).style.display === '').map((el) => el.getAttribute('d')!.match(/^M([\d.]+) ([\d.]+)/)!.slice(1).map(Number)))

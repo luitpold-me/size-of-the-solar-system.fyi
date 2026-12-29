@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { drag, eyeFrom, expect, frames, goTo, length, openDetails, start, sub, test, title } from './app.ts'
+import { drag, eyeFrom, expect, frames, goTo, length, openDetails, start, sub, test, title, yellow } from './app.ts'
 
 /** Everything that lies over space, except the line that says how to get it back. */
 const OVER = ['#bar', '#title', '#labels', '#scale', '#panel', '#hint', '#center', '#craft']
@@ -130,4 +130,17 @@ test('lines and dots go along with the names', async ({ page }) => {
   await expect.poll(lit).toBeLessThan(before / 5)
   await page.keyboard.press('u')
   await expect.poll(lit).toBeGreaterThan(before / 2)
+})
+
+test('a flash of light goes along, too, and comes back', async ({ page }) => {
+  await start(page)
+  await page.keyboard.press('f')
+  await expect(title(page)).toContainText('Flash from')
+  await page.evaluate(() => window.app.setTime(window.app.t + 5 / 86400))
+  await page.keyboard.press('u')
+  await nothing(page)
+  await expect.poll(() => yellow(page)).toBeLessThan(20)
+  await page.keyboard.press('u')
+  await everything(page)
+  await expect(title(page)).toContainText('Flash from')
 })

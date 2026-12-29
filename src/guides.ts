@@ -126,7 +126,7 @@ export const BASICS: Guide = {
     },
     {
       title: tr('Time'), mode: 'free', view: within('mars'), pace: 86400, points: '#time', source: [],
-      text: () => tr('You start in the present. Make time run faster, stop it, or turn it back. Press the date to go to any day from 1950 to 2100. Now brings you back.'),
+      text: () => tr('You start in the present. Make time run faster, stop it, or turn it back. Press the date to go to any day from 1950 to 2099. Now brings you back.'),
     },
     {
       title: tr('Light'), mode: 'free', view: overview, points: '#light', source: ['horizons', 'light'],

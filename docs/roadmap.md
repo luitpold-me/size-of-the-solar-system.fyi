@@ -18,18 +18,18 @@ What was small has been fixed right away. The rest is here.
 
 The map of Earth has 9.8 km per pixel, and 19.6 km on phones. From the height of the ISS, a pixel of the screen covers about 0.4 km, so behind the most detailed model of the site lies a blur. Earth also has no clouds, and it is always December 2004.
 
-- **Sharper ground.** NASA's Blue Marble has 500 m per pixel, about as much as can be seen from the closest view. In tiles that load only when they are needed, that is about 110 MB on the server, or 28 MB down to 1 km. That estimate comes from 64 random tiles. The twelve months of the same source would bring the seasons.
+- **Sharper ground.** NASA's Blue Marble has 500 m per pixel, close to what can be seen from the height of the ISS. In tiles that load only when they are needed, that is about 110 MB on the server, or 28 MB down to 1 km. That estimate comes from 64 random tiles. The twelve months of the same source would bring the seasons.
 - **Clouds of the day.** NASA publishes a picture of the whole Earth every day, half a megabyte at the size needed. It could come the way the orbits of the satellites do. It has gaps: the winter pole is dark, and the reflection of the Sun leaves stripes.
-- **Open:** where the tiles live, because the repository already has 187 MB, and what to show on days without a picture. Clouds of another day would be made up.
+- **Open:** where the tiles live, because the repository already holds 165 MB, and what to show on days without a picture. Clouds of another day would be made up.
 - The tiles should work for every body. The Moon and Mars come next.
 
 ### Comets
 
-There is not a single one, and the search does not say so. JPL has orbits for Halley, Hale-Bopp, 67P, and the three visitors from other stars: 1I/ʻOumuamua, 2I/Borisov, and 3I/ATLAS. ESA has the measured shape of 67P, from Rosetta. Gas that streams out pushes comets off their course, so their paths need the same care as those of the probes. How a tail looks on a given day is hardly ever measured, so at first there may be none.
+None has a name or a card here, and the search does not say so. Only two that also count as centaurs, Chiron and Echeclus, are among the dots. JPL has orbits for Halley, Hale-Bopp, 67P, and the three visitors from other stars: 1I/ʻOumuamua, 2I/Borisov, and 3I/ATLAS. ESA has the measured shape of 67P, from Rosetta. Gas that streams out pushes comets off their course, so their paths need the same care as those of the probes. How a tail looks on a given day is hardly ever measured, so at first there may be none.
 
 ### Eclipses
 
-Planets and moons throw no shadow on each other. All positions are here already, so the shadow of the Moon on Earth can be calculated, and so can the red Moon, the shadows of Jupiter's moons, and a list of dates to go to. The next total eclipse of the Sun is on August 2, 2027.
+Planets and moons throw no shadow on each other. All positions are here already, so the shadow of the Moon on Earth can be calculated, and so can eclipses of the Moon, the shadows of Jupiter's moons, and a list of dates to go to. The next total eclipse of the Sun is on August 2, 2027.
 
 ### Time that everybody can compare
 
@@ -37,20 +37,23 @@ The clock shows local time, while the dates in lists are in UTC. So a flyby on A
 
 ## Next
 
-- **Where people and probes have landed.** On the Moon, everybody looks for the astronauts. The places of the landings on the Moon, Mars, Venus, and Titan are published, and a point with a card is enough.
+- **Where people and probes have landed.** On the Moon, two testers looked for the astronauts, and found nothing. The places of the landings on the Moon, Mars, Venus, and Titan are published, and a point with a card is enough.
+- **Where the ISS is right now, in words.** Its card has the height and the speed, but does not say what lies below it. That was the question of one tester.
+- **What there is to see.** “What you see here” says where a map comes from. It could begin with what everybody notices, like the dark plains of the Moon.
 - **A lineup of your own.** The view with the planets side by side could hold any objects: only Earth and Neptune, or Bennu beside the ISS. That view already says that its distances are not true.
 - **The star of your birthday.** The star whose light left when you were born. Everything it needs is here. The date would stay in the browser.
 - **Vietnamese that can be found, and German.** Both languages share one address, so search engines only know the English pages. Each language needs addresses of its own. German would be the third.
-- **For the classroom.** A short link and a code to scan, options that travel with a link, a view that other sites can embed, and a clear answer to the question of who may use the pictures.
+- **For the classroom, and for friends.** A picture to send and not only a link, a short link and a code to scan, options that travel with a link, a view that other sites can embed, and a clear answer to the question of who may use the pictures.
 - **Space is empty, also with asteroids.** Their dots make it look full. The first sight of them should say how large they really are.
 - **What waits in the background.** A flash of light or the introduction comes back when a card is closed, even far away in the galaxy. It should end when somebody leaves for the stars.
 - **After a tour.** A tour can change the way of looking at space. Whoever leaves it should get back the one they had.
 - **Music.** Choose a track, and see which one plays.
+- **A better first minute.** Say in one sentence what this is, before the flight. The introduction after it has eight steps, and some of them speak of buttons that a phone does not show.
 - **More words for ears.** Sizes in the view about sizes, and an introduction that explains the keys and not only the mouse.
 
 ## Later
 
-- **The Sun of today.** Its spots are always those of May 2024. NASA's SDO has a new picture every day.
+- **The Sun of today.** Its spots are always those of May 2024. NASA's SDO has a new picture every day, but only of the side that faces Earth. What is behind would be up to weeks old, and has to look like that.
 - **The sky from Earth.** Jupiter and its moons as in a telescope, and a planet as it stands in the sky tonight.
 - **What circles the Moon and Mars.** These orbiters are missing, like Dawn at Vesta and Ceres and MESSENGER at Mercury.
 - **Planets of other stars.** The search counts them, and the map does not have them. Many orbits are only half known, so it needs a way to show that honestly.

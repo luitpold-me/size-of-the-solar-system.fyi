@@ -11,6 +11,8 @@ export function forField(t: number) {
 }
 /** The other way round. The first and the last minute may lie a bit outside of the data. */
 export const fromField = (value: string) => Math.max(RANGE.start, Math.min(RANGE.end, fromUnix(Date.parse(value) / 1000)))
+/** Which time the field means. It depends on the date: in summer, or decades ago, it can be another one than today. */
+export const zoneOf = (value: string) => new Intl.DateTimeFormat(locale, { timeZoneName: 'short' }).formatToParts(new Date(value)).find(({ type }) => type === 'timeZoneName')!.value
 
 /** Fills the box that opens below the clock. */
 export function datePicker(box: HTMLFormElement, now: () => number, go: (t: number) => void) {
@@ -29,12 +31,14 @@ export function datePicker(box: HTMLFormElement, now: () => number, go: (t: numb
   about.id = 'when-about'
   field.setAttribute('aria-describedby', about.id)
   box.append(name, field, enter, about)
+  const tell = () => {
+    if (field.value) about.textContent = tr`From 1950 to 2099, in your local time (${zoneOf(field.value)}).`
+  }
+  field.addEventListener('input', tell)
   box.addEventListener('beforetoggle', ({ newState }) => {
     if (newState !== 'open') return
     field.value = forField(now())
-    // Whoever compares with a published time has to know which one this is. In summer, it can be another one.
-    const zone = new Intl.DateTimeFormat(locale, { timeZoneName: 'short' }).formatToParts(dateAt(now())).find(({ type }) => type === 'timeZoneName')!.value
-    about.textContent = tr`From 1950 to 2100, in your local time (${zone}).`
+    tell()
   })
   box.addEventListener('submit', (e) => {
     e.preventDefault()

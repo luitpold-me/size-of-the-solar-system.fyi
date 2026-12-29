@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 import { RANGE, fromUnix } from '../src/time.ts'
-import { forField, fromField } from '../src/when.ts'
+import { forField, fromField, zoneOf } from '../src/when.ts'
 
 describe('the field for a date', () => {
   // Summer time, a zone with half an hour, and one whose offset was another one in 1950.
@@ -21,6 +21,14 @@ describe('the field for a date', () => {
   test('never leaves the data', () => {
     expect(fromField('1949-12-31T00:00')).toBe(RANGE.start)
     expect(fromField('2100-01-02T00:00')).toBe(RANGE.end)
-    expect(fromField(forField(RANGE.start))).toBeGreaterThanOrEqual(RANGE.start)
+  })
+
+  test('names the time that holds on the date in the field, and not today’s', () => {
+    // Voyager 2 at Neptune, 03:56 UTC: summer time in both places. Vietnam had another time before 1975.
+    for (const [zone, value, name] of [['Europe/Berlin', '1989-08-25T05:56', 'GMT+2'], ['Europe/Berlin', '2026-12-29T12:00', 'GMT+1'], ['America/New_York', '1989-08-24T23:56', 'EDT'], ['Asia/Ho_Chi_Minh', '1969-07-21T04:17', 'GMT+8'], ['Asia/Ho_Chi_Minh', '2026-12-29T12:00', 'GMT+7']]) {
+      vi.stubEnv('TZ', zone)
+      expect(zoneOf(value), `${zone}, ${value}`).toBe(name)
+      vi.unstubAllEnvs()
+    }
   })
 })

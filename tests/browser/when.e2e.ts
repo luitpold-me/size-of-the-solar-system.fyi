@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { fromUnix } from '../../src/time.ts'
-import { expect, frames, openMenu, start, test, title } from './app.ts'
+import { expect, frames, openDetails, openMenu, start, test, title } from './app.ts'
 
 // The date on the clock is a button that leads to any other date.
 
@@ -14,7 +14,6 @@ test('by keyboard, a date can be typed, and the focus comes back to the clock', 
   await start(page)
   await page.locator('#date').focus()
   await expect(page.locator('#date')).toHaveAccessibleName('Go to a date')
-  await expect(page.locator('#date')).toHaveAccessibleDescription(await clock(page).textContent() ?? '')
   // Time runs fast, and stops doing so where somebody wants to be.
   await page.keyboard.press('.')
   await page.keyboard.press('.')
@@ -26,6 +25,8 @@ test('by keyboard, a date can be typed, and the focus comes back to the clock', 
   await expect(clock(page)).toHaveText('Mar 14, 1985, 04:30')
   await expect(page.locator('#date')).toBeFocused()
   await expect(page.locator('#clock span')).toHaveText('')
+  // The clock itself is silent, so the new date is said once.
+  await expect(page.locator('#spoken')).toHaveText('Mar 14, 1985, 04:30')
   expect(Math.abs(await days(page) - BORN) * 1440).toBeLessThan(2)
 })
 
@@ -112,4 +113,24 @@ test('names of controls are short, and what they do is their description', async
   const names = page.getByRole('switch', { name: 'Names', exact: true })
   await expect(names).toBeChecked()
   await expect(names).toHaveAccessibleDescription('Off, only what you point at has one.')
+})
+
+test('on a narrow screen, it makes room for itself, and gives way to what comes next', async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 800 })
+  await start(page)
+  await page.evaluate(() => window.app.select('mars'))
+  await openDetails(page)
+  await page.keyboard.press('t')
+  await expect(field(page)).toBeFocused()
+  await expect(page.locator('#panel')).toBeHidden()
+  await field(page).fill('1985-03-14T04:30')
+  await page.keyboard.press('Control+k')
+  await expect(page.locator('#search')).toBeVisible()
+  await expect(box(page)).toBeHidden()
+  await page.keyboard.press('Escape')
+  // Whoever goes on by keyboard leaves it behind.
+  await page.keyboard.press('t')
+  await box(page).getByRole('button', { name: 'Go' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(box(page)).toBeHidden()
 })
