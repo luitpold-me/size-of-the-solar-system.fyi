@@ -3584,8 +3584,6 @@ async function start() {
 
   /** How far the lines of the chosen constellation have come out, 0 to 1. */
   let line = 0
-  /** How much a part of it stands out, 0 to 1. */
-  let part = 0
 
   /** Everything where it is. */
   function drawSpace(f: Frame, dt: number) {
@@ -3615,9 +3613,6 @@ async function start() {
     const plain = tour !== null || chart !== null
     /** A stop of a tour shows only what its text is about. */
     const stop = panel?.kind === 'guide' ? guide!.of.stops[guide!.step] : null
-    const stands = stop?.part ? 1 : 0
-    // Lines that only just come out are right from the start.
-    part = line ? part + Math.max(-dt * 1.5, Math.min(dt * 1.5, stands - part)) : stands
     if (chart) line = Math.min(1, line + dt * 1.5)
     else line = 0
     // From out here, the Sun and all of its planets are one point, and one name is enough.
@@ -3935,7 +3930,7 @@ async function start() {
     dust.draw(camera.moved(), near, camera.away, dt, settings.dust && !calm(), f)
 
     sky.trail = ages && settings.trails ? 1 : 0
-    sky.draw(t, f, settings.figures && tour === null ? 1 : 0, chart?.id ?? null, line, part, settings.band, !plain && !ages, traced(), [armNow() ?? '', labels.hovered ?? ''], faintGlow, plain ? null : faint.spotOf(selected() ?? (target as BodyId)))
+    sky.draw(t, f, settings.figures && tour === null ? 1 : 0, chart?.id ?? null, line, stop?.part ? 1 : 0, settings.band, !plain && !ages, traced(), [armNow() ?? '', labels.hovered ?? ''], faintGlow, plain ? null : faint.spotOf(selected() ?? (target as BodyId)))
     scene.render(f)
   }
 

@@ -39,6 +39,11 @@ export const FIGURES: Figure[] = data.map(({ id, name, english, also, lines, sun
 }))
 /** The seven stars of the Big Dipper, the only part of a constellation that has lines of its own here. */
 export const DIPPER: BodyId[] = ['star-dubhe', 'star-merak', 'star-phecda', 'star-megrez', 'star-alioth', 'star-mizar', 'star-alkaid']
+/** Each line between two stars once. Where a chart draws one back over itself, it would be twice as bright. */
+export function linksOf({ lines }: Figure): [from: number, to: number][] {
+  const links = lines.flatMap((line) => line.slice(1).map((to, i): [number, number] => [line[i], to]))
+  return [...new Map(links.map(([a, b]) => [`${Math.min(a, b)},${Math.max(a, b)}`, [a, b] as [number, number]])).values()]
+}
 const BY_ID = new Map(FIGURES.map((f) => [f.id as string, f]))
 export const figureOf = (id: string) => BY_ID.get(id)
 

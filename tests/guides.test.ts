@@ -5,7 +5,7 @@ import { borderOf } from '../src/borders.ts'
 import { SOURCES } from '../src/facts.ts'
 import { BASICS, GUIDES } from '../src/guides.ts'
 import { momentsOf } from '../src/moments.ts'
-import { FIGURES, figureOf, shapeOf, sunIn } from '../src/figures.ts'
+import { DIPPER, FIGURES, figureOf, shapeOf, sunIn } from '../src/figures.ts'
 import { AU_KM, physical, radiusOf } from '../src/system.ts'
 import { RANGE, fromUnix } from '../src/time.ts'
 import { vistaOf } from '../src/vistas.ts'
@@ -186,6 +186,13 @@ test('the Sun is in front of 13 constellations, one after the other', () => {
   for (const [t, inside] of [[RANGE.start, 365.25], [RANGE.end, -365.25]]) for (const f of FIGURES) {
     const [there, then] = [sunIn(f, t, system), sunIn(f, t + inside, system)]
     there?.forEach((x, i) => expect(Math.abs(((x - then![i] + 547.9) % 365.25) - 182.6), f.name).toBeLessThan(1.5))
+  }
+})
+
+test('wherever a tour is about the Big Dipper, it stands out, and nothing else does', () => {
+  for (const { stops } of GUIDES) for (const s of stops) {
+    expect(Boolean(s.part), s.title).toBe(s.about === 'figure-uma')
+    if (s.part) expect(s.stars, s.title).toEqual(DIPPER)
   }
 })
 

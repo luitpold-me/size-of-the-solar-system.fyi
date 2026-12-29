@@ -598,9 +598,16 @@ test('the Big Dipper stands out from the rest of the Great Bear', async ({ page 
     await expect(title(page)).toHaveText(name)
   }
   await expect.poll(named).toEqual(dipper)
-  // It comes gradually, which takes many frames without a graphics card.
-  await expect.poll(legs, { timeout: 20000 }).toBeLessThan(0.5 * leg)
+  // Without a graphics card, a single picture takes longer than the usual limit.
+  const patient = { timeout: 20000 }
+  await expect.poll(legs, patient).toBeLessThan(0.5 * leg)
   expect(await line('star-alioth', 'star-megrez')).toBeGreaterThan(1.25 * handle)
+  // The next one is whole again.
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(title(page)).toHaveText('Orion')
+  await expect(page.locator('#labels .label.seen:text-is("Betelgeuse")')).toHaveCount(1)
+  await expect(page.locator('#labels .label.seen:text-is("Rigel")')).toHaveCount(1)
+  await expect.poll(() => line('star-betelgeuse', 'star-alnitak'), patient).toBeGreaterThan(0.7 * leg)
 })
 
 test.describe('in motion', () => {

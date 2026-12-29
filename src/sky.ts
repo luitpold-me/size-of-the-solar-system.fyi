@@ -3,7 +3,7 @@ import { LOST, flowAt, isAges, trust } from './ages.ts'
 import { STARS, type BodyId } from './bodies.ts'
 import { TAN } from './camera.ts'
 import { doubtOf } from './faint-files.ts'
-import { DIPPER, FIGURES, type FigureId } from './figures.ts'
+import { DIPPER, FIGURES, linksOf, type FigureId } from './figures.ts'
 import { Galaxy } from './galaxy.ts'
 import { Band } from './milky-way.ts'
 import { closestIn, type Grid } from './grid.ts'
@@ -145,8 +145,8 @@ function linesOf({ place, way, pace, doubt }: StarTable) {
   const g = new THREE.InstancedBufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3))
   g.setIndex([0, 1, 2, 0, 2, 3])
-  const pairs = FIGURES.flatMap(({ lines, stars }, n) => [
-    ...lines.flatMap((line) => line.slice(1).map((to, i) => [line[i], to, n, PART.has(line[i]) && PART.has(to) ? 2 : 0])), ...stars.map((to) => [-1, to, n, 1]),
+  const pairs = FIGURES.flatMap((figure, n) => [
+    ...linksOf(figure).map(([from, to]) => [from, to, n, PART.has(from) && PART.has(to) ? 2 : 0]), ...figure.stars.map((to) => [-1, to, n, 1]),
   ])
   const from = (list: Float32Array | Int16Array, i: number) => (i < 0 ? [0, 0, 0] : [list[i * 3], list[i * 3 + 1], list[i * 3 + 2]])
   const add = (name: string, size: number, values: number[]) => g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(values), size))

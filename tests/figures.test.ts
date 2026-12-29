@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { STARS } from '../src/bodies.ts'
 import { TAN, basisOf, toView } from '../src/camera.ts'
-import { DIPPER, FARTHEST, FIGURES, figureOf, meaning, shapeOf, sideOf } from '../src/figures.ts'
+import { DIPPER, FARTHEST, FIGURES, figureOf, linksOf, meaning, shapeOf, sideOf } from '../src/figures.ts'
 import { NOWHERE } from '../src/stars.ts'
 import { LY_KM, add, dot, length, scale } from '../src/system.ts'
 import { stars } from './data.ts'
@@ -29,10 +29,19 @@ test('the best known stars are in the right ones', () => {
 
 test('the Big Dipper is a bowl with a handle, drawn with seven lines between its seven stars', () => {
   const dipper = DIPPER.map((id) => STARS.find((s) => s.id === id)!.at)
-  const drawn = figureOf('figure-uma')!.lines.flatMap((line) => line.slice(1).map((to, i) => [line[i], to])).filter((ends) => ends.every((i) => dipper.includes(i)))
+  const drawn = linksOf(figureOf('figure-uma')!).filter((ends) => ends.every((i) => dipper.includes(i)))
   const pairs = [['alkaid', 'mizar'], ['mizar', 'alioth'], ['alioth', 'megrez'], ['megrez', 'phecda'], ['phecda', 'merak'], ['merak', 'dubhe'], ['dubhe', 'megrez']]
   const sorted = (list: number[][]) => list.map((ends) => [...ends].sort((a, b) => a - b).join()).sort()
   expect(sorted(drawn)).toEqual(sorted(pairs.map((ends) => ends.map(at))))
+})
+
+test('no line is drawn twice, and none is lost', () => {
+  const key = (a: number, b: number) => [a, b].sort((x, y) => x - y).join()
+  for (const f of FIGURES) {
+    const drawn = linksOf(f).map(([a, b]) => key(a, b))
+    expect(new Set(drawn).size, f.name).toBe(drawn.length)
+    expect(new Set(drawn), f.name).toEqual(new Set(f.lines.flatMap((line) => line.slice(1).map((to, i) => key(line[i], to)))))
+  }
 })
 
 test('a figure knows where it is, how large, and how deep', () => {
