@@ -1,5 +1,6 @@
 import { info, isProbe, type BodyId } from './bodies.ts'
 import { Waves, type Curve, type Track, type Vec3 } from './ephemeris.ts'
+import { Sets } from './sets.ts'
 import { dot, physical, scale, sub, type SolarSystem } from './system.ts'
 
 /** A line through space, as moments and places. The arrays belong to the line and change with the next call. */
@@ -308,7 +309,7 @@ function measured(track: Track): Stretch {
 }
 
 export function pathOf(id: BodyId, system: SolarSystem): Line {
-  if (isProbe(id)) return new Flight(id, system)
+  if (isProbe(id) && !(system.curve(id) instanceof Sets)) return new Flight(id, system)
   const partner = system.partner(info(id).parent ?? id)
   return new Orbit(id, system, partner?.moon === id ? 1 - partner.share : 1)
 }

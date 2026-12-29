@@ -2,8 +2,10 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import manifest from '../src/data/ephemeris.json' with { type: 'json' }
-import { loadCurves, type Curve, type EphemerisManifest, type Part } from '../src/ephemeris.ts'
+import near from '../src/data/near.json' with { type: 'json' }
+import { loadCurves, type Curve, type EphemerisManifest, type Part, type SetsMeta } from '../src/ephemeris.ts'
+import { loadSets } from '../src/sets.ts'
 
-export const addPart = (part: Part, curves?: Map<string, Curve>) =>
-  loadCurves(manifest as unknown as EphemerisManifest, part, new Uint8Array(gunzipSync(readFileSync(`src/data/ephemeris-${part}.bin`))).buffer, curves)
-export const allCurves = () => addPart('rest', addPart('first'))
+const read = (name: string) => new Uint8Array(gunzipSync(readFileSync(`src/data/${name}.bin`))).buffer
+export const addPart = (part: Part, curves?: Map<string, Curve>) => loadCurves(manifest as unknown as EphemerisManifest, part, read(`ephemeris-${part}`), curves)
+export const allCurves = () => loadSets(near as SetsMeta[], read('near'), addPart('rest', addPart('first')))

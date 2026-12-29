@@ -3,7 +3,6 @@ import { BODIES } from '../src/bodies.ts'
 import { BORDERS } from '../src/borders.ts'
 import { FIGURES } from '../src/figures.ts'
 import { VISTAS } from '../src/vistas.ts'
-import { ORBITS } from '../src/orbits.ts'
 import { apart, soundOf } from '../src/almost.ts'
 import { THINGS } from '../src/addresses.ts'
 import { find, look } from '../src/search.ts'
@@ -36,8 +35,8 @@ test('kinds match too, but after names, and nothing is cut off', () => {
 })
 
 test('the space station is found by its short and its long name', () => {
-  for (const query of ['iss', 'international', 'space station', 'station']) expect(find(query, [...BODIES, ...ORBITS])[0].name, query).toBe('ISS')
-  expect(find('hubble', [...BODIES, ...ORBITS])[0].name).toBe('Hubble')
+  for (const query of ['iss', 'international', 'space station', 'station']) expect(find(query, BODIES)[0].name, query).toBe('ISS')
+  expect(find('hubble', BODIES)[0].name).toBe('Hubble')
 })
 
 test('borders are found by name, by planet and by what they are, but after the planet itself', () => {

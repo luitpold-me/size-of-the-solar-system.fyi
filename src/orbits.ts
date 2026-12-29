@@ -1,85 +1,74 @@
 /**
- * What circles Earth in an hour and a half. Nobody can say for long where it will be on its orbit: thin air slows it down
- * and engines push it up again. The orbit itself changes slowly, so that is what is shown, without a place on it.
+ * The orbits of what still circles Earth, for the time after the last measurement in which nobody can say where on them it is.
+ * Thin air slows it down and engines push it up again, so within weeks its place gets lost. The orbit itself changes slowly.
  */
-import data from './data/orbits.json' with { type: 'json' } // also read by the build scripts
+import type { BodyId } from './bodies.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { equatorOf } from './rotation.ts'
-import { add, physical, scale } from './system.ts'
+import { RING, Sets, halfOf, toEcliptic, turnOf } from './sets.ts'
+import { physical, type SolarSystem } from './system.ts'
 import { tr } from './words.ts'
 
-const TABLE = {
-  iss: { name: 'ISS', label: 'ISS orbit', called: 'the ISS', kind: 'International Space Station', rank: 1.6, launched: 'November 20, 1998', article: 'International_Space_Station' },
-  hubble: { name: 'Hubble', label: 'Hubble orbit', called: 'Hubble', kind: 'Space telescope', rank: 1.5, launched: 'April 24, 1990', article: 'Hubble_Space_Telescope' },
-}
-export type OrbitId = keyof typeof TABLE
-
 export interface Orbit {
-  id: OrbitId
-  name: string
-  /** The name in English. */
-  key: string
+  id: `${string}-orbit`
+  /** Whose it is. */
+  of: BodyId
   /** On the screen, where the name alone would claim to mark a place. */
-  label: string
-  /** The name inside a sentence. */
-  called: string
-  kind: string
-  /** Another word for this kind, for the search. */
-  also: string
+  name: string
   rank: number
-  /** In UTC. */
-  launched: string
-  wikipedia: string
-  /** Until when it follows JPL's data. After that it goes on turning as before, until the last of `knots`. */
-  last: number
-  /** How far that would have been off at the end in the past, in degrees: in half of all cases, and at most. */
-  usualMiss: number
-  mostMiss: number
-  /** Moment, place of the node in degrees along the equator, tilt in degrees, distance from the center of Earth in km. */
-  knots: number[][]
 }
-
-export const ORBITS: Orbit[] = data.map((d) => {
-  const { article, ...more } = TABLE[d.id as OrbitId]
-  return { ...d, ...more, key: more.name, label: tr(more.label), called: tr(more.called), also: 'Spacecraft', id: d.id as OrbitId, wikipedia: `https://en.wikipedia.org/wiki/${article}` }
-})
-const BY_ID = new Map(ORBITS.map((o) => [o.id as string, o]))
+/** A satellite above one spot is left out: how that is kept there says nothing about when it is not. */
+export const ORBITS: Orbit[] = [
+  { id: 'iss-orbit', of: 'iss', name: tr('ISS orbit'), rank: 1.6 },
+  { id: 'hubble-orbit', of: 'hubble', name: tr('Hubble orbit'), rank: 1.5 },
+  { id: 'tiangong-orbit', of: 'tiangong', name: tr('Tiangong orbit'), rank: 1.4 },
+]
+const BY_ID = new Map(ORBITS.flatMap((o) => [[o.id as string, o], [o.of as string, o]]))
+/** By its own name, or that of what flies on it. */
 export const orbitOf = (id: string) => BY_ID.get(id)
-
-export const spanOf = ({ knots }: Orbit) => ({ start: knots[0][0], end: knots.at(-1)![0] })
 
 const RAD = Math.PI / 180
 
-/** The orbit at a moment, or null without data. */
-export function ringOf({ knots }: Orbit, t: number) {
-  if (t < knots[0][0] || t > knots.at(-1)![0]) return null
-  let [low, high] = [0, knots.length - 1]
-  while (high - low > 1) {
-    const middle = (low + high) >> 1
-    if (knots[middle][0] <= t) low = middle
-    else high = middle
-  }
-  const [a, b] = [knots[low], knots[high]]
-  const s = (t - a[0]) / (b[0] - a[0])
-  const [node, tilt, km] = [1, 2, 3].map((i) => a[i] + (b[i] - a[i]) * s)
-  const [x, y, pole] = equatorOf(t)
-  const [cn, sn] = [Math.cos(node * RAD), Math.sin(node * RAD)]
-  const [ct, st] = [Math.cos(tilt * RAD), Math.sin(tilt * RAD)]
-  const side = add(scale(x, cn), scale(y, sn))
-  const ahead = add(scale(x, -sn), scale(y, cn))
+/** The row of orbits that something around Earth is known by. Null while it has not arrived. */
+export function setsOf(id: BodyId, system: SolarSystem) {
+  const curve = id !== 'sun' && system.has(id) ? system.curve(id) : null
+  return curve instanceof Sets ? curve : null
+}
+
+/** The orbit at a moment for which there is no place, or null if that is too long after the last measurement. */
+export function ringOf({ of }: Orbit, t: number, system: SolarSystem) {
+  const sets = setsOf(of, system)
+  if (!sets || sets.covers(t) || t < sets.meta.start || t > sets.measured + RING) return null
+  const set = sets.at(t)
+  const turn = turnOf(set)
+  const node = (set.node + turn * (t - set.epoch)) * RAD
+  const [c, s] = [Math.cos(node), Math.sin(node)]
+  const [ct, st] = [Math.cos(set.tilt * RAD), Math.sin(set.tilt * RAD)]
   return {
     /** Two directions that span its plane: to where it crosses the equator northward, and 90 degrees further. */
-    axes: [side, add(scale(ahead, ct), scale(pole, st))] as [Vec3, Vec3],
+    axes: [toEcliptic([c, s, 0], t), toEcliptic([-s * ct, c * ct, st], t)] as [Vec3, Vec3],
     /** Distance from the center of Earth, average of an orbit. */
-    km,
-    tilt,
+    km: halfOf(set.turns),
+    tilt: set.tilt,
     /** How fast the plane turns, degrees per day. */
-    turn: (b[1] - a[1]) / (b[0] - a[0]),
+    turn,
   }
 }
+export type Ring = NonNullable<ReturnType<typeof ringOf>>
 
 /** Height above the ground, average of an orbit. The ground is lower the further from the equator it is. */
 export function heightOf({ km, tilt }: { km: number; tilt: number }) {
   const [wide, , flat] = physical('earth')!.radii!
   return km - wide + ((wide - flat) * Math.sin(tilt * RAD) ** 2) / 2
+}
+
+/** Height of something above the ground right below it, km. That is as wide as an ellipse, which is good to a few hundred meters. */
+export function altitude(id: BodyId, t: number, system: SolarSystem) {
+  const [wide, , flat] = physical('earth')!.radii!
+  const p = system.curve(id).position(t)
+  const north = equatorOf(t)[2]
+  const up = p[0] * north[0] + p[1] * north[1] + p[2] * north[2]
+  const far = Math.hypot(...p)
+  const sin = up / far
+  return far - wide / Math.sqrt(1 + ((wide / flat) ** 2 - 1) * sin * sin)
 }

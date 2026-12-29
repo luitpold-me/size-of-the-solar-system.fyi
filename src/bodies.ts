@@ -183,6 +183,12 @@ const TABLE = {
   juice: probe('Juice', { model: 'juice', article: 'Jupiter_Icy_Moons_Explorer' }),
   ulysses: probe('Ulysses', { model: 'ulysses', article: 'Ulysses_(spacecraft)' }),
   cassini: probe('Cassini', { model: 'cassini', article: 'Cassini%E2%80%93Huygens' }),
+  iss: probe('ISS', { called: 'the ISS', kind: 'International Space Station', rank: 2.8, article: 'International_Space_Station' }),
+  hubble: probe('Hubble', { kind: 'Space telescope', article: 'Hubble_Space_Telescope' }),
+  tiangong: probe('Tiangong', { kind: 'Space station', also: 'Spacecraft Chinese Space Station CSS', article: 'Tiangong_space_station' }),
+  mir: probe('Mir', { kind: 'Space station' }),
+  goes: probe('GOES-19', { kind: 'Weather satellite', also: 'Spacecraft GOES East', rank: 2.4 }),
+  chandra: probe('Chandra', { kind: 'Space telescope', also: 'Spacecraft X-ray Observatory', rank: 2.4, article: 'Chandra_X-ray_Observatory' }),
   sgra: { name: 'Sagittarius A*', kind: 'Black hole', also: 'Sgr A* Center of the Milky Way', look: 'hole' as Look, rank: 4, deep: true, article: 'Sagittarius_A*' },
 } satisfies Record<string, Entry>
 
