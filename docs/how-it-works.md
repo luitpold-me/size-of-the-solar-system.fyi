@@ -330,7 +330,7 @@ The marks on the timeline are calculated, not chosen: every star that passes wit
 
 [`src/figures.ts`](../src/figures.ts)
 
-The lines of star charts between the same stars. Chosen in the search or on a tour, one is seen from Earth and can be pulled apart. An option draws all 88 with their names. When the Sun stands in front of one follows from the official borders and from where Earth is.
+The lines of star charts between the same stars. Chosen in the search or on a tour, one is seen from Earth and can be pulled apart. Where a tour is about the Big Dipper, its lines stand out, the others of Ursa Major step back, and only its seven stars have names. An option draws all 88 with their names. When the Sun stands in front of one follows from the official borders and from where Earth is.
 
 ### Milky Way in the sky
 

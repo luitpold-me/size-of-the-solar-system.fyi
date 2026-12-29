@@ -3,7 +3,7 @@ import { LOST, flowAt, isAges, trust } from './ages.ts'
 import { STARS, type BodyId } from './bodies.ts'
 import { TAN } from './camera.ts'
 import { doubtOf } from './faint-files.ts'
-import { FIGURES, type FigureId } from './figures.ts'
+import { DIPPER, FIGURES, linksOf, type FigureId } from './figures.ts'
 import { Galaxy } from './galaxy.ts'
 import { Band } from './milky-way.ts'
 import { closestIn, type Grid } from './grid.ts'
@@ -93,18 +93,21 @@ in vec3 aWay;
 in vec3 b;
 in vec3 bWay;
 in vec2 doubts;
-in vec2 whose;         // number of the figure, and 1 for a line of sight from the Sun
+in vec2 whose;         // number of the figure, and 1 for a line of sight from the Sun, 2 for a line of the part with its own name
 uniform float uAll;
 uniform float uOne;
 uniform float uFull;
 uniform float uSight;  // light of the lines from the Sun
+uniform float uPart;   // how much that part stands out from the rest of the chosen figure
 uniform vec2 uPixels;  // half the canvas
 uniform float uLine;
 out vec4 vColor;
 out float vSide;
 void main() {
   bool chosen = whose.x == uOne;
-  float strength = whose.y > 0.5 ? (chosen ? uSight * uFull : 0.0) : max(uAll * 0.4, chosen ? uFull : 0.0);
+  bool sight = whose.y == 1.0;
+  float stands = mix(1.0, whose.y == 2.0 ? 1.5 : 0.3, uPart);
+  float strength = sight ? (chosen ? uSight * uFull : 0.0) : max(uAll * 0.4, chosen ? uFull * stands : 0.0);
   vec3 va = seen(a, aWay);
   vec3 vb = seen(b, bWay);
   vec4 pa = project(va);
@@ -124,7 +127,7 @@ void main() {
   vec2 at = mix(from + along * gap, to - along * gap, position.x) + vec2(-along.y, along.x) * position.y * (uLine + 1.0);
   gl_Position = vec4(at / uPixels, 0.0, 1.0);
   vSide = position.y * (uLine + 1.0);
-  vec3 color = whose.y > 0.5 ? vec3(0.95, 0.89, 0.02) : vec3(0.62, 0.62, 0.6);
+  vec3 color = sight ? vec3(0.95, 0.89, 0.02) : vec3(0.62, 0.62, 0.6);
   // A line to a star without a place would lead nowhere.
   float ends = max(dot(a, a), dot(b, b)) > ${(NOWHERE / 2) ** 2}.0 ? uSure : 1.0;
   vColor = vec4(color, strength * ends * mix(shown(va, a), shown(vb, b), position.x) * min(sure(a, aWay, doubts.x), sure(b, bWay, doubts.y)));
@@ -136,13 +139,14 @@ in vec4 vColor;
 in float vSide;
 void main() { outColor = vec4(vColor.rgb * vColor.a * clamp(uLine * 0.5 + 0.5 - abs(vSide), 0.0, 1.0), 1.0); }`
 
+const PART = new Set(STARS.filter(({ id }) => DIPPER.includes(id)).map(({ at }) => at))
 /** All lines of all figures, and a line of sight from the Sun to each of their stars. */
 function linesOf({ place, way, pace, doubt }: StarTable) {
   const g = new THREE.InstancedBufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3))
   g.setIndex([0, 1, 2, 0, 2, 3])
-  const pairs = FIGURES.flatMap(({ lines, stars }, n) => [
-    ...lines.flatMap((line) => line.slice(1).map((to, i) => [line[i], to, n, 0])), ...stars.map((to) => [-1, to, n, 1]),
+  const pairs = FIGURES.flatMap((figure, n) => [
+    ...linksOf(figure).map(([from, to]) => [from, to, n, PART.has(from) && PART.has(to) ? 2 : 0]), ...figure.stars.map((to) => [-1, to, n, 1]),
   ])
   const from = (list: Float32Array | Int16Array, i: number) => (i < 0 ? [0, 0, 0] : [list[i * 3], list[i * 3 + 1], list[i * 3 + 2]])
   const add = (name: string, size: number, values: number[]) => g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(values), size))
@@ -155,7 +159,7 @@ function linesOf({ place, way, pace, doubt }: StarTable) {
     add('aPace', 3, pairs.flatMap(([i]) => from(pace, i)))
     add('bPace', 3, pairs.flatMap(([, i]) => from(pace, i)))
   }
-  add('whose', 2, pairs.flatMap(([, , n, sight]) => [n, sight]))
+  add('whose', 2, pairs.flatMap(([, , n, kind]) => [n, kind]))
   g.instanceCount = pairs.length
   return g
 }
@@ -488,8 +492,8 @@ export class Sky {
     this.swing.needsUpdate = true
   }
 
-  /** `all` is the strength of the lines of all figures, `chosen` the one that stands out by `full`. `band` is whether the Milky Way shows from inside, `galaxy` whether it does from outside, with or without `lines`. */
-  draw(t: number, f: Frame, all: number, chosen: FigureId | null, full: number, band: boolean, galaxy: boolean, lines: boolean, strong: string[] = [], faint = 0, lone: { table: StarTable; at: number } | null = null) {
+  /** `all` is the strength of the lines of all figures, `chosen` the one that stands out by `full`, and `part` how much a part of it does. `band` is whether the Milky Way shows from inside, `galaxy` whether it does from outside, with or without `lines`. */
+  draw(t: number, f: Frame, all: number, chosen: FigureId | null, full: number, part: number, band: boolean, galaxy: boolean, lines: boolean, strong: string[] = [], faint = 0, lone: { table: StarTable; at: number } | null = null) {
     this.last = { t, f }
     const { unit, eye, perspective, out, real, gain, deep } = this.look(f)
     const move = this.moveAt(t)
@@ -514,8 +518,8 @@ export class Sky {
     this.trails.set(f, move.years, this.trail * real)
     const one = FIGURES.findIndex((figure) => figure.id === chosen)
     // Seen from next to the Sun, they would only cross the picture.
-    this.places.figures(all * real, one, full * real, out * 0.35)
-    this.sky.figures(all * (1 - real) * 0.6, one, full * (1 - real), 0)
+    this.places.figures(all * real, one, full * real, out * 0.35, part)
+    this.sky.figures(all * (1 - real) * 0.6, one, full * (1 - real), 0, part)
   }
 }
 
@@ -547,7 +551,7 @@ class Pass {
   readonly own = {
     uFocus: { value: new THREE.Vector3() }, uRest: { value: new THREE.Vector3() }, uDrift: { value: new THREE.Matrix3() }, uPace: { value: new THREE.Matrix3() }, uAge: { value: 0 }, uLeast: { value: 100 }, uTurn: { value: new THREE.Matrix3() },
     uHalfLy: { value: new THREE.Vector2() }, uFlat: { value: 1 }, uBend: { value: 1 }, uUnit: { value: 1 }, uGain: { value: 0 }, uLight: { value: 1 }, uSure: { value: 1 }, uDeep: { value: 1 }, uWidth: { value: 1 },
-    uAll: { value: 0 }, uOne: { value: -1 }, uFull: { value: 0 }, uSight: { value: 0 }, uPixels: pixels, uLine: lineWidth,
+    uAll: { value: 0 }, uOne: { value: -1 }, uFull: { value: 0 }, uSight: { value: 0 }, uPart: { value: 0 }, uPixels: pixels, uLine: lineWidth,
   }
 
   /** The faintest magnitude that shows. */
@@ -583,13 +587,14 @@ class Pass {
     for (const [name, part] of Object.entries(this.farLines?.[on ? 'far' : 'near'] ?? {})) this.lines!.geometry.setAttribute(name, part)
   }
 
-  /** `all` and `full` are the strengths of all figures and of the one that is chosen, `sight` that of its lines from the Sun. */
-  figures(all: number, one: number, full: number, sight: number) {
+  /** `all` and `full` are the strengths of all figures and of the one that is chosen, `sight` that of its lines from the Sun, and `part` how much a part of it stands out. */
+  figures(all: number, one: number, full: number, sight: number, part: number) {
     this.lines!.visible = this.points.visible && (all > 0.004 || full > 0.004)
     this.own.uAll.value = all
     this.own.uOne.value = one
     this.own.uFull.value = full
     this.own.uSight.value = sight
+    this.own.uPart.value = part
   }
 
   set({ focus, basis: { right, up, forward } }: Frame, { years, bends, rows }: Move, flat: number, bend: number, unit: number, half: [number, number], gain: number, light: number, sure: number, deep: number, width: number, visible = light > 0.004) {

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import sharp from 'sharp'
+import { STARS } from '../../src/bodies.ts'
 import { GLOW, HOLE } from '../../src/center.ts'
 import { cross } from '../../src/elements.ts'
 import type { Vec3 } from '../../src/ephemeris.ts'
@@ -561,7 +562,7 @@ test('the tour of the constellations goes from Earth to the whole galaxy', async
   await expect(label(page, 'Regulus')).toBeVisible()
   await expect(label(page, 'Eta Leonis')).toBeVisible()
   expect(await away(page)).toBeLessThan(0.001)
-  for (const [name, far] of [['Leo from the side', true], ['The Big Dipper', false], ['Orion', true], ['Ophiuchus', false], ['All the stars we see', null], ['The galaxy around them', null]] as const) {
+  for (const [name, far] of [['Leo from the side', true], ['The Big Dipper', false], ['Orion', false], ['Orion from the side', true], ['Ophiuchus', false], ['All the stars we see', null], ['The galaxy around them', null]] as const) {
     await next.click({ timeout: 5000 })
     await expect(title(page)).toHaveText(name)
     if (far !== null) await expect.poll(async () => (await away(page)) > 100).toBe(far)
@@ -570,6 +571,43 @@ test('the tour of the constellations goes from Earth to the whole galaxy', async
   await expect(title(page)).toHaveText('Solar System')
   // The planets are back, and look as wide as always.
   await expect(label(page, 'Neptune')).toBeVisible()
+})
+
+test('the Big Dipper stands out from the rest of the Great Bear', async ({ page }) => {
+  const bear = STARS.filter(({ con }) => con === 'UMa')
+  const dipper = ['Alioth', 'Alkaid', 'Dubhe', 'Megrez', 'Merak', 'Mizar', 'Phecda']
+  const named = async () => (await page.locator('#labels .label.seen').allTextContents()).filter((name) => bear.some((s) => s.name === name)).sort()
+  /** The light of a line between two stars, wherever no other star shines through it. */
+  const line = async (a: string, b: string) => {
+    const [p, q] = await spots(page, [a, b])
+    const lights = await brightness(page, [0.3, 0.4, 0.5, 0.6, 0.7].map((k): [number, number] => [p.x + (q.x - p.x) * k, p.y + (q.y - p.y) * k]))
+    return (lights.sort((a, b) => a - b)[2] / 255) ** 2.2
+  }
+  const legs = () => line('star-alkaphrah', 'star-thetaursaemajoris')
+  await start(page)
+  // The boxes behind names would cover the lines.
+  await page.addStyleTag({ content: '#labels { visibility: hidden }' })
+  await search(page, 'ursa major')
+  await expect.poll(async () => (await named()).length).toBeGreaterThan(8)
+  const [handle, leg] = [await line('star-alioth', 'star-megrez'), await legs()]
+  expect(Math.abs(handle - leg)).toBeLessThan(0.4 * handle)
+  await openMenu(page, 'Tours')
+  await page.getByRole('button', { name: 'What constellations really are' }).click()
+  for (const name of ['Leo from the side', 'The Big Dipper']) {
+    await page.getByRole('button', { name: 'Next', exact: true }).click()
+    await expect(title(page)).toHaveText(name)
+  }
+  await expect.poll(named).toEqual(dipper)
+  // Without a graphics card, a single picture takes longer than the usual limit.
+  const patient = { timeout: 20000 }
+  await expect.poll(legs, patient).toBeLessThan(0.5 * leg)
+  expect(await line('star-alioth', 'star-megrez')).toBeGreaterThan(1.25 * handle)
+  // The next one is whole again.
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(title(page)).toHaveText('Orion')
+  await expect(page.locator('#labels .label.seen:text-is("Betelgeuse")')).toHaveCount(1)
+  await expect(page.locator('#labels .label.seen:text-is("Rigel")')).toHaveCount(1)
+  await expect.poll(() => line('star-betelgeuse', 'star-alnitak'), patient).toBeGreaterThan(0.7 * leg)
 })
 
 test.describe('in motion', () => {

@@ -3611,6 +3611,8 @@ async function start() {
     // The first flight is about the planets: the Sun, Pluto, and the Moon are the only others in it. So is the sky with a constellation.
     const chart = figure()
     const plain = tour !== null || chart !== null
+    /** A stop of a tour shows only what its text is about. */
+    const stop = panel?.kind === 'guide' ? guide!.of.stops[guide!.step] : null
     if (chart) line = Math.min(1, line + dt * 1.5)
     else line = 0
     // From out here, the Sun and all of its planets are one point, and one name is enough.
@@ -3643,8 +3645,6 @@ async function start() {
     const isCast = (b: Body) => (!plain || b.rank >= 4 || (chart && b.deep && b.id === labels.hovered)) && (chosen(b.id) || b.id === 'sun' || (b.deep ? far && !ages && isWide(b.id) : !far && !b.dot)) && (!ages || b.id === 'sun' || (isStar(b.id) && !isLost(b.id))) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || (orbitPx(b.id) > APART && isUp(b.id)))
     cast = BODIES.filter(isCast)
     for (const b of MET) if (isCast(b)) cast.push(b)
-    /** A stop of a tour shows only what its text is about. */
-    const stop = panel?.kind === 'guide' ? guide!.of.stops[guide!.step] : null
     /** Asteroids and most probes wait until the camera is among them: seen from far out, their names would hide the planets. Arrokoth circles outside of the planets, so its name comes as early as theirs. */
     const early = ({ id, minor, leaving }: Body) => (minor || isProbe(id)) &&
       (stop && !leaving ? !chosen(id) && id !== guide!.of.probe : !system.around(id, t) && orbitPx(id) < 250)
@@ -3698,7 +3698,7 @@ async function start() {
     const atHome = length(eye) < 0.1 * LY_KM
     // Neighbors are few and faint, so they are marked like planets. Farther out, the stars show themselves.
     const bare = atHome || amongStars() >= 100 ? { bare: true as const } : {}
-    const wanted = (s: (typeof STARS)[number]) => !casted.has(s.id) && (!chart || chart.stars.includes(s.at))
+    const wanted = (s: (typeof STARS)[number]) => !casted.has(s.id) && (!chart || chart.stars.includes(s.at)) && (!stop?.part || stop.stars!.includes(s.id))
     const spoken = stop?.stars
     // Among the planets they have no name, or a finger that misses a moon would land light-years away. Only a constellation
     // names its own there. In the whole galaxy, all of them stand in one spot.
@@ -3930,7 +3930,7 @@ async function start() {
     dust.draw(camera.moved(), near, camera.away, dt, settings.dust && !calm(), f)
 
     sky.trail = ages && settings.trails ? 1 : 0
-    sky.draw(t, f, settings.figures && tour === null ? 1 : 0, chart?.id ?? null, line, settings.band, !plain && !ages, traced(), [armNow() ?? '', labels.hovered ?? ''], faintGlow, plain ? null : faint.spotOf(selected() ?? (target as BodyId)))
+    sky.draw(t, f, settings.figures && tour === null ? 1 : 0, chart?.id ?? null, line, stop?.part ? 1 : 0, settings.band, !plain && !ages, traced(), [armNow() ?? '', labels.hovered ?? ''], faintGlow, plain ? null : faint.spotOf(selected() ?? (target as BodyId)))
     scene.render(f)
   }
 
@@ -4002,7 +4002,7 @@ async function start() {
     labels.update(named, null, null, screen, blocked, dt)
     signs.update([], center, screen, blocked)
     lead.draw('', null, null, false, 1, 0, dt)
-    sky.draw(t, f, 0, null, 0, false, false, false)
+    sky.draw(t, f, 0, null, 0, 0, false, false, false)
     scene.render(f, false)
   }
 
