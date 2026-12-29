@@ -79,6 +79,23 @@ export interface Pulls {
   others: Record<string, number>
 }
 
+/** A row of orbits around Earth, for what circles it too often for pieces and is pushed too often for waves, see sets.ts. */
+export interface SetsMeta extends Meta {
+  kind: 'sets'
+  /** Where they begin in the file, and how many there are. */
+  offset: number
+  count: number
+  /** Until when it was measured, if `end` is later. */
+  measured?: number
+  /** Its longest time for one turn, days. */
+  days: number
+  /**
+   * How far off a prediction would have been in the past, if it is one that somebody needs: its place after one and two weeks, in km,
+   * in half of all cases, and the direction of its orbit after half a year, in degrees, in half of all cases and at most.
+   */
+  ahead?: { week: number; weeks: number; half: number; most: number }
+}
+
 export type CurveMeta = TrackMeta | WavesMeta | FallMeta
 
 /** For the stars, see stars.ts. */
@@ -109,9 +126,9 @@ export type Part = 'first' | 'rest'
 
 /** A path through space that is known between two dates and nowhere else. */
 export abstract class Curve {
-  readonly meta: CurveMeta | StraightMeta | SwingMeta
+  readonly meta: CurveMeta | SetsMeta | StraightMeta | SwingMeta
 
-  constructor(meta: CurveMeta | StraightMeta | SwingMeta) {
+  constructor(meta: CurveMeta | SetsMeta | StraightMeta | SwingMeta) {
     this.meta = meta
   }
 

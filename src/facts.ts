@@ -9,9 +9,9 @@ import type { Vec3 } from './ephemeris.ts'
 import { FAINT_RINGS, outerOf } from './faint-rings.ts'
 import type { Place } from './lists.ts'
 import { MAPS } from './maps.ts'
-import { heightOf, ringOf, spanOf, type Orbit } from './orbits.ts'
+import { altitude, heightOf, orbitOf, setsOf, type Orbit, type Ring } from './orbits.ts'
 import { CAR } from './paces.ts'
-import { axesOf } from './rotation.ts'
+import { axesOf, bodyAxes } from './rotation.ts'
 import { SHAPES } from './shapes.ts'
 import { AU_KM, C_KM_S, dot, isPoint, length, LY_KM, outlineOf, physical, radiusOf, sub, unit, type SolarSystem } from './system.ts'
 import { PARSEC_LY } from './star-files.ts'
@@ -41,6 +41,8 @@ export const SOURCES = {
   haumeaMoons: { label: 'Axis of Haumea, and its direction in 2025, Proudfoot et al. 2026', url: 'https://doi.org/10.3847/2041-8213/aeace2' },
   haumeaDay: { label: 'How long Haumea takes to turn, Ortiz et al. 2017', url: 'https://doi.org/10.1038/nature24051' },
   bennuSpin: { label: 'Rotation of Bennu, NASA NAIF, OSIRIS-REx mission', url: 'https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/pck/bennu_v17.tpc' },
+  celestrak: { label: 'CelesTrak, which publishes the orbits of satellites as the US Space Force measures them, from Space-Track.org', url: 'https://celestrak.org/NORAD/elements/' },
+  satelliteModel: { label: 'The way of calculating the orbits of satellites, Vallado et al. 2006', url: 'https://doi.org/10.2514/6.2006-6753' },
   gm: { label: 'JPL DE440 masses', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc' },
   gravity: { label: 'NIST CODATA', url: 'https://physics.nist.gov/cgi-bin/cuu/Value?bg' },
   planets: { label: 'JPL planetary parameters', url: 'https://ssd.jpl.nasa.gov/planets/phys_par.html' },
@@ -349,6 +351,8 @@ export const SOURCES = {
   milkyWay: { label: 'The Milky Way, NASA', url: 'https://imagine.gsfc.nasa.gov/science/objects/milkyway1.html' },
   joyce: { label: 'Betelgeuse in a model, Joyce 2020', url: 'https://arxiv.org/abs/2006.09837' },
   starNames: { label: 'Star names approved by the International Astronomical Union', url: 'https://exopla.net/star-names/modern-iau-star-names/' },
+  mirBuilt: { label: 'NASA, the story of Mir', url: 'https://www.nasa.gov/history/35-years-ago-launch-of-mir-space-stations-first-module/' },
+  mirEnd: { label: 'ESA, the end of Mir', url: 'https://www.esa.int/Science_Exploration/Human_and_Robotic_Exploration/Mir_FAQs_-_Facts_and_history' },
   precession: { label: 'How Earth’s flat shape turns orbits, nodal precession', url: 'https://en.wikipedia.org/wiki/Nodal_precession' },
   ibex: { label: 'Shape of the heliosphere, IBEX, Reisenfeld 2021 (supplemental table)', url: 'https://doi.org/10.3847/1538-4365/abf658' },
   interstellar: { label: 'NASA, Voyager interstellar mission', url: 'https://science.nasa.gov/mission/voyager/interstellar-mission/' },
@@ -610,6 +614,12 @@ const FLIGHTS: Partial<Record<BodyId, Flight>> = {
   clipper: { launched: 'October 14, 2024', path: measured('December 9, 2026') },
   juice: { launched: 'April 14, 2023', path: measured('November 18, 2026') },
   ulysses: { launched: 'October 6, 1990', patched: true, path: measured('June 29, 2009', tr('calculated')) },
+  iss: { launched: 'November 20, 1998' },
+  hubble: { launched: 'April 24, 1990' },
+  tiangong: { launched: 'April 29, 2021' },
+  mir: { launched: 'February 19, 1986', by: 'mirBuilt', path: path(tr('Its place follows published tracking data. There was little of it from June to August 1986.')), over: path(tr('Mir burned up over the Pacific on March 23, 2001, as planned.'), 'mirEnd') },
+  goes: { launched: 'June 25, 2024' },
+  chandra: { launched: 'July 23, 1999', path: path(tr('JPL’s path starts on August 7, 1999, two weeks after the launch. Its operators measure it. What comes after December 1, 2026, is a prediction.')) },
   cassini: { launched: 'October 15, 1997', over: path(tr('Cassini burned up in Saturn’s atmosphere on September 15, 2017.')) },
 }
 
@@ -741,33 +751,33 @@ export function absence(id: BodyId, t: number, system: SolarSystem): Note {
   return (flight && grounded(flight.launched, called(id), t, flight.by)) ?? path(tr`JPL’s data for ${called(id)} starts in ${monthOf(start)}.`)
 }
 
-/** What is known about an orbit without a place on it. */
-export function orbitFacts(orbit: Orbit, t: number): Fact[] {
-  const ring = ringOf(orbit, t)!
+/** What there is to know about an orbit for which there is no place. */
+export function orbitFacts(ring: Ring): Fact[] {
   const gm = physical('earth')!.gm!
   return [
-    { label: tr('Above the ground'), value: tr`${formatKm(Math.round(heightOf(ring)))} on average`, source: ['horizons', 'pck'] },
-    { label: tr('Tilt to the equator'), value: `${sig(ring.tilt, 3)}°`, source: ['horizons', 'pck'] },
+    { label: tr('Above the ground'), value: tr`${formatKm(Math.round(heightOf(ring)))} on average`, source: ['horizons', 'satelliteModel', 'pck'] },
+    { label: tr('Tilt to the equator'), value: `${sig(ring.tilt, 3)}°`, source: ['horizons', 'satelliteModel'] },
     { label: tr('One orbit takes'), value: formatDuration(2 * Math.PI * Math.sqrt(ring.km ** 3 / gm)), source: ['horizons', 'gm'] },
     { label: tr('Speed around Earth'), value: formatSpeed(Math.sqrt(gm / ring.km), 3), source: ['horizons', 'gm'] },
-    { label: tr('Launched'), value: written(orbit.launched), source: ['horizons'] },
   ]
 }
 
-export function orbitNotes(orbit: Orbit, t: number): Note[] {
-  const { called, last, usualMiss, mostMiss } = orbit
-  const degrees = Math.abs(ringOf(orbit, t)!.turn).toFixed(0)
+export function orbitNotes({ of }: Orbit, { turn }: Ring, system: SolarSystem): Note[] {
+  const { measured, meta: { ahead } } = setsOf(of, system)!
   return [
-    path(tr`The line is the orbit of ${called}, without its place on it. Past places are known but not included, and future ones can be predicted for only a few days. At true scale it is far too small to see.`),
-    path(tr`Earth is not a perfect ball, and that turns the orbit by about ${degrees}° a day. At 1 year per second, that is too fast to follow, so the line is hidden.`, 'horizons', 'precession'),
-    ...(t > last ? [path(tr`JPL’s data shown here ends on ${dayOf(last)}. After that, the orbit goes on turning at the same pace here. In the past, half a year of that would usually have been off by about ${Math.max(1, Math.round(usualMiss))}°, and at worst by ${mostMiss}°.`)] : []),
+    path(tr`The line is the orbit of ${called(of)}, without its place on it. The last measurement shown here is from ${dayOf(measured)}, and nobody can say so far ahead when its engines push it up again.`, 'horizons', 'celestrak'),
+    path(tr`Earth is not a perfect ball, and that turns the orbit by about ${Math.abs(turn).toFixed(0)}° a day. It goes on doing so here. In the past, half a year of that would usually have been off by about ${Math.max(1, Math.round(ahead!.half))}°, and at worst by ${ahead!.most}°. At 1 year per second, it is too fast to follow, so the line is hidden.`, 'satelliteModel', 'precession'),
   ]
 }
 
-export function orbitAbsence(orbit: Orbit, t: number): Note {
-  const { called, last, launched } = orbit
-  if (t > last) return path(tr`The data shown here for the orbit of ${called} ends on ${dayOf(last)}. The orbit changes too much to be calculated for long after that.`)
-  return grounded(launched, called, t) ?? path(tr`JPL’s data for ${called} starts on ${dayOf(spanOf(orbit).start)}.`)
+/** What the place of something around Earth rests on, and for how long. */
+function lowPath(id: BodyId, system: SolarSystem): Note[] {
+  const sets = setsOf(id, system)
+  if (!sets) return []
+  const { measured, meta: { ahead } } = sets
+  if (!ahead) return []
+  const over = orbitOf(id) ? tr('After two weeks, only its orbit is shown.') : tr('After two weeks, it is not shown anymore.')
+  return [path(tr`Its place follows published tracking data until ${dayOf(measured)}. From then on it is a prediction. In the past, half of those were off by more than ${formatKm(ahead.week)} after one week, and by more than ${formatKm(ahead.weeks)} after two, nearly all of that ahead of its real place or behind it. ${over}`, 'horizons', 'celestrak', 'satelliteModel')]
 }
 
 /** "5" and not "5 days" where "10 days" follows. */
@@ -923,6 +933,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   if (isProbe(id)) {
     const { path, patched } = FLIGHTS[id]!
     if (path) notes.push(path)
+    notes.push(...lowPath(id, system))
     const { model } = info(id)
     if (model) notes.push(
       { text: CRAFT[model]!.what ?? tr('Up close you see a model by NASA. It is brought to its true size by one published length, and others can be off by up to a quarter. Its colors and how it shines were chosen by artists, not measured. In the shadow of a planet, it stays lit here.'), source: [CRAFT[model]!.by] },
@@ -1169,6 +1180,41 @@ const PASSES: Partial<Record<BodyId, [first: Pass, closest: Pass]>> = {
 type Pass = [star: string, thousandYears: number, parsecs: number]
 const passOf = ([star, thousandYears, parsecs]: Pass) => tr`${tr(star)} in ${sig(thousandYears * 1000, 3)} years, ${sig(parsecs * PARSEC_LY, 2)} light-years away`
 
+/** What circles Earth so close that its height says more than its distance. */
+function lowFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fact[] {
+  const height = altitude(id, t, system)
+  const sets = setsOf(id, system)!
+  const { turns, tilt } = sets.at(t)
+  const { far, close } = sets.reach(t)
+  const [wide] = physical('earth')!.radii!
+  const from: SourceId[] = ['horizons', 'satelliteModel']
+  const days = Math.abs(turns - 1) < 0.02
+  const { model } = info(id)
+  const { launched, by } = FLIGHTS[id]!
+  return [
+    { label: tr('Above the ground'), value: formatKm(Math.round(height)), source: [...from, 'pck'], main: true },
+    ...(far - close > 1000 ? [
+      { label: tr('At its closest'), value: tr`About ${formatKm(close - wide, 2)}`, source: from, main: true },
+      { label: tr('At its farthest'), value: tr`About ${formatKm(far - wide, 3)}`, source: from, main: true },
+    ] : []),
+    ...(days ? [{ label: tr('Stands above the equator at'), value: standsAt(id, t, system), source: [...from, 'pck'], main: true } as Fact] : []),
+    { label: tr('Speed around Earth'), value: formatSpeed(system.speed(id, t, 'earth', 5) ?? 0, 3), source: from, main: true },
+    { label: tr('One orbit takes'), value: formatDuration(Math.round(86400 / turns)), source: from, main: true },
+    { label: tr`By car at ${CAR.speed}`, value: roughly(height / CAR.kmS), source: ['horizons', CAR.source], main: true },
+    { label: tr('Tilt to the equator'), value: `${sig(tilt, 3)}°`, source: from },
+    ...(all ? [{ label: tr('Light needs'), value: lightTime(height), source: ['horizons', 'light'] } as Fact] : []),
+    ...(model && CRAFT[model] ? [CRAFT[model]!.size] : []),
+    { label: tr('Launched'), value: written(launched), source: [by ?? 'horizons'] },
+  ]
+}
+/** The longitude below it. */
+function standsAt(id: BodyId, t: number, system: SolarSystem) {
+  const [x, y] = bodyAxes('earth', t)
+  const p = system.curve(id).position(t)
+  const east = (Math.atan2(dot(p, y), dot(p, x)) * 180) / Math.PI
+  return east < 0 ? tr`${sig(-east, 3)}° west` : tr`${sig(east, 3)}° east`
+}
+
 /** What a card lists: what most people want to know, or `all` there is. */
 export function facts(id: BodyId, t: number, system: SolarSystem, all = true): Fact[] {
   if (isStar(id)) return starFacts(id, t, system, all)
@@ -1180,6 +1226,8 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
     out.at(-1)!.main = true
   }
   const parent = system.around(id, t)
+  const low = setsOf(id, system)
+  if (low) return lowFacts(id, t, system, all)
   if (parent) (parent === 'earth' ? addMain : add)(tr`From ${info(parent).name}`, formatKm(system.distance(id, parent, t)), 'horizons')
   /** Astronomers count in au, most others do not. */
   const far = (label: string, km: number, au: boolean, main: boolean) => (main ? addMain : add)(label, `${formatKm(km)}${all && au ? ` (${formatAu(km)})` : ''}`, 'horizons', ...(all ? ['au' as const] : []))

@@ -3,6 +3,7 @@ import { CLOSE_STARS, GLOW, HOLE } from './center.ts'
 import craft from './data/craft.json' with { type: 'json' }
 import data from './data/constants.json' with { type: 'json' } // also read by the build scripts
 import hazes from './data/haze.json' with { type: 'json' }
+import near from './data/near.json' with { type: 'json' }
 import shapes from './data/shapes.json' with { type: 'json' }
 import estimates from './data/estimates.json' with { type: 'json' }
 import suns from './data/suns.json' with { type: 'json' }
@@ -11,6 +12,7 @@ import type { Curve, Track, Vec3 } from './ephemeris.ts'
 import type { SourceId } from './facts.ts'
 import { tallAt, type HullInfo } from './hull.ts'
 import { PAIRS } from './pairs.ts'
+import { Sets } from './sets.ts'
 import { RANGE } from './time.ts'
 
 export type { BodyId }
@@ -114,6 +116,10 @@ const HULLS = craft as unknown as Partial<Record<ModelId, HullInfo>>
 for (const { id, model } of BODIES) {
   const hull = model && HULLS[model]
   if (hull) PHYSICAL[id] = { radii: Array(3).fill(hull.core), reach: hull.frame ?? hull.reach, from: {} }
+}
+for (const { id, days } of near) {
+  const body = id.split('@')[0] as BodyId
+  PHYSICAL[body] = { ...PHYSICAL[body], orbitDays: days, from: {} }
 }
 export const physical = (id: BodyId): Physical | undefined => PHYSICAL[id]
 /** For what somebody has just met. */
@@ -266,6 +272,7 @@ export class SolarSystem {
     const leg = this.leg(id, t)
     if (leg.curve.meta.kind === 'swing') return leg.curve.meta.reachKm
     if (isDeep(id)) return 0
+    if (leg.curve instanceof Sets) return leg.curve.reach(t).far
     if (!isProbe(id)) return orbitKm(id)
     return (leg.far ??= Math.max(...Array.from((leg.curve as Track).breaks, (at) => length(leg.curve.position(at)))))
   }
@@ -296,12 +303,12 @@ export class SolarSystem {
     return fromCenterOfMass(curve.meta) ? this.curve(around).position(t) : this.position(around, t)
   }
 
-  /** km/s relative to `around`, by central difference over two minutes. */
-  speed(id: BodyId, t: number, around: BodyId = 'sun') {
-    const h = 60 / 86400
+  /** km/s relative to `around`, by central difference over two minutes, or less for what turns quickly. */
+  speed(id: BodyId, t: number, around: BodyId = 'sun', seconds = 60) {
+    const h = seconds / 86400
     if (!this.exists(id, t - h) || !this.exists(id, t + h)) return null
     const at = (x: number) => sub(this.position(id, x), this.position(around, x))
-    return length(sub(at(t + h), at(t - h))) / 120
+    return length(sub(at(t + h), at(t - h))) / (2 * seconds)
   }
 
   /**
@@ -319,6 +326,28 @@ export class SolarSystem {
     const toPerihelion = sub(scale(cross(v, spin), 1 / gm), unit(p))
     const [x, y] = direction
     return dot(spin, spin) / gm / (1 + dot(toPerihelion, unit([x, y, -(spin[0] * x + spin[1] * y) / spin[2]])))
+  }
+
+  /**
+   * How much of the Sun a planet leaves free for something beside it, from 0 to 1. The planet counts as wide as it is in that
+   * direction. Its air, which bends some red light into the shadow, is left out.
+   */
+  sunlit(p: Vec3, planet: BodyId, north: Vec3, t: number) {
+    const [wide, , flat] = physical(planet)!.radii!
+    // Stretched along its axis until the planet is a ball.
+    const round = (v: Vec3) => add(v, scale(north, dot(v, north) * (wide / flat - 1)))
+    const down = round(sub(this.position(planet, t), p))
+    const sun = round(scale(p, -1))
+    const [far, away] = [length(down), length(sun)]
+    if (far <= wide) return 0
+    const [globe, disk] = [Math.asin(wide / far), radiusOf('sun') / away]
+    const apart = Math.atan2(length(cross(down, sun)), dot(down, sun))
+    if (apart >= globe + disk) return 1
+    if (apart <= Math.abs(globe - disk)) return globe > disk ? 0 : 1 - (globe / disk) ** 2
+    // What two circles share.
+    const corner = (a: number, b: number) => Math.acos(Math.max(-1, Math.min(1, (apart * apart + a * a - b * b) / (2 * apart * a))))
+    const slice = (r: number, angle: number) => r * r * (angle - Math.sin(angle) * Math.cos(angle))
+    return 1 - (slice(globe, corner(globe, disk)) + slice(disk, corner(disk, globe))) / (Math.PI * disk * disk)
   }
 
   distance(a: BodyId, b: BodyId, t: number) {

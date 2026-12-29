@@ -3,13 +3,13 @@ import { traceOf, type TraceId } from './arms.ts'
 import { MARKED, info, isMet, isProbe, type BodyId } from './bodies.ts'
 import { BORDERS, borderOf, type BorderId } from './borders.ts'
 import { figureOf, type FigureId } from './figures.ts'
-import { ORBITS, orbitOf, type OrbitId } from './orbits.ts'
+import { ORBITS, type Orbit } from './orbits.ts'
 import { isPoint } from './system.ts'
 import { vistaOf, type VistaId } from './vistas.ts'
 
 /** What can have a name on the screen. */
-export type LabelId = BodyId | OrbitId | BorderId | FigureId | TraceId | VistaId
-const about = (id: LabelId): { name: string; label?: string; rank: number; parent?: BodyId } => orbitOf(id) ?? borderOf(id) ?? figureOf(id) ?? vistaOf(id) ?? traceOf(id) ?? info(id as BodyId)
+export type LabelId = BodyId | Orbit['id'] | BorderId | FigureId | TraceId | VistaId
+const about = (id: LabelId): { name: string; rank: number; parent?: BodyId } => ORBITS.find((o) => o.id === id) ?? borderOf(id) ?? figureOf(id) ?? vistaOf(id) ?? traceOf(id) ?? info(id as BodyId)
 
 interface Point {
   x: number
@@ -121,8 +121,7 @@ export class Labels {
   private make(id: LabelId) {
     const el = document.createElement('button')
     el.className = 'label'
-    const { name, label = name } = about(id)
-    el.textContent = label
+    el.textContent = about(id).name
     // The second click of a double one would take back the first.
     el.addEventListener('click', (e) => e.detail < 2 && this.onSelect(e.detail ? this.closest(id, e.clientX, e.clientY) : id))
     el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.hovered = id })

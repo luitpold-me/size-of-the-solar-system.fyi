@@ -4,14 +4,13 @@ import type { Thing } from './addresses.ts'
 import { STARS, info, type BodyId } from './bodies.ts'
 import { borderOf } from './borders.ts'
 import { clusterOf, type Cluster } from './clusters.ts'
-import { borderFacts, borderNotes, facts, monthDay, noteOf, orbitFacts, orbitNotes, sharedUnit, type Fact, type Note, type SourceId } from './facts.ts'
+import { borderFacts, borderNotes, facts, monthDay, noteOf, sharedUnit, type Fact, type Note, type SourceId } from './facts.ts'
 import estimates from './data/estimates.json' with { type: 'json' }
 import faintStars from './data/faint-stars.json' with { type: 'json' }
 import { figureOf, meaning, shapeOf, sunIn, type Figure } from './figures.ts'
 import { CENTER_LY, ROUND_YEARS } from './galactic.ts'
 import { KINDS, countOf } from './galaxy.ts'
 import { groupOf, type Group } from './groups.ts'
-import { orbitOf } from './orbits.ts'
 import { PARSEC_LY, SOURCES as SURVEYS } from './star-files.ts'
 import { distances, distancesSeen, type StarTable } from './stars.ts'
 import { AU_KM, LY_KM, physical, type SolarSystem } from './system.ts'
@@ -172,9 +171,8 @@ function vistaAbout(id: VistaId, table: StarTable): About {
 
 /** For a moment at which it exists. */
 export function aboutOf(id: Thing['id'], t: number, system: SolarSystem, table: StarTable): About {
-  const [group, orbit, border, figure] = [groupOf(id), orbitOf(id), borderOf(id), figureOf(id)]
+  const [group, border, figure] = [groupOf(id), borderOf(id), figureOf(id)]
   if (group) return groupAbout(group)
-  if (orbit) return { ...orbit, kind: tr(orbit.kind), facts: orbitFacts(orbit, t), notes: orbitNotes(orbit, t).map((n) => [n]) }
   if (border) return { ...border, kind: border.where, facts: borderFacts(border, system), notes: borderNotes(border).map((n) => [n]) }
   if (figure) return figureAbout(figure, t, system, table)
   if (vistaOf(id)) return vistaAbout(id as VistaId, table)
