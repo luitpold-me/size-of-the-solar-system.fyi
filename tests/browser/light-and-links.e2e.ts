@@ -273,9 +273,12 @@ test('a link shared on a tour leads to the same stop of the tour', async ({ page
 test('a link to a stop shows its view, even if the numbers for the text do not arrive', async ({ browser }) => {
   // Without the check of the console, because the browser reports what is missing.
   const page = await browser.newPage()
-  await page.route(/ephemeris-rest/, (route) => route.abort())
+  await page.route(/ephemeris-rest\.bin$/, (route) => route.abort())
   await page.goto('/how-big-is-it/#at=sun&view=free&km=30000000&turn=0,-30&stop=3')
   await page.waitForFunction(() => window.app?.places.length)
-  await expect.poll(() => page.evaluate(() => window.app.camera.height)).toBeCloseTo(3e7, -3)
+  // The height belongs to whatever is nearest, so it is not exactly that of the link. The whole system would be 400 times as high.
+  await expect.poll(() => page.evaluate(() => window.app.camera.height)).toBeLessThan(4e7)
+  expect(await page.evaluate(() => window.app.camera.height)).toBeGreaterThan(2e7)
+  await expect(page.locator('#title')).not.toContainText('of 7')
   await page.close()
 })
