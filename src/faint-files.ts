@@ -50,6 +50,13 @@ export const DETAILS = {
 } satisfies Record<string, Column>
 /** What stands on the label of each star, see sorts.ts. */
 export const SIGNS = { sign: { bytes: 1 } } satisfies Record<string, Column>
+/**
+ * For the travel through time, the speed of every star, like in the tiles but also from rougher measurements, and how far off it may be.
+ * The better a speed is known, the finer are the steps that it is counted in, see `paceStep`.
+ */
+export const MOTION = { x: { bytes: 2 }, y: { bytes: 2 }, z: { bytes: 2 }, doubt: { bytes: 1 } } satisfies Record<string, Column>
+/** The same for the stars that the eye sees, whose speeds are in another file. */
+export const TRUST = { doubt: { bytes: 1 } } satisfies Record<string, Column>
 export const FLAGS = {
   /** Nobody has measured how fast it comes closer or moves away. */
   across: 1,
@@ -74,6 +81,15 @@ export const stepOfRadius = (km: number) => Math.round(Math.log(km / LEAST_KM) *
 /** Color index B-V from -0.4 to 3.7. */
 export const colorOf = (step: number) => -0.4 + step * 0.016
 export const stepOfColor = (color: number) => Math.max(0, Math.min(255, Math.round((color + 0.4) / 0.016)))
+
+/** km/s, in steps of 13%. The smallest is what Gaia manages for the motion of a close star across the sky. */
+export const doubtOf = (step: number) => 0.001 * Math.exp(step / 8)
+export const stepOfDoubt = (kms: number) => Math.max(0, Math.min(255, Math.round(Math.log(kms / 0.001) * 8)))
+
+/** km/s for one whole number in MOTION, for a step of doubt. Over millions of years, anything coarser would shift the stars that pass close to the Sun. */
+export const paceStep = (doubt: number) => doubtOf(doubt) / 4
+/** The middle of what two bytes can say. */
+export const MIDDLE = 32768
 
 type Columns = Record<string, Column>
 export type Read<C extends Columns> = Record<keyof C, Uint32Array>

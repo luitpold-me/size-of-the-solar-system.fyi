@@ -9,6 +9,7 @@
 import { writeFile } from 'node:fs/promises'
 import { gunzipSync } from 'node:zlib'
 import { AWAY_BYTES, PARSEC_LY, SKY_BYTES, SOURCES, STEP_ERROR, STEP_MOTION, UNMEASURED } from '../src/star-files.ts'
+import { BRIGHT, brightPlaces } from './bright-sources.ts'
 import { download, downloadPage, gaia, patiently, table, type Row } from './download.ts'
 import { GREEK, OF } from './letters.ts'
 import { PAIRS, pairOf, type Far } from './pairs.ts'
@@ -32,11 +33,10 @@ for (const [hip, hr] of Object.entries(FORGOTTEN)) byHip.set(hip, stars.findInde
 // HYG has motions too, but dozens are wrong: that of Barnard's Star is cut off at 9999.99.
 /** The speed toward us or away, if it is well measured, and not enough to leave the Milky Way: the table of neighbors has GJ 4274 at 1486 km/s. */
 const speedOf = (speed: string, error: string) => (speed && +error <= 2 && Math.abs(+speed) < 500 ? { away: +speed } : {})
-const BRIGHT = '(p.hp_mag < 7.5 OR p.plx > 90)'
 const hipparcos = new Map((await gaia(`SELECT p.hip, p.plx, p.e_plx, p.pm_ra, p.pm_de FROM public.hipparcos_newreduction AS p WHERE ${BRIGHT}`))
   .map((r): [string, Far] => [r.hip, { mas: +r.plx, error: +r.e_plx, east: +r.pm_ra, north: +r.pm_de, from: 'hipparcos' }]))
 /** Above 1.4, the archive's measure of fit says that something disturbs the measurement, mostly a companion. */
-const dr4 = new Map((await gaia(`SELECT h.original_ext_source_id AS hip, g.parallax, g.parallax_error, g.tentative_parallax_bias AS bias, g.pmra, g.pmdec, g.radial_velocity, g.radial_velocity_error FROM gaiadr3.hipparcos2_best_neighbour AS h JOIN public.hipparcos_newreduction AS p ON p.hip = h.original_ext_source_id JOIN gaiadr4.dr3_neighbourhood AS n ON n.dr3_source_id = h.source_id JOIN gaiadr4.gaia_source AS g ON g.source_id = n.source_id WHERE n.probable_match = 'true' AND g.parallax IS NOT NULL AND g.ruwe < 1.4 AND ${BRIGHT}`))
+const dr4 = new Map((await brightPlaces())
   .map((r): [string, Far] => [r.hip, { mas: +r.parallax - +r.bias, error: +r.parallax_error, east: +r.pmra, north: +r.pmdec, ...speedOf(r.radial_velocity, r.radial_velocity_error), from: 'dr4' }]))
 /** Neighbors within 10 parsecs, with the pull of their companions taken into account in up to three ways. */
 const near = new Map<string, Far>()

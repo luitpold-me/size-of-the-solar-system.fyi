@@ -37,7 +37,7 @@ export const PACE = 0.02 / C_KM_S
 export const NOWHERE = 1e6
 
 /** The direction to the pole of the sky, on ecliptic J2000 axes. */
-const POLE: Vec3 = [0, Math.sin(OBLIQUITY), Math.cos(OBLIQUITY)]
+export const POLE: Vec3 = [0, Math.sin(OBLIQUITY), Math.cos(OBLIQUITY)]
 
 /** One file says where in the sky each star is and how it looks, the other how far away it is and how it moves. */
 export function readStars(sky: ArrayBuffer, away: ArrayBuffer): StarTable {
