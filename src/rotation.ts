@@ -1,6 +1,7 @@
 import { info } from './bodies.ts'
 import { OBLIQUITY, cross } from './elements.ts'
 import type { Vec3 } from './ephemeris.ts'
+import type { Bend } from './hull.ts'
 import { AU_KM, add, dot, length, physical, scale, sub, unit, type BodyId, type SolarSystem } from './system.ts'
 import { fromUnix } from './time.ts'
 
@@ -163,7 +164,7 @@ const AT_WORK = ([
 const JUICE_TURNS = since('2027-02-19T00:00Z')
 const facing = ([x, , z]: Vec3) => Math.atan2(x, z) / RAD
 /** How far the moving parts of a spacecraft are turned, in degrees, by the way to the Sun along its own axes, in km. */
-const BENDS: Partial<Record<BodyId, (sun: Vec3, t: number) => number>> = {
+const BENDS: Partial<Record<BodyId, (sun: Vec3, t: number) => Bend>> = {
   // While it leans, they turn back to the Sun.
   parker: (sun) => (facing(sun) < -1 ? facing(sun) : between(FOLDED, length(sun) / AU_KM)),
   // It turned them around while it flew with its back to the Sun.
@@ -173,7 +174,7 @@ const BENDS: Partial<Record<BodyId, (sun: Vec3, t: number) => number>> = {
   juice: (sun, t) => (t < JUICE_TURNS ? -70 : facing(sun)),
   bepicolombo: (sun, t) => (AT_WORK.find(([from, until]) => t >= from && t < until)?.[2] ?? between(SPARED, length(sun) / AU_KM)),
 }
-export function bendOf(id: BodyId, t: number, axes: Axes, system: SolarSystem) {
+export function bendOf(id: BodyId, t: number, axes: Axes, system: SolarSystem): Bend {
   const bend = BENDS[id]
   if (!bend) return 0
   const place = system.position(id, t)

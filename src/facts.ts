@@ -614,7 +614,7 @@ const FLIGHTS: Partial<Record<BodyId, Flight>> = {
 }
 
 /** What there is to say about a spacecraft up close: a size that people can picture, and how it is turned. */
-const CRAFT: Record<ModelId, { by: SourceId; what?: string; size: Omit<Fact, 'main'>; notes: Note[] }> = {
+const CRAFT: Partial<Record<ModelId, { by: SourceId; what?: string; size: Omit<Fact, 'main'>; notes: Note[] }>> = {
   voyager: {
     by: 'voyagerModel',
     size: { label: tr('Width of its antenna'), value: formatSize(0.00366, 3), source: ['voyagerRadio'] },
@@ -925,8 +925,8 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
     if (path) notes.push(path)
     const { model } = info(id)
     if (model) notes.push(
-      { text: CRAFT[model].what ?? tr('Up close you see a model by NASA. It is brought to its true size by one published length, and others can be off by up to a quarter. Its colors and how it shines were chosen by artists, not measured. In the shadow of a planet, it stays lit here.'), source: [CRAFT[model].by] },
-      ...CRAFT[model].notes)
+      { text: CRAFT[model]!.what ?? tr('Up close you see a model by NASA. It is brought to its true size by one published length, and others can be off by up to a quarter. Its colors and how it shines were chosen by artists, not measured. In the shadow of a planet, it stays lit here.'), source: [CRAFT[model]!.by] },
+      ...CRAFT[model]!.notes)
     else notes.push({ text: tr('Only its position is shown. At true scale it is far too small to see.'), source: ['horizons'] })
     if (patched) notes.push({ text: tr('JPL has two slightly different paths for its flybys, one around the Sun and one around the planet. Close to a planet the second is used, with a slow change between them over the months before and after.'), source: ['horizons'] })
     const jump = system.jump(id)
@@ -1201,7 +1201,7 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
   if (isProbe(id)) {
     const { launched, by } = FLIGHTS[id]!
     const { model } = info(id)
-    if (model) out.push(CRAFT[model].size)
+    if (model) out.push(CRAFT[model]!.size)
     add(tr('Launched'), written(launched), by ?? 'horizons')
     const pass = PASSES[id]
     if (pass) {

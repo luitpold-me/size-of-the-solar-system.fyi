@@ -17,6 +17,11 @@ export interface HullPart {
 }
 /** What turns against the rest: around one of the axes of the spacecraft, at a place in km. */
 export interface Hinge {
+  /** Which of the angles of the spacecraft it follows, if there are several. */
+  turn?: number
+  /** The joint that this one sits on. It turns afterwards, and takes this one along. */
+  on?: Hinge
+
   at: number[]
   about: 0 | 1 | 2
   /** The axis for angles below 0, of wings that do both: fold back, and turn around their length. */
@@ -94,29 +99,49 @@ export function readHull(file: ArrayBuffer, { corners, parts }: HullInfo) {
 }
 export type Hull = ReturnType<typeof readHull>
 
+/** How far the joints of a spacecraft are turned, in degrees: one angle, or several that `turn` tells apart. */
+export type Bend = number | readonly number[]
+
+/** Where a hinge, and all that it sits on, brings the three axes and the zero of the spacecraft, in steps of a coordinate. */
+function turnedBy(hinge: Hinge, step: number, bend: Bend) {
+  const rows = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]
+  for (let joint: Hinge | undefined = hinge; joint; joint = joint.on) {
+    const by = typeof bend === 'number' ? bend : bend[joint.turn ?? 0]
+    const below = joint.below !== undefined && by < 0
+    const about = below ? joint.below! : joint.about
+    const angle = ((below ? by : joint.by * by + joint.zero) * Math.PI) / 180
+    const [sin, cos] = [Math.sin(angle), Math.cos(angle)]
+    const [a, b] = [rows[(about + 1) % 3], rows[(about + 2) % 3]]
+    const [ma, mb] = [joint.at[(about + 1) % 3] / step, joint.at[(about + 2) % 3] / step]
+    for (let k = 0; k < 4; k++) {
+      const [x, y] = [a[k] - (k === 3 ? ma : 0), b[k] - (k === 3 ? mb : 0)]
+      a[k] = x * cos - y * sin + (k === 3 ? ma : 0)
+      b[k] = x * sin + y * cos + (k === 3 ? mb : 0)
+    }
+  }
+  return rows
+}
+
 /** Turns the parts that have a hinge. Without one, nothing is copied. */
-export function bent(hull: Pick<Hull, 'position' | 'normal'>, nets: Uint32Array[], { parts, step }: HullInfo, bend: number) {
+export function bent(hull: Pick<Hull, 'position' | 'normal'>, nets: Uint32Array[], { parts, step }: HullInfo, bend: Bend) {
   if (!parts.some((p) => p.hinge)) return hull
   const [position, normal] = [hull.position.slice(), hull.normal.slice()]
   parts.forEach(({ hinge }, i) => {
     if (!hinge) return
-    const below = hinge.below !== undefined && bend < 0
-    const about = below ? hinge.below! : hinge.about
-    const angle = ((below ? bend : hinge.by * bend + hinge.zero) * Math.PI) / 180
-    const [sin, cos] = [Math.sin(angle), Math.cos(angle)]
-    const [a, b] = [(about + 1) % 3, (about + 2) % 3]
-    const [ma, mb] = [hinge.at[a] / step, hinge.at[b] / step]
+    const rows = turnedBy(hinge, step, bend)
     // Parts share no corners, but the triangles of one do.
     let next = nets[i][0]
     for (const c of nets[i]) {
       if (c < next) continue
       next = c + 1
-      const [x, y] = [hull.position[c * 3 + a] - ma, hull.position[c * 3 + b] - mb]
-      position[c * 3 + a] = Math.round(ma + x * cos - y * sin)
-      position[c * 3 + b] = Math.round(mb + x * sin + y * cos)
-      const [u, v] = [hull.normal[c * 3 + a], hull.normal[c * 3 + b]]
-      normal[c * 3 + a] = Math.round(u * cos - v * sin)
-      normal[c * 3 + b] = Math.round(u * sin + v * cos)
+      const at = c * 3
+      const [x, y, z] = [hull.position[at], hull.position[at + 1], hull.position[at + 2]]
+      const [u, v, w] = [hull.normal[at], hull.normal[at + 1], hull.normal[at + 2]]
+      for (let k = 0; k < 3; k++) {
+        const r = rows[k]
+        position[at + k] = Math.round(r[0] * x + r[1] * y + r[2] * z + r[3])
+        normal[at + k] = Math.round(r[0] * u + r[1] * v + r[2] * w)
+      }
     }
   })
   return { position, normal }

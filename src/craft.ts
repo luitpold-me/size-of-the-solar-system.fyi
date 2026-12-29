@@ -4,7 +4,7 @@ import type { ModelId } from './bodies.ts'
 import type { Basis } from './camera.ts'
 import models from './data/craft.json'
 import type { Vec3 } from './ephemeris.ts'
-import { UV_STEPS, bent, partsAt, readHull, type Hull, type HullInfo } from './hull.ts'
+import { UV_STEPS, bent, partsAt, readHull, type Bend, type Hull, type HullInfo } from './hull.ts'
 import { RETRY_MS, STILL_NEEDED_MS } from './maps.ts'
 import type { Axes } from './rotation.ts'
 import { Shade, WHITE, material, night, type Solid } from './scene.ts'
@@ -21,7 +21,7 @@ const SLOW_MS = 800
 const [DRAWN, LOADED] = [1.5, 0.5]
 
 /** From where each of them is seen first, along its own axes: where most of it can be made out. */
-export const SIDES: Record<ModelId, Vec3> = { voyager: [1.3, 1, 0.7], cassini: [1.3, 1, 0.7], webb: [1, -1.3, 0.6], dart: [-0.9, 0.8, 0.8], juice: [0.9, 1.1, 0.9], bepicolombo: [1, 1.1, 0.9], clipper: [1.2, 0.5, 0.9], parker: [1.1, 0.7, 0.8], messenger: [1.1, 0.7, 0.8], pioneer: [1.3, 1, 0.7], newhorizons: [1, 1.3, 0.7], galileo: [1.3, 0.6, 0.5], juno: [1, 1.2, 0.9], ulysses: [1.2, 1, 0.8] }
+export const SIDES: Record<ModelId, Vec3> = { voyager: [1.3, 1, 0.7], cassini: [1.3, 1, 0.7], webb: [1, -1.3, 0.6], dart: [-0.9, 0.8, 0.8], juice: [0.9, 1.1, 0.9], bepicolombo: [1, 1.1, 0.9], clipper: [1.2, 0.5, 0.9], parker: [1.1, 0.7, 0.8], messenger: [1.1, 0.7, 0.8], pioneer: [1.3, 1, 0.7], newhorizons: [1, 1.3, 0.7], galileo: [1.3, 0.6, 0.5], juno: [1, 1.2, 0.9], ulysses: [1.2, 1, 0.8], iss: [1.2, 0.9, -0.8], hubble: [0.9, 1.1, 0.7], tiangong: [1.2, 0.9, -0.8], mir: [1.1, 1, 0.8], goes: [1.1, 0.9, 0.8], chandra: [1.1, 1, 0.7] }
 /** The lamp for what the Sun does not reach, compared with the one for globes. Most of Webb never sees the Sun. */
 const LAMP = 3
 
@@ -146,6 +146,7 @@ uniform sampler2D uMap;
 uniform sampler2D uDents;
 uniform float uDeep;
 uniform vec3 uSun;
+uniform float uSunlit;    // how much of the Sun no planet hides, 0 to 1
 uniform float uNight;
 uniform highp sampler2DShadow uShade;
 uniform float uSoft;
@@ -198,7 +199,7 @@ void main() {
   float day = max(dot(n, uSun), 0.0);
   float seen = 0.0;
   for (int i = 0; i < 8; i++) seen += texture(uShade, vFromSun + vec3(AROUND[i] * uSoft, 0.0));
-  day *= mix(1.0, seen / 8.0, uShaded);
+  day *= mix(1.0, seen / 8.0, uShaded) * uSunlit;
   vec3 light = thrown(base, n, eye, uSun, rough) * day;
   light += base * uNight * ${LAMP.toFixed(1)} * (1.0 - day) * abs(dot(n, eye));
   outColor = vec4(encode(light), 1.0);
@@ -219,7 +220,7 @@ export class Craft implements Solid {
   private loaded: Loaded | null = null
   /** The parts that are there on the date shown, and how far they are turned. */
   private shown = ''
-  private turned = 0
+  private turned = ''
   private sun: Vec3 = [0, 0, 1]
 
   constructor(model: ModelId, hangar: Hangar, news: News) {
@@ -233,7 +234,7 @@ export class Craft implements Solid {
     // Long wires throw no shadow worth seeing, and with them the picture of all shadows would be too coarse.
     this.shade = new Shade(radii, this.info.frame ?? this.reachKm)
     this.uniforms = {
-      uCenter: { value: new THREE.Vector3() }, uRadii: radii, uAxes: { value: new THREE.Matrix3() }, uSun: { value: new THREE.Vector3() }, uNight: night,
+      uCenter: { value: new THREE.Vector3() }, uRadii: radii, uAxes: { value: new THREE.Matrix3() }, uSun: { value: new THREE.Vector3() }, uSunlit: { value: 1 }, uNight: night,
       uLooks: { value: looks.map(([r, g, b, metal]) => new THREE.Vector4(r, g, b, metal)) }, uRough: { value: looks.map((l) => l[4]) },
       ...this.shade.uniforms,
     }
@@ -270,9 +271,10 @@ export class Craft implements Solid {
     this.mesh.visible = this.loaded !== null && reach > DRAWN
   }
 
-  place(center: Vec3, [x, y, z]: Axes, toSun: Vec3, b: Basis, t: number, bend: number) {
+  place(center: Vec3, [x, y, z]: Axes, toSun: Vec3, b: Basis, t: number, bend: Bend = 0, sunlit = 1) {
     if (!this.mesh.visible) return
-    this.fit(t, Math.round(bend))
+    this.fit(t, typeof bend === 'number' ? Math.round(bend) : bend.map(Math.round))
+    this.uniforms.uSunlit.value = sunlit
     this.uniforms.uCenter.value.set(...center)
     this.uniforms.uSun.value.set(dot(toSun, b.right), dot(toSun, b.up), dot(toSun, b.forward))
     this.sun = [dot(toSun, x), dot(toSun, y), dot(toSun, z)]
@@ -284,13 +286,13 @@ export class Craft implements Solid {
   }
 
   /** Puts together what is there at a moment, with everything turned as it was then, to a degree. */
-  private fit(t: number, bend: number) {
+  private fit(t: number, bend: Bend) {
     const there = partsAt(this.info, t)
     const key = there.join()
-    if (key === this.shown && bend === this.turned) return
+    if (key === this.shown && String(bend) === this.turned) return
     const { uv, look, nets, ...plain } = this.loaded!.hull
     const { position, normal } = bent(plain, nets, this.info, bend)
-    this.turned = bend
+    this.turned = String(bend)
     if (key === this.shown) {
       // The rest is on the graphics card already.
       const { attributes } = this.mesh.geometry as THREE.BufferGeometry<{ position: THREE.BufferAttribute; normal: THREE.BufferAttribute }>

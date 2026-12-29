@@ -251,7 +251,7 @@ describe('where they point', () => {
     for (const date of ['2027-06-01', '2028-08-01', '2030-01-01']) expect(off('juice', date), date).toBeLessThan(3)
     // Read from the files bc_mtm_sa_scm_*.bc in https://spiftp.esac.esa.int/data/SPICE/BEPICOLOMBO/kernels/ck/, in degrees from the z axis toward the x axis.
     for (const [date, degrees] of [['2018-10-23', 0], ['2018-11-10', 56], ['2019-06-01', 37], ['2019-10-10', -7], ['2020-03-01', 58], ['2021-08-10', 70], ['2021-10-01', 78], ['2023-01-01', 7], ['2023-08-20', 29], ['2024-06-15', 47], ['2025-01-08', 75], ['2025-08-01', 77]] as const) {
-      expect(Math.abs(bend('bepicolombo', date) - degrees), date).toBeLessThan(5)
+      expect(Math.abs(Number(bend('bepicolombo', date)) - degrees), date).toBeLessThan(5)
     }
     // Its cells look along the z axis while they are not turned, and turning leads them toward the x axis.
     const sheet = MODELS.bepicolombo.parts.findIndex((p) => p.hinge)

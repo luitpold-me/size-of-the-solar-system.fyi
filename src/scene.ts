@@ -11,6 +11,7 @@ import { HAZES, HazeLoader, type HazeTables } from './hazes.ts'
 import { MAPS, MapLoader, RETRY_MS, loadPicture, type MapInfo, type Worn } from './maps.ts'
 import type { Path } from './paths.ts'
 import { RINGS, RINGS_FRAGMENT, RINGS_GLSL, ringLevels } from './rings.ts'
+import type { Bend } from './hull.ts'
 import type { Axes } from './rotation.ts'
 import { SHAPES, ShapeLoader } from './shapes.ts'
 import { AU_KM, add, dot, physical, reachOf, scale, type Light } from './system.ts'
@@ -667,8 +668,8 @@ export interface Solid {
   need?(reach: number): void
   /** Draws only what covers enough of a pixel to be seen. `pxPerKm` is measured at its own distance. */
   show(pxPerKm: number): void
-  /** `bend` is how far its moving parts are turned, in degrees. */
-  place(center: Vec3, axes: Axes, toSun: Vec3, b: Basis, t: number, bend: number): void
+  /** `bend` is how far its moving parts are turned, in degrees, and `sunlit` how much of the Sun no planet hides. */
+  place(center: Vec3, axes: Axes, toSun: Vec3, b: Basis, t: number, bend?: Bend, sunlit?: number): void
   /** Called before anything else is drawn. */
   drawShade(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void
   /** The shadows have to be drawn again. */

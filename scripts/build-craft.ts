@@ -80,7 +80,7 @@ const bare = (color: number[]): Material => ({ name: '', color, metal: 0, rough:
 const esa = (mission: string, file: string, at: Vec3, rows?: Vec3[]) => ({ url: `https://spiftp.esac.esa.int/data/SPICE/${mission}/kernels/dsk/${file}.bds`, scale: 1000, at, rows, color: GRAY })
 const juice = (file: string, at: Vec3, rows?: Vec3[]) => esa('JUICE', `juice_sc_${file}`, at, rows)
 const bepi = (file: string, at: Vec3, rows?: Vec3[]) => esa('BEPICOLOMBO', `bc_${file}`, at, rows)
-const SOURCES: Record<ModelId, Source> = {
+const SOURCES: Partial<Record<ModelId, Source>> = {
   voyager: {
     url: `${PAGES}/v/Voyager.glb`,
     // An empty cube.
@@ -417,7 +417,7 @@ const STEPS = { metal: 1, rough: 4, color: 5 }
 const linear = (x: number) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)
 
 async function build(id: ModelId) {
-  const source = SOURCES[id]
+  const source = SOURCES[id]!
   const { parts: all, pictures } = !source.url ? { parts: [], pictures: [] } : source.url.endsWith('.stl') ? { parts: [readStl(await download(source.url), bare(GRAY))], pictures: [] } : await readGlb(await download(source.url))
   let parts = all.filter((p) => !source.without(p))
   const mirrored = (values: Float32Array) => values.map((x, i) => (i % 3 === 2 ? -x : x))
@@ -465,6 +465,10 @@ async function build(id: ModelId) {
   const looks: number[][] = []
   // What is drawn at once: everything with the same pictures that is there at the same time.
   const groups = new Map<string, { part: Omit<HullPart, 'triangles' | 'tall'>; corners: Map<string, number>; places: number[]; facing: number[]; uv: number[]; look: number[]; index: number[] }>()
+  /** With its place around the middle, in km. */
+  const placed = ({ turn, on, at, about, below, by, zero }: Hinge): Hinge => ({
+    ...(turn && { turn }), ...(on && { on: placed(on) }), at: at.map((x, a) => Number((((x - source.middle[a]) * size) / 1000).toPrecision(5))), about, ...(below !== undefined && { below }), by, zero,
+  })
   const known = (look: number[]) => {
     const at = looks.findIndex((l) => l.join() === look.join())
     return at < 0 ? looks.push(look) - 1 : at
@@ -504,7 +508,7 @@ async function build(id: ModelId) {
     for (let i = 0; i < p.index.length; i += 3) {
       const dated = times.get(p) ?? (pieces && source.dated?.find((d) => d.pick(p.path, pieces[i / 3], spotOf(p, i))))
       const hinge = times.get(p)?.hinge ?? (pieces && source.hinges?.find((h) => h.pick(p.path, pieces[i / 3], name)))
-      const part = { ...(colors && { picture: colors }), ...(dents && { dents, deep: p.material.deep }), ...(dated?.from && { from: moment(dated.from) as number }), ...(dated?.until && { until: moment(dated.until) as number }), ...(hinge && { hinge: { at: hinge.at.map((x, a) => Number((((x - source.middle[a]) * size) / 1000).toPrecision(5))), about: hinge.about, ...('below' in hinge && { below: hinge.below }), by: hinge.by, zero: hinge.zero } }) }
+      const part = { ...(colors && { picture: colors }), ...(dents && { dents, deep: p.material.deep }), ...(dated?.from && { from: moment(dated.from) as number }), ...(dated?.until && { until: moment(dated.until) as number }), ...(hinge && { hinge: placed(hinge) }) }
       const key = JSON.stringify(part)
       if (!groups.has(key)) groups.set(key, { part, corners: new Map(), places: [], facing: [], uv: [], look: [], index: [] })
       const g = groups.get(key)!
