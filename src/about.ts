@@ -7,6 +7,7 @@ import { clusterOf, type Cluster } from './clusters.ts'
 import { borderFacts, borderNotes, facts, monthDay, noteOf, sharedUnit, type Fact, type Note, type SourceId } from './facts.ts'
 import estimates from './data/estimates.json' with { type: 'json' }
 import faintStars from './data/faint-stars.json' with { type: 'json' }
+import moments from './data/moments.json' with { type: 'json' }
 import { figureOf, meaning, shapeOf, sunIn, type Figure } from './figures.ts'
 import { CENTER_LY, ROUND_YEARS } from './galactic.ts'
 import { KINDS, countOf } from './galaxy.ts'
@@ -70,7 +71,10 @@ function figureAbout(f: Figure, t: number, system: SolarSystem, table: StarTable
         return star ? [{ ...fact(star.name, ...far(i)), to: star.id }] : []
       }),
     },
-    notes: [[note(tr('The lines are a custom of star charts, and other peoples have drawn other figures.'), 'figures')]],
+    notes: [
+      ...(f.sun ? [[note(tr('The signs of horoscopes are something else: twelve equal parts of the Sun’s way, counted from where it is at the March equinox. That was in Aries once, and is in Pisces today, because the direction of Earth’s axis slowly changes.'), 'zodiac')]] : []),
+      [note(tr('The lines are a custom of star charts, and other peoples have drawn other figures.'), 'figures')],
+    ],
   }
 }
 
@@ -143,6 +147,34 @@ function vistaAbout(id: VistaId, table: StarTable): About {
         [note(tr`Up close, ${count.format(sized(false) + estimates.others.measured)} of all these are globes of their measured size, and ${count.format(sized(true) + estimates.others.estimated + faintStars.estimated)} of an estimated one. The others stay dots. Where there is room, a few of those without a name say what they are. Point at any bright one to see its name or its number.`, 'jmmc', 'dr4')],
         [note(tr('The band of the Milky Way behind them is the light of 1.7 billion stars that only telescopes see one by one, brighter than the eye sees it. It is a picture of the sky here, so it fades out on the way to other stars.'), 'deepStars')],
         [note(tr`The map views show a cube around the middle, as deep as it is high. ${count.format(table.count - away.length)} stars are only in the sky near the Sun, because nobody has measured their distance to within 30%. Shown all the same are ${count.format(away.length - seen.length)} stars within 33 light-years that are too faint for the eye. The nearest of all, Proxima Centauri, is one of them.`)],
+      ],
+    }
+  }
+  if (id === 'ages') {
+    const [past, today, future] = moments.eye
+    const [near, stay] = moments.near
+    return {
+      name, kind,
+      facts: [
+        fact(tr('Stars that move'), count.format(distances(table).length + faintStars.count), 'dr4', 'hipparcos'), fact(tr('Seen with the naked eye today'), tr`About ${sig(today, 2)}`, 'hyg', 'dr4'),
+        fact(tr('And five million years ago'), tr`About ${sig(past, 2)}`, 'dr4', 'hipparcos', 'groundSpeeds'), fact(tr('And in five million years'), tr`About ${sig(future, 2)}`, 'dr4', 'hipparcos', 'groundSpeeds'),
+      ],
+      notes: [
+        [
+          note(tr('Nobody has seen any of this. It is calculated from where the stars are today and how fast they move, as far as telescopes can measure that.'), 'dr4', 'dr3', 'hipparcos', 'groundSpeeds', 'hyg'),
+          note(tr('The pull of the Milky Way bends their ways, and that of the Sun with them.'), 'turnOfGalaxy', 'densityHere'),
+          note(tr('Others who have calculated which stars pass the Sun come to the same results. Lists of the brightest stars of other times differ in part, because they rest on older measurements.'), 'starFlybys', 'brightestStars'),
+        ],
+        [
+          note(tr('The farther away in time, the less certain a place is. A star fades out once it may be beside its way by more than 30% of its distance from the Sun. That it may come a little earlier or later does not count.')),
+          note(tr('HD 7977 may have passed the Sun even closer than Gliese 710 will, more than two million years ago. It has no mark, because the measurements of it disagree.'), 'starFlybys', 'gaiaFlybys'),
+        ],
+        [note(tr`It looks emptier around the Sun at other times, but it is not. Of the ${count.format(near)} stars within 100 light-years that are here today, only about ${sig(stay, 1)} still are in five million years. Those that come instead are far away now, and most are too faint to be in this map.`, 'dr4')],
+        [
+          note(tr('All stars keep the light that they have today. In truth, they change over such a time.')),
+          note(tr('Betelgeuse, for example, will probably explode in some 100,000 years.'), 'betelgeuseEnd'),
+        ],
+        [note(tr('The planets are not there, because this site has their places only from 1950 to 2100.'), 'horizons'), note(tr('The band of the Milky Way is a picture of today. It turns, because the Sun circles its center.'), 'deepStars', 'turnOfGalaxy')],
       ],
     }
   }

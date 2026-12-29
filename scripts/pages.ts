@@ -198,7 +198,7 @@ function startPage(): Page {
   const few = SHELVES.flatMap(({ parts }) => parts).map(({ name, all }) => `<h2>${esc(name)}</h2>${listOf(all.slice(0, FEW))}`).join('')
   return {
     path: '', title: SITE, text: TEXT,
-    article: `<h1>${SITE}</h1><p>${TEXT} It covers 1950 to 2100.</p><p><a href="objects/">All ${THINGS.length.toLocaleString('en-US')} objects</a></p><ul>${ROUTES.map(({ address, name }) => `<li><a href="${address}/">${esc(name)}</a></li>`).join('')}</ul>${few}`,
+    article: `<h1>${SITE}</h1><p>${TEXT} It covers 1950 to 2100, and for the stars, five million years into the past and into the future.</p><p><a href="objects/">All ${THINGS.length.toLocaleString('en-US')} objects</a></p><ul>${ROUTES.map(({ address, name }) => `<li><a href="${address}/">${esc(name)}</a></li>`).join('')}</ul>${few}`,
     data: {
       '@context': 'https://schema.org',
       '@graph': [

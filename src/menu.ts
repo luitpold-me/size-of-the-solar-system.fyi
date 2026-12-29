@@ -13,7 +13,7 @@ import { language, locale, tr } from './words.ts'
 const touch = () => matchMedia('(pointer: coarse)').matches
 
 /** What people can switch, the language if they picked one, units and clock, whether there is a ruler, how loud the music is, and whether the first flight is still to come. Kept in this browser only. */
-const DEFAULTS = { language: '' as '' | 'en' | 'vi', units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', scale: true, volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, satellites: false, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, dust: true, corners: true, faint: true, figures: false, details: false }
+const DEFAULTS = { language: '' as '' | 'en' | 'vi', units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', scale: true, volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, satellites: false, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, dust: true, corners: true, faint: true, trails: false, figures: false, details: false }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 const BASE = import.meta.env.BASE_URL
@@ -44,6 +44,7 @@ const VIEW: Switch[] = [
   { key: 'band', name: tr('Milky Way in the sky'), text: tr('The light of 1.7 billion faint stars, brighter than the eye sees it. In the free view, near the Sun.') },
   { key: 'dust', name: tr('Passing dust'), text: tr('When you fly or zoom, so that you can feel it. Only an effect: this dust is not real.') },
   { key: 'corners', name: tr('Darker corners'), text: tr('The picture fades a little toward its corners. Only an effect: space does not.') },
+  { key: 'trails', name: tr('Trails of the stars'), text: tr('Lines behind them that show where they came from. Only among the stars, when you travel through time.') },
   { key: 'figures', name: tr('Constellations'), text: tr('As star charts show them. They only look like this from near the Sun.') },
   { key: 'details', name: tr('Detailed cards'), text: tr('With mass, speed, and more.') },
 ]
@@ -62,11 +63,11 @@ const KEYS: [string, string][] = [
   ['1 2 3', tr('Top, tilted, and free view')], ['4', tr('Sizes side by side')], [tr('Drag'), tr('Move the map, or turn the free view around what you hold')], [tr('Scroll'), tr('Zoom toward the pointer')], [tr('Click beside'), tr('Close the details, then let go')],
   [tr('Right drag'), tr('Slide in the free view, also Shift and drag')], [tr('Ctrl drag'), tr('Look around in place in the free view')],
   ['W A S D', tr('Fly in the free view, with Shift for more speed')], ['Q E', tr('Fly down and up, or turn the tilted view')], [tr('Arrows'), tr('Move or turn')], ['+ −', tr('Zoom, like the ruler at the bottom')],
-  ['H', tr('Whole system')], ['G', tr('Whole galaxy')], [`/ ${MOD} K`, tr('Find an object')], ['L', tr('Ride the light')], ['F', tr('Flash of light from what is in focus')], ['M', tr('Music on and off')], ['C', tr('Share this view')], ['U', tr('Nothing but space')], [tr('Space'), tr('Pause')], [', .', tr('Slower, faster')], ['N', tr('Back to now')], ['R', tr('Center the view')], ['Esc', tr('Close, let go, or open this menu')],
+  ['H', tr('Whole system')], ['G', tr('Whole galaxy')], [`/ ${MOD} K`, tr('Find an object')], ['L', tr('Ride the light')], ['F', tr('Flash of light from what is in focus')], ['M', tr('Music on and off')], ['C', tr('Share this view')], ['U', tr('Nothing but space')], [tr('Space'), tr('Pause')], [', .', tr('Slower, faster')], ['Page Up Page Down', tr('Next mark and mark before, on the line of the years')], ['N', tr('Back to now')], ['T', tr('Go to a date')], ['R', tr('Center the view')], ['Esc', tr('Close, let go, or open this menu')],
 ]
 const GESTURES: [string, string][] = [
   [tr('Tap a name'), tr('Go there')], [tr('Tap it again, or beside it'), tr('Let go of it')], [tr('One finger'), tr('Move the map, or turn the free view around the object')], [tr('Pinch'), tr('Zoom to the object, or to the closest one')], [tr('Double tap'), tr('Zoom in')],
-  [tr('Two fingers'), tr('Slide or turn in the free view')], [tr('Ruler'), tr('Drag it to zoom')], [tr('Light'), tr('Go along with sunlight, to a planet or a probe')], [tr('Hide'), tr('Nothing but space, in the list of views')], [tr('Center'), tr('Back to the object, upright')],
+  [tr('Two fingers'), tr('Slide or turn in the free view')], [tr('Ruler'), tr('Drag it to zoom')], [tr('Date'), tr('Tap it to go to another one')], [tr('Light'), tr('Go along with sunlight, to a planet or a probe')], [tr('Hide'), tr('Nothing but space, in the list of views')], [tr('Center'), tr('Back to the object, upright')],
 ]
 
 /** A work, its address, a word between, and who made it, with their address. */
@@ -282,10 +283,10 @@ export class Menu {
     return [
       // In Luit's own voice.
       node('p', '', tr('It started with The Expanse. I’d seen the series before and read all of the books, and watching it again, I noticed how hard it is to get a sense of how vast and empty our solar system is. So I wanted something that lets you feel it. Nothing special - just our entire solar system, its neighborhood, and our galaxy, at true scale.')),
-      node('p', '', tr('There are two rules: true scale, always, and we don’t make anything up; every value, image, and motion has a source you can open. That’s also why you see next to nothing when you zoom out. The planets are all there, they’re just tiny, and space is mostly, well, space. The one exception to the second rule is the dust that passes by as you move. It isn’t real, it only helps you feel the motion, and you can turn it off in the options.')),
+      node('p', '', tr('There are two rules: true scale, always, and we don’t make anything up; every value, image, and motion has a source you can open. That’s also why you see next to nothing when you zoom out. The planets are all there, they’re just tiny, and space is mostly, well, space. The second rule has two exceptions. The dust that passes by as you move isn’t real, it only helps you feel the motion, and you can turn it off in the options. And the stars of other times are calculated from how they move today, which the view says all the time.')),
       node('p', '', tr('Have fun getting lost out there! Luit')),
       node('h2', '', tr('What you see')),
-      node('p', '', tr('The years from 1950 to 2100. The clock shows your local time, and dates in the texts are UTC. Only “Sizes” leaves out the distances.')),
+      node('p', '', tr('The years from 1950 to 2100, and for the stars, five million years into the past and into the future. The clock shows your local time, and dates in the texts are UTC. Only “Sizes” leaves out the distances.')),
       node('p', '', tr('Dots, names, and lines are only guides. A line shows where an object has just been, and its whole path once you point at it or pick it. They are white, and yellow for what people built; the dots of the Milky Way are explained in its details. The objects themselves have their true colors, except spacecraft: their colors were chosen by artists, or are missing. Where a moon moves too fast to follow, you see an even ring instead.')),
       node('p', '', tr('Some things cannot be shown as they are, like the glow around the Sun or a night side. Pick an object to read what was changed.')),
       node('h2', '', tr('Take it along')),

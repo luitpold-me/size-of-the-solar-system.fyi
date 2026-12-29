@@ -58,6 +58,11 @@ export class SmallMoons {
     }
   }
 
+  /** Until they are drawn again. */
+  hide() {
+    for (const { dots } of this.planets) dots.light = 0
+  }
+
   /** The dot nearest to a point, both within `reach`. All in halves of the screen's height, from the middle of the view. */
   nearest(x: number, y: number, reach: number) {
     let best: BodyId | undefined

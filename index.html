@@ -118,7 +118,8 @@
           <button id="share" data-icon="share" aria-label="Share this view" data-key="C"><small>Share</small></button>
         </div>
         <div id="time" role="group" aria-label="Time">
-          <p id="clock"><time></time><span></span></p>
+          <button type="button" id="clock" popovertarget="when" aria-haspopup="dialog" data-key="T"><time></time><span></span><small class="unseen">Go to a date</small></button>
+          <div id="when" role="dialog" aria-label="Go to a date" popover></div>
           <button data-icon="now" id="now" aria-label="Back to now" data-key="N"><small>Now</small></button>
           <button data-icon="slower" id="slower" aria-label="Slower, then backward" data-key=","><small>Slower</small></button>
           <button data-icon="pause" id="play" aria-label="Pause" data-key="Space"><small>Pause</small></button>
@@ -140,6 +141,7 @@
       <div id="craft"></div>
       <div id="panel" hidden></div>
       <div id="scale"></div>
+      <div id="ages"></div>
       <button id="center" data-icon="center" aria-label="Center the view" data-key="R" hidden><small>Center</small></button>
     </main>
     <div id="messages">

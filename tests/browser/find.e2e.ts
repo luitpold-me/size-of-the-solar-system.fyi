@@ -506,7 +506,7 @@ test.describe('on a small phone', () => {
 test('the search leaves no half of a number on the ruler', async ({ page }) => {
   await page.setViewportSize({ width: 740, height: 360 })
   await start(page)
-  const says = page.locator('.flag p')
+  const says = page.locator('#scale .flag p')
   await expect(says).toBeVisible()
   await page.locator('#find-button').click()
   await expect(says).toBeHidden()

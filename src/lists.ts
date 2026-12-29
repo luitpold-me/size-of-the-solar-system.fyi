@@ -8,7 +8,7 @@ import { FIGURES, figureOf, meaning } from './figures.ts'
 import { altitude, setsOf } from './orbits.ts'
 import { SHELVES, countOf, shelfOf, type ShelfId } from './shelves.ts'
 import { AU_KM, LY_KM, physical, radiusOf, type SolarSystem } from './system.ts'
-import { toUnix } from './time.ts'
+import { dateAt } from './time.ts'
 import { formatKm, sig } from './units.ts'
 import { dateIn, locale, tr } from './words.ts'
 
@@ -132,8 +132,8 @@ function moonList(moons: Thing[], whose: boolean): Section[] {
 /** Whether there is anything to show of it at that moment. */
 const isThere = (x: Thing, { t, system }: Moment) => !('look' in x) || system.exists(x.id, t)
 /** The date on the clock, which is that of the place where the visitor is. */
-const dayOf = (t: number) => dateIn(new Date(toUnix(t) * 1000), { timeZone: undefined, year: 'numeric', month: 'short', day: 'numeric' })
-const yearOf = (t: number) => new Date(toUnix(t) * 1000).getUTCFullYear()
+const dayOf = (t: number) => dateIn(dateAt(t), { timeZone: undefined, year: 'numeric', month: 'short', day: 'numeric' })
+const yearOf = (t: number) => dateAt(t).getUTCFullYear()
 function craftList({ t, system }: Moment): Section[] {
   const all = allOf('craft')
   // Their paths load last. Until then, nobody can say which of them are there.

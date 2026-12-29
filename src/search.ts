@@ -69,7 +69,7 @@ function scoring<T extends Named>(q: string) {
 export const find = <T extends Named>(query: string, bodies: readonly T[]) => ranked(query, bodies).map(({ b }) => b)
 
 /** What the list shows of a thing. */
-export type Other = Pick<Goal, 'id' | 'name' | 'kind'>
+export type Other = Pick<Goal, 'id' | 'name' | 'kind'> & { /** It is just what somebody has typed. */ first?: boolean }
 /** A line among what was found: a thing, or a list. */
 export interface Hit {
   to: string | Place
@@ -101,7 +101,8 @@ export function look(query: string, goals: readonly Goal[], answers: readonly Ro
     return asks(asked, words) || (most && words.includes(most)) ? [{ to, name, kind: about! }] : []
   })
   const mine = [...of((s) => s === WHOLE), ...answered, ...exact, ...of((s) => s > WHOLE && s < KIND), ...partly, ...of((s) => s >= KIND)]
-  const hits = [...mine, ...others.filter(({ id }) => !mine.some(({ to }) => to === id)).map(hit)]
+  const [ahead, rest] = [true, false].map((first) => others.filter((o) => (o.first ?? false) === first).map(hit))
+  const hits = [...ahead, ...mine.filter(({ to }) => !ahead.some((x) => x.to === to)), ...rest.filter(({ to }) => !mine.some((x) => x.to === to))]
   if (hits.length || !q) return { hits, how: 'found' }
   const near = almost(q, goals, ({ name, key }) => [name, key].flatMap((x) => [x, ...x.split(/\s+/).filter((w) => w.length > 4)]).map(squeeze)).map(hit)
   if (near.length || asked.length < 2) return { hits: near, how: 'nearly' }
