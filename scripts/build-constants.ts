@@ -410,7 +410,9 @@ for (const [id, { source, points }] of Object.entries(COLORS)) {
   b.from.color = source
 }
 
-await writeFile('src/data/constants.json', JSON.stringify({ bodies, leapSeconds }, null, 1) + '\n')
+await writeFile('src/data/constants.json', JSON.stringify({ bodies }, null, 1) + '\n')
+// Apart, because threads that need the time do not need the bodies.
+await writeFile('src/data/leap-seconds.json', JSON.stringify(leapSeconds, null, 1) + '\n')
 for (const [id, b] of Object.entries(bodies)) {
   if (!b.radii) {
     console.log(id.padEnd(18), `orbit ${b.orbitDays?.toPrecision(7)}`.padEnd(18), b.found?.year, b.found?.by)

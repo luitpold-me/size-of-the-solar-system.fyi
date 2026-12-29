@@ -4,7 +4,7 @@ import type { ModelId } from './bodies.ts'
 import type { Basis } from './camera.ts'
 import models from './data/craft.json'
 import type { Vec3 } from './ephemeris.ts'
-import { UV_STEPS, bent, partsAt, readHull, type Bend, type Hull, type HullInfo } from './hull.ts'
+import { UV_STEPS, bent, partsAt, readHull, type Bend, type Hull, type HullInfo, type HullPart } from './hull.ts'
 import { RETRY_MS, STILL_NEEDED_MS } from './maps.ts'
 import type { Axes } from './rotation.ts'
 import { Shade, WHITE, material, night, type Solid } from './scene.ts'
@@ -21,7 +21,7 @@ const SLOW_MS = 800
 const [DRAWN, LOADED] = [1.5, 0.5]
 
 /** From where each of them is seen first, along its own axes: where most of it can be made out. */
-export const SIDES: Record<ModelId, Vec3> = { voyager: [1.3, 1, 0.7], cassini: [1.3, 1, 0.7], webb: [1, -1.3, 0.6], dart: [-0.9, 0.8, 0.8], juice: [0.9, 1.1, 0.9], bepicolombo: [1, 1.1, 0.9], clipper: [1.2, 0.5, 0.9], parker: [1.1, 0.7, 0.8], messenger: [1.1, 0.7, 0.8], pioneer: [1.3, 1, 0.7], newhorizons: [1, 1.3, 0.7], galileo: [1.3, 0.6, 0.5], juno: [1, 1.2, 0.9], ulysses: [1.2, 1, 0.8], iss: [1.2, 0.9, -0.8], hubble: [0.9, 1.1, 0.7], tiangong: [1.2, 0.9, -0.8], mir: [1.1, 1, 0.8], goes: [1.1, 0.9, 0.8], chandra: [1.1, 1, 0.7] }
+export const SIDES: Record<ModelId, Vec3> = { voyager: [1.3, 1, 0.7], cassini: [1.3, 1, 0.7], webb: [1, -1.3, 0.6], dart: [-0.9, 0.8, 0.8], juice: [0.9, 1.1, 0.9], bepicolombo: [1, 1.1, 0.9], clipper: [1.2, 0.5, 0.9], parker: [1.1, 0.7, 0.8], messenger: [1.1, 0.7, 0.8], pioneer: [1.3, 1, 0.7], newhorizons: [1, 1.3, 0.7], galileo: [1.3, 0.6, 0.5], juno: [1, 1.2, 0.9], ulysses: [1.2, 1, 0.8], iss: [1.2, 0.9, -0.8], hubble: [0.8, 0.7, 1.2], tiangong: [1, 0.5, -1.1], mir: [1.1, -1, 0.8], goes: [1, 0.6, 1.2], chandra: [0.9, 0.8, 1.1] }
 /** The lamp for what the Sun does not reach, compared with the one for globes. Most of Webb never sees the Sun. */
 const LAMP = 3
 
@@ -310,10 +310,14 @@ export class Craft implements Solid {
     g.setAttribute('look', new THREE.BufferAttribute(look, 1))
     const index = new Uint32Array(nets.reduce((sum, net, i) => sum + (there[i] ? net.length : 0), 0))
     let at = 0
+    const worn = ({ picture, dents, deep }: HullPart) => [picture, dents, deep].join()
     nets.forEach((net, i) => {
       if (!there[i]) return
       index.set(net, at)
-      g.addGroup(at, net.length, i)
+      // What looks the same is drawn at once. A station has dozens of parts that came on different days.
+      const last = g.groups.at(-1)
+      if (last && worn(this.info.parts[last.materialIndex!]) === worn(this.info.parts[i])) last.count += net.length
+      else g.addGroup(at, net.length, i)
       at += net.length
     })
     g.setIndex(new THREE.BufferAttribute(index, 1))

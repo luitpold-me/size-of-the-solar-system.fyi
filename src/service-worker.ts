@@ -4,7 +4,7 @@
  */
 /** What the site needs to work, with a small map of every surface. */
 declare const NEEDED: string[]
-/** The larger maps, the models of spacecraft, and the faint stars, kept once somebody has seen them. */
+/** The larger maps, the models of spacecraft, the faint stars, and the satellites, kept once somebody has seen them. */
 declare const LARGE: string[]
 
 interface Extendable extends Event { waitUntil(work: Promise<unknown>): void }
@@ -20,6 +20,8 @@ const worker = self as unknown as {
 const PATIENCE_MS = 4000
 const whole = (file: string) => new URL(file, location.href).href
 const PAGE = whole('./')
+/** What is new every day. */
+const DAILY = whole('live/')
 /** Pages without the app. */
 const TEXTS = ['objects', 'imprint', 'privacy']
 const needed = NEEDED.map(whole)
@@ -40,7 +42,7 @@ async function install() {
 
 async function clean() {
   const cache = await store()
-  for (const request of await cache.keys()) if (request.url !== PAGE && !known.has(request.url)) await cache.delete(request)
+  for (const request of await cache.keys()) if (request.url !== PAGE && !known.has(request.url) && !request.url.startsWith(DAILY)) await cache.delete(request)
   await worker.clients.claim()
 }
 
@@ -63,6 +65,14 @@ async function file(e: Fetching) {
   return answer
 }
 
+/** Always asked for, and the last one is kept for the time without a connection. */
+async function daily(e: Fetching) {
+  const cache = await store()
+  const answer = await fetch(e.request).catch(() => null)
+  if (answer?.ok) e.waitUntil(cache.put(e.request.url, answer.clone()).catch(() => {}))
+  return answer?.ok ? answer : ((await cache.match(e.request.url, { ignoreVary: true })) ?? answer ?? Response.error())
+}
+
 worker.addEventListener('install', (e) => e.waitUntil(install()))
 worker.addEventListener('activate', (e) => e.waitUntil(clean()))
 worker.addEventListener('fetch', (e) => {
@@ -73,4 +83,5 @@ worker.addEventListener('fetch', (e) => {
   else if (about && !TEXTS.includes(about)) e.respondWith(page(e.request, about))
   // Also the files of a newer version: its page is here as soon as it is ready, although this worker is still the old one.
   else if (url.startsWith(`${PAGE}assets/`)) e.respondWith(file(e))
+  else if (url.startsWith(DAILY)) e.respondWith(daily(e))
 })

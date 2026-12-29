@@ -1,9 +1,9 @@
-import constants from './data/constants.json' with { type: 'json' } // also read by the build scripts
+import leapSeconds from './data/leap-seconds.json' with { type: 'json' } // also read by the build scripts
 
 /** Simulation time is TDB days since J2000. The screen shows UTC. */
 const UNIX_J2000 = Date.UTC(2000, 0, 1, 12) / 1000
 const TT_MINUS_TAI = 32.184
-const LEAPS = constants.leapSeconds.map((l) => ({ unix: Date.parse(l.utc) / 1000, offset: l.taiMinusUtc }))
+const LEAPS = leapSeconds.map((l) => ({ unix: Date.parse(l.utc) / 1000, offset: l.taiMinusUtc }))
 
 /**
  * TDB minus UTC in seconds. Like JPL's SPICE, the first and last known offsets are held

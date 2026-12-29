@@ -1,0 +1,114 @@
+[
+ {
+  "utc": "1972-01-01",
+  "taiMinusUtc": 10
+ },
+ {
+  "utc": "1972-07-01",
+  "taiMinusUtc": 11
+ },
+ {
+  "utc": "1973-01-01",
+  "taiMinusUtc": 12
+ },
+ {
+  "utc": "1974-01-01",
+  "taiMinusUtc": 13
+ },
+ {
+  "utc": "1975-01-01",
+  "taiMinusUtc": 14
+ },
+ {
+  "utc": "1976-01-01",
+  "taiMinusUtc": 15
+ },
+ {
+  "utc": "1977-01-01",
+  "taiMinusUtc": 16
+ },
+ {
+  "utc": "1978-01-01",
+  "taiMinusUtc": 17
+ },
+ {
+  "utc": "1979-01-01",
+  "taiMinusUtc": 18
+ },
+ {
+  "utc": "1980-01-01",
+  "taiMinusUtc": 19
+ },
+ {
+  "utc": "1981-07-01",
+  "taiMinusUtc": 20
+ },
+ {
+  "utc": "1982-07-01",
+  "taiMinusUtc": 21
+ },
+ {
+  "utc": "1983-07-01",
+  "taiMinusUtc": 22
+ },
+ {
+  "utc": "1985-07-01",
+  "taiMinusUtc": 23
+ },
+ {
+  "utc": "1988-01-01",
+  "taiMinusUtc": 24
+ },
+ {
+  "utc": "1990-01-01",
+  "taiMinusUtc": 25
+ },
+ {
+  "utc": "1991-01-01",
+  "taiMinusUtc": 26
+ },
+ {
+  "utc": "1992-07-01",
+  "taiMinusUtc": 27
+ },
+ {
+  "utc": "1993-07-01",
+  "taiMinusUtc": 28
+ },
+ {
+  "utc": "1994-07-01",
+  "taiMinusUtc": 29
+ },
+ {
+  "utc": "1996-01-01",
+  "taiMinusUtc": 30
+ },
+ {
+  "utc": "1997-07-01",
+  "taiMinusUtc": 31
+ },
+ {
+  "utc": "1999-01-01",
+  "taiMinusUtc": 32
+ },
+ {
+  "utc": "2006-01-01",
+  "taiMinusUtc": 33
+ },
+ {
+  "utc": "2009-01-01",
+  "taiMinusUtc": 34
+ },
+ {
+  "utc": "2012-07-01",
+  "taiMinusUtc": 35
+ },
+ {
+  "utc": "2015-07-01",
+  "taiMinusUtc": 36
+ },
+ {
+  "utc": "2017-01-01",
+  "taiMinusUtc": 37
+ }
+]

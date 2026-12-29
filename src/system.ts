@@ -10,7 +10,7 @@ import suns from './data/suns.json' with { type: 'json' }
 import { cross } from './elements.ts'
 import type { Curve, Track, Vec3 } from './ephemeris.ts'
 import type { SourceId } from './facts.ts'
-import { tallAt, type HullInfo } from './hull.ts'
+import { farAt, tallAt, type HullInfo } from './hull.ts'
 import { PAIRS } from './pairs.ts'
 import { Sets } from './sets.ts'
 import { RANGE } from './time.ts'
@@ -133,6 +133,12 @@ export const tallOf = (id: BodyId, t: number) => {
   return hull ? Math.min(tallAt(hull, t), wholeOf(id)) : 0
 }
 
+/** How far a spacecraft reaches from its middle at a moment, km, 0 for everything else. */
+export const farOf = (id: BodyId, t: number) => {
+  const { model } = info(id)
+  return model && HULLS[model] ? farAt(HULLS[model], t) : 0
+}
+
 /** Largest radius, km. Probes without a model and moons of unknown size are points. */
 export const radiusOf = (id: BodyId) => physical(id)?.radii?.[0] ?? 0
 /** Radius of what the eye sees, km. Thick haze hides the ground and makes a body look wider. */
@@ -183,7 +189,7 @@ export class SolarSystem {
   /** One for everything but some probes, in order of time. */
   private readonly legs = new Map<BodyId, Leg[]>()
   /** Stars that somebody has met on the way. */
-  private readonly added = new Map<BodyId, Curve>()
+  private readonly added = new Map<BodyId, { curve: Curve; around?: BodyId }>()
   /** For each planet, the moons that swing it around, with their share of the system's mass. */
   private readonly pulls = new Map<BodyId, { curve: Curve; share: number }[]>()
   /** For a planet that circles a point outside of itself: the moon that does this to it, and how much of the way to that moon the point is away. */
@@ -199,7 +205,7 @@ export class SolarSystem {
   /** Once more when more curves have arrived. */
   take(curves: Map<string, Curve>) {
     this.legs.clear()
-    for (const [id, curve] of this.added) this.legs.set(id, [{ curve }])
+    for (const [id, leg] of this.added) this.legs.set(id, [leg])
     for (const [key, curve] of curves) {
       const [name, planet] = key.split('@')
       const id = bodyOf(name)
@@ -213,10 +219,10 @@ export class SolarSystem {
     }
   }
 
-  /** One more star. It stays when other curves arrive later. */
-  add(id: BodyId, curve: Curve) {
-    this.added.set(id, curve)
-    this.legs.set(id, [{ curve }])
+  /** One more star or satellite. It stays when other curves arrive later. */
+  add(id: BodyId, curve: Curve, around?: BodyId) {
+    this.added.set(id, { curve, around })
+    this.legs.set(id, [{ curve, around }])
   }
 
   /** Whether the data of a body has arrived, for whatever dates it is. */

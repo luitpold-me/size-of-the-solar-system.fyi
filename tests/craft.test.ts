@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, test } from 'vitest'
-import { BODIES, isProbe, type BodyId, type ModelId } from '../src/bodies.ts'
+import { BODIES, info, isProbe, type BodyId, type ModelId } from '../src/bodies.ts'
 import models from '../src/data/craft.json'
 import type { Vec3 } from '../src/ephemeris.ts'
 import { facts, noteOf } from '../src/facts.ts'
 import { bent, partsAt, readHull, type HullInfo } from '../src/hull.ts'
+import { setsOf } from '../src/orbits.ts'
 import { axesOf, bendOf } from '../src/rotation.ts'
 import { readView, writeView } from '../src/share.ts'
 import { cross } from '../src/elements.ts'
@@ -106,6 +107,108 @@ describe('spacecraft up close', () => {
       const [foot, end] = [1, -1].map((sign) => rod.reduce((a, b) => (length(b) * sign < length(a) * sign ? b : a)))
       expect(length(sub(foot, end))).toBeCloseTo(10, 1)
     }
+  })
+
+  test('what flies around Earth agrees with other published lengths', () => {
+    const near = (ratio: number) => expect(Math.abs(ratio - 1)).toBeLessThan(0.05)
+    // Hubble is 13.2 m long, https://science.nasa.gov/mission/hubble/observatory/design/, with its door closed. The open one stands beyond the tube, toward the Sun.
+    const tube = cornersOf('hubble', (part, _, [, y, z]) => !MODELS.hubble.parts[part].hinge && Math.hypot(y, z) < 2.3)
+    near(wide(tube.filter(([, , z]) => z < 1.3), 0) / 13.2)
+    // Its panels are 7.1 by 2.6 m, https://science.nasa.gov/mission/hubble/observatory/design/electrical-power/, and the tube 10 and 14 feet wide:
+    // https://lhea.gsfc.nasa.gov/archive/sm3b/art/pdf/media-guide/sec5.pdf. All four were brought to that on their own.
+    const cells = lookOf('hubble', 1, 1, 1, 1, 0.1)
+    const wing = cornersOf('hubble', (part, look, [, y]) => MODELS.hubble.parts[part].hinge !== undefined && look === cells && y > 0)
+    expect(wide(wing, 0)).toBeCloseTo(7.1, 1)
+    expect(wide(wing, 1)).toBeCloseTo(2.6, 1)
+    const [end, foil] = [MODELS.hubble.parts.findIndex((p) => p.picture === 'craft-hubble-5'), MODELS.hubble.parts.findIndex((p) => p.dents && !p.hinge)]
+    expect(wide(cornersOf('hubble', (part) => part === end), 1)).toBeCloseTo(4.27, 1)
+    expect(wide(cornersOf('hubble', (part, _, [x, y, z]) => part === foil && x > 2 && Math.hypot(y, z) < 1.55), 1)).toBeCloseTo(3.05, 1)
+    // GOES-19 is 6.1 m tall when its boom is folded, https://www.nesdis.noaa.gov/our-satellites/currently-flying/goes-east-west/goes-r-series-spacecraft-instruments.
+    // That is from its engine to the tip of an antenna on the side of Earth.
+    const goes = MODELS.goes.parts.map((p) => p.hinge !== undefined)
+    near(wide(cornersOf('goes', (part, _, [x]) => !goes[part] && Math.abs(x) < 1.1), 2) / 6.1)
+    // The farther sensor on its boom is 8.56 m from it: https://www.ospo.noaa.gov/resources/documents/GOES-RSeriesDataBook.pdf, section 6.
+    const boom = cornersOf('goes', (part, _, [x, , z]) => !goes[part] && z < -1.2 && x > 1.2)
+    const [foot, tip] = [-1, 1].map((sign) => boom.reduce((a, b) => (b[2] * sign < a[2] * sign ? b : a)))
+    near(length(sub(foot, tip)) / 8.56)
+    const sheet = lookOf('goes', 1, 1, 1, 1, 0.15)
+    const cornersOfPanel = cornersOf('goes', (_, look) => look === sheet)
+    expect(Math.hypot(wide(cornersOfPanel, 0), wide(cornersOfPanel, 2))).toBeCloseTo(3.923, 1)
+    // Chandra is 13.8 m long, and its largest mirror 1.2 m wide: https://chandra.harvard.edu/about/specs.html
+    near(wide(cornersOf('chandra'), 0) / 13.8)
+    near(wide(cornersOf('chandra', (part, look, [x, y, z]) => !MODELS.chandra.parts[part].picture && look === 0 && x < 4.4 && x > 3.4 && Math.hypot(y, z) < 0.62), 1) / 1.2)
+    // The core of Mir, 13.13 m: https://ntrs.nasa.gov/citations/19950016829, section 2.9.1. A dish in front of it reaches a little farther.
+    near(wide(cornersOf('mir', (part, _, p) => MODELS.mir.parts[part].from === undefined && Math.hypot(p[1], p[2]) < 1), 0) / 13.13)
+    const came = (date: string) => MODELS.mir.parts.map((p) => p.from !== undefined && Math.abs(p.from - at(date)) < 1 && p.until === undefined)
+    // With all of its modules, Mir was "about 27 meters in width": https://ntrs.nasa.gov/citations/19980237010, section 3.1
+    const [second, spektr] = [came('1989-12-08'), came('1995-06-02')]
+    near(wide(cornersOf('mir', (part, _, [, y, z]) => (second[part] || spektr[part]) && Math.abs(z) < 2.2 && y > -14), 1) / 27)
+    // The docking module is brought to its 4.7 by 2.2 m on its own: https://www.nasa.gov/wp-content/uploads/static/history/SP-4225/documentation/mmc/mirfinal.pdf
+    const dock = came('1995-11-15')
+    expect(wide(cornersOf('mir', (part) => dock[part]), 2)).toBeCloseTo(4.7, 0)
+  })
+
+  test('the panels around Earth follow the Sun the right way around, and the telescopes of GOES-19 as well', () => {
+    const RAD = Math.PI / 180
+    const toSun = (angle: number, south = 0): Vec3 => [Math.sin(angle * RAD) * Math.cos(south * RAD), Math.sin(south * RAD), Math.cos(angle * RAD) * Math.cos(south * RAD)]
+    /** Places and directions of some corners, in meters, with everything turned. */
+    const turned = (id: ModelId, bend: number | number[], pick: (part: HullInfo['parts'][number], look: number) => boolean) => {
+      const { look, nets } = hulls[id]
+      const { position, normal } = bent(hulls[id], nets, MODELS[id], bend)
+      const all = nets.flatMap((net, i) => [...new Set(net)].filter((c) => pick(MODELS[id].parts[i], look[c])))
+      return all.map((c) => [position, normal].map((from, k) => [0, 1, 2].map((a) => from[c * 3 + a] * [MODELS[id].step * 1000, 1 / 127][k]) as Vec3))
+    }
+    const mean = (all: Vec3[][], way: Vec3) => all.reduce((sum, [p]) => sum + dot(p, way), 0) / all.length
+    // The cells have a look of their own. What else looks the same way or the opposite one is behind them.
+    for (const [id, gloss] of [['hubble', 0.1], ['goes', 0.15]] as const) for (const angle of [0, 45, 90, -70, 170]) {
+      const [bend, way, look] = [id === 'goes' ? [angle, 0, 0] : angle, toSun(angle), lookOf(id, 1, 1, 1, 1, gloss)]
+      const flat = (own: boolean) => turned(id, bend, (part, l) => part.hinge !== undefined && !part.hinge.on && (l === look) === own).filter(([, n]) => Math.abs(dot(n, way)) > 0.99)
+      expect(flat(true).length).toBe(turned(id, bend, (part, l) => part.hinge !== undefined && l === look).length)
+      expect(mean(flat(true), way), `${id} ${angle}`).toBeGreaterThan(mean(flat(false), way))
+    }
+    // Everything on Chandra looks the same, so this is only about the sheets themselves. Their fronts have the cells in the file.
+    for (const angle of [0, 45, -80]) {
+      const sheets = turned('chandra', angle, (part) => part.hinge !== undefined && part.triangles > 1000).filter(([, n]) => Math.abs(dot(n, toSun(angle))) > 0.99)
+      expect(sheets.length).toBeGreaterThan(100)
+    }
+    // A thin plate on the platform with SUVI and EXIS stands on edge to the Sun, also to one that is 23° south, which is along the y axis.
+    const plate = (bend: number[]) => turned('goes', bend, (part) => part.hinge?.turn === 2 && part.dents !== undefined)
+    const upright = plate([0, 0, 0]).flatMap(([, n], i) => (Math.hypot(n[0], n[2]) < 0.01 ? [i] : []))
+    expect(upright.length).toBeGreaterThan(20)
+    const late = plate([60, 23, 0])
+    for (const i of upright) {
+      expect(Math.abs(dot(late[i][1], toSun(60, 23)))).toBeLessThan(0.02)
+      expect(Math.abs(late[i][1][1])).toBeCloseTo(Math.cos(23 * RAD), 1)
+    }
+  })
+
+  test('Mir grows module by module, and Kristall moves to another side in 1995', () => {
+    const shown = (date: string) => partsAt(MODELS.mir, at(date))
+    const reach = (date: string, along: (p: Vec3) => number) => { const there = shown(date); return cornersOf('mir', (part) => there[part]).reduce((m, p) => Math.max(m, along(p)), 0) }
+    const triangles = (date: string) => shown(date).reduce((sum, there, i) => sum + (there ? MODELS.mir.parts[i].triangles : 0), 0)
+    const DATES = ['1986-03-01', '1987-05-01', '1987-07-01', '1990-01-01', '1990-07-01', '1991-02-01', '1991-08-01', '1992-10-01', '1993-10-01']
+    DATES.slice(1).forEach((date, i) => expect(triangles(date), date).toBeGreaterThan(triangles(DATES[i])))
+    // Kvant is behind the core, and the front port ahead.
+    expect(reach('1986-03-01', ([x]) => -x)).toBeLessThan(6.5)
+    expect(reach('1987-05-01', ([x]) => -x)).toBeGreaterThan(11)
+    // Kvant-2 sticks out to one side, Kristall to the other and later down, Spektr where that had been, and Priroda up.
+    const [kvant2, across, down, up] = [([, y]: Vec3) => -y, ([, y]: Vec3) => y, ([, , z]: Vec3) => -z, ([x, , z]: Vec3) => (Math.abs(x) > 4 && x < 8 ? z : 0)]
+    expect(reach('1989-12-01', kvant2)).toBeLessThan(13)
+    expect(reach('1990-01-01', kvant2)).toBeGreaterThan(13.5)
+    expect(reach('1990-01-01', across)).toBeLessThan(3)
+    expect(reach('1991-01-01', across)).toBeCloseTo(13.7, 0)
+    // On both sides, its panels made 36 m, and those of the core 29.73 m: https://ntrs.nasa.gov/citations/19950016829
+    expect(reach('1986-03-01', down)).toBeCloseTo(29.73 / 2, 0)
+    expect(reach('1991-01-01', down)).toBeCloseTo(18, 0)
+    expect(reach('1995-05-28', across)).toBeLessThan(3)
+    expect(reach('1995-06-05', across)).toBeGreaterThan(14)
+    const module = (date: string, along: (p: Vec3) => number) => { const there = shown(date); return cornersOf('mir', (part, _, p) => there[part] && Math.abs(p[1]) < 1.2 && p[0] > 4 && p[0] < 7.5).reduce((m, p) => Math.max(m, along(p)), 0) }
+    expect(module('1995-05-01', down)).toBeLessThan(3)
+    expect(module('1995-08-01', down)).toBeCloseTo(13.7, 0)
+    expect(module('1996-01-01', down)).toBeCloseTo(18.4, 0)
+    expect(module('1996-04-01', up)).toBeLessThan(3)
+    expect(module('1996-05-01', up)).toBeCloseTo(12, 0)
+    expect(triangles('2000-01-01')).toBe(triangles('1996-06-01'))
   })
 
   test('the antenna of Galileo is folded until April 1991, and its probe is there until July 1995', () => {
@@ -354,10 +457,30 @@ describe('where they point', () => {
         if (!system.exists(id, t)) continue
         const [x, y, z] = axesOf(id, t, system)
         expect(length(sub(cross(x, y), z)), id).toBeLessThan(1e-9)
-        expect(dot(x, axesOf(id, t + 0.01, system)[0]), id).toBeGreaterThan(0.9999)
+        // What keeps one side to Earth turns all the way around in an hour and a half.
+        expect(dot(x, axesOf(id, t + (setsOf(id, system) ? 1e-5 : 0.01), system)[0]), id).toBeGreaterThan(0.9999)
       }
     }
   })
+})
+
+test('what circles Earth keeps the side to it that it should', () => {
+  const t = at('2026-06-01')
+  const down = (id: BodyId, when = t) => scale(unit(system.curve(id).position(when)), -1)
+  const north = axesOf('earth', t, system)[2]
+  for (const id of ['tiangong', 'goes'] as const) expect(dot(axesOf(id, t, system)[2], down(id)), id).toBeCloseTo(1, 9)
+  const flight = unit(sub(system.curve('tiangong').position(t + 1e-6), system.curve('tiangong').position(t - 1e-6)))
+  expect(dot(axesOf('tiangong', t, system)[0], flight)).toBeGreaterThan(0.99999)
+  // The panel of GOES-19 points south, and its boom east, the way it flies.
+  const [east, south] = axesOf('goes', t, system)
+  expect(dot(south, north)).toBeLessThan(-0.9999)
+  expect(dot(east, unit(sub(system.curve('goes').position(t + 1e-4), system.curve('goes').position(t))))).toBeGreaterThan(0.999)
+  // Kristall is at -z, and the Shuttle came from below.
+  const then = at('1995-11-15')
+  expect(dot(axesOf('mir', then, system)[2], down('mir', then))).toBeCloseTo(-1, 9)
+  for (const id of ['hubble', 'chandra'] as const) expect(dot(axesOf(id, t, system)[2], unit(scale(system.position(id, t), -1))), id).toBeCloseTo(1, 9)
+  // At both ends of the data, there is still a way it flies.
+  for (const id of ['tiangong', 'mir'] as const) for (const when of Object.values(system.span(id))) expect(axesOf(id, when, system).flat().every(Number.isFinite), id).toBe(true)
 })
 
 test('a card says what is a model, and what is only a point', () => {
@@ -366,11 +489,11 @@ test('a card says what is a model, and what is only a point', () => {
     const text = noteOf(id, system).map((n) => n.text).join(' ')
     expect(isPoint(id), id).toBe(!model)
     expect(text.includes('far too small to see'), id).toBe(!model)
-    expect(/chosen by artists|has no colors/.test(text), id).toBe(Boolean(model))
+    expect(/chosen by artists|has no colors|grays are chosen/.test(text), id).toBe(Boolean(model))
     if (!model) continue
     expect(text, id).toMatch(/not real here|is real here, not how|not shown|is not known here/)
-    expect(facts(id, (system.span(id).start + system.span(id).end) / 2, system).some((f) => f.source.length && /antenna|Sunshield|boom|wires|shield|panel/.test(f.label)), id).toBe(true)
-    expect(wholeOf(id)).toBeLessThan(0.02)
+    expect(facts(id, (system.span(id).start + system.span(id).end) / 2, system).some((f) => f.source.length && /antenna|Sunshield|boom|wires|shield|panel|mirror/.test(f.label)), id).toBe(true)
+    expect(wholeOf(id)).toBeLessThan(info(id).kind.includes('tation') ? 0.07 : 0.02)
   }
 })
 
@@ -472,5 +595,133 @@ describe('Tiangong, made from measurements', () => {
     expect(turned([0, 0, 90, 0, 0], 2)).toEqual([1, 0, 0])
     expect(turned([0, 0, 0, 90, 0], 4)).toEqual([0, 1, 0])
     expect(turned([0, 0, 0, 0, 90], 4)).toEqual([1, 0, 0])
+  })
+})
+
+describe('the International Space Station up close', () => {
+  const iss = MODELS.iss
+  const now = '2026-12-28'
+  /** The corners of what is there on a day, in its own axes: x to where it flies, y starboard, z to Earth. In meters, from the middle of its truss. */
+  const corners = (date: string, bend = [0, 0, 0], pick: (part: number) => boolean = () => true) => {
+    const { position } = bent(hulls.iss, hulls.iss.nets, iss, bend)
+    const there = partsAt(iss, at(date))
+    return hulls.iss.nets.flatMap((net, i) => (there[i] && pick(i) ? Array.from(net, (c) => [0, 1, 2].map((k) => position[c * 3 + k] * iss.step * 1000 + [-4, 0, 3][k]) as Vec3) : []))
+  }
+  /** What came on a day, and is still in its first place. */
+  const came = (day: string) => (part: number) => iss.parts[part].from !== undefined && Math.abs(iss.parts[part].from! - at(`${day}T12:00Z`)) < 1e-6
+  /** Which part of the picture the first corner of a triangle shows, in pixels of 2048. */
+  const spot = (c: number) => [0, 1].map((k) => hulls.iss.uv[c * 2 + k] / 2)
+  /** The dark side of the cloths with the cells, and of the arrays that rolled out later. */
+  const OLD = (c: number) => { const [u, v] = spot(c); return u < 225 && v > 515 && v < 1020 }
+  const ROLLED = (c: number) => { const [u, v] = spot(c); return u > 1536 && u < 1705 && v > 1668 && v < 1793 }
+  /** How the cells of a part face, on average. */
+  const faces = (part: number, bend: number[], pick: (c: number) => boolean) => {
+    const { position } = bent(hulls.iss, hulls.iss.nets, iss, bend)
+    const net = hulls.iss.nets[part]
+    let sum: Vec3 = [0, 0, 0]
+    for (let i = 0; i < net.length; i += 3) {
+      if (![0, 1, 2].every((k) => pick(net[i + k]))) continue
+      const [a, b, c] = [0, 1, 2].map((k) => [0, 1, 2].map((n) => position[net[i + k] * 3 + n]) as Vec3)
+      sum = add(sum, cross(sub(b, a), sub(c, a)))
+    }
+    return sum
+  }
+  const wings = iss.parts.flatMap((p, i) => (p.hinge?.turn === 1 && p.until === undefined ? [i] : []))
+  const old = wings.filter((i) => length(faces(i, [0, 0, 0], OLD)) > 0)
+  const rolled = wings.filter((i) => length(faces(i, [0, 0, 0], ROLLED)) > 0)
+  /** The angles for a direction to the Sun, as src/rotation.ts has to count them. */
+  const angles = ([x, y, z]: Vec3) => [(Math.atan2(x, -z) * 180) / Math.PI, (Math.asin(y / length([x, y, z])) * 180) / Math.PI, 0]
+
+  test('it has its true size, and so do its parts', () => {
+    const near = (is: number, published: number, off = 0.03) => expect(Math.abs(is / published - 1), `${is} m, not ${published} m`).toBeLessThan(off)
+    // From tip to tip, 109 m, and 73 m across two arrays: https://www.nasa.gov/international-space-station/space-station-facts-and-figures/
+    near(wide(corners(now), 1), 109)
+    near(wide(corners(now, [0, 0, 0], (i) => old.includes(i)), 0), 73)
+    // One large array, 35.1 by 11.6 m: https://spacefacts.de/mission/english/sts-119.htm
+    near(wide(corners(now, [0, 0, 0], (i) => i === old[0]), 0), 35.1)
+    near(wide(corners(now, [0, 0, 0], (i) => i === old[0]), 1), 11.6)
+    // The modules: https://www.nasa.gov/wp-content/uploads/2017/09/np-2015-05-022-jsc-iss-guide-2015-update-111015-508c.pdf
+    near(wide(corners('1998-11-25').filter(([x]) => x < -9), 0), 12.99)
+    near(wide(corners('2000-08-01', [0, 0, 0], came('2000-07-25')), 1), 29.7)
+    near(wide(corners('2011-03-02', [0, 0, 0], came('2011-03-01')), 2), 6.67, 0.05)
+    // The panels of Zarya are folded in the file, and unfolded here. They reached almost 24.4 m: https://www.space.com/4420-space-station-primed-unfold-radiators.html
+    near(wide(corners('1998-11-25'), 1), 24.4)
+    // The rigid part between two ports of Harmony and Tranquility, 4.3 m wide
+    near(wide(corners('2010-02-13', [0, 0, 0], came('2010-02-12')).filter(([, y]) => y > -7 && y < -4), 0), 4.3, 0.07)
+    // A white radiator, 23.3 m by 3.4 m, three on each side: https://www.nasa.gov/wp-content/uploads/2021/02/473486main_iss_atcs_overview.pdf
+    near(wide(corners('2007-11-20', [0, 0, 0], came('2002-10-10')).filter(([x]) => x < 0), 0), 23.3)
+  })
+
+  test('its parts are on the right side', () => {
+    const mean = (day: string, axis: number, date = now) => { const all = corners(date, [0, 0, 0], came(day)); return all.reduce((sum, p) => sum + p[axis], 0) / all.length }
+    // Zvezda is behind, Harmony in front, Columbus starboard, Kibo port, Prichal toward Earth, and Poisk away from it.
+    expect(mean('2000-07-25', 0)).toBeLessThan(-25)
+    expect(mean('2007-11-14', 0)).toBeGreaterThan(8)
+    expect(mean('2008-02-11', 1)).toBeGreaterThan(5)
+    expect(mean('2008-06-03', 1)).toBeLessThan(-5)
+    expect(mean('2021-11-26', 2)).toBeGreaterThan(18)
+    expect(mean('2009-11-12', 2)).toBeLessThan(2)
+  })
+
+  test('all large arrays look at the Sun, wherever it is', () => {
+    expect(old.length).toBe(8)
+    expect(rolled.length).toBe(8)
+    for (const sun of [[0, 0, -1], [1, 0, 0], [-1, 0, 0], [0.3, 0.5, -0.8], [-0.7, -0.6, 0.3], [0.2, 0.9, 0.1], [0.5, -0.4, 0.8], [-0.1, 0.02, 1]] as Vec3[]) {
+      const to = unit(sun)
+      for (const i of old) expect(dot(unit(faces(i, angles(to), OLD)), to), `${sun}, part ${i}`).toBeGreaterThan(Math.cos((2 * Math.PI) / 180))
+      // Those stand 10° from the ones behind them: https://en.wikipedia.org/wiki/Roll_Out_Solar_Array
+      for (const i of rolled) expect(dot(unit(faces(i, angles(to), ROLLED)), to), `${sun}, part ${i}`).toBeGreaterThan(Math.cos((12 * Math.PI) / 180))
+    }
+    // On top of the station, they could turn around one axis alone.
+    const first = iss.parts.flatMap((p, i) => (p.hinge && !p.hinge.turn && p.until && length(faces(i, [0, 0, 0], OLD)) > 0 ? [i] : []))
+    expect(first.length).toBe(2)
+    for (const i of first) for (const sun of [[0, 0, -1], [1, 0, 0], [-0.6, 0, 0.8]] as Vec3[]) expect(dot(unit(faces(i, angles(sun), OLD)), sun)).toBeGreaterThan(Math.cos((2 * Math.PI) / 180))
+  })
+
+  test('its white radiators can stand with their edge to the Sun', () => {
+    const panels = iss.parts.flatMap((p, i) => (p.hinge?.turn === 2 ? [i] : []))
+    // The end of a radiator, from the joint. 0 is straight back, and more turns it away from Earth.
+    const end = (gamma: number) => {
+      const all = corners(now, [0, 0, gamma], (i) => panels.includes(i)).map((p) => sub(p, [-6.775, p[1], 0]))
+      return unit(all.reduce((a, b) => (length(b) > length(a) ? b : a)))
+    }
+    for (const [gamma, x, z] of [[0, -1, 0], [90, 0, -1], [-90, 0, 1], [30, -0.866, -0.5]]) {
+      expect(end(gamma)[0], `${gamma}`).toBeCloseTo(x, 1)
+      expect(end(gamma)[2], `${gamma}`).toBeCloseTo(z, 1)
+    }
+  })
+
+  test('it grows as it did', () => {
+    const reach = (date: string, axis: number, sign: 1 | -1) => corners(date).reduce((m, p) => Math.max(m, p[axis] * sign), -Infinity)
+    const count = (date: string) => corners(date).length / 3
+    const days = ['1998-11-25', '1998-12-10', '2000-08-01', '2001-03-01', '2003-01-01', '2006-10-01', '2007-07-01', '2009-06-01', '2012-01-01', '2022-01-01', now]
+    days.slice(1).forEach((day, i) => expect(count(day), day).toBeGreaterThan(count(days[i])))
+    expect(count('1998-11-19')).toBe(0)
+    // Zarya's panels were folded, which made room for the radiators.
+    const zarya = (date: string) => corners(date, [0, 0, 0], (i) => iss.parts[i].from! < at('1998-11-21') || came('2007-09-28')(i)).reduce((m, p) => Math.max(m, p[1]), 0)
+    expect(zarya('2007-09-01')).toBeGreaterThan(12)
+    expect(zarya('2007-10-05')).toBeLessThan(6)
+    // P6 stood on top with its arrays from December 2000 on. One was folded in December 2006, the other in June 2007, and since fall 2007 all of it is at the port end.
+    const top = (date: string) => corners(date).filter(([, , z]) => z < -10)
+    expect(top('2000-11-30').length).toBe(0)
+    expect(Math.round(wide(top('2003-01-01'), 1))).toBeCloseTo(73, -1)
+    expect(top('2007-03-01').reduce((m, p) => Math.min(m, p[1]), 0)).toBeGreaterThan(-6)
+    expect(top('2007-03-01').reduce((m, p) => Math.max(m, p[1]), 0)).toBeGreaterThan(35)
+    expect(wide(top('2007-08-01'), 1)).toBeLessThan(10)
+    expect(top('2007-11-10').length).toBe(0)
+    expect(reach('2007-10-01', 1, -1)).toBeLessThan(40)
+    expect(reach('2007-11-10', 1, -1)).toBeGreaterThan(53)
+    // The front was Unity, then Destiny, then Harmony, each with the same adapter on it.
+    const front = (date: string) => corners(date, [0, 0, 0], (i) => !iss.parts[i].hinge).filter(([, y, z]) => Math.abs(y) < 1.5 && z > 3.4 && z < 6.6).reduce((m, p) => Math.max(m, p[0]), -Infinity)
+    expect(front('2000-12-20')).toBeCloseTo(0.4, 0)
+    expect(front('2001-02-20')).toBeCloseTo(9, 0)
+    expect(front('2007-12-01')).toBeCloseTo(15.7, 0)
+    // Leonardo hung below Unity until May 2015, and is in front of Tranquility since.
+    expect(wide(corners('2015-05-01', [0, 0, 0], came('2011-03-01')), 2)).toBeGreaterThan(6)
+    expect(wide(corners('2015-06-01', [0, 0, 0], came('2015-05-27')), 0)).toBeGreaterThan(6)
+    expect(corners('2015-06-01', [0, 0, 0], came('2011-03-01')).length).toBe(0)
+    // The arrays that rolled out.
+    const out = (date: string) => rolled.filter((i) => partsAt(iss, at(date))[i]).length
+    expect(['2021-06-01', '2021-07-01', '2022-12-10', '2023-01-01', '2023-07-01', '2026-11-01', now].map(out)).toEqual([0, 2, 3, 4, 6, 7, 8])
   })
 })

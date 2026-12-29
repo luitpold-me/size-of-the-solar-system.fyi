@@ -8,7 +8,10 @@ These files are made from measurements by others and stay under their terms: see
 - `borders.json`: the distances of the heliosphere are © 2021 The American Astronomical Society, all rights reserved
 - `shape-pallas.bin`, `shape-juno.bin`, `shape-hygiea.bin`, `shape-kleopatra.bin`: CC BY 4.0. `shape-deimos.bin`, `shape-lutetia.bin`: CC BY-NC 3.0 IGO, from ESA, not for commercial use
 - `craft-juice.bin`, `craft-bepicolombo.bin`: CC BY-NC 3.0 IGO, from ESA, not for commercial use
+- `craft-mir.bin`: CC BY-NC 4.0, from a model by tashtego, not for commercial use
+- `craft-tiangong.bin`: our own, measured from drawings under CC BY 4.0
 - the other `craft-*.bin`: from models by NASA, free to use with credit
+- `near.bin`, `near.json`: from NASA's JPL. `satellites.bin`, `orbiters.json`: from the US Space Force via CelesTrak, and from GCAT by J. McDowell, CC BY 4.0
 - `craft.json`: numbers about all of these
 - `clusters.json`: CC BY 4.0
 - everything else: named in the credits, one by one

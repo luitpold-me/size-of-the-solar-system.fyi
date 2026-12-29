@@ -24,11 +24,13 @@ export function recordOf({ epoch, turns, ex, ey, tilt, node, along, drag }: Elem
 }
 
 /** Place in km around Earth, on the axes of the published orbits. Null if the model has it burn up. */
-export function placeAt(record: SatRec, minutes: number): Vec3 | null {
+export const placeAt = (record: SatRec, minutes: number) => stateAt(record, minutes)?.place ?? null
+/** The same with its speed, km/s. */
+export function stateAt(record: SatRec, minutes: number): { place: Vec3; speed: Vec3 } | null {
   const state = sgp4(record, minutes)
   if (!state?.position) return null
-  const { x, y, z } = state.position
-  return Number.isFinite(x) ? [x, y, z] : null
+  const { position: { x, y, z }, velocity } = state
+  return Number.isFinite(x) ? { place: [x, y, z], speed: [velocity.x, velocity.y, velocity.z] } : null
 }
 
 /** They turn so slowly that those of the last few hours will do: within 3 hours, by 0.03 arcseconds. */
@@ -58,13 +60,15 @@ export class Sets extends Curve {
   private readonly records = new Map<ElementSet, SatRec>()
   /** Until when somebody has measured where it was. */
   measured: number
+  /** The last one that came with the site. */
+  private readonly known: number
   /** Times between two of them that are too long to say anything. */
   private readonly holes: [from: number, to: number][] = []
 
   constructor(meta: SetsMeta, sets: ElementSet[]) {
     super({ ...meta })
     this.sets = sets
-    this.measured = meta.measured ?? meta.end
+    this.known = this.measured = meta.measured ?? meta.end
   }
 
   /** Newer ones, from the file that is made every day. What is here already stays. */
@@ -84,6 +88,11 @@ export class Sets extends Curve {
       this.measured = set.epoch
     }
     this.meta.end = this.measured + AHEAD
+  }
+
+  /** Whether the place at a moment rests on the daily file. */
+  isNew(t: number) {
+    return this.at(t).epoch > this.known
   }
 
   override covers(t: number) {

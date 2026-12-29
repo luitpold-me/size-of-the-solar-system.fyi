@@ -1,6 +1,7 @@
 import { ALBUMS, MUSIC_LICENSE, musicConfig, type Album } from './albums.ts'
 import { BODIES } from './bodies.ts'
 import FAINT_STARS from './data/faint-stars.json'
+import orbiters from './data/orbiters.json'
 import { GROUPS } from './groups.ts'
 import { BASICS, GUIDES, type Guide } from './guides.ts'
 import { version } from '../package.json'
@@ -12,7 +13,7 @@ import { language, locale, tr } from './words.ts'
 const touch = () => matchMedia('(pointer: coarse)').matches
 
 /** What people can switch, the language if they picked one, units and clock, whether there is a ruler, how loud the music is, and whether the first flight is still to come. Kept in this browser only. */
-const DEFAULTS = { language: '' as '' | 'en' | 'vi', units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', scale: true, volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, dust: true, corners: true, faint: true, figures: false, details: false }
+const DEFAULTS = { language: '' as '' | 'en' | 'vi', units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', scale: true, volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, satellites: false, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, dust: true, corners: true, faint: true, figures: false, details: false }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 const BASE = import.meta.env.BASE_URL
@@ -37,6 +38,7 @@ const VIEW: Switch[] = [
   { key: 'names', name: tr('Names'), text: tr('Off, only what you point at has one.') },
   { key: 'dots', name: tr('Dots'), text: tr('Mark what is too small to see.') },
   { key: 'belts', name: tr('Small bodies'), text: tr`${(GROUPS.reduce((sum, g) => sum + g.shown, 0) + BODIES.filter((b) => b.dot && b.parent).length).toLocaleString(locale)} asteroids, icy bodies, and small moons. Hidden when you come close.` },
+  { key: 'satellites', name: tr('Satellites'), text: tr`${orbiters.active.toLocaleString(locale)} that work, each a dot around Earth. The button beside Earth’s name does the same. Their list takes 0.4 MB.` },
   { key: 'borders', name: tr('Invisible borders'), text: tr('Magnetic fields, the heliosphere, the Oort cloud, the arms of the galaxy, and the edge of this map. Off, only the one you pick.') },
   { key: 'faint', name: tr('Faint stars'), text: tr`${FAINT_STARS.count.toLocaleString(locale)} more, nearly all within reach of binoculars. They light up once you leave for the stars. They take 2.4 MB, so they stay away if your browser saves data.` },
   { key: 'band', name: tr('Milky Way in the sky'), text: tr('The light of 1.7 billion faint stars, brighter than the eye sees it. In the free view, near the Sun.') },

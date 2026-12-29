@@ -11,6 +11,8 @@ export interface HullPart {
   hinge?: Hinge
   /** Where it begins and ends along the y axis, km. That axis stands upright in the first view. */
   tall: [low: number, high: number]
+  /** How far it reaches from the middle, km. */
+  far: number
   /** It was only there from or until then, days since J2000. */
   from?: number
   until?: number
@@ -57,6 +59,12 @@ export function tallAt(info: HullInfo, t: number) {
   let [low, high] = [0, 0]
   info.parts.forEach(({ tall }, i) => there[i] && ([low, high] = [Math.min(low, tall[0]), Math.max(high, tall[1])]))
   return Math.min(-low, high)
+}
+
+/** How far it reaches from its middle at a moment, km, but for what is left out of the first view. */
+export function farAt(info: HullInfo, t: number) {
+  const there = partsAt(info, t)
+  return Math.min(info.frame ?? Infinity, info.parts.reduce((most, { far }, i) => (there[i] ? Math.max(most, far) : most), 0))
 }
 
 /** Steps of a place in a picture. It can lie beyond the edge, where the picture repeats. */

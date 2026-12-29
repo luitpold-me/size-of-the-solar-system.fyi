@@ -56,6 +56,13 @@ const sides = (from: number, to: number, start: number, end: number): Keyframe[]
   return { transform: side(from, to + turned), offset: turned / 90 }
 })
 
+/** When each beep of a satellite begins, as a share of the motion, and how long it lasts. */
+const BEEPS = [0.02, 0.35, 0.68]
+const LONG = 0.17
+const beeps = (pose: (on: boolean) => Keyframe): Keyframe[] => [
+  { ...pose(false), offset: 0, easing: 'step-end' }, ...BEEPS.flatMap((start) => [{ ...pose(true), offset: start, easing: 'step-end' }, { ...pose(false), offset: start + LONG, easing: 'step-end' }]), { ...pose(false), offset: 1 },
+]
+
 /**
  * What each icon does when it is pressed or pointed at: once, in about half a second or less, and what it means. Up and out
  * rises in pitch, down and in falls, and what goes to a side is heard from there. The notes are G, A, B, D and E, which fit
@@ -148,6 +155,11 @@ export const MOTIONS: Record<IconName, Motion> = {
   craft: {
     moves: [{ part: 1, ms: 460, frames: leap((x) => `scaleX(${1 + 0.16 * x})`) }],
     voice: [{ air: [900, 1700], start: 0, length: 0.4, loud: 0.07 }, [494, 0.2, 0.3, 0.045, 587, -0.4], [587, 0.32, 0.4, 0.05, 784, 0.4]],
+  },
+  // Beep, beep, beep.
+  satellites: {
+    moves: [{ part: 1, ms: 700, around: '9.2px 9.2px', frames: beeps((on) => ({ transform: `scale(${on ? 1.12 : 1})` })) }, { part: 2, ms: 700, frames: beeps((on) => ({ opacity: on ? 1 : 0 })) }],
+    voice: BEEPS.map((start) => [1319, start, LONG, 0.05]),
   },
   // The brackets close around the middle.
   center: {

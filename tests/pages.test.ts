@@ -1,7 +1,9 @@
 import { readFileSync, readdirSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
 import { describe, expect, test } from 'vitest'
 import { everything, fill, pageAt, pages, sitemap } from '../scripts/pages.ts'
 import { ROUTES, THINGS, addressOf, thingAt } from '../src/addresses.ts'
+import { readSwarm } from '../src/set-files.ts'
 import { readView } from '../src/share.ts'
 
 const index = readFileSync('index.html', 'utf8')
@@ -9,6 +11,8 @@ const all = pages()
 
 /** Stars without a name have no page, only their number. */
 const numbered = new Set((JSON.parse(readFileSync('src/data/catalog.json', 'utf8')) as { stars: number[][] }).stars.map(([, hip]) => `#hip-${hip}`))
+/** Neither have satellites, only theirs. */
+const swarm = readSwarm(new Uint8Array(gunzipSync(readFileSync('src/data/satellites.bin'))).buffer)
 
 describe('addresses', () => {
   test('everything has one of its own that leads back to it', () => {
@@ -22,7 +26,7 @@ describe('addresses', () => {
     // Files and pages of the site.
     for (const { address } of ROUTES) expect(thingAt(address)).toBeUndefined()
     expect(ROUTES.map(({ address }) => address)).toEqual(['sizes', 'eight-planets-and-pluto', 'how-big-is-it', 'four-planets-in-twelve-years', 'moons-worth-a-visit', 'what-constellations-really-are'])
-    for (const taken of ['assets', 'objects', 'previews', 'imprint', 'privacy', '', '/']) expect(thingAt(taken)).toBeUndefined()
+    for (const taken of ['assets', 'live', 'objects', 'previews', 'imprint', 'privacy', '', '/']) expect(thingAt(taken)).toBeUndefined()
   })
 
   test('a link can name things by their address', () => {
@@ -87,7 +91,9 @@ describe('pages', () => {
     const paths = new Set(['', 'objects/', 'credits.txt', 'sitemap.xml', ...all.map((p) => p.path)])
     for (const [, path, hash] of text.matchAll(/https:\/\/size-of-the-solar-system\.fyi\/([^\s)#]*)(#[^\s)]+)?/g)) {
       expect(paths.has(path), path).toBe(true)
-      if (hash && !numbered.has(hash)) expect(readView(hash)).not.toBeNull()
+      const satellite = /^#sat-(\d+)$/.exec(hash ?? '')
+      if (satellite) expect(swarm.numbers).toContain(Number(satellite[1]))
+      else if (hash && !numbered.has(hash)) expect(readView(hash)).not.toBeNull()
     }
   })
 

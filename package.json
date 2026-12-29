@@ -37,6 +37,7 @@
     "data:moons": "node scripts/build-moons.ts",
     "data:near": "node scripts/build-near.ts",
     "data:preview": "node scripts/build-preview.ts",
+    "data:satellites": "node scripts/build-satellites.ts",
     "data:rings": "node scripts/build-rings.ts",
     "data:shapes": "node --max-old-space-size=8000 scripts/build-shapes.ts",
     "data:sky": "node scripts/build-sky.ts",

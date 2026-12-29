@@ -249,7 +249,7 @@ h3 + .everything { border-top: 1px solid var(--rule); }
 .either { display: grid; }
 .either > * { grid-area: 1 / 1; }
 .either > .off { visibility: hidden; }
-#title .details[aria-expanded='true'] { border-color: var(--signal); background: var(--signal); color: #000; }
+#title .details:is([aria-expanded='true'], [aria-pressed='true']) { border-color: var(--signal); background: var(--signal); color: #000; }
 .text { min-height: 44px; padding: 0 12px; }
 @media (hover: hover) { .text:hover { color: var(--signal); } }
 .text[aria-pressed='true'] { background: var(--signal); color: #000; }
@@ -532,6 +532,9 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #title .act > button { gap: 8px; padding-inline: 11px; }
   #title .act [data-icon] { padding: 0; }
   #title .act svg { width: 16px; height: 16px; }
+  /* Beside two others, there is only room for its icon. */
+  #title .act > [name='satellites'] { justify-content: center; width: var(--button); padding: 0; }
+  #title .act > [name='satellites'] > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   /* In line with the buttons of the title, which leave it the room. */
   #title .act { padding-right: 42px; }
   #title:not(:has(.act)) > .far { margin-right: 42px; }

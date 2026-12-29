@@ -4,7 +4,7 @@ import { aboutOf } from './about.ts'
 import { ROUTES, SITE, THINGS, addressOf, lookFurther, routeAt, thingAt, type Thing } from './addresses.ts'
 import { ALBUMS, Zones, type Track, type Zone } from './albums.ts'
 import { TRACES, armOf, traceOf } from './arms.ts'
-import { BODIES, MARKED, MET, STARS, called, info, isDeep, isMet, isProbe, isStar, moonsOf, type Body, type BodyId } from './bodies.ts'
+import { BODIES, MARKED, MET, STARS, called, info, isDeep, isMet, isProbe, isStar, moonsOf, satelliteOf, type Body, type BodyId } from './bodies.ts'
 import paths from './data/ephemeris.json'
 import firstFile from './data/ephemeris-first.bin?url'
 import catalogFile from './data/catalog.json?url'
@@ -38,6 +38,7 @@ import { Lead } from './lead.ts'
 import { Menu, type Settings } from './menu.ts'
 import { momentsOf, stagingOf, type Moment } from './moments.ts'
 import { BASICS, GUIDES, OVERVIEW_KM, type Guide } from './guides.ts'
+import { orbitersAt } from './orbiters.ts'
 import { ORBITS, altitude, orbitOf, ringOf, setsOf } from './orbits.ts'
 import { Outlines } from './outlines.ts'
 import { PACES } from './paces.ts'
@@ -52,12 +53,14 @@ import { loadSets } from './sets.ts'
 import { outOfRange, readView, writeView, type View } from './share.ts'
 import { Signs } from './signs.ts'
 import { SmallMoons } from './small-moons.ts'
+import { FAST, Satellites, isListed } from './satellites.ts'
+import { KEYS, LIVE, type NearFile } from './set-files.ts'
 import { Music } from './music.ts'
 import { Sound } from './sound.ts'
 import { answers } from './answers.ts'
 import { Sky } from './sky.ts'
 import { LoadError, distances, readStars, starCurves } from './stars.ts'
-import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, LY_KM, orbitKm, outlineOf, physical, radiusOf, reachOf, scale, sub, tallOf, unit, wholeOf } from './system.ts'
+import { AU_KM, C_KM_S, SolarSystem, add, dot, isPoint, length, LY_KM, orbitKm, outlineOf, physical, radiusOf, reachOf, scale, sub, farOf, tallOf, unit, wholeOf } from './system.ts'
 import { RANGE, fromUnix, now, toUnix } from './time.ts'
 import { KM, formatKm, formatSize, formatSpeed, sig, us } from './units.ts'
 import { firstFlight } from './tour.ts'
@@ -151,6 +154,7 @@ async function start() {
   // ---- what follows after the first picture -----------------------------------------------
   /** Null until all paths are there. */
   let smallMoons: SmallMoons | null = null
+  const satellites = new Satellites(scene, system, (lost) => (lost ? say(tr('The satellites could not be loaded.')) : tellSatellites()))
   /** The stars that go by a number. They come along with the paths. */
   let catalog: Catalog | null = null
   const NO_FAINT = tr('The faint stars could not be loaded.')
@@ -168,7 +172,7 @@ async function start() {
   /** How much of their light is there, from 0 to 1, so that they do not all appear at once. */
   let faintGlow = 0
   lookFurther((address) => {
-    const id = catalog?.known(address) ?? faint.known(address)
+    const id = catalog?.known(address) ?? faint.known(address) ?? satellites.known(address)
     return id && info(id)
   })
   let coming: Promise<void> | null = null
@@ -182,10 +186,25 @@ async function start() {
     smallMoons = new SmallMoons(scene, system)
     // Until now it could not say where the probes are.
     search.refresh()
+    // Not there, or not what it should be: then nothing changes.
+    loadNews().catch(() => {})
   }).catch(() => {
     coming = null
     say(tr('The small moons, asteroids, and probes could not be loaded.'))
   }))
+  /** Orbits from today, if the server has them. Without them, those that came with the site go on for two weeks. */
+  async function loadNews() {
+    const res = await fetch(new URL(LIVE.near, new URL(import.meta.env.BASE_URL, document.baseURI)), { cache: 'no-cache' })
+    if (!res.ok) return
+    const { sets } = (await res.json()) as NearFile
+    for (const { id } of near) {
+      const [name] = id.split('@') as [BodyId]
+      const newer = sets[name]
+      if (!Array.isArray(newer) || !newer.every((set) => KEYS.every((key) => Number.isFinite(set[key])))) continue
+      setsOf(name, system)?.extend(newer)
+      lines.delete(name)
+    }
+  }
   let numbers: Promise<void> | null = null
   const loadCatalog = () => (numbers ??= load(catalogFile).then((file) => {
     catalog = new Catalog(JSON.parse(new TextDecoder().decode(file)) as CatalogFile, table, system)
@@ -202,6 +221,10 @@ async function start() {
   const strangers = (link: string) => linksIn(link).filter((x) => !catalog?.known(x) && faint.isNew(x))
   /** The same for a link to a star that is not there yet. Until then, nobody can tell it from a damaged one. */
   const needsCatalog = (link: string) => isNumbered(link) && (!catalog || strangers(link).length > 0)
+  const needsList = (link: string) => isListed(link) && !satellites.here
+  /** Whether a link leads to something that only a list has, of stars or of satellites, which is not here yet. */
+  const needsNames = (link: string) => needsCatalog(link) || needsList(link)
+  const loadNames = (link: string) => Promise.all([needsCatalog(link) && loadStars(link), needsList(link) && satellites.load()]).then(() => {})
   async function loadStars(link: string) {
     await loadCatalog()
     // What did not arrive has been said already.
@@ -209,7 +232,7 @@ async function start() {
   }
   /** Tries again if they could not be loaded. */
   const later = (go: () => void) => wait(go, tr('Loading small moons, asteroids, and probes'), loadRest, () => smallMoons !== null)
-  const whenNumbered = (link: string, go: () => void) => wait(go, tr('Loading the stars without a name'), () => loadStars(link), () => !needsCatalog(link), () => (catalog ? NO_FAINT : ''))
+  const whenNamed = (link: string, go: () => void) => wait(go, needsList(link) ? tr('Loading the satellites') : tr('Loading the stars without a name'), () => loadNames(link), () => !needsNames(link), () => (needsList(link) || !catalog ? '' : NO_FAINT))
   /** `lost` is what to say if it did not arrive, where whoever loads it does not say so each time. */
   function wait(go: () => void, says: string, bring: () => Promise<void>, there: () => boolean, lost = () => '') {
     say(says)
@@ -327,7 +350,7 @@ async function start() {
   }
 
   /** View height after flying to a body, km: the whole globe with some space around it. Of a moon without a size, its way around the planet. */
-  const viewKm = (id: BodyId): number => {
+  const viewKm = (id: BodyId, when = t): number => {
     if (isStar(id)) {
       const partner = partnerOf(id) as BodyId | undefined
       // Who looks at both stars of a pair and chooses the other keeps both in sight.
@@ -336,7 +359,7 @@ async function start() {
     }
     // The black hole up close, like the Sun, and its stars with their way around it.
     if (isDeep(id)) return isPoint(id) ? groupKm(id) : closeKm(id)
-    if (isProbe(id)) return isPoint(id) || hangar.lacks(info(id).model!) ? pathKm(id) : closeKm(id)
+    if (isProbe(id)) return isPoint(id) || hangar.lacks(info(id).model!) ? pathKm(id) : closeKm(id, when)
     return isPoint(id) ? orbitKm(id) * 2.5 : Math.max(outlineOf(id) * 3.75, (info(id).rings?.outer ?? 0) * 2.9, (FAINT_RINGS[id]?.main ?? 0) * 2.4)
   }
 
@@ -351,10 +374,10 @@ async function start() {
   /** A star or the black hole with the Sun beside it. */
   const mapKm = (id: BodyId) => system.distance(id, 'sun', t) * 2.5
   /** The thing itself, with some space around it. */
-  const closeKm = (id: BodyId) => {
-    const { glow, reach } = physical(id)!
+  const closeKm = (id: BodyId, when = t) => {
+    const { glow } = physical(id)!
     // Of a spacecraft, all of its panels. A single boom may stick out.
-    return Math.max(outlineOf(id) * 3.75, glow ? glow.km * 1.3 : 0, reach ? reach * 1.3 : 0, tallOf(id, t) * 2.3)
+    return Math.max(outlineOf(id) * 3.75, glow ? glow.km * 1.3 : 0, farOf(id, when) * 1.3, tallOf(id, when) * 2.3)
   }
   /** What circles what, wherever on their orbits they are: a star and its partner, or a star and the black hole. That is shown with its best known star. 0 for a star that is alone. */
   const groupKm = (id: BodyId): number => {
@@ -392,11 +415,13 @@ async function start() {
     if (!system.has(id)) return later(() => select(id, focus, size))
     if (!system.exists(id, t)) {
       // To where it would be: its planet, or everything around the Sun.
-      const { parent } = info(id)
+      const parent = info(id).parent ?? (isLow(id) ? 'earth' : undefined)
       return around(parent && parent !== 'sun' ? (systemKm(parent) ?? viewKm(parent)) : OVERVIEW_KM, { kind: 'absent', id }, parent ?? 'sun')
     }
     const km = size ?? viewKm(id)
     if (isLow(id)) {
+      // One of many dots: somebody who points at it sees it already.
+      if (satelliteOf(id) && target === 'earth') return tellOf({ kind: 'body', id })
       if (!isNear(id, km)) return around(km, { kind: 'body', id }, 'earth')
       // Beside it, Earth would race past many times a second.
       if (blurred(id)) gear = 1
@@ -579,8 +604,9 @@ async function start() {
   /** Goes to whatever has a name. */
   function choose(id: LabelId | GroupId | FigureId | VistaId) {
     // Until now, a star from the search was only a line of a list.
-    if (needsCatalog(id)) return whenNumbered(id, () => choose(id))
+    if (needsNames(id)) return whenNamed(id, () => choose(id))
     catalog?.known(id)
+    satellites.known(id)
     const card = cardOf(id)
     // The circle around the Sun has no card of its own. Somebody who points at it is already there, and the card of the galaxy tells about it.
     if (traceOf(id) && !vistaOf(id)) {
@@ -1665,9 +1691,9 @@ async function start() {
   /** Exactly the view that somebody left there. */
   function goTo({ view, guide: at, closed }: Entry) {
     awaited = null
-    if (needsCatalog(view ?? '')) {
+    if (needsNames(view ?? '')) {
       awaited = { view, guide: at, closed }
-      return whenNumbered(view!, () => goTo({ entry, view, guide: at, closed }))
+      return whenNamed(view!, () => goTo({ entry, view, guide: at, closed }))
     }
     const [seen, of] = [readView(view ?? ''), [BASICS, ...GUIDES].find(({ id }) => id === at?.id)]
     if (menu.open) menu.close()
@@ -1816,6 +1842,7 @@ async function start() {
         const { name, parent } = info(id)
         const visit = isDeep(id) ? visitOf(id) : null
         const craft = isProbe(id) && !isPoint(id) ? craftButton(id) : null
+        const others = id === 'earth' ? satellitesButton() : null
         const content = [heading(name, 'huge'), far, act(...actions(...(visit?.all ?? (id === 'sun' ? [] : [rideButton(id)]))))]
         // From up close to a moon, its planet is hard to find.
         if (parent && parent !== 'sun') {
@@ -1824,6 +1851,7 @@ async function start() {
           content[2].append(up)
         }
         if (craft) content[2].append(craft.el)
+        if (others) content[2].append(others)
         return {
           content,
           update() {
@@ -1854,7 +1882,7 @@ async function start() {
             const ring = ringOf(orbitOf(id)!, t, system)
             if (!ring) return
             const [height, , takes] = orbitFacts(ring)
-            tell(far, tr`Its orbit is ${height.value} above the ground. Where on it it will be, nobody can say so far ahead. One round takes ${takes.value}.`)
+            tell(far, tr`${height.value} above the ground, and one round takes ${takes.value}. Where on its orbit it will be, nobody can say so far ahead.`)
           },
         }
       }
@@ -2117,7 +2145,7 @@ async function start() {
       ...moments, ...(travel ? [travel.el] : []),
       foldOf('values', [isStar(id) ? tr('Brightness and speed') : isDeep(id) ? tr('Place and motion') : isProbe(id) ? tr('Distances and launch') : tr('Orbit and rotation')], node('dl', '', ...part(false)), ...(more ? [toggle] : [])),
       foldOf('notes', [tr('What you see here')], note),
-      ...endOf(refs, b.record ? link(b.record, tr`${b.name} in SIMBAD`) : link(b.wikipedia, tr`${titleOf(b)} on Wikipedia`)),
+      ...endOf(refs, b.record ? link(b.record, isStar(id) ? tr`${b.name} in SIMBAD` : tr`${b.name} in the catalog of CelesTrak`) : link(b.wikipedia, tr`${titleOf(b)} on Wikipedia`)),
     ]
   }
 
@@ -2255,6 +2283,38 @@ async function start() {
     statusTimer = window.setTimeout(() => status.classList.remove('on'), 6000)
   }
 
+  // ---- satellites -------------------------------------------------------------------------
+  /** Why there are none to see, although somebody wants to. */
+  const missing = () => (!satellites.here ? 'file' : !satellites.covers(t) ? 'date' : Math.abs(rate()) >= FAST ? 'pace' : '')
+  /** What was said last about them. */
+  let why = ''
+  function tellSatellites() {
+    if (!settings.satellites) return
+    why = missing()
+    if (why === 'file') return say(tr('Loading the satellites'))
+    if (why === 'pace') return say(tr('The satellites are hidden, because time runs too fast to follow them.'))
+    const n = (x: number) => x.toLocaleString(locale)
+    if (why === '') return say(coarse.matches ? tr`${n(satellites.count)} active satellites, each a dot. Tap one for its name.` : tr`${n(satellites.count)} active satellites, each a dot. Point at one for its name.`)
+    const there = orbitersAt(toUnix(t))
+    say(there ? tr`Where each satellite was then is not known here, only how many objects were tracked around Earth: ${n(there.all)}.` : tr('There is no list of satellites for this date.'))
+  }
+  function switchSatellites() {
+    const button = $('#title').querySelector<HTMLButtonElement>('button[name=satellites]')
+    if (button) button.ariaPressed = String(settings.satellites)
+    satellites.lost = false
+    tellSatellites()
+  }
+  /** Says so once when they go away or come back while somebody looks at Earth. */
+  function watchSatellites() {
+    if (settings.satellites && satellites.here && missing() !== why && !ride && tour === null && !isDeep(target as BodyId) && camera.height < 1e6) tellSatellites()
+  }
+  function satellitesButton() {
+    const el = mainButton('satellites', tr('Satellites'), () => menu.set('satellites', !settings.satellites), 'details')
+    el.name = 'satellites'
+    el.ariaPressed = String(settings.satellites)
+    return el
+  }
+
   function refuse(text: string) {
     say(text)
     sound.play('no')
@@ -2319,6 +2379,7 @@ async function start() {
       redraw = true
       // Behind the open menu no time passes, and the clock and the buttons would wait for it.
       if (changed === 'clock') sinceText = 1
+      if (changed === 'satellites') switchSatellites()
       if (changed) showStates()
       document.documentElement.classList.toggle('no-ruler', !s.scale)
       if (changed === 'scale') measure()
@@ -2798,7 +2859,15 @@ async function start() {
     return best
   }
 
-  const dotAt = (x: number, y: number, reach: number) => row ? undefined : smallMoons?.nearest(...pointAt(x, y), reach / (innerHeight / 2))
+  const dotAt = (x: number, y: number, reach: number) => {
+    const at = [...pointAt(x, y), reach / (innerHeight / 2)] as const
+    return row ? undefined : smallMoons?.nearest(...at) ?? satellites.nearest(...at)
+  }
+  /** What is at a point of the screen. Satellites are in front of Earth, so its globe comes after them. */
+  const thingAtPoint = (x: number, y: number, reach: number, dots = reach) => {
+    const found = nearest(x, y, reach)
+    return found && found !== 'earth' ? found : dotAt(x, y, dots) ?? found
+  }
   /** Any star that shines there. The same rules as for their names: among the planets there are none, but for those of the constellation in view. */
   function starAt(x: number, y: number, finger: boolean) {
     const chart = figure()
@@ -2881,7 +2950,7 @@ async function start() {
     tap(x, y, finger) {
       if (clean) return void setClean(false)
       // A finger may miss a name by more than a dot, of which there can be hundreds.
-      const thing = finger && row?.down ? planetAt(x, y) : nearest(x, y, 14) ?? (finger ? nearest(x, y, 24, (id) => labels.reads(id)) : undefined) ?? dotAt(x, y, 14)
+      const thing = finger && row?.down ? planetAt(x, y) : thingAtPoint(x, y, 14) ?? (finger ? nearest(x, y, 24, (id) => labels.reads(id)) : undefined)
       const star = thing ? undefined : starAt(x, y, finger)
       const id = star === undefined ? thing : meetAt(star)
       const place = star === undefined ? undefined : sky.faintAt(star)
@@ -2900,7 +2969,7 @@ async function start() {
     },
     hover(x, y) {
       pointed = x === null ? null : [x, y]
-      const id = x === null ? undefined : nearest(x, y, 12) ?? dotAt(x, y, 8) ?? pointedAt(x, y)
+      const id = x === null ? undefined : thingAtPoint(x, y, 12, 8) ?? pointedAt(x, y)
       labels.hovered = id ?? null
       canvas.classList.toggle('over', id !== undefined)
     },
@@ -3268,6 +3337,10 @@ async function start() {
 
     smallMoons?.draw(t, settings.belts && !plain, rate() / DAY, (planet, km) => (km * pxPerKm) / (k * length(sub(system.position(planet, t), eye))), menu.open ? 1 : fade, f)
 
+    const earth = system.position('earth', t)
+    satellites.draw(t, settings.satellites && !chart && !plain && tour === null ? aids : 0, rate(), camera.height, Math.max(0.1, 1 + toView(earth, focus, basis)[2] * camera.k) / pxPerKm, menu.open ? 1 : fade, f, earth)
+    watchSatellites()
+
     front.mesh.visible = flash !== null
     if (flash) front.set(circle(flash.center, radiusAt(flash, t), focus, camera.height), 1, 0, false, f)
 
@@ -3514,7 +3587,7 @@ async function start() {
   const before = history.state as Entry | null
   const asked = readView(before?.view ?? location.hash)
   if (asked && needsRest(asked)) await loadRest()
-  if (needsCatalog(before?.view ?? location.hash)) await loadStars(before?.view ?? location.hash)
+  if (needsNames(before?.view ?? location.hash)) await loadNames(before?.view ?? location.hash)
   render()
   measure()
   Object.assign(center, middle())
@@ -3522,10 +3595,10 @@ async function start() {
   /** Whether the address asked for a view of its own. */
   function readAddress({ hash, pathname }: { hash: string; pathname: string }): boolean {
     awaited = null
-    if (needsCatalog(hash)) {
+    if (needsNames(hash)) {
       awaited = {}
       addressed = ''
-      whenNumbered(hash, () => readAddress({ hash, pathname }))
+      whenNamed(hash, () => readAddress({ hash, pathname }))
       return true
     }
     const view = readView(hash)

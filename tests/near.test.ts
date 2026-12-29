@@ -59,7 +59,7 @@ describe('what circles Earth', () => {
     const { tilt } = setsOf('tiangong', system)!.at(at('2023-06-01'))
     expect(tilt).toBeGreaterThan(41)
     expect(tilt).toBeLessThan(43)
-    // GOES-19 took over the place of GOES East at 75.2° west on April 7, 2025: https://www.nesdis.noaa.gov/news/goes-19-now-goes-east
+    // Its place in the east: 75.2° west, by section 2 of https://www.ospo.noaa.gov/resources/documents/GOES-RSeriesDataBook.pdf.
     expect(value('goes', 'Stands above the equator at', '2026-06-01')).toMatch(/^75\.[0-3]?\d*° west$|^75° west$/)
     expect(Math.abs(altitude('goes', at('2026-06-01'), system) - 35786)).toBeLessThan(60)
   })
@@ -97,8 +97,12 @@ describe('what circles Earth', () => {
   test('the orbit turns as published, and is a circle in its plane', () => {
     const t = setsOf('iss', system)!.meta.end + 1
     const ring = ringOf(orbitOf('iss')!, t, system)!
-    // NASA: the orbit of the ISS turns by about 5° a day westward, https://spaceflight.nasa.gov/station/flash/iss_attitude.html calls that nodal regression.
-    expect(ring.turn).toBeCloseTo(-5, 0)
+    // By the first term of the formula for it, with how flat Earth is, J2, from the model WGS 84.
+    const J2 = 1.08263e-3
+    const [wide] = physical('earth')!.radii!
+    const perDay = -1.5 * J2 * (wide / ring.km) ** 2 * Math.sqrt(physical('earth')!.gm! / ring.km ** 3) * Math.cos(ring.tilt / DEG) * 86400 * DEG
+    expect(ring.turn / perDay).toBeCloseTo(1, 2)
+    expect(ring.turn).toBeLessThan(-4.5)
     expect(heightOf(ring)).toBeGreaterThan(400)
     expect(heightOf(ring)).toBeLessThan(440)
     const normal = cross(...ring.axes)
@@ -149,7 +153,6 @@ test('the axes of published orbits turn with the equator of the day', () => {
 })
 
 test('Earth hides the Sun from the ISS for a good third of every orbit, and nowhere in space', () => {
-  // Around the solstices, its orbit can stay in the light all along. In fall it does not.
   const t = at('2026-10-01T00:00:00Z')
   const north = bodyAxes('earth', t)[2]
   const earth = system.position('earth', t)
@@ -168,12 +171,16 @@ test('Earth hides the Sun from the ISS for a good third of every orbit, and nowh
   expect(lit(1.3e6, 0)).toBe(0)
   expect(lit(1.6e6, 0)).toBeGreaterThan(0.1)
   expect(lit(1.6e6, 0)).toBeLessThan(0.4)
-  // NASA: "about 35 minutes" of 92 in the dark, https://www.nasa.gov/image-article/space-station-orbits-into-sunrise/
   const steps = 2000
   const dark = Array.from({ length: steps }, (_, i) => {
     const at = t + (i / steps) * 0.06458
     return system.sunlit(system.position('iss', at), 'earth', bodyAxes('earth', at)[2], at)
   }).filter((x) => x === 0).length / steps
-  expect(dark).toBeGreaterThan(0.3)
-  expect(dark).toBeLessThan(0.41)
+  // The same from the shape of a round orbit in a shadow like a tube, by the angle between the Sun and the plane of the orbit.
+  const [p, q] = [t, t + 0.01].map((x) => system.curve('iss').position(x))
+  const above = Math.abs(dot(unit(cross(p, q)), away))
+  const far = length(p)
+  const expected = Math.acos(Math.sqrt(far * far - wide * wide) / (far * Math.sqrt(1 - above * above))) / Math.PI
+  expect(expected).toBeGreaterThan(0.3)
+  expect(Math.abs(dark - expected)).toBeLessThan(0.01)
 })
