@@ -60,7 +60,7 @@ export const SHELVES: Shelf[] = [
     ['others', 'Other constellations', (x) => figureOf(x.id) !== undefined && !figureOf(x.id)!.sun],
   ]),
   shelf('galaxy', 'Milky Way', 'All of the Milky Way', 'galaxy, spiral arms', [
-    ['whole', 'Galaxy and visible stars', (x) => ['stars', 'galaxy'].includes(x.id)],
+    ['whole', 'Galaxy and visible stars', (x) => ['stars', 'ages', 'galaxy'].includes(x.id)],
     ['arms', 'Spiral arms', (x) => vistaOf(x.id)?.kind === 'Spiral arm'],
     ['clusters', 'Star clusters', (x) => vistaOf(x.id)?.kind === 'Star cluster'],
     ['center', 'Around the black hole', (x) => x.id === 'sgra' || parentOf(x) === 'sgra'],

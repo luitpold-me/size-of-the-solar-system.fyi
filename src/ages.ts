@@ -6,6 +6,7 @@
  */
 import type { Vec3 } from './ephemeris.ts'
 import { GALACTIC } from './galactic.ts'
+import type { Axes } from './rotation.ts'
 import { RANGE } from './time.ts'
 
 /** So many years into the past and into the future. */
@@ -80,4 +81,11 @@ export const LOST = 0.3
 export function trust(off: number, years: number, away: number) {
   const x = Math.max(0, Math.min(1, ((off * Math.abs(years)) / away / LOST - 0.8) / 0.4))
   return 1 - x * x * (3 - 2 * x)
+}
+
+/** Directions that galactic longitude and latitude are counted from, as the Sun sees them so many years from now. */
+export function sunward(years: number): Axes {
+  const [cos, sin] = [Math.cos(TURN * years), Math.sin(TURN * years)]
+  const [center, ahead, north] = GALACTIC
+  return [center.map((x, i) => x * cos - ahead[i] * sin), ahead.map((x, i) => x * cos + center[i] * sin), north] as Axes
 }

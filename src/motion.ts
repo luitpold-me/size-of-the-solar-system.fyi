@@ -163,6 +163,15 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [{ part: 0, ms: 340, frames: bump(right(-2.8)) }],
     voice: [{ air: [1200, 600], start: 0, length: 0.45, loud: 0.09, pan: [0, -0.5] }, { knock: 900, start: 0.7, loud: 0.055 }],
   },
+  next: {
+    moves: [{ part: 0, ms: 340, frames: bump(right(2.8)) }],
+    voice: [{ air: [600, 1200], start: 0, length: 0.45, loud: 0.09, pan: [0, 0.5] }, { knock: 900, start: 0.7, loud: 0.055 }],
+  },
+  // The star moves on, and what it leaves behind follows.
+  ages: {
+    moves: [{ part: 3, ms: 420, frames: bump(right(2.4)) }, ...[1, 0, 2].map((part, i) => ({ part, ms: 380, late: 50 + i * 40, frames: bump(right(1.6)) }))],
+    voice: [{ air: [500, 1500], start: 0, length: 0.7, loud: 0.07, pan: [-0.4, 0.4] }, [494, 0.1, 0.5, 0.04, 587], [784, 0.45, 0.5, 0.04]],
+  },
   // Two bars that settle, one after the other. The button shows it once time runs, so it has no pitch of its own.
   pause: {
     moves: [0, 1].map((part) => ({ part, ms: 300, late: part * 60, frames: bump((x) => `scaleY(${1 - 0.26 * x})`) })),

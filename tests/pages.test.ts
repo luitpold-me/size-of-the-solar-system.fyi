@@ -21,7 +21,7 @@ describe('addresses', () => {
       .toEqual(['saturn', 'voyager-1', 'atlas-star', 'atlas', 'hydra-constellation', 'sagittarius-a', 'milky-way', 'iss'])
     // Files and pages of the site.
     for (const { address } of ROUTES) expect(thingAt(address)).toBeUndefined()
-    expect(ROUTES.map(({ address }) => address)).toEqual(['sizes', 'eight-planets-and-pluto', 'how-big-is-it', 'four-planets-in-twelve-years', 'moons-worth-a-visit', 'what-constellations-really-are'])
+    expect(ROUTES.map(({ address }) => address)).toEqual(['sizes', 'eight-planets-and-pluto', 'how-big-is-it', 'four-planets-in-twelve-years', 'moons-worth-a-visit', 'what-constellations-really-are', 'the-sky-in-a-million-years'])
     for (const taken of ['assets', 'objects', 'previews', 'imprint', 'privacy', '', '/']) expect(thingAt(taken)).toBeUndefined()
   })
 

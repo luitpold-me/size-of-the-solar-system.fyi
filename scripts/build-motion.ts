@@ -11,19 +11,21 @@ import catalog from '../src/data/catalog.json' with { type: 'json' }
 import index from '../src/data/faint.json' with { type: 'json' }
 import { cross } from '../src/elements.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
-import { FLAGS, MIDDLE, MOTION, TILE, TRUST, doubtOf, paceStep, stepOfDoubt, writeColumns } from '../src/faint-files.ts'
+import { FLAGS, MIDDLE, MOTION, TILE, doubtOf, paceStep, stepOfDoubt, writeColumns } from '../src/faint-files.ts'
 import { namesOf, unpackTile } from '../src/faint.ts'
 import { PARSEC_LY } from '../src/star-files.ts'
 import { NOWHERE, PACE, POLE, readStars } from '../src/stars.ts'
-import { add, length, scale, sub, unit } from '../src/system.ts'
+import { add, dot, length, scale, sub, unit } from '../src/system.ts'
 import { brightPlaces } from './bright-sources.ts'
-import { gaiaJob, type Row } from './download.ts'
+import { gaiaJob, paper, type Row } from './download.ts'
 import { faintPlaces } from './faint-sources.ts'
 
 /** km/s for one thousandth of an arcsecond per year at a distance of a thousand parsecs. */
 const ACROSS = 4.740470463
-/** Speeds from the older catalogs in HYG come without an error. This is the largest that is accepted from Gaia for a card. */
-const OLD_KMS = 2
+/** The largest error that is accepted for the speed on a card. */
+const GOOD_KMS = 2
+/** Speeds in HYG come without an error. For Capella, it is 7 km/s. */
+const OLD_KMS = 5
 /**
  * If the error of the speed only makes a star come a little early or late, by less than this share of the time, its way is still known.
  * Without this, nobody could be sure of a star that passes close to the Sun.
@@ -43,7 +45,7 @@ const middle = (values: number[]) => values.sort((a, b) => a - b)[values.length 
 // ---- speeds toward us or away ------------------------------------------------------------
 const rows: Map<string, Row> = await faintPlaces()
 const idOf = (tile: (typeof tiles)[number], i: number) => String((BigInt(tile.high[i]) << 32n) | BigInt(tile.low[i]))
-const isGood = (r: Row) => Boolean(r.rv) && +r.rv_error <= OLD_KMS && Math.abs(+r.rv) < 500
+const isGood = (r: Row) => Boolean(r.rv) && +r.rv_error <= GOOD_KMS && Math.abs(+r.rv) < 500
 /** What is not good enough for a card can still say where a star roughly was. */
 const silent = tiles.flatMap((tile) => Array.from(tile.hip, (_, i) => idOf(tile, i))).filter((id) => !rows.get(id)!.rv).sort()
 const older = new Map<string, Row>()
@@ -58,21 +60,31 @@ const good = [...rows.values()].filter(isGood)
 const SPREAD = Math.sqrt(good.reduce((sum, r) => sum + (+r.rv) ** 2, 0) / good.length)
 console.log(`${older.size} of ${silent.length} speeds that the fourth release lacks are in the third. Usual speed toward us or away: ${SPREAD.toFixed(1)} km/s`)
 
+/** What telescopes on the ground have measured, put together by Gontcharov 2006: above all for the brightest stars, for which Gaia is too sensitive. By their number in Hipparcos. */
+const ground = new Map((await paper('III/252/table8', ['HIP', 'RV', 'e_RV'])).filter((r) => /^\d+$/.test(r[0]) && r[1] && r[2]).map(([hip, away, off]) => [+hip, { away: +away, off: Math.max(0.1, +off) }]))
+
 const stars: Star[] = []
 /** For the stars that the eye sees. */
-const errors = new Map((await brightPlaces()).filter((r) => r.radial_velocity && +r.radial_velocity_error <= OLD_KMS).map((r) => [+r.hip, +r.radial_velocity_error]))
+const errors = new Map((await brightPlaces()).filter((r) => r.radial_velocity && +r.radial_velocity_error <= GOOD_KMS).map((r) => [+r.hip, +r.radial_velocity_error]))
 const hips = new Map<number, number>([...catalog.stars, ...catalog.named].map((r) => [+r[0], +r[1]]))
 const named = new Map(STARS.map((s) => [s.at, s]))
 const letters = new Map(catalog.stars.map((r) => [+r[0], r]))
 for (let at = 0; at < table.count; at++) {
   const [s, row] = [named.get(at), letters.get(at)]
   const number = hips.get(at)
+  const place = three(table.place, at)
+  // Their own gravity stretches the light of white dwarfs, so that they seem to race away. Van Maanen's Star has 263 km/s in every old catalog.
+  const dwarf = table.older[at] > 0 && table.look[at * 2] > 10_000 && table.look[at * 2 + 1] < 900
+  const [measured, there] = [dwarf ? { away: 0, off: SPREAD } : table.older[at] ? ground.get(number ?? 0) : undefined, unit(place)]
+  const way = three(table.way, at).map((x) => x / 50) as Vec3
   stars.push({
-    at, id: s?.id ?? (number ? `hip-${number}` : row ? `${row[2] ? `hr-${row[2]}` : ''}` : ''), name: s?.name ?? '', place: three(table.place, at), way: three(table.way, at).map((x) => x / 50) as Vec3, magnitude: table.look[at * 2] / 1000,
-    off: table.older[at] === 2 ? SPREAD : table.older[at] ? OLD_KMS : errors.get(number ?? 0) ?? OLD_KMS, error: table.error[at], disturbed: false, doubt: 0,
+    at, id: s?.id ?? (number ? `hip-${number}` : row ? `${row[2] ? `hr-${row[2]}` : ''}` : ''), name: s?.name ?? '', place, magnitude: table.look[at * 2] / 1000,
+    way: measured ? add(way, scale(there, measured.away - dot(way, there))) : way,
+    off: measured ? measured.off : table.older[at] === 2 ? SPREAD : table.older[at] ? OLD_KMS : errors.get(number ?? 0) ?? GOOD_KMS, error: table.error[at], disturbed: false, doubt: 0,
   })
 }
-const count = { good: 0, rough: 0, older: 0, none: 0 }
+console.log(`Of ${table.count} stars for the eye, ${stars.filter((_, i) => table.older[i] && ground.has(hips.get(i) ?? 0)).length} have their speed from the ground`)
+const count = { good: 0, rough: 0, older: 0, ground: 0, none: 0 }
 for (const [key, tile] of tiles.entries()) for (let i = 0; i < tile.table.count; i++) {
   const place = three(tile.table.place, i)
   const [r, id] = [rows.get(idOf(tile, i))!, idOf(tile, i)]
@@ -80,7 +92,8 @@ for (const [key, tile] of tiles.entries()) for (let i = 0; i < tile.table.count;
   let away = isGood(r) ? +r.rv : 0
   if (isGood(r)) count.good++
   else {
-    const [speed, error, from] = r.rv ? [+r.rv, +r.rv_error, 'rough' as const] : older.has(id) ? [+older.get(id)!.radial_velocity, +older.get(id)!.radial_velocity_error, 'older' as const] : [0, Infinity, 'none' as const]
+    const [speed, error, from] = r.rv ? [+r.rv, +r.rv_error, 'rough' as const] : older.has(id) ? [+older.get(id)!.radial_velocity, +older.get(id)!.radial_velocity_error, 'older' as const]
+      : ground.has(tile.hip[i]) ? [ground.get(tile.hip[i])!.away, ground.get(tile.hip[i])!.off, 'ground' as const] : [0, Infinity, 'none' as const]
     if (error < SPREAD && Math.abs(speed) < 500) {
       away = speed
       off = error
@@ -112,24 +125,22 @@ for (const [n, s] of stars.entries()) {
   const across = worse * Math.hypot(s.error * v * aside, s.error * ACROSS)
   const [along, beside] = [Math.hypot(worse * s.off * toward, across * aside), Math.hypot(worse * s.off * aside, across * toward)]
   const doubt = along < EARLY * v ? beside : Math.hypot(along, beside)
-  // The speeds of the stars that the eye sees are whole numbers of fiftieths of a km/s.
-  if (n < table.count) s.doubt = stepOfDoubt(Math.hypot(doubt, 0.01))
-  else {
-    s.doubt = stepOfDoubt(doubt)
-    // A fast star needs steps that reach that far.
-    while (Math.max(...s.way.map(Math.abs)) / paceStep(s.doubt) >= MIDDLE - 1) s.doubt++
-    s.way = s.way.map((x) => Math.round(x / paceStep(s.doubt)) * paceStep(s.doubt)) as Vec3
-  }
+  // Those of the stars that the eye sees were whole numbers of fiftieths of a km/s.
+  s.doubt = stepOfDoubt(n < table.count ? Math.hypot(doubt, 0.01) : doubt)
+  // A fast star needs steps that reach that far.
+  while (Math.max(...s.way.map(Math.abs)) / paceStep(s.doubt) >= MIDDLE - 1) s.doubt++
+  s.way = s.way.map((x) => Math.round(x / paceStep(s.doubt)) * paceStep(s.doubt)) as Vec3
 }
 const half = doubtOf(middle(stars.map((s) => s.doubt)))
 console.log(`Half of the speeds are right to within ${half.toFixed(2)} km/s`)
 
 // ---- the files ---------------------------------------------------------------------------
-const faint = stars.slice(table.count)
-const write = async (name: string, file: Uint8Array) => { const packed = gzipSync(file, { level: 9 }); await writeFile(`src/data/faint/${name}.bin`, packed); console.log(name, packed.length, 'bytes') }
-const doubts = (some: Star[]) => some.map((s) => s.doubt)
-await write('motion', writeColumns(MOTION, faint.length, { ...Object.fromEntries((['x', 'y', 'z'] as const).map((axis, k) => [axis, faint.map((s) => Math.round(s.way[k] / paceStep(s.doubt)) + MIDDLE)])) as Record<'x' | 'y' | 'z', number[]>, doubt: doubts(faint) }))
-await write('trust', writeColumns(TRUST, table.count, { doubt: doubts(stars.slice(0, table.count)) }))
+for (const [name, some] of [['naked', stars.slice(0, table.count)], ['motion', stars.slice(table.count)]] as const) {
+  const [x, y, z] = [0, 1, 2].map((k) => some.map((s) => Math.round(s.way[k] / paceStep(s.doubt)) + MIDDLE))
+  const packed = gzipSync(writeColumns(MOTION, some.length, { x, y, z, doubt: some.map((s) => s.doubt) }), { level: 9 })
+  await writeFile(`src/data/faint/${name}.bin`, packed)
+  console.log(name, packed.length, 'bytes')
+}
 
 // ---- moments -----------------------------------------------------------------------------
 const known = stars.filter((s) => Math.hypot(...s.place) < NOWHERE / 2).map((s) => ({ ...s, pace: s.way.map((x) => x * 50 * PACE) as Vec3 }))
@@ -139,8 +150,8 @@ const shown = (s: Known, years: number, ly: number) => trust(doubtOf(s.doubt) * 
 const brightness = (s: Known, ly: number) => s.magnitude + 5 * Math.log10(ly / PARSEC_LY / 10)
 
 const STEP = 10_000
-/** Those that pass closer than this are marked, light-years. The closest star of today is 4.2 away. */
-const CLOSE_LY = 3
+/** Those that pass within a parsec are marked. The closest star of today is a third farther away. */
+const CLOSE_LY = PARSEC_LY
 interface Pass { s: Known; years: number; ly: number }
 const passes: Pass[] = []
 /** The brightest star at each step. */
@@ -193,12 +204,22 @@ console.log(`Shown, by millions of years, at most ${LOST * 100}% off:\n${show.jo
 const peaks = reigns.filter((r) => r.from < r.peak && r.peak < r.to).sort((a, b) => a.magnitude - b.magnitude).filter((r, i, all) => all.findIndex((o) => o.s === r.s) === i)
 const numbers = new Map(known.map((s) => [s, s.at]))
 const moments = {
-  /** Who passes the Sun: its number, the year from now, and how close, light-years. */
-  passes: close.filter((c) => c.ly < CLOSE_LY).map(({ s, years, ly }) => [numbers.get(s)!, Math.round(years / 1000) * 1000, +ly.toFixed(2)]).sort((a, b) => a[1] - b[1]),
+  /** Who passes the Sun, with only the closest of those that travel together: its number, the year from now, and how close, light-years. */
+  passes: close.filter((c) => c.ly < CLOSE_LY && !close.some((o) => o.ly < c.ly && Math.abs(o.years - c.years) < 5000 && Math.abs(o.ly - c.ly) < 0.3)).map(({ s, years, ly }) => [numbers.get(s)!, Math.round(years / 1000) * 1000, +ly.toFixed(2)]).sort((a, b) => a[1] - b[1]),
   /** Who is the brightest star of the sky at its best: its number, the year from now, and its magnitude. */
   peaks: peaks.map((r) => [numbers.get(r.s)!, r.peak, +r.magnitude.toFixed(1)]).sort((a, b) => a[1] - b[1]),
   /** Who is the brightest star from which year on. */
   brightest: reigns.map((r) => [r.from, numbers.get(r.s)!]),
+  /** How many the eye sees from here five million years ago, today, and in five million years, as far as they are known. */
+  eye: [seen[0].eye, seen[seen.length >> 1].eye, seen.at(-1)!.eye],
+  /** How many are within 100 light-years today, how many of those still are in five million years, and how many are by then. */
+  near: [seen[seen.length >> 1].near, known.filter((s) => Math.hypot(...s.place) < 100 && at(s, MOST_YEARS) < 100 && shown(s, MOST_YEARS, at(s, MOST_YEARS)) > 0.5).length, seen.at(-1)!.near],
+  /** Of those among them that only binoculars show today, if they have more than a long number. */
+  names: {} as Record<number, string>,
+}
+for (const n of [...moments.passes.map(([n]) => n), ...moments.peaks.map(([n]) => n), ...moments.brightest.map(([, n]) => n)]) {
+  const { name } = stars[n]
+  if (n >= table.count && !name.startsWith('Gaia')) moments.names[n] = name
 }
 await writeFile('src/data/moments.json', `${JSON.stringify(moments)}\n`)
 console.log(`${moments.passes.length} passes, ${moments.peaks.length} peaks, ${moments.brightest.length} times with another brightest star`)

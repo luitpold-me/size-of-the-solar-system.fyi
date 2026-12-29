@@ -4,7 +4,7 @@ import { RANGE, fromUnix } from '../src/time.ts'
 
 const view: View = {
   mode: 'free', at: 'saturn', card: 'titan', km: 812345.678, offset: [-1234567.89, 0.4, 98765.4321], yaw: -2.123456, pitch: 0.654321,
-  t: fromUnix(Date.UTC(2026, 11, 24, 18, 30, 15, 250) / 1000), speed: -86400, paused: false, light: null,
+  t: fromUnix(Date.UTC(2026, 11, 24, 18, 30, 15, 250) / 1000), speed: -86400, paused: false, light: null, years: null,
 }
 
 test('a link brings back the view, finer than a pixel', () => {
@@ -67,4 +67,16 @@ test('the first and the last moment can be shared', () => {
   for (const t of [RANGE.start, RANGE.end]) {
     expect(readView(writeView({ ...view, at: 'earth', card: null, t }))?.t, String(t)).toBeCloseTo(t, 7)
   }
+})
+
+test('a link to another time among the stars has years, and nothing that only belongs to today', () => {
+  const far: View = { ...view, at: 'star-vega', card: 'star-vega', t: null, years: 1_279_000, speed: 10_000 * 365.25 * 86400, paused: true }
+  const link = writeView(far)
+  expect(link).toContain('years=1279000')
+  expect(link).not.toContain('time=')
+  expect(readView(link)).toMatchObject({ years: 1_279_000, t: null, speed: far.speed, paused: true })
+  // Today is a year, too: the timeline is open.
+  expect(readView(writeView({ ...far, years: 0 }))!.years).toBe(0)
+  for (const years of ['5000001', '-6e6', 'x', '']) expect(readView(link.replace('1279000', years))!.years).toBe(null)
+  expect(readView(`${link}&time=2026-12-24T00:00:00Z&flash=sun&after=5`)).toMatchObject({ t: null, light: null, years: 1_279_000 })
 })

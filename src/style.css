@@ -24,7 +24,7 @@
   /* Read by the script, which places the middle of the view. */
   --layout: wide;
 }
-:root.no-ruler { --ruler: 0px; --above: 28px; }
+:root.no-ruler:not(.ages) { --ruler: 0px; --above: 28px; }
 /* Only for screen readers. */
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
@@ -38,7 +38,7 @@ button { background: none; border: 0; cursor: pointer; touch-action: manipulatio
 button svg { display: block; flex: none; width: 22px; height: 22px; fill: currentColor; }
 #panel .body:focus, #title:focus, #menu h1:focus { outline: none; }
 /* Controls are pressed, not read. Facts and notes on the cards stay selectable. */
-button, summary, #bar, #title, #scale, #labels, #messages, #tip, #sideways { -webkit-user-select: none; user-select: none; }
+button, summary, #bar, #title, #scale, #ages, #labels, #messages, #tip, #sideways { -webkit-user-select: none; user-select: none; }
 input { -webkit-user-select: text; user-select: text; }
 
 @supports selector(::-webkit-scrollbar) {
@@ -265,10 +265,10 @@ sup a:last-child { padding-right: 9px; }
 @media (hover: hover) { sup a:hover { color: var(--signal); } }
 
 /* ---- the ruler: how much space the screen shows ---- */
-#scale { position: fixed; inset: auto 0 0; height: var(--zone); border-top: 1px solid #fff; background: #000; cursor: ew-resize; touch-action: none; --way: stays; }
-.no-ruler #scale { visibility: hidden; border: 0; }
-#scale .track { position: absolute; inset: 0; }
-#scale .track:focus-visible { outline-offset: -3px; }
+:is(#scale, #ages) { position: fixed; inset: auto 0 0; height: var(--zone); border-top: 1px solid #fff; background: #000; cursor: ew-resize; touch-action: none; --way: stays; }
+.no-ruler:not(.ages) #scale { visibility: hidden; border: 0; }
+:is(#scale, #ages) .track { position: absolute; inset: 0; }
+:is(#scale, #ages) .track:focus-visible { outline-offset: -3px; }
 .ticks { position: absolute; left: 0; top: 0; width: 100%; height: 12px; overflow: visible; fill: none; stroke: #fff; stroke-width: 1; pointer-events: none; }
 .ticks .minor { opacity: 0.4; }
 .stop { position: absolute; left: 0; top: 16px; display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 8px; font-size: 13px; line-height: 32px; white-space: nowrap; }
@@ -284,6 +284,14 @@ sup a:last-child { padding-right: 9px; }
 .flag p { position: absolute; left: -1px; bottom: 13px; pointer-events: auto; display: flex; align-items: baseline; height: 32px; padding: 2px 11px 0; background: var(--signal); color: #000; line-height: 32px; white-space: nowrap; }
 .flag.left p { left: auto; right: -1px; }
 .flag b { font-size: 17px; font-weight: 600; }
+/* The years among the stars, in the place of the ruler, also for those who have switched that off. */
+#ages, .ages #scale { visibility: hidden; }
+.ages #ages { visibility: visible; }
+#ages .line { position: absolute; left: 50%; top: 0; width: 0; height: 100%; pointer-events: none; }
+#ages .ticks { width: 1px; }
+/* Yellow for a star that passes the Sun, white for the brightest one of the sky. */
+.moment { position: absolute; left: -4px; top: -5px; width: 9px; height: 9px; border: 2px solid #000; background: #fff; rotate: 45deg; }
+.moment.pass { background: var(--signal); }
 .flag p > span { display: none; }
 .awake .flag p > span { display: flex; align-items: baseline; }
 .flag svg { align-self: center; width: 17px; height: 17px; margin: 0 6px 2px 14px; fill: currentColor; }
@@ -312,7 +320,7 @@ sup a:last-child { padding-right: 9px; }
 @keyframes hang { from { clip-path: inset(calc(-1 * var(--drop)) -14px 100% 100%); } 40% { clip-path: inset(calc(-1 * var(--drop)) -14px 0 100%); } to { clip-path: inset(calc(-1 * var(--drop)) -14px 0 0); } }
 
 /* Nothing but space. The names are hidden by their opacity alone, because each of them says itself whether it can be seen. */
-.clean :is(#bar, #title, #labels, #scale, #hint, #panel, #center, #pivot, #craft) { opacity: 0 !important; visibility: hidden; transition: opacity 0.4s, visibility 0.4s; }
+.clean :is(#bar, #title, #labels, #scale, #ages, #hint, #panel, #center, #pivot, #craft) { opacity: 0 !important; visibility: hidden; transition: opacity 0.4s, visibility 0.4s; }
 .clean #status { background: var(--plate); color: var(--ink); font-size: 15px; font-weight: 400; }
 
 /* What a stop of the tour through the controls is about. A focus ring looks different, so that it can still be found. */
@@ -320,7 +328,7 @@ sup a:last-child { padding-right: 9px; }
 @keyframes here { 50% { outline-color: transparent; } }
 
 /* The first flight has the screen for itself, except for what makes a noise. */
-.touring :is(#bar, #title, #scale, #messages, #panel, #center) { visibility: hidden; }
+.touring :is(#bar, #title, #scale, #ages, #messages, #panel, #center) { visibility: hidden; }
 .touring #music { position: fixed; top: calc(var(--edge) + var(--high)); right: calc(var(--edge) + var(--right)); min-width: var(--touch); visibility: visible; }
 .touring #view { pointer-events: none; }
 #tour { position: fixed; inset: auto 0 calc(28px + var(--low)); z-index: 2; display: grid; justify-items: center; padding-inline: 20px; text-align: center; pointer-events: none; }
@@ -491,7 +499,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 /* Phones and small windows: what the thumb needs is at the bottom, and the time at the top. */
 @media (max-width: 940px) {
   :root { --edge: 0px; --text: 16px; --touch: 44px; --bar: calc(52px + var(--low)); --ruler: 42px; --above: 52px; --layout: tall; }
-  :root.no-ruler { --above: 20px; }
+  :root.no-ruler:not(.ages) { --above: 20px; }
   #bar { inset: auto 0 0; height: var(--bar); padding: 0 max(4px, (100vw - 560px) / 2); background: var(--ground); }
   .end { display: contents; }
   #views, #links { flex: 3; background: none; }
@@ -545,7 +553,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #center > svg { width: 16px; height: 16px; }
 
   /* The ruler runs below the flag, which stays in the middle, under the thumb. */
-  #scale { bottom: var(--bar); height: var(--ruler); background: var(--ground); --way: moves; }
+  :is(#scale, #ages) { bottom: var(--bar); height: var(--ruler); background: var(--ground); --way: moves; }
   .moves .flag p { left: 0; translate: -50%; }
   .ticks { height: 10px; }
   .stop { top: 11px; height: 28px; padding: 0 6px; font-size: 12px; line-height: 28px; }
@@ -632,7 +640,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* The text of a stop can be higher than the screen, and what leads on stays in view. */
   #title.read { max-height: calc(100dvh - var(--zone) - var(--high) - var(--touch) - 56px); margin-left: -8px; padding-left: 8px; overflow: auto; overscroll-behavior: contain; pointer-events: auto; }
   #title.read .act { position: sticky; bottom: 0; }
-  #scale { bottom: 0; height: var(--zone); background: #000; }
+  :is(#scale, #ages) { bottom: 0; height: var(--zone); background: #000; }
   #panel { inset: calc(var(--high) + var(--touch)) auto calc(var(--zone) + 1px) 0; z-index: 1; width: calc(var(--side) + var(--left)); animation-name: drop; }
   #panel header { padding: 10px 56px 8px calc(20px + var(--left)); }
   #panel .body { padding: 0 20px 8px calc(20px + var(--left)); }
@@ -679,7 +687,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* The rings let through what is behind the canvas, and that has to stay black. */
   #view { background: #000; forced-color-adjust: none; }
   /* What lies on black space keeps its colors. Elsewhere, plates are gone that say what is on. */
-  #title, #scale, #labels, #messages, #tour, #bar, #center { forced-color-adjust: none; color: #fff; }
+  #title, #scale, #ages, #labels, #messages, #tour, #bar, #center { forced-color-adjust: none; color: #fff; }
   .swatch::before { forced-color-adjust: none; }
   summary::after { forced-color-adjust: none; color: CanvasText; }
   .switch i { border: 1px solid; }

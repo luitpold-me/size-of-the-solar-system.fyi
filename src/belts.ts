@@ -64,6 +64,11 @@ export class Belts {
     this.ask({ file: new URL(swarmFile, document.baseURI).href })
   }
 
+  /** Until they are drawn again. */
+  hide() {
+    for (const c of this.clouds) c.mesh.visible = false
+  }
+
   /**
    * `chosen` is the group whose card is open, `strength` how much of their light they have, 0 to 1, `height` what the view shows at its focus and `kmPerPx` its scale at the
    * distance of the Sun, and `fade` the share of a change to make in this frame.

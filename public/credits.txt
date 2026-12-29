@@ -236,6 +236,15 @@ Invisible borders
   Oort cloud          Range of distances from NASA
 
 
+Stars over time (moments.json, faint/motion.bin, faint/naked.bin)
+
+  Calculated from the stars for the eye and for binoculars, see below, under the same terms, with speeds from Gaia DR3 and
+  DR4 (ESA/Gaia/DPAC, with the acknowledgment above) and from
+  Gontcharov 2006, Astronomy Letters 32, 759, https://arxiv.org/abs/1606.08053, from VizieR.
+  Pull of the Milky Way: numbers of Bovy 2017, https://arxiv.org/abs/1610.07610, and McKee et al. 2015,
+  https://arxiv.org/abs/1509.05334. Compared with Dybczynski et al. 2022, https://arxiv.org/abs/2206.11047.
+
+
 Edge of the map (edge.json)
 
   Calculated from the stars for binoculars, see below, under the same terms.

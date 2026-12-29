@@ -23,6 +23,7 @@ Zoom out far enough, and you see next to nothing. The planets are all there, the
 - **Go anywhere**, from the craters of [Phobos](https://size-of-the-solar-system.fyi/phobos/) to the whole [Milky Way](https://size-of-the-solar-system.fyi/milky-way/), without a break in between.
 - **Look through everything there is**, like moons by their size, the nearest stars, stars with planets, or how far away the spacecraft are today. The disks in these lists are at true scale, too.
 - **Pick any day** between 1950 and 2100. Planets, moons, and spacecraft are where they were then, or where NASA expects them to be.
+- **Wait a million years** and watch the [stars move](https://size-of-the-solar-system.fyi/stars-over-time/), the constellations fall apart, and Gliese 710 pass the Sun.
 - **Ride along with sunlight** at its true speed. It needs about four hours to reach Neptune, but you may fast-forward.
 - **Follow 22 spacecraft** and be there for their flybys, like [Voyager 2](https://size-of-the-solar-system.fyi/voyager-2/) at Neptune. See 16 of them up close, a few meters away.
 - **Pull a [constellation](https://size-of-the-solar-system.fyi/orion/) apart** and see how far its stars are from each other.
@@ -47,7 +48,7 @@ It works on phones, by keyboard, and after the first visit even without a connec
 ## Two rules
 
 1. **True scale, always.** You can't enlarge the planets, not even as an option.
-2. **Nothing made up.** Every value, image, and motion has a source you can open. What nobody knows is shown as unknown, and what has no data for a day is not shown. The only exception is the dust that passes by as you move. It is an effect to make motion visible, and you can turn it off.
+2. **Nothing made up.** Every value, image, and motion has a source you can open. What nobody knows is shown as unknown, and what has no data for a day is not shown. There are two exceptions. The dust that passes by as you move is an effect to make motion visible, and you can turn it off. And millions of years away, the places of stars are calculated from how they move today, and the view says so all the time.
 
 Tests compare the positions with [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/). The planets stay within 1.2 km of it. How far everything else can be off is written down under [known limits](docs/known-limits.md).
 

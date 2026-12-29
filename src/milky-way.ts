@@ -1,6 +1,6 @@
 /** The Milky Way, our galaxy: as a band in the sky, seen from the Sun. */
 import * as THREE from 'three'
-import { GALACTIC } from './galactic.ts'
+import { sunward } from './ages.ts'
 import { widest } from './maps.ts'
 import { material, type Frame } from './scene.ts'
 import { dot } from './system.ts'
@@ -74,13 +74,13 @@ export class Band {
     }
   }
 
-  /** `away` is how far the eye is from the Sun, in light-years. */
-  set({ basis: { right, up, forward }, height, k }: Frame, share: number, away: number) {
+  /** `away` is how far the eye is from the Sun, in light-years. `years` from now, the Sun is elsewhere on its way around the center, and sees that in another direction. */
+  set({ basis: { right, up, forward }, height, k }: Frame, share: number, away: number, years: number) {
     const light = CALM * share * (1 - Math.max(0, Math.min(1, Math.log(away / NEAR) / Math.log(FAR / NEAR))))
     if (light > 0.004) this.load()
     this.mesh.visible = light > 0.004 && this.own.uMap.value !== null
     if (!this.mesh.visible) return
-    const [x, y, z] = GALACTIC
+    const [x, y, z] = sunward(years)
     this.own.uTurn.value.set(dot(x, right), dot(x, up), dot(x, forward), dot(y, right), dot(y, up), dot(y, forward), dot(z, right), dot(z, up), dot(z, forward))
     this.own.uTan.value = (height / 2) * k
     this.own.uLight.value = light * Math.min(1, (performance.now() - this.arrived) / APPEAR_MS)

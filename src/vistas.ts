@@ -24,13 +24,17 @@ export interface Vista {
   /** Where the free view looks. Missing: where it looks already. */
   ahead?: Vec3
 }
-export type VistaId = 'stars' | 'galaxy' | TraceId | ClusterId
+export type VistaId = 'stars' | 'ages' | 'galaxy' | TraceId | ClusterId
 
 // From the north, so that the disc lies level on the screen. The Sun stands to the left of the center and moves away from us.
 const LEVEL = add(scale(GALACTIC[1], Math.cos(0.85)), scale(GALACTIC[2], -Math.sin(0.85)))
 
 export const VISTAS: Vista[] = [
   { id: 'stars', name: tr('Stars we can see'), key: 'Stars we can see', kind: 'With the eye and binoculars, from Earth', also: 'Stars', rank: 2.35, viewKm: 2500 * LY_KM, middle: [0, 0, 0] },
+  {
+    id: 'ages', name: tr('Stars over time'), key: 'Stars over time', kind: 'Five million years, calculated', rank: 2.355, viewKm: 160 * LY_KM, middle: [0, 0, 0],
+    also: ['Time travel', 'Timeline', 'Future', 'Past', 'Million years', 'Motion of the stars'].join(' '),
+  },
   {
     id: 'galaxy', name: tr('Milky Way'), key: 'Milky Way', kind: 'Our galaxy', rank: 2.36, wide: true,
     also: ['Galaxy', 'Spiral arms', 'Cepheids', 'Open clusters', 'Globular clusters'].join(' '),

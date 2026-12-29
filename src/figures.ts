@@ -75,22 +75,23 @@ export function sunIn({ sun }: Figure, t: number, system: SolarSystem): [from: n
 }
 
 const shapes = new Map<FigureId, Shape>()
-export function shapeOf({ id, stars }: Figure, { place }: StarTable): Shape {
-  let shape = shapes.get(id)
-  if (!shape) {
-    const places = stars.map((i): Vec3 => [place[i * 3], place[i * 3 + 1], place[i * 3 + 2]])
-    const ways = places.map(unit)
-    let toward = ways[0]
-    // Every step goes toward the star farthest off, and each is shorter: this ends in the middle (Badoiu and Clarkson).
-    for (let i = 1; i < 300; i++) {
-      const far = ways.reduce((a, b) => (dot(a, toward) < dot(b, toward) ? a : b))
-      toward = unit(add(toward, scale(sub(far, toward), 1 / (i + 1))))
-    }
-    const known = stars.map((i, k) => ({ i, ly: length(places[k]) })).filter(({ ly }) => ly < NOWHERE / 2).sort((a, b) => a.ly - b.ly)
-    shape = { toward, reach: Math.acos(Math.min(...ways.map((w) => dot(w, toward)))), order: known.map(({ i }) => i), away: known.map(({ ly }) => ly) }
-    shapes.set(id, shape)
-  }
+export function shapeOf(figure: Figure, { place }: StarTable): Shape {
+  let shape = shapes.get(figure.id)
+  if (!shape) shapes.set(figure.id, shape = shapeAt(figure, (i) => [place[i * 3], place[i * 3 + 1], place[i * 3 + 2]]))
   return shape
+}
+/** With its stars at other places, light-years. */
+export function shapeAt({ stars }: Figure, placeOf: (star: number) => Vec3): Shape {
+  const places = stars.map(placeOf)
+  const ways = places.map(unit)
+  let toward = ways[0]
+  // Every step goes toward the star farthest off, and each is shorter: this ends in the middle (Badoiu and Clarkson).
+  for (let i = 1; i < 300; i++) {
+    const far = ways.reduce((a, b) => (dot(a, toward) < dot(b, toward) ? a : b))
+    toward = unit(add(toward, scale(sub(far, toward), 1 / (i + 1))))
+  }
+  const known = stars.map((i, k) => ({ i, ly: length(places[k]) })).filter(({ ly }) => ly < NOWHERE / 2).sort((a, b) => a.ly - b.ly)
+  return { toward, reach: Math.acos(Math.min(...ways.map((w) => dot(w, toward)))), order: known.map(({ i }) => i), away: known.map(({ ly }) => ly) }
 }
 
 /** Where to look and how high the view is, so that all points are in a part of the screen. Its width and height are shares of the height of the screen. */

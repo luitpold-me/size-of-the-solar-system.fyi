@@ -12,7 +12,7 @@ import { language, locale, tr } from './words.ts'
 const touch = () => matchMedia('(pointer: coarse)').matches
 
 /** What people can switch, the language if they picked one, units and clock, whether there is a ruler, how loud the music is, and whether the first flight is still to come. Kept in this browser only. */
-const DEFAULTS = { language: '' as '' | 'en' | 'vi', units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', scale: true, volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, dust: true, corners: true, faint: true, figures: false, details: false }
+const DEFAULTS = { language: '' as '' | 'en' | 'vi', units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', scale: true, volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, dust: true, corners: true, faint: true, trails: false, figures: false, details: false }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 const BASE = import.meta.env.BASE_URL
@@ -42,6 +42,7 @@ const VIEW: Switch[] = [
   { key: 'band', name: tr('Milky Way in the sky'), text: tr('The light of 1.7 billion faint stars, brighter than the eye sees it. In the free view, near the Sun.') },
   { key: 'dust', name: tr('Passing dust'), text: tr('When you fly or zoom, so that you can feel it. Only an effect: this dust is not real.') },
   { key: 'corners', name: tr('Darker corners'), text: tr('The picture fades a little toward its corners. Only an effect: space does not.') },
+  { key: 'trails', name: tr('Trails of the stars'), text: tr('Lines behind them that show where they came from. Only among the stars, when you travel through time.') },
   { key: 'figures', name: tr('Constellations'), text: tr('As star charts show them. They only look like this from near the Sun.') },
   { key: 'details', name: tr('Detailed cards'), text: tr('With mass, speed, and more.') },
 ]

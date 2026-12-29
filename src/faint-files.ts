@@ -55,8 +55,6 @@ export const SIGNS = { sign: { bytes: 1 } } satisfies Record<string, Column>
  * The better a speed is known, the finer are the steps that it is counted in, see `paceStep`.
  */
 export const MOTION = { x: { bytes: 2 }, y: { bytes: 2 }, z: { bytes: 2 }, doubt: { bytes: 1 } } satisfies Record<string, Column>
-/** The same for the stars that the eye sees, whose speeds are in another file. */
-export const TRUST = { doubt: { bytes: 1 } } satisfies Record<string, Column>
 export const FLAGS = {
   /** Nobody has measured how fast it comes closer or moves away. */
   across: 1,

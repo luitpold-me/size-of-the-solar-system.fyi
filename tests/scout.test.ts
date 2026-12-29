@@ -15,12 +15,12 @@ function skyOf(dots: Dot[]) {
   const inView = ({ x, y }: { x: number; y: number }) => Math.abs(x) < 1.5 && Math.abs(y) < 1.5
   const sky = {
     count: dots.length,
-    sightOf: (t: number) => ({ years: t }) as Sight,
-    survey({ years }: Sight, from: number, to: number, tell: (at: number, x: number, y: number, away: number) => void) {
+    sightOf: (t: number) => ({ move: { years: t } }) as Sight,
+    survey({ move: { years } }: Sight, from: number, to: number, tell: (at: number, x: number, y: number, away: number) => void) {
       asked.push(to - from)
       for (let i = from; i < to; i++) if (inView(at(i, years))) tell(i, at(i, years).x, at(i, years).y, dots[i].away)
     },
-    spot: (i: number, { years }: Sight) => (inView(at(i, years)) ? at(i, years) : null),
+    spot: (i: number, { move: { years } }: Sight) => (inView(at(i, years)) ? at(i, years) : null),
   }
   let known = dots.length
   const scout = new Scout(sky as unknown as Sky, () => known, (i) => dots[i].sign)

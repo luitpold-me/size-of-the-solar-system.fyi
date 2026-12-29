@@ -225,7 +225,7 @@ function withFiles(lost: (url: string) => boolean = () => false) {
   const heard = { shine: 0, moved: 0, failed: 0 }
   const faint: Faint = new Faint(new Supply(), {
     welcome: (star, body, record, table, i) => { met.push({ star, record }); greet(star, body, record, table, system, i) },
-    shine: () => heard.shine++, moved: () => heard.moved++, failed: () => heard.failed++,
+    shine: () => heard.shine++, goes: () => {}, paced: () => {}, moved: () => heard.moved++, failed: () => heard.failed++,
   })
   return { faint, asked, met, heard }
 }
