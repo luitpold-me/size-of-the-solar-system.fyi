@@ -118,6 +118,10 @@ test or the code has made needless.
 - "Farthest", "everything" and "always" need a point of view and a check against the known limits. "Largest" and
   "closest" have to hold for all there is, and not only for what is here. The text of a card must be true on every date
   from 1950 to 2100.
+- Look up a star in another catalog together with its brighter neighbors, also those that are not shown. Alone, a
+  companion gets the number, the type, and the planets of the star beside it.
+- Do not trust a very small distance from Gaia unless a second measurement agrees. A bad fit can make a star that is
+  far away look like one of our closest neighbors.
 - Licenses of two sources may not mix, and the license of a piece of music may not cover the samples in it. Listen for
   voices.
 - Sites that limit requests get few, large ones. When `BODIES` grows, rerun every build script that loops over it.
