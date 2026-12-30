@@ -1,7 +1,7 @@
 {
   "name": "size-of-the-solar-system",
   "private": true,
-  "version": "1.11.1",
+  "version": "1.12.0",
   "license": "MIT",
   "repository": "github:luitpold-me/size-of-the-solar-system.fyi",
   "bugs": {
@@ -29,11 +29,13 @@
     "data:faint": "node --max-old-space-size=8000 scripts/build-faint.ts",
     "data:fixtures": "node scripts/build-fixtures.ts",
     "data:flights": "node scripts/build-flights.ts",
+    "data:flybys": "node scripts/build-flybys.ts",
     "data:galaxy": "node scripts/build-galaxy.ts",
     "data:haze": "node scripts/build-haze.ts",
     "data:hole": "node scripts/build-hole.ts",
     "data:images": "node scripts/build-images.ts",
     "data:lists": "node scripts/build-lists.ts",
+    "data:motion": "node --max-old-space-size=8000 scripts/build-motion.ts",
     "data:music": "node scripts/build-music.ts",
     "data:moons": "node scripts/build-moons.ts",
     "data:near": "node scripts/build-near.ts",

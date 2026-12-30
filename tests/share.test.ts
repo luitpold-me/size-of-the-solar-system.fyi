@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest'
-import { readView, stopIn, writeView, type View } from '../src/share.ts'
+import { outOfRange, readView, stopIn, writeView, type View } from '../src/share.ts'
 import { RANGE, fromUnix } from '../src/time.ts'
 
 const view: View = {
   mode: 'free', at: 'saturn', card: 'titan', km: 812345.678, offset: [-1234567.89, 0.4, 98765.4321], yaw: -2.123456, pitch: 0.654321,
-  t: fromUnix(Date.UTC(2026, 11, 24, 18, 30, 15, 250) / 1000), speed: -86400, paused: false, light: null,
+  t: fromUnix(Date.UTC(2026, 11, 24, 18, 30, 15, 250) / 1000), speed: -86400, paused: false, light: null, years: null,
 }
 
 test('a link brings back the view, finer than a pixel', () => {
@@ -74,4 +74,18 @@ test('a link to a tour says at which stop', () => {
   expect(stopIn(`#${good}&stop=1`)).toBe(0)
   expect(stopIn(`${good}&stop=7`)).toBe(6)
   for (const bad of ['', '&stop=', '&stop=0', '&stop=-1', '&stop=1.5', '&stop=two', '&stop=Infinity']) expect(stopIn(good + bad), bad).toBeNull()
+})
+
+test('a link to another time among the stars has years, and nothing that only belongs to today', () => {
+  const far: View = { ...view, at: 'star-vega', card: 'star-vega', t: null, years: 1_279_000, speed: 10_000 * 365.25 * 86400, paused: true }
+  const link = writeView(far)
+  expect(link).toContain('years=1279000')
+  expect(link).not.toContain('time=')
+  expect(readView(link)).toMatchObject({ years: 1_279_000, t: null, speed: far.speed, paused: true })
+  // Today is a year, too: the timeline is open.
+  expect(readView(writeView({ ...far, years: 0 }))!.years).toBe(0)
+  for (const years of ['5000001', '-6e6', 'x', '']) expect(readView(link.replace('1279000', years))).toBe(null)
+  expect(outOfRange('#years=6000000')).toBe(true)
+  expect(outOfRange('#years=5000000')).toBe(false)
+  expect(readView(`${link}&time=2026-12-24T00:00:00Z&flash=sun&after=5`)).toMatchObject({ t: null, light: null, years: 1_279_000 })
 })

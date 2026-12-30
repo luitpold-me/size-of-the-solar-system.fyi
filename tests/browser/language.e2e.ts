@@ -43,6 +43,20 @@ test('somebody can pick Vietnamese, and the view stays where it is', async ({ pa
 test.describe('far from Greenwich', () => {
   test.use({ timezoneId: 'America/New_York' })
 
+  test('new units leave the time alone, also if somebody has only just stopped it', async ({ page }) => {
+    await page.goto('/#at=earth&view=free&km=30000&turn=30,20&time=1999-05-05T00:00:00Z&speed=3600')
+    await expect(page.locator('#title h1')).toHaveText('Earth')
+    await page.keyboard.press('Space')
+    await page.locator('#menu-button').click()
+    await page.getByRole('button', { name: 'Options' }).click()
+    const stopped = await page.evaluate(() => window.app.t)
+    await page.locator('summary', { hasText: 'Units' }).click()
+    await Promise.all([page.waitForEvent('load'), page.getByRole('radiogroup', { name: 'Units' }).locator('label', { hasText: 'US' }).click()])
+    await expect(page.locator('#title')).toContainText('miles')
+    await expect(page.locator('#clock')).toContainText('Paused')
+    expect(Math.abs((await page.evaluate(() => window.app.t)) - stopped)).toBeLessThan(1e-4)
+  })
+
   test('the clock shows the time of the visitor, with 24 or 12 hours, and units can be changed', async ({ page }) => {
     const clock = page.locator('#clock time')
     const detail = async () => {
@@ -136,13 +150,12 @@ test.describe('in a browser set to Vietnamese', () => {
       await page.keyboard.press('Escape')
     }
     // The longest that the clock can say, with a way back to now.
-    const buttons = page.locator('#time > button')
-    for (let i = 0; i < 4; i++) await buttons.nth(1).click()
+    for (let i = 0; i < 4; i++) await page.locator('#time [data-icon]').nth(1).click()
     await expect(page.locator('#clock')).toContainText('Chạy ngược')
-    await expect(buttons.filter({ visible: true })).toHaveCount(4)
-    const sizes = await buttons.evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map(({ width, right }) => [width, right]))
-    expect(Math.min(...sizes.map(([width]) => width))).toBeGreaterThan(35.9)
-    expect(Math.max(...sizes.map(([, right]) => right))).toBeLessThan(360.1)
+    await expect(page.locator('#time [data-icon]').filter({ visible: true })).toHaveCount(4)
+    const buttons = await page.locator('#time [data-icon]').evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map(({ width, right }) => [width, right]))
+    expect(Math.min(...buttons.map(([width]) => width))).toBeGreaterThan(35.9)
+    expect(Math.max(...buttons.map(([, right]) => right))).toBeLessThan(360.1)
     // In the row, the names stand in a column with room for a finger, in the order of the planets, and lines lead there.
     await page.keyboard.press('4')
     await expect(title(page)).toHaveText('Kích thước')

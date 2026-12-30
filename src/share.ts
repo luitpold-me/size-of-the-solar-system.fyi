@@ -1,3 +1,4 @@
+import { MOST_YEARS } from './ages.ts'
 import { THINGS, thingAt, type Thing } from './addresses.ts'
 import { info, isDeep, type BodyId } from './bodies.ts'
 import { MAX_HEIGHT, type Mode } from './camera.ts'
@@ -19,6 +20,8 @@ export interface View {
   pitch: number
   /** Null follows the present. */
   t: number | null
+  /** For the travel through time among the stars: so many years from now. Then `t` is null. */
+  years: number | null
   /** Seconds per second, also while paused. */
   speed: number
   paused: boolean
@@ -41,6 +44,7 @@ export function writeView(v: View) {
   if (v.offset.some((x) => Math.abs(x) > step)) parts.push(`from=${v.offset.map((x) => round(x, step)).join(',')}`)
   parts.push(`turn=${round(v.yaw * DEG, 1e-3)},${round(v.pitch * DEG, 1e-3)}`)
   if (v.t !== null) parts.push(`time=${new Date(Math.round(toUnix(v.t) * 1000)).toISOString()}`)
+  if (v.years !== null) parts.push(`years=${Math.round(v.years)}`)
   if (v.speed !== 1) parts.push(`speed=${v.speed}`)
   if (v.paused) parts.push('paused')
   if (v.light) {
@@ -56,9 +60,11 @@ export function stopIn(hash: string) {
   return Number.isInteger(stop) && stop > 0 ? stop - 1 : null
 }
 
-/** Whether a link asks for a date for which there is no data. */
+/** Whether a link asks for a date for which there is no data, or for more years than the stars are calculated for. */
 export function outOfRange(hash: string) {
-  const t = fromUnix(Date.parse(new URLSearchParams(hash.replace(/^#/, '')).get('time') ?? '') / 1000)
+  const q = new URLSearchParams(hash.replace(/^#/, ''))
+  if (q.has('years')) return Math.abs(Number(q.get('years'))) > MOST_YEARS
+  const t = fromUnix(Date.parse(q.get('time') ?? '') / 1000)
   return t < RANGE.start || t > RANGE.end
 }
 
@@ -85,6 +91,8 @@ export function readView(hash: string): View | null {
   const t = Number.isNaN(unix) ? null : fromUnix(unix)
   if (t !== null && !(t >= RANGE.start && t <= RANGE.end)) return null
 
+  const years = numbers('years', 1, MOST_YEARS)?.[0] ?? null
+  if (q.has('years') && years === null) return null
   const [after] = numbers('after', 1, 1e9) ?? [-1]
   const kind = body('ride') ? 'ride' : 'flash'
   const lit = body(kind)
@@ -92,7 +100,7 @@ export function readView(hash: string): View | null {
   // A ride starts at the Sun and needs a goal nearer than another star. Neither works without the moment it left, within our dates.
   const light = lit && left && !isDeep(lit) && !(kind === 'ride' && lit === 'sun') ? { kind, body: lit, after, back: !q.has('ahead') } as const : null
   return {
-    at, mode: mode as Mode, km, t, light, card: named('card'), speed: numbers('speed', 1, 4e7)?.[0] || 1, paused: q.has('paused'),
+    at, mode: mode as Mode, km, t: years === null ? t : null, years, light: years === null ? light : null, card: named('card'), speed: numbers('speed', 1, years === null ? 4e7 : 4e12)?.[0] || 1, paused: q.has('paused'),
     offset: (numbers('from', 3, MAX_HEIGHT * 4) ?? [0, 0, 0]) as Vec3, yaw: turn[0] / DEG, pitch: turn[1] / DEG,
   }
 }

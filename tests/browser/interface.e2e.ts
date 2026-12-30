@@ -297,7 +297,9 @@ test('on a phone on its side, the date keeps clear of the buttons', async ({ pag
     await frames(page, 4)
     const gap = await page.evaluate(() => {
       const text = document.createRange()
-      text.selectNodeContents(document.querySelector('#clock')!)
+      // What only screen readers get takes no room.
+      text.setStartBefore(document.querySelector('#clock time')!)
+      text.setEndAfter(document.querySelector('#clock span')!)
       return document.querySelector('#now svg')!.getBoundingClientRect().left - text.getBoundingClientRect().right
     })
     expect(gap, `${width} px`).toBeGreaterThan(0)
@@ -334,19 +336,18 @@ for (const width of [360, 390, 412]) {
     const problems = () => page.evaluate(() => {
       const found: string[] = []
       if (document.documentElement.scrollWidth > innerWidth) found.push('page is wider than the screen')
-      const shown = [...document.querySelectorAll<HTMLElement>('#bar button, #clock time')]
+      const shown = [...document.querySelectorAll<HTMLElement>('#bar button:not(#clock), #clock time')]
         .filter((el) => el.offsetWidth && getComputedStyle(el).visibility === 'visible' && !el.closest('#panel'))
         .map((el) => {
           const text = document.createRange()
           text.selectNodeContents(el)
           const icon = el.querySelector('svg')
           const r = (el.matches('button') && icon ? icon : el.matches('time') ? text : el).getBoundingClientRect()
-          return { name: el.id || el.ariaLabel || el.tagName, clock: el.closest('#clock') !== null, l: r.left, r: r.right, t: r.top, b: r.bottom }
+          return { name: el.id || el.ariaLabel || el.tagName, l: r.left, r: r.right, t: r.top, b: r.bottom }
         })
       for (const a of shown) {
         if (a.l < 0 || a.r > innerWidth || a.t < 0 || a.b > innerHeight) found.push(`${a.name} is cut off`)
-        // The button on the clock lies over its words on purpose.
-        for (const b of shown) if (a.name < b.name && !(a.clock && b.clock) && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b) found.push(`${a.name} covers ${b.name}`)
+        for (const b of shown) if (a.name < b.name && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b) found.push(`${a.name} covers ${b.name}`)
       }
       return found
     })

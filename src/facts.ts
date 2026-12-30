@@ -19,7 +19,7 @@ import { AU_KM, C_KM_S, dot, isPoint, length, LY_KM, outlineOf, physical, radius
 import { PARSEC_LY } from './star-files.ts'
 import { pairOf, partnerOf } from './pairs.ts'
 import type { Straight } from './stars.ts'
-import { RANGE, toUnix } from './time.ts'
+import { RANGE, dateAt, toUnix } from './time.ts'
 import { KM, formatHeat, formatKm, formatMass, formatRange, formatSides, formatSize, formatSpeed, n0, sig, trillions } from './units.ts'
 import { dateIn, tr } from './words.ts'
 
@@ -318,6 +318,7 @@ export const SOURCES = {
   starEdges: { label: 'Modeled edges of stars, Claret & Bloemen 2011', url: 'https://doi.org/10.1051/0004-6361/201116451' },
   wds: { label: 'Washington Double Star Catalog, U.S. Naval Observatory', url: 'https://crf.usno.navy.mil/wds' },
   brightStars: { label: 'Bright Star Catalogue, Hoffleit & Warren 1991', url: 'https://heasarc.gsfc.nasa.gov/w3browse/star-catalog/bsc5p.html' },
+  dr3: { label: 'Gaia data release 3, ESA/Gaia/DPAC (CC BY-NC 3.0 IGO)', url: 'https://www.cosmos.esa.int/web/gaia/dr3' },
   dr4Issues: { label: 'Known issues of Gaia’s fourth release', url: 'https://www.cosmos.esa.int/web/gaia/dr4-known-issues' },
   gcvs: { label: 'General Catalogue of Variable Stars, Samus 2017', url: 'https://doi.org/10.1134/S1063772917010085' },
   draper: { label: 'Henry Draper Catalogue, with places from Tycho-2, Fabricius 2002', url: 'https://doi.org/10.1051/0004-6361:20020249' },
@@ -360,9 +361,17 @@ export const SOURCES = {
   che2011: { label: 'Shapes of Caph and Regulus, Che 2011', url: 'https://arxiv.org/abs/1105.0740' },
   domiciano2014: { label: 'Shape of Achernar, Domiciano de Souza 2014', url: 'https://doi.org/10.1051/0004-6361/201424144' },
   harper: { label: 'Distance of Betelgeuse, Harper 2017', url: 'https://arxiv.org/abs/1706.06020' },
+  turnOfGalaxy: { label: 'How the Milky Way turns around us, Bovy 2017', url: 'https://arxiv.org/abs/1610.07610' },
+  densityHere: { label: 'How much matter is around us, McKee 2015', url: 'https://arxiv.org/abs/1509.05334' },
+  groundSpeeds: { label: 'Speeds of bright stars measured from the ground, Gontcharov 2006', url: 'https://arxiv.org/abs/1606.08053' },
+  starFlybys: { label: 'Stars that pass the Sun, Dybczyński 2022', url: 'https://arxiv.org/abs/2206.11047' },
+  gaiaFlybys: { label: 'Stars that come close to the Sun, Bailer-Jones 2022', url: 'https://arxiv.org/abs/2207.06258' },
+  brightestStars: { label: 'Brightest stars of other times, after Tomkin 1998', url: 'https://en.wikipedia.org/wiki/Historical_brightest_stars' },
   flybys: { label: 'Which stars the Voyagers and Pioneers will pass, Bailer-Jones & Farnocchia 2019', url: 'https://arxiv.org/abs/1912.03503' },
   constellationBorders: { label: 'Official borders of the constellations, from d3-celestial', url: 'https://github.com/ofrohn/d3-celestial' },
   ursaMajorGroup: { label: 'Ursa Major moving group on Wikipedia', url: 'https://en.wikipedia.org/wiki/Ursa_Major_moving_group' },
+  zodiac: { label: 'Zodiac on Wikipedia', url: 'https://en.wikipedia.org/wiki/Zodiac' },
+  orion: { label: 'Orion on Wikipedia', url: 'https://en.wikipedia.org/wiki/Orion_(constellation)' },
   ophiuchus: { label: 'Ophiuchus on Wikipedia', url: 'https://en.wikipedia.org/wiki/Ophiuchus' },
   deepStars: { label: 'Deep Star Maps 2020, NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC', url: 'https://svs.gsfc.nasa.gov/4851' },
   galaxyModel: { label: 'Stars and gravity of the Milky Way, Hunter 2024', url: 'https://arxiv.org/abs/2403.18000' },
@@ -386,6 +395,7 @@ export const SOURCES = {
   hipparcosGuide: { label: 'Directions of the Milky Way, Hipparcos catalog, section 1.5.3', url: 'https://www.cosmos.esa.int/documents/532822/552851/vol1_all.pdf' },
   dragons: { label: 'Here be dragons, and the globe that has these words', url: 'https://en.wikipedia.org/wiki/Hunt%E2%80%93Lenox_Globe' },
   milkyWay: { label: 'The Milky Way, NASA', url: 'https://imagine.gsfc.nasa.gov/science/objects/milkyway1.html' },
+  betelgeuseEnd: { label: 'What is known about Betelgeuse, Wheeler & Chatzopoulos 2023', url: 'https://arxiv.org/abs/2306.09449' },
   joyce: { label: 'Betelgeuse in a model, Joyce 2020', url: 'https://arxiv.org/abs/2006.09837' },
   starNames: { label: 'Star names approved by the International Astronomical Union', url: 'https://exopla.net/star-names/modern-iau-star-names/' },
   mirBuilt: { label: 'NASA, the story of Mir', url: 'https://www.nasa.gov/history/35-years-ago-launch-of-mir-space-stations-first-module/' },
@@ -824,7 +834,7 @@ const CRAFT: Record<ModelId, { by: SourceId | SourceId[]; what?: string; size: O
   },
 }
 
-const inUTC = (options: Intl.DateTimeFormatOptions) => (t: number) => dateIn(new Date(toUnix(t) * 1000), options)
+const inUTC = (options: Intl.DateTimeFormatOptions) => (t: number) => dateIn(dateAt(t), options)
 export const monthOf = inUTC({ month: 'long', year: 'numeric' })
 export const dayOf = inUTC({ month: 'long', day: 'numeric', year: 'numeric' })
 export const shortDay = inUTC({ month: 'short', day: 'numeric', year: 'numeric' })

@@ -22,7 +22,7 @@ export function toUnix(t: number) {
   return tdb - offsetAt(tdb - offsetAt(tdb))
 }
 
-/** The moment as the browser counts it. Rounded, because the way there and back can lose a millionth of a second, and with it a whole minute on the clock. */
+/** Rounded, or midnight could end up a fraction of a millisecond earlier, on the day before. */
 export const dateAt = (t: number) => new Date(Math.round(toUnix(t) * 1000))
 
 export const now = () => fromUnix(Date.now() / 1000)

@@ -26,7 +26,7 @@ export const SIDES: Record<ModelId, Vec3> = { voyager: [1.3, 1, 0.7], cassini: [
 const LAMP = 3
 
 type Picture = (name: string, colors: boolean) => Promise<THREE.Texture>
-/** What there is to say about a model on its way. */
+/** What there is to say about a model on its way: that it takes longer, that nobody has to wait any more, and that it did not come. */
 interface News { slow: () => void; there: () => void; failed: () => void }
 interface Loaded { hull: Hull; pictures: Map<string, THREE.Texture> }
 
@@ -63,8 +63,9 @@ export class Hangar {
     const slow = setTimeout(news.slow, SLOW_MS)
     this.load(id).then(news.there, (error) => {
       console.error(error)
-      // Said once. It is tried again without a word.
-      if (!this.missing.has(id)) news.failed()
+      // Said once. After that, it only stops to say that it is on its way.
+      if (this.missing.has(id)) news.there()
+      else news.failed()
       this.missing.add(id)
       setTimeout(() => this.asked.delete(id), RETRY_MS)
     }).finally(() => clearTimeout(slow))

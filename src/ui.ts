@@ -36,6 +36,9 @@ const ICONS = {
   satellites: '<path d="M12.81 8.87 23.15 10.7 22.82 12.57 12.48 10.74zM12.65 10.31 23.97 17.66 22.94 19.26 11.62 11.9zM11.9 11.62 19.26 22.94 17.66 23.97 10.31 12.65zM10.74 12.48 12.57 22.82 10.7 23.15 8.87 12.81z"/><circle cx="9.2" cy="9.2" r="4.9"/><path opacity="0" d="M2.6 9.2A6.6 6.6 0 0 1 9.2 2.6L9.2 0.4A8.8 8.8 0 0 0 0.4 9.2z"/>',
   close: '<path d="m5 2.8 7 7 7-7L21.2 5l-7 7 7 7-2.2 2.2-7-7-7 7L2.8 19l7-7-7-7z"/>',
   back: '<path d="M12.5 2.5 15 5l-5.2 5.2H22v3.6H9.8L15 19l-2.5 2.5L3 12z"/>',
+  next: '<path d="M11.5 2.5 9 5l5.2 5.2H2v3.6h12.2L9 19l2.5 2.5L21 12z"/>',
+  // A star that has come a long way.
+  ages: '<path d="M1 5h9v3H1z"/><path d="M3 10.5h8v3H3z"/><path d="M1 16h9v3H1z"/><circle cx="17.5" cy="12" r="5"/>',
   pause: '<path d="M5 4h5v16H5z"/><path d="M14 4h5v16h-5z"/>',
   play: '<path d="M6 3l15 9-15 9z"/>',
   slower: '<path d="M12 5v14L2 12z"/><path d="M22 5v14l-9-7z"/>',

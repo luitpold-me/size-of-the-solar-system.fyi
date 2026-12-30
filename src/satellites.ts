@@ -121,6 +121,12 @@ export class Satellites {
     return this.made + AHEAD
   }
 
+  /** Until they are drawn again. */
+  hide() {
+    this.near = false
+    if (this.frame) this.cloud.draw(this.t, 0, 1, this.frame, this.center)
+  }
+
   /** `aids` is how much light they have, 0 to 1, `rate` in seconds per second, and `kmPerPx` the scale at Earth. */
   draw(t: number, aids: number, rate: number, height: number, kmPerPx: number, fade: number, f: Frame, center: Vec3) {
     this.frame = f

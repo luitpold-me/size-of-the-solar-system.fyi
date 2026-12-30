@@ -3,9 +3,11 @@
  * else about one comes in a tile with its neighbors in the sky, when somebody points at it, looks for its number, or gets close.
  */
 import type { BodyId, Star } from './bodies.ts'
+import moments from './data/moments.json'
 import { OBLIQUITY } from './elements.ts'
+import type { Vec3 } from './ephemeris.ts'
 import type { SourceId } from './facts.ts'
-import { BLOCK, DETAILS, FLAGS, KINDS, NOBODY, SIGNS, TILE, placesOf, radiusOf, readColumns, type Index, type Read } from './faint-files.ts'
+import { BLOCK, DETAILS, FLAGS, KINDS, MIDDLE, MOTION, NOBODY, SIGNS, TILE, paceStep, placesOf, radiusOf, readColumns, type Index, type Read } from './faint-files.ts'
 import type { Answer, Order, Sky } from './faint-worker.ts'
 import { seenIn, sortOf } from './sorts.ts'
 import type { StarTable } from './stars.ts'
@@ -30,9 +32,11 @@ export function linkOf(query: string) {
 
 /** Of one star in a tile. Hosts of planets can be known by another name than their first number. */
 const gaiaOf = (tile: Tile, i: number) => (BigInt(tile.high[i]) << 32n) | BigInt(tile.low[i])
+/** Better known by the number in the catalog of Gliese, by their number in that of Hipparcos. */
+const GLIESE: Record<number, string> = { 89825: 'Gliese 710' }
 export function namesOf(tile: Tile, i: number, host?: string) {
   const [hip, hd, gaia] = [tile.hip[i], tile.hd[i], gaiaOf(tile, i)]
-  const numbers = [hip && `HIP ${hip}`, hd && `HD ${hd}`, `Gaia DR4 ${gaia}`].filter((x) => x) as string[]
+  const numbers = [GLIESE[hip], hip && `HIP ${hip}`, hd && `HD ${hd}`, `Gaia DR4 ${gaia}`].filter((x) => x) as string[]
   return { id: (hip ? `hip-${hip}` : hd ? `hd-${hd}` : `gaia-${gaia}`) as BodyId, name: host ?? numbers[0], numbers }
 }
 
@@ -51,6 +55,10 @@ export interface Hooks {
   welcome(star: Star, physical: Physical, record: string, table: StarTable, at: number): void
   /** The dots are there. */
   shine(): void
+  /** The speed of a star with a card is known better now, km/s. */
+  goes(id: BodyId, speed: Vec3): void
+  /** All of them can move through time now. This is how those do that the eye sees. */
+  paced(naked: Paces['naked']): void
   /** The motion of these stars is there. */
   moved(from: number, count: number): void
   /** A piece did not arrive. Said once, until one arrives again. */
@@ -67,6 +75,19 @@ export function unpackTile(file: ArrayBuffer): Tile {
   const tile = readColumns(DETAILS, file)
   return { ...tile, table: { count: tile.ra.length, ...placesOf(tile), ...waysOf(tile) } }
 }
+/** Speeds for the travel through time, in fiftieths of a km/s, and how far off each may be. */
+export function unpackPaces(file: ArrayBuffer) {
+  const { x, y, z, doubt } = readColumns(MOTION, file)
+  const pace = new Float32Array(x.length * 3)
+  for (let i = 0; i < x.length; i++) {
+    const step = paceStep(doubt[i]) * 50
+    pace[i * 3] = (x[i] - MIDDLE) * step
+    pace[i * 3 + 1] = (y[i] - MIDDLE) * step
+    pace[i * 3 + 2] = (z[i] - MIDDLE) * step
+  }
+  return { pace, doubt: Uint8Array.from(doubt) }
+}
+
 /** How the stars of a tile move, as stars.ts has it. */
 function waysOf({ x, y, z, error, flags }: Read<typeof DETAILS>) {
   const n = x.length
@@ -75,12 +96,27 @@ function waysOf({ x, y, z, error, flags }: Read<typeof DETAILS>) {
   return { way, error: Float32Array.from(error, (e) => e * 1e-4), older: Uint8Array.from(flags, (f) => (f & FLAGS.across ? 2 : 0)), source: new Uint8Array(n) }
 }
 
+/** What the travel through time needs to know. */
+export interface Paces {
+  /** Speeds of all of these stars in fiftieths of a km/s, and how far off each may be, as a step of doubtOf. */
+  pace: Float32Array
+  doubt: Uint8Array
+  /** The same for the stars that the eye sees. */
+  naked: { pace: Float32Array; doubt: Uint8Array }
+  moments: Moments
+}
+/** All stars by their numbers, with those that the eye sees first. Years are counted from today. */
+export interface Moments { passes: [star: number, years: number, ly: number][]; peaks: [star: number, years: number, magnitude: number][]; /** From which year on. -1 where nobody can say. */ brightest: [from: number, star: number][]; names: Record<number, string> }
+
 export class Faint {
   /** Null until the dots are there. */
   table: StarTable | null = null
   /** What stands on the label of each star, see sorts.ts. */
   signs: Uint32Array | null = null
   grid: Sky['grid'] | null = null
+  /** How all of them move over millions of years. */
+  paces: Paces | null = null
+  private readonly motion: Shelf<Paces>
   private index: Index | null = null
   private readonly dots: Shelf<Sky>
   private readonly labels: Shelf<Uint32Array>
@@ -88,7 +124,7 @@ export class Faint {
   private readonly blocks: Shelf<Uint32Array>
   private readonly hooks: Hooks
   /** Who has a card, and where it is in the table of its tile. */
-  private readonly met = new Map<BodyId, { table: StarTable; at: number }>()
+  private readonly met = new Map<BodyId, { table: StarTable; at: number; place: number }>()
   private readonly supply: Supply
   private silent = false
   /** Where the links lead that somebody has asked for. Null: to no star here. */
@@ -126,6 +162,18 @@ export class Faint {
       load: async (key) => unpackTile(await fetched(await this.fileOf(`tile-${key}`))), keep: 80,
       came: (key, tile) => { this.silent = false; this.move(+key, tile) }, failed,
     })
+    this.motion = supply.shelf({
+      load: async (): Promise<Paces> => {
+        const [motion, naked] = await Promise.all(['motion', 'naked'].map((name) => this.fileOf(name).then(fetched)))
+        return { ...unpackPaces(motion), naked: unpackPaces(naked), moments: moments as unknown as Moments }
+      },
+      came: (_, paces) => {
+        this.silent = false
+        this.paces = paces
+        for (const [id, { place }] of this.met) this.hooks.goes(id, this.paceOf(place))
+        this.pace()
+      }, failed,
+    })
     this.blocks = supply.shelf({ load: async (key) => readColumns({ at: { bytes: 3 } }, await fetched(await this.fileOf(key))).at, keep: 8, failed })
   }
 
@@ -146,11 +194,33 @@ export class Faint {
     if (this.dots.need('all', Infinity)) this.labels.need('all')
   }
 
+  /** Everything for the travel through time. */
+  async bringMotion() {
+    await Promise.all([this.dots.bring('all'), this.motion.bring('all')])
+    this.labels.need('all')
+  }
+  /** Whether all of that is there. */
+  get moves() {
+    return this.table !== null && this.paces !== null
+  }
+  private pace() {
+    if (!this.table || !this.paces) return
+    this.table.pace = this.paces.pace
+    this.table.doubt = this.paces.doubt
+    this.hooks.paced(this.paces.naked)
+  }
+  /** km/s. */
+  private paceOf(place: number): Vec3 {
+    const { pace } = this.paces!
+    return [pace[place * 3] / 50, pace[place * 3 + 1] / 50, pace[place * 3 + 2] / 50]
+  }
+
   private lay({ place, look, magnitude, grid }: Sky) {
     const count = magnitude.length
     this.table = { count, place, look, magnitude, way: new Int16Array(count * 3), error: new Float32Array(count), source: new Uint8Array(count), older: new Uint8Array(count) }
     this.grid = grid
     this.hooks.shine()
+    this.pace()
     // Some tiles can be quicker.
     for (let key = 0; key * TILE < count; key++) {
       const tile = this.tiles.look(`${key}`)
@@ -184,7 +254,7 @@ export class Faint {
     const host = index.hosts[place]?.[0]
     const { id, name, numbers } = namesOf(tile, i, host)
     if (this.met.has(id)) return id
-    this.met.set(id, { table, at: i })
+    this.met.set(id, { table, at: i, place })
     const [hip, hd] = [tile.hip[i], tile.hd[i]]
     const type = index.types[tile.type[i]]
     const from: SourceId[] = [...(host ? ['exoplanets'] as const : []), ...(hip ? ['hipparcos'] as const : []), ...(hd ? ['draper'] as const : []), 'dr4']
@@ -197,6 +267,7 @@ export class Faint {
       id, name, at: place, con: index.cons[tile.con[i]], mag: table.magnitude[i] / 1000, article: 'Star', seen: 'dr4',
       numbers: { text: [...new Set([name, ...numbers])].join(', '), from, type: 'draper' }, ...(type && { type }), ...(tile.flags[i] & FLAGS.across && { across: true }),
     }, this.physicalOf(tile, i), `https://simbad.cfa.harvard.edu/simbad/${ask}`, table, i)
+    if (this.paces) this.hooks.goes(id, this.paceOf(place))
     for (const link of [hip && `hip-${hip}`, hd && `hd-${hd}`, `gaia-${gaiaOf(tile, i)}`]) if (link) this.links.set(link, id)
     return id
   }

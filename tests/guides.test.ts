@@ -5,7 +5,7 @@ import { borderOf } from '../src/borders.ts'
 import { SOURCES } from '../src/facts.ts'
 import { BASICS, GUIDES } from '../src/guides.ts'
 import { momentsOf } from '../src/moments.ts'
-import { FIGURES, figureOf, shapeOf, sunIn } from '../src/figures.ts'
+import { DIPPER, FIGURES, figureOf, shapeOf, sunIn } from '../src/figures.ts'
 import { AU_KM, physical, radiusOf } from '../src/system.ts'
 import { RANGE, fromUnix } from '../src/time.ts'
 import { vistaOf } from '../src/vistas.ts'
@@ -189,12 +189,19 @@ test('the Sun is in front of 13 constellations, one after the other', () => {
   }
 })
 
+test('wherever a tour is about the Big Dipper, it stands out, and nothing else does', () => {
+  for (const { stops } of GUIDES) for (const s of stops) {
+    expect(Boolean(s.part), s.title).toBe(s.about === 'figure-uma')
+    if (s.part) expect(s.stars, s.title).toEqual(DIPPER)
+  }
+})
+
 test('what the tour through the constellations says about the stars is right', () => {
   const t = at('2026-06-01T00:00')
   // Light-years from Wikipedia: Regulus 79, the Big Dipper group 80, Rigel 860 to 1,200. Betelgeuse is explained in accuracy.test.ts.
   expect(stop('constellations', 'Leo').text(system, t)).toMatch(/Regulus is 79 light-years away, and Eta Leonis 1,\d00\./)
   expect(stop('constellations', 'The Big Dipper').text(system, t)).toContain('about 80 light-years from us')
-  const orion = stop('constellations', 'Orion').text(system, t).match(/Betelgeuse is about (\d+) light-years away, Rigel ([\d,]+), and Siguai, .* about ([\d,]+)\./)!
+  const orion = stop('constellations', 'Orion from the side').text(system, t).match(/Betelgeuse is about (\d+) light-years away, Rigel ([\d,]+), and Siguai, .* about ([\d,]+)\./)!
   const [betelgeuse, rigel, siguai] = orion.slice(1).map((x) => Number(x.replace(',', '')))
   expect(betelgeuse).toBe(720)
   expect(rigel).toBeGreaterThan(860)

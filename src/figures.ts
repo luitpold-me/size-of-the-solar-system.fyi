@@ -2,6 +2,7 @@
 
 import data from './data/figures.json' with { type: 'json' }
 import { TAN, basisOf, toView, type Basis } from './camera.ts'
+import type { BodyId } from './bodies.ts'
 import type { Vec3 } from './ephemeris.ts'
 import { NOWHERE, type StarTable } from './stars.ts'
 import { LY_KM, add, dot, length, scale, sub, unit, type SolarSystem } from './system.ts'
@@ -19,6 +20,8 @@ export interface Figure {
   kind: string
   /** The English meaning and what people call a part of it, for the search. */
   also: string
+  /** That part. */
+  part?: string
   rank: number
   /** Numbers of stars along each line. */
   lines: number[][]
@@ -31,9 +34,16 @@ export interface Figure {
 /** Some share their name with a planet, a moon, or a word. */
 const plain = new Set(['Boötes', 'Canis Major', 'Canis Minor', 'Canes Venatici', 'Coma Berenices', 'Corona Australis', 'Corona Borealis', 'Leo Minor', 'Piscis Austrinus', 'Triangulum Australe', 'Ursa Major', 'Ursa Minor'])
 export const FIGURES: Figure[] = data.map(({ id, name, english, also, lines, sun }) => ({
-  id: `figure-${id}` as FigureId, name: tr(name), key: name, english, kind: 'Constellation', also: [`The ${english}`, also].join(' '), rank: 0.8, lines, sun, stars: [...new Set(lines.flat())],
+  id: `figure-${id}` as FigureId, name: tr(name), key: name, english, kind: 'Constellation', also: [`The ${english}`, also].join(' '), part: also, rank: 0.8, lines, sun, stars: [...new Set(lines.flat())],
   wikipedia: `https://en.wikipedia.org/wiki/${name.replace(/ /g, '_')}${plain.has(name) ? '' : '_(constellation)'}`,
 }))
+/** The seven stars of the Big Dipper, the only part of a constellation that has lines of its own here. */
+export const DIPPER: BodyId[] = ['star-dubhe', 'star-merak', 'star-phecda', 'star-megrez', 'star-alioth', 'star-mizar', 'star-alkaid']
+/** Each line between two stars once. Where a chart draws one back over itself, it would be twice as bright. */
+export function linksOf({ lines }: Figure): [from: number, to: number][] {
+  const links = lines.flatMap((line) => line.slice(1).map((to, i): [number, number] => [line[i], to]))
+  return [...new Map(links.map(([a, b]) => [`${Math.min(a, b)},${Math.max(a, b)}`, [a, b] as [number, number]])).values()]
+}
 const BY_ID = new Map(FIGURES.map((f) => [f.id as string, f]))
 export const figureOf = (id: string) => BY_ID.get(id)
 
@@ -48,7 +58,7 @@ export interface Shape {
 }
 
 /** "The Lion", or nothing where the English name is the same, like Andromeda. Other languages use names that already say it. */
-export const meaning = ({ key, english }: Figure) => (language !== 'en' || english === key ? '' : `The ${english}`)
+export const meaning = ({ key, english, part }: Figure) => (language !== 'en' || english === key ? '' : `The ${english}${part ? ` with the ${part}` : ''}`)
 
 const YEAR = 365.256
 /** When the Sun is in front of it, seen from Earth: the pass that is closest to a moment. Null if never, or not within our dates. */
@@ -75,22 +85,23 @@ export function sunIn({ sun }: Figure, t: number, system: SolarSystem): [from: n
 }
 
 const shapes = new Map<FigureId, Shape>()
-export function shapeOf({ id, stars }: Figure, { place }: StarTable): Shape {
-  let shape = shapes.get(id)
-  if (!shape) {
-    const places = stars.map((i): Vec3 => [place[i * 3], place[i * 3 + 1], place[i * 3 + 2]])
-    const ways = places.map(unit)
-    let toward = ways[0]
-    // Every step goes toward the star farthest off, and each is shorter: this ends in the middle (Badoiu and Clarkson).
-    for (let i = 1; i < 300; i++) {
-      const far = ways.reduce((a, b) => (dot(a, toward) < dot(b, toward) ? a : b))
-      toward = unit(add(toward, scale(sub(far, toward), 1 / (i + 1))))
-    }
-    const known = stars.map((i, k) => ({ i, ly: length(places[k]) })).filter(({ ly }) => ly < NOWHERE / 2).sort((a, b) => a.ly - b.ly)
-    shape = { toward, reach: Math.acos(Math.min(...ways.map((w) => dot(w, toward)))), order: known.map(({ i }) => i), away: known.map(({ ly }) => ly) }
-    shapes.set(id, shape)
-  }
+export function shapeOf(figure: Figure, { place }: StarTable): Shape {
+  let shape = shapes.get(figure.id)
+  if (!shape) shapes.set(figure.id, shape = shapeAt(figure, (i) => [place[i * 3], place[i * 3 + 1], place[i * 3 + 2]]))
   return shape
+}
+/** With its stars at other places, light-years. */
+export function shapeAt({ stars }: Figure, placeOf: (star: number) => Vec3): Shape {
+  const places = stars.map(placeOf)
+  const ways = places.map(unit)
+  let toward = ways[0]
+  // Every step goes toward the star farthest off, and each is shorter: this ends in the middle (Badoiu and Clarkson).
+  for (let i = 1; i < 300; i++) {
+    const far = ways.reduce((a, b) => (dot(a, toward) < dot(b, toward) ? a : b))
+    toward = unit(add(toward, scale(sub(far, toward), 1 / (i + 1))))
+  }
+  const known = stars.map((i, k) => ({ i, ly: length(places[k]) })).filter(({ ly }) => ly < NOWHERE / 2).sort((a, b) => a.ly - b.ly)
+  return { toward, reach: Math.acos(Math.min(...ways.map((w) => dot(w, toward)))), order: known.map(({ i }) => i), away: known.map(({ ly }) => ly) }
 }
 
 /** Where to look and how high the view is, so that all points are in a part of the screen. Its width and height are shares of the height of the screen. */
