@@ -77,8 +77,10 @@ test('the largest crater of Phobos lies in the shadow of its own rim while the S
 
 test('a shape that does not arrive says so, and the body stays smooth', async ({ page, quiet }) => {
   await page.route((url) => /shape-phobos[^/]*\.bin$/.test(url.pathname) && !/[?&](url|import)/.test(url.search), (r) => r.fulfill({ status: 500 }))
+  // It goes again after some seconds, and on a slow computer, the way there takes longer.
+  const said = expect(page.locator('#status')).toHaveText('The shape of Phobos could not be loaded.', { timeout: 60_000 })
   const light = await stickney(page)
-  await expect(page.locator('#status')).toHaveText('The shape of Phobos could not be loaded.')
+  await said
   expect(await light()).toBeGreaterThan(0.4)
   quiet.length = 0
 })
