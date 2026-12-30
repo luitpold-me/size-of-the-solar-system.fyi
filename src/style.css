@@ -136,6 +136,9 @@ input { -webkit-user-select: text; user-select: text; }
 .end { display: flex; }
 #clock { display: grid; justify-items: end; min-height: 48px; align-content: center; padding: 0 12px; margin: 0 0 0 12px; font-size: 15px; line-height: 1.2; white-space: nowrap; }
 #clock span { color: var(--signal); font-size: 13px; }
+/* As wide as the longest date, with the arrow behind it. */
+#clock time { text-align: right; }
+#clock time::before { content: attr(data-room); display: block; height: 0; padding-right: 15px; overflow: hidden; white-space: pre; visibility: hidden; }
 #clock span:empty, #now.off { display: none; }
 /* It leads to a form, like the arrow of a list. */
 #clock time::after { content: ''; display: inline-block; margin: 0 0 3px 7px; border: 4px solid transparent; border-top-color: var(--dim); border-bottom: 0; }
@@ -527,8 +530,9 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* The menu has it, too. */
   #share { display: none; }
   #time { position: fixed; inset: 0 0 auto; padding: var(--high) calc(4px + var(--right)) 0 var(--left); }
+  #clock time::before { content: none; }
   #clock { flex: 1; display: flex; flex-wrap: wrap; gap: 0 10px; justify-items: start; min-height: 44px; margin: 0 4px 0 0; padding: 0 0 0 16px; font-size: 13px; text-align: left; }
-  #when { inset: calc(var(--high) + 48px) 0 auto; width: auto; padding: 16px max(16px, (100vw - 560px) / 2) 18px; }
+  #when { inset: calc(var(--high) + var(--touch)) 0 auto; width: auto; padding: 16px max(16px, (100vw - 560px) / 2) 18px; }
   #clock span { font-size: 12px; }
   /* All four, next to the longest date. */
   #time [data-icon] { flex: 0 1 44px; min-width: 36px; height: 42px; }

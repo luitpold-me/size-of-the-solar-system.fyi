@@ -121,7 +121,7 @@ export abstract class Line {
   }
 
   protected place(t: number): Vec3 {
-    return this.system.curve(this.id).position(t)
+    return this.system.curve(this.id).drawn(t)
   }
 
   /** The point that the line is measured from. */

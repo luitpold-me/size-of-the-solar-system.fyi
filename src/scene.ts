@@ -890,10 +890,11 @@ void main() {
   vec3 q = b.xyz;
   float wp = 1.0 + p.z * uK;
   float wq = 1.0 + q.z * uK;
-  const float NEAR = 1.0e-4;
-  if (wp < NEAR && wq < NEAR) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  if (wp < NEAR) p = mix(p, q, (NEAR - wp) / (wq - wp));
-  if (wq < NEAR) q = mix(q, p, (NEAR - wq) / (wp - wq));
+  // As close to the eye as the digits allow.
+  float near = 1.0e-4 * max(1.0, max(abs(wp), abs(wq)));
+  if (wp < near && wq < near) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (wp < near) p = mix(p, q, (near - wp) / (wq - wp));
+  if (wq < near) q = mix(q, p, (near - wq) / (wp - wq));
   vec4 cp = toClip(p);
   vec4 cq = toClip(q);
   vec2 along = (cq.xy / cq.w - cp.xy / cp.w) * uPixels;

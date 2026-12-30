@@ -573,6 +573,29 @@ test('the tour of the constellations goes from Earth to the whole galaxy', async
   await expect(label(page, 'Neptune')).toBeVisible()
 })
 
+test('no lines of constellations meet in the middle of the screen', async ({ page }) => {
+  // Those that lead behind the eye did, but only on some graphics cards. Nothing else is in the way here.
+  const off = Object.fromEntries(['intro', 'music', 'orbits', 'dots', 'belts', 'band', 'borders', 'dust', 'names'].map((key) => [key, false]))
+  await page.addInitScript((settings) => localStorage.setItem('settings', settings), JSON.stringify({ ...off, figures: true }))
+  await start(page, 'free')
+  await page.addStyleTag({ content: 'body > :not(main), main > :not(canvas) { opacity: 0 !important }' })
+  /** Whether a line is in the very middle. */
+  const isLit = async () => {
+    const { data, info } = await sharp(await page.screenshot()).greyscale().raw().toBuffer({ resolveWithObject: true })
+    const [x, y] = [info.width / 2, info.height / 2]
+    return [-2, -1, 0, 1].some((dy) => [-2, -1, 0, 1].some((dx) => data[((y + dy) * info.width + x + dx) * info.channels] > 20))
+  }
+  const met: string[] = []
+  // The closer the view, the fewer digits were left. Here it is close to nothing at all.
+  for (const [yaw, pitch] of [0.1, 1.15, 2.3, 3.24, 4.3, 5.35].flatMap((yaw) => [[yaw, 0.6], [yaw, 0]])) {
+    await page.evaluate(([yaw, pitch]) => window.app.camera.restore('free', yaw, pitch, 1e5, [7e8, 2e8, 1e8]), [yaw, pitch])
+    await frames(page, 12)
+    if (await isLit()) met.push(`${yaw}, ${pitch}`)
+  }
+  // A real line may pass there once. In the wrong picture, it was more than every third view.
+  expect(met.length, met.join(' | ')).toBeLessThan(3)
+})
+
 test('the Big Dipper stands out from the rest of the Great Bear', async ({ page }) => {
   const bear = STARS.filter(({ con }) => con === 'UMa')
   const dipper = ['Alioth', 'Alkaid', 'Dubhe', 'Megrez', 'Merak', 'Mizar', 'Phecda']

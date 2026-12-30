@@ -33,7 +33,7 @@ import { doubtOf } from './faint-files.ts'
 import { Faint, linksIn } from './faint.ts'
 import { Supply } from './supply.ts'
 import { closeStarOf } from './center.ts'
-import { GALACTIC } from './galactic.ts'
+import { CENTER, GALACTIC } from './galactic.ts'
 import { groupOf, type GroupId } from './groups.ts'
 import { cross } from './elements.ts'
 import { flashFrom, radiusAt, type Flash } from './flash.ts'
@@ -1282,7 +1282,7 @@ async function start() {
 
   /** Travel along with whatever rules this part of space, so that a planet does not race away. */
   function ruler(eye: Vec3): BodyId {
-    let best: { id: BodyId; reach: number } = { id: 'sun', reach: Infinity }
+    let best: { id: BodyId; reach: number } = { id: chosenPlanet(), reach: Infinity }
     for (const b of cast) {
       if (b.id === 'sun' || !system.exists(b.id, t)) continue
       // A body the user has chosen holds the camera a bit farther out than its gravity would.
@@ -1295,6 +1295,12 @@ async function start() {
     const craft = craftSeen()
     return craft && length(sub(eye, system.position(craft, t))) < 0.2 * length(sub(eye, system.position(best.id, t))) ? craft : best.id
   }
+  /** Between the planets, the view goes along with the one that somebody has chosen, or it would leave the screen as time runs. With a moon or something else that circles quickly, everything would swing, so there it is the planet. */
+  function chosenPlanet(): BodyId {
+    const id = selected()
+    if (!id || ages || isDeep(id) || !system.exists(id, t)) return 'sun'
+    return system.around(id, t) ?? id
+  }
   /** The spacecraft with a model that somebody looks at. Its own gravity is next to nothing, so much closer to it than to a planet, the view goes along with it. */
   function craftSeen(): BodyId | null {
     const id = selected() ?? target
@@ -1304,6 +1310,8 @@ async function start() {
   const eyeInSpace = () => add(targetPosition(), camera.eye)
   /** How far out the view goes, km. At other times, it ends before the whole galaxy, of which nothing but the stars here is calculated. */
   const farthest = () => (ages ? 0.9 * GALAXY_LY * LY_KM : MAX_HEIGHT)
+  /** Radius of the disc of the galaxy, as far as nearly all of its stars reach. */
+  const DISC_KM = 60_000 * LY_KM
 
   /** What the hand holds: a body, or a point in space that travels with one. */
   interface Grip {
@@ -1450,6 +1458,13 @@ async function start() {
       Object.assign(settled, { yaw, pitch }, camera.trip ? { at: target, offset } : {})
       // Fingers and flying lead to something else, and without a card, the title names that.
     } else if ((!panel && target !== settled.at) || !system.exists(settled.at, t)) Object.assign(settled, { at: target, offset: [0, 0, 0] })
+  }
+  /** A map could be dragged endlessly far away from everything. Its middle stays where the disc of the galaxy is still in sight. */
+  function keepMap() {
+    if (camera.mode === 'free' || row || ride || camera.travels) return
+    const middle = sub(add(targetPosition(), camera.offset), scale(CENTER, LY_KM))
+    const [far, most] = [length(middle), DISC_KM + camera.height / 4]
+    if (far > most) camera.offset = sub(camera.offset, scale(middle, 1 - most / far))
   }
   /** Whether hands have moved or turned the view so far that somebody may want to go back. */
   function strayed() {
@@ -3642,6 +3657,9 @@ async function start() {
   /** In the time of the place where the visitor is. */
   const written = (hourCycle: Settings['clock']) => new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', hour: hourCycle === 'h12' ? 'numeric' : '2-digit', minute: '2-digit', hourCycle })
   const dates = { h12: written('h12'), h23: written('h23') }
+  /** A long date of every month. The clock keeps room for the longest, or everything beside it would jump as time runs. */
+  const room = (of: Intl.DateTimeFormat) => Array.from({ length: 12 }, (_, month) => of.format(new Date(2048, month, 28, 20, 48))).join('\n')
+  const rooms = { h12: room(dates.h12), h23: room(dates.h23) }
   /** The year, as well as it is known. */
   function yearText() {
     const years = yearsNow()
@@ -4001,7 +4019,7 @@ async function start() {
     dust.draw(camera.moved(), near, camera.away, dt, settings.dust && !calm(), f)
 
     sky.trail = ages && settings.trails && !clean ? 1 : 0
-    sky.draw(t, f, settings.figures && tour === null && !clean ? 1 : 0, chart?.id ?? null, clean ? 0 : line, stop?.part ? 1 : 0, settings.band, !plain && !ages, traced() && !clean, [armNow() ?? '', labels.hovered ?? ''], faintGlow, plain ? null : faint.spotOf(selected() ?? (target as BodyId)))
+    sky.draw(t, f, settings.figures && tour === null && !clean ? 1 : 0, chart?.id ?? null, clean ? 0 : line, stop?.part ? 1 : 0, settings.band, !plain && !ages, !clean, traced() && !clean, [armNow() ?? '', labels.hovered ?? ''], faintGlow, plain ? null : faint.spotOf(selected() ?? (target as BodyId)))
     scene.render(f)
   }
 
@@ -4073,7 +4091,7 @@ async function start() {
     labels.update(named, null, null, screen, blocked, dt)
     signs.update([], center, screen, blocked)
     lead.draw('', null, null, false, 1, 0, dt)
-    sky.draw(t, f, 0, null, 0, 0, false, false, false)
+    sky.draw(t, f, 0, null, 0, 0, false, false, false, false)
     scene.render(f, false)
   }
 
@@ -4205,6 +4223,7 @@ async function start() {
     keepHome()
     camera.update(dt)
     if (row) keepRow(row)
+    keepMap()
     moveCenter(dt)
     const f: Frame = { focus: add(targetPosition(), camera.offset), basis: camera.basis(), height: camera.height, k: camera.k, aspect: innerWidth / innerHeight,
       shift: [(center.x / innerWidth) * 2 - 1, 1 - (center.y / innerHeight) * 2] }
@@ -4219,6 +4238,7 @@ async function start() {
     if (sinceText > 0.1) {
       sinceText = 0
       set(clockTime, ages ? yearText() : dates[settings.clock].format(dateAt(t)))
+      if (clockTime.dataset.room !== rooms[settings.clock]) clockTime.dataset.room = rooms[settings.clock]
       if (ages) {
         meetHero()
         timeline.say()

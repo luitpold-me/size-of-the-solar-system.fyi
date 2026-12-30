@@ -386,3 +386,47 @@ test('flying straight away from a planet, the title keeps its name in every pict
   })
   expect(names).toEqual(['Earth'])
 })
+
+test('what somebody has chosen stays where it is on the screen while time runs, from any distance', async ({ page }) => {
+  for (const [id, km, days] of [['mars', 6e7, 60], ['earth', 4e8, 100], ['saturn', 5e9, 2000], ['io', 3e9, 400]] as const) {
+    await page.goto('about:blank')
+    await page.goto(`/#at=${id}&view=free&km=${km}&turn=20,25&card=${id}`)
+    await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+    await frames(page, 10)
+    // A moon stays with its planet, or everything would swing back and forth.
+    const spot = async () => { const { x, y } = await place(page, id === 'io' ? 'jupiter' : id); return [x, y] }
+    const [x, y] = await spot()
+    for (const part of [0.3, 1]) {
+      await page.evaluate((days) => window.app.setTime(window.app.t + days), days * part)
+      await frames(page, 6)
+      const [u, v] = await spot()
+      expect(Math.hypot(u - x, v - y), `${id} after ${days * part} days`).toBeLessThan(3)
+    }
+  }
+})
+
+test('without anything chosen, the view stays with the Sun', async ({ page }) => {
+  await page.goto('/#at=sun&view=free&km=2000000000&turn=20,40')
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  await frames(page, 10)
+  const [sun, jupiter] = [await place(page, 'sun'), await place(page, 'jupiter')]
+  await page.evaluate(() => window.app.setTime(window.app.t + 700))
+  await frames(page, 6)
+  const [later, moved] = [await place(page, 'sun'), await place(page, 'jupiter')]
+  expect(Math.hypot(later.x - sun.x, later.y - sun.y)).toBeLessThan(2)
+  expect(Math.hypot(moved.x - jupiter.x, moved.y - jupiter.y)).toBeGreaterThan(60)
+})
+
+test('a map cannot be dragged so far that nothing is left of the galaxy', async ({ page }) => {
+  await page.goto('/#at=sun&view=top&km=2000000000000000000&turn=0,90')
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  await page.addStyleTag({ content: '#labels, #title { pointer-events: none }' })
+  for (let i = 0; i < 8; i++) await drag(page, [1100, 300], [120, 300])
+  // The hole is in the middle of the disc, which is 120,000 light-years wide.
+  const { x } = await place(page, 'sgra')
+  const px = await page.evaluate(() => innerHeight / window.app.camera.height)
+  expect(x + 60_000 * 9.4607e12 * px).toBeGreaterThan(0)
+  // It still moves.
+  await drag(page, [300, 300], [700, 300])
+  expect((await place(page, 'sgra')).x).toBeGreaterThan(x + 200)
+})
