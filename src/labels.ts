@@ -119,6 +119,7 @@ export class Labels {
     this.calm = calm
     this.root = root
     this.onSelect = onSelect
+    this.sheet.ariaHidden = 'true'
     root.append(this.sheet)
     for (const { id } of [...MARKED, ...ORBITS, ...BORDERS]) this.make(id)
     const measure = () => {

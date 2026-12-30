@@ -249,6 +249,40 @@ test('what ends by itself does not close a list that somebody reads', async ({ p
   await expect(title(page)).toHaveText('Earth')
 })
 
+test('a link shared on a tour leads to the same stop of the tour', async ({ page, context }) => {
+  await listenToClipboard(page)
+  await page.goto('/how-big-is-it/')
+  await page.waitForFunction(() => window.app?.complete)
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(page.locator('#title')).toContainText('2 of 7')
+  const stop = await page.locator('#title h1').textContent()
+  const link = await copyLink(page)
+  expect(link).toMatch(/\/how-big-is-it\/#.*&stop=2$/)
+  const other = await context.newPage()
+  await other.goto(link)
+  await expect(other.locator('#title')).toContainText('2 of 7')
+  await expect(other.locator('#title h1')).toHaveText(stop!)
+  await other.getByRole('button', { name: 'Next' }).click()
+  await expect(other.locator('#title')).toContainText('3 of 7')
+  // A stop that the tour does not have leaves the view.
+  await other.goto(link.replace('stop=2', 'stop=99'))
+  await other.waitForFunction(() => window.app?.complete)
+  await expect(other.locator('#title')).not.toContainText('of 7')
+})
+
+test('a link to a stop shows its view, even if the numbers for the text do not arrive', async ({ browser }) => {
+  // Without the check of the console, because the browser reports what is missing.
+  const page = await browser.newPage()
+  await page.route(/ephemeris-rest\.bin$/, (route) => route.abort())
+  await page.goto('/how-big-is-it/#at=sun&view=free&km=30000000&turn=0,-30&stop=3')
+  await page.waitForFunction(() => window.app?.places.length)
+  // The height belongs to whatever is nearest, so it is not exactly that of the link. The whole system would be 400 times as high.
+  await expect.poll(() => page.evaluate(() => window.app.camera.height)).toBeLessThan(4e7)
+  expect(await page.evaluate(() => window.app.camera.height)).toBeGreaterThan(2e7)
+  await expect(page.locator('#title')).not.toContainText('of 7')
+  await page.close()
+})
+
 test('somebody picks the day of a birthday, sees where the Sun was, and shares exactly that', async ({ page, context }) => {
   await listenToClipboard(page)
   await start(page, 'free')
@@ -373,4 +407,80 @@ test('the date that somebody picks in the tour of the controls stays', async ({ 
   await toDate(page, '1990-06-12')
   await page.getByRole('button', { name: 'Next', exact: true }).click()
   await expect(page.locator('#clock')).toContainText('Jun 12, 1990')
+})
+
+test('the form for a date makes room on a narrow screen, gives way to what comes next, and names the time zone of that day', async ({ browser }) => {
+  const page = await browser.newPage({ timezoneId: 'Europe/Berlin', viewport: { width: 700, height: 800 } })
+  await start(page)
+  await page.evaluate(() => window.app.select('mars'))
+  await openDetails(page)
+  await page.keyboard.press('t')
+  const form = page.locator('#when')
+  const date = form.getByLabel('Date')
+  await expect(date).toBeFocused()
+  await expect(page.locator('#panel')).toBeHidden()
+  await date.fill('2026-01-15')
+  await expect(form).toContainText('by your clock (GMT+1)')
+  // Voyager 2 at Neptune was in summer.
+  await date.fill('1989-08-25')
+  await expect(form).toContainText('by your clock (GMT+2)')
+  await page.keyboard.press('Control+k')
+  await expect(page.locator('#search')).toBeVisible()
+  await expect(form).toBeHidden()
+  await page.keyboard.press('Escape')
+  // Whoever goes on by keyboard leaves it behind.
+  await page.keyboard.press('t')
+  await expect(date).toBeFocused()
+  await form.getByRole('button', { name: /^The Sun in/ }).focus()
+  await page.keyboard.press('Tab')
+  await expect(form).toBeHidden()
+  await page.close()
+})
+
+test('the clock and its key also close the form, and a tap on space does nothing else', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => window.app.select('saturn'))
+  await expect(title(page)).toHaveText('Saturn')
+  const [clock, form] = [page.locator('#clock'), page.locator('#when')]
+  const date = form.getByLabel('Date')
+  await clock.click()
+  await expect(date).toBeFocused()
+  await date.fill('1985-03-14')
+  await clock.click()
+  await expect(form).toBeHidden()
+  await frames(page, 5)
+  await expect(form).toBeHidden()
+  await page.keyboard.press('t')
+  await expect(date).toBeFocused()
+  // Letters belong to the fields. On a button, they are keys again.
+  await form.getByRole('button', { name: 'Show it' }).focus()
+  await page.keyboard.press('t')
+  await expect(form).toBeHidden()
+  await clock.click()
+  await expect(form).toBeVisible()
+  await page.mouse.click(300, 250)
+  await expect(form).toBeHidden()
+  await expect(title(page)).toHaveText('Saturn')
+})
+
+test('the form and the clock fit on small screens', async ({ page }) => {
+  for (const [width, height] of [[360, 640], [844, 390], [1000, 700]]) {
+    await page.setViewportSize({ width, height })
+    await start(page)
+    const [clock, slower] = [(await page.locator('#clock').boundingBox())!, (await page.locator('#slower').boundingBox())!]
+    expect(clock.height, `${width} px`).toBeGreaterThanOrEqual(40)
+    expect(clock.x + clock.width, `${width} px`).toBeLessThanOrEqual(slower.x + 1)
+    await page.locator('#clock').click()
+    const form = page.locator('#when')
+    await expect(form).toBeVisible()
+    // It drops into its place.
+    await form.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+    const r = (await form.boundingBox())!
+    expect(r.x).toBeGreaterThanOrEqual(0)
+    expect(r.x + r.width).toBeLessThanOrEqual(width)
+    const words = (await page.locator('#clock time').boundingBox())!
+    expect(r.y, `${width} px`).toBeGreaterThanOrEqual(words.y + words.height)
+    expect(r.y + r.height).toBeLessThan(height)
+    expect(await form.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
 })

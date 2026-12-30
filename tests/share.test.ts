@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { outOfRange, readView, writeView, type View } from '../src/share.ts'
+import { outOfRange, readView, stopIn, writeView, type View } from '../src/share.ts'
 import { RANGE, fromUnix } from '../src/time.ts'
 
 const view: View = {
@@ -67,6 +67,13 @@ test('the first and the last moment can be shared', () => {
   for (const t of [RANGE.start, RANGE.end]) {
     expect(readView(writeView({ ...view, at: 'earth', card: null, t }))?.t, String(t)).toBeCloseTo(t, 7)
   }
+})
+
+test('a link to a tour says at which stop', () => {
+  const good = 'at=earth&view=top&km=5000&turn=0,90'
+  expect(stopIn(`#${good}&stop=1`)).toBe(0)
+  expect(stopIn(`${good}&stop=7`)).toBe(6)
+  for (const bad of ['', '&stop=', '&stop=0', '&stop=-1', '&stop=1.5', '&stop=two', '&stop=Infinity']) expect(stopIn(good + bad), bad).toBeNull()
 })
 
 test('a link to another time among the stars has years, and nothing that only belongs to today', () => {

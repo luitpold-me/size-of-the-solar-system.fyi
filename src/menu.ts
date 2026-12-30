@@ -197,7 +197,12 @@ export class Menu {
     el.name = key
     el.role = 'switch'
     el.ariaChecked = String(this.settings[key])
-    el.append(node('span', '', name, node('small', '', text)), node('i'))
+    const about = node('small', '', text)
+    about.id = `about-${key}`
+    // Many of these texts begin with “Off”. As a part of the name, that would sound like the state.
+    el.ariaLabel = name
+    el.setAttribute('aria-describedby', about.id)
+    el.append(node('span', '', name, about), node('i'))
     return el
   }
 

@@ -1,7 +1,7 @@
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { ROW_BASIS } from '../src/camera.ts'
 import { FAINT_RINGS } from '../src/faint-rings.ts'
-import { ROW, rowOf, systemKm } from '../src/row.ts'
+import { nameHeights, ROW, rowOf, systemKm } from '../src/row.ts'
 import { axesOf } from '../src/rotation.ts'
 import { dot, orbitKm, radiusOf } from '../src/system.ts'
 import { fromUnix } from '../src/time.ts'
@@ -51,4 +51,32 @@ test('a planet with big moons is entered wide enough to see them', () => {
   }
   expect(systemKm('venus')).toBeNull()
   expect(systemKm('sun')).toBeNull()
+})
+
+describe('the names in a column', () => {
+  // As on a phone of 360 x 640: the edge of the Sun, four small planets, Jupiter, Saturn, Uranus, and Neptune.
+  const phone = (shift = 0) => [[42, 500], [66, 1], [87, 3], [108, 3], [128, 2], [175, 32], [246, 27], [307, 11.5], [349, 11]].map(([y, radius]) => ({ y: y + shift, radius }))
+  const [TOP, BOTTOM] = [46, 367]
+
+  test('stand in order, with room for a finger, those of large planets beside their own', () => {
+    const planets = phone()
+    const ys = nameHeights(planets, TOP, BOTTOM)
+    ys.forEach((y, i) => { if (i) expect(y - ys[i - 1]).toBeGreaterThanOrEqual(28 - 1e-9) })
+    for (const i of [5, 6]) expect(Math.abs(ys[i] - planets[i].y), String(i)).toBeLessThanOrEqual(planets[i].radius + 1e-9)
+    expect(ys[0]).toBeGreaterThan(TOP)
+    expect(ys.at(-1)).toBeLessThan(BOTTOM)
+  })
+
+  test('never jump while somebody drags the row', () => {
+    for (let shift = -60; shift < 60; shift += 0.5) {
+      // They may move faster than the hand, because all share the room, but without a step.
+      const [a, b] = [nameHeights(phone(shift), TOP, BOTTOM), nameHeights(phone(shift + 0.5), TOP, BOTTOM)]
+      a.forEach((y, i) => expect(Math.abs(b[i] - y), `${shift} px, name ${i}`).toBeLessThan(2))
+    }
+  })
+
+  test('have more room where there is more', () => {
+    const ys = nameHeights(phone().map(({ y, radius }) => ({ y: y * 2, radius })), TOP, 800)
+    expect(ys[2] - ys[1]).toBeCloseTo(46, 5)
+  })
 })
