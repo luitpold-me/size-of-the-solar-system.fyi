@@ -134,6 +134,23 @@ test('a constellation falls apart, and its lines stay tied to its stars', async 
   expect(await apart()).toBeGreaterThan(10)
 })
 
+test('every press of an arrow key counts, however fast they come', async ({ page }) => {
+  const press = (times: number, slowly: boolean) => line(page).evaluate(async (el, [times, slowly]) => {
+    for (let i = 0; i < times; i++) {
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+      if (slowly) for (let k = 0; k < 2; k++) await new Promise(requestAnimationFrame)
+    }
+  }, [times, slowly] as const)
+  await openAt(page, 0)
+  await press(8, true)
+  const far = await years(page)
+  expect(far).toBeGreaterThan(1000)
+  await openAt(page, 0)
+  // All of them before the next picture.
+  await press(8, false)
+  expect((await years(page)) / far).toBeCloseTo(1, 2)
+})
+
 test('whatever is only there today ends the travel', async ({ page }) => {
   for (const [name, heading] of [['mars', 'Mars'], ['voyager 1', 'Voyager 1'], ['oort', 'Oort cloud'], ['milky way', 'Milky Way']] as const) {
     await openAt(page, -2_000_000)

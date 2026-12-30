@@ -16,6 +16,18 @@ declare global {
 
 export { expect }
 
+/** What Firefox remarks although all is well. */
+const FIREFOX = [
+  // About every file that it unpacks itself (`DecompressionStream`), and it unpacks them well.
+  'execution of microtasks on this page was reordered',
+  // About the single empty pixel that three.js puts where a globe has no shadows of its own.
+  'TEXTURE_2D level 0 is incurring lazy initialization',
+  // About those shadows. On some devices, their edges may be a little harder.
+  'Depth texture comparison requests (e.g. `LINEAR`) Filtering, but behavior is implementation-defined',
+]
+/** A file that does not arrive, in the words of Chromium, WebKit and Firefox. */
+const LOST = /Failed to fetch|Load failed|reading the Blob argument|NS_BINDING_ABORTED|NetworkError|^JSHandle@object$/
+
 /** Every test fails on an error or a warning in the console, whatever else it looks at. Music only plays with `test.use({ music: true })`. */
 export const test = base.extend<{ quiet: string[]; music: boolean; noMusic: void }>({
   music: [false, { option: true }],
@@ -26,11 +38,15 @@ export const test = base.extend<{ quiet: string[]; music: boolean; noMusic: void
   }, { auto: true }],
   quiet: [async ({ page }, use) => {
     const heard: string[] = []
-    page.on('pageerror', (e) => heard.push(e.message))
-    page.on('console', (m) => {
-      // Firefox says this about every file that it unpacks itself (`DecompressionStream`), and unpacks it well.
-      if (['error', 'warning'].includes(m.type()) && !m.text().includes('execution of microtasks on this page was reordered')) heard.push(m.text())
-    })
+    // From when a test goes to another page until that is there, the old one can report the files that no longer arrive. Each browser has its own words, and Firefox none.
+    let leaving = false
+    page.on('request', (r) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) leaving = true })
+    page.on('domcontentloaded', () => { leaving = false })
+    const hear = (text: string) => {
+      if (!FIREFOX.some((part) => text.includes(part)) && !(leaving && LOST.test(text))) heard.push(text)
+    }
+    page.on('pageerror', (e) => hear(e.message))
+    page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) hear(m.text()) })
     await use(heard)
     expect(heard).toEqual([])
   }, { auto: true }],

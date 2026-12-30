@@ -185,7 +185,10 @@ export class Timeline<M extends Mark> {
     const today = px > 0 && Math.abs(wanted) < px / this.half
     if (near && near !== this.caught) this.passed()
     this.caught = near
-    this.go(near ? near.years : today ? 0 : yearsAt(wanted))
+    const years = near ? near.years : today ? 0 : yearsAt(wanted)
+    this.go(years)
+    // Keys and the wheel can ask again before the next picture, and count from here.
+    this.years = years
   }
 
   /** Where today is on the screen, px. */

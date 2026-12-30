@@ -23,6 +23,8 @@ async function open(url: string, patience = Infinity) {
   const res = await fetch(url, { cache: 'no-cache', signal: stop.signal })
   clearTimeout(timer)
   if (!res.ok) throw new Error(String(res.status))
+  // Some servers send a page for a file that they do not have. Firefox would report that it cannot be unpacked.
+  if (res.headers.get('content-type')?.startsWith('text/html')) throw new Error('No such file')
   return new Response(res.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }
 async function load({ live, own, made, unit: km }: Extract<Order, { live: string }>) {

@@ -464,7 +464,6 @@ test('down from the title comes the order that is chosen, and it stays pressed u
 })
 
 test('spacecraft say for which day their distances are', async ({ page }) => {
-  await page.goto('/voyager1/#t=1990-02-14T04:48Z')
   await start(page)
   await page.locator('#find-button').click()
   await shelf(page, 'craft').click()
