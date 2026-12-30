@@ -990,6 +990,18 @@ test('the clock is as wide in every month, so nothing beside it jumps as time ru
     await frames(page, 12)
     expect(await left(), `month ${month}`).toEqual(before)
   }
+  // With 12 hours, some have one digit and some two.
+  await page.evaluate(() => localStorage.setItem('settings', '{"intro":false,"clock":"h12"}'))
+  await page.reload()
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  await page.keyboard.press('Space')
+  const all = new Set<string>()
+  for (const [day, hour] of [[9900, 3], [9900, 10], [9995, 11], [9995, 22], [10130, 9], [10130, 12]] as const) {
+    await page.evaluate((t) => window.app.setTime(t), day + hour / 24)
+    await frames(page, 12)
+    all.add(JSON.stringify(await left()))
+  }
+  expect([...all]).toHaveLength(1)
 })
 
 test('on a phone, the form for a date begins right below the bar', async ({ page }) => {

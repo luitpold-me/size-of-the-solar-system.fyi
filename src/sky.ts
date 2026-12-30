@@ -103,6 +103,13 @@ uniform vec2 uPixels;  // half the canvas
 uniform float uLine;
 out vec4 vColor;
 out float vSide;
+// Brings an end that lies behind the eye back to just before it. Counted from the other end, whose numbers are small enough to have digits left.
+// Otherwise it could come out on the wrong side, and the line would cross the picture.
+vec4 cut(vec4 end, vec4 other) {
+  float near = 1e-4 * other.w;
+  if (end.w > near || end.w > 1e-4 * length(end.xy)) return end;
+  return vec4(other.xy + (end.xy - other.xy) * ((other.w - near) / (other.w - end.w)), 0.0, near);
+}
 void main() {
   bool chosen = whose.x == uOne;
   bool sight = whose.y == 1.0;
@@ -112,12 +119,10 @@ void main() {
   vec3 vb = seen(b, bWay);
   vec4 pa = project(va);
   vec4 pb = project(vb);
-  // What lies behind the eye is cut off, as close to it as the digits allow. Any closer, some would come out on the wrong side and cross the picture.
-  float near = 1e-4 * max(abs(pa.w), abs(pb.w));
   gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
-  if (strength < 0.004 || (pa.w < near && pb.w < near)) return;
-  if (pa.w < near) pa = mix(pa, pb, (near - pa.w) / (pb.w - pa.w));
-  if (pb.w < near) pb = mix(pb, pa, (near - pb.w) / (pa.w - pb.w));
+  if (strength < 0.004 || max(pa.w, pb.w) <= 0.0) return;
+  if (pa.w < pb.w) pa = cut(pa, pb);
+  else pb = cut(pb, pa);
   vec2 from = pa.xy / pa.w * uPixels;
   vec2 to = pb.xy / pb.w * uPixels;
   float px = max(length(to - from), 1e-3);

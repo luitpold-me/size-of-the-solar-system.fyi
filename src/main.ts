@@ -515,7 +515,7 @@ async function start() {
     const km = size ?? viewKm(id)
     if (isLow(id)) {
       // One of many dots: somebody who points at it sees it already.
-      if (satelliteOf(id) && target === 'earth') return tellOf({ kind: 'body', id })
+      if (satelliteOf(id) && target === 'earth' && camera.height < system.hill('earth', t)) return tellOf({ kind: 'body', id })
       if (!isNear(id, km)) return around(km, { kind: 'body', id }, 'earth', undefined, focus)
       // Beside it, Earth would race past many times a second.
       if (blurred(id, geared())) gear = 1
@@ -885,6 +885,8 @@ async function start() {
     // The curves of some planets end years after those of their moons, so not even the first frame may ask for them.
     cast = [info('sun')]
     stays = false
+    // What the view went along with has no place there.
+    if (!isAgeless(target)) follow('sun')
     // Between the stars, less than that hardly moves anything.
     gear = figure() ? 3 : 4
     t = now()
@@ -1282,7 +1284,7 @@ async function start() {
 
   /** Travel along with whatever rules this part of space, so that a planet does not race away. */
   function ruler(eye: Vec3): BodyId {
-    let best: { id: BodyId; reach: number } = { id: chosenPlanet(), reach: Infinity }
+    let best: { id: BodyId; reach: number } = { id: leader(eye), reach: Infinity }
     for (const b of cast) {
       if (b.id === 'sun' || !system.exists(b.id, t)) continue
       // A body the user has chosen holds the camera a bit farther out than its gravity would.
@@ -1295,11 +1297,18 @@ async function start() {
     const craft = craftSeen()
     return craft && length(sub(eye, system.position(craft, t))) < 0.2 * length(sub(eye, system.position(best.id, t))) ? craft : best.id
   }
-  /** Between the planets, the view goes along with the one that somebody has chosen, or it would leave the screen as time runs. With a moon or something else that circles quickly, everything would swing, so there it is the planet. */
-  function chosenPlanet(): BodyId {
-    const id = selected()
-    if (!id || ages || isDeep(id) || !system.exists(id, t)) return 'sun'
-    return system.around(id, t) ?? id
+  /**
+   * Between the planets, the view goes along with the one that somebody has chosen, or it would leave the screen as time runs.
+   * For a moon, that is its planet. From so far out that the whole orbit is in view, nothing leaves the screen, and everything
+   * else would swing. Then it is the Sun, as beside the Sun, and while somebody watches a flight from one planet to another.
+   */
+  function leader(eye: Vec3): BodyId {
+    const id = selected() ?? borderOf(border() ?? '')?.planet
+    if (!id || ages || voyage || isDeep(id) || !system.exists(id, t)) return 'sun'
+    const lead = system.around(id, t) ?? id
+    const place = system.position(lead, t)
+    const [away, far] = [length(sub(eye, place)), length(place)]
+    return 2 * TAN * away * Math.min(1, innerWidth / innerHeight) > 2.2 * far || length(eye) < 0.3 * away ? 'sun' : lead
   }
   /** The spacecraft with a model that somebody looks at. Its own gravity is next to nothing, so much closer to it than to a planet, the view goes along with it. */
   function craftSeen(): BodyId | null {
@@ -1463,7 +1472,7 @@ async function start() {
   function keepMap() {
     if (camera.mode === 'free' || row || ride || camera.travels) return
     const middle = sub(add(targetPosition(), camera.offset), scale(CENTER, LY_KM))
-    const [far, most] = [length(middle), DISC_KM + camera.height / 4]
+    const [far, most] = [length(middle), DISC_KM + (camera.height * Math.min(1, innerWidth / innerHeight)) / 4]
     if (far > most) camera.offset = sub(camera.offset, scale(middle, 1 - most / far))
   }
   /** Whether hands have moved or turned the view so far that somebody may want to go back. */
@@ -3658,7 +3667,7 @@ async function start() {
   const written = (hourCycle: Settings['clock']) => new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', hour: hourCycle === 'h12' ? 'numeric' : '2-digit', minute: '2-digit', hourCycle })
   const dates = { h12: written('h12'), h23: written('h23') }
   /** A long date of every month. The clock keeps room for the longest, or everything beside it would jump as time runs. */
-  const room = (of: Intl.DateTimeFormat) => Array.from({ length: 12 }, (_, month) => of.format(new Date(2048, month, 28, 20, 48))).join('\n')
+  const room = (of: Intl.DateTimeFormat) => Array.from({ length: 12 }, (_, month) => of.format(new Date(2048, month, 28, 22, 48))).join('\n')
   const rooms = { h12: room(dates.h12), h23: room(dates.h23) }
   /** The year, as well as it is known. */
   function yearText() {
