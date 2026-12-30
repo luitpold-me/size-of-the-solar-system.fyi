@@ -456,3 +456,63 @@ test.describe('on a phone', () => {
     }
   })
 })
+
+test('leaving with open details works, and leads to the picked date', async ({ page }) => {
+  for (const leave of ['Now', 'a date']) {
+    await openAt(page, 1_000_000)
+    await openDetails(page)
+    await expect(page.locator('#panel')).toContainText('Stars over time')
+    if (leave === 'Now') await page.keyboard.press('n')
+    else {
+      await page.keyboard.press('t')
+      await page.locator('#when').getByLabel('Date').fill('1985-03-14')
+      await page.keyboard.press('Enter')
+    }
+    await expect(flag(page)).toBeHidden()
+    await expect(page.locator('#panel')).toBeHidden()
+    await expect(clock(page)).toContainText(leave === 'Now' ? String(new Date().getUTCFullYear()) : 'Mar 14, 1985')
+  }
+})
+
+test('whoever goes on through time does not get the words of a stop that they have left', async ({ browser }) => {
+  for (const [key, text] of [['n', /20\d\d/], ['Space', /^Year/]] as const) {
+    const context = await browser.newContext({ storageState: settings() })
+    const page = await context.newPage()
+    let arrive = () => {}
+    const held = new Promise<void>((go) => { arrive = go })
+    await page.route(/ephemeris-rest\.bin$/, async (route) => {
+      await held
+      await route.continue()
+    })
+    await page.goto('/the-sky-in-a-million-years/#at=sun&view=free&km=1.3e15&turn=30,20&years=1279000&paused&stop=4')
+    await expect(flag(page)).toBeVisible({ timeout: 30000 })
+    await page.keyboard.press(key)
+    arrive()
+    await page.waitForFunction(() => window.app.complete, null, { timeout: 30000 })
+    await frames(page, 6)
+    await expect(page.locator('#title')).not.toContainText('Gliese 710 is')
+    await expect(clock(page)).toHaveText(text)
+    await context.close()
+  }
+})
+
+test('a screen reader hears no pause after a way through the years, and Hide leaves only the stars', async ({ page }) => {
+  // Otherwise there is no way, only the arrival.
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await openAt(page, 0)
+  await page.evaluate(() => {
+    const heard: string[] = Object.assign(window, { heard: [] }).heard
+    new MutationObserver((all) => all.forEach((m) => m.addedNodes.forEach((n) => heard.push(n.textContent!.trim())))).observe(document.querySelector('#spoken')!, { childList: true })
+  })
+  await line(page).focus()
+  await page.keyboard.press('PageUp')
+  await expect.poll(() => years(page), { timeout: 60000 }).not.toBeCloseTo(0, -1)
+  await expect.poll(() => page.locator('#ages').evaluate((el) => el.checkVisibility())).toBe(true)
+  await expect(page.locator('#clock span')).toHaveText('Paused', { timeout: 60000 })
+  await frames(page, 4)
+  expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard)).toEqual([])
+  await page.keyboard.press('u')
+  await expect.poll(() => page.locator('#ages').evaluate((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))).toBe(false)
+  await page.keyboard.press('u')
+  await expect(flag(page)).toBeVisible()
+})

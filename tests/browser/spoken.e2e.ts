@@ -4,20 +4,40 @@ import { expect, openMenu, start, test } from './app.ts'
 
 test('a screen reader hears what others see pass by', async ({ page }) => {
   await start(page)
-  const spoken = page.locator('#spoken')
-  // The pace of time, but not the clock.
+  const lines = page.locator('#spoken span')
+  // The pace of time, but not the clock. Of two in a row, only the newer one counts.
   await page.keyboard.press('.')
-  await expect(spoken).toHaveText('1 minute per second')
+  await expect(lines).toHaveText(['1 minute per second'])
   await page.keyboard.press('n')
-  await expect(spoken).toHaveText('Real time')
+  await expect(lines).toHaveText(['Real time'])
   await page.evaluate(() => window.app.startRide('mars'))
   await expect(page.locator('#title')).toContainText('Sunlight to Mars')
-  await page.evaluate(() => { document.querySelector('#spoken')!.textContent = '' })
   // Venus is 5.9 to 6.1 light-minutes from the Sun, and Earth 8.2 to 8.5.
   await page.evaluate(() => window.app.setTime(window.app.t + 7 / 1440))
-  await expect(spoken).toHaveText(/^Orbit of Venus, after (5 min 5\d|6 min \d+) s\.$/)
+  await expect(lines.last()).toHaveText(/^Orbit of Venus, after (5 min 5\d|6 min \d+) s\. $/)
   await page.evaluate(() => window.app.setTime(window.app.t + 2 / 1440))
-  await expect(spoken).toHaveText(/^Orbit of Earth, after 8 min \d+ s\.$/)
+  await expect(lines.last()).toHaveText(/^Orbit of Earth, after 8 min \d+ s\. $/)
+  // Nobody comes across it later.
+  await expect(lines).toHaveCount(0, { timeout: 15000 })
+})
+
+test('a new date is said, and is on the clock as soon as the focus is back there', async ({ page }) => {
+  await start(page)
+  await page.keyboard.press('.')
+  await page.keyboard.press('.')
+  await page.locator('#clock').focus()
+  await page.keyboard.press('Enter')
+  const form = page.locator('#when')
+  await expect(form.getByLabel('Date')).toBeFocused()
+  await expect(form.getByLabel('Date')).toHaveAccessibleDescription(/^From 1950 to 2100, by your clock \(.+\)\./)
+  await form.getByLabel('Date').fill('1985-03-14')
+  await form.getByLabel('Time of day').fill('04:30')
+  await page.keyboard.press('Enter')
+  await expect(form).toBeHidden()
+  await expect(page.locator('#clock')).toBeFocused()
+  await expect(page.locator('#spoken')).toContainText('Mar 14, 1985, 04:30')
+  // The fast time of before has ended with that.
+  await expect(page.locator('#spoken')).toContainText('Real time')
 })
 
 test('names of controls are short, and what they do is their description', async ({ page }) => {

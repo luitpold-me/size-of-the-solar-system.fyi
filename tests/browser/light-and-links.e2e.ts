@@ -427,5 +427,60 @@ test('the form for a date makes room on a narrow screen, gives way to what comes
   await page.keyboard.press('Control+k')
   await expect(page.locator('#search')).toBeVisible()
   await expect(form).toBeHidden()
+  await page.keyboard.press('Escape')
+  // Whoever goes on by keyboard leaves it behind.
+  await page.keyboard.press('t')
+  await expect(date).toBeFocused()
+  await form.getByRole('button', { name: /^The Sun in/ }).focus()
+  await page.keyboard.press('Tab')
+  await expect(form).toBeHidden()
   await page.close()
+})
+
+test('the clock and its key also close the form, and a tap on space does nothing else', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => window.app.select('saturn'))
+  await expect(title(page)).toHaveText('Saturn')
+  const [clock, form] = [page.locator('#clock'), page.locator('#when')]
+  const date = form.getByLabel('Date')
+  await clock.click()
+  await expect(date).toBeFocused()
+  await date.fill('1985-03-14')
+  await clock.click()
+  await expect(form).toBeHidden()
+  await frames(page, 5)
+  await expect(form).toBeHidden()
+  await page.keyboard.press('t')
+  await expect(date).toBeFocused()
+  // Letters belong to the fields. On a button, they are keys again.
+  await form.getByRole('button', { name: 'Show it' }).focus()
+  await page.keyboard.press('t')
+  await expect(form).toBeHidden()
+  await clock.click()
+  await expect(form).toBeVisible()
+  await page.mouse.click(300, 250)
+  await expect(form).toBeHidden()
+  await expect(title(page)).toHaveText('Saturn')
+})
+
+test('the form and the clock fit on small screens', async ({ page }) => {
+  for (const [width, height] of [[360, 640], [844, 390], [1000, 700]]) {
+    await page.setViewportSize({ width, height })
+    await start(page)
+    const [clock, slower] = [(await page.locator('#clock').boundingBox())!, (await page.locator('#slower').boundingBox())!]
+    expect(clock.height, `${width} px`).toBeGreaterThanOrEqual(40)
+    expect(clock.x + clock.width, `${width} px`).toBeLessThanOrEqual(slower.x + 1)
+    await page.locator('#clock').click()
+    const form = page.locator('#when')
+    await expect(form).toBeVisible()
+    // It drops into its place.
+    await form.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+    const r = (await form.boundingBox())!
+    expect(r.x).toBeGreaterThanOrEqual(0)
+    expect(r.x + r.width).toBeLessThanOrEqual(width)
+    const words = (await page.locator('#clock time').boundingBox())!
+    expect(r.y, `${width} px`).toBeGreaterThanOrEqual(words.y + words.height)
+    expect(r.y + r.height).toBeLessThan(height)
+    expect(await form.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
 })

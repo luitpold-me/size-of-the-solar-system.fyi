@@ -476,7 +476,7 @@ American English is written in the code, and Vietnamese in a dictionary whose ke
 
 [`src/units.ts`](../src/units.ts), [`src/calendar.ts`](../src/calendar.ts), [`src/main.ts`](../src/main.ts)
 
-Metric and 24 hours, with US units and 12 hours as options. Values are converted first and rounded then. The clock shows the time of the place where the visitor is, as the browser knows it. A screen reader hears every change of the pace. Dates in texts and links are in UTC, the same for everybody. Light-years, astronomical units, and wavelengths in millimeters stay as they are.
+Metric and 24 hours, with US units and 12 hours as options. Values are converted first and rounded then. The clock shows the time of the place where the visitor is, as the browser knows it. A screen reader hears every change of the pace, and every date that somebody goes to. Dates in texts and links are in UTC, the same for everybody. Light-years, astronomical units, and wavelengths in millimeters stay as they are.
 
 The clock, or the key T, opens a small form for a date and a time from 1950 to 2100. It names the time zone of that day, because summer has another one than winter. Its fields are those of the browser. The search understands a year or a date, too. The view stays, the speed goes back to real time, and a link takes the moment along. The form also says which constellation the Sun is in front of by then, by the official borders, and leads there. That is rarely the sign of a horoscope, and the card of the constellation says why.
 

@@ -75,6 +75,8 @@ export class Calendar {
     const { day, time } = this
     Object.assign(day, { type: 'date', required: true, min: FIRST, max: LAST })
     Object.assign(time, { type: 'time', required: true })
+    this.note.id = 'when-note'
+    for (const field of [day, time]) field.setAttribute('aria-describedby', this.note.id)
     this.sun = button('', () => { if (form.reportValidity()) this.leave(this.seen?.id) }, 'details')
     const go = node('button', 'go', tr('Show it'))
     const form = node('form', '', node('label', '', tr('Date'), day), node('label', '', tr('Time of day'), time), node('div', 'act', go, this.sun), this.note)

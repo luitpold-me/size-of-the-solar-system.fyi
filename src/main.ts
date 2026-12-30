@@ -311,6 +311,8 @@ async function start() {
   let ages = false
   /** On the way to a moment there: from one place on the timeline to another, and for how many seconds already. */
   let passage: { from: number; to: number; seconds: number; epoch?: Epoch } | null = null
+  /** The pace that whoever only listens knows about, and the line that has said it. */
+  const heard = { pace: '', line: null as HTMLElement | null }
   const speeds = () => (ages ? LEAPS : SPEEDS)
   let t = now()
   /** The date for everything that has one. Between the stars of other times, that is today. */
@@ -893,6 +895,7 @@ async function start() {
   /** Back to the present, with all the planets. `next` is whether something else comes at once. Otherwise, that would be a step of its own for the way back. */
   function endAges(next = false) {
     if (!ages) return
+    forgetWords()
     ages = false
     sky.travel(false)
     endPassage()
@@ -907,7 +910,11 @@ async function start() {
     if (guide?.of.ages) guide = null
     if (panel?.kind === 'guide' && !guide) panel = null
     document.documentElement.classList.remove('ages')
-    if (!next) render()
+    if (!next) {
+      // There is nothing left that they could be about.
+      if (!panel && sheet === 'details') sheet = null
+      render()
+    }
     measure()
   }
   /** Whether something is there at other times, too. */
@@ -964,6 +971,7 @@ async function start() {
   }
   /** Somebody goes on alone. The stop of a tour is about one moment only, so its text gives way, and a button leads back to it. */
   function leaveStop() {
+    forgetWords()
     if (panel?.kind !== 'guide' || !guide?.of.ages) return
     open(guide.figure ? { kind: 'figure', id: guide.figure } : { kind: 'vista', id: 'ages' }, false, false)
   }
@@ -978,6 +986,8 @@ async function start() {
     } else passage = { from: spotOf(yearsNow()), to: spotOf(years), seconds: 0, epoch }
     timeline.goal = passage && years
     paused = true
+    // It stands there because it has arrived. That is no pause worth a word.
+    heard.pace = tr('Paused')
     showStates()
   }
   /** To a moment, and to where it can be seen: a star that passes from beside the Sun, and the brightest one of the sky from the Sun itself. */
@@ -1158,7 +1168,7 @@ async function start() {
   const stillLines = (): [number, string][] => [
     [0, tr('The solar system, at its true size.')],
     [5, tr('The Sun, the planets, and hundreds of moons are here. They are only too small to see.')],
-    [11, tr`Sunlight reaches Earth in ${formatDuration(system.distance('sun', 'earth', t) / C_KM_S)}, and Pluto in ${formatDuration(system.distance('sun', 'pluto', t) / C_KM_S)}.`],
+    [11, tr`Sunlight reaches Earth in ${sunlightTo('earth')}, and Pluto in ${sunlightTo('pluto')}.`],
     [17, ''],
   ]
 
@@ -1404,6 +1414,7 @@ async function start() {
   /** Before the camera goes somewhere else. Keys still held must not stop it on the way. */
   function letGo() {
     wish = awaited = null
+    unsaid = false
     unsay()
     held.clear()
     bound = posed = null
@@ -2054,6 +2065,15 @@ async function start() {
   let quiet = false
   /** What this place is about while that is still on its way, or if it did not arrive: a view, or nothing if the address says it. Until somebody goes on, it must not become the place of what is on the screen. */
   let awaited: Omit<Entry, 'entry'> | null = null
+  /** The years of a stop are there already, and only its words are still on their way. */
+  let unsaid = false
+  /** Somebody goes on through time without them. They would be wrong anywhere else. */
+  function forgetWords() {
+    if (!unsaid) return
+    wish = awaited = null
+    unsaid = false
+    unsay()
+  }
 
   /** Before somebody goes to another place. Moving and zooming are no steps, or the way back would be endless. */
   function leave() {
@@ -2078,6 +2098,7 @@ async function start() {
   /** Exactly the view that somebody left there. */
   function goTo({ view, guide: at, closed }: Entry) {
     awaited = null
+    unsaid = false
     if (needsNames(view ?? '')) {
       awaited = { view, guide: at, closed }
       return whenNamed(view!, () => goTo({ entry, view, guide: at, closed }))
@@ -2099,6 +2120,7 @@ async function start() {
       if (!of?.stops[at!.step]) return
       const words = () => {
         awaited = null
+        unsaid = false
         guide = stopOf(of, at!.step)
         if (at!.open) open({ kind: 'guide' }, false)
         else render()
@@ -2107,6 +2129,7 @@ async function start() {
       // The view does not have to wait for the numbers in the text.
       later(words)
       awaited = { view, guide: at, closed }
+      unsaid = of.ages === true
     })
   }
 
@@ -2758,23 +2781,25 @@ async function start() {
     status.classList.toggle('busy', busy)
     clearTimeout(statusTimer)
     // What is on its way says so until it is there.
-    if (!busy) statusTimer = window.setTimeout(() => {
-      status.classList.remove('on')
-      // Once it has faded, a screen reader should not come across it either.
-      statusTimer = window.setTimeout(() => (status.textContent = ''), 500)
-    }, 6000)
+    if (!busy) statusTimer = window.setTimeout(fade, 6000)
+  }
+  function fade() {
+    status.classList.remove('on')
+    clearTimeout(statusTimer)
+    // Once it has faded, a screen reader should not come across it either.
+    statusTimer = window.setTimeout(() => (status.textContent = ''), 500)
   }
   const spoken = $('#spoken')
-  let spokenTimer = 0
-  /** For what can be seen anyway, but not heard. It goes again, so that nobody comes across it later. */
+  /** For what can be seen anyway, but not heard. Each has a line of its own, so that none cuts off another, and goes again, so that nobody comes across it later. */
   function speak(text: string) {
-    spoken.textContent = text
-    clearTimeout(spokenTimer)
-    spokenTimer = window.setTimeout(() => (spoken.textContent = ''), 6000)
+    const line = node('span', '', `${text} `)
+    spoken.append(line)
+    setTimeout(() => line.remove(), 6000)
+    return line
   }
   /** Nobody waits any more: for this, or for anything. Something else may have been said since. */
   function unsay(text = status.textContent) {
-    if (status.classList.contains('busy') && status.textContent === text) status.classList.remove('on')
+    if (status.classList.contains('busy') && status.textContent === text) fade()
   }
 
   // ---- satellites -------------------------------------------------------------------------
@@ -3075,6 +3100,9 @@ async function start() {
       if (guide) guide.dated = true
       goToDate(date)
       sound.play('go')
+      // The focus is back on the clock, which would still say the old date.
+      set(clockTime, dates[settings.clock].format(dateAt(date)))
+      speak(clockTime.textContent!)
       if (constellation) {
         seeFigure(constellation as FigureId)
         say(tr('This is where the Sun really was. The signs of horoscopes no longer match the constellations.'))
@@ -3082,8 +3110,8 @@ async function start() {
       showStates()
     },
   })
-  // The keyboard has gone on, to something that the form could cover.
-  when.addEventListener('focusout', ({ relatedTarget: next }) => { if (next instanceof Node && !when.contains(next)) when.hidePopover() })
+  // The keyboard has gone on, to something that the form could cover. The clock closes it by itself, and would only open it again.
+  when.addEventListener('focusout', ({ relatedTarget: next }) => { if (next instanceof Node && !when.contains(next) && !clock.contains(next)) when.hidePopover() })
   when.addEventListener('beforetoggle', (e) => {
     const opens = (e as ToggleEvent).newState === 'open'
     if (opens) makeRoom('date')
@@ -3096,8 +3124,10 @@ async function start() {
   }
   const togglePause = () => {
     // On the way to a moment, the years run. The first press stops them.
-    if (passage) endPassage()
-    else {
+    if (passage) {
+      endPassage()
+      heard.pace = ''
+    } else {
       paused = !paused
       leaveStop()
     }
@@ -3240,7 +3270,7 @@ async function start() {
         const inside = $('#ages').contains(document.activeElement)
         goNow()
         if (inside) $('#play').focus({ preventScroll: true })
-      }, h: overview, g: toGalaxy, l: toggleLight, m: toggleMusic, c: share, r: () => strayed() && recenter(), t: () => calendar.show(), u: () => setClean(!clean), f: () => startFlash(inFocus() ?? 'sun'),
+      }, h: overview, g: toGalaxy, l: toggleLight, m: toggleMusic, c: share, r: () => strayed() && recenter(), t: () => when.togglePopover(), u: () => setClean(!clean), f: () => startFlash(inFocus() ?? 'sun'),
       escape: () => {
         // The browser closes the list of views and the form.
         if (modes.matches(':popover-open') || when.matches(':popover-open')) return
@@ -3250,13 +3280,10 @@ async function start() {
       },
     }
     // Whatever a key opens would lie behind the list.
-    if (actions[key] && key !== 'escape') for (const el of [modes, when]) el.hidePopover()
+    if (actions[key] && key !== 'escape' && key !== 't') for (const el of [modes, when]) el.hidePopover()
     if (key === '/') {
       e.preventDefault()
       search.show()
-    } else if (key === 't') {
-      e.preventDefault()
-      when.togglePopover()
     } else if (key === ' ' && !onButton) {
       e.preventDefault()
       togglePause()
@@ -4198,10 +4225,12 @@ async function start() {
       }
       const speed = speeds()[Math.abs(gear) - 1][1]
       const pace = passage ? '' : paused ? tr('Paused') : ride ? (ride.speed === 1 ? '' : tr`${ride.speed}× real time`) : gear < 0 ? tr`Backward: ${speed.toLowerCase()}` : gear > 1 || ages ? speed : ''
-      if (pace !== clockSpeed.textContent) {
-        clockSpeed.textContent = pace
-        // The button with the clock is silent, or it would never stop.
-        if (!passage) speak(pace || tr('Real time'))
+      set(clockSpeed, pace)
+      // The button with the clock is silent, or it would never stop.
+      if (!passage && pace !== heard.pace) {
+        heard.pace = pace
+        heard.line?.remove()
+        heard.line = speak(pace || tr('Real time'))
       }
       showStates()
       outgrow()
