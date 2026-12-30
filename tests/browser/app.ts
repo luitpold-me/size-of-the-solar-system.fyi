@@ -27,8 +27,8 @@ const FIREFOX = [
   // About Playwright's own part in it.
   'chrome://juggler/',
 ]
-/** A file that does not arrive, in the words of Chromium, WebKit and Firefox. */
-const LOST = /Failed to fetch|Load failed|reading the Blob argument|NetworkError|Error in input stream|^JSHandle@object$/
+/** A file that does not arrive, in the words of Chromium, WebKit and Firefox, and of the site itself, whose name for it Firefox leaves out. */
+const LOST = /Failed to fetch|Load failed|reading the Blob argument|NetworkError|Error in input stream|^JSHandle@object$|^Error(: \S+\.bin)?$/
 
 /** Every test fails on an error or a warning in the console, whatever else it looks at. Music only plays with `test.use({ music: true })`. */
 export const test = base.extend<{ quiet: string[]; music: boolean; noMusic: void }>({
