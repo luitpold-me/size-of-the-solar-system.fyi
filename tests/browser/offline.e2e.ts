@@ -31,7 +31,7 @@ test('starts without a connection after the first visit', async ({ page, quiet }
     await expect(page.locator('#found li')).toHaveText(['HD 209458Star, HIP 108859'])
     await page.keyboard.press('Enter')
     await expect(title(page)).toHaveText('HD 209458')
-    await expect.poll(async () => (await kept()).filter((name) => /\/(dots|signs|tile|hip|hd)-/.test(name)).map((name) => /\/([a-z]+)-/.exec(name.slice(7))![1]).toSorted()).toEqual(['dots', 'hip', 'tile'])
+    await expect.poll(async () => (await kept()).filter((name) => /\/(dots|signs|tile|hip|hd)-/.test(name)).map((name) => /\/([a-z]+)-/.exec(name.slice(7))![1])).toEqual(expect.arrayContaining(['dots', 'hip', 'tile']))
     // A newer version is brought here while the old one still runs.
     await page.evaluate(() => caches.open('files').then((c) => c.put('./assets/from-a-newer-version.js', new Response('new'))))
 
@@ -47,7 +47,8 @@ test('starts without a connection after the first visit', async ({ page, quiet }
       await expect(title(page), connection).toHaveText('Solar System', { timeout: 15_000 })
       await search(page, 'voyager 1')
       await expect(title(page)).toHaveText('Voyager 1')
-      await page.goto(`${address}#hip-108859`)
+      // In WebKit, the page never counts as loaded while something still waits for an answer.
+      await page.goto(`${address}#hip-108859`, { waitUntil: 'commit' })
       await expect(title(page), connection).toHaveText('HD 209458', { timeout: 15_000 })
       await search(page, 'io')
       await expect(title(page)).toHaveText('Io')

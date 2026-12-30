@@ -116,7 +116,7 @@ export class Timeline<M extends Mark> {
       // The flag only says where one is.
       if (!tap || e.target !== track) return
       const at = this.under(e)
-      if (at) this.go(at.years, 'kind' in at ? at : undefined)
+      if (at) this.lead(at.years, 'kind' in at ? at : undefined)
       else this.ask((e.clientX - this.middle()) / this.half, HIT)
     })
     addEventListener('pointercancel', (e) => { if (this.held?.id === e.pointerId) this.held = null })
@@ -137,7 +137,7 @@ export class Timeline<M extends Mark> {
       e.stopPropagation()
       if (by) return this.ask(placeOf(this.years) + by, 0)
       const mark = this.next(next as 1 | -1)
-      if (mark) this.go(mark.years, mark)
+      if (mark) this.lead(mark.years, mark)
     })
   }
 
@@ -185,7 +185,13 @@ export class Timeline<M extends Mark> {
     const today = px > 0 && Math.abs(wanted) < px / this.half
     if (near && near !== this.caught) this.passed()
     this.caught = near
-    this.go(near ? near.years : today ? 0 : yearsAt(wanted))
+    this.lead(near ? near.years : today ? 0 : yearsAt(wanted))
+  }
+
+  private lead(years: number, mark?: M) {
+    this.go(years, mark)
+    // Keys and the wheel can ask again before the next picture, and count from here. On a way that takes time, that is its goal.
+    if (this.goal === null) this.years = years
   }
 
   /** Where today is on the screen, px. */

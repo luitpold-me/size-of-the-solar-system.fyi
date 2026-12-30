@@ -3270,7 +3270,7 @@ async function start() {
         const inside = $('#ages').contains(document.activeElement)
         goNow()
         if (inside) $('#play').focus({ preventScroll: true })
-      }, h: overview, g: toGalaxy, l: toggleLight, m: toggleMusic, c: share, r: () => strayed() && recenter(), t: () => when.togglePopover(), u: () => setClean(!clean), f: () => startFlash(inFocus() ?? 'sun'),
+      }, h: overview, g: toGalaxy, l: toggleLight, m: toggleMusic, c: share, r: () => strayed() && recenter(), t: () => (when.matches(':popover-open') ? when.hidePopover() : calendar.show()), u: () => setClean(!clean), f: () => startFlash(inFocus() ?? 'sun'),
       escape: () => {
         // The browser closes the list of views and the form.
         if (modes.matches(':popover-open') || when.matches(':popover-open')) return
