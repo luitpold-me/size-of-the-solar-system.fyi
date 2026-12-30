@@ -16,7 +16,7 @@ const asteroid = (name: string, more = {}) => ({ name, kind: 'Asteroid', look: '
 const probe = (name: string, more = {}) => ({ name, kind: 'Space probe', also: 'Spacecraft', look: 'probe' as Look, rank: 2.6, ...more })
 const leaving = (name: string, more = {}) => probe(name, { rank: 3, leaving: true, ...more })
 /** Spacecraft that can be seen up close. The two Voyagers are the same, and so are the two Pioneers. */
-export type ModelId = 'voyager' | 'cassini' | 'webb' | 'pioneer' | 'newhorizons' | 'galileo' | 'juno' | 'ulysses' | 'clipper' | 'parker' | 'messenger' | 'dart' | 'juice' | 'bepicolombo' | 'iss' | 'hubble' | 'tiangong' | 'mir' | 'goes' | 'chandra'
+export type ModelId = 'voyager' | 'cassini' | 'webb' | 'pioneer' | 'newhorizons' | 'galileo' | 'juno' | 'ulysses' | 'clipper' | 'parker' | 'messenger' | 'dart' | 'juice' | 'bepicolombo' | 'solarorbiter' | 'hera' | 'iss' | 'hubble' | 'tiangong' | 'mir' | 'goes' | 'chandra'
 
 interface Entry {
   /** Moons keep theirs in every language, but not our own. */
@@ -168,12 +168,12 @@ const TABLE = {
   newhorizons: leaving('New Horizons', { model: 'newhorizons' }),
   webb: probe('James Webb', { kind: 'Space telescope', also: 'Spacecraft JWST', model: 'webb', article: 'James_Webb_Space_Telescope' }),
   parker: probe('Parker Solar Probe', { model: 'parker' }),
-  solarorbiter: probe('Solar Orbiter'),
+  solarorbiter: probe('Solar Orbiter', { model: 'solarorbiter' }),
   bepicolombo: probe('BepiColombo', { model: 'bepicolombo' }),
   messenger: probe('MESSENGER', { model: 'messenger' }),
   mariner2: probe('Mariner 2'),
   roadster: probe('Tesla Roadster', { called: 'the Tesla Roadster', kind: 'Car', rank: 1.5, article: 'Elon_Musk%27s_Tesla_Roadster' }),
-  hera: probe('Hera', { article: 'Hera_(space_mission)' }),
+  hera: probe('Hera', { article: 'Hera_(space_mission)', model: 'hera' }),
   dart: probe('DART', { model: 'dart', article: 'Double_Asteroid_Redirection_Test' }),
   psychecraft: probe('Psyche (probe)', { called: 'Psyche', article: 'Psyche_(spacecraft)' }),
   lucy: probe('Lucy', { article: 'Lucy_(spacecraft)' }),

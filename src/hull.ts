@@ -9,7 +9,7 @@ export interface HullPart {
   /** How deep the dents are, if not as in the picture. */
   deep?: number
   hinge?: Hinge
-  /** Where it begins and ends along the y axis, km. That axis stands upright in the first view. */
+  /** Where it begins and ends along the axis of its panels, km. In the first view, that is upright for all but Solar Orbiter, where it lies across. */
   tall: [low: number, high: number]
   /** How far it reaches from the middle, km. */
   far: number

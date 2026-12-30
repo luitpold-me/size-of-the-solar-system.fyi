@@ -132,6 +132,20 @@ export const SOURCES = {
   bepiCraft: { label: 'The parts of BepiColombo, ESA', url: 'https://spiftp.esac.esa.int/data/SPICE/BEPICOLOMBO/kernels/fk/' },
   bepiTurned: { label: 'How BepiColombo is turned, ESA', url: 'https://spiftp.esac.esa.int/data/SPICE/BEPICOLOMBO/kernels/ck/' },
   bepiPanels: { label: 'ESA, the large panels of BepiColombo turn', url: 'https://www.esa.int/ESA_Multimedia/Images/2018/10/BepiColombo_rotates_solar_arrays_1' },
+  juiceData: { label: 'ESA SPICE Service, JUICE Operational SPICE Kernel Dataset', url: 'https://doi.org/10.5270/esa-ybmj68p' },
+  bepiData: { label: 'ESA SPICE Service, BepiColombo Operational SPICE Kernel Dataset', url: 'https://doi.org/10.5270/esa-dwuc9bs' },
+  solarData: { label: 'ESA SPICE Service, Solar Orbiter Operational SPICE Kernel Dataset', url: 'https://doi.org/10.5270/esa-kt1577e' },
+  solarModel: { label: 'Model of Solar Orbiter, ESA SPICE Service, used with permission', url: 'https://spiftp.esac.esa.int/data/SPICE/SOLAR-ORBITER/misc/cosmo/models/' },
+  solarCraft: { label: 'ESA, the size of Solar Orbiter', url: 'https://www.esa.int/articles/about-us/directorates/science/solar-orbiter/solar-orbiter-factsheet' },
+  solarTurned: { label: 'How Solar Orbiter is turned, ESA', url: 'https://spiftp.esac.esa.int/data/SPICE/SOLAR-ORBITER/kernels/ck/' },
+  solarHeat: { label: 'ESA, Solar Orbiter close to the Sun', url: 'https://www.esa.int/articles/about-us/directorates/science/solar-orbiter/technical-challenges-of-flying-close-to-the-sun' },
+  solarAntennas: { label: 'The first days of Solar Orbiter’s antennas', url: 'https://eprints.gla.ac.uk/263592/1/263592.pdf' },
+  solarBoom: { label: 'ESA, the boom and the dish of Solar Orbiter', url: 'https://www.esa.int/media/solar-orbiter-boom-deployment-and-first-magnetic-field-measurements' },
+  heraData: { label: 'ESA SPICE Service, Hera Operational SPICE Kernel Dataset', url: 'https://doi.org/10.57780/esa-k25x2cv' },
+  heraModel: { label: 'Model of Hera, ESA SPICE Service, used with permission', url: 'https://spiftp.esac.esa.int/data/SPICE/HERA/misc/cosmo/models/3ds/' },
+  heraCraft: { label: 'ESA, the size of Hera', url: 'https://www.esa.int/articles/about-us/directorates/operations/space-safety/hera/the-hera-spacecraft' },
+  heraTurned: { label: 'How Hera is turned, ESA', url: 'https://spiftp.esac.esa.int/data/SPICE/HERA/kernels/ck/' },
+  heraCubes: { label: 'ESA, the companions of Hera, December 2026', url: 'https://www.esa.int/articles/about-us/directorates/operations/space-safety/hera/hera-asteroid-mission-versus-boulders-what-next' },
   bepiCruise: { label: 'How BepiColombo flies, ESA', url: 'https://www.cosmos.esa.int/web/bepicolombo-flyby' },
   bepiApart: { label: 'Paris Observatory, September 2026', url: 'https://observatoiredeparis.psl.eu/bepicolombo-separation-of-the.html' },
   bepiMio: { label: 'DLR, December 2026', url: 'https://www.dlr.de/en/latest/news/2026/bepicolombo-two-spacecraft-successfully-separate-at-mercury' },
@@ -755,7 +769,7 @@ const CRAFT: Record<ModelId, { by: SourceId | SourceId[]; what?: string; size: O
     ],
   },
   juice: {
-    by: 'juiceModel',
+    by: ['juiceModel', 'juiceData'],
     what: tr('Up close you see a model by ESA at its true size. The file has no colors, so all of it is plain gray.'),
     size: { label: tr('Span of its panels'), value: formatSize(0.027, 2), source: ['juiceCraft'] },
     notes: [
@@ -765,12 +779,30 @@ const CRAFT: Record<ModelId, { by: SourceId | SourceId[]; what?: string; size: O
     ],
   },
   bepicolombo: {
-    by: 'bepiModel',
+    by: ['bepiModel', 'bepiData'],
     what: tr('Up close you see a model by ESA at its true size. The file has no colors, so all of it is plain gray.'),
     size: { label: tr('Width of its antenna'), value: formatSize(0.0011, 2), source: ['bepiCraft'] },
     notes: [
       { text: tr('The closer it comes to the Sun, the farther its large panels are turned away from it, by up to 80°. While its ion engines ran, they faced the Sun more. That is shown for the longer of those times, with one angle for each. Only the side that points to the Sun is real here, not how far it is turned around that line.'), source: ['bepiTurned', 'bepiPanels', 'bepiCruise'] },
       { text: tr('On September 3, 2026, the module with the engines and the large panels left. On December 9, the Japanese orbiter Mio followed, which had sat in the sunshield. In between, all of it slowly turned around the line to the Sun, which is not shown.'), source: ['bepiApart', 'bepiMio', 'bepiTurned'] },
+    ],
+  },
+  solarorbiter: {
+    by: ['solarModel', 'solarData'],
+    what: tr('Up close you see a model by ESA at its true size. Its colors were chosen by artists, not measured.'),
+    size: { label: tr('Span of its panels'), value: formatSize(0.018, 2), source: ['solarCraft'] },
+    notes: [
+      { text: tr('Its heat shield faces the Sun, and its dish follows Earth. The closer it comes to the Sun, the farther its panels are turned away from it, by up to 79°. How the dish and the panels will move after December 2026 is not known here, so they keep to the same rules. Only the side that points to the Sun is real here, not how far it is turned around that line.'), source: ['solarTurned', 'solarHeat'] },
+      { text: tr('Its three antennas, its boom, and its dish came out one by one from February 11 to 13, 2020.'), source: ['solarAntennas', 'solarBoom'] },
+    ],
+  },
+  hera: {
+    by: ['heraModel', 'heraData'],
+    what: tr('Up close you see a model by ESA at its true size. Its colors were chosen by artists, not measured.'),
+    size: { label: tr('Span of its panels'), value: formatSize(0.0115, 3), source: ['heraCraft'] },
+    notes: [
+      { text: tr('Its antenna points to Earth. In its first week, its cameras did, and from October 5, 2026, on, they point to Didymos. In reality, it turned back to Earth about half of the time there until November 5, which is not shown. What it looked at after that is not known here. How it is turned around that line is real here for most of the flight. Its panels follow the Sun.'), source: ['heraTurned'] },
+      { text: tr('Two small companions, Juventas and Milani, sit inside. They are planned to leave in January 2027, after the last day that is shown here.'), source: ['heraCubes'] },
     ],
   },
   webb: {

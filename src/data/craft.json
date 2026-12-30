@@ -942,6 +942,116 @@
    }
   ]
  },
+ "solarorbiter": {
+  "corners": 14545,
+  "step": 2.72773e-7,
+  "core": 0.0026,
+  "reach": 0.008981,
+  "looks": [
+   [ 1, 1, 1, 0, 0.7 ]
+  ],
+  "parts": [
+   {
+    "triangles": 6716,
+    "picture": "craft-solarorbiter-1",
+    "tall": [ -0.00126, 0.00128 ],
+    "far": 0.00245
+   },
+   {
+    "triangles": 520,
+    "picture": "craft-solarorbiter-1",
+    "hinge": {
+     "at": [ 0, 0, -0.00058896 ],
+     "about": 0,
+     "by": 1,
+     "zero": 0
+    },
+    "tall": [ -0.00894, 0.00894 ],
+    "far": 0.00898
+   },
+   {
+    "triangles": 90,
+    "picture": "craft-solarorbiter-1",
+    "from": 7347.534829,
+    "tall": [ 0.000857, 0.00696 ],
+    "far": 0.0088
+   },
+   {
+    "triangles": 730,
+    "picture": "craft-solarorbiter-1",
+    "from": 7347.946634,
+    "hinge": {
+     "turn": 1,
+     "on": {
+      "turn": 2,
+      "at": [ -0.00014589, 0.0011192, -0.00087494 ],
+      "about": 1,
+      "by": 1,
+      "zero": 0
+     },
+     "at": [ -0.00014589, 0.0011192, -0.00087494 ],
+     "about": 0,
+     "by": 1,
+     "zero": 90
+    },
+    "tall": [ -0.000551, 0.000549 ],
+    "far": 0.00342
+   },
+   {
+    "triangles": 1140,
+    "picture": "craft-solarorbiter-1",
+    "from": 7347.295245,
+    "tall": [ -0.00037, 0.000231 ],
+    "far": 0.00504
+   },
+   {
+    "triangles": 90,
+    "picture": "craft-solarorbiter-1",
+    "from": 7345.898717,
+    "tall": [ -0.0000563, 0.0000808 ],
+    "far": 0.00866
+   },
+   {
+    "triangles": 90,
+    "picture": "craft-solarorbiter-1",
+    "from": 7347.517467,
+    "tall": [ -0.00696, -0.000852 ],
+    "far": 0.00881
+   }
+  ]
+ },
+ "hera": {
+  "corners": 69533,
+  "step": 1.74656e-7,
+  "core": 0.0017,
+  "reach": 0.005794,
+  "looks": [
+   [ 1, 1, 1, 0, 0.7 ],
+   [ 0.01, 0.01, 0.01, 0, 0.7 ],
+   [ 0.947, 0.947, 0.947, 0, 0.7 ],
+   [ 0.413, 0.386, 0.246, 0, 0.7 ],
+   [ 0.235, 0.227, 0.246, 0, 0.7 ],
+   [ 0.001, 0, 0.047, 0, 0.7 ]
+  ],
+  "parts": [
+   {
+    "triangles": 32366,
+    "tall": [ -0.000871, 0.000871 ],
+    "far": 0.00153
+   },
+   {
+    "triangles": 21086,
+    "hinge": {
+     "at": [ -0.0000222, 0, 0 ],
+     "about": 1,
+     "by": 1,
+     "zero": 0
+    },
+    "tall": [ -0.00572, 0.00572 ],
+    "far": 0.00579
+   }
+  ]
+ },
  "bepicolombo": {
   "corners": 36959,
   "step": 4.36384e-7,

@@ -130,7 +130,7 @@ export const physical = (id: BodyId): Physical | undefined => PHYSICAL[id]
 export const learn = (id: BodyId, b: Physical) => { PHYSICAL[id] = b }
 /** How far from its middle something reaches, km, with the booms of a spacecraft, but not with wires that are far longer. */
 export const wholeOf = (id: BodyId) => physical(id)?.reach ?? outlineOf(id)
-/** How far a spacecraft sticks out both upward and downward at a moment, km, 0 for everything else. */
+/** How far a spacecraft sticks out to both sides at a moment, along the axis of its panels, km, 0 for everything else. */
 export const tallOf = (id: BodyId, t: number) => {
   const { model } = info(id)
   const hull = model && HULLS[model]

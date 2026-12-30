@@ -8,7 +8,7 @@ import { add, dot, length, scale, sub } from '../src/system.ts'
 await MeshoptSimplifier.ready
 
 /** Faces that meet at a larger angle than this have an edge between them, and look round otherwise. Its cosine. */
-const EDGE = Math.cos((35 * Math.PI) / 180)
+export const EDGE = Math.cos((35 * Math.PI) / 180)
 /** Three numbers for the place of each corner, three from -127 to 127 for where it faces, two for its place in a picture, and one for its color. */
 export interface Net { places: number[]; facing: number[]; uv: number[]; look: number[]; index: ArrayLike<number> }
 /**
