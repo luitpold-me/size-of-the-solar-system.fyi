@@ -494,9 +494,11 @@ export class Search {
       return (this.shelves.querySelector<HTMLElement>('.ways [aria-pressed="true"]') ?? this.part.querySelector('button') ?? all[0]).focus()
     }
     const from = now.getBoundingClientRect()
+    // The title stays in view, and can be closer than the next line, which is hidden below it.
+    const last = (el: HTMLElement) => Number(el.closest('.head') !== null)
     const next = all.map((el) => ({ el, at: el.getBoundingClientRect() }))
       .filter(({ at }) => (down ? (at.top - from.top) * down >= Math.min(at.height, from.height) / 2 : Math.abs(at.top - from.top) < 2 && (at.left - from.left) * across > 0))
-      .sort((a, b) => Math.abs(a.at.top - from.top) - Math.abs(b.at.top - from.top) || Math.abs(a.at.left - from.left) - Math.abs(b.at.left - from.left))[0]
+      .sort((a, b) => last(a.el) - last(b.el) || Math.abs(a.at.top - from.top) - Math.abs(b.at.top - from.top) || Math.abs(a.at.left - from.left) - Math.abs(b.at.left - from.left))[0]
     if (next) {
       this.on.moved()
       next.el.focus()

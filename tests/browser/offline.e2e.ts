@@ -47,7 +47,8 @@ test('starts without a connection after the first visit', async ({ page, quiet }
       await expect(title(page), connection).toHaveText('Solar System', { timeout: 15_000 })
       await search(page, 'voyager 1')
       await expect(title(page)).toHaveText('Voyager 1')
-      await page.goto(`${address}#hip-108859`)
+      // In WebKit, the page never counts as loaded while something still waits for an answer.
+      await page.goto(`${address}#hip-108859`, { waitUntil: 'commit' })
       await expect(title(page), connection).toHaveText('HD 209458', { timeout: 15_000 })
       await search(page, 'io')
       await expect(title(page)).toHaveText('Io')

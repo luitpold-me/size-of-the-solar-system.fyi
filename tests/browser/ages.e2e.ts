@@ -149,6 +149,16 @@ test('every press of an arrow key counts, however fast they come', async ({ page
   // All of them before the next picture.
   await press(8, false)
   expect((await years(page)) / far).toBeCloseTo(1, 2)
+  // Back by one mark and on by two is one further on, also within one picture.
+  const marks = (keys: string[]) => line(page).evaluate((el, keys) => { for (const key of keys) el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })) }, keys)
+  await openAt(page, 1_000_000)
+  await marks(['PageUp'])
+  const next = await years(page)
+  await openAt(page, 1_000_000)
+  await marks(['PageUp', 'PageUp', 'PageDown'])
+  expect(await years(page)).toBeCloseTo(next, -2)
+  await marks(['PageUp', 'PageDown', 'PageUp'])
+  expect(await years(page)).toBeGreaterThan(next + 1000)
 })
 
 test('whatever is only there today ends the travel', async ({ page }) => {
