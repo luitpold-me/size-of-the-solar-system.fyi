@@ -25,6 +25,24 @@ export const MAX_HEIGHT = 4e18
 /** Half the view height at distance 1. */
 export const TAN = Math.tan(FOV / 2)
 
+/**
+ * How far in front of the eye the edge of a globe is, km, where what fits on the screen from top to bottom is as large as it looks.
+ * If the globe fits, that is its rim. If not, it is the ground at the upper edge of the screen. Where one becomes the other,
+ * both are the same. `far` is the way to its center, and `tan` that of half the angle of the view.
+ */
+export function depthOf(far: number, radius: number, tan: number) {
+  const cos = 1 / Math.hypot(1, tan)
+  const beside = far * tan * cos
+  // Never quite 0, so that it has a logarithm.
+  return Math.max(1e-6 * far, beside < radius ? cos * (far * cos - Math.sqrt(radius ** 2 - beside ** 2)) : far - radius ** 2 / far)
+}
+/** The other way round: how far away the center is if its edge is this deep. */
+export function centerAt(depth: number, radius: number, tan: number) {
+  const beside = depth * tan
+  // The widest part of a globe that is larger than the screen: from there on, all of it fits.
+  return beside < radius / Math.hypot(1, tan) ? depth + Math.sqrt(radius ** 2 - beside ** 2) : (depth + Math.hypot(depth, 2 * radius)) / 2
+}
+
 /** The free view stops just short of straight down, where left and right lose their meaning. */
 const STEEPEST = 1.55
 

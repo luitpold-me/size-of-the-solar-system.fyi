@@ -45,6 +45,8 @@ export function dateIn(query: string, today: number): number | null {
   const month = MONTHS.findIndex((name) => name.test(named[1])) + 1
   return month ? at(named[3], month, named[0] ?? named[2]) : null
 }
+/** Which time the clock of the visitor means on a date: in summer, or decades ago, it can be another one than today. */
+export const zoneOf = (t: number) => new Intl.DateTimeFormat(locale, { timeZoneName: 'short' }).formatToParts(dateAt(t)).find(({ type }) => type === 'timeZoneName')!.value
 const plain = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' })
 export const dayText = (t: number) => plain.format(dateAt(t))
 
@@ -62,6 +64,7 @@ export class Calendar {
   private readonly day = node('input')
   private readonly time = node('input')
   private readonly sun: HTMLButtonElement
+  private readonly note = node('p', 'note')
   private readonly on: Actions
   private seen: { id: string; name: string } | null = null
   private asked: number | null = null
@@ -72,9 +75,11 @@ export class Calendar {
     const { day, time } = this
     Object.assign(day, { type: 'date', required: true, min: FIRST, max: LAST })
     Object.assign(time, { type: 'time', required: true })
+    this.note.id = 'when-note'
+    for (const field of [day, time]) field.setAttribute('aria-describedby', this.note.id)
     this.sun = button('', () => { if (form.reportValidity()) this.leave(this.seen?.id) }, 'details')
     const go = node('button', 'go', tr('Show it'))
-    const form = node('form', '', node('label', '', tr('Date'), day), node('label', '', tr('Time of day'), time), node('div', 'act', go, this.sun), node('p', 'note', tr('From 1950 to 2100, by your clock. A link to the view leads to the same moment.')))
+    const form = node('form', '', node('label', '', tr('Date'), day), node('label', '', tr('Time of day'), time), node('div', 'act', go, this.sun), this.note)
     form.addEventListener('submit', (e) => {
       e.preventDefault()
       this.leave()
@@ -108,6 +113,8 @@ export class Calendar {
   /** Most people pick the day on which they were born, and what stood behind the Sun by then is what they look for. */
   private look() {
     const t = dateFrom(this.day.value, this.time.value)
+    // Whoever compares with a published time has to know which one this is.
+    this.note.textContent = tr`From 1950 to 2100, by your clock (${zoneOf(t ?? this.on.now())}). A link to the view leads to the same moment.`
     this.seen = t === null ? null : this.on.behind(t)
     this.sun.hidden = !this.seen
     this.sun.textContent = this.seen ? tr`The Sun in ${this.seen.name}` : ''

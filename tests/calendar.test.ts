@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest'
-import { dateFrom, dateIn, fieldsOf } from '../src/calendar.ts'
+import { expect, test, vi } from 'vitest'
+import { dateFrom, dateIn, fieldsOf, zoneOf } from '../src/calendar.ts'
 import { shortDay } from '../src/facts.ts'
 import { FIGURES, sunIn } from '../src/figures.ts'
 import { RANGE, dateAt, fromUnix, toUnix } from '../src/time.ts'
@@ -49,5 +49,14 @@ test('midnight belongs to its own day, on the clock and in every text', () => {
     const at = fromUnix(Date.UTC(year, month - 1, day) / 1000)
     expect(dateAt(at).toISOString()).toBe(new Date(Date.UTC(year, month - 1, day)).toISOString())
     expect(shortDay(at)).toContain(String(day))
+  }
+})
+
+test('the form names the time that holds on its date, and not today’s', () => {
+  // Voyager 2 at Neptune, 03:56 UTC, was in summer. Vietnam had another time before 1975.
+  for (const [zone, utc, name] of [['Europe/Berlin', '1989-08-25T03:56Z', 'GMT+2'], ['Europe/Berlin', '2026-12-29T12:00Z', 'GMT+1'], ['America/New_York', '1989-08-25T03:56Z', 'EDT'], ['Asia/Ho_Chi_Minh', '1969-07-20T20:17Z', 'GMT+8'], ['Asia/Ho_Chi_Minh', '2026-12-29T12:00Z', 'GMT+7']]) {
+    vi.stubEnv('TZ', zone)
+    expect(zoneOf(fromUnix(Date.parse(utc) / 1000)), `${zone}, ${utc}`).toBe(name)
+    vi.unstubAllEnvs()
   }
 })

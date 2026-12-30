@@ -168,7 +168,8 @@ test.describe('in a browser set to Vietnamese', () => {
     for (const [i, box] of boxes.entries()) {
       expect(box.x + box.width).toBeLessThanOrEqual(360)
       if (i) expect(box.x).toBeCloseTo(boxes[0].x, 0)
-      if (i) expect(box.y - boxes[i - 1].y).toBeGreaterThan(32)
+      // Closer than this, a finger would hit two of them. Farther apart, Jupiter's would stand beside Saturn.
+      if (i) expect(box.y - boxes[i - 1].y).toBeGreaterThan(27)
     }
     const { x, y, radius } = await place(page, 'earth')
     const from = await page.locator('.leaders .line').evaluateAll((all) => all.filter((el) => (el as SVGElement).style.display === '').map((el) => el.getAttribute('d')!.match(/^M([\d.]+) ([\d.]+)/)!.slice(1).map(Number)))

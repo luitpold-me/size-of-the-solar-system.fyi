@@ -107,7 +107,7 @@
           <button data-icon="free" data-mode="free" aria-describedby="about-free" aria-label="Free view" data-key="3"><small>Free</small><span id="about-free">Turn it, and fly through it</span></button>
           <button id="row-button" data-icon="row" data-mode="row" aria-describedby="about-row" aria-label="Sizes side by side" data-key="4"><small>Sizes</small><span id="about-row">The planets, without the distances</span></button>
           <button id="turn" data-icon="turn" aria-label="Turn by 90°" data-key="E"><small>Turn</small><span>By 90°</span></button>
-          <button id="hide" data-icon="hide" aria-describedby="about-hide" aria-label="Nothing but space" data-key="U"><small>Hide</small><span id="about-hide">No names, no words, no controls</span></button>
+          <button id="hide" data-icon="hide" aria-describedby="about-hide" aria-label="Hide all but space" data-key="U"><small>Hide</small><span id="about-hide">No names, no lines, no controls</span></button>
         </div>
       </div>
       <div class="end">
@@ -147,6 +147,8 @@
     <div id="messages">
       <p id="status" role="status" aria-live="polite"></p>
       <p id="hint"></p>
+      <!-- Only for screen readers: what others see pass by. -->
+      <p id="spoken" class="unseen" aria-live="polite"></p>
     </div>
 
     <div id="search" role="search" hidden></div>

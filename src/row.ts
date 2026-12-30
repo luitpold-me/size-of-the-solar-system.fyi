@@ -72,3 +72,22 @@ export function systemKm(id: BodyId) {
   const big = moons.filter((b) => radiusOf(b.id) >= most / 2).map((b) => orbitKm(b.id))
   return big.length ? 2.5 * Math.max(...big) : null
 }
+
+/** Room for each name in a column, px: at most, and at least, so that a finger still finds each. */
+const [MOST, LEAST] = [46, 28]
+/** A planet smaller than this has no height of its own that a name could stand at, px. */
+const SMALL = 12
+/**
+ * Where the names of planets below each other stand in a column beside them: next to their planet if there is room, else as
+ * close as the others allow. They move closer together so that none of a large planet ends up beside the next one.
+ */
+export function nameHeights(planets: { y: number; radius: number }[], top: number, bottom: number) {
+  const last = planets.length - 1
+  // Pushed from above, a name stands behind as many others as there are before it, and pushed from below the same.
+  const pitch = Math.max(LEAST, Math.min(MOST, (bottom - top) / planets.length,
+    ...planets.flatMap(({ y, radius }, i) => (radius > SMALL ? [(y + radius - top) / (i + 0.5), (bottom - y + radius) / (last - i + 0.5)] : []))))
+  const ys: number[] = []
+  planets.forEach(({ y }, i) => ys.push(Math.max(y, i ? ys[i - 1] + pitch : top + pitch / 2)))
+  for (let i = last; i >= 0; i--) ys[i] = Math.min(ys[i], i < last ? ys[i + 1] - pitch : bottom - pitch / 2)
+  return ys
+}

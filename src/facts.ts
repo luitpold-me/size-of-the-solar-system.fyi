@@ -12,7 +12,7 @@ import { MAPS } from './maps.ts'
 import { orbitersAt } from './orbiters.ts'
 import { altitude, heightOf, orbitOf, setsOf, type Orbit, type Ring } from './orbits.ts'
 import { CAR } from './paces.ts'
-import { axesOf, bodyAxes } from './rotation.ts'
+import { axesOf, bodyAxes, tiltOf } from './rotation.ts'
 import { SHAPES } from './shapes.ts'
 import { SUN_MAGNITUDE, kindOf, type Sort } from './sorts.ts'
 import { AU_KM, C_KM_S, dot, isPoint, length, LY_KM, outlineOf, physical, radiusOf, sub, unit, type SolarSystem } from './system.ts'
@@ -71,6 +71,7 @@ export const SOURCES = {
   cassiniModel: { label: 'Model of Cassini, NASA Visualization Technology Applications and Development', url: 'https://science.nasa.gov/resource/cassini-3d-model/' },
   webbModel: { label: 'Model of Webb, NASA/Goddard Space Flight Center', url: 'https://science.nasa.gov/3d-resources/james-webb-space-telescope-a/' },
   voyagerCraft: { label: 'NASA, how Voyager is built', url: 'https://science.nasa.gov/mission/voyager/spacecraft/' },
+  goldenRecord: { label: 'The Golden Record, NASA', url: 'https://science.nasa.gov/mission/voyager/voyager-golden-record-overview/' },
   voyagerRadio: { label: 'Voyager Telecommunications, Ludwig & Taylor 2002', url: 'https://descanso.jpl.nasa.gov/DPSummary/Descanso4--Voyager_new.pdf' },
   cassiniRadio: { label: 'Cassini Orbiter/Huygens Probe Telecommunications, Taylor 2002', url: 'https://descanso.jpl.nasa.gov/DPSummary/Descanso3--Cassini2.pdf' },
   voyagerTurned: { label: 'How the Voyagers were turned, JPL', url: 'https://naif.jpl.nasa.gov/pub/naif/VOYAGER/kernels/ck/' },
@@ -690,6 +691,7 @@ const CRAFT: Record<ModelId, { by: SourceId | SourceId[]; what?: string; size: O
     by: 'voyagerModel',
     size: { label: tr('Width of its antenna'), value: formatSize(0.00366, 3), source: ['voyagerRadio'] },
     notes: [
+      { text: tr('The golden disk on its side is a cover. Below it is the Golden Record, with sounds and pictures from Earth for whoever may find it. What is engraved on the cover says how to play it, and where Earth is.'), source: ['goldenRecord'] },
       { text: tr('Its antenna points to Earth, because that is how the probe stays in touch. In its first weeks, it pointed roughly to the Sun instead. Short turns are not shown, and after the last contact nobody will know where it points. Only the direction of the antenna is real here, not how far the probe is turned around it.'), source: ['voyagerCraft', 'voyagerTurned'] },
     ],
   },
@@ -1088,13 +1090,14 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   ]
   if (isProbe(id)) {
     const { path, patched } = FLIGHTS[id]!
-    if (path) notes.push(path)
-    notes.push(...lowPath(id, system))
     const { model } = info(id)
+    // What there is to see comes first, or that there is nothing. Whoever finds an empty frame wonders whether it is broken.
     if (model) notes.push(
       { text: CRAFT[model].what ?? tr('Up close you see a model by NASA. It is brought to its true size by one published length, and others can be off by up to a quarter. Its colors and how it shines were chosen by artists, not measured.'), source: [CRAFT[model].by].flat() },
       ...CRAFT[model].notes)
-    else notes.push({ text: tr('Only its position is shown. At true scale it is far too small to see.'), source: ['horizons'] })
+    else notes.push({ text: tr('Only its position is shown. At true scale it is far too small to see, and no model of it with a clear license was found for a view up close.'), source: ['horizons'] })
+    if (path) notes.push(path)
+    notes.push(...lowPath(id, system))
     if (patched) notes.push({ text: tr('JPL has two slightly different paths for its flybys, one around the Sun and one around the planet. Close to a planet the second is used, with a slow change between them over the months before and after.'), source: ['horizons'] })
     const jump = system.jump(id)
     if (jump) notes.push({ text: tr`JPL’s path was put together from several solutions and jumps where they meet, by up to ${formatKm(jump.km)}, on ${dayOf(jump.t)}.`, source: ['horizons'] })
@@ -1385,6 +1388,9 @@ function standsAt(id: BodyId, t: number, system: SolarSystem) {
   return east < 0 ? tr`${Math.round(-east)}° west` : tr`${Math.round(east)}° east`
 }
 
+/** Whose axis is from another source than the length of a turn. */
+const AXIS_FROM: Partial<Record<BodyId, SourceId>> = { saturn: 'pck', haumea: 'haumeaMoons' }
+
 /** What a card lists: what most people want to know, or `all` there is. */
 export function facts(id: BodyId, t: number, system: SolarSystem, all = true): Fact[] {
   if (isStar(id)) return starFacts(id, t, system, all)
@@ -1448,11 +1454,15 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
     else if (b.kg === null || !b.gm) add(tr('Mass'), tr('Not measured yet'), from.mass ?? 'wikipedia')
     else add(tr('Mass'), formatMass(b.gm / G), from.mass!, 'gravity')
   }
+  const tilt = parent ? null : tiltOf(id, t, system)
   if (b.spinDays) {
     const locked = parent && b.orbitDays && Math.abs(Math.abs(b.spinDays) / b.orbitDays - 1) < 1e-3
-    const how = locked ? tr`, always facing ${info(parent).name}` : b.spinDays < 0 && !parent ? tr(', backward') : ''
+    // The sign of the period does not say it: the models count the north pole of small bodies in another way than that of planets.
+    const how = locked ? tr`, always facing ${info(parent).name}` : tilt !== null && tilt > 90 ? tr(', backward') : ''
     add(tr(b.spinLabel ?? 'One rotation'), formatDuration(Math.abs(b.spinDays) * 86400) + how, from.spin!)
   }
+  // Most axes of small bodies were worked out from Earth, and are only known to a few degrees.
+  if (tilt !== null) add(tr('Tilt of its axis'), `${info(id).kind === 'Planet' ? sig(tilt, tilt < 1 ? 1 : 3) : Math.round(tilt)}°`, AXIS_FROM[id] ?? from.spin!, 'horizons')
   if (b.orbitDays) add(parent ? tr`One orbit of ${info(parent).name}` : tr('One orbit'), formatDuration(b.orbitDays * 86400), from.orbit!)
   const count = id === 'earth' && orbitersAt(toUnix(t))
   if (count) add(tr('Tracked around it'), tr`${n0.format(count.all)} objects, ${n0.format(count.satellites)} of them satellites, working or not`, 'satcat', 'gcat')

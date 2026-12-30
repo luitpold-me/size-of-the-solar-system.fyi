@@ -76,6 +76,7 @@ It's written in TypeScript with [three.js](https://threejs.org) and [Vite](https
 
 - [How it works](docs/how-it-works.md): how each part is calculated and drawn, and where its code is
 - [Known limits](docs/known-limits.md): what is missing or not exact, and by how much
+- [Roadmap](docs/roadmap.md): what may come next, and what will not
 - [Rebuild the data](docs/data.md): from the original sources
 
 ## What inspired it

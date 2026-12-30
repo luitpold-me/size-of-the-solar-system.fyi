@@ -79,6 +79,9 @@ export class Scale {
     track.tabIndex = 0
     track.ariaOrientation = 'horizontal'
     root.append(ticks, track, flag)
+    // Its stops have the same names as some objects in space.
+    root.role = 'group'
+    root.ariaLabel = tr('Scale')
     this.follow(null)
 
     root.addEventListener('pointerdown', (e) => {

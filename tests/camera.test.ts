@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { Camera, FOV, toView, wayOut } from '../src/camera.ts'
+import { Camera, centerAt, depthOf, FOV, TAN, toView, wayOut } from '../src/camera.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
 import { add, dot, length, LY_KM, scale, sub, unit } from '../src/system.ts'
 
@@ -251,4 +251,31 @@ test('out to the whole galaxy and back, a view from above that was moved aside e
     c.update(0.016)
   }
   expect(length(sub(c.offset, place)) / length(place)).toBeLessThan(1e-6)
+})
+
+test('sizes hold at the edge of what one sees of a globe, from far away down to the ground', () => {
+  const radius = 6378
+  // Walks over the ground, from the point below the eye until it leaves the screen or curves out of sight.
+  const walked = (far: number) => {
+    let depth = far - radius
+    for (let angle = 0; Math.cos(angle) >= radius / far; angle += 1e-5) {
+      const next = far - radius * Math.cos(angle)
+      if (radius * Math.sin(angle) > TAN * next) break
+      depth = next
+    }
+    return depth
+  }
+  let before = 0
+  for (const share of [1.0001, 1.01, 1.05, 1.3, 2, 2.6, 2.62, 3, 5, 40]) {
+    const depth = depthOf(share * radius, radius, TAN)
+    expect(depth / walked(share * radius), `${share} radii`).toBeCloseTo(1, 3)
+    expect(centerAt(depth, radius, TAN) / radius, `${share} radii`).toBeCloseTo(share, 9)
+    expect(depth).toBeGreaterThan(before)
+    before = depth
+  }
+  // From 319 km above it, the screen shows 265 km of ground and not the 5,500 km that would fit at the center of Earth.
+  expect(2 * TAN * depthOf(1.05 * radius, radius, TAN)).toBeCloseTo(265.4, 0)
+  // What has no size counts with its middle.
+  expect(depthOf(1000, 0, TAN)).toBe(1000)
+  expect(centerAt(1000, 0, TAN)).toBe(1000)
 })
