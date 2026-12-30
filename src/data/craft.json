@@ -952,7 +952,7 @@
   ],
   "parts": [
    {
-    "triangles": 6436,
+    "triangles": 6716,
     "picture": "craft-solarorbiter-1",
     "tall": [ -0.00156, 0.00158 ],
     "far": 0.00245
@@ -977,9 +977,9 @@
     "far": 0.0088
    },
    {
-    "triangles": 1010,
+    "triangles": 730,
     "picture": "craft-solarorbiter-1",
-    "from": 7348.000801,
+    "from": 7347.946634,
     "hinge": {
      "turn": 1,
      "on": {
@@ -994,7 +994,7 @@
      "by": 1,
      "zero": 90
     },
-    "tall": [ 0.00102, 0.00315 ],
+    "tall": [ 0.00106, 0.00315 ],
     "far": 0.00342
    },
    {

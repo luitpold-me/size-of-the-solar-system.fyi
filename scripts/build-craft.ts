@@ -347,8 +347,8 @@ const SOURCES: Record<ModelId, Source> = {
       { pick: (_, { low, high }) => low[0] > 1.55 && high[0] < 1.72 && low[1] > 0.85, from: '2020-02-13T00:24:00Z' },
       { pick: (_, { low, high }) => low[0] > 1.55 && high[0] < 1.72 && high[1] < -0.85, from: '2020-02-13T00:49:00Z' },
       { pick: (_, { low }) => low[0] < -0.16 && low[2] > -1, from: '2020-02-12T19:04:00Z' },
-      // The dish. Only the day is known: https://www.esa.int/media/solar-orbiter-boom-deployment-and-first-magnetic-field-measurements.
-      { pick: (_, { high }) => high[2] < -1.02 && high[0] < 0.2, from: '2020-02-13T12:00:00Z' },
+      // The dish, https://spiftp.esac.esa.int/data/SPICE/SOLAR-ORBITER/kernels/ck/solo_ANC_soc-hga_20200209T210919_20250101T002601_V01.bc.
+      { pick: (_, { low, high }) => low[2] < -1.5 && high[0] < 0.2, from: '2020-02-13T10:42:00Z' },
     ],
     // Its own axes, https://spiftp.esac.esa.int/data/SPICE/SOLAR-ORBITER/kernels/fk/solo_ANC_soc-sc-fk_V10.tf: X, to the Sun, comes last. The panels are on +Y and -Y.
     turn: ([x, y, z]) => [-y, -z, x],
@@ -358,7 +358,7 @@ const SOURCES: Record<ModelId, Source> = {
     hinges: [
       { pick: (_, { low, high }) => low[0] > 0.3 && high[0] < 0.5 && Math.max(low[1], -high[1]) > 0.9, at: [0, 0, 0.411], about: 0, by: 1, zero: 0 },
       // The dish and its arm, on two joints. In the file, it looks away from the Sun.
-      { pick: (_, { high }) => high[2] < -1.02 && high[0] < 0.2, turn: 1, at: [-0.1459, 1.1193, 0.125], about: 0, by: 1, zero: 90, on: { turn: 2, at: [-0.1459, 1.1193, 0.125], about: 1, by: 1, zero: 0 } },
+      { pick: (_, { low, high }) => low[2] < -1.5 && high[0] < 0.2, turn: 1, at: [-0.1459, 1.1193, 0.125], about: 0, by: 1, zero: 90, on: { turn: 2, at: [-0.1459, 1.1193, 0.125], about: 1, by: 1, zero: 0 } },
     ],
   },
   hera: {

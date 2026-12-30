@@ -380,6 +380,11 @@ describe('where they point', () => {
     const dish = MODELS.solarorbiter.parts.findIndex((p) => p.hinge?.on)
     const wing = MODELS.solarorbiter.parts.findIndex((p) => p.hinge && !p.hinge.on)
     const { nets, normal: flat } = hulls.solarorbiter
+    // Four thrusters on the same side as its arm stay on the body.
+    const { position } = hulls.solarorbiter
+    const thrusters = (part: number) => Array.from(nets[part]).filter((c) => { const [x, y] = [0, 1].map((k) => position[c * 3 + k] * MODELS.solarorbiter.step * 1000); return Math.abs(x) > 0.6 && y > 1.03 && y < 1.2 }).length
+    expect(thrusters(dish)).toBe(0)
+    expect(thrusters(MODELS.solarorbiter.parts.findIndex((p) => !p.hinge && p.from === undefined))).toBeGreaterThan(100)
     /** Something on the back of the dish, which is away from where it looks. In the file, that is along -z. */
     const back = Array.from(nets[dish]).find((c) => flat[c * 3 + 2] > 125)!
     const cell = Array.from(nets[wing]).find((c) => flat[c * 3 + 2] > 125)!

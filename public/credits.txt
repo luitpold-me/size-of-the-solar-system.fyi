@@ -190,8 +190,8 @@ Models of spacecraft (craft-*.bin, craft-*.webp, craft.json)
   James Webb, Europa Clipper, DART, Juice, BepiColombo, and Hera have fewer triangles. The long antennas of Voyager, the wires
   and a boom of Ulysses, the boom of MESSENGER, and the probe of Galileo are brought to their real size. The radar
   antennas of Europa Clipper are moved to the other edge of its panels, and the small dish of Juice to its mount. One part
-  of the flap at the end of James Webb is replaced by the mirror image of another. The files made from the models of ESA
-  are under the same license as those. The International Space Station has far fewer triangles and one picture instead
+  of the flap at the end of James Webb is replaced by the mirror image of another. The files made from the models of
+  Juice and BepiColombo are under the same license as those. The International Space Station has far fewer triangles and one picture instead
   of 39. Its parts are placed by date, some of them a second time, the panels of Zarya are unfolded, two of the panels
   that roll out are copies of others, and its long radiators are white. The panels and the tube of Hubble and the panels
   of GOES-19 are brought to their real size. Of Mir, the ships that are docked are left out, the modules and panels

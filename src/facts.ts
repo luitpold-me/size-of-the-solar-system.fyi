@@ -792,7 +792,7 @@ const CRAFT: Record<ModelId, { by: SourceId | SourceId[]; what?: string; size: O
     what: tr('Up close you see a model by ESA at its true size. Its colors were chosen by artists, not measured.'),
     size: { label: tr('Span of its panels'), value: formatSize(0.018, 2), source: ['solarCraft'] },
     notes: [
-      { text: tr('Its heat shield faces the Sun, and its dish follows Earth. The closer it comes to the Sun, the farther its panels are turned away from it, by up to 79°. From January 2027 on, nothing about this is known here, and the same rules go on. Only the side that points to the Sun is real here, not how far it is turned around that line.'), source: ['solarTurned', 'solarHeat'] },
+      { text: tr('Its heat shield faces the Sun, and its dish follows Earth. The closer it comes to the Sun, the farther its panels are turned away from it, by up to 79°. How the dish and the panels will move after December 2026 is not known here, so they keep to the same rules. Only the side that points to the Sun is real here, not how far it is turned around that line.'), source: ['solarTurned', 'solarHeat'] },
       { text: tr('Its three antennas, its boom, and its dish came out one by one from February 11 to 13, 2020.'), source: ['solarAntennas', 'solarBoom'] },
     ],
   },
