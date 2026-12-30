@@ -801,7 +801,7 @@ const CRAFT: Record<ModelId, { by: SourceId | SourceId[]; what?: string; size: O
     what: tr('Up close you see a model by ESA at its true size. Its colors were chosen by artists, not measured.'),
     size: { label: tr('Span of its panels'), value: formatSize(0.0115, 3), source: ['heraCraft'] },
     notes: [
-      { text: tr('Its antenna points to Earth. In its first week, its cameras did, and from October 5, 2026, on, they point to Didymos. In reality, it turns back to Earth about half of the time there, which is not shown. How it is turned around that line is real here for most of the flight. Its panels follow the Sun.'), source: ['heraTurned'] },
+      { text: tr('Its antenna points to Earth. In its first week, its cameras did, and from October 5, 2026, on, they point to Didymos. In reality, it turned back to Earth about half of the time there until November 5, which is not shown. What it looked at after that is not known here. How it is turned around that line is real here for most of the flight. Its panels follow the Sun.'), source: ['heraTurned'] },
       { text: tr('Two small companions, Juventas and Milani, sit inside. They are planned to leave in January 2027, after the last day that is shown here.'), source: ['heraCubes'] },
     ],
   },

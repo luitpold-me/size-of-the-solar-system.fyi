@@ -59,6 +59,8 @@ interface Source {
   mend?: (p: Vec3) => Vec3
   /** Whose picture shows hardly more than plain colors. Each triangle takes the one in its middle, and there is no picture. */
   bake?: (p: Part) => boolean
+  /** The axis along which its panels lie, if not y. The first view shows all of what lies along it. */
+  along?: 0
   /** The only colors in these pictures, from 0 to 255. Each triangle takes the one that is closest. */
   palette?: Vec3[]
   /** What turns against the rest. The place is in our axes, in meters of the model. */
@@ -352,7 +354,7 @@ const SOURCES: Record<ModelId, Source> = {
     ],
     // Its own axes, https://spiftp.esac.esa.int/data/SPICE/SOLAR-ORBITER/kernels/fk/solo_ANC_soc-sc-fk_V10.tf: X, to the Sun, comes last. The panels are on +Y and -Y.
     turn: ([x, y, z]) => [-y, -z, x],
-    middle: [0, 0, 1], core: 2.6,
+    middle: [0, 0, 1], core: 2.6, along: 0,
     // From tip to tip in the parts that ESA has at their true size, https://spiftp.esac.esa.int/data/SPICE/SOLAR-ORBITER/misc/models/
     published: 17.874, measure: wide(1, () => true),
     hinges: [
@@ -767,7 +769,8 @@ async function build(id: ModelId) {
   const info: HullInfo = {
     corners: next, step, core: Number((source.core * size / 1000).toPrecision(4)), reach: Number((reach / 1000).toPrecision(4)), ...(source.frame && { frame: source.frame / 1000 }), ...(steps !== UV_STEPS && { steps }), looks,
     parts: packed.map((g) => {
-      const tall = Array.from(g.index).reduce(([low, high], c) => [Math.min(low, g.places[c * 3 + 1]), Math.max(high, g.places[c * 3 + 1])], [Infinity, -Infinity])
+      const { along = 1 } = source
+      const tall = Array.from(g.index).reduce(([low, high], c) => [Math.min(low, g.places[c * 3 + along]), Math.max(high, g.places[c * 3 + along])], [Infinity, -Infinity])
       const far = Array.from(g.index).reduce((most, c) => Math.max(most, Math.hypot(g.places[c * 3], g.places[c * 3 + 1], g.places[c * 3 + 2])), 0)
       return { triangles: g.index.length / 3, ...g.part, tall: tall.map((x) => Number((x / 1000).toPrecision(3))) as [number, number], far: Number((far / 1000).toPrecision(3)) }
     }),

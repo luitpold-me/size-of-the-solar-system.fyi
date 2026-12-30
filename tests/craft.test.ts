@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, test } from 'vitest'
@@ -5,7 +6,7 @@ import { BODIES, info, isProbe, type BodyId, type ModelId } from '../src/bodies.
 import models from '../src/data/craft.json'
 import type { Vec3 } from '../src/ephemeris.ts'
 import { facts, noteOf } from '../src/facts.ts'
-import { bent, movable, partsAt, readHull, type HullInfo } from '../src/hull.ts'
+import { UV_STEPS, bent, movable, partsAt, readHull, type HullInfo } from '../src/hull.ts'
 import { setsOf } from '../src/orbits.ts'
 import { axesOf, bendOf } from '../src/rotation.ts'
 import { readView, writeView } from '../src/share.ts'
@@ -98,6 +99,11 @@ describe('spacecraft up close', () => {
       expect(Math.abs((Math.max(...ends.map((p) => p[2])) + Math.min(...ends.map((p) => p[2]))) / 2 + 1 - x)).toBeLessThan(0.03)
       expect(Math.abs((Math.max(...ends.map((p) => p[1])) + Math.min(...ends.map((p) => p[1]))) / 2 + z)).toBeLessThan(0.05)
     }
+    // The panels of Hera reach 11.5 m: https://www.esa.int/articles/about-us/directorates/operations/space-safety/hera/the-hera-spacecraft. Its antenna is 1.13 m wide, in front of the rest:
+    // https://media.esa.int/global/public/common/misc/2026/11/hera-media-kit-november-2026-updated-1795619216.pdf.
+    near(wide(cornersOf('hera'), 1) / 11.5)
+    const dish = cornersOf('hera', (part, _, p) => !MODELS.hera.parts[part].hinge && p[2] > 1.1)
+    near(wide(dish, 1) / 1.13)
     // BepiColombo is 30 m wide and 6.3 m tall: https://www.esa.int/Science_Exploration/Space_Science/BepiColombo/BepiColombo_factsheet
     near(wide(cornersOf('bepicolombo'), 1) / 30)
     near(wide(cornersOf('bepicolombo'), 0) / 6.3)
@@ -345,8 +351,11 @@ describe('where they point', () => {
       // In the first week, its cameras looked at Earth.
       ['2024-10-12', [-0.8591, -0.5092, -0.0517], [-0.0873, 0.2453, -0.9655], [0.5043, -0.825, -0.2552], 1],
       ['2024-12-10', [0.3913, -0.8926, -0.2239], [-0.3587, 0.0762, -0.9303], [0.8475, 0.4443, -0.2904], 1],
-      // The five weeks in which it flew half a turn around.
+      // The five weeks in which it flew half a turn around, and the days before and after.
+      ['2025-02-11', [0.1954, -0.9762, -0.0936], [-0.0895, -0.1128, 0.9896], [-0.9766, -0.185, -0.1094], 1],
       ['2025-02-20', [0.2164, -0.9733, -0.0761], [0.0464, 0.0881, -0.995], [0.9752, 0.2118, 0.0642], 1],
+      ['2025-03-18', [0.3389, -0.9394, -0.0517], [0, 0.055, -0.9985], [0.9408, 0.3383, 0.0187], 1],
+      ['2025-03-22T12:00Z', [0.3705, -0.9272, -0.0551], [-0.0008, -0.0597, 0.9982], [-0.9288, -0.3698, -0.0229], 1],
       ['2025-08-10', [0.9891, -0.1439, -0.0316], [0.036, 0.0283, 0.9989], [-0.1429, -0.9892, 0.0332], 1],
       ['2026-07-15', [0.4588, 0.8881, 0.0275], [-0.0308, -0.015, 0.9994], [0.888, -0.4594, 0.0204], 1],
       ['2026-03-05', [0.2275, 0.9736, -0.0205], [-0.0106, -0.0186, -0.9998], [-0.9737, 0.2277, 0.0061], 1],
@@ -377,6 +386,11 @@ describe('where they point', () => {
       ['2020-09-01', 0, [0.9, 0.436, 0.006]], ['2021-03-01', 60, [0.871, -0.486, -0.072]], ['2022-01-10', 0, [0.078, -0.986, -0.146]], ['2022-03-26', 79, [-0.07, 0.996, -0.049]],
       ['2023-08-01', 0, [0.971, 0.238, 0.027]], ['2024-04-04', 79, [-0.133, 0.991, 0.03]], ['2025-03-31', 79, [0.005, 0.998, 0.065]], ['2026-05-01', 30, [0.961, -0.275, -0.02]],
     ]
+    // The same for all of its steps, shortly before and after each.
+    for (const [date, degrees] of [
+      ['2022-03-24', 79], ['2022-03-21', 77], ['2022-03-15T12:00Z', 77], ['2022-03-14T12:00Z', 73], ['2022-03-11T12:00Z', 73], ['2022-03-10T12:00Z', 70], ['2020-06-01T12:00Z', 70], ['2020-05-30', 60], ['2020-05-07', 60],
+      ['2020-05-05T12:00Z', 56], ['2020-04-29T12:00Z', 56], ['2020-04-27T12:00Z', 30], ['2020-04-01', 30], ['2020-03-29', 0], ['2026-08-25T12:00Z', 79], ['2026-09-04T12:00Z', 73], ['2026-09-12T12:00Z', 70], ['2026-12-27', 56],
+    ] as [string, number][]) expect((bendOf('solarorbiter', at(date), axesOf('solarorbiter', at(date), system), system) as number[])[0], date).toBe(degrees)
     const dish = MODELS.solarorbiter.parts.findIndex((p) => p.hinge?.on)
     const wing = MODELS.solarorbiter.parts.findIndex((p) => p.hinge && !p.hinge.on)
     const { nets, normal: flat } = hulls.solarorbiter
@@ -398,6 +412,22 @@ describe('where they point', () => {
       // They turn toward its Z axis.
       expect(-normal[cell * 3 + 1] / 127, date).toBeCloseTo(Math.sin((degrees * Math.PI) / 180), 1)
     }
+  })
+
+  test('the picture of Solar Orbiter is the right way up, and its shield looks outward', async () => {
+    const { nets: [net], uv, normal, position } = hulls.solarorbiter
+    const { data, info } = await sharp('src/textures/craft-solarorbiter-1.webp').removeAlpha().raw().toBuffer({ resolveWithObject: true })
+    // Its shield is dark gray in ESA's picture. Upside down, most of it would get the black between the parts, and the rest what is nearly white.
+    const ahead = (c: number) => position[c * 3 + 2] * MODELS.solarorbiter.step * 1000
+    const front = Array.from({ length: net.length / 3 }, (_, i) => Array.from(net.subarray(i * 3, i * 3 + 3))).filter((c) => c.every((k) => ahead(k) > 1.585))
+    const grays = front.map((c) => {
+      const [u, v] = [0, 1].map((d) => c.reduce((sum, k) => sum + uv[k * 2 + d], 0) / 3 / UV_STEPS)
+      return data[(Math.floor(v * info.height) * info.width + Math.floor(u * info.width)) * info.channels]
+    })
+    expect(front.length).toBeGreaterThan(50)
+    expect(grays.filter((x) => x > 30 && x < 90).length / grays.length).toBeGreaterThan(0.9)
+    const outermost = Array.from(net).filter((c) => ahead(c) > 1.615).map((c) => normal[c * 3 + 2] / 127)
+    expect(outermost.filter((x) => x > 0.7).length).toBeGreaterThan(10 * Math.max(1, outermost.filter((x) => x < -0.7).length))
   })
 
   test('the panels of Juice and BepiColombo are turned away from the Sun as measured', () => {
@@ -580,6 +610,9 @@ test('the first view shows all panels, and comes closer once they are gone', () 
   expect(tallOf('juice', at('2026-12-28')) * 1000).toBeGreaterThan(13)
   expect(tallOf('bepicolombo', at('2021-10-01')) * 1000).toBeGreaterThan(14)
   expect(tallOf('bepicolombo', at('2026-12-28')) * 1000).toBeLessThan(5)
+  // Its panels lie across that view.
+  expect(tallOf('solarorbiter', at('2026-12-28')) * 1000).toBeCloseTo(8.9, 0)
+  expect(tallOf('hera', at('2026-12-28')) * 1000).toBeCloseTo(5.7, 0)
   expect(tallOf('mars', 0)).toBe(0)
 })
 
