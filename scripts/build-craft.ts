@@ -17,6 +17,7 @@ import { readShape } from './dsk.ts'
 import { assemble, type Placed } from './iss.ts'
 import { simpler, thinner } from './net.ts'
 import { partOf, readStl } from './stl.ts'
+import { readTds } from './tds.ts'
 import { makeTiangong, type Made } from './tiangong.ts'
 
 type Bounds = { low: Vec3; high: Vec3 }
@@ -58,6 +59,8 @@ interface Source {
   mend?: (p: Vec3) => Vec3
   /** Whose picture shows hardly more than plain colors. Each triangle takes the one in its middle, and there is no picture. */
   bake?: (p: Part) => boolean
+  /** The only colors in these pictures, from 0 to 255. Each triangle takes the one that is closest. */
+  palette?: Vec3[]
   /** What turns against the rest. The place is in our axes, in meters of the model. */
   hinges?: (Hinge & { pick: (path: string[], piece: Bounds, name: string) => boolean })[]
   /** Rods that are too short: which part, and their published length in meters. */
@@ -100,6 +103,20 @@ const GRAY = [0.4, 0.4, 0.4]
 const bare = (color: number[]): Material => ({ name: '', color, metal: 0, rough: 0.7, deep: 1 })
 /** ESA's shape files are in km, each part in a frame of its own. The turns and places are from ESA's kernels in the folders beside them, in meters. */
 const esa = (mission: string, file: string, at: Vec3, rows?: Vec3[]) => ({ url: `https://spiftp.esac.esa.int/data/SPICE/${mission}/kernels/dsk/${file}.bds`, scale: 1000, at, rows, color: GRAY })
+/** Its models for looking at, each file in a frame of its own, too. `scale` leads to meters, and the turns and places are from its kernels again, in meters. */
+const viewed = (mission: string, folder: string, scale: number, files: { file: string; at?: Vec3; rows?: Vec3[]; hinge?: Hinge }[]) => async () => {
+  const names: string[] = []
+  const numberOf = (name: string) => (names.includes(name) ? names.indexOf(name) : names.push(name) - 1)
+  const address = (file: string) => `https://spiftp.esac.esa.int/data/SPICE/${mission}/misc/cosmo/models/${folder}${file}`
+  const parts: Placed[] = []
+  for (const { file, at = NO_WAY, rows = NO_TURN, hinge } of files) {
+    const turned = (from: Float32Array, factor: number, to: Vec3) => from.map((_, i) => rows[i % 3].reduce((sum, r, a) => sum + r * from[i - (i % 3) + a], 0) * factor + to[i % 3])
+    for (const p of readTds(await download(address(`${file}.3ds`)), numberOf)) parts.push({ ...p, path: [file], position: turned(p.position, scale, at), normal: turned(p.normal, 1, NO_WAY), hinge })
+  }
+  const pictures: Buffer[] = []
+  for (const name of names) pictures.push(await download(address(name)))
+  return { parts, pictures }
+}
 const juice = (file: string, at: Vec3, rows?: Vec3[]) => esa('JUICE', `juice_sc_${file}`, at, rows)
 const bepi = (file: string, at: Vec3, rows?: Vec3[]) => esa('BEPICOLOMBO', `bc_${file}`, at, rows)
 /** The width of the core module of Mir in the units of its model, and meters for one of these. */
@@ -321,6 +338,55 @@ const SOURCES: Record<ModelId, Source> = {
     ],
     slack: 0.008,
   },
+  solarorbiter: {
+    without: () => false,
+    prepare: viewed('SOLAR-ORBITER', '', 9.967, [{ file: 'solo' }]),
+    dated: [
+      // The three antennas and the boom, https://eprints.gla.ac.uk/263592/1/263592.pdf.
+      { pick: (_, { low, high }) => low[0] > 1.55 && high[0] < 1.72 && low[2] > 1.2, from: '2020-02-11T09:33:00Z' },
+      { pick: (_, { low, high }) => low[0] > 1.55 && high[0] < 1.72 && low[1] > 0.85, from: '2020-02-13T00:24:00Z' },
+      { pick: (_, { low, high }) => low[0] > 1.55 && high[0] < 1.72 && high[1] < -0.85, from: '2020-02-13T00:49:00Z' },
+      { pick: (_, { low }) => low[0] < -0.16 && low[2] > -1, from: '2020-02-12T19:04:00Z' },
+      // The dish. Only the day is known: https://www.esa.int/media/solar-orbiter-boom-deployment-and-first-magnetic-field-measurements.
+      { pick: (_, { high }) => high[2] < -1.02 && high[0] < 0.2, from: '2020-02-13T12:00:00Z' },
+    ],
+    // Its own axes, https://spiftp.esac.esa.int/data/SPICE/SOLAR-ORBITER/kernels/fk/solo_ANC_soc-sc-fk_V10.tf: X, to the Sun, comes last. The panels are on +Y and -Y.
+    turn: ([x, y, z]) => [-y, -z, x],
+    middle: [0, 0, 1], core: 2.6,
+    // From tip to tip in the parts that ESA has at their true size, https://spiftp.esac.esa.int/data/SPICE/SOLAR-ORBITER/misc/models/
+    published: 17.874, measure: wide(1, () => true),
+    hinges: [
+      { pick: (_, { low, high }) => low[0] > 0.3 && high[0] < 0.5 && Math.max(low[1], -high[1]) > 0.9, at: [0, 0, 0.411], about: 0, by: 1, zero: 0 },
+      // The dish and its arm, on two joints. In the file, it looks away from the Sun.
+      { pick: (_, { high }) => high[2] < -1.02 && high[0] < 0.2, turn: 1, at: [-0.1459, 1.1193, 0.125], about: 0, by: 1, zero: 90, on: { turn: 2, at: [-0.1459, 1.1193, 0.125], about: 1, by: 1, zero: 0 } },
+    ],
+  },
+  hera: {
+    without: () => false,
+    // What belongs where, by ESA's own list, https://spiftp.esac.esa.int/data/SPICE/HERA/misc/cosmo/config/spacecraft_hera_arcs.json
+    prepare: viewed('HERA', '3ds/', 1000, [
+      { file: 'hera_sc_bus_v01' }, { file: 'hera_sc_mli_v01' }, { file: 'hera_sc_me_v01' }, { file: 'hera_sc_thrusters_v01' },
+      ...([['sapy_v02', 1], ['samy_v03', -1]] as const).map(([file, side]) => ({
+        file: `hera_sc_${file}`, at: [0, side * 0.8144, 0.9722] as Vec3, rows: [[0, 0, 1], [0, side, 0], [-side, 0, 0]] as Vec3[], hinge: { at: [-0.9722, 0, 0], about: 1, by: 1, zero: 0 } as Hinge,
+      })),
+      { file: 'hera_sc_hga_v01', at: [1.1116, 0, 0.482], rows: [[0, 0, 1], [0, 1, 0], [-1, 0, 0]] },
+      { file: 'hera_sc_str_v01', at: [-0.48, -0.1817, 1.7589], rows: [[1, 0, 0], [0, 0.454, -0.891], [0, 0.891, 0.454]] },
+      { file: 'hera_sc_str_v01', at: [-0.48, 0.1817, 1.7589], rows: [[-1, 0, 0], [0, -0.454, 0.891], [0, 0.891, 0.454]] },
+      { file: 'hera_sc_afc_v01', at: [-0.6895, -0.35, 1.8821], rows: [[1, 0.0021, -0.0023], [-0.0021, 1, -0.0012], [0.0023, 0.0012, 1]] },
+      { file: 'hera_sc_afc_v01', at: [-0.6895, 0.35, 1.8821], rows: [[-1, -0.0049, -0.0024], [0.0049, -1, -0.0007], [-0.0024, -0.0007, 1]] },
+      { file: 'hera_sc_tiri_v01', at: [-0.6545, 0.0411, 1.8871] },
+      { file: 'hera_sc_hsh_v01', at: [-0.276, -0.654, 1.7835], rows: [[1, 0, -0.003], [0, 0.9999, -0.0121], [0.003, 0.0121, 0.9999]] },
+      { file: 'hera_sc_palt_v01', at: [0.2401, 0.0063, 1.8026] },
+      { file: 'hera_sc_smc_v01', at: [0.6723, 0.5355, 1.7689], rows: [[0.4848, 0.4373, -0.7574], [-0.8746, 0.2424, -0.4199], [0, 0.866, 0.5]] },
+    ]),
+    // Its own axes, https://spiftp.esac.esa.int/data/SPICE/HERA/kernels/fk/hera_v16.tf: X, where the antenna looks, comes last, and the cameras look along -x.
+    turn: ([x, y, z]) => [-z, y, x],
+    middle: [-0.95, 0, 0], core: 1.7,
+    published: 1, measure: () => 1,
+    // Its picture is a palette: black foil, the blue of the cells, white, gray, and khaki.
+    bake: () => true, palette: [[26, 26, 26], [2, 1, 61], [249, 249, 249], [133, 131, 136], [172, 167, 136]],
+    slack: 0.006,
+  },
   bepicolombo: {
     without: () => false,
     // The axes of the orbiter: https://spiftp.esac.esa.int/data/SPICE/BEPICOLOMBO/kernels/fk/bc_mpo_v41.tf
@@ -529,7 +595,7 @@ async function build(id: ModelId) {
   if (rods) parts = parts.map((p) => (rods.pick(p) ? lengthen(p, rods.length / size) : p))
   if (mend) for (const { position } of parts) for (let i = 0; i < position.length; i += 3) position.set(scale(mend(scale(Array.from(position.subarray(i, i + 3)) as Vec3, size)), 1 / size), i)
   /** When each part is there that has come from somewhere else. */
-  const times = new Map<Part, { from?: string; until?: string; hinge?: Hinge }>(source.prepare ? parts.map((p) => [p, p]) : [])
+  const times = new Map<Part, { from?: string; until?: string; hinge?: Hinge }>(source.prepare && !source.dated ? parts.map((p) => [p, p]) : [])
   for (const { url, scale: units, rows, at = [0, 0, 0] as Vec3, pick, color, from, until, hinge } of more) {
     const file = await download(url)
     const part = url.endsWith('.stl') ? readStl(file, bare(color)) : partOf(readShape(file), bare(color))
@@ -604,7 +670,7 @@ async function build(id: ModelId) {
     const lookAt = (i: number) => {
       if (!shine && !paint) return plain
       const [a, b, c] = [0, 1, 2].map((k) => Array.from(p.uv!.subarray(p.index[i + k] * 2, p.index[i + k] * 2 + 2)))
-      const read = ({ data, info: { width, height, channels } }: NonNullable<typeof shine>, steps: number[]) => {
+      const mean = ({ data, info: { width, height, channels } }: NonNullable<typeof shine>) => {
         // As many samples as it covers pixels, but no more than 300. Their number along an edge is odd, so that they do not keep step with a pattern.
         const pixels = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) * width * height / 2
         const n = 2 * Math.min(8, Math.ceil(Math.sqrt(pixels) / 2)) + 1
@@ -617,10 +683,11 @@ async function build(id: ModelId) {
           const spot = (Math.min(height - 1, Math.floor((v - Math.floor(v)) * height)) * width + Math.min(width - 1, Math.floor((u - Math.floor(u)) * width))) * channels
           for (let d = 0; d < 3; d++) sum[d] += data[spot + d] / 255 / n / n
         }
-        return steps.map((n, d) => Math.round(sum[d] * n) / n)
+        return sum as Vec3
       }
-      const [, r, m] = shine ? read(shine, [1, STEPS.rough, STEPS.metal]) : [1, 1, 1]
-      const color = paint ? read(paint, [STEPS.color, STEPS.color, STEPS.color]).map((x, d) => linear(x) * p.material.color[d]) : p.material.color
+      const [, r, m] = shine ? mean(shine).map((x, d) => [x, Math.round(x * STEPS.rough) / STEPS.rough, Math.round(x * STEPS.metal) / STEPS.metal][d]) : [1, 1, 1]
+      const paintOf = (seen: Vec3) => (source.palette ? source.palette.map((c) => scale(c, 1 / 255)).reduce((a, b) => (length(sub(b, seen)) < length(sub(a, seen)) ? b : a)) : seen.map((x) => Math.round(x * STEPS.color) / STEPS.color))
+      const color = paint ? paintOf(mean(paint)).map((x, d) => linear(x) * p.material.color[d]) : p.material.color
       return known(lookOf({ ...p.material, color }, metal * m, rough * Math.max(0.25, r)))
     }
     const pieces = (source.dated || source.hinges) && piecesOf(p)

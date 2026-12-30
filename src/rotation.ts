@@ -78,9 +78,10 @@ const leaning = (times: [from: string, until: string, lean: number][]) =>
  * What a spacecraft keeps its z axis turned to, and from when on, in days since J2000. How far it is turned around that
  * is not used here for most, and neither is what it did for a few hours. Its card says so. `lean` turns it that many
  * degrees from there toward where it flies, for the one probe that did that for months. With `side`, the y axis
- * points there, and `half` is half a turn around the line.
+ * points there, and `half` is half a turn around the line. With `flat`, the Sun stays between the x axis and the z axis, so
+ * that nothing about its direction is left open. `front` is the same with the back of the x axis pointing there.
  */
-const AIMS: Partial<Record<BodyId, { from?: number; at: BodyId; away?: true; lean?: number; side?: true; half?: boolean }[]>> = {
+const AIMS: Partial<Record<BodyId, { from?: number; at: BodyId; away?: true; lean?: number; side?: true; half?: boolean; flat?: true; front?: true }[]>> = {
   // In their first weeks, the Voyagers kept their antenna about 15° beside the Sun. The moments of the turns are from JPL's files
   // of how the probes were turned: https://naif.jpl.nasa.gov/pub/naif/VOYAGER/kernels/ck/ and .../CASSINI/kernels/ck/.
   voyager1: [{ at: 'sun' }, { from: since('1977-11-09T20:30Z'), at: 'earth' }],
@@ -128,6 +129,14 @@ const AIMS: Partial<Record<BodyId, { from?: number; at: BodyId; away?: true; lea
   ],
   // The side with the radiator looks away from the Sun, and without the transfer module another one looks there: https://spiftp.esac.esa.int/data/SPICE/BEPICOLOMBO/kernels/ck/
   bepicolombo: [{ at: 'sun' }, { from: since('2026-09-03T12:00Z'), at: 'sun', side: true }],
+  // Its heat shield, always: https://spiftp.esac.esa.int/data/SPICE/SOLAR-ORBITER/kernels/ck/
+  solarorbiter: [{ at: 'sun' }],
+  // Its cameras in the first week, and its antenna after that, in between with its other side to the Sun. From the first days near Didymos on, its cameras
+  // looked there about half of the time. All as measured in https://spiftp.esac.esa.int/data/SPICE/HERA/kernels/ck/.
+  hera: [
+    { at: 'earth', front: true }, { from: since('2024-10-14T09:00Z'), at: 'earth', flat: true }, { from: since('2025-02-13T09:00Z'), at: 'earth', flat: true, half: true },
+    { from: since('2025-03-21T06:30Z'), at: 'earth', flat: true }, { from: since('2026-10-05T12:00Z'), at: 'didymos', front: true },
+  ],
   // This axis stands on the sunshield. The telescope looks along the x axis, at a right angle to it.
   webb: [{ at: 'sun', away: true }],
   // The side that has to face the Sun. The telescopes look along the x axis. At what is not in our data, so that is any direction that they could have:
@@ -137,8 +146,16 @@ const AIMS: Partial<Record<BodyId, { from?: number; at: BodyId; away?: true; lea
   chandra: [{ at: 'sun' }],
 }
 function aimed(id: BodyId, t: number, system: SolarSystem) {
-  const { at, away, side, half, lean } = AIMS[id]!.findLast(({ from = -Infinity }) => t >= from)!
-  let [x, y, z] = around(scale(unit(sub(system.position(at, t), system.position(id, t))), away ? -1 : 1))
+  const { at, away, side, half, lean, flat, front } = AIMS[id]!.findLast(({ from = -Infinity }) => t >= from)!
+  const way = unit(sub(system.position(at, t), system.position(id, t)))
+  if (flat || front) {
+    const sun = scale(system.position(id, t), -1)
+    /** The Sun, but for what of it lies along the other axis. */
+    const beside = (axis: Vec3) => unit(sub(sun, scale(axis, dot(sun, axis))))
+    const [x, z] = front ? [scale(way, -1), beside(way)] : [scale(beside(way), half ? -1 : 1), way]
+    return [x, cross(z, x), z] as Axes
+  }
+  let [x, y, z] = around(scale(way, away ? -1 : 1))
   if (side) return [y, z, x] as Axes
   if (half) [x, y] = [scale(x, -1), scale(y, -1)]
   if (!lean) return [x, y, z] as Axes
@@ -195,11 +212,13 @@ const AT_WORK = ([
   ['2023-08-04T02:00Z', '2023-09-16T14:00Z', 33], ['2024-01-06T02:00Z', '2024-01-12T14:00Z', 52], ['2024-06-07T20:00Z', '2024-06-27T14:00Z', 44], ['2024-07-16T02:00Z', '2024-07-22T02:00Z', 36],
   ['2024-10-09T20:00Z', '2024-10-27T02:00Z', 50], ['2026-04-11T20:00Z', '2026-04-22T08:00Z', 56],
 ] as const).map(([from, until, degrees]) => [since(from), since(until), degrees])
+/** From which distance on Solar Orbiter turns its panels less far away from the Sun, in au and degrees, as measured in solo_ANC_soc-sa_*.bc */
+const DIMMED: Table = [[0, 79], [0.33, 77], [0.4, 73], [0.45, 70], [0.55, 60], [0.7, 56], [0.75, 30], [0.9, 0]]
 /** Until here, Juice's panels are known not to move. In the plan from March 2029 on they look at the Sun, and in between, nothing is known. */
 const JUICE_TURNS = since('2027-02-19T00:00Z')
 const facing = ([x, , z]: Vec3) => Math.atan2(x, z) / RAD
-/** How far the moving parts of a spacecraft are turned, in degrees, by the way to the Sun along its own axes, in km. */
-const BENDS: Partial<Record<BodyId, (sun: Vec3, t: number) => Bend>> = {
+/** How far the moving parts of a spacecraft are turned, in degrees, by the way to the Sun along its own axes, in km. `toward` gives the direction of something else. */
+const BENDS: Partial<Record<BodyId, (sun: Vec3, t: number, toward: (id: BodyId) => Vec3) => Bend>> = {
   // While it leans, they turn back to the Sun.
   parker: (sun) => (facing(sun) < -1 ? facing(sun) : between(FOLDED, length(sun) / AU_KM)),
   // It turned them around while it flew with its back to the Sun.
@@ -208,6 +227,12 @@ const BENDS: Partial<Record<BodyId, (sun: Vec3, t: number) => Bend>> = {
   dart: facing,
   juice: (sun, t) => (t < JUICE_TURNS ? -70 : facing(sun)),
   bepicolombo: (sun, t) => (AT_WORK.find(([from, until]) => t >= from && t < until)?.[2] ?? between(SPARED, length(sun) / AU_KM)),
+  // The panels, and the two joints of the dish, which follows Earth.
+  solarorbiter: (sun, _, toward) => {
+    const [x, y, z] = toward('earth')
+    return [DIMMED.findLast(([au]) => length(sun) / AU_KM >= au)![1], -Math.acos(y) / RAD, Math.atan2(-x, -z) / RAD]
+  },
+  hera: facing,
   hubble: facing,
   chandra: facing,
   // The panel, the platform with the two telescopes for the Sun, which also turns up and down, and what the file has turned askew.
@@ -225,7 +250,8 @@ export function bendOf(id: BodyId, t: number, axes: Axes, system: SolarSystem): 
   const bend = BENDS[id]
   if (!bend) return 0
   const place = system.position(id, t)
-  return bend([-dot(place, axes[0]), -dot(place, axes[1]), -dot(place, axes[2])], t)
+  const along = (way: Vec3): Vec3 => [dot(way, axes[0]), dot(way, axes[1]), dot(way, axes[2])]
+  return bend(along(scale(place, -1)), t, (other) => along(unit(sub(system.position(other, t), place))))
 }
 
 /**

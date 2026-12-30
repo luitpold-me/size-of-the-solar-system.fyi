@@ -67,7 +67,7 @@ test('a spacecraft is seen up close first, and a button leads to its path and ba
 
 const DATES: [BodyId, string, string][] = [
   ['pioneer10', 'pioneer', '1973-12-04'], ['newhorizons', 'newhorizons', '2015-07-14'], ['galileo', 'galileo', '1995-07-01'], ['junocraft', 'juno', '2020-01-01'], ['ulysses', 'ulysses', '1995-03-13'], ['clipper', 'clipper', '2026-10-15'],
-  ['parker', 'parker', '2024-12-24'], ['messenger', 'messenger', '2005-07-01'], ['dart', 'dart', '2022-09-26'], ['juice', 'juice', '2026-12-28'], ['bepicolombo', 'bepicolombo', '2021-10-01'], ['webb', 'webb', '2026-12-28'],
+  ['parker', 'parker', '2024-12-24'], ['messenger', 'messenger', '2005-07-01'], ['dart', 'dart', '2022-09-26'], ['juice', 'juice', '2026-12-28'], ['bepicolombo', 'bepicolombo', '2021-10-01'], ['solarorbiter', 'solarorbiter', '2025-03-31'], ['hera', 'hera', '2025-08-10'], ['webb', 'webb', '2026-12-28'],
 ]
 for (const [id, model, date] of DATES) test(`the model of ${id} comes, with the parts and the turned panels of its time`, async ({ page }) => {
   const models: string[] = []
