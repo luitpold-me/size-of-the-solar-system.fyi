@@ -463,6 +463,21 @@ test('the clock and its key also close the form, and a tap on space does nothing
   await expect(title(page)).toHaveText('Saturn')
 })
 
+test('a date from the search can be confirmed at once, with a second press of Enter', async ({ page }) => {
+  await start(page)
+  await page.keyboard.press('/')
+  await page.keyboard.type('june 12 1985')
+  await expect(page.locator('#search')).toContainText('Go to a date')
+  // The field has the focus as soon as the form is open, and not only once the browser has told the page about it.
+  const focused = await page.evaluate(() => {
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    return (document.activeElement as HTMLInputElement).type
+  })
+  expect(focused).toBe('date')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#clock')).toContainText('Jun 12, 1985')
+})
+
 test('the form and the clock fit on small screens', async ({ page }) => {
   for (const [width, height] of [[360, 640], [844, 390], [1000, 700]]) {
     await page.setViewportSize({ width, height })

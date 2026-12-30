@@ -444,6 +444,17 @@ test('the way back stays in view, and hides no line that the keys go to', async 
   for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowUp')
   const focused = (await page.locator('.entry:focus').boundingBox())!
   expect(focused.y).toBeGreaterThanOrEqual(lowest.y + lowest.height - 1)
+  // From right below the title, the button in it is closer than the line that is hidden behind it.
+  const steps = await page.locator('.lists').evaluate((lists) => {
+    const lines = [...lists.querySelectorAll<HTMLElement>('.entry')]
+    return [0, 13, 27, 41].map((gap) => {
+      lines[40].focus({ preventScroll: true })
+      lists.scrollTop += lines[40].getBoundingClientRect().top - lists.querySelector('.head')!.getBoundingClientRect().bottom - gap
+      lines[40].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }))
+      return lines.indexOf(document.activeElement as HTMLElement)
+    })
+  })
+  expect(steps).toEqual([39, 39, 39, 39])
   await back.click()
   await expect(page.locator('.shelf')).toHaveCount(8)
 })

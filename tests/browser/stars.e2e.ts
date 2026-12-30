@@ -589,6 +589,12 @@ test('the Big Dipper stands out from the rest of the Great Bear', async ({ page 
   await page.addStyleTag({ content: '#labels { visibility: hidden }' })
   await search(page, 'ursa major')
   await expect.poll(async () => (await named()).length).toBeGreaterThan(8)
+  // The lines come out of the dark within a second, and are compared once they have.
+  await expect.poll(async () => {
+    const before = await legs()
+    await page.waitForTimeout(150)
+    return Math.abs((await legs()) / before - 1)
+  }, { timeout: 20000 }).toBeLessThan(0.02)
   const [handle, leg] = [await line('star-alioth', 'star-megrez'), await legs()]
   expect(Math.abs(handle - leg)).toBeLessThan(0.4 * handle)
   await openMenu(page, 'Tours')
@@ -600,8 +606,8 @@ test('the Big Dipper stands out from the rest of the Great Bear', async ({ page 
   await expect.poll(named).toEqual(dipper)
   // Without a graphics card, a single picture takes longer than the usual limit.
   const patient = { timeout: 20000 }
+  await expect.poll(() => line('star-alioth', 'star-megrez'), patient).toBeGreaterThan(1.25 * handle)
   await expect.poll(legs, patient).toBeLessThan(0.5 * leg)
-  expect(await line('star-alioth', 'star-megrez')).toBeGreaterThan(1.25 * handle)
   // The next one is whole again.
   await page.getByRole('button', { name: 'Next', exact: true }).click()
   await expect(title(page)).toHaveText('Orion')

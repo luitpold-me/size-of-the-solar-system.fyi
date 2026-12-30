@@ -94,13 +94,11 @@ export class Calendar {
       time.value = hour
       this.look()
     })
-    // With a finger, the keyboard or the wheels of the phone would cover the rest at once.
     root.addEventListener('toggle', (e) => {
       const { activeElement: at } = document
-      if ((e as ToggleEvent).newState === 'open') {
-        if (!matchMedia('(pointer: coarse)').matches) day.focus()
+      if ((e as ToggleEvent).newState === 'open') this.enter()
       // Not every browser takes the focus from a field that is gone, and as long as it is there, no shortcut works.
-      } else if (at instanceof HTMLElement && root.contains(at)) at.blur()
+      else if (at instanceof HTMLElement && root.contains(at)) at.blur()
     })
   }
 
@@ -108,6 +106,13 @@ export class Calendar {
   show(asked: number | null = null) {
     this.asked = asked
     this.root.showPopover()
+    // The browser only tells about it later, and until then, the next key would be lost.
+    this.enter()
+  }
+
+  private enter() {
+    // With a finger, the keyboard or the wheels of the phone would cover the rest at once.
+    if (!this.root.contains(document.activeElement) && !matchMedia('(pointer: coarse)').matches) this.day.focus()
   }
 
   /** Most people pick the day on which they were born, and what stood behind the Sun by then is what they look for. */
