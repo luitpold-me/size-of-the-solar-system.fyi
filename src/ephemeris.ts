@@ -1,5 +1,6 @@
 import { frameOf, fromElements } from './elements.ts'
 import { fall, type Field } from './fall.ts'
+import type { Ellipse } from './pairs.ts'
 
 /**
  * Where everything is, made from JPL Horizons data by scripts/build-ephemeris.ts.
@@ -38,6 +39,8 @@ export interface TrackMeta extends Meta {
   groups: { offset: number; bytes: 1 | 2 | 4 | 8 }[]
   /** The largest step in JPL's own path, where two solutions meet. */
   jump?: { t: number; km: number }
+  /** The orbit on both sides of the data, for a line that needs more than JPL has. Never a place of the body itself. */
+  beyond?: Ellipse
 }
 
 /** Orbital elements as sums of waves, for moons that circle too often to be stored piece by piece. */

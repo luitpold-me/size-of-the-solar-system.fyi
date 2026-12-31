@@ -36,11 +36,11 @@ It works on phones, by keyboard, and after the first visit even without a connec
 
 | What | How many |
 |---|---|
-| Planets and dwarf planets | 8 and 5 |
+| Planets and dwarf planets | 8 and 5, and 4 likely ones: Quaoar, Gonggong, Orcus, and Sedna |
 | Moons | 460, all that NASA's JPL has orbits for around the planets and Pluto |
 | Spacecraft | 28, and one of them is a Tesla Roadster |
 | Satellites around Earth | All that work, about 17,000, as dots where they are today |
-| Asteroids and other small bodies | 15 up close, and 27,090 as dots |
+| Asteroids and other small bodies | 15 up close, and 28,001 as dots |
 | Stars | 8,989 in space, 193 of them with a measured size and 6,850 with an estimated one, and 282,955 more, nearly all within reach of binoculars |
 | Constellations | All 88 |
 | Star clusters | 15 with a name, like the Pleiades |

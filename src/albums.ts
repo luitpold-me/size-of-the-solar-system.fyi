@@ -4,7 +4,7 @@ export type Zone = 'system' | 'beyond'
 export const musicConfig = {
   /** Roughly where the heliosphere ends. */
   enterBeyondAU: 120,
-  /** Less, so that nothing flips to and fro at the border. The whole system fills 78 AU, and Eris gets as far out as 98. */
+  /** Less, so that nothing flips to and fro at the border. The whole system fills 78 AU, and Gonggong gets as far out as 99.9. */
   returnToSystemAU: 100,
   zoneDwellMs: 1500,
   zoneCrossfadeMs: 6000,

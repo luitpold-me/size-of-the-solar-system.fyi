@@ -4,8 +4,9 @@ import { CLOSE_STARS } from '../src/center.ts'
 import { setsOf } from '../src/orbits.ts'
 import { PAIRS } from '../src/pairs.ts'
 import { pathOf, swingOf, type Path } from '../src/paths.ts'
-import { add, dot, length, sub } from '../src/system.ts'
-import type { Vec3 } from '../src/ephemeris.ts'
+import { AU_KM, add, dot, length, sub } from '../src/system.ts'
+import type { TrackMeta, Vec3 } from '../src/ephemeris.ts'
+import { apart } from '../src/pairs.ts'
 import { RANGE, fromUnix } from '../src/time.ts'
 import { system } from './data.ts'
 
@@ -72,6 +73,29 @@ test('remembered places stay right while time runs, forward and backward', () =>
       }
     }
   }
+})
+
+test('the line of Sedna goes on where the data of JPL ends, all the way around', () => {
+  const curve = system.curve('sedna')
+  const { start, end } = curve.meta
+  const line = pathOf('sedna', system)
+  for (const t of [RANGE.start, 9850, RANGE.end]) {
+    const p = line.at(t, line.center(t), [0, 0, 0], 1e10, true)
+    // About 11,390 years around the center of mass, says JPL, and 936.7 au at its farthest.
+    expect((p.days[p.count - 1] - p.days[0]) / 365.25).toBeCloseTo(11390, -1)
+    const far = Array.from({ length: p.count }, (_, i) => length(point(p, i)) / AU_KM)
+    expect(Math.abs(Math.max(...far) - 936.7)).toBeLessThan(0.5)
+    expect(length(sub(point(p, 0), point(p, p.count - 1))) / AU_KM).toBeLessThan(0.02)
+    for (let i = 0; i < p.count; i++) {
+      const at = t + p.days[i]
+      if (at >= start && at <= end) expect(length(sub(point(p, i), curve.position(at)))).toBeLessThan(1)
+    }
+  }
+  // Where one takes over from the other, both agree.
+  const { beyond } = curve.meta as TrackMeta
+  for (const at of [start, end]) expect(length(sub(apart(beyond!, at), curve.position(at))) / AU_KM).toBeLessThan(0.01)
+  // It is only for the line.
+  for (const at of [start - 1, end + 1]) expect(() => curve.position(at)).toThrow('no data')
 })
 
 test('a line ends where the data of a moon ends', () => {

@@ -21,7 +21,7 @@ const groupOf = (index: number) => {
   return GROUPS.find((g) => index < (end += g.shown))!
 }
 /** Answers from JPL Horizons, which also counts the pull of large asteroids and relativity. See scripts/build-swarm.ts. */
-const truth = JSON.parse(readFileSync('tests/fixtures/swarm.json', 'utf8')) as { index: number; t: number; p: Vec3; /** One standard deviation, km. */ unsure: number }[]
+const truth = JSON.parse(readFileSync('tests/fixtures/swarm.json', 'utf8')) as { index: number; spk: string; t: number; p: Vec3; /** One standard deviation, km. */ unsure: number }[]
 
 test('the file holds what the list of groups says', () => {
   expect(bodies.length).toBe(6 * GROUPS.reduce((sum, g) => sum + g.shown, 0))
@@ -67,6 +67,23 @@ test('JPL itself knows these orbits as well as the cards say', () => {
   expect(most.trojans).toBeLessThan(1e5)
   expect(most.kuiper).toBeLessThan(1.5e7)
   expect(most.centaurs).toBeLessThan(1.5e7)
+})
+
+test('2017 OF201 and 2010 WD81 are there, although errors that cancel each other make their orbits look uncertain', () => {
+  for (const spk of ['54533005', '54689012']) {
+    const answers = truth.filter((x) => x.spk === spk)
+    expect(answers.length, spk).toBe(6)
+    expect(groupOf(answers[0].index).id).toBe('kuiper')
+  }
+})
+
+test('2015 RQ278 and 2026 DG11 are not there, because their orbits are less certain than they look', () => {
+  // Where JPL Horizons has them at the epoch, km. By 1950 or 2100, one standard deviation is 43 and 36 million km.
+  for (const there of [[6047765590, 2367793367, 835975130], [-476924683, -54864283, 75591963]]) {
+    let least = Infinity
+    for (let i = 0; i < bodies.length; i += 6) least = Math.min(least, Math.hypot(bodies[i] * AU_KM - there[0], bodies[i + 1] * AU_KM - there[1], bodies[i + 2] * AU_KM - there[2]))
+    expect(least).toBeGreaterThan(1e5)
+  }
 })
 
 test('running time back leads to where it began', () => {
