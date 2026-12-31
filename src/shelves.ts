@@ -45,6 +45,7 @@ export const SHELVES: Shelf[] = [
   shelf('planets', 'Sun, planets, and dwarf planets', 'Sun, planets, and dwarf planets', 'planets, dwarf planets', [
     ['planets', 'Sun and planets', (x) => x.id === 'sun' || x.kind === 'Planet'],
     ['dwarfs', 'Dwarf planets', (x) => x.kind === 'Dwarf planet'],
+    ['candidates', 'Dwarf planet candidates', (x) => x.kind === 'Dwarf planet candidate'],
   ]),
   shelf('moons', 'Moons', 'All moons', 'moons, satellites', PLANETS_WITH_MOONS.map((id): Sort =>
     [id, id === 'earth' ? 'Moon of Earth' : `Moons of ${info(id).key}`, (x) => isMoon(x) && parentOf(x) === id])),

@@ -1038,6 +1038,89 @@
     0.8485
    ]
   },
+  "quaoar": {
+   "radii": [
+    557.7,
+    557.7,
+    557.7
+   ],
+   "from": {
+    "spin": "quaoarShape",
+    "orbit": "sbdb",
+    "size": "quaoarShape",
+    "mass": "quaoarMass",
+    "albedo": "quaoarShape",
+    "color": "mboss"
+   },
+   "spinDays": 0.7366333333333334,
+   "orbitDays": 103553.0425468722,
+   "lengths": [
+    1241.4,
+    1093,
+    1023
+   ],
+   "kg": 1.212e+21,
+   "gm": 80.892516,
+   "albedo": 0.111,
+   "sbdb": 50000,
+   "color": [
+    0.138,
+    0.106,
+    0.0814
+   ]
+  },
+  "gonggong": {
+   "radii": [
+    615,
+    615,
+    615
+   ],
+   "from": {
+    "spin": "gonggong",
+    "orbit": "sbdb",
+    "size": "gonggong",
+    "mass": "gonggong",
+    "albedo": "gonggong",
+    "color": "boehnhardt"
+   },
+   "spinDays": 0.9333333333333332,
+   "orbitDays": 199716.0317096358,
+   "kg": 1.75e+21,
+   "gm": 116.80025,
+   "massLabel": "Mass with its moon",
+   "albedo": 0.14,
+   "sbdb": 225088,
+   "color": [
+    0.2031,
+    0.1284,
+    0.069
+   ]
+  },
+  "orcus": {
+   "radii": [
+    455,
+    455,
+    455
+   ],
+   "from": {
+    "orbit": "sbdb",
+    "size": "orcusSize",
+    "mass": "orcusMass",
+    "albedo": "orcusSize",
+    "color": "mboss"
+   },
+   "orbitDays": 90252.68650688507,
+   "kg": 632000000000000000000,
+   "gm": 42.181576,
+   "massLabel": "Mass with its moon",
+   "albedo": 0.23,
+   "sbdb": 90482,
+   "color": [
+    0.233,
+    0.2294,
+    0.2272
+   ]
+  },
   "moon": {
    "radii": [
     1737.4,

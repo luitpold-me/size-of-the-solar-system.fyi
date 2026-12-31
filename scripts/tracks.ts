@@ -30,6 +30,9 @@ export const TRACKS = [
   { id: 'eris', target: '136199;', center: sun, from: '1668-01-01', to: '2382-01-01', step: 20 },
   { id: 'haumea', target: '136108;', center: sun, from: '1805-01-01', to: '2245-01-01', step: 20 },
   { id: 'makemake', target: '136472;', center: sun, from: '1795-01-01', to: '2255-01-01', step: 20 },
+  { id: 'quaoar', target: '50000;', center: sun, from: '1804-01-01', to: '2246-01-01', step: 20 },
+  { id: 'gonggong', target: '225088;', center: sun, from: '1670-01-01', to: '2380-01-01', step: 20 },
+  { id: 'orcus', target: '90482;', center: sun, from: '1824-01-01', to: '2226-01-01', step: 20 },
   // JPL's orbit rests on telescopes and ends before New Horizons came by. It is 21,700 km off there, and the probe would pass
   // 25 minutes late. So it leads through the place where the navigators of the probe found it, in km and km per day, from the
   // Sun along ecliptic J2000 axes: nh_recon_arrokoth_od147_v01.bsp at NASA NAIF on January 1, 2019, 5:33:22 UTC, read with SPICE.

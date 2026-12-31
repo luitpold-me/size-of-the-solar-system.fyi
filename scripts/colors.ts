@@ -104,6 +104,10 @@ export const COLORS: Partial<Record<NamedId, { source: SourceId; points: Point[]
   haumea: { source: 'mboss', points: indices(0.631, 0.37, 0.687) },
   makemake: { source: 'mboss', points: indices(0.828, undefined, 0.812) },
   eris: { source: 'mboss', points: indices(0.805, 0.389, 0.792) },
+  quaoar: { source: 'mboss', points: indices(0.958, 0.65, 0.65 + 0.61) },
+  orcus: { source: 'mboss', points: indices(0.664, 0.37, 0.37 + 0.39) },
+  // The light of something behind it was mixed in, say its authors.
+  gonggong: { source: 'boehnhardt', points: indices(1.38, 0.86, 0.86 + 0.79) },
   // 27% more light for every 100 nm, seen from 400 to 975 nm in three filters, and the same almost everywhere on it.
   arrokoth: { source: 'grundy', points: at([450, 550, 700])([0.73, 1, 1.405]) },
   ceres: { source: 'gaia', points: gaia(1) },

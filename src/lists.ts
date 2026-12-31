@@ -234,6 +234,7 @@ const WAYS: Record<ShelfId, Way[]> = {
     return [
       { note: tr('The disks are to scale. Of the Sun, only the edge has room.'), full, rows: partOf('planets', 'planets').map((x) => sized(x)) },
       { title: tr('Dwarf planets'), note: tr('What has no disk would be too small to see.'), full, rows: rising(partOf('planets', 'dwarfs'), shrinking).map((x) => sized(x)) },
+      { title: tr('Dwarf planet candidates'), full, rows: rising(partOf('planets', 'candidates'), shrinking).map((x) => sized(x)) },
     ]
   }),
   moons: [

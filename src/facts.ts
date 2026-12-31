@@ -42,6 +42,14 @@ export const SOURCES = {
   haumeaLight: { label: 'How the light of Haumea changed in 2022, Ortiz et al. 2026', url: 'https://arxiv.org/abs/2603.15049' },
   haumeaMoons: { label: 'Axis of Haumea, and its direction in 2025, Proudfoot et al. 2026', url: 'https://doi.org/10.3847/2041-8213/aeace2' },
   haumeaDay: { label: 'How long Haumea takes to turn, Ortiz et al. 2017', url: 'https://doi.org/10.1038/nature24051' },
+  quaoarShape: { label: 'Size, shape, rotation, and brightness of Quaoar, Margoti et al. 2026', url: 'https://arxiv.org/abs/2610.30494' },
+  quaoarFlat: { label: 'Quaoar as a flattened ball, Margoti et al. 2026', url: 'https://arxiv.org/abs/2607.06450' },
+  quaoarMass: { label: 'Mass of Quaoar, Proudfoot et al. 2025', url: 'https://arxiv.org/abs/2511.07351' },
+  gonggong: { label: 'Size, mass, rotation, and brightness of Gonggong, Kiss et al. 2019', url: 'https://arxiv.org/abs/1903.05439' },
+  orcusSize: { label: 'Size and brightness of Orcus, Brown and Butler 2018', url: 'https://arxiv.org/abs/1801.07221' },
+  orcusMass: { label: 'Mass of Orcus and Vanth, and the point that both circle, Brown and Butler 2023', url: 'https://arxiv.org/abs/2307.04848' },
+  orcusSpin: { label: 'How the light of Orcus changes, Ortiz et al. 2011', url: 'https://arxiv.org/abs/1010.6187' },
+  dwarfList: { label: 'How many dwarf planets there may be, Mike Brown', url: 'https://web.gps.caltech.edu/~mbrown/dps.html' },
   bennuSpin: { label: 'Rotation of Bennu, NASA NAIF, OSIRIS-REx mission', url: 'https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/pck/bennu_v17.tpc' },
   celestrak: { label: 'CelesTrak, which publishes the orbits of satellites as the US Space Force measures them, from Space-Track.org', url: 'https://celestrak.org/NORAD/elements/' },
   satcat: { label: 'CelesTrak’s catalog of everything that is or was tracked in space', url: 'https://celestrak.org/satcat/search.php' },
@@ -283,6 +291,7 @@ export const SOURCES = {
   hicks: { label: 'Color of Triton, Hicks 2022', url: 'https://doi.org/10.3847/PSJ/ac5689' },
   grav2004: { label: 'Color of Nereid, Sycorax, and Caliban, Grav 2004', url: 'https://doi.org/10.1086/424997' },
   mboss: { label: 'Color of distant dwarf planets and Charon, Hainaut 2012', url: 'https://doi.org/10.26093/cds/vizier.35460115' },
+  boehnhardt: { label: 'Color of Gonggong, Boehnhardt et al. 2014', url: 'https://doi.org/10.1007/s11038-014-9450-x' },
   grundy: { label: 'Color of Arrokoth, Grundy et al. 2020', url: 'https://doi.org/10.1126/science.aay3705' },
   gaia: { label: 'Color of asteroids, ESA Gaia DR3', url: 'https://doi.org/10.1051/0004-6361/202243791' },
   hergenrother: { label: 'Color of Bennu, Hergenrother 2013, as quoted here', url: 'https://arxiv.org/abs/1409.4704' },
@@ -574,6 +583,9 @@ const CLOSE_TWIN_ALULA: Note = { text: tr('A fainter star circles it closely, to
 /** How much its haze adds to what is seen of a body, from side to side. */
 const wider = (id: BodyId, digits: number) => formatKm(2 * (outlineOf(id) - radiusOf(id)), digits)
 
+/** For whatever is a dwarf planet candidate, see bodies.ts. */
+const CANDIDATE: Note = { text: tr('It is probably a dwarf planet, but the International Astronomical Union has not officially made it one.'), source: ['dwarfList', 'wikipedia'] }
+
 /** Everything else worth knowing about a picture, or the lack of one. The brightened night side is added where it applies. */
 const NOTES: Partial<Record<BodyId, Note[]>> = {
   earth: [{ text: tr('Its satellites, if they are switched on, are dots. Those show where each is, not how large. In truth, they are thousands of times smaller.'), source: ['celestrak'] }],
@@ -606,6 +618,22 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   eris: [{ text: tr('Its moon Dysnomia is not shown.'), source: ['wikipedia'] }],
   haumea: [{ text: tr('How it turns has been worked out from Earth since 2017. The farther from these years, the less certain it is where its long ends point.'), source: ['haumeaSpin', 'haumeaMoons', 'haumeaLight', 'haumeaDay'] }, { text: tr('Its moons Hiʻiaka and Namaka are not shown, nor is its ring.'), source: ['wikipedia'] }],
   makemake: [{ text: tr('Its small moon is not shown.'), source: ['wikipedia'] }],
+  quaoar: [
+    CANDIDATE,
+    { text: tr`Its size comes from stars that it passed in front of, and from how its brightness changes. A study from three months earlier, with nearly the same stars, found a flattened ball about ${formatKm(1094, 4)} wide that turns in half the time.`, source: ['quaoarShape', 'quaoarFlat'] },
+    { text: tr('Its moon Weywot, a second one that is not confirmed yet, and its thin rings are not shown.'), source: ['wikipedia'] },
+  ],
+  gonggong: [
+    CANDIDATE,
+    { text: tr`Its size follows from its warmth, and can be off by about ${formatKm(50, 1)}. Its brightness repeats every 22.4 hours, most likely once per turn. If it does so twice, a turn takes twice as long.`, source: ['gonggong'] },
+    { text: tr('Its color is less certain than that of others. When it was measured, light from something behind it was mixed in.'), source: ['boehnhardt'] },
+    { text: tr('Its small moon Xiangliu is not shown.'), source: ['wikipedia'] },
+  ],
+  orcus: [
+    CANDIDATE,
+    { text: tr`Its size follows from its warmth, and can be off by about ${formatKm(50, 1)}. How long it takes to turn is not known, because its brightness hardly changes.`, source: ['orcusSize', 'orcusSpin'] },
+    { text: tr`Orcus and its large moon Vanth both circle a point outside Orcus. JPL’s path is that of the point, so Orcus is shown there. In truth, it is about ${formatKm(1200, 2)} beside it. Vanth is not shown.`, source: ['horizons', 'orcusMass'] },
+  ],
   itokawa: [NO_MAP, { text: tr('Sunlight slowly speeds up its rotation. That is included, as measured until 2013. The farther from then, the less certain it is which side it shows.'), source: ['itokawaSpin', 'lowry'] }],
   ryugu: [{ text: tr('How it turns was measured in 2018 and 2019. The farther from then, the less certain it is which side it shows.'), source: ['ryuguSpin'] }],
   bennu: [{ text: tr('Sunlight slowly speeds up its rotation. That is included, as measured until 2020. The farther from then, the less certain it is which side it shows.'), source: ['bennuSpin'] }],
