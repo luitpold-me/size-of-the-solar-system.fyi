@@ -77,6 +77,15 @@ test('2017 OF201 and 2010 WD81 are there, although errors that cancel each other
   }
 })
 
+test('2015 RQ278 and 2026 DG11 are not there, because their orbits are less certain than they look', () => {
+  // Where JPL Horizons has them at the epoch, km. By 1950 or 2100, one standard deviation is 43 and 36 million km.
+  for (const there of [[6047765590, 2367793367, 835975130], [-476924683, -54864283, 75591963]]) {
+    let least = Infinity
+    for (let i = 0; i < bodies.length; i += 6) least = Math.min(least, Math.hypot(bodies[i] * AU_KM - there[0], bodies[i + 1] * AU_KM - there[1], bodies[i + 2] * AU_KM - there[2]))
+    expect(least).toBeGreaterThan(1e5)
+  }
+})
+
 test('running time back leads to where it began', () => {
   const start = Float64Array.from(bodies.subarray(0, 600))
   const s = start.slice()

@@ -4,7 +4,7 @@
  * 150 years. The orbits that the fast way cannot follow are left out.
  * `node scripts/build-swarm.ts --drop lutetia` only takes out the dot of an asteroid that has become an object of its own.
  */
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { moonsOf, type BodyId } from '../src/bodies.ts'
 import data from '../src/data/constants.json' with { type: 'json' }
 import { J2000, type Vec3 } from '../src/ephemeris.ts'
@@ -21,7 +21,7 @@ const FINE = 5
 const LIMIT = 1e6
 /** The same for how uncertain JPL's orbit is between 1950 and 2100: a tenth of the distance from Earth to the Sun. */
 const KNOWN = 1.5e7
-/** Below this guess at it, an orbit is taken without asking, see `certain`. */
+/** In the belt and among the trojans, an orbit is taken without asking Horizons if the guess at that is below this, km. It is below 10,000 for all but 17. */
 const SURE = KNOWN / 100
 const DEG = Math.PI / 180
 
@@ -102,27 +102,31 @@ async function rows(classes: string, brighter?: number): Promise<Row[]> {
 }
 /** Largest standard deviation of the place between 1950 and 2100 that Horizons gives, km. Kept for as long as JPL's orbit stays the same. */
 const kept = `${CACHE}unsure.json`
-const asked = new Map<string, number | null>(JSON.parse(await readFile(kept, 'utf8').catch(() => '[]')))
+const asked = new Map<string, number>(JSON.parse(await readFile(kept, 'utf8').catch(() => '[]')))
 async function uncertainty({ spk, epoch, unsure }: Row) {
   const key = `${spk} ${epoch} ${unsure}`
   if (!asked.has(key)) {
     // Steps of half a year: close to the Sun, or after a planet has passed, it can rise and fall within a few years.
     const lines = await horizons({ ...VECTORS, VEC_TABLE: '1X', COMMAND: `DES=${spk};`, CENTER: '500@10', START_TIME: '1950-01-01', STOP_TIME: '2100-01-01', STEP_SIZE: '300' })
-    asked.set(key, Math.max(...lines.map((l) => Math.hypot(...l.split(',').slice(5, 8).map(Number)))))
+    const most = Math.max(...lines.map((l) => Math.hypot(...l.split(',').slice(5, 8).map(Number))))
+    if (!(most > 0 && most < Infinity)) throw new Error(`Horizons does not say how certain ${spk} is: ${lines[0]}`)
+    asked.set(key, most)
     await mkdir(CACHE, { recursive: true })
-    await writeFile(kept, JSON.stringify([...asked]))
+    // In two steps, so that a build that is stopped here does not lose the answers of an hour.
+    await writeFile(`${kept}.part`, JSON.stringify([...asked]))
+    await rename(`${kept}.part`, kept)
     if (asked.size % 100 === 0) console.log(`Horizons has said how certain ${asked.size} orbits are`)
   }
-  return asked.get(key) ?? NaN
+  return asked.get(key)!
 }
 /**
  * The orbits that are known well enough. For small bodies far away, the guess is mostly several times too high, because the errors of an orbit
- * cancel each other where the body was seen, but a planet that passes can also make it 30 times too low. So Horizons decides, one body after
- * the other, which takes more than an hour the first time.
+ * cancel each other where the body was seen, but a planet that passes can also make it more than 100 times too low. So Horizons decides about
+ * each of them, one after the other. That takes more than an hour, and again whenever JPL has moved all orbits to another day.
  */
-async function certain(all: Row[]) {
+async function certain(all: Row[], sure: number) {
   const good: Row[] = []
-  for (const row of all) if (row.unsure < SURE || (await uncertainty(row)) < KNOWN) good.push(row)
+  for (const row of all) if (row.unsure < sure || (await uncertainty(row)) < KNOWN) good.push(row)
   return good
 }
 /** How many JPL knows, and when it was asked. */
@@ -167,12 +171,12 @@ const named = new Set(['134340', ...Object.values(data.bodies).flatMap((b) => ('
 const parts: Float32Array[] = []
 const groups: object[] = []
 const sample: { spk: string; index: number }[] = []
-/** 2017 OF201 and 2010 WD81, always in the sample: known well, but with a guess far above the limit. */
+/** 2017 OF201 and 2010 WD81, always in the sample: known well, but with a guess above the limit. If one gets a card, take another one here and in the test. */
 const MISJUDGED = ['54533005', '54689012']
 let total = 0
 for (const { id, classes, brighter } of GROUPS) {
   const all = await certain((await rows(classes, brighter)).filter((r) => r.unsure >= 0 && r.H < 99 && r.e < 1 && !named.has(r.name)
-    && r.epoch > RANGE.start && r.epoch < RANGE.end).sort((a, b) => a.H - b.H))
+    && r.epoch > RANGE.start && r.epoch < RANGE.end).sort((a, b) => a.H - b.H), brighter ? SURE : 0)
   const s = start(all)
   const quick = s.map((x, i) => x - shift[i % 6])
   const worst = new Float64Array(all.length)
