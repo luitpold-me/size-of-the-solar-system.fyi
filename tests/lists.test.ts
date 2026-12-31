@@ -74,7 +74,7 @@ describe('lists', () => {
     expect(planets.full).toBeCloseTo(2 * 71492, 0)
     expect(dwarfs.full).toBe(planets.full)
     expect(likely.full).toBe(planets.full)
-    expect(names([likely])).toEqual(['Quaoar', 'Gonggong', 'Orcus'])
+    expect(names([likely])).toEqual(['Quaoar', 'Gonggong', 'Sedna', 'Orcus'])
     expect(planets.rows.find(({ name }) => name === 'Earth')!.size![0]).toBeCloseTo(2 * 6378.1, 0)
     for (const [shelf, way] of [['moons', 'all'], ['moons', 'saturn'], ['small', 'all'], ['stars', 'large']] as const) {
       const section = list(shelf, way).find(({ full }) => full)!

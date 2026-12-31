@@ -7,7 +7,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { BODIES, type BodyId } from '../src/bodies.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
-import { SolarSystem, length, physical, sub } from '../src/system.ts'
+import { AU_KM, SolarSystem, length, physical, sub } from '../src/system.ts'
 import { RANGE } from '../src/time.ts'
 import { flightBetween, isGoal, lambert, velocityOf } from '../src/transfer.ts'
 import { allCurves } from './curves.ts'
@@ -31,11 +31,13 @@ const earth = days.map((t) => ({ from: system.position('earth', t), speed: veloc
 
 function flightsTo(to: BodyId) {
   const [year, round] = [physical('earth')!.orbitDays!, physical(to)!.orbitDays!]
-  const half = ((Math.cbrt(year ** 2) + Math.cbrt(round ** 2)) / 2) ** 1.5 / 2
   const again = 1 / Math.abs(1 / year - 1 / round)
   const span = system.span(to)
   // The center of mass of a planet with its moons is close enough to look for a date.
   const goal = days.map((t): Vec3 | null => (t > span.start && t < span.end ? system.curve(to).position(t) : null))
+  // Sedna is far closer in these years than on most of its orbit.
+  const reach = Math.min(Math.cbrt(round ** 2), Math.cbrt(year ** 2) * (Math.max(...goal.map((p) => (p ? length(p) : 0))) / AU_KM))
+  const half = ((Math.cbrt(year ** 2) + reach) / 2) ** 1.5 / 2
   const cost = (i: number, long: number) => {
     const there = goal[i + long]
     return there && earth[i] ? length(sub(lambert(earth[i].from, there, long * DAY)[0], earth[i].speed)) : Infinity

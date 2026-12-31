@@ -102,7 +102,7 @@ const NAIF_ID: Partial<Record<BodyId, number>> = {
 }
 /** Numbers in the JPL Small-Body Database. */
 const SBDB: Partial<Record<BodyId, number>> = {
-  ceres: 1, eris: 136199, haumea: 136108, makemake: 136472, quaoar: 50000, gonggong: 225088, orcus: 90482, arrokoth: 486958, vesta: 4, pallas: 2, juno: 3, hygiea: 10, psyche: 16, lutetia: 21, kleopatra: 216,
+  ceres: 1, eris: 136199, haumea: 136108, makemake: 136472, quaoar: 50000, gonggong: 225088, orcus: 90482, sedna: 90377, arrokoth: 486958, vesta: 4, pallas: 2, juno: 3, hygiea: 10, psyche: 16, lutetia: 21, kleopatra: 216,
   ida: 243, eros: 433, itokawa: 25143, ryugu: 162173, bennu: 101955, didymos: 65803, apophis: 99942,
 }
 
@@ -165,6 +165,8 @@ const ARTICLE: Partial<Record<BodyId, Partial<Omit<Physical, 'from'>> & { /** Wh
   gonggong: { radii: ball(615), sizeBy: 'gonggong', kg: 1.75e21, massLabel: 'Mass with its moon', spinDays: 22.4 / 24, albedo: 0.14, from: { mass: 'gonggong', spin: 'gonggong', albedo: 'gonggong' } },
   // Its article has the mass by Grundy et al. 2019. Brown and Butler 2023 calculate with an older one, 6.32e20 kg.
   orcus: { radii: ball(455), sizeBy: 'orcusSize', kg: 6.348e20, massLabel: 'Mass with its moon', albedo: 0.23, from: { albedo: 'orcusSize' } },
+  // Pál et al. 2012 say that nobody can know the mass, because it has no known moon. That is still so.
+  sedna: { radii: ball(497.5), sizeBy: 'sednaSize', kg: null, spinDays: 10.273 / 24, albedo: 0.32, from: { mass: 'sednaSize', spin: 'sednaSpin', albedo: 'sednaSize' } },
   phobos: { radii: half(25.9, 22.6, 18.32), albedo: 0.071 },
   deimos: { radii: half(16.08, 11.78, 10.22), albedo: 0.068 },
   io: { radii: half(3662.2, 3640.8, 3633.2), albedo: 0.62 },
@@ -309,6 +311,8 @@ async function physical(id: BodyId, parent?: BodyId): Promise<Physical> {
     put('mass', 'sbdb', { gm: s.gm })
     if (!NO_SPIN.has(id)) put('spin', 'sbdb', { spinDays: s.hours / 24 })
     put('orbit', 'sbdb', { orbitDays: s.orbitDays })
+    const curve = curves.get(id)
+    if (curve?.kind === 'track' && curve.beyond) put('orbit', 'horizons', { orbitDays: curve.beyond.days })
     put('albedo', 'sbdb', { albedo: s.albedo })
   }
   const row = planetRows.get(id)

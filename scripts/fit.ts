@@ -12,7 +12,7 @@ import { MOONS, grids } from './moons.ts'
 import { GRID, PLANETS, outerMoons, pathOf, pullsOf, type OuterMoon } from './outer-moons.ts'
 import { STRIDE, reader } from './samples.ts'
 import { solve } from './solve.ts'
-import { TRACKS, load } from './tracks.ts'
+import { TRACKS, ellipseOf, load } from './tracks.ts'
 
 /** Offsets in the result count from the start of its own binary part. */
 export interface Fit {
@@ -138,6 +138,7 @@ async function fitTrack(job: (typeof TRACKS)[number]): Promise<Fit> {
       kind: 'track', id: job.id, target: job.target, center: job.center, start, end,
       worstKm: Math.max(...errors), typicalKm: Math.sqrt(errors.reduce((q, e) => q + e * e, 0) / errors.length),
       ...(jump.km > 100 ? { jump: { t: Number(jump.t.toFixed(4)), km: Number(jump.km.toPrecision(2)) } } : {}),
+      ...(job.ellipse ? { beyond: await ellipseOf(job.target, job.ellipse) } : {}),
       degree, pieces: halvings.length, days, halvings: offsets[0], quantumKm: quantum,
       groups: groups.map((g, i) => ({ offset: offsets[i + 1], bytes: g.bytes })),
     },

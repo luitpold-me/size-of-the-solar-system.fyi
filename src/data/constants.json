@@ -1121,6 +1121,31 @@
     0.2272
    ]
   },
+  "sedna": {
+   "radii": [
+    497.5,
+    497.5,
+    497.5
+   ],
+   "from": {
+    "spin": "sednaSpin",
+    "orbit": "horizons",
+    "size": "sednaSize",
+    "mass": "sednaSize",
+    "albedo": "sednaSize",
+    "color": "mboss"
+   },
+   "spinDays": 0.42804166666666665,
+   "orbitDays": 4160105.846752711,
+   "kg": null,
+   "albedo": 0.32,
+   "sbdb": 90377,
+   "color": [
+    0.4134,
+    0.304,
+    0.2031
+   ]
+  },
   "moon": {
    "radii": [
     1737.4,
