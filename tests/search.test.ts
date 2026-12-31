@@ -26,7 +26,9 @@ test('kinds match too, but after names, and nothing is cut off', () => {
   for (const query of ['dwarf planet', 'dwarf planets']) expect(names(query).sort(), query).toEqual(names('dwarf').sort())
   expect(names('space probes')).toEqual(names('space probe'))
   expect(names('spacecraft')).toEqual(expect.arrayContaining(['Voyager 1', 'James Webb', 'Tesla Roadster']))
-  expect(names('dwarf').sort()).toEqual(['Ceres', 'Eris', 'Haumea', 'Makemake', 'Pluto'])
+  expect(names('dwarf').sort()).toEqual(['Ceres', 'Eris', 'Gonggong', 'Haumea', 'Makemake', 'Orcus', 'Pluto', 'Quaoar'])
+  expect(names('likely').sort()).toEqual(['Gonggong', 'Orcus', 'Quaoar'])
+  for (const [old, name] of [['2002 LM60', 'Quaoar'], ['50000', 'Quaoar'], ['2007 OR10', 'Gonggong'], ['225088', 'Gonggong'], ['2004 DW', 'Orcus'], ['90482', 'Orcus']]) expect(names(old)[0], old).toBe(name)
   expect(names('probe').length).toBe(20)
   expect(names('juno').slice(0, 2)).toEqual(['Juno', 'Juno (probe)'])
   expect(names('moons').length).toBe(460)
@@ -118,13 +120,15 @@ test('a name that is nearly right leads to the right one, and nonsense to nothin
     expect(how, query).toBe('nearly')
     return hits.map(({ name }) => name)
   }
-  for (const [typed, name] of [['enceladis', 'Enceladus'], ['ganymed e', 'Ganymede'], ['beetlejuice', 'Betelgeuse'], ['betelgeuze', 'Betelgeuse'], ['jupitr', 'Jupiter'], ['satrun', 'Saturn'], ['voyagr', 'Voyager 1'], ['casini', 'Cassini'], ['andromida', 'Andromeda'], ['oumuamua', '']]) {
+  for (const [typed, name] of [['enceladis', 'Enceladus'], ['ganymed e', 'Ganymede'], ['beetlejuice', 'Betelgeuse'], ['betelgeuze', 'Betelgeuse'], ['jupitr', 'Jupiter'], ['satrun', 'Saturn'], ['voyagr', 'Voyager 1'], ['casini', 'Cassini'], ['quaor', 'Quaoar'], ['andromida', 'Andromeda'], ['oumuamua', '']]) {
     if (name === 'Ganymede') expect(look(typed, THINGS).how).toBe('found')
     else if (name) expect(nearly(typed)[0], typed).toBe(name)
     else expect(nearly(typed), typed).toEqual([])
   }
+  // One letter apart, so this cannot be told from a typing error.
+  expect(nearly('quasar')).toEqual(['Quaoar'])
   // What only sounds a little alike is no help, and another number is another thing.
-  for (const missing of ['curiosity', 'sputnik', 'kepler', 'quasar']) expect(nearly(missing), missing).toEqual([])
+  for (const missing of ['curiosity', 'sputnik', 'kepler', 'pulsar']) expect(nearly(missing), missing).toEqual([])
   expect(nearly('voyagr 2')[0]).toBe('Voyager 2')
   for (const nonsense of ['xyz', 'qqqqqq', 'xj3']) expect(nearly(nonsense), nonsense).toEqual([])
   expect(look('', THINGS)).toEqual({ hits: [], how: 'found' })

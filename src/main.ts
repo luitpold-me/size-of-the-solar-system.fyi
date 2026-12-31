@@ -3987,7 +3987,7 @@ async function start() {
       line.full += (Number(whole) - line.full) * fade
       if (Math.abs(whole ? 1 - line.full : line.full) < 0.01) line.full = Number(whole)
       drawn.mesh.visible = true
-      const rest = (kind === 'Dwarf planet' && !partner) || (isProbe(id) && !b.leaving) ? 0.45 : 0.8
+      const rest = (b.look === 'planet' && kind !== 'Planet' && !partner) || (isProbe(id) && !b.leaving) ? 0.45 : 0.8
       const strength = (rest + (1 - rest) * line.full) * aids
       const center = path.center(t)
       if ((info(of).parent || isLow(of)) && blurred(of)) {

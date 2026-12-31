@@ -102,7 +102,7 @@ const NAIF_ID: Partial<Record<BodyId, number>> = {
 }
 /** Numbers in the JPL Small-Body Database. */
 const SBDB: Partial<Record<BodyId, number>> = {
-  ceres: 1, eris: 136199, haumea: 136108, makemake: 136472, arrokoth: 486958, vesta: 4, pallas: 2, juno: 3, hygiea: 10, psyche: 16, lutetia: 21, kleopatra: 216,
+  ceres: 1, eris: 136199, haumea: 136108, makemake: 136472, quaoar: 50000, gonggong: 225088, orcus: 90482, arrokoth: 486958, vesta: 4, pallas: 2, juno: 3, hygiea: 10, psyche: 16, lutetia: 21, kleopatra: 216,
   ida: 243, eros: 433, itokawa: 25143, ryugu: 162173, bennu: 101955, didymos: 65803, apophis: 99942,
 }
 
@@ -148,7 +148,7 @@ const SWINGS = new Set<BodyId>(['telesto', 'methone', 'pallene', 'aegaeon'])
  * Bianca and Puck all but Cressida) or from the idea that the shape follows gravity (Methone, Pallene, Aegaeon, Arrokoth), and
  * those that a newer study could not confirm (Styx, Kerberos).
  */
-const ARTICLE: Partial<Record<BodyId, Partial<Physical> & { /** Where the size is from, if not from the article. */ sizeBy?: SourceId }>> = {
+const ARTICLE: Partial<Record<BodyId, Partial<Omit<Physical, 'from'>> & { /** Where the size is from, if not from the article. */ sizeBy?: SourceId; /** The same for other values. */ from?: Physical['from'] }>> = {
   mercury: { albedo: 0.142 },
   venus: { albedo: 0.689 },
   mars: { albedo: 0.17 },
@@ -159,6 +159,12 @@ const ARTICLE: Partial<Record<BodyId, Partial<Physical> & { /** Where the size i
   haumea: { radii: [1061, 844, 514], sizeBy: 'haumeaSpin', kg: 3.952e21, massLabel: 'Mass with its moons', albedos: [0.51, 0.66], albedosBy: 'study' },
   makemake: { kg: 2.69e21, albedo: 0.82 },
   eris: { radii: ball(1163), kg: 1.638e22, spinDays: 15.786, albedo: 0.96 },
+  // Margoti et al. 2026, "Ellipsoidal modeling framework". A paper by the same authors, three months older, has a flattened ball, 1,132 km wide and 1,022 km high, that turns in 8.84 hours.
+  quaoar: { ...lump(1241.4, 1093, 1023), sizeBy: 'quaoarShape', kg: 1.212e21, spinDays: 17.6792 / 24, albedo: 0.111, from: { mass: 'quaoarMass', spin: 'quaoarShape', albedo: 'quaoarShape' } },
+  // Kiss et al. 2019, solutions 3b and 3d, which they call the most plausible ones and which differ only in the pole, with the size that their summary gives.
+  gonggong: { radii: ball(615), sizeBy: 'gonggong', kg: 1.75e21, massLabel: 'Mass with its moon', spinDays: 22.4 / 24, albedo: 0.14, from: { mass: 'gonggong', spin: 'gonggong', albedo: 'gonggong' } },
+  // Its article has the mass by Grundy et al. 2019. Brown and Butler 2023 calculate with an older one, 6.32e20 kg.
+  orcus: { radii: ball(455), sizeBy: 'orcusSize', kg: 6.348e20, massLabel: 'Mass with its moon', albedo: 0.23, from: { albedo: 'orcusSize' } },
   phobos: { radii: half(25.9, 22.6, 18.32), albedo: 0.071 },
   deimos: { radii: half(16.08, 11.78, 10.22), albedo: 0.068 },
   io: { radii: half(3662.2, 3640.8, 3633.2), albedo: 0.62 },
@@ -283,6 +289,8 @@ const curves = new Map(Object.values((manifest as unknown as EphemerisManifest).
 const moons = new Map((await satellites()).map((m) => [Number(m.target), m]))
 /** The general table has a radius for it, but newer estimates from its brightness reach from half of that to five times as much. */
 const UNSURE = new Set<BodyId>(['anthe'])
+/** JPL's database has 13.2 hours for Orcus, from a light curve with gaps. Others found about 7, 10, and 17 hours, or no change at all. */
+const NO_SPIN = new Set<BodyId>(['orcus'])
 
 async function physical(id: BodyId, parent?: BodyId): Promise<Physical> {
   const naif = NAIF_ID[id]
@@ -299,7 +307,7 @@ async function physical(id: BodyId, parent?: BodyId): Promise<Physical> {
     put('size', 'sbdb', { radii: Array(3).fill(s.diameter / 2) })
     if (out.from.size && s.lengths && s.lengths.length > 2 && s.lengths.every(Boolean)) out.lengths = s.lengths
     put('mass', 'sbdb', { gm: s.gm })
-    put('spin', 'sbdb', { spinDays: s.hours / 24 })
+    if (!NO_SPIN.has(id)) put('spin', 'sbdb', { spinDays: s.hours / 24 })
     put('orbit', 'sbdb', { orbitDays: s.orbitDays })
     put('albedo', 'sbdb', { albedo: s.albedo })
   }
@@ -365,12 +373,12 @@ async function physical(id: BodyId, parent?: BodyId): Promise<Physical> {
       put('size', a.sizeBy ?? 'wikipedia', { radii: a.radii })
     }
     if (a.lengths) out.lengths = a.lengths
-    if (a.kg !== undefined) put('mass', 'wikipedia', { kg: a.kg })
+    if (a.kg !== undefined) put('mass', a.from?.mass ?? 'wikipedia', { kg: a.kg })
     if (a.kg && !parent) out.gm = a.kg * G
     if (a.massLabel) out.massLabel = a.massLabel
     if (a.spinLabel) out.spinLabel = a.spinLabel
-    put('spin', 'wikipedia', { spinDays: a.spinDays })
-    put('albedo', 'wikipedia', { albedo: a.albedo })
+    put('spin', a.from?.spin ?? 'wikipedia', { spinDays: a.spinDays })
+    put('albedo', a.from?.albedo ?? 'wikipedia', { albedo: a.albedo })
     if (a.albedoBelow) put('albedo', 'wikipedia', { albedo: a.albedoBelow / 2, albedoBelow: a.albedoBelow })
     if (a.albedos) put('albedo', 'wikipedia', { albedo: Number(((a.albedos[0] + a.albedos[1]) / 2).toFixed(3)), albedos: a.albedos, albedosBy: a.albedosBy })
   }

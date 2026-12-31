@@ -11,6 +11,8 @@ export type Look = 'star' | 'planet' | 'moon' | 'probe' | 'hole'
 
 const planet = (name: string, rank: number, more = {}) => ({ name, kind: 'Planet', look: 'planet' as Look, rank, ...more })
 const dwarf = (name: string, more = {}) => ({ name, kind: 'Dwarf planet', look: 'planet' as Look, rank: 2.5, ...more })
+/** Large enough that it is likely round, but not on the list of the International Astronomical Union. */
+const likely = (name: string, more = {}) => ({ name, kind: 'Likely dwarf planet', look: 'planet' as Look, rank: 2.3, ...more })
 const moon = (name: string, parent: string, rank = 2, more = {}) => ({ name, kind: `Moon of ${parent}`, look: 'moon' as Look, rank, parent: parent.toLowerCase(), ...more })
 const asteroid = (name: string, more = {}) => ({ name, kind: 'Asteroid', look: 'moon' as Look, rank: 1.5, minor: true, ...more })
 const probe = (name: string, more = {}) => ({ name, kind: 'Space probe', also: 'Spacecraft', look: 'probe' as Look, rank: 2.6, ...more })
@@ -61,6 +63,9 @@ const TABLE = {
   haumea: dwarf('Haumea'),
   makemake: dwarf('Makemake'),
   eris: dwarf('Eris', { article: 'Eris_(dwarf_planet)' }),
+  quaoar: likely('Quaoar', { also: '50000 2002 LM60' }),
+  gonggong: likely('Gonggong', { also: '225088 2007 OR10', article: 'Gonggong_(dwarf_planet)' }),
+  orcus: likely('Orcus', { also: '90482 2004 DW', article: 'Orcus_(dwarf_planet)' }),
   moon: moon('Moon', 'Earth', 4, { called: 'the Moon' }),
   phobos: moon('Phobos', 'Mars', 2, { article: 'Phobos_(moon)' }),
   deimos: moon('Deimos', 'Mars', 2, { article: 'Deimos_(moon)' }),

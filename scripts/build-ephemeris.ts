@@ -53,7 +53,7 @@ function fold({ pieces, groups }: TrackMeta, data: Buffer) {
   }
 }
 
-/** What the view of the whole system shows, and the moons without which its planets would stand a bit beside their places. */
+/** What the view of the whole system shows, apart from the likely dwarf planets, which may come a moment later, and the moons without which its planets would stand a bit beside their places. */
 const isFirst = ({ id, center }: CurveMeta) => id === 'emb' || ['Planet', 'Dwarf planet'].includes(info(id as BodyId)?.kind) || (info(id as BodyId)?.parent !== undefined && sways(id as BodyId, { center }))
 
 const manifestFile = 'src/data/ephemeris.json'
