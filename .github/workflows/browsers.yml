@@ -48,6 +48,9 @@ jobs:
           - webkit 4/4
     env:
       PART: ${{ matrix.part }}
+      # Without a graphics card, Firefox only finds Mesa this way, and only with a screen, even one that nobody sees.
+      MOZ_WEBGL_FORCE_EGL: 1
+      SCREEN: ${{ startsWith(matrix.part, 'firefox') && 'xvfb-run --auto-servernum' || '' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -60,4 +63,4 @@ jobs:
       - run: npx playwright install --with-deps "${PART% *}"
       # Mesa, which draws in the place of a graphics card.
       - run: sudo apt-get install -y --no-install-recommends libegl1 libgl1-mesa-dri
-      - run: npm run test:browser -- --project="${PART% *}" --shard="${PART#* }"
+      - run: $SCREEN npm run test:browser -- --project="${PART% *}" --shard="${PART#* }"
