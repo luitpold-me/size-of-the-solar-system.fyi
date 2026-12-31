@@ -13,9 +13,9 @@ const TABLE = {
   trojans: { name: 'Jupiter’s trojans', called: 'Jupiter’s trojans', kind: 'Asteroids', where: 'Ahead of Jupiter and behind it, on its orbit', rank: 1.9, viewKm: 1.9e9, article: 'Jupiter_trojan',
     choice: BRIGHTEST, cites: ['brightness'] },
   kuiper: { name: 'Kuiper belt', called: 'the Kuiper belt', kind: 'Icy bodies', where: 'Beyond Neptune', rank: 2.3, viewKm: 1.75e10, article: 'Kuiper_belt',
-    choice: tr`JPL counts every orbit larger than Neptune’s here, so some come closer. Shown are the well-known orbits, as a rule good to within ${formatKm(1.5e7, 2)} from 1950 to 2100. Toward the Milky Way fewer are known: its dense star fields hide them, and searches avoid it.`, cites: ['ossos'] },
+    choice: tr`JPL counts every orbit larger than Neptune’s here, so some come closer. Shown are the well-known orbits, as a rule good to within ${formatKm(1.5e7, 2)} from 1950 to 2100. Toward the Milky Way fewer are known: its dense star fields hide them, and searches avoid it.`, cites: ['horizons', 'ossos'] },
   centaurs: { name: 'Centaurs', called: 'the centaurs', kind: 'Icy bodies', where: 'On orbits between Jupiter and Neptune', rank: 1.8, viewKm: 9e9, article: 'Centaur_(small_Solar_System_body)',
-    choice: tr`Shown are the well-known orbits, as a rule good to within ${formatKm(1.5e7, 2)} from 1950 to 2100. Some that come very close to a giant planet are missing, because this way of calculating cannot follow them.` },
+    choice: tr`Shown are the well-known orbits, as a rule good to within ${formatKm(1.5e7, 2)} from 1950 to 2100. Some that come very close to a giant planet are missing, because this way of calculating cannot follow them.`, cites: ['horizons'] },
 } satisfies Record<string, Partial<Group> & { article: string }>
 export type GroupId = keyof typeof TABLE
 
