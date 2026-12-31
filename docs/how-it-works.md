@@ -14,6 +14,16 @@ The Sun, eight planets, five dwarf planets, three objects that likely are dwarf 
 
 One table. A new object needs a line there, its data in `scripts/`, and no other code.
 
+### Dwarf planets
+
+The five that the IAU recognizes are called "Dwarf planet". Another object beyond Neptune gets a name and a card as "Likely dwarf planet" if all of this is true:
+
+- Its diameter has been measured, and not guessed from its brightness.
+- By the newest measurement, it is at least 900 km. At [about that size](https://web.gps.caltech.edu/~mbrown/dps.html), even a rocky body should have pulled itself round. Smaller ones may be round if they are icy enough, but experts disagree about them.
+- Its place is known to within 15 million km between 1950 and 2100, by JPL's full uncertainty (one standard deviation).
+
+The card says that the IAU has not recognized it, and how certain its size is. Four objects meet this: [Gonggong](https://arxiv.org/abs/1903.05439) (1,230 ± 50 km), [Quaoar](https://arxiv.org/abs/2610.30494) (about 1,116 km), [Sedna](https://arxiv.org/abs/1204.0899) (995 ± 80 km), and [Orcus](https://arxiv.org/abs/1801.07221) (910 km, +50 or −40). Sedna and Orcus could be a little below the limit within these errors. The measured value counts.
+
 ### Facts
 
 [`src/facts.ts`](../src/facts.ts)
