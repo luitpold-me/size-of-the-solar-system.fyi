@@ -6,8 +6,8 @@ const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
 const MS = 380
 
 export interface Pulled {
-  /** Whether it can be pulled now, and there. */
-  can(on: Element): boolean
+  /** Whether it can be pulled now, and there, with a finger or with a mouse. */
+  can(on: Element, finger: boolean): boolean
   /** Upward, or downward. `by` is how far the finger has moved it already, px. */
   up?(by: number): void
   down(by: number): void
@@ -26,7 +26,7 @@ export function pulls(box: HTMLElement, on: Pulled) {
   }, true)
   box.addEventListener('pointerdown', (e) => {
     ends = false
-    if (e.isPrimary && !e.button && on.can(e.target as Element)) held = { id: e.pointerId, y: e.clientY, by: 0, pulled: false }
+    if (e.isPrimary && !e.button && on.can(e.target as Element, e.pointerType !== 'mouse')) held = { id: e.pointerId, y: e.clientY, by: 0, pulled: false }
   })
   addEventListener('pointermove', (e) => {
     if (held?.id !== e.pointerId) return

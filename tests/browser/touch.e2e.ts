@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, eyeFrom, frames, goTo, length, look, openDetails, openMenu, place, search, start, sub, test, title } from './app.ts'
+import { closeMenu, expect, eyeFrom, frames, goTo, length, look, openDetails, openMenu, place, search, start, sub, test, title } from './app.ts'
 
 // Only Chromium lets a test place real fingers.
 test.skip(({ browserName }) => browserName !== 'chromium')
@@ -215,7 +215,7 @@ test('a tap beside a ride does not end it', async ({ page }) => {
   await page.evaluate(() => window.app.startRide('neptune'))
   await expect(title(page)).toHaveText('Sunlight to Neptune')
   // Until the Sun is no longer all around.
-  for (let i = 0; i < 3; i++) await page.locator('#title').getByRole('button', { name: 'Faster, or forward again' }).tap()
+  for (let i = 0; i < 3; i++) await page.locator('#title').getByRole('button', { name: 'Faster' }).tap()
   let beside: Point = [0, 0]
   await expect(async () => { beside = await emptyPoint(page) }).toPass()
   await fingers(page, [beside], [beside], 0)
@@ -448,7 +448,10 @@ test('details on a phone close on the way back, and stay when light arrives', as
   await page.evaluate(() => window.app.setTime(window.app.t + 530 / 86400))
   await expect(page.locator('#status')).toContainText('this light reaches the Moon')
   await expect(title(page)).toHaveText('Sources')
+  // The arrow leads to where this list was opened, and from there out of the menu.
   await page.locator('#panel .close').tap()
+  await expect(page.locator('#menu h1')).toHaveText('About')
+  await closeMenu(page)
   await expect(title(page)).toHaveText('Moon')
 })
 

@@ -337,9 +337,19 @@ test('the form for a date works by keyboard, refuses what has no data, and keeps
   // Escape closes only the form.
   await page.keyboard.press('t')
   await expect(form).toBeVisible()
+  await expect(date).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(form).toBeHidden()
   await expect(title(page)).toHaveText('Saturn')
+  // At once, and not only with the next picture, the keys are shortcuts again.
+  expect(await page.evaluate(() => {
+    const [box, field] = [document.querySelector<HTMLElement>('#when')!, document.querySelector<HTMLElement>('#when input[type="date"]')!]
+    box.showPopover()
+    field.focus()
+    const before = document.activeElement === field
+    box.hidePopover()
+    return [before, box.contains(document.activeElement)]
+  })).toEqual([true, false])
   // A date can be typed into the search, too.
   await page.keyboard.press('/')
   await page.keyboard.type('june 12 1985')

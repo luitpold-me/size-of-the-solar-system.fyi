@@ -90,7 +90,7 @@ export async function goTo(page: Page, id: BodyId) {
     await frames(page, 4)
     return length(sub(await eyeFrom(page, id), before)) / length(before)
     // On a busy computer, a flight takes longer.
-  }, { timeout: 10_000 }).toBeLessThan(1e-3)
+  }, { timeout: process.env.CI ? 40_000 : 10_000 }).toBeLessThan(1e-3)
 }
 
 /** The eye relative to a body, km. */
@@ -100,10 +100,14 @@ export const eyeFrom = (page: Page, id: BodyId) => page.evaluate((id) => {
   return eye.map((x, i) => x - body[i]) as Vec3
 }, id)
 
-export const place = (page: Page, id: BodyId) => page.evaluate((id) => {
-  const { x, y, radius, visible } = window.app.places.find((p) => p.id === id)!
-  return { x, y, radius, visible: visible && x > 0 && y > 0 && x < innerWidth && y < innerHeight }
-}, id)
+/** Where it is on the screen. What has just been chosen has a place with the next picture. */
+export async function place(page: Page, id: BodyId) {
+  await page.waitForFunction((id) => window.app.places.some((p) => p.id === id), id)
+  return page.evaluate((id) => {
+    const { x, y, radius, visible } = window.app.places.find((p) => p.id === id)!
+    return { x, y, radius, visible: visible && x > 0 && y > 0 && x < innerWidth && y < innerHeight }
+  }, id)
+}
 
 export async function drag(page: Page, from: [number, number], to: [number, number], button: 'left' | 'right' = 'left') {
   await page.mouse.move(...from)
@@ -154,6 +158,12 @@ export async function openMenu(page: Page, part: 'Tours' | 'Music' | 'Options' |
   if (await menu.locator('.back').isVisible()) await menu.locator('.back').click()
   if (part === 'Music') await menu.locator('[data-section="Options"]').click()
   await menu.locator(`[data-section="${part}"]`).click()
+}
+
+/** Out of the menu, whatever part of it is open. Each press leads one level up. */
+export async function closeMenu(page: Page) {
+  const menu = page.locator('#menu')
+  while (await menu.isVisible()) await page.keyboard.press('Escape')
 }
 
 /** The largest words on the screen. While something is open, they are at its top. */

@@ -353,7 +353,7 @@ test('a player leads from moment to moment, also from a star, and keeps the keyb
   const player = page.locator('#title').getByRole('group', { name: 'Moments' })
   await expect(player.getByRole('button')).toHaveCount(3)
   // How fast time runs is a matter of the time.
-  await expect(page.locator('#title').getByRole('button', { name: 'Slower' })).toHaveCount(0)
+  await expect(page.locator('#title').getByRole('button', { name: 'Backward' })).toHaveCount(0)
   await player.getByRole('button', { name: 'The next moment' }).focus()
   await page.keyboard.press('Enter')
   await expect(flag(page)).toHaveText('4.84 million years from now')

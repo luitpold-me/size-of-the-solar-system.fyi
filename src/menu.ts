@@ -62,7 +62,7 @@ const KEYS: [string, string][] = [
   ['1 2 3', tr('Seen from above, tilted, and in 3D')], ['4', tr('Sizes side by side')], [tr('Drag'), tr('Turn around what you hold, or move the map')], [tr('Scroll'), tr('Zoom toward the pointer')], [tr('Click beside'), tr('Close the details, then let go')],
   [tr('Right drag'), tr('Slide, also Shift and drag')], [tr('Ctrl drag'), tr('Look around in place')],
   ['W A S D', tr('Fly, with Shift for more speed')], ['Q E', tr('Fly down and up, or turn the tilted view')], [tr('Arrows'), tr('Move or turn')], ['+ −', tr('Zoom, like the ruler at the bottom')],
-  ['H', tr('Whole system')], ['G', tr('Whole galaxy')], [`/ ${MOD} K`, tr('Find an object')], ['L', tr('Ride the light')], ['F', tr('Flash of light from what is in focus')], ['M', tr('Music on and off')], ['C', tr('Share this view')], ['U', tr('Nothing but space')], [tr('Space'), tr('Pause')], [', .', tr('Slower, faster')], ['Page Up Page Down', tr('Next moment and the one before, on the line of the years')], ['N', tr('Back to today')], ['T', tr('Time, and other dates')], ['V', tr('Layers, or what you see')], ['R', tr('Center the view')], ['Esc', tr('Close, let go, or open this menu')],
+  ['H', tr('Whole system')], ['G', tr('Whole galaxy')], [`/ ${MOD} K`, tr('Find an object')], ['L', tr('Ride the light')], ['F', tr('Flash of light from what is in focus')], ['M', tr('Music on and off')], ['C', tr('Share this view')], ['U', tr('Nothing but space')], [tr('Space'), tr('Pause')], [', .', tr('Backward, forward')], ['Page Up Page Down', tr('Next moment and the one before, on the line of the years')], ['N', tr('Back to today')], ['T', tr('Time, and other dates')], ['V', tr('Layers, or what you see')], ['R', tr('Center the view')], ['Esc', tr('Close, let go, or open this menu')],
 ]
 /** Only a narrow or upright screen has it. */
 const BOX = tr('The box below')
@@ -120,10 +120,12 @@ export class Menu {
   private readonly dialog = document.createElement('dialog')
   private readonly settings = load()
   private readonly body = node('div', 'body')
-  private readonly back = iconButton('back', tr('Back to the menu'), () => this.go(this.section === 'Music' ? 'Options' : null))
+  private readonly back = iconButton('back', tr('Back to the menu'), () => this.up())
   private readonly title = node('h1')
   /** What is open, or null for the list. */
   section: Section | null = null
+  /** What somebody has opened it with. Nothing leads from there to the list, because they have not come from it. */
+  private first: Section | null = null
   private readonly on: MenuActions
   private readonly sections: Record<Section, { icon: IconName; content: () => Node[] }> = {
     Tours: { icon: 'tour', content: () => this.tours() },
@@ -158,13 +160,21 @@ export class Menu {
     return this.dialog.open
   }
 
-  /** Opens with the list, or at a section. */
-  show(section: Section | null = null) {
+  /** Opens with the list, or at a section. `first` is where the way back ends. */
+  show(section: Section | null = null, first = section) {
+    this.first = first
     this.go(section, false)
     // Never on top of everything: space goes on behind it, and the bar stays in use.
     const before = this.open
     if (!before) this.dialog.show()
     this.on.opened(before)
+  }
+
+  /** Back to the list, or to the options from what is a part of them. False at the place somebody has begun with. */
+  up() {
+    if (this.section === this.first) return false
+    this.go(this.section === 'Music' ? 'Options' : null)
+    return true
   }
 
   /** Among the stars there are other layers. */
@@ -189,7 +199,7 @@ export class Menu {
   private go(section: Section | null, focus = true) {
     const from = this.section
     this.section = section
-    this.back.hidden = section === null || section === 'Layers'
+    this.back.hidden = section === this.first
     this.back.ariaLabel = section === 'Music' ? tr('Back to the options') : tr('Back to the menu')
     this.title.textContent = section ? NAMES[section] : tr('Menu')
     this.dialog.ariaLabel = this.title.textContent

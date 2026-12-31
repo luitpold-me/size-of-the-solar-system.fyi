@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { BodyId } from '../../src/bodies.ts'
 import { MAX_HEIGHT } from '../../src/camera.ts'
-import { drag, expect, eyeFrom, frames, goTo, length, openDetails, openMenu, place, start, sub, test, title } from './app.ts'
+import { closeMenu, drag, expect, eyeFrom, frames, goTo, length, openDetails, openMenu, place, start, sub, test, title } from './app.ts'
 
 const EARTH = 6378
 /** The middle above the ruler, px: a bit to the right because of the words, or beside the details. */
@@ -90,7 +90,7 @@ test('the options reverse the direction of a drag, each axis on its own', async 
   const reverse = async (name: string) => {
     await openMenu(page, 'Options')
     await page.getByRole('switch', { name }).click()
-    await page.keyboard.press('Escape')
+    await closeMenu(page)
     await frames(page)
   }
   const normal = await turned()

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { brightness, drag, expect, frames, openDetails, openMenu, place, search, start, test, title } from './app.ts'
+import { brightness, closeMenu, drag, expect, frames, openDetails, openMenu, place, search, start, test, title } from './app.ts'
 
 // Who saves data does not get these stars, and most tests save data. The music would only be in the way here.
 const settings = (more = {}) => ({ cookies: [], origins: [{ origin: 'http://localhost:5173', localStorage: [{ name: 'settings', value: JSON.stringify({ intro: false, music: false, ...more }) }] }] })
@@ -44,7 +44,7 @@ test('whoever stays with the planets gets nothing of the faint stars, and whoeve
   // The switch takes effect at once, in both directions.
   await openMenu(page, 'Options')
   await page.getByRole('switch', { name: /faint stars$/ }).click()
-  await page.keyboard.press('Escape')
+  await closeMenu(page)
   await expect.poll(() => light(page)).toBe(0)
   await expect(words(page)).toContainText('What the naked eye sees from Earth.')
 })

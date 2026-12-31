@@ -130,6 +130,18 @@ test('a finger pulls it up to the details, and down again', async ({ page }) => 
   await pull(page, '#title', -90)
   await expect(panel).toBeVisible()
   await expect(panel).toContainText('Diameter')
+  // First, they leave free what they are about. Another pull brings all of them, and a short one down leads back.
+  const top = async () => (await panel.boundingBox())!.y
+  await expect.poll(async () => (await top()) / 844).toBeCloseTo(0.64, 1)
+  const { y, radius } = await place(page, 'saturn')
+  expect(await top()).toBeGreaterThan(y + radius)
+  await pull(page, '#panel .body', -90)
+  await expect.poll(top).toBeLessThan(300)
+  await pull(page, '#panel .body', 60)
+  await expect(panel).toBeVisible()
+  expect(await top()).toBeLessThan(300)
+  await pull(page, '#panel header', 90)
+  await expect.poll(async () => (await top()) / 844).toBeCloseTo(0.64, 1)
   // Closed, it is as it was before, and small only after another pull.
   await pull(page, '#panel header', 160)
   await expect(panel).toBeHidden()
@@ -146,6 +158,48 @@ test('a finger pulls it up to the details, and down again', async ({ page }) => 
   await expect.poll(async () => (await box(page).boundingBox())!.y).toBeCloseTo(before.y, 0)
   await pull(page, '#title', 80)
   await isLow(page)
+})
+
+test('what somebody scrolls to or unfolds brings up all of the details', async ({ page }) => {
+  await start(page, 'free')
+  const panel = page.locator('#panel')
+  const tall = async () => (await panel.boundingBox())!.height
+  const open = async (id: BodyId, name: string) => {
+    await select(page, id)
+    await expect(title(page)).toHaveText(name)
+    await openDetails(page)
+    await expect.poll(tall).toBeLessThan(320)
+  }
+  await open('mars', 'Mars')
+  await page.mouse.move(200, 760)
+  await page.mouse.wheel(0, 120)
+  await expect.poll(tall).toBeGreaterThan(420)
+  await open('saturn', 'Saturn')
+  const part = panel.locator('summary').first()
+  await part.focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(tall).toBeGreaterThan(420)
+})
+
+test('on a phone, the lists of the menu lead back to it', async ({ page }) => {
+  await start(page, 'free')
+  const [menu, back] = [page.locator('#menu'), page.locator('#panel .close')]
+  await openMenu(page, 'About')
+  await menu.getByRole('button', { name: 'All sources' }).tap()
+  await expect(page.locator('#panel h1')).toHaveText('Sources')
+  // A list is about nothing that is in view, so it takes all the room.
+  expect((await page.locator('#panel').boundingBox())!.height).toBeGreaterThan(700)
+  await back.tap()
+  await expect(menu.locator('h1')).toHaveText('About')
+  await menu.locator('.back').tap()
+  await expect(menu.locator('h1')).toHaveText('Menu')
+  await menu.getByRole('button', { name: /^Ride the light/ }).tap()
+  await expect(page.locator('#panel')).toBeVisible()
+  await back.tap()
+  await expect(menu.locator('h1')).toHaveText('Menu')
+  await menu.locator('.close').tap()
+  await expect(menu).toBeHidden()
+  await expect(title(page)).toHaveText('Solar System')
 })
 
 test('the menu and the time can be pulled down, too, and lists still scroll', async ({ page }) => {

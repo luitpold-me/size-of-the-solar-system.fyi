@@ -52,8 +52,6 @@ export interface Guide {
   probe?: BodyId
   /** Its stops are moments in millions of years, among the stars. */
   ages?: boolean
-  /** Nobody asked for it, so the way out is a word that everybody knows. */
-  skips?: boolean
   stops: Stop[]
 }
 
@@ -109,9 +107,9 @@ const planet = (id: BodyId, title: string, text: (light: string, t: number, syst
 export const OVERVIEW_KM = 1.16e10
 const overview = { center: 'sun' as const, km: () => OVERVIEW_KM }
 
-/** Follows the first flight, and shows the ways to look at space and the controls. */
+/** Shows the ways to look at space and the controls. After the first flight, a button leads to it. */
 export const BASICS: Guide = {
-  id: 'basics', name: tr('Views and controls'), about: tr('What you can do here, in about a minute'), mode: 'free', skips: true,
+  id: 'basics', name: tr('Views and controls'), about: tr('What you can do here, in about a minute'), mode: 'free',
   stops: [
     {
       title: tr('Names and dots'), mode: 'free', view: overview, source: [],

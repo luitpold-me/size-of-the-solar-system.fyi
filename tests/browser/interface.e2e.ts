@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { drag, expect, frames, look, openDetails, openMenu, place, search, start, test, title } from './app.ts'
+import { closeMenu, drag, expect, frames, look, openDetails, openMenu, place, search, start, test, title } from './app.ts'
 import { lightAt, noonOf } from './light.ts'
 
 /** The data itself, not the module of the development server that knows its address. */
@@ -77,7 +77,7 @@ test('a key opens the list of rides, starts one and ends it', async ({ page }) =
   await expect(title(page)).toHaveText('Sunlight to Mercury')
   // 230 s of real time, at up to 1000 times the speed
   await expect(page.locator('#title .far')).toHaveText(/^Arrives in/)
-  const faster = page.locator('#title').getByRole('button', { name: 'Faster, or forward again' })
+  const faster = page.locator('#title').getByRole('button', { name: 'Faster' })
   await faster.click()
   await expect(page.locator('#title .far')).toHaveText(/^10× real time\. Arrives in/)
   for (let i = 0; i < 2; i++) await faster.click()
@@ -88,7 +88,7 @@ test('a key opens the list of rides, starts one and ends it', async ({ page }) =
 test('on a ride, nothing is slower than light, and nothing faster than 600 times that', async ({ page }) => {
   await start(page)
   await page.evaluate(() => window.app.startRide('neptune'))
-  const [slower, faster] = ['Slower, then backward', 'Faster, or forward again'].map((name) => page.locator('#title').getByRole('button', { name }))
+  const [slower, faster] = ['Slower', 'Faster'].map((name) => page.locator('#title').getByRole('button', { name }))
   await expect(slower).toHaveAttribute('aria-disabled', 'true')
   await slower.click({ force: true })
   await expect(page.locator('#title .far')).toHaveText(/^Arrives in/)
@@ -255,7 +255,7 @@ test('cards are simple at first, show more for whoever wants it, and keep that',
   await expect(page.locator('#menu').getByRole('button', { name: 'Options' })).toBeFocused()
   await page.getByRole('button', { name: 'About' }).click()
   await expect(page.locator('#menu .body')).toContainText(/Version \d+\.\d+\.\d+/)
-  await page.keyboard.press('Escape')
+  await closeMenu(page)
   await openDetails(page)
   await expect(card).toContainText('Mass')
   await page.getByRole('button', { name: 'Fewer values' }).click()
@@ -657,7 +657,7 @@ test('shortcuts can be switched off', async ({ page }) => {
   await start(page)
   await openMenu(page, 'Options')
   await page.getByRole('switch', { name: 'Keyboard shortcuts' }).click()
-  await page.keyboard.press('Escape')
+  await closeMenu(page)
   await page.keyboard.press('3')
   await frames(page)
   expect(await page.evaluate(() => window.app.camera.mode)).toBe('top')
@@ -845,11 +845,12 @@ test.describe('what the bar of a phone opens', () => {
       await page.locator(button).focus()
       await page.keyboard.press('Enter')
       await expect(page.locator(box)).toBeVisible()
-      expect(await inert(), button).toEqual([all, all, true, true])
+      // The time tells the page that it is open a moment later.
+      await expect.poll(inert, button).toEqual([all, all, true, true])
       await page.keyboard.press('Escape')
       await expect(page.locator(box)).toBeHidden()
       await expect(page.locator(button)).toBeFocused()
-      expect(await inert(), button).toEqual([false, false, false, false])
+      await expect.poll(inert, button).toEqual([false, false, false, false])
     }
     // From a button that is covered by what it opens.
     await page.keyboard.press('h')
@@ -1108,9 +1109,10 @@ test('a phone whose page is enlarged to twice its size has room for all of it', 
   await expect(title(page)).toHaveText('Europa')
   const [bar, box] = [(await page.locator('#bar').boundingBox())!, (await page.locator('#title').boundingBox())!]
   expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height)
-  // The name stays large enough to read.
+  // The name stays large enough to read, also when the ruler has folded up beside it.
   await page.locator('#title .grip').click()
   await expect(page.locator('body.low')).toHaveCount(1)
+  await expect(page.locator('#scale.small')).toHaveCount(1, { timeout: 10_000 })
   expect(await page.locator('#title h1').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(18)
   await page.click('#time-button')
   for (const id of ['#slower', '#play', '#faster']) {

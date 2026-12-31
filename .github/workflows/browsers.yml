@@ -17,15 +17,37 @@ concurrency:
 
 jobs:
   test:
-    name: ${{ matrix.engine }} ${{ matrix.part }}
+    name: ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       # Every part says what it found, also if another one has failed.
       fail-fast: false
       matrix:
-        engine: [chromium, firefox, webkit]
-        part: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6]
+        # Twenty machines at once is all that GitHub gives for free. Firefox takes the longest to draw, and WebKit the shortest.
+        part:
+          - chromium 1/7
+          - chromium 2/7
+          - chromium 3/7
+          - chromium 4/7
+          - chromium 5/7
+          - chromium 6/7
+          - chromium 7/7
+          - firefox 1/9
+          - firefox 2/9
+          - firefox 3/9
+          - firefox 4/9
+          - firefox 5/9
+          - firefox 6/9
+          - firefox 7/9
+          - firefox 8/9
+          - firefox 9/9
+          - webkit 1/4
+          - webkit 2/4
+          - webkit 3/4
+          - webkit 4/4
+    env:
+      PART: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -35,5 +57,5 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.engine }}
-      - run: npm run test:browser -- --project=${{ matrix.engine }} --shard=${{ matrix.part }}
+      - run: npx playwright install --with-deps "${PART% *}"
+      - run: npm run test:browser -- --project="${PART% *}" --shard="${PART#* }"

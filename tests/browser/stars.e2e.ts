@@ -7,7 +7,7 @@ import type { Vec3 } from '../../src/ephemeris.ts'
 import { CENTER_LY } from '../../src/galactic.ts'
 import { FADE_RADII, FULL, GLARE_RADII, SOFT, exposureOf, veilOf } from '../../src/glare.ts'
 import { dot, physical, unit } from '../../src/system.ts'
-import { atRest, brightness, copyLink, expect, eyeFrom, frames, goTo, length, listenToClipboard, openDetails, openMenu, place, search, start, sub, test, title, yellow } from './app.ts'
+import { atRest, brightness, closeMenu, copyLink, expect, eyeFrom, frames, goTo, length, listenToClipboard, openDetails, openMenu, place, search, start, sub, test, title, yellow } from './app.ts'
 
 const label = (page: Page, name: string) => page.locator(`#labels .label:text-is("${name}")`)
 const words = (page: Page) => page.locator('#title')
@@ -731,7 +731,7 @@ test('the Milky Way stands behind the stars where it belongs, and can be switche
   expect(cloud).toBeGreaterThan(2 * Math.max(...beside))
   await openMenu(page, 'Options')
   await page.getByRole('switch', { name: 'Glow of the Milky Way' }).click()
-  await page.keyboard.press('Escape')
+  await closeMenu(page)
   expect((await look(269, -30))[0]).toBeLessThan(30)
 })
 

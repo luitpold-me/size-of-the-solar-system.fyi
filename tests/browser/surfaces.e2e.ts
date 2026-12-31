@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { BodyId } from '../../src/bodies.ts'
-import { brightness, expect, goTo, openMenu, start, test } from './app.ts'
+import { brightness, closeMenu, expect, goTo, openMenu, start, test } from './app.ts'
 import { lightAt, noonOf } from './light.ts'
 
 test('the largest group of sunspots is where NOAA saw it, and other stars have none', async ({ page }) => {
@@ -33,7 +33,7 @@ test.describe('in a small window', () => {
     await outshines(india, sahara, 0)
     await openMenu(page, 'Options')
     await page.getByRole('switch', { name: 'Brighten night sides' }).click()
-    await page.keyboard.press('Escape')
+    await closeMenu(page)
     expect(await see(india, 0)).toBeLessThan(4)
   })
 })

@@ -147,6 +147,7 @@ test('the options say what is playing, and their switch and the key say the same
   const [lever, makers] = [page.getByRole('switch', { name: 'Music' }), page.locator('#menu [data-section="Music"]')]
   await expect(lever).toHaveAttribute('aria-checked', 'true')
   await expect.poll(() => loud(page)).toBeGreaterThan(0.05)
+  await expect.poll(() => played(page)).not.toBe('')
   await expect(makers).toContainText(await played(page))
   // It looks like the switches around it, and stands directly below the one for the music.
   const shape = (el: Element) => {

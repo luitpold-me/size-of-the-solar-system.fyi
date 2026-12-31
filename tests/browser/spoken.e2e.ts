@@ -26,6 +26,8 @@ test('a new date is said, and is on the clock as soon as the focus is back there
   await start(page)
   await page.keyboard.press('.')
   await page.keyboard.press('.')
+  // The pace is only said again once it has been said.
+  await expect(page.locator('#spoken')).toContainText('10 minutes per second')
   await page.locator('#time-button').focus()
   await page.keyboard.press('Enter')
   const form = page.locator('#when')

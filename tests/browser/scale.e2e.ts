@@ -49,6 +49,7 @@ test('the stops on the ruler lead to where they belong, and say which one it is'
   await expect(title(page)).toHaveText('Milky Way')
   // The flag is drawn a moment after the title, and it is as wide as its words.
   await expect(flag(page)).toContainText('light-years')
+  await frames(page)
   // A drag that ends on a stop is no tap on it.
   const [from, to] = [(await flag(page).boundingBox())!, (await stop('System').boundingBox())!]
   await drag(page, [from.x + 10, from.y + 10], [to.x + 10, to.y + 5])
@@ -370,6 +371,7 @@ test('the ruler lets go with the hand, also when that has left it at once', asyn
   await page.mouse.move(at.x + 90, at.y - 60)
   await page.mouse.up()
   await page.waitForTimeout(500)
+  await frames(page)
   const before = await height(page)
   const { x, y, width } = await box(page)
   await page.mouse.move(x + 100, y + LOW)

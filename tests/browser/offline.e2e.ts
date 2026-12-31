@@ -8,7 +8,7 @@ import { expect, frames, search, test, title } from './app.ts'
 test.use({ music: true })
 
 test('starts without a connection after the first visit', async ({ page, quiet }, info) => {
-  test.setTimeout(100_000)
+  test.setTimeout(process.env.CI ? 300_000 : 100_000)
   const outDir = info.outputPath('site')
   await build({ logLevel: 'error', build: { outDir } })
   const site = await preview({ logLevel: 'error', build: { outDir }, preview: { port: 5200 + info.workerIndex, strictPort: false } })

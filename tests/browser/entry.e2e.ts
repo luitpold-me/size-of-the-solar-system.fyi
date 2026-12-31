@@ -226,21 +226,24 @@ test.describe('first visit', () => {
     await expect(page.locator('#menu-button')).toBeVisible()
     expect(await mode(page)).toBe('free')
     expect(await seen(page)).toBe(false)
-    // The controls come next, and can be skipped, too. Until then, loading the page again leads back to them.
-    await expect(title(page)).toHaveText('Names and dots')
-    await page.reload()
-    await expect(title(page)).toHaveText('Names and dots')
-    await expect(flight(page)).toBeHidden()
-    await page.getByRole('button', { name: 'Skip' }).click()
+    // Nothing else begins by itself. Whoever wants to know the controls is one press away from them.
     await expect(title(page)).toHaveText('Solar System')
-    await expect.poll(() => page.evaluate(() => history.state.guide)).toBeNull()
+    await expect(page.locator('#hint')).toContainText('only markers. Pick a name')
+    const learn = page.getByRole('button', { name: 'Learn the controls' })
+    await expect(page.getByRole('button', { name: 'Take a tour' })).toBeVisible()
+    await learn.click()
+    await expect(title(page)).toHaveText('Names and dots')
+    await expect(page.locator('#title').getByRole('button', { name: 'Back', exact: true })).toBeDisabled()
+    await page.getByRole('button', { name: 'End the tour' }).click()
+    await expect(title(page)).toHaveText('Solar System')
+    await expect(learn).toHaveCount(0)
     await page.reload()
     await expect(page.locator('#hint')).toContainText('Pick a name')
     await expect(flight(page)).toBeHidden()
   })
 
   const ways: [string, (page: Page) => Promise<unknown>][] = [
-    ['a key', (page) => page.keyboard.press('Escape')], ['the wheel', (page) => page.mouse.wheel(0, 100)], ['a click', (page) => page.mouse.click(300, 300)],
+    ['Escape', (page) => page.keyboard.press('Escape')],
     ['a link', (page) => page.evaluate(() => { location.hash = 'at=mars&view=top&km=20000&turn=0,90&card=mars' })],
     ['a link to an object', (page) => page.evaluate(() => { location.hash = 'mars' })],
     ['a damaged link', (page) => page.evaluate(() => { location.hash = 'at=mars&view=top' })],
@@ -254,20 +257,46 @@ test.describe('first visit', () => {
       // Only a link that names a view leads to another one.
       expect(await mode(page)).toBe(name === 'a link' ? 'top' : 'free')
       await expect(page.locator('#menu')).toBeHidden()
-      // Nobody who wants to go elsewhere has to skip the controls first.
-      const linked = name.includes('link')
-      await expect(title(page)).toHaveText(name.startsWith('a link') ? 'Mars' : linked ? 'Solar System' : 'Names and dots')
-      if (linked) await expect(page.getByRole('button', { name: 'Back to the tour' })).toHaveCount(0)
+      await expect(title(page)).toHaveText(name.startsWith('a link') ? 'Mars' : 'Solar System')
+      await expect(page.getByRole('button', { name: 'Back to the tour' })).toHaveCount(0)
     })
   }
 
+  test('goes on whatever somebody touches by accident, and points to Skip', async ({ page }) => {
+    await page.goto('/')
+    await expect(flight(page)).toBeVisible()
+    const skip = page.getByRole('button', { name: 'Skip' })
+    // It only lights up for a moment, so the page counts.
+    await skip.evaluate((el) => {
+      const animate = el.animate.bind(el)
+      el.dataset.lit = '0'
+      el.animate = (...how) => { el.dataset.lit = String(Number(el.dataset.lit) + 1); return animate(...how) }
+    })
+    const acts: [string, () => Promise<unknown>][] = [
+      ['a click', () => page.mouse.click(300, 300)], ['the wheel', () => page.mouse.wheel(0, 100)], ['a letter', () => page.keyboard.press('g')],
+    ]
+    for (const [i, [name, act]] of acts.entries()) {
+      await act()
+      await expect(skip, name).toHaveAttribute('data-lit', String(i + 1))
+      await expect.poll(() => skip.evaluate((el) => el.getAnimations().length)).toBe(0)
+      await expect(flight(page), name).toBeVisible()
+      expect(await mode(page), name).toBe('free')
+    }
+    await skip.click()
+    await expect(flight(page)).toBeHidden()
+    await expect(title(page)).toHaveText('Solar System')
+  })
+
   test.describe('with a finger', () => {
     test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
-    test('gives way to a tap anywhere', async ({ page }) => {
+    test('goes on after a tap on space', async ({ page }) => {
       await page.goto('/')
       await expect(flight(page)).toBeVisible()
       await frames(page, 10)
       await page.touchscreen.tap(195, 300)
+      await frames(page, 10)
+      await expect(flight(page)).toBeVisible()
+      await page.getByRole('button', { name: 'Skip' }).tap()
       await expect(flight(page)).toBeHidden()
       expect(await mode(page)).toBe('free')
     })
@@ -296,8 +325,9 @@ test.describe('first visit', () => {
       await expect(flight(page)).toBeHidden()
       await frames(page)
       expect(await mode(page)).toBe('free')
-      // Not even the button to skip the controls, which come next.
-      await expect(title(page)).toHaveText('Names and dots')
+      // Not even one of the buttons that stand there now.
+      await expect(title(page)).toHaveText('Solar System')
+      await expect(page.locator('#menu')).toBeHidden()
     }
   })
 
@@ -363,7 +393,7 @@ test.describe('first visit', () => {
     // Only the last body is there at first, and all the rest comes with the view of the whole system.
     await page.clock.runFor(300)
     expect(await aids()).toBe(0)
-    await expect(title(page)).toHaveText('Names and dots')
+    await expect(title(page)).toHaveText('Solar System')
     await page.clock.runFor(7000)
     expect(await aids()).toBe(1)
     expect(await mode(page)).toBe('free')
@@ -391,8 +421,6 @@ test.describe('first visit', () => {
     await music.click()
     await expect(music).toHaveAttribute('aria-pressed', 'false')
     await expect(flight(page)).toBeVisible()
-    await page.mouse.click(600, 300)
-    await expect(flight(page)).toBeHidden()
   })
 
   test('can be seen again from the menu, on the date shown', async ({ page }) => {
@@ -417,7 +445,7 @@ test.describe('first visit with reduced motion', () => {
     expect(before.mode).toBe('free')
     await expect(page.locator('#tour')).toContainText('only too small to see', { timeout: 10_000 })
     expect(await view()).toEqual(before)
-    await page.keyboard.press('Enter')
+    await page.keyboard.press('Escape')
     await expect(page.locator('#tour')).toBeHidden()
   })
 })

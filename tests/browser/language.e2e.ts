@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, frames, openDetails, openMenu, place, search, start, test, title } from './app.ts'
+import { closeMenu, expect, frames, openDetails, openMenu, place, search, start, test, title } from './app.ts'
 
 /** The families of all typefaces that were loaded. */
 const typefaces = (page: Page) => page.evaluate(async () => {
@@ -148,7 +148,7 @@ test.describe('in a browser set to Vietnamese', () => {
     for (const section of ['Tours', 'Music', 'Options', 'Controls', 'Feedback', 'About', 'Layers'] as const) {
       await openMenu(page, section)
       expect(await wide(), section).toEqual([])
-      await page.keyboard.press('Escape')
+      await closeMenu(page)
     }
     await page.click('#menu-button')
     expect(await wide(), 'the menu').toEqual([])
@@ -176,6 +176,8 @@ test.describe('in a browser set to Vietnamese', () => {
     // In the row, the names stand in a column with room for a finger, in the order of the planets, and lines lead there.
     await page.keyboard.press('4')
     await expect(title(page)).toHaveText('Kích thước')
+    // Each goes to its place when it is drawn next.
+    await expect.poll(async () => (await page.locator('#labels').getByText('Mặt Trời', { exact: true }).boundingBox())?.x ?? 0).toBeGreaterThan(180)
     const boxes = []
     for (const name of ['Mặt Trời', 'Sao Thủy', 'Sao Kim', 'Trái Đất', 'Sao Hỏa', 'Sao Mộc', 'Sao Thổ', 'Sao Thiên Vương', 'Sao Hải Vương']) {
       const label = page.locator('#labels').getByText(name, { exact: true })

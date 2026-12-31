@@ -118,12 +118,10 @@ export class Calendar {
     root.prepend(node('i', 'grip'), node('header', '', node('h2', '', tr('Time')), closer(() => root.hidePopover())))
     root.append(years, form, this.back)
     root.addEventListener('beforetoggle', (e) => {
-      if ((e as ToggleEvent).newState === 'open') this.fill()
-    })
-    root.addEventListener('toggle', (e) => {
+      if ((e as ToggleEvent).newState === 'open') return this.fill()
+      // Browsers take the focus from a field that is gone only with the next picture, or never. Until then, no shortcut would work.
       const { activeElement: at } = document
-      // Not every browser takes the focus from a field that is gone, and as long as it is there, no shortcut works.
-      if ((e as ToggleEvent).newState !== 'open' && at instanceof HTMLElement && root.contains(at)) at.blur()
+      if (at instanceof HTMLElement && root.contains(at)) at.blur()
     })
   }
 
