@@ -28,8 +28,10 @@ export default defineConfig({
     storageState: { cookies: [], origins: [{ origin: `http://localhost:${port}`, localStorage: [{ name: 'settings', value: '{"intro":false}' }] }] },
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1200, height: 800 }, launchOptions: { args: [`--use-angle=${slow ? 'swiftshader' : 'gl-egl'}`, '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] } } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1200, height: 800 } } },
+    // Without a graphics card, this way leads to Mesa, which draws nearly three times as fast as the renderer that Chromium brings along.
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1200, height: 800 }, launchOptions: { args: ['--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] } } },
+    // It refuses WebGL without a graphics card otherwise.
+    { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1200, height: 800 }, ...(slow && { launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true } } }) } },
     { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1200, height: 800 }, deviceScaleFactor: 1 } },
   ],
   webServer: { command: `npm run dev -- --port ${port} --strictPort`, port, reuseExistingServer: !slow },
