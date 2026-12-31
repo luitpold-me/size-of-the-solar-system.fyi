@@ -47,8 +47,8 @@ export class Lead {
     this.line.setAttribute('pathLength', '1')
   }
 
-  /** `name` is the box of the name. On a narrow screen the line starts above it and not beside it. `rate` is how many seconds pass in one. */
-  draw(about: string, spot: Spot | null, name: Box | null, narrow: boolean, kmPerPx: number, rate: number, dt: number) {
+  /** `name` is the box of the name, or null where that has a place of its own, and no line leads there. `rate` is how many seconds pass in one. */
+  draw(about: string, spot: Spot | null, name: Box | null, kmPerPx: number, rate: number, dt: number) {
     this.brackets.style.display = spot ? '' : 'none'
     this.boxes = []
     if (!spot) return this.hide()
@@ -60,8 +60,8 @@ export class Lead {
     if (!name) return this.hide()
 
     // From the object to the name: straight down or up, and then to the side.
-    const [from, level] = narrow ? [name.l, name.t - 12] : [name.r + GAP, (name.t + name.b) / 2]
-    const above = !narrow && x < from + 8
+    const [from, level] = [name.r + GAP, (name.t + name.b) / 2]
+    const above = x < from + 8
     const goal = above ? name.t - 8 : level
     const edge = goal > spot.y ? b : t
     if (Math.abs(goal - spot.y) < h + 8 || (above && (goal < b || x < name.l))) return this.hide()

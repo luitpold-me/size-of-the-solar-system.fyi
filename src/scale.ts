@@ -1,5 +1,5 @@
 import { icon, node, type IconName } from './ui.ts'
-import { formatKm } from './units.ts'
+import { formatKm, unitOf } from './units.ts'
 import { tr } from './words.ts'
 
 /** A size that many people know, or a place on the way of a light. */
@@ -26,12 +26,26 @@ const DECADE = 44
 const [AIR, WAITS] = [6, 22]
 /** Room for an arrow at each end of a ruler that moves, px. */
 const EDGE = 10
-/** So long after a change the flag still says more, ms. */
+/** So long after the last touch it stays unfolded, ms. */
 const REST = 2500
+/** At the start, everybody can see for so long what folds up there, ms. */
+const FIRST = 3200
+
+/** The flag, and the longest line on it, px. */
+const [FLAG, LINE] = [144, 104]
+/** The longest line of 1, 2, or 5 with zeros that fits on the flag, at so many km per pixel. */
+export function lineFor(kmPerPx: number) {
+  const unit = unitOf(kmPerPx * LINE)
+  const most = (kmPerPx * LINE) / unit
+  const ten = 10 ** Math.floor(Math.log10(most))
+  const km = [5, 2, 1].find((m) => m * ten <= most * (1 + 1e-9))! * ten * unit
+  return { text: formatKm(km), px: km / kmPerPx }
+}
 
 /**
  * How much space the screen shows from top to bottom, on a logarithmic ruler along its lower edge. Dragging it zooms.
- * On a wide screen a flag moves along the ruler, on a narrow one the ruler moves below the flag. While somebody rides a
+ * On a wide screen a flag moves along the ruler. On a narrow one the ruler moves below the flag, and folds up into it as
+ * long as nobody needs it. The first touch unfolds it, and it follows from the first pixel. While somebody rides a
  * light it is the way from the Sun instead, and that one is linear.
  */
 export class Scale {
@@ -40,7 +54,8 @@ export class Scale {
   private readonly ticks = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   private readonly flag = node('div', 'flag')
   private readonly plate = node('p')
-  private readonly texts = [node('b'), node('span')]
+  /** A length that is easy to read, and a line that is as long on the screen. On the way of a light, how far it has come. */
+  private readonly texts = [node('b'), node('i')]
   private readonly stops: readonly Stop[]
   private readonly zoom: (km: number) => void
   /** Told about every power of ten that somebody passes on the ruler. */
@@ -50,6 +65,8 @@ export class Scale {
   private low = NaN
   /** Length of the way that it shows, km. Null while it shows sizes. */
   private way: number | null = null
+  /** Whether the touch that is under way has unfolded it. */
+  private woken = false
   /** How many km there are now. */
   km = 1
   private least = 1
@@ -57,14 +74,13 @@ export class Scale {
   private width = 0
   /** Whether the ruler moves and the flag stays, or the other way round. */
   private moves = false
+  private folding: ReturnType<typeof setTimeout> | undefined
   /** Shows only its lines. */
   quiet = false
   /** Where the hand or the keys want to go, until they rest. The view follows with a delay. */
   private wanted: number | null = null
   private rest = 0
-  private changed = -Infinity
   private held: { id: number; x: number; power: number; tap: boolean } | null = null
-  private pointed = false
 
   constructor(root: HTMLElement, stops: readonly Stop[], zoom: (km: number) => void, passed: (power: number) => void) {
     this.root = root
@@ -78,7 +94,7 @@ export class Scale {
     ticks.ariaHidden = flag.ariaHidden = 'true'
     track.tabIndex = 0
     track.ariaOrientation = 'horizontal'
-    root.append(ticks, track, flag)
+    root.append(node('div', 'tape'), ticks, track, flag)
     // Its stops have the same names as some objects in space.
     root.role = 'group'
     root.ariaLabel = tr('Scale')
@@ -86,6 +102,9 @@ export class Scale {
 
     root.addEventListener('pointerdown', (e) => {
       if (this.way || !e.isPrimary || e.button) return
+      // Folded up, the touch is for all of it, and a stop that comes out below the finger is not pressed.
+      this.woken = this.small
+      this.unfold()
       this.held = { id: e.pointerId, x: e.clientX, power: Math.log10(this.km), tap: true }
     })
     // The hand can leave the ruler before it counts as a drag, so all of these listen everywhere.
@@ -102,12 +121,17 @@ export class Scale {
     // A second finger changes nothing.
     addEventListener('pointerup', (e) => {
       if (this.held?.id !== e.pointerId) return
-      if (this.held.tap && e.target === track) this.ask(this.powerAt(e.clientX))
+      if (this.held.tap && e.target === track && !this.woken) this.ask(this.powerAt(e.clientX))
       this.held = this.wanted = null
+      this.fold()
     })
     addEventListener('pointercancel', (e) => { if (this.held?.id === e.pointerId) this.held = this.wanted = null })
-    root.addEventListener('pointerover', (e) => (this.pointed = e.pointerType === 'mouse'))
-    root.addEventListener('pointerleave', () => (this.pointed = false))
+    root.addEventListener('focusin', (e) => { if ((e.target as Element).matches(':focus-visible')) this.unfold() })
+    root.addEventListener('focusout', () => this.fold())
+    root.addEventListener('click', (e) => {
+      if (this.woken && e.detail) e.stopPropagation()
+      this.woken = false
+    }, true)
     // With a mouse, the keys stay with the view.
     root.addEventListener('mousedown', (e) => e.preventDefault())
     // Anywhere else, the wheel zooms toward the pointer, and here that would be the edge of the screen.
@@ -125,6 +149,24 @@ export class Scale {
       e.stopPropagation()
       this.nudge(by)
     })
+  }
+
+  private get small() {
+    return this.root.classList.contains('small')
+  }
+
+  /** Where there is little room, only its flag is left after so many ms. */
+  fold(ms = REST) {
+    clearTimeout(this.folding)
+    this.folding = setTimeout(() => {
+      if (!this.moves || this.held || this.way || this.root.matches(':has(:focus-visible)')) return
+      this.root.classList.add('small')
+    }, ms)
+  }
+
+  unfold() {
+    clearTimeout(this.folding)
+    this.root.classList.remove('small')
   }
 
   private ask(power: number) {
@@ -207,6 +249,8 @@ export class Scale {
     this.width = width
     this.moves = moves
     this.root.classList.toggle('moves', moves)
+    if (!moves) this.unfold()
+    else this.fold(FIRST)
     if (!Number.isNaN(this.low) || this.way) this.drawTicks()
   }
 
@@ -217,7 +261,6 @@ export class Scale {
 
   /** Every frame: how many km there are, and how few and how many there can be. */
   update(km: number, least: number, most: number) {
-    if (!this.way && Math.abs(Math.log(km / this.km)) > 1e-3) this.changed = performance.now()
     this.km = km
     this.least = least
     this.most = most
@@ -228,8 +271,6 @@ export class Scale {
         this.drawTicks()
       }
     }
-    const awake = this.held !== null || this.pointed || performance.now() - this.changed < REST || this.track.matches(':focus-visible')
-    this.root.classList.toggle('awake', awake && !this.way)
     this.root.classList.toggle('quiet', this.quiet)
     this.root.classList.toggle('lowest', km < least * 1.01)
     this.root.classList.toggle('highest', km > most / 1.01)
@@ -238,7 +279,8 @@ export class Scale {
     else this.ticks.style.transform = ''
     const x = Math.max(1, Math.min(width - 1, this.at(km)))
     this.flag.style.transform = `translateX(${x.toFixed(1)}px)`
-    this.flag.classList.toggle('left', !moves && x > width * 0.6)
+    this.flag.classList.toggle('left', x > width - FLAG / 2)
+    this.flag.classList.toggle('right', x < FLAG / 2)
     // Where the search can cover what it says.
     this.flag.classList.toggle('near', x < 640)
 
@@ -263,17 +305,13 @@ export class Scale {
     }
   }
 
-  /** What the flag says, and what it adds for whoever uses the ruler. Which stop the view is at, if it is at one. */
-  say(at: string, where: string, light: string, stop = '') {
+  /** What the flag says, and what the ruler says to whoever only listens. Which stop the view is at, if it is at one. */
+  say(at: string, where: string, stop = '') {
     const km = formatKm(this.km)
-    if (this.texts[0].textContent !== km) this.texts[0].textContent = km
-    const more = this.texts[1]
-    if (more.dataset.of !== at + light) {
-      more.dataset.of = at + light
-      more.innerHTML = light ? icon('light') : ''
-      if (light) more.append(light)
-      if (at) more.append(node('small', '', at))
-    }
+    const [length, line] = this.texts
+    const { text, px } = this.way ? { text: km, px: 0 } : lineFor(this.km / innerHeight)
+    if (length.textContent !== text) length.textContent = text
+    line.style.width = `${px.toFixed(1)}px`
     for (const { mark, el } of this.marks) el.ariaCurrent = mark.name === stop ? 'true' : null
     const { track, way } = this
     const [least, now, most] = way ? [0, this.km / way, 1] : [this.least, this.km, this.most].map(Math.log10)

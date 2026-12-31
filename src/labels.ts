@@ -33,6 +33,8 @@ export interface Placement<Id = BodyId> {
   rank?: number
   /** The text on the screen speaks of it, so its name gets its place before the others. */
   first?: boolean
+  /** It does not belong to what is chosen, so it steps back. */
+  aside?: boolean
   /** Where the left end of the name goes, instead of the closest free place. */
   name?: Point
   /** Where a line to that place begins. Without it, none leads there. */
@@ -264,6 +266,7 @@ export class Labels {
       const item = this.item(p.id)
       const { el, line, dot, ring } = item
       const isActive = active(p.id)
+      for (const part of [el, line.parentElement!]) part.classList.toggle('aside', p.aside === true)
       // The line begins above or below the body, and not inside of it.
       const start = p.bare ? 0 : p.radius > SEEN ? p.radius + 3 : 4
       const place = (spot: number) => {

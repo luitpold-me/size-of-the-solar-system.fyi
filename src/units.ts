@@ -37,6 +37,9 @@ export function formatKm(km: number, digits = 15) {
   return formatSize(km, Math.min(digits, 3))
 }
 
+/** In which unit a length is said, km. Numbers that are easy to read are round in this one. */
+export const unitOf = (km: number) => (km >= LY_KM ? LY_KM : !us ? 1 : km >= MILE_KM ? MILE_KM : FOOT_KM)
+
 /** The same without words for millions, for sizes. Below one mile or kilometer, no source has more than three digits. */
 export function formatSize(km: number, digits: number) {
   if (unitsOf(km) >= 1) return us ? miles(sig(unitsOf(km), digits)) : `${sig(km, digits)} km`

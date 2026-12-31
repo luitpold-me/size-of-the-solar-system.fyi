@@ -121,10 +121,15 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [{ part: 0, ms: 520, easing: AWAY, around: '12px 13px', frames: round(360) }],
     voice: [{ air: [600, 1200, 700], start: 0, length: 0.8, loud: 0.09, pan: [-0.4, 0.4, 0] }, { knock: 1500, start: 0.8, loud: 0.09 }],
   },
-  // The eye looks to one side, to the other, and at you again.
-  view: {
-    moves: [{ part: 1, ms: 680, frames: [[0, 0], [-1, 0.2], [-1, 0.4], [1, 0.62], [1, 0.8], [0, 1]].map(([x, offset]) => at(right(2.2), x, offset, HOME)) }],
-    voice: [[587, 0.1, 0.25, 0.05, 587, -0.4], [784, 0.5, 0.25, 0.05, 784, 0.4], { air: [900, 1500], start: 0.4, length: 0.24, loud: 0.05, pan: [-0.4, 0.4] }],
+  // The upper sheet lifts off the lower one, and lies down again.
+  layers: {
+    moves: [{ part: 0, ms: 420, frames: bump((x) => `translateY(${-2.6 * x}px)`) }, { part: 1, ms: 420, late: 40, frames: bump((x) => `translateY(${1.2 * x}px)`) }],
+    voice: [{ air: [900, 1500], start: 0.05, length: 0.24, loud: 0.06 }, [587, 0.1, 0.25, 0.05], [784, 0.4, 0.25, 0.05], { knock: 1300, start: 0.6, loud: 0.08 }],
+  },
+  // Once around, like the hands do in twelve hours.
+  time: {
+    moves: [{ part: 0, ms: 620, easing: AWAY, frames: round(360) }],
+    voice: [{ knock: 1900, start: 0.1, loud: 0.09 }, { knock: 1500, start: 0.36, loud: 0.09 }, { knock: 1900, start: 0.62, loud: 0.09 }],
   },
   // The eye blinks.
   hide: {
@@ -212,9 +217,9 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [{ part: 1, ms: 480, easing: 'ease-in-out', around: '8px 8px', frames: rock((x) => `skewY(${-9 * x}deg) scaleX(${1 - 0.1 * Math.abs(x)})`) }],
     voice: [{ air: [500, 1000], start: 0.02, length: 0.3, loud: 0.09, q: 1 }, { air: [900, 480], start: 0.32, length: 0.28, loud: 0.07, q: 1 }, { air: [500, 760], start: 0.62, length: 0.24, loud: 0.04, q: 1 }],
   },
-  // Two sliders, each its own way.
+  // The gear goes on by two teeth.
   options: {
-    moves: [{ part: 1, ms: 340, frames: bump(right(-1.7)) }, { part: 2, ms: 340, late: 90, frames: bump(right(1.7)) }],
+    moves: [0, 1].map((part) => ({ part, ms: 460, easing: AWAY, frames: round(120) })),
     voice: [{ knock: 1500, start: 0.24, loud: 0.12, pan: -0.3 }, { knock: 1900, start: 0.45, loud: 0.12, pan: 0.3 }, [494, 0.24, 0.2, 0.04], [587, 0.45, 0.25, 0.04]],
   },
   // A thumb goes around the cross once.

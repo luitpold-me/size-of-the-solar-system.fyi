@@ -1,6 +1,6 @@
-/** The small form below the clock, for whoever wants to go to a date of their own. */
+/** All about the time on the screen: a line of years, and a form for whoever wants to go to a date of their own. */
 import { RANGE, dateAt, fromUnix } from './time.ts'
-import { button, node } from './ui.ts'
+import { button, closer, mainButton, node } from './ui.ts'
 import { language, locale, tr } from './words.ts'
 
 const digits = (x: number, count = 2) => String(x).padStart(count, '0')
@@ -57,78 +57,112 @@ interface Actions {
   behind(t: number): { id: string; name: string } | null
   /** Where somebody wants to go, and whether they want to see that constellation. */
   go(t: number, constellation?: string): void
+  /** The hand is on the line of years. */
+  slide(t: number): void
+  today(): void
 }
+
+/** How fine the line of years is, days. */
+const STEP = 1
 
 export class Calendar {
   private readonly root: HTMLElement
   private readonly day = node('input')
   private readonly time = node('input')
+  private readonly line = node('input')
   private readonly sun: HTMLButtonElement
   private readonly note = node('p', 'note')
   private readonly on: Actions
   private seen: { id: string; name: string } | null = null
-  private asked: number | null = null
+  private sliding = false
 
   constructor(root: HTMLElement, on: Actions) {
     this.root = root
     this.on = on
-    const { day, time } = this
+    const { day, time, line } = this
     Object.assign(day, { type: 'date', required: true, min: FIRST, max: LAST })
     Object.assign(time, { type: 'time', required: true })
+    Object.assign(line, { type: 'range', min: String(Math.ceil(RANGE.start)), max: String(Math.floor(RANGE.end)), step: String(STEP) })
+    line.ariaLabel = tr('Year')
     this.note.id = 'when-note'
     for (const field of [day, time]) field.setAttribute('aria-describedby', this.note.id)
-    this.sun = button('', () => { if (form.reportValidity()) this.leave(this.seen?.id) }, 'details')
-    const go = node('button', 'go', tr('Show it'))
-    const form = node('form', '', node('label', '', tr('Date'), day), node('label', '', tr('Time of day'), time), node('div', 'act', go, this.sun), this.note)
+    // Only for whoever looks for it. Elsewhere, most people take it for the sign of a horoscope.
+    this.sun = button('', () => { if (form.reportValidity()) this.leave(this.seen?.id) }, 'plain')
+    const years = node('div', 'years', line, node('p', '', ...['1950', '2000', '2050', '2100'].map((year) => node('span', '', year))))
+    const form = node('form', '', node('label', '', tr('Date'), day), node('label', '', tr('Time of day'), time), this.sun, this.note)
     form.addEventListener('submit', (e) => {
       e.preventDefault()
       this.leave()
     })
     form.addEventListener('input', () => this.look())
-    root.append(node('h2', '', tr('Go to a date')), form)
+    // Whoever types a date sees it behind the form, as soon as it is one.
+    form.addEventListener('change', () => this.leave(undefined, false))
+    line.addEventListener('input', () => {
+      this.sliding = true
+      on.slide(Number(line.value))
+      this.fill()
+    })
+    line.addEventListener('change', () => { this.sliding = false })
+    const now = mainButton('now', tr('Today'), () => {
+      on.today()
+      this.fill()
+    })
+    root.prepend(node('i', 'grip'), node('header', '', node('h2', '', tr('Time')), closer(() => root.hidePopover())))
+    root.append(years, form, now)
     root.addEventListener('beforetoggle', (e) => {
-      if ((e as ToggleEvent).newState !== 'open') return
-      const { day: today, time: hour } = fieldsOf(this.asked ?? on.now())
-      this.asked = null
-      day.value = today
-      time.value = hour
-      this.look()
+      if ((e as ToggleEvent).newState === 'open') this.fill()
     })
     root.addEventListener('toggle', (e) => {
       const { activeElement: at } = document
-      if ((e as ToggleEvent).newState === 'open') this.enter()
       // Not every browser takes the focus from a field that is gone, and as long as it is there, no shortcut works.
-      else if (at instanceof HTMLElement && root.contains(at)) at.blur()
+      if ((e as ToggleEvent).newState !== 'open' && at instanceof HTMLElement && root.contains(at)) at.blur()
     })
   }
 
-  /** Opens the form, at the date on the screen or at another one. */
-  show(asked: number | null = null) {
-    this.asked = asked
-    this.root.showPopover()
-    // The browser only tells about it later, and until then, the next key would be lost.
-    this.enter()
+  get open() {
+    return this.root.matches(':popover-open')
   }
 
-  private enter() {
+  /** Opens it at the date on the screen, or goes to another one first. With what the Sun stands in front of by then, for whoever has asked for that. */
+  show(asked: number | null = null, sign = false) {
+    this.root.classList.toggle('zodiac', sign)
+    if (asked !== null) this.on.go(asked)
+    if (this.open) this.fill()
+    else this.root.showPopover()
     // With a finger, the keyboard or the wheels of the phone would cover the rest at once.
-    if (!this.root.contains(document.activeElement) && !matchMedia('(pointer: coarse)').matches) this.day.focus()
+    if (!matchMedia('(pointer: coarse)').matches) this.day.focus()
+  }
+
+  /** While time runs, all of it goes along, except where somebody types. */
+  follow() {
+    if (this.open && !this.sliding && !this.root.contains(document.activeElement)) this.fill()
+  }
+
+  private fill() {
+    const t = this.on.now()
+    const { day: today, time: hour } = fieldsOf(t)
+    if (!this.sliding) this.line.value = String(t)
+    if (this.day.value === today && this.time.value === hour) return
+    this.day.value = today
+    this.time.value = hour
+    this.look()
   }
 
   /** Most people pick the day on which they were born, and what stood behind the Sun by then is what they look for. */
   private look() {
     const t = dateFrom(this.day.value, this.time.value)
     // Whoever compares with a published time has to know which one this is.
-    this.note.textContent = tr`From 1950 to 2100, by your clock (${zoneOf(t ?? this.on.now())}). A link to the view leads to the same moment.`
+    this.note.textContent = tr`From 1950 to 2100, by your clock (${zoneOf(t ?? this.on.now())}).`
+    this.line.ariaValueText = dayText(t ?? this.on.now())
     this.seen = t === null ? null : this.on.behind(t)
     this.sun.hidden = !this.seen
     this.sun.textContent = this.seen ? tr`The Sun in ${this.seen.name}` : ''
   }
 
-  private leave(constellation?: string) {
+  private leave(constellation?: string, closes = true) {
     const t = dateFrom(this.day.value, this.time.value)
     if (t === null) return
-    this.root.hidePopover()
+    if (closes) this.root.hidePopover()
     this.on.go(t, constellation)
   }
 }

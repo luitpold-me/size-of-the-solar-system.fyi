@@ -6,14 +6,14 @@ import { GROUPS } from './groups.ts'
 import { BASICS, GUIDES, type Guide } from './guides.ts'
 import { version } from '../package.json'
 import { REPOSITORY } from './feedback.ts'
-import { barButton, button, feedbackLink, icon, iconButton, link, node, type IconName } from './ui.ts'
+import { button, closer, feedbackLink, icon, iconButton, link, node, type IconName } from './ui.ts'
 import { us } from './units.ts'
 import { language, locale, tr } from './words.ts'
 
 const touch = () => matchMedia('(pointer: coarse)').matches
 
-/** What people can switch, the language if they picked one, units and clock, whether there is a ruler, how loud the music is, and whether the first flight is still to come. Kept in this browser only. */
-const DEFAULTS = { language: '' as '' | 'en' | 'vi', units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', scale: true, volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, satellites: false, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, dust: true, corners: true, faint: true, trails: false, figures: false, details: false }
+/** What people can switch, the language if they picked one, units and clock, how loud the music is, and whether the first flight is still to come. Kept in this browser only. */
+const DEFAULTS = { language: '' as '' | 'en' | 'vi', units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, satellites: false, probes: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, dust: true, corners: true, faint: true, trails: false, figures: false, /** Whether the cards show all values. They have a button for it. */ details: false }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 const BASE = import.meta.env.BASE_URL
@@ -30,44 +30,43 @@ function load(): Settings {
   return settings
 }
 
-interface Switch { key: Exclude<keyof Settings, 'volume' | 'language' | 'units' | 'clock'>; name: string; text: string }
-const SCALE: Switch = { key: 'scale', name: tr('Scale'), text: tr('The ruler at the bottom. Drag it to zoom.') }
-const VIEW: Switch[] = [
-  { key: 'night', name: tr('Brighten night sides'), text: tr('Off, they are black.') },
-  { key: 'orbits', name: tr('Orbits and flight paths'), text: tr('Of planets, moons, stars, and probes.') },
-  { key: 'names', name: tr('Names'), text: tr('Off, only what you point at has one.') },
-  { key: 'dots', name: tr('Dots'), text: tr('Mark what is too small to see.') },
-  { key: 'belts', name: tr('Small bodies'), text: tr`${(GROUPS.reduce((sum, g) => sum + g.shown, 0) + BODIES.filter((b) => b.dot && b.parent).length).toLocaleString(locale)} asteroids, icy bodies, and small moons. Hidden when you come close.` },
-  { key: 'satellites', name: tr('Satellites'), text: tr`${orbiters.active.toLocaleString(locale)} that work, each a dot around Earth, much larger than it is. The button beside Earth’s name does the same. Their list takes 0.4 MB.` },
-  { key: 'borders', name: tr('Invisible borders'), text: tr('Magnetic fields, the heliosphere, the Oort cloud, the arms of the galaxy, and the edge of this map. Off, only the one you pick.') },
-  { key: 'faint', name: tr('Faint stars'), text: tr`${FAINT_STARS.count.toLocaleString(locale)} more, nearly all within reach of binoculars. They light up once you leave for the stars. They take 2.4 MB, so they stay away if your browser saves data.` },
-  { key: 'band', name: tr('Milky Way in the sky'), text: tr('The light of 1.7 billion faint stars, brighter than the eye sees it. In the free view, near the Sun.') },
-  { key: 'dust', name: tr('Passing dust'), text: tr('When you fly or zoom, so that you can feel it. Only an effect: this dust is not real.') },
-  { key: 'corners', name: tr('Darker corners'), text: tr('The picture fades a little toward its corners. Only an effect: space does not.') },
-  { key: 'trails', name: tr('Trails of the stars'), text: tr('Lines behind them that show where they came from. Only among the stars, when you travel through time.') },
-  { key: 'figures', name: tr('Constellations'), text: tr('As star charts show them. They only look like this from near the Sun.') },
-  { key: 'details', name: tr('Detailed cards'), text: tr('With mass, speed, and more.') },
+type Lever = Exclude<keyof Settings, 'volume' | 'language' | 'units' | 'clock' | 'intro' | 'details'>
+/** Some belong together, so that one switch does for both. It is on if any of them is. */
+interface Switch { keys: [Lever, ...Lever[]]; name: string; text: string }
+/** What the view shows. */
+const LAYERS: Switch[] = [
+  { keys: ['names', 'dots'], name: tr('Names and dots'), text: tr('Off, only what you point at has a name.') },
+  { keys: ['orbits'], name: tr('Orbits and flight paths'), text: '' },
+  { keys: ['figures'], name: tr('Constellations'), text: tr('They only look like this from near the Sun.') },
+  { keys: ['belts'], name: tr('Asteroids and small moons'), text: tr`${(GROUPS.reduce((sum, g) => sum + g.shown, 0) + BODIES.filter((b) => b.dot && b.parent).length).toLocaleString(locale)} dots, icy bodies too. Hidden when you come close.` },
+  { keys: ['satellites'], name: tr('Satellites'), text: tr`${orbiters.active.toLocaleString(locale)} dots around Earth, much larger than they are. Their list takes 0.4 MB.` },
+  { keys: ['probes'], name: tr('Probes and stations'), text: tr('Off, only the one you pick.') },
+  { keys: ['borders'], name: tr('Invisible borders'), text: tr('Magnetic fields, the Oort cloud, the arms of the galaxy, and more. Off, only the one you pick.') },
 ]
-const SOUND: Switch[] = [{ key: 'sound', name: tr('Sounds'), text: tr('For controls, light that arrives, and the first flight. Space is silent.') }]
-const MUSIC: Switch = { key: 'music', name: tr('Music'), text: tr('One album for the solar system, and another for everything beyond.') }
-const CONTROLS: Switch[] = [
-  { key: 'reverseX', name: tr('Reverse left and right'), text: tr('When you drag in the free view or on a ride.') },
-  { key: 'reverseY', name: tr('Reverse up and down'), text: tr('When you drag in the free view or on a ride.') },
+/** Only among the stars, when somebody travels through time. */
+const TRAILS: Switch = { keys: ['trails'], name: tr('Trails of the stars'), text: tr('Lines behind them that show where they came from.') }
+const PICTURE: Switch[] = [
+  { keys: ['night'], name: tr('Brighten night sides'), text: tr('Off, they are black.') },
+  { keys: ['faint'], name: tr`${FAINT_STARS.count.toLocaleString(locale)} faint stars`, text: tr('They light up once you leave for the stars. They take 2.4 MB, so they stay away if your browser saves data.') },
+  { keys: ['band'], name: tr('Glow of the Milky Way'), text: tr('The light of 1.7 billion faint stars, brighter than the eye sees it. In the 3D view, near the Sun.') },
+  { keys: ['dust', 'corners'], name: tr('Effects'), text: tr('Passing dust when you fly, and darker corners. Neither is real.') },
 ]
-
+const MUSIC: Switch = { keys: ['music'], name: tr('Music'), text: tr('One album for the solar system, and another for everything beyond.') }
+const SOUNDS: Switch = { keys: ['sound'], name: tr('Sounds'), text: tr('For controls, light that arrives, and the first flight. Space is silent.') }
+const REVERSE: Switch = { keys: ['reverseX', 'reverseY'], name: tr('Turn the other way'), text: tr('When you drag in the 3D view or on a ride.') }
 /** Only for a real keyboard. Those who control the computer by voice can switch the keys off. */
-const KEY_SWITCH: Switch = { key: 'keys', name: tr('Keyboard shortcuts'), text: tr('Off, letters, digits, and signs do nothing.') }
+const KEY_SWITCH: Switch = { keys: ['keys'], name: tr('Keyboard shortcuts'), text: tr('Off, letters, digits, and signs do nothing.') }
 
 const MOD = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'
 const KEYS: [string, string][] = [
-  ['1 2 3', tr('Top, tilted, and free view')], ['4', tr('Sizes side by side')], [tr('Drag'), tr('Move the map, or turn the free view around what you hold')], [tr('Scroll'), tr('Zoom toward the pointer')], [tr('Click beside'), tr('Close the details, then let go')],
-  [tr('Right drag'), tr('Slide in the free view, also Shift and drag')], [tr('Ctrl drag'), tr('Look around in place in the free view')],
-  ['W A S D', tr('Fly in the free view, with Shift for more speed')], ['Q E', tr('Fly down and up, or turn the tilted view')], [tr('Arrows'), tr('Move or turn')], ['+ −', tr('Zoom, like the ruler at the bottom')],
-  ['H', tr('Whole system')], ['G', tr('Whole galaxy')], [`/ ${MOD} K`, tr('Find an object')], ['L', tr('Ride the light')], ['F', tr('Flash of light from what is in focus')], ['M', tr('Music on and off')], ['C', tr('Share this view')], ['U', tr('Nothing but space')], [tr('Space'), tr('Pause')], [', .', tr('Slower, faster')], ['Page Up Page Down', tr('Next mark and mark before, on the line of the years')], ['N', tr('Back to now')], ['T', tr('Go to a date')], ['R', tr('Center the view')], ['Esc', tr('Close, let go, or open this menu')],
+  ['1 2 3', tr('Seen from above, tilted, and in 3D')], ['4', tr('Sizes side by side')], [tr('Drag'), tr('Turn around what you hold, or move the map')], [tr('Scroll'), tr('Zoom toward the pointer')], [tr('Click beside'), tr('Close the details, then let go')],
+  [tr('Right drag'), tr('Slide, also Shift and drag')], [tr('Ctrl drag'), tr('Look around in place')],
+  ['W A S D', tr('Fly, with Shift for more speed')], ['Q E', tr('Fly down and up, or turn the tilted view')], [tr('Arrows'), tr('Move or turn')], ['+ −', tr('Zoom, like the ruler at the bottom')],
+  ['H', tr('Whole system')], ['G', tr('Whole galaxy')], [`/ ${MOD} K`, tr('Find an object')], ['L', tr('Ride the light')], ['F', tr('Flash of light from what is in focus')], ['M', tr('Music on and off')], ['C', tr('Share this view')], ['U', tr('Nothing but space')], [tr('Space'), tr('Pause')], [', .', tr('Slower, faster')], ['Page Up Page Down', tr('Next mark and mark before, on the line of the years')], ['N', tr('Back to today')], ['T', tr('Time, and other dates')], ['V', tr('Layers, or what you see')], ['R', tr('Center the view')], ['Esc', tr('Close, let go, or open this menu')],
 ]
 const GESTURES: [string, string][] = [
-  [tr('Tap a name'), tr('Go there')], [tr('Tap it again, or beside it'), tr('Let go of it')], [tr('One finger'), tr('Move the map, or turn the free view around the object')], [tr('Pinch'), tr('Zoom to the object, or to the closest one')], [tr('Double tap'), tr('Zoom in')],
-  [tr('Two fingers'), tr('Slide or turn in the free view')], [tr('Ruler'), tr('Drag it to zoom')], [tr('Date'), tr('Tap it to go to another one')], [tr('Light'), tr('Go along with sunlight, to a planet or a probe')], [tr('Hide'), tr('Nothing but space, in the list of views')], [tr('Center'), tr('Back to the object, upright')],
+  [tr('Tap a name'), tr('Go there')], [tr('Tap it again, or beside it'), tr('Let go of it')], [tr('One finger'), tr('Turn around the object, or move the map')], [tr('Pinch'), tr('Zoom to the object, or to the closest one')], [tr('Double tap'), tr('Zoom in')],
+  [tr('Two fingers'), tr('Slide or turn')], [tr('Scale'), tr('Touch it and slide to zoom')], [tr('The box below'), tr('Pull it up for details, and down for space')], [tr('Center'), tr('Back to the object, upright')],
 ]
 
 /** A work, its address, a word between, and who made it, with their address. */
@@ -88,23 +87,36 @@ export interface MenuActions {
   /** The link to what is on the screen. */
   view(): string
   share(): void
-  /** Whether it lies above the bar, which then stays in use, instead of on top of everything. */
-  above(): boolean
-  opened(): void
+  /** The buttons for the ways to look at space. */
+  views(): HTMLElement
+  /** Whether somebody travels through millions of years. */
+  ages(): boolean
+  light(): void
+  sizes(): void
+  travel(): void
+  /** Everything but space. */
+  hide(): void
+  /** `before` is whether it was open already, with something else. */
+  opened(before: boolean): void
   /** Just before it closes. */
   closes(): void
   /** Whether something else begins now. */
   closed(more: boolean): void
 }
 
-type Section = 'Tours' | 'Music' | 'Options' | 'Controls' | 'Feedback' | 'About'
+export type Section = 'Tours' | 'Music' | 'Options' | 'Controls' | 'Feedback' | 'About' | 'Layers'
 
-/** The pause menu: a list of sections, and in its place the one that was chosen. */
+const NAMES: Record<Section, string> = { Tours: tr('Tours'), Music: tr('Music'), Options: tr('Options'), Controls: tr('How to move around'), Feedback: tr('Feedback'), About: tr('About'), Layers: tr('Layers') }
+
+/** What opens from the bar: a list of what there is to do, and in its place the section that was chosen. What the view shows has a button of its own. */
 export class Menu {
   private readonly dialog = document.createElement('dialog')
   private readonly settings = load()
   private readonly body = node('div', 'body')
-  private readonly back = barButton('back', tr('Back'), tr('Back to the menu'), () => this.go(null))
+  private readonly back = iconButton('back', tr('Back to the menu'), () => this.go(this.section === 'Music' ? 'Options' : null))
+  private readonly title = node('h1')
+  /** What is open, or null for the list. */
+  section: Section | null = null
   private readonly on: MenuActions
   private readonly sections: Record<Section, { icon: IconName; content: () => Node[] }> = {
     Tours: { icon: 'tour', content: () => this.tours() },
@@ -113,6 +125,7 @@ export class Menu {
     Controls: { icon: 'controls', content: () => this.controls() },
     Feedback: { icon: 'feedback', content: () => this.feedback() },
     About: { icon: 'about', content: () => this.about() },
+    Layers: { icon: 'layers', content: () => this.layers() },
   }
   /** What to do once the menu has closed and everybody knows. */
   private then: (() => void) | null = null
@@ -120,14 +133,12 @@ export class Menu {
   constructor(on: MenuActions) {
     this.on = on
     this.dialog.id = 'menu'
-    this.dialog.ariaLabel = tr('Menu')
-    const close = iconButton('close', tr('Close'), () => this.close(), 'close')
+    const close = closer(() => this.close())
     close.autofocus = true
-    this.dialog.append(node('div', 'sheet', node('header', '', this.back, close), this.body))
+    this.title.tabIndex = -1
+    this.back.classList.add('back')
+    this.dialog.append(node('i', 'grip'), node('header', '', this.back, this.title, close), this.body)
     document.body.append(this.dialog)
-
-    // The dialog itself is only hit outside its content.
-    this.dialog.addEventListener('click', (e) => { if (e.target === this.dialog) this.close() })
     this.dialog.addEventListener('close', () => {
       on.closed(this.then !== null)
       this.then?.()
@@ -142,37 +153,64 @@ export class Menu {
 
   /** Opens with the list, or at a section. */
   show(section: Section | null = null) {
-    if (this.open) return
     this.go(section, false)
-    if (this.on.above()) this.dialog.show()
-    else this.dialog.showModal()
-    this.on.opened()
+    // Never on top of everything: space goes on behind it, and the bar stays in use.
+    const before = this.open
+    if (!before) this.dialog.show()
+    this.on.opened(before)
+  }
+
+  /** Whether an element is a part of it. */
+  has(el: EventTarget | null) {
+    return el instanceof Node && this.dialog.contains(el)
   }
 
   /** To a section, or back to the list with the focus where it was. */
   private go(section: Section | null, focus = true) {
-    const from = this.body.querySelector('h1')?.textContent
-    this.back.hidden = section === null
-    if (section) {
-      const title = node('h1', '', tr(section))
-      title.tabIndex = -1
-      this.body.replaceChildren(title, ...this.sections[section].content())
-      if (focus) title.focus({ preventScroll: true })
-    } else {
-      const list = (Object.keys(this.sections) as Section[]).map((name) => {
-        const el = button('', () => this.go(name))
-        el.innerHTML = icon(this.sections[name].icon)
-        el.append(tr(name))
-        return el
-      })
-      // On a wide screen, it has a place in the bar.
-      const share = button('', () => this.close(() => this.on.share()), 'narrow')
-      share.innerHTML = icon('share')
-      share.append(tr('Share this view'))
-      this.body.replaceChildren(node('nav', '', share, ...list))
-      if (focus) list.find((el) => el.textContent === from)?.focus()
-    }
+    const from = this.section
+    this.section = section
+    this.back.hidden = section === null || section === 'Layers'
+    this.title.textContent = section ? NAMES[section] : tr('Menu')
+    this.dialog.ariaLabel = this.title.textContent
+    this.body.replaceChildren(...(section ? this.sections[section].content() : this.list()))
     this.body.scrollTop = 0
+    if (!focus) return
+    const back = this.body.querySelector<HTMLElement>(`[data-section="${from}"]`)
+    ;(back ?? this.title).focus({ preventScroll: true })
+  }
+
+  /** A line with an icon. What it does begins once the menu has closed. */
+  private line(name: IconName, words: string, text: string, act: () => void, stays = false) {
+    const el = button('', () => (stays ? act() : this.close(act)), 'line')
+    el.innerHTML = icon(name)
+    el.append(node('span', '', words, ...(text ? [node('small', '', text)] : [])))
+    return el
+  }
+
+  private list() {
+    const to = (section: Section, words = NAMES[section], text = '') => {
+      const el = this.line(this.sections[section].icon, words, text, () => this.go(section), true)
+      el.dataset.section = section
+      return el
+    }
+    return [
+      to('Tours', tr('Take a tour'), tr('Short trips with a few words')),
+      this.line('light', tr('Ride the light'), tr('Travel at the speed of light'), () => this.on.light()),
+      this.line('row', tr('Compare sizes'), tr('All planets side by side'), () => this.on.sizes()),
+      this.line('ages', tr('The sky in a million years'), tr('Watch the stars move'), () => this.on.travel()),
+      node('h2', '', tr('This site')),
+      this.line('share', tr('Share this view'), '', () => this.on.share()),
+      to('Options', undefined, tr('Language, units, music, and more')), to('Controls'), to('Feedback'), to('About'),
+    ]
+  }
+
+  private layers() {
+    return [
+      node('h2', '', tr('Look from')), this.on.views(),
+      node('h2', '', tr('Show')),
+      ...(this.on.ages() ? [TRAILS, LAYERS.find(({ keys }) => keys[0] === 'figures')!, LAYERS[0]] : LAYERS).map((s) => this.switch(s)),
+      this.line('hide', tr('Hide everything but space'), touch() ? tr('A tap brings it back.') : tr('A click or Escape brings it back.'), () => this.on.hide()),
+    ]
   }
 
   close(then: (() => void) | null = null) {
@@ -186,30 +224,44 @@ export class Menu {
     try {
       localStorage.setItem(KEY, JSON.stringify(this.settings))
     } catch { /* Works until the page closes. */ }
-    // On a phone, the bar has a button for one of them, too.
-    const shown = this.body.querySelector<HTMLButtonElement>(`button[name=${key}]`)
-    if (shown) shown.ariaChecked = String(value)
+    // The view and the keyboard can switch some of them, too.
+    for (const el of this.body.querySelectorAll<HTMLButtonElement>('.switch')) el.ariaChecked = String(this.isOn(el.name.split(' ') as Lever[]))
     this.on.settings(this.settings, key)
   }
 
-  private switch({ key, name, text }: Switch) {
-    const el = button('', () => this.set(key, !this.settings[key]), 'switch')
-    el.name = key
+  private isOn(keys: Lever[]) {
+    return keys.some((key) => this.settings[key])
+  }
+
+  private switch({ keys, name, text }: Switch) {
+    const el = button('', () => {
+      const on = !this.isOn(keys)
+      for (const key of keys) this.set(key, on)
+    }, 'switch')
+    el.name = keys.join(' ')
     el.role = 'switch'
-    el.ariaChecked = String(this.settings[key])
-    const about = node('small', '', text)
-    about.id = `about-${key}`
+    el.ariaChecked = String(this.isOn(keys))
     // Many of these texts begin with “Off”. As a part of the name, that would sound like the state.
     el.ariaLabel = name
-    el.setAttribute('aria-describedby', about.id)
-    el.append(node('span', '', name, about), node('i'))
+    const words = node('span', '', name)
+    if (text) {
+      const about = node('small', '', text)
+      about.id = `about-${keys[0]}`
+      el.setAttribute('aria-describedby', about.id)
+      words.append(about)
+    }
+    el.append(words, node('i'))
     return el
   }
 
-  private music() {
+  private volume() {
     const slider = node('input')
     Object.assign(slider, { type: 'range', min: '0', max: '1', step: '0.05', value: String(this.settings.volume) })
     slider.addEventListener('input', () => this.set('volume', Number(slider.value)))
+    return node('label', 'volume', tr('Volume'), slider)
+  }
+
+  private music() {
     const album = ({ title, by, year, url, site, tracks }: Album, where: string) => [
       node('h2', '', where),
       node('p', 'maker', link(url, title)),
@@ -218,8 +270,7 @@ export class Menu {
       node('p', 'made', tr('Licensed under '), link(MUSIC_LICENSE.url, MUSIC_LICENSE.name), node('br'), link(site, new URL(site).hostname)),
     ]
     return [
-      this.switch(MUSIC),
-      node('label', 'volume', tr('Volume'), slider),
+      this.switch(MUSIC), this.volume(),
       ...album(ALBUMS.system, tr('In the solar system')),
       ...album(ALBUMS.beyond, tr('Beyond it')),
       node('p', 'made', tr('Changed for this site: the file format and the volume. One track fades into the next, and almost silent first seconds are skipped. The artists do not endorse this site.')),
@@ -254,14 +305,29 @@ export class Menu {
     }
     const languages = choice(tr('Language'), 'English, Tiếng Việt', language, { en: 'English', vi: 'Tiếng Việt' }, rewrite('language'))
     languages.querySelectorAll('label').forEach((el, i) => (el.lang = ['en', 'vi'][i]))
+    const reset = button(tr('Reset all options'), () => this.reset(), 'plain')
+    const credits = this.line('music', tr('Music and its makers'), '', () => this.go('Music'), true)
+    credits.dataset.section = 'Music'
     return [
-      node('h2', '', tr('App & display')),
+      node('h2', '', tr('Language and units')),
       languages,
       choice(tr('Units'), tr('For distances, sizes, and speeds.'), us ? 'us' : 'metric', { metric: tr('Metric'), us: tr('US') }, rewrite('units')),
       choice(tr('Clock'), tr('In your local time.'), this.settings.clock, { h23: tr('24 hours'), h12: tr('12 hours') }, (id) => this.set('clock', id)),
-      this.switch(SCALE),
-      ...part(tr('View'), VIEW), ...part(tr('Sound'), SOUND), ...part(tr('Controls'), [...CONTROLS, ...(touch() ? [] : [KEY_SWITCH])]),
+      ...part(tr('Sound'), [MUSIC, SOUNDS]), credits,
+      ...part(tr('Picture'), PICTURE),
+      ...part(tr('Moving around'), [REVERSE, ...(touch() ? [] : [KEY_SWITCH])]),
+      reset,
     ]
+  }
+
+  /** As on the first visit, but without its flight. A page in another language or with other units has to be written anew. */
+  private reset() {
+    const anew = this.settings.language !== '' || this.settings.units !== DEFAULTS.units
+    const { intro } = this.settings
+    for (const key of Object.keys(DEFAULTS) as (keyof Settings)[]) if (this.settings[key] !== DEFAULTS[key]) this.set(key, DEFAULTS[key] as never)
+    this.set('intro', intro)
+    if (anew) location.reload()
+    else this.go('Options')
   }
 
   private controls() {

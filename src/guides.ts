@@ -118,32 +118,32 @@ export const BASICS: Guide = {
       text: (_, __, touch) => `${tr('They only mark where something is. At true size, nearly everything is too small to see. Pick a name to go there. ')}${touch ? tr('Drag to turn, pinch to zoom.') : tr('Drag to turn, scroll to zoom.')}`,
     },
     {
-      title: tr('Free view'), mode: 'free', view: { center: 'earth', km: () => 3.75 * radiusOf('earth') }, points: '#view-button, [data-mode="free"]', source: [],
+      title: tr('Moving around'), mode: 'free', view: { center: 'earth', km: () => 3.75 * radiusOf('earth') }, source: [],
       text: (_, __, touch) => `${touch ? tr('Drag to turn around Earth, pinch to get closer, and slide with two fingers.') : tr('Drag to turn around Earth, scroll to get closer, and fly with W, A, S, and D.')} ${tr('The dust that passes by is only an effect.')}`,
     },
     {
-      title: tr('Top and tilted'), mode: 'iso', view: overview, points: '#view-button, [data-mode="top"], [data-mode="iso"], #turn', source: [],
-      text: () => tr('From above, space is like a map. Tilted, it is like a model: you see which orbits lean, and Turn shows them from another side.'),
+      title: tr('Layers'), mode: 'top', view: overview, points: '#layers-button', source: [],
+      text: () => tr('From above, space is like a map. Layers leads here, and has a switch for names, orbits, constellations, and all else that is drawn into space.'),
     },
     {
-      title: tr('Sizes'), mode: 'row', points: '#view-button, [data-mode="row"]', source: [],
-      text: () => tr('The planets side by side, with true sizes and tilts. The distances and the light are not true here. In every other view, the distances are.'),
+      title: tr('Sizes'), mode: 'row', points: '#menu-button', source: [],
+      text: () => tr('The planets side by side, with true sizes and tilts. Only here, the distances and the light are not true. The menu leads to it.'),
     },
     {
-      title: tr('The ruler'), mode: 'free', view: overview, points: '#scale', source: [],
-      text: () => tr('It shows how much space fits on the screen, from top to bottom. Drag it to zoom, all the way out to the galaxy. An option hides it.'),
+      title: tr('The scale'), mode: 'free', view: overview, points: '#scale .flag p', source: [],
+      text: (_, __, touch) => `${tr('The number says how long the line below it is.')} ${touch ? tr('Touch it and slide to zoom, all the way out to the galaxy.') : tr('Drag the ruler to zoom, all the way out to the galaxy.')}`,
     },
     {
-      title: tr('Time'), mode: 'free', view: within('mars'), pace: 86400, points: '#time', source: [],
-      text: () => tr('You start in the present. Make time run faster, stop it, or turn it back. Press the date to pick one from 1950 to 2100. Among the stars, there are millions of years.'),
+      title: tr('Time'), mode: 'free', view: within('mars'), pace: 86400, points: '#time-button', source: [],
+      text: () => tr('You start in the present. Here you make time run faster, stop it, or go to any date from 1950 to 2100. Among the stars, there are millions of years.'),
     },
     {
-      title: tr('Light'), mode: 'free', view: overview, points: '#light', source: ['horizons', 'light'],
-      text: (system, t) => tr`Ride along with sunlight, at its true speed. It needs ${sunlight('earth', system, t)} to reach Earth, and ${sunlight('neptune', system, t)} to reach Neptune.`,
+      title: tr('Light'), mode: 'free', view: overview, source: ['horizons', 'light'],
+      text: (system, t) => tr`Ride along with sunlight, at its true speed. The menu and every planet lead to it. It needs ${sunlight('earth', system, t)} to reach Earth, and ${sunlight('neptune', system, t)} to reach Neptune.`,
     },
     {
-      title: tr('Find and menu'), mode: 'free', view: overview, points: '#find-button, #menu-button, #view-button, #hide', source: [],
-      text: () => tr('Find takes you to anything by its name, and shows all there is. The menu has tours, music, options, and a list of all controls. Hide, among the views, leaves only space.'),
+      title: tr('Find and menu'), mode: 'free', view: overview, points: '#find-button, #menu-button', source: [],
+      text: () => tr('Find takes you to anything by its name, and shows all there is. The menu has tours, options, and a list of all controls.'),
     },
   ],
 }

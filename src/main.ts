@@ -3,7 +3,7 @@ import { SIGNAL, accentOf } from './accents.ts'
 import { AGES, MOST_YEARS, trust } from './ages.ts'
 import { aboutOf } from './about.ts'
 import { ROUTES, SITE, THINGS, addressOf, lookFurther, routeAt, thingAt, type Thing } from './addresses.ts'
-import { ALBUMS, Zones, type Track, type Zone } from './albums.ts'
+import { Zones } from './albums.ts'
 import { TRACES, armOf, traceOf } from './arms.ts'
 import { BODIES, MARKED, MET, STARS, called, info, isDeep, isMet, isProbe, isStar, moonsOf, satelliteOf, starOf, type Body, type BodyId } from './bodies.ts'
 import paths from './data/ephemeris.json'
@@ -20,6 +20,7 @@ import { Belts } from './belts.ts'
 import { borderOf, type BorderId } from './borders.ts'
 import { basisOf, Camera, centerAt, depthOf, FOV, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toView, wayOut, type Mode } from './camera.ts'
 import { Craft, Hangar, SIDES } from './craft.ts'
+import { pulls, sink } from './drawer.ts'
 import { Dust } from './dust.ts'
 import { loadCurves, type Curve, type EphemerisManifest, type SetsMeta, type Vec3 } from './ephemeris.ts'
 import { SOURCES, absence, dayOf, facts, formatAu, formatDuration, formatFar, lightTime, monthOf, nightNotes, noteOf, orbitFacts, orbitNotes, roughly, shortDay, starSort, yearLeft, type Fact } from './facts.ts'
@@ -74,7 +75,7 @@ import { RANGE, dateAt, fromUnix, now, toUnix } from './time.ts'
 import { KM, formatKm, formatSize, formatSpeed, sig, us } from './units.ts'
 import { firstFlight } from './tour.ts'
 import { Voyage, isGoal, nextFlight, type Transfer } from './transfer.ts'
-import { References, button, feedbackLink, glyph, iconButton, link, mainButton, node, setIcon, type IconName } from './ui.ts'
+import { References, button, closer, feedbackLink, glyph, iconButton, link, mainButton, node, setIcon, type IconName } from './ui.ts'
 import { vistaOf, type Vista, type VistaId } from './vistas.ts'
 import { language, locale, tr } from './words.ts'
 
@@ -99,8 +100,8 @@ const load = async (url: string, packed = false) => {
 
 async function start() {
   // What index.html says itself.
-  for (const el of document.querySelectorAll('main > [aria-label], #bar [aria-label]')) el.ariaLabel = tr(el.ariaLabel!)
-  for (const el of document.querySelectorAll('button small, #modes span, #skip, #sideways')) el.textContent = tr(el.textContent)
+  for (const el of document.querySelectorAll('main > [aria-label], #bar, #when, :is(#bar, #when, #away, #tour) [aria-label]')) el.ariaLabel = tr(el.ariaLabel!)
+  for (const el of document.querySelectorAll('button small, #find-button span, #now, #skip, #sideways')) el.textContent = tr(el.textContent)
   const scene = new SolarScene(canvas, (id) => say(tr`The picture of ${called(id)} could not be loaded.`), (id) => say(tr`The shape of ${called(id)} could not be loaded.`), (id) => say(tr`The air of ${called(id)} could not be loaded.`))
   const [ephemeris, stars, away, rings] = await Promise.all([load(firstFile, true), load(starsFile), load(distancesFile), load(ringsFile)])
   const table = readStars(stars, away)
@@ -836,7 +837,7 @@ async function start() {
   const PASSAGE_SECONDS = 4
   /** Somebody has asked for the sky of the Sun, so no moment leads away from there. */
   let stays = false
-  const MARKS = tr('Drag the line at the bottom to go through time. Yellow marks: a star passes the Sun. White marks: another star is the brightest one.')
+  const MARKS = tr('Drag the line of the years to go through time. Yellow marks: a star passes the Sun. White marks: another star is the brightest one.')
   let epochs: Epoch[] = []
   /** The star that the title speaks of, and its number. */
   let hero: BodyId | null = null
@@ -1007,7 +1008,7 @@ async function start() {
     if (!ages) openAges()
     goToEpoch(epochs.filter(({ kind }) => kind === 'pass').reduce((a, b) => (b.value < a.value ? b : a)))
   }
-  /** What somebody asks for with the line at the bottom. */
+  /** What somebody asks for with the line of the years. */
   function pickYears(years: number, mark?: Epoch) {
     if (!ages) return
     if (mark) return goToEpoch(mark)
@@ -1024,7 +1025,7 @@ async function start() {
   /** What stands below the years. */
   function agesText() {
     const years = yearsNow()
-    if (Math.abs(years) < SOON) return tr('All stars move, each its own way. Drag the line below, or press Play, to see where they were and will be.')
+    if (Math.abs(years) < SOON) return tr('All stars move, each its own way. Drag the line of the years, or press Play, to see where they were and will be.')
     if (!paused && !epochNow() && Math.abs(years) < 200_000) return tr('All stars move, each its own way. Calculated from how they move today.')
     const star = brightestAt(faint.paces!.moments, years)
     const name = star < 0 ? '' : epochs.find((e) => e.star === star)?.name || nameOfStar(star)
@@ -1200,6 +1201,7 @@ async function start() {
     if (tour === null) return
     tour = null
     document.body.classList.remove('touring')
+    showBar()
     labelBox.inert = false
     const inside = tourBox.contains(document.activeElement)
     tourBox.hidden = true
@@ -1762,7 +1764,7 @@ async function start() {
   const [sheetHead, sheetBody] = [node('header'), node('div', 'body')]
   sheetBody.tabIndex = -1
   sheetBody.role = 'region'
-  panelBox.append(iconButton('close', tr('Close'), () => showSheet(null), 'close'), sheetHead, sheetBody)
+  panelBox.append(node('i', 'grip'), closer(() => showSheet(null)), sheetHead, sheetBody)
   /** Both update their own numbers. */
   let refreshTitle = () => {}
   let refreshSheet = () => {}
@@ -1783,6 +1785,7 @@ async function start() {
     if (next) {
       dropped = null
       unnamed = ''
+      if (other) showName()
     }
     // On a wide screen, there is room for the details beside whatever is chosen. Closed, they stay closed until something else is.
     if (other && layout === 'wide') sheet = details ? 'details' : null
@@ -1811,8 +1814,8 @@ async function start() {
       // Closing leads nowhere, even right after a trip that led nowhere.
       left = null
       open(resting())
-      // The years stay in the title, or nobody would know which sky this is.
-      if (!panel && !ages) return dropName()
+      // The years stay in the title, or nobody would know which sky this is. On a phone, the name of what the view shows has a place of its own.
+      if (!panel && !ages && layout !== 'tall') return dropName()
     }
     sound.play('close')
   }
@@ -1838,10 +1841,12 @@ async function start() {
     const inside = panelBox.contains(document.activeElement)
     if (next && !inside) opener = document.activeElement
     if (next) makeRoom('sheet')
+    const opens = next !== null && sheet === null
     sheet = next
     hint()
     render()
     sheetBody.scrollTop = 0
+    if (opens) raise(panelBox)
     if (next) sheetBody.focus({ preventScroll: true })
     else if (inside) {
       // The button in the title was made anew.
@@ -1852,16 +1857,19 @@ async function start() {
     measure()
   }
 
-  /** On a phone, what opens covers everything. What the bar opens leaves the bar free. */
-  const covered = () => layout === 'tall' && (sheet !== null || menu.open || search.open)
-  const behind = ['#labels', '#title', '#scale', '#ages', '#center', '#time'].map((s) => $(s))
+  /** On a phone, the title, the details, the menu, and the time are the same box at the lower edge, one at a time. The search covers everything. */
+  const covered = () => layout === 'tall' && search.open
+  const drawn = () => layout === 'tall' && (sheet !== null || menu.open || calendar.open)
+  const behind = ['#labels', '#ages', '#bar'].map((s) => $(s))
+  const below = ['#title', '#scale', '#center', '#away'].map((s) => $(s))
   /** What cannot be seen is not there for the keyboard either. */
-  function cover(on = covered()) {
+  function cover(on = covered(), under = on || drawn()) {
     for (const el of behind) el.inert = on || clean
+    for (const el of below) el.inert = under || clean
     // Says how to get everything back.
     $('#messages').inert = on
-    $('#bar').inert = clean || (on && (sheet === 'details' || sheet === 'sources'))
     panelBox.inert = clean
+    document.body.classList.toggle('drawn', under)
   }
 
   /** Nothing but space: no names, no lines, no controls. A tap, Escape, and all that opens something bring them back. */
@@ -1881,20 +1889,18 @@ async function start() {
     cover()
     watchBack()
     measure()
-    // On a phone, the button is in a list that has closed.
-    if (!on && wasAt) (wasAt.checkVisibility() ? wasAt : viewButton).focus()
+    // The button is in a list that has closed.
+    if (!on && wasAt) (wasAt.checkVisibility() ? wasAt : layersButton).focus()
   }
 
-  /** On a phone, one thing at a time lies above the bar. Elsewhere, only the list of views and the form for a date would cover what opens. */
-  function makeRoom(from: 'menu' | 'search' | 'sheet' | 'views' | 'date') {
-    if (from !== 'views') modes.hidePopover()
-    if (from !== 'date') when.hidePopover()
+  /** One thing at a time opens from the bar. On a phone, the details are in the same place. */
+  function makeRoom(from: 'menu' | 'search' | 'sheet' | 'time') {
+    if (from !== 'time' && calendar.open) when.hidePopover()
     wasAt = null
     setClean(false)
-    if (layout !== 'tall') return
     if (from !== 'menu' && menu.open) menu.close(() => {})
     if (from !== 'search') search.close()
-    if (from !== 'sheet' && sheet) showSheet(null, false)
+    if (layout === 'tall' && from !== 'sheet' && sheet) showSheet(null, false)
   }
 
   /** One step back. False if there is nothing to leave. */
@@ -1906,7 +1912,7 @@ async function start() {
     else if (panel) closePanel()
     else if (row) overview()
     else if (ages) goNow()
-    else if (topic().kind !== 'none') dropName()
+    else if (topic().kind !== 'none' && layout !== 'tall') dropName()
     else return false
     return true
   }
@@ -1919,7 +1925,7 @@ async function start() {
 
   /** Where the system has a gesture or a button to go back, as on Android, that closes what lies open before it leaves the place. */
   let back: CloseWatcher | null = null
-  const opened = () => sheet !== null || covered() || clean || search.open
+  const opened = () => sheet !== null || menu.open || clean || search.open
   function watchBack() {
     const wanted = opened() && coarse.matches && 'CloseWatcher' in window
     if (wanted === (back !== null)) return
@@ -2032,20 +2038,33 @@ async function start() {
     return says
   }
 
+  /** To where somebody was before. The browser has the same step. */
+  function stepBack() {
+    const el = mainButton('back', from, () => history.back(), 'back')
+    el.ariaLabel = tr`Back to ${from}`
+    return el
+  }
+  /** On a phone, for whoever does not pull. */
+  const grip = button('', () => (low ? up() : down()), 'grip')
   function renderTitle() {
     const about = topic()
     // Without a name, its room stays free, or the whole view would move.
     titleBox.classList.toggle('nameless', about.kind === 'none')
+    // First, because it knows from where somebody has come.
+    tellAddress(about)
     const { content, update } = titleFor(about.kind === 'none' ? surroundings() : about)
     document.body.classList.toggle('row', about.kind === 'row')
     titleBox.classList.toggle('read', about.kind === 'guide')
     const points = about.kind === 'guide' ? guide!.of.stops[guide!.step].points : undefined
+    const pointed = bar.querySelector('.here') !== null
     for (const el of document.querySelectorAll(`.here, ${points ?? '.here'}`)) el.classList.toggle('here', points !== undefined && el.matches(points))
-    fill(titleBox, content)
+    if (bar.querySelector('.here')) rouse()
+    else if (pointed) doze()
+    fill(titleBox, [grip, ...(from && !['ride', 'flash', 'guide'].includes(about.kind) && !content.some((el) => el.textContent === from) ? [stepBack()] : []), ...content])
     titleBox.ariaLabel = titleBox.querySelector('h1')!.textContent
     refreshTitle = () => (nameOf(topic()) === nameOf(about) ? update() : renderTitle())
     update()
-    tellAddress(about)
+    if (low && speaks()) setLow(false)
   }
 
   // Taken now, because later the address is another one.
@@ -2066,7 +2085,8 @@ async function start() {
     const address = thing ? (isMet(thing.id) ? `${home}#${thing.id}` : `${home}${addressOf(thing.id)}/`) : route ? `${home}${route.address}/` : home
     if (left) {
       history.replaceState(left, '')
-      history.pushState({ entry: ++entry }, '', address)
+      from = leftName
+      history.pushState({ entry: ++entry, from }, '', address)
       kept.delete(entry)
       left = null
       unsaved = 1
@@ -2076,15 +2096,16 @@ async function start() {
 
   // ---- back and forward -------------------------------------------------------------------
   /** One place in the browser's history. All of it stays in the browser. */
-  interface Entry { entry: number; view?: string; guide?: { id: string; step: number; open: boolean } | null; /** Something is chosen, and its details, which would lie beside the view, are closed. */ closed?: boolean }
-  let { entry = 0 } = (history.state ?? {}) as Partial<Entry>
+  interface Entry { entry: number; /** The name of the place before. */ from?: string; view?: string; guide?: { id: string; step: number; open: boolean } | null; /** Something is chosen, and its details, which would lie beside the view, are closed. */ closed?: boolean }
+  let { entry = 0, from = '' } = (history.state ?? {}) as Partial<Entry>
   // From now on, a place without a state is a link that somebody has just opened. Nothing is written there until it has been read.
   if (!history.state) history.replaceState({ entry }, '')
   /** Places that somebody left by going back or ahead. By then, the browser no longer lets us write to them. */
   const kept = new Map<number, Entry>()
-  const entryNow = (): Entry => (awaited ? { ...awaited, entry } : { entry, view: writeView(viewNow()), guide: guide && { id: guide.of.id, step: guide.step, open: panel?.kind === 'guide' }, closed: panel !== null && 'id' in panel && layout === 'wide' && sheet !== 'details' })
+  const entryNow = (): Entry => (awaited ? { ...awaited, entry, from } : { entry, from, view: writeView(viewNow()), guide: guide && { id: guide.of.id, step: guide.step, open: panel?.kind === 'guide' }, closed: panel !== null && 'id' in panel && layout === 'wide' && sheet !== 'details' })
   /** What the place that somebody is about to leave looks like, until the next one has its address, or nothing has changed by the end of the trip. */
   let left: Entry | null = null
+  let leftName = ''
   /** While something happens that is no step of its own. */
   let quiet = false
   /** What this place is about while that is still on its way, or if it did not arrive: a view, or nothing if the address says it. Until somebody goes on, it must not become the place of what is on the screen. */
@@ -2105,6 +2126,7 @@ async function start() {
     if (sheet && layout === 'tall' && !quiet) showSheet(null, false)
     if (left || quiet || tour !== null || addressed === undefined) return
     left = entryNow()
+    leftName = (titleBox.querySelector('.to') ?? titleBox.querySelector('h1'))?.textContent ?? ''
   }
 
   /** The same, once it is no longer the browser's current place. */
@@ -2163,6 +2185,7 @@ async function start() {
     keep()
     entry = state.entry
     const at = kept.get(entry) ?? { ...state, entry }
+    from = at.from ?? ''
     // From here on, the browser has it again.
     kept.delete(entry)
     history.replaceState(at, '')
@@ -2185,21 +2208,26 @@ async function start() {
   function tell(el: HTMLElement, text: string, light = '') {
     if (el.dataset.says === text + light) return
     el.dataset.says = text + light
-    const words = node('span', '', text)
-    if (light) {
-      const time = node('span', 'time', glyph('light', tr('Light needs')), light)
-      // Wide, but nothing at the start of a new line.
-      words.append('\u2003', time)
-    }
-    el.replaceChildren(words)
+    el.replaceChildren(node('span', '', text, ...(light ? [text.endsWith('.') ? ' ' : '. ', node('span', 'time', tr`Light needs ${light}.`)] : [])))
   }
+
+  /** What runs by itself has the controls of time beside its name, and says how fast it goes. */
+  const runs = {
+    slower: iconButton('slower', tr('Slower, then backward'), () => shift(-1)),
+    play: iconButton('pause', tr('Pause'), () => togglePause()),
+    faster: iconButton('faster', tr('Faster, or forward again'), () => shift(1)),
+    pace: node('p'),
+  }
+  const transport = node('div', 'runs', ...Object.values(runs))
+  transport.role = 'group'
+  transport.ariaLabel = tr('Speed of time')
 
   function titleFor(about: Exclude<Topic, { kind: 'none' }>): { content: HTMLElement[]; update(): void } {
     const far = node('p', 'far')
     far.id = 'words'
     const waits = meanwhile()
     const act = (...all: HTMLElement[]) => node('div', 'act', ...all)
-    const detailsButton = (go: () => void) => mainButton('details', tr('Details'), go, 'details')
+    const detailsButton = (go: () => void) => mainButton('details', tr('Details'), go, 'details go')
     const actions = (...first: HTMLElement[]) => {
       const more = detailsButton(() => {
         if (sheet === 'details') return showSheet(null)
@@ -2208,7 +2236,7 @@ async function start() {
       })
       more.ariaExpanded = String(sheet === 'details')
       const runs = waits && waits.kind !== panel?.kind ? ({ ride: tr('ride'), flash: tr('flash'), guide: tr('tour') } as Record<string, string>)[waits.kind] : null
-      return [...first, more, ...(runs ? [iconButton('back', tr`Back to the ${runs}`, closePanel)] : [])]
+      return [more, ...first, ...(runs ? [iconButton('back', tr`Back to the ${runs}`, closePanel)] : [])]
     }
     const end = (name: string) => iconButton('close', name, closePanel)
     const agesButton = () => mainButton('ages', tr('Travel through time'), () => openAges())
@@ -2255,7 +2283,7 @@ async function start() {
             pull.hidden = !(back.hidden = look === 'home')
             if (ages) {
               set(back, tr('See it from the Sun'))
-              return tell(far, Math.abs(yearsNow()) < SOON ? tr('It falls apart over time, because each of its stars has its own way. Drag the line below, or press Play.')
+              return tell(far, Math.abs(yearsNow()) < SOON ? tr('It falls apart over time, because each of its stars has its own way. Drag the line of the years, or press Play.')
                 : tr`Its stars, ${lowered(whenIs(yearsNow()))}. The lines stay tied to them. Calculated from how they move today.`)
             }
             const span = tr`${sig(away[0], 2)} to ${sig(away.at(-1)!, 2)} light-years`
@@ -2277,7 +2305,7 @@ async function start() {
           const step = (by: 1 | -1) => iconButton(by < 0 ? 'back' : 'next', by < 0 ? tr('The mark before') : tr('The next mark'), () => { const next = timeline.next(by); if (next) goToEpoch(next) })
           const [before, after] = [step(-1), step(1)]
           return {
-            content: [when, far, act(before, after, view, ...actions())],
+            content: [when, far, act(transport, before, after, view, ...actions())],
             update() {
               set(when, whenIs(yearsNow()))
               set(view, fromHome() ? tr('Fly among the stars') : tr('See it from the Sun'))
@@ -2324,13 +2352,13 @@ async function start() {
         const others = id === 'earth' ? satellitesButton() : null
         const content = [heading(name, 'huge'), far, act(...actions(...(visit?.all ?? (id === 'sun' ? [] : [rideButton(id)]))), ...(isStar(id) ? [agesButton()] : []))]
         // From up close to a moon, its planet is hard to find.
-        if (parent && parent !== 'sun') {
+        if (parent && parent !== 'sun' && from !== info(parent).name) {
           const up = mainButton('overview', info(parent).name, () => select(parent), 'up')
           up.ariaLabel = tr`Go to ${called(parent)}`
           content[2].append(up)
         }
         // A dot leads back to what it circles.
-        if (satelliteOf(id)) content[2].append(mainButton('overview', info('earth').name, () => select('earth'), 'up'))
+        if (satelliteOf(id) && from !== info('earth').name) content[2].append(mainButton('overview', info('earth').name, () => select('earth'), 'up'))
         if (craft) content[2].append(craft.el)
         if (others) content[2].append(others)
         return {
@@ -2402,7 +2430,7 @@ async function start() {
         const ahead = wayOf(r).slice(1).filter(({ km }) => after(km) > (t - r.t0) * DAY).sort((a, b) => a.km - b.km)
         const looks = ([[tr('Look back'), true], [tr('Look ahead'), false]] as const).map(([label, back]) => ({ back, el: button(label, () => { r.back = back; lookAlong(); refreshTitle() }, 'text') }))
         return {
-          content: [heading(tr`Sunlight to ${called(r.to)}`, 'to'), elapsed, far, act(end(tr('End the ride')), ...looks.map((l) => l.el), ...actions())],
+          content: [heading(tr`Sunlight to ${called(r.to)}`, 'to'), elapsed, far, act(transport, ...looks.map((l) => l.el), ...actions(), end(tr('End the ride')))],
           update() {
             for (const { back, el } of looks) el.ariaPressed = String(r.back === back)
             const s = (t - r.t0) * DAY
@@ -2421,7 +2449,7 @@ async function start() {
         const elapsed = node('p', 'huge')
         elapsed.style.setProperty('--chars', '10')
         return {
-          content: [heading(tr`Flash from ${called(f.from)}`, 'to'), elapsed, far, act(end(tr('End the flash')), ...actions())],
+          content: [heading(tr`Flash from ${called(f.from)}`, 'to'), elapsed, far, act(transport, ...actions(), end(tr('End the flash')))],
           update() {
             const s = (t - f.t0) * DAY
             const next = f.arrivals[met]
@@ -2912,12 +2940,115 @@ async function start() {
     hintTimer = window.setTimeout(() => (hintBox.style.opacity = '0'), 8000)
   }
 
+  // ---- what steps back --------------------------------------------------------------------
+  const bar = $('#bar')
+  /** On a phone, the box at the lower edge is only as high as the name, or shows all about it. */
+  let low = false
+  /** Somebody has pulled it up, so it stays that way until they touch space. */
+  let pulledUp = false
+  let dozing = 0
+  let due = 0
+  /** Only of a mouse. After a tap, a phone goes on as if the finger were still there. */
+  let hovers = false
+  /** These have to say what they are for as long as they are in view: what is not true to scale, what is calculated, and what goes on by itself. */
+  const speaks = () => row !== null || ages || ['ride', 'flash', 'guide'].includes(topic().kind)
+  function setLow(on: boolean, by = 0) {
+    on &&= layout === 'tall' && !speaks() && !drawn()
+    if (on === low) return by ? sink(titleBox, by) : undefined
+    const before = titleBox.offsetHeight
+    low = on
+    document.body.classList.toggle('low', low)
+    grip.ariaLabel = low ? tr('Show more') : tr('Show less')
+    grip.ariaExpanded = String(!low)
+    refreshTitle()
+    measure()
+    sink(titleBox, titleBox.offsetHeight - before + by)
+  }
+  /** Something new is chosen, or the box has to say something. */
+  function showName() {
+    pulledUp = false
+    setLow(false)
+    doze(READ)
+  }
+  function rouse() {
+    clearTimeout(dozing)
+    due = 0
+    bar.classList.add('awake')
+  }
+  /** The words of the bar go, and on a phone all but the name, unless somebody is there. After a trip there is more time to read, and only a touch on space cuts that short. */
+  function doze(ms = REST) {
+    const at = performance.now() + ms
+    if (ms && at < due) return
+    clearTimeout(dozing)
+    due = at
+    dozing = window.setTimeout(() => {
+      due = 0
+      if (calendar.open || menu.open || hovers || bar.matches(':has(:focus-visible, .here)')) return
+      bar.classList.remove('awake')
+      if (!pulledUp && !titleBox.matches(':has(:focus-visible)')) setLow(true)
+    }, ms)
+  }
+  const [REST, READ] = [2500, 4200]
+  /** At the start, everybody sees what there is. */
+  function showBar() {
+    rouse()
+    doze(READ)
+  }
+  bar.addEventListener('pointerdown', rouse, true)
+  bar.addEventListener('pointerover', (e) => {
+    if (e.pointerType !== 'mouse') return
+    hovers = true
+    rouse()
+  })
+  bar.addEventListener('pointerleave', () => {
+    hovers = false
+    doze(600)
+  })
+  bar.addEventListener('focusin', (e) => { if ((e.target as Element).matches(':focus-visible')) rouse() })
+  bar.addEventListener('focusout', () => doze())
+  addEventListener('pointerup', () => doze())
+  /** Space needs no words, and gets the room at once. */
+  $('#view').addEventListener('pointerdown', () => {
+    pulledUp = false
+    gauge.fold(0)
+    doze(0)
+  })
+  /** Up from the name to all about it, and on to the details. */
+  function up(by = 0) {
+    pulledUp = true
+    if (low) return setLow(false, by)
+    const more = titleBox.querySelector<HTMLElement>('.details')
+    if (more && sheet === null) more.click()
+    else sink(titleBox, by)
+  }
+  function down(by = 0) {
+    pulledUp = false
+    if (speaks()) return sink(titleBox, by)
+    setLow(true, by)
+  }
+  const boxed = () => layout === 'tall'
+  const hang = (by: number) => { for (const el of [$('#scale'), $('#away'), $('#center')]) el.style.translate = by ? `0 ${by}px` : '' }
+  pulls(titleBox, { can: () => boxed(), up, down, moved: hang })
+  titleBox.addEventListener('click', (e) => { if (low && !(e.target as Element).closest('button, a')) up() })
+  /** What has opened comes up from where the box was. */
+  function raise(box: HTMLElement) {
+    if (boxed()) sink(box, box.offsetHeight - (low ? LOW_PX : titleBox.offsetHeight))
+  }
+  const LOW_PX = 72
+  /** Pulled down, it closes, and only the name is left. */
+  const pullsDown = (box: HTMLElement, close: () => void) => pulls(box, {
+    can: (on: Element) => boxed() && on.closest('.body, form, .years, #time, a, input') === null,
+    down(by: number) {
+      pulledUp = false
+      close()
+      low = false
+      setLow(true)
+      sink(titleBox, titleBox.offsetHeight - box.offsetHeight + by)
+    },
+  })
+
   // ---- menu and search --------------------------------------------------------------------
   let settings: Settings
-  /** Time was running along with the present when the menu opened. */
-  let present = false
-  /** The picture stands still behind the menu, unless something about it changed. */
-  let redraw = false
   const menu = new Menu({
     settings(s, changed) {
       settings = s
@@ -2927,13 +3058,8 @@ async function start() {
       scene.brightNights = s.night
       scene.corners = s.corners
       sound.on = s.sound
-      redraw = true
-      // Behind the open menu no time passes, and the clock and the buttons would wait for it.
-      if (changed === 'clock') sinceText = 1
       if (changed === 'satellites') switchSatellites()
       if (changed) showStates()
-      document.documentElement.classList.toggle('no-ruler', !s.scale)
-      if (changed === 'scale') measure()
       if (panel?.kind === 'body') render()
     },
     sources: () => showSheet('sources'),
@@ -2941,59 +3067,52 @@ async function start() {
     guide: startGuide,
     view: viewLink,
     share,
-    above: () => layout === 'tall',
-    opened() {
-      present = isNow()
-      // Behind the menu, nothing is written down, and some options load the page again.
+    views: () => looks,
+    ages: () => ages,
+    light: () => showSheet('light'),
+    sizes: () => lineUp(),
+    travel: () => openAges(),
+    hide: () => setClean(true),
+    opened(before) {
+      // Some options load the page again.
       save(1)
       held.clear()
-      tip.hidden = true
+      hideTip()
       sound.play('open')
       makeRoom('menu')
-      menuButton.ariaExpanded = 'true'
-      // No frame does it behind the menu.
       showStates()
       cover()
       watchBack()
+      if (!before) raise($('#menu'))
     },
     // The focus goes back to where it was, and that has to be there again.
-    closes: () => cover(false),
+    closes: () => cover(false, false),
     closed(more) {
-      if (present) t = now()
       if (!more) sound.play('close')
-      menuButton.ariaExpanded = 'false'
+      showStates()
       cover()
       watchBack()
+      doze()
     },
   })
-  const menuButton = $('#menu-button')
-  menuButton.ariaExpanded = 'false'
-  menuButton.addEventListener('click', () => {
-    if (!menu.open) return menu.show()
-    menu.close()
-    // The dialog says so later, and the button is heard now.
-    menuButton.ariaExpanded = 'false'
-  })
+  const [menuButton, layersButton] = [$('#menu-button'), $('#layers-button')]
+  /** The same button closes what it has opened. What the other one has opened gives way to it. */
+  function toggleMenu(section: 'Layers' | null) {
+    if (menu.open && (menu.section === 'Layers') === (section === 'Layers')) menu.close()
+    else menu.show(section)
+    showStates()
+  }
+  menuButton.addEventListener('click', () => toggleMenu(null))
+  layersButton.addEventListener('click', () => toggleMenu('Layers'))
 
   // ---- music ------------------------------------------------------------------------------
-  const playing = $('#playing')
-  let playingTimer = 0
   let toldLost = false
-  /** What is played shows for a moment when it begins. The menu always has it. */
-  function nowPlaying(track: Track | null, zone: Zone) {
-    if (music.lost && !toldLost) {
-      toldLost = true
-      say(tr('The music could not be loaded.'))
-    }
-    if (track?.file === playing.dataset.file) return
-    clearTimeout(playingTimer)
-    playing.hidden = !track
-    if (!track) return void delete playing.dataset.file
-    playing.dataset.file = track.file
-    playing.textContent = tr`${track.title} by ${ALBUMS[zone].by}`
-    playingTimer = window.setTimeout(() => (playing.hidden = true), 8000)
+  /** The menu has all tracks and their makers. */
+  function nowPlaying() {
+    if (!music.lost || toldLost) return
+    toldLost = true
+    say(tr('The music could not be loaded.'))
   }
-  playing.addEventListener('click', () => menu.show('Music'))
   function toggleMusic() {
     // It is on from the start, but silent until the first press. If this is the first one, somebody wants to hear it.
     if (settings.music && !music.playing) return music.start()
@@ -3027,6 +3146,7 @@ async function start() {
     { id: 'pass-710', name: 'Gliese 710', kind: 'A star that will pass close to the Sun', go: toPass },
     { id: 'tour-row', name: ROUTES[0].name, kind: 'Side by side', go: () => lineUp() },
     { id: 'date', name: tr('Go to a date'), key: 'Go to a date', kind: '1950 to 2100', also: 'Birthday Calendar Year Day', go: () => calendar.show(typed) },
+    { id: 'sign', name: tr('Your real star sign'), key: 'Your real star sign', kind: 'What the Sun stood in front of', also: 'Zodiac Horoscope Birthday', go: () => calendar.show(typed, true) },
     { id: 'swarm', name: tr('Satellites around Earth'), key: 'Satellites around Earth', kind: 'Option', go: () => { select('earth'); menu.set('satellites', true) } },
   ].map((trip) => ({ kind: 'Tour', key: trip.name, rank: 0.9, ...trip }))
   /** A date that somebody has typed into the search. */
@@ -3083,32 +3203,31 @@ async function start() {
 
   const iconButtons = [...document.querySelectorAll<HTMLButtonElement>('button[data-icon]')]
   for (const b of iconButtons) setIcon(b, b.dataset.icon as IconName)
-  const modeButtons = iconButtons.filter((b) => b.dataset.mode)
-  /** On a phone, a list that opens above the bar. */
-  const modes = $('#modes')
-  const viewButton = $('#view-button')
-  for (const b of modeButtons) b.addEventListener('click', () => {
-    modes.hidePopover()
-    setMode(b.dataset.mode as Mode)
+  /** The ways to look at space, for the list of layers. The tilted one has no button, only its key and its links. */
+  const modeButtons = ([['free', 'free', tr('3D'), '3'], ['top', 'top', tr('From above'), '1']] as const).map(([mode, name, words, key]) => {
+    const b = mainButton(name, words, () => setMode(mode), '')
+    Object.assign(b.dataset, { mode, key })
+    return b
   })
-  /** Whether what is pressed now belongs to the list. */
-  const listed = (el: EventTarget | null) => el instanceof Node && (modes.contains(el) || viewButton.contains(el))
-  // The keyboard has gone on, to something that the list would cover.
-  for (const el of [modes, viewButton]) el.addEventListener('focusout', ({ relatedTarget: next }) => { if (next && !listed(next)) modes.hidePopover() })
-  // A tap on space closes the list or the form, and does nothing else.
+  const looks = node('div', 'looks', ...modeButtons)
+  looks.role = 'group'
+  looks.ariaLabel = tr('Look from')
+  // A tap on space closes what has opened from the bar, and on a phone the details, too. It does nothing else.
   let closes = false
-  addEventListener('pointerdown', ({ target: on }) => { closes = (modes.matches(':popover-open') || when.matches(':popover-open')) && on instanceof Element && on.closest('#view, #labels') !== null }, true)
+  const lies = () => calendar.open || menu.open || drawn()
+  addEventListener('pointerdown', ({ target: on }) => { closes = lies() && on instanceof Element && on.closest('#view, #labels') !== null }, true)
   addEventListener('click', (e) => {
-    if (closes && e.detail) e.stopPropagation()
+    if (closes && e.detail) {
+      e.stopPropagation()
+      if (menu.open) menu.close()
+      else if (drawn()) {
+        showSheet(null)
+        setLow(true)
+      }
+    }
     closes = false
   }, true)
-  // Not `toggle`, which can come so much later that the press and the list would be heard one after the other.
-  modes.addEventListener('beforetoggle', ({ newState }) => {
-    if (newState === 'open') makeRoom('views')
-    viewButton.ariaExpanded = String(newState === 'open')
-    sound.play(newState === 'open' ? 'open' : 'close')
-  })
-  const [clock, when] = [$('#clock'), $('#when')]
+  const [clock, when, timeButton] = [$('#clock'), $('#when'), $('#time-button')]
   const calendar = new Calendar(when, {
     now: day,
     behind(date) {
@@ -3124,23 +3243,38 @@ async function start() {
       if (guide) guide.dated = true
       goToDate(date)
       sound.play('go')
-      // The focus is back on the clock, which would still say the old date.
-      set(clockTime, dates[settings.clock].format(dateAt(date)))
-      speak(clockTime.textContent!)
+      tellTime()
+      speak(clockTimes[0].textContent!)
       if (constellation) {
         seeFigure(constellation as FigureId)
         say(tr('This is where the Sun really was. The signs of horoscopes no longer match the constellations.'))
       }
       showStates()
     },
+    slide(date) {
+      if (guide) guide.dated = true
+      goToDate(date)
+      tellTime()
+    },
+    today() {
+      goNow()
+      sound.play('go')
+      tellTime()
+      showStates()
+    },
   })
-  // The keyboard has gone on, to something that the form could cover. The clock closes it by itself, and would only open it again.
-  when.addEventListener('focusout', ({ relatedTarget: next }) => { if (next instanceof Node && !when.contains(next) && !clock.contains(next)) when.hidePopover() })
+  // The keyboard has gone on, to something that the form could cover. Its buttons close it by themselves, and would only open it again.
+  when.addEventListener('focusout', ({ relatedTarget: next }) => { if (next instanceof Node && !when.contains(next) && ![clock, timeButton].some((b) => b.contains(next))) when.hidePopover() })
   when.addEventListener('beforetoggle', (e) => {
     const opens = (e as ToggleEvent).newState === 'open'
-    if (opens) makeRoom('date')
-    clock.ariaExpanded = String(opens)
+    if (opens) makeRoom('time')
+    for (const b of [clock, timeButton]) b.ariaExpanded = String(opens)
     sound.play(opens ? 'open' : 'close')
+    if (!opens) doze()
+  })
+  when.addEventListener('toggle', () => {
+    cover()
+    if (calendar.open) raise(when)
   })
   const toggleLight = () => {
     if (ride) return overview()
@@ -3158,8 +3292,6 @@ async function start() {
     sound.play(paused ? 'pause' : 'play')
     showStates()
   }
-  const VIEWS = { top: tr('Top'), iso: tr('Tilted'), free: tr('Free'), row: tr('Sizes') }
-  $('#turn').addEventListener('click', () => camera.turn(1))
   $('#slower').addEventListener('click', () => shift(-1))
   $('#faster').addEventListener('click', () => shift(1))
   $('#play').addEventListener('click', togglePause)
@@ -3167,35 +3299,27 @@ async function start() {
   const passOn = (from: HTMLElement, to: HTMLElement) => { if (document.activeElement === from) to.focus({ preventScroll: true }) }
   $('#now').addEventListener('click', () => {
     goNow()
-    passOn($('#now'), $('#play'))
+    passOn($('#now'), timeButton)
   })
-  $('#light').addEventListener('click', toggleLight)
   $('#center').addEventListener('click', () => {
     recenter()
     passOn($('#center'), titleBox)
   })
-  $('#share').addEventListener('click', share)
-  $('#hide').addEventListener('click', () => {
-    modes.hidePopover()
-    setClean(true)
-  })
 
   /** What the buttons show about the view and the time. */
   function showStates() {
-    const play = $('#play')
     const still = paused && !passage
     const state = still ? 'play' : 'pause'
-    if (play.dataset.icon !== state) {
+    for (const play of [$('#play'), runs.play]) {
+      if (play.dataset.icon === state) continue
       setIcon(play, state)
-      play.lastElementChild!.textContent = play.ariaLabel = still ? tr('Play') : tr('Pause')
+      play.ariaLabel = still ? tr('Play') : tr('Pause')
+      const word = play.querySelector('small')
+      if (word) word.textContent = play.ariaLabel
     }
     for (const b of modeButtons) b.ariaPressed = String(!ride && b.dataset.mode === camera.mode)
-    const light = $('#light')
-    // During a ride the name says what the button does, so it has no state of its own.
-    light.ariaPressed = ride ? null : String(sheet === 'light')
-    light.classList.toggle('on', ride !== null || sheet === 'light')
-    light.ariaLabel = ride ? tr('Light: leave the ride') : tr('Ride the light')
-    viewButton.ariaLabel = tr`View: ${VIEWS[ride ? 'free' : camera.mode]}`
+    menuButton.ariaExpanded = String(menu.open && menu.section !== 'Layers')
+    layersButton.ariaExpanded = String(menu.open && menu.section === 'Layers')
     const note = $('#music')
     const heard = settings.music ? 'music' : 'mute'
     if (note.dataset.icon !== heard) {
@@ -3209,7 +3333,7 @@ async function start() {
   tip.id = 'tip'
   tip.hidden = true
   document.body.append(tip)
-  const iconAt = (e: Event) => (e.target as Element).closest<HTMLElement>(layout === 'wide' ? '[data-icon], .stop[data-key], #clock' : '[data-icon], .stop[data-key], #clock, .swarm')
+  const iconAt = (e: Event) => (e.target as Element).closest<HTMLElement>(layout === 'wide' ? '[data-icon], .stop[data-key]' : '[data-icon], .stop[data-key], .swarm')
   /** Of the clock, not the date, which can be read there anyway. */
   const wordsOf = (b: HTMLElement) => b.ariaLabel ?? (b.querySelector('.unseen') ?? b).textContent
   function showTip(b: HTMLElement) {
@@ -3228,7 +3352,7 @@ async function start() {
   /** Pressed just now. Its name stays away until the pointer has been somewhere else, also when the button is made anew. */
   let pressed: string | null = null
   document.addEventListener('pointerover', (e) => {
-    const b = e.pointerType === 'mouse' && !menu.open ? iconAt(e) : null
+    const b = e.pointerType === 'mouse' ? iconAt(e) : null
     // A button that slides below a resting pointer was not pointed at.
     if (rests(e)) return b ? undefined : hideTip()
     if (!b || wordsOf(b) !== pressed) pressed = null
@@ -3238,7 +3362,7 @@ async function start() {
   document.addEventListener('click', (e) => { const b = iconAt(e); pressed = b && wordsOf(b) })
   document.addEventListener('focusin', (e) => {
     const b = iconAt(e)
-    if (b?.matches(':focus-visible') && !menu.open) showTip(b)
+    if (b?.matches(':focus-visible')) showTip(b)
     else hideTip()
   })
   for (const type of ['focusout', 'click', 'pointerleave']) document.addEventListener(type, hideTip)
@@ -3260,9 +3384,9 @@ async function start() {
       return
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return
-    // On top of everything, the browser closes it.
-    if (menu.open && layout === 'tall' && key === 'escape') return menu.close()
-    if (menu.open || e.target instanceof HTMLInputElement) return
+    if (menu.open && key === 'escape') return menu.close()
+    // In the menu, the keys belong to its lists.
+    if (menu.has(e.target) || e.target instanceof HTMLInputElement) return
     if (tour !== null) {
       if (key === 'tab' || key === 'shift') return
       e.preventDefault()
@@ -3293,18 +3417,16 @@ async function start() {
         // The line goes, and the keyboard goes on beside it.
         const inside = $('#ages').contains(document.activeElement)
         goNow()
-        if (inside) $('#play').focus({ preventScroll: true })
-      }, h: overview, g: toGalaxy, l: toggleLight, m: toggleMusic, c: share, r: () => strayed() && recenter(), t: () => (when.matches(':popover-open') ? when.hidePopover() : calendar.show()), u: () => setClean(!clean), f: () => startFlash(inFocus() ?? 'sun'),
+        if (inside) timeButton.focus({ preventScroll: true })
+      }, h: overview, g: toGalaxy, l: toggleLight, m: toggleMusic, c: share, r: () => strayed() && recenter(), t: () => (calendar.open ? when.hidePopover() : calendar.show()), v: () => toggleMenu('Layers'), u: () => setClean(!clean), f: () => startFlash(inFocus() ?? 'sun'),
       escape: () => {
-        // The browser closes the list of views and the form.
-        if (modes.matches(':popover-open') || when.matches(':popover-open')) return
+        // The browser closes it.
+        if (calendar.open) return
         // Otherwise the browser takes the same key press as a wish to close the menu again, or to go back once more.
         e.preventDefault()
         if (!goBack()) menu.show()
       },
     }
-    // Whatever a key opens would lie behind the list.
-    if (actions[key] && key !== 'escape' && key !== 't') for (const el of [modes, when]) el.hidePopover()
     if (key === '/') {
       e.preventDefault()
       search.show()
@@ -3322,7 +3444,7 @@ async function start() {
   // Pressed with a mouse or finger, a button gives the focus back. Otherwise Space would press it again instead of pausing. Not in the search, where all keys stay.
   addEventListener('click', (e) => {
     const focused = document.activeElement
-    if (e.detail && !menu.open && focused instanceof HTMLElement && focused.matches('button, summary') && !focused.closest('#search')) focused.blur()
+    if (e.detail && focused instanceof HTMLElement && focused.matches('button, summary') && !focused.closest('#search')) focused.blur()
   })
 
   let places: Placement[] = []
@@ -3330,6 +3452,9 @@ async function start() {
   let wide = FOV
   /** Screen position of the focus. It moves aside when something opens. */
   const center = { x: innerWidth / 2, y: innerHeight / 2 }
+  /** Less height than this is not worth moving the view for, px. Until there is more, it stays as it was. */
+  const LEAST = 170
+  let spare: { left: number; top: number; width: number; height: number } | null = null
   /** The part of the screen that no words and no controls cover for long. */
   function freeArea() {
     // The stylesheet decides where the title and the sheet go.
@@ -3337,13 +3462,17 @@ async function start() {
     const part = (left: number, top: number, right: number, bottom: number) => ({ left, top, width: right - left, height: Math.max(80, bottom - top) })
     if (tour !== null || clean) return part(0, 0, innerWidth, innerHeight)
     const box = (el: HTMLElement) => el.getBoundingClientRect()
-    const [title, floor] = [box(titleBox), box($('#scale')).top]
+    const [title, floor, top] = [box(titleBox), box($('#scale')).top, box(bar).bottom]
     // In the row every planet has to be seen, so nothing may cover it. A constellation is as wide as the screen, so it stands above the title, too.
     const inRow = camera.mode === 'row'
     // Below each other, the planets have their names beside them.
     const edge = innerWidth - (inRow && tall() ? namesWide() : 0)
-    if (layout === 'tall') return part(0, box($('#time')).bottom, edge, title.top - (inRow ? 12 : 0))
-    const top = box($('#views')).bottom
+    if (layout === 'tall') {
+      const sheets = [panelBox, $('#menu'), when].filter((el) => el.offsetHeight > 0)
+      const free = part(0, top, edge, Math.min(title.top, ...sheets.map((el) => box(el).top)) - (inRow ? 12 : 0))
+      // A list that covers nearly everything leaves the picture where it is.
+      return free.height < LEAST && spare?.width === free.width ? spare : (spare = free)
+    }
     // A stop of a tour needs the whole height, so the row stands beside its words.
     const above = inRow && !guide
     if (layout === 'flat') return part(sheet ? box(panelBox).right : above ? 0 : title.right, top, edge, above ? title.top : floor)
@@ -3406,19 +3535,18 @@ async function start() {
     gauge.update(shownAt(id, awayFrom(id)), shownAt(id, isPoint(id) ? 100 : reachOf(id) * 1.05), 2 * camera.tan * MAX_HEIGHT)
   }
   function tellScale() {
-    if (ride) return gauge.say('', tr('from the Sun'), '')
+    if (ride) return gauge.say('', tr('from the Sun'))
     // Who looks at a constellation from Earth would take the width at Earth for a width in the sky.
     gauge.quiet = figure() !== null && fromHome()
     const away = camera.perspective ? tr`at ${called(measured())}` : ''
-    // Light-years already say how long light needs.
-    gauge.say(away, away ? tr('top to bottom') : tr('from top to bottom'), gauge.km < LY_KM ? lightTime(gauge.km) : '', stopNow())
+    gauge.say(away, away ? tr('top to bottom') : tr('from top to bottom'), stopNow())
   }
 
   /** What labels keep clear of: the screen edge, all words and all controls. */
   let screen: Box = { l: 0, r: 0, t: 0, b: 0 }
   let blocked: Box[] = []
   let area = freeArea()
-  const solid = ['#panel', '#center', '#views', '#links', '#time', '#search', '#status', '#hint', '#playing', '#tour'].map((s) => $(s))
+  const solid = ['#panel', '#center', '#away', '#menu', '#when', '#bar', '#layers-button', '#search', '#status', '#hint', '#tour'].map((s) => $(s))
   /** Where the large name is, for the line that starts there. Null while there is none. */
   let nameBox: Box | null = null
   const wayBack = $('#center')
@@ -3433,12 +3561,17 @@ async function start() {
     const [beside, own] = [last?.getBoundingClientRect(), wayBack.getBoundingClientRect()]
     wayBack.classList.toggle('brief', Boolean(beside) && beside!.bottom > own.top && beside!.right + 6 > own.right - worded)
   }
+  // Each of them can be pulled down, too.
+  pullsDown($('#menu'), () => menu.close())
+  pullsDown(when, () => when.hidePopover())
+  pullsDown(panelBox, () => showSheet(null))
   function measure() {
     screen = { l: 0, r: innerWidth, t: 0, b: innerHeight }
     area = freeArea()
-    // On a phone, the time has a bar of its own above the view. Without controls, there are no bars at all.
-    const bare = tour !== null || clean
-    scene.show(bare || layout !== 'tall' ? 0 : area.top, bare ? innerHeight : $('#scale').getBoundingClientRect().top)
+    scene.show(0, innerHeight)
+    // What hangs on the upper edge of the box goes along with it.
+    const high = `${layout === 'tall' ? titleBox.offsetHeight : 0}px`
+    if (document.body.style.getPropertyValue('--drawer') !== high) document.body.style.setProperty('--drawer', high)
     cover()
     fitWayBack()
     const chart = figure()
@@ -3633,15 +3766,12 @@ async function start() {
     camera.flyTo(Math.max(camera.height, wide * length(sub(system.position(id, t), targetPosition()))))
   })
   const resize = () => {
-    // A wide window shows these buttons without a list.
-    modes.hidePopover()
     scene.resize(innerWidth, innerHeight)
-    redraw = true
     const before = layout
     measure()
     // Beside the view, the details may have opened by themselves. Nobody has asked for them to cover it.
     if (before === 'wide' && layout !== 'wide' && sheet === 'details') showSheet(null, false)
-    // Above the bar, or on top of everything: these two open one way or the other.
+    // These two open in another place.
     if ((before === 'tall') !== (layout === 'tall')) {
       if (menu.open) menu.close()
       search.close()
@@ -3661,8 +3791,9 @@ async function start() {
   const STROBE = 100 * DAY
 
   // ---- every frame ------------------------------------------------------------------------
-  const clockTime = $('#clock time')
-  const clockSpeed = $('#clock span')
+  /** The date stands in the sheet about the time, and in the sign beside the view while it is not the present. */
+  const [clockTimes, clockSpeeds] = [[$('#moment time'), $('#clock time')], [$('#moment span'), $('#clock span')]]
+  const tellTime = () => { for (const el of clockTimes) set(el, ages ? yearText() : dates[settings.clock].format(dateAt(t))) }
   /** In the time of the place where the visitor is. */
   const written = (hourCycle: Settings['clock']) => new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', hour: hourCycle === 'h12' ? 'numeric' : '2-digit', minute: '2-digit', hourCycle })
   const dates = { h12: written('h12'), h23: written('h23') }
@@ -3740,12 +3871,17 @@ async function start() {
     if (far && binoculars && !saveData) faint.need()
     else if (binoculars && amongStars() > 0.01) faint.expect()
     if (faint.table) faintGlow = calm() ? Number(binoculars) : Math.max(0, Math.min(1, faintGlow + (binoculars ? dt : -dt)))
-    const isCast = (b: Body) => (!plain || b.rank >= 4 || (chart && b.deep && b.id === labels.hovered)) && (chosen(b.id) || b.id === 'sun' || (b.deep ? far && !ages && isWide(b.id) : !far && !b.dot)) && (!ages || b.id === 'sun' || (isStar(b.id) && !isLost(b.id))) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || (orbitPx(b.id) > APART && isUp(b.id)))
+    const isWanted = (id: BodyId) => settings.probes || !isProbe(id) || chosen(id) || guide !== null || tour !== null
+    const isCast = (b: Body) => isWanted(b.id) && (!plain || b.rank >= 4 || (chart && b.deep && b.id === labels.hovered)) && (chosen(b.id) || b.id === 'sun' || (b.deep ? far && !ages && isWide(b.id) : !far && !b.dot)) && (!ages || b.id === 'sun' || (isStar(b.id) && !isLost(b.id))) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || (orbitPx(b.id) > APART && isUp(b.id)))
     cast = BODIES.filter(isCast)
     for (const b of MET) if (isCast(b)) cast.push(b)
     /** Asteroids and most probes wait until the camera is among them: seen from far out, their names would hide the planets. Arrokoth circles outside of the planets, so its name comes as early as theirs. */
     const early = ({ id, minor, leaving }: Body) => (minor || isProbe(id)) &&
       (stop && !leaving ? !chosen(id) && id !== guide!.of.probe : !system.around(id, t) && orbitPx(id) < 250)
+    /** What is chosen, with everything around it and what it circles. The rest steps back. */
+    const headOf = (id: BodyId) => { const { parent } = info(id); return parent && parent !== 'sun' ? parent : system.around(id, t) ?? id }
+    const family = selected() && !isDeep(selected()!) && tour === null ? headOf(selected()!) : null
+    const isAside = (id: BodyId) => family !== null && family !== 'sun' && id !== 'sun' && headOf(id) !== family
     const casted = new Set(cast.map((b) => b.id))
     for (const [id, solid] of scene.solids) if (!casted.has(id)) solid.show(0)
     const seen = cast.map((b) => {
@@ -3768,7 +3904,7 @@ async function start() {
       // Until its model is there, a spacecraft keeps its marker.
       const radius = w > 0 && !(b.model && !solid?.mesh.visible) ? (outlineOf(b.id) * pxPerKm) / w : 0
       const marked = target === b.id || selected() === b.id || (!blurred(b.id) && !early(b))
-      return { id: b.id, x: center.x + (v[0] * pxPerKm) / w, y: center.y - (v[1] * pxPerKm) / w, radius, visible: w > 1e-6 && marked }
+      return { id: b.id, x: center.x + (v[0] * pxPerKm) / w, y: center.y - (v[1] * pxPerKm) / w, radius, visible: w > 1e-6 && marked, aside: isAside(b.id) }
     })
     // A marker behind a globe is hidden, like the object itself. Measured on the line of sight and not on the
     // screen, because close to the ground the center of the globe can lie beside or behind the eye.
@@ -3821,7 +3957,7 @@ async function start() {
       const v = id && !ride && tour === null ? toView(system.position(id, t), focus, basis) : null
       const w = v ? 1 + v[2] * camera.k : 0
       framed = null
-      if (!id || !v || w < 1e-6) return lead.draw('', null, null, false, 1, 0, dt)
+      if (!id || !v || w < 1e-6) return lead.draw('', null, null, 1, 0, dt)
       const [x, y] = [center.x + (v[0] * pxPerKm) / w, center.y - (v[1] * pxPerKm) / w]
       const { rings } = info(id)
       const pole = rings && axesOf(id, t, system)[2]
@@ -3830,7 +3966,7 @@ async function start() {
       const spot = { x, y, w: reach(basis.right), h: reach(basis.up) }
       const seen = x - spot.w > 0 && x + spot.w < innerWidth && y - spot.h > 0 && y + spot.h < innerHeight && !blocked.some((b) => x > b.l && x < b.r && y > b.t && y < b.b)
       if (seen) framed = id
-      lead.draw(nameOf(about) + (ages ? hero ?? '' : ''), seen ? spot : null, nameBox, tall(), w / pxPerKm, pace, dt)
+      lead.draw(nameOf(about) + (ages ? hero ?? '' : ''), seen ? spot : null, tall() ? null : nameBox, w / pxPerKm, pace, dt)
     }
 
     /** Whether nothing is on the screen but the marker of what is in focus, or not even that. */
@@ -3855,7 +3991,7 @@ async function start() {
     function drawBorders() {
       const wanted = !ages && (!stop || [stop.about, stop.passes].some((id) => id && borderOf(id)))
       return outlines.draw(solar, settings.borders && !plain && !clean && wanted, {
-        eye, center, area, pxPerKm, inView, frame: f, fade: menu.open ? 1 : fade,
+        eye, center, area, pxPerKm, inView, frame: f, fade,
         strong: (id) => id === border() || id === labels.hovered,
         hasRoom: (id) => labels.hasRoom(id),
       })
@@ -3987,7 +4123,7 @@ async function start() {
       line.full += (Number(whole) - line.full) * fade
       if (Math.abs(whole ? 1 - line.full : line.full) < 0.01) line.full = Number(whole)
       drawn.mesh.visible = true
-      const rest = (kind === 'Dwarf planet' && !partner) || (isProbe(id) && !b.leaving) ? 0.45 : 0.8
+      const rest = ((kind === 'Dwarf planet' && !partner) || (isProbe(id) && !b.leaving) ? 0.25 : 0.4) * (isAside(of) ? 0.5 : 1)
       const strength = (rest + (1 - rest) * line.full) * aids
       const center = path.center(t)
       if ((info(of).parent || isLow(of)) && blurred(of)) {
@@ -4011,12 +4147,12 @@ async function start() {
     }
 
     // Behind the open menu no time passes, but its switches show at once.
-    if (!ages) belts.draw(t, settings.belts && !chart, group(), aids, camera.height, Math.max(1, Math.abs(1 + toView([0, 0, 0], focus, basis)[2] * camera.k)) / pxPerKm, menu.open ? 1 : fade, f)
+    if (!ages) belts.draw(t, settings.belts && !chart, group(), aids, camera.height, Math.max(1, Math.abs(1 + toView([0, 0, 0], focus, basis)[2] * camera.k)) / pxPerKm, fade, f)
 
-    if (!ages) smallMoons?.draw(t, settings.belts && !plain && !clean, rate() / DAY, (planet, km) => (km * pxPerKm) / (k * length(sub(system.position(planet, t), eye))), menu.open ? 1 : fade, f)
+    if (!ages) smallMoons?.draw(t, settings.belts && !plain && !clean, rate() / DAY, (planet, km) => (km * pxPerKm) / (k * length(sub(system.position(planet, t), eye))), fade, f)
 
     const earth = system.position('earth', solar)
-    if (!ages) satellites.draw(t, settings.satellites && !chart && !plain && tour === null ? aids : 0, rate(), camera.height, Math.max(0.1, 1 + toView(earth, focus, basis)[2] * camera.k) / pxPerKm, menu.open ? 1 : fade, f, earth)
+    if (!ages) satellites.draw(t, settings.satellites && !chart && !plain && tour === null ? aids : 0, rate(), camera.height, Math.max(0.1, 1 + toView(earth, focus, basis)[2] * camera.k) / pxPerKm, fade, f, earth)
     watchSatellites()
 
     front.mesh.visible = flash !== null && !clean
@@ -4099,7 +4235,7 @@ async function start() {
     column = down ? named : []
     labels.update(named, null, null, screen, blocked, dt)
     signs.update([], center, screen, blocked)
-    lead.draw('', null, null, false, 1, 0, dt)
+    lead.draw('', null, null, 1, 0, dt)
     sky.draw(t, f, 0, null, 0, 0, false, false, false, false)
     scene.render(f, false)
   }
@@ -4159,13 +4295,11 @@ async function start() {
     requestAnimationFrame(tick)
     // The timer of the frames can stand still while a device sleeps, the clock does not.
     const slept = (Date.now() - lastClock) / 1000
-    const passed = menu.open ? 0 : slept > 1 ? slept : Math.max(0, ms - last) / 1000
+    const passed = slept > 1 ? slept : Math.max(0, ms - last) / 1000
     const dt = Math.min(0.1, passed)
     // The first frame afterwards can still carry a time from before.
     last = slept > 1 ? performance.now() : ms
     lastClock = Date.now()
-    if (menu.open && !redraw) return
-    redraw = false
 
     // Real time stays true through a pause in the background. Faster time would jump, so it waits.
     if (waiting && !camera.travels) waiting = false
@@ -4246,15 +4380,18 @@ async function start() {
     sinceText += dt
     if (sinceText > 0.1) {
       sinceText = 0
-      set(clockTime, ages ? yearText() : dates[settings.clock].format(dateAt(t)))
-      if (clockTime.dataset.room !== rooms[settings.clock]) clockTime.dataset.room = rooms[settings.clock]
+      tellTime()
+      if (clockTimes[1].dataset.room !== rooms[settings.clock]) clockTimes[1].dataset.room = rooms[settings.clock]
+      calendar.follow()
       if (ages) {
         meetHero()
         timeline.say()
       }
       const speed = speeds()[Math.abs(gear) - 1][1]
       const pace = passage ? '' : paused ? tr('Paused') : ride ? (ride.speed === 1 ? '' : tr`${ride.speed}× real time`) : gear < 0 ? tr`Backward: ${speed.toLowerCase()}` : gear > 1 || ages ? speed : ''
-      set(clockSpeed, pace)
+      set(clockSpeeds[0], pace || tr('Real time'))
+      set(clockSpeeds[1], pace)
+      set(runs.pace, pace || (ride ? tr('As fast as light') : passage ? '' : tr('Real time')))
       // The button with the clock is silent, or it would never stop.
       if (!passage && pace !== heard.pace) {
         heard.pace = pace
@@ -4264,9 +4401,8 @@ async function start() {
       showStates()
       outgrow()
       if (unnamed !== nameOf(surroundings())) unnamed = ''
-      $('#turn').hidden = camera.mode !== 'iso'
       $('#center').hidden = !strayed()
-      $('#now').classList.toggle('off', isNow())
+      $('#away').hidden = isNow() || ages || ride !== null || flash !== null
       refreshTitle()
       if (!camera.travels) left = null
       refreshSheet()
@@ -4329,6 +4465,7 @@ async function start() {
   /** Somebody has opened a link while the page runs. */
   function readLink() {
     keep()
+    from = ''
     history.replaceState({ entry: ++entry }, '')
     kept.delete(entry)
     readAddress(location)
@@ -4352,6 +4489,7 @@ async function start() {
     else hint(WELCOME)
   }
   clearTimeout(hintTimer)
+  showBar()
   for (const type of ['pointerdown', 'keydown', 'wheel']) addEventListener(type, fadeHint, { once: true })
   requestAnimationFrame((ms) => {
     tick(ms)
