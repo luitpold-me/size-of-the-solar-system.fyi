@@ -125,9 +125,9 @@ test('light that has arrived says how long it took, and offers the next ride on 
   await page.evaluate(() => window.app.setTime(9800))
   const box = page.locator('#title')
   /** Ends a ride as time would, and gives how many minutes it took. */
-  const arrive = async (name: string) => {
-    await expect(title(page)).toHaveText(`Sunlight to ${name}`)
-    await page.evaluate(() => window.app.setTime(window.app.t + 0.95))
+  const arrive = async (name: string, called = name) => {
+    await expect(title(page)).toHaveText(`Sunlight to ${called}`)
+    await page.evaluate(() => window.app.setTime(window.app.t + 1.02))
     await expect(title(page)).toHaveText(name)
     await expect(box.locator('.huge small')).toHaveText('from the Sun')
     const [, h = '0', min] = /^(?:(\d+) h )?(\d+) min/.exec((await box.locator('p.huge').textContent())!)!
@@ -144,6 +144,15 @@ test('light that has arrived says how long it took, and offers the next ride on 
   expect(jupiter).toBeGreaterThan(40)
   expect(jupiter).toBeLessThan(46)
   await expect(box.getByRole('button', { name: 'Ride to Saturn' })).toBeVisible()
+  // From a moon, it is not the planet that the moon circles.
+  await page.evaluate(() => window.app.startRide('moon'))
+  expect(await arrive('Moon', 'the Moon')).toBe(8)
+  await expect(box.getByRole('button', { name: 'Ride to Mars' })).toBeVisible()
+  // The last one has none ahead, but says how long it took all the same.
+  await page.evaluate(() => window.app.startRide('voyager1'))
+  expect(await arrive('Voyager 1')).toBeGreaterThan(20 * 60)
+  await expect(box.getByRole('button', { name: /^Ride to/ })).toHaveCount(0)
+  await expect(box).toContainText('from Earth. Light needs')
   // Something else and back, and it is a planet like any other.
   await page.evaluate(() => window.app.select('earth'))
   await expect(title(page)).toHaveText('Earth')

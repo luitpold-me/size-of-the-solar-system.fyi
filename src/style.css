@@ -420,7 +420,6 @@ body:has(> #search:not([hidden])) #ages .flag { --from: calc(min(380px, 60vw) + 
 .touring :is(#bar, #dusk, #title, #scale, #ages, #messages, #panel, #center, #away) { visibility: hidden; }
 /* Nobody can turn a view that flies by itself. */
 .touring #view { pointer-events: none; }
-.touring #view { pointer-events: none; }
 #tour { position: fixed; inset: auto 0 calc(28px + var(--low)); z-index: 2; display: grid; justify-items: center; padding-inline: 20px; text-align: center; pointer-events: none; }
 #tour p { padding: 2px 14px; background: var(--plate); text-wrap: balance; }
 #tour-line { max-width: 720px; font-size: 22px; font-weight: 300; }
@@ -615,6 +614,8 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #title :is(.act, .act p) { background: none; }
   /* Two beside each other, so that a thumb finds them in the same places everywhere. */
   .act, #panel .act { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  /* The last one takes the whole row if nothing stands beside it, unless it is the only one. */
+  .act > :nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(:nth-child(1 of :not([hidden]))) { grid-column: 1 / -1; }
   #title .act { margin-top: 12px; }
   :is(#title, #panel) .act > * { justify-content: center; min-width: 0; padding: 4px 8px; line-height: 1.2; text-align: center; text-wrap: balance; white-space: normal; }
   #title .act > .runs { padding: 0; }
@@ -632,8 +633,8 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* Below what they are about, which stands in the middle. */
   #panel:not(.whole) { max-height: max(36dvh, 232px); }
   #panel:not(.whole) .body { touch-action: none; }
-  /* Pulled up, they leave no gap below. */
-  :is(#title, #panel)::after { content: ''; position: absolute; top: 100%; left: 0; width: 100%; height: 100dvh; background: var(--ground); }
+  /* Pulled up, they leave no gap below. Shadows, because anything else there would be something to scroll to. */
+  :is(#title, #panel) { box-shadow: 0 60px var(--ground), 0 120px var(--ground), 0 180px var(--ground), 0 240px var(--ground), 0 300px var(--ground); }
   .drawn :is(#title, #scale, #ages, #center, #away) { visibility: hidden; }
   :is(#menu, #when, #panel) > :is(header, .grip, #moment) { touch-action: none; }
   :is(#menu, #when) header { min-height: 44px; margin: 0; padding: 0 var(--in) 0 calc(var(--in) - 12px); }

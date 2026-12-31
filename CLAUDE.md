@@ -24,6 +24,9 @@ npm run check           # types, unit tests and build. Must pass before every co
 npm run test:browser    # interactions in real browsers, needs `npx playwright install` once
 ```
 
+Every push also runs the browser tests on GitHub, in all three engines at once (`.github/workflows/browsers.yml`). Tests
+that need a smooth picture carry the tag `@local` and only run on a computer with a graphics card.
+
 `npm run data:*` rebuilds the data from its sources. Generated, never edited by hand: `src/data/*.json`,
 `src/data/*.bin`, `src/textures/*`, `tests/fixtures/*.json`, `public/preview.jpg`, `public/icon.png`,
 `docs/pictures/*`.

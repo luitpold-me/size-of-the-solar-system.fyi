@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { ALBUMS } from '../../src/albums.ts'
-import { expect, frames, openMenu, start, test } from './app.ts'
+import { closeMenu, expect, frames, openMenu, start, test } from './app.ts'
 
 test.use({ music: true })
 
@@ -163,7 +163,7 @@ test('the options say what is playing, and their switch and the key say the same
   await expect(lever).toHaveAttribute('aria-checked', 'false')
   await expect.poll(() => loud(page)).toBeLessThan(1e-3)
   await expect(makers).toHaveText('Music and its makers')
-  await page.keyboard.press('Escape')
+  await closeMenu(page)
   await page.keyboard.press('m')
   await openMenu(page, 'Options')
   await expect(lever).toHaveAttribute('aria-checked', 'true')

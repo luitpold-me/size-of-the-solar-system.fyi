@@ -115,7 +115,9 @@ test('the main actions are half as wide as the box, two beside each other', asyn
   for (const [id, name] of [['earth', 'Earth'], ['titan', 'Titan'], ['voyager1', 'Voyager 1']] as [BodyId, string][]) {
     await select(page, id)
     await expect(title(page)).toHaveText(name)
-    for (const [i, part] of (await parts()).entries()) expect(part, `${id} ${i}`).toEqual([i % 2 ? 16 + half + 8 : 16, half, true])
+    const all = await parts()
+    // The last one has the whole row for itself if nothing stands beside it.
+    for (const [i, part] of all.entries()) expect(part, `${id} ${i}`).toEqual([i % 2 ? 16 + half + 8 : 16, i > 0 && i % 2 === 0 && i === all.length - 1 ? 390 - 2 * 16 : half, true])
   }
   await page.evaluate(() => window.app.startRide('mars'))
   await expect(title(page)).toHaveText('Sunlight to Mars')
@@ -173,6 +175,9 @@ test('what somebody scrolls to or unfolds brings up all of the details', async (
   await open('mars', 'Mars')
   await page.mouse.move(200, 760)
   await page.mouse.wheel(0, 120)
+  await expect.poll(tall).toBeGreaterThan(420)
+  await open('earth', 'Earth')
+  await panel.locator('h1').tap()
   await expect.poll(tall).toBeGreaterThan(420)
   await open('saturn', 'Saturn')
   const part = panel.locator('summary').first()
@@ -347,29 +352,109 @@ test('at another date, the clock says so, and leads back to today', async ({ pag
   await expect(sign).toBeHidden()
 })
 
-test('what is chosen stands in the middle of the screen, whatever opens or closes', async ({ page }) => {
+/** The middle of what the box leaves free, below the bar. */
+const middle = (page: Page) => page.evaluate(() => {
+  const box = ['#panel', '#menu', '#when', '#title'].map((s) => document.querySelector<HTMLElement>(s)!).find((el) => el.offsetHeight > 0)!
+  return (document.querySelector('#bar')!.getBoundingClientRect().bottom + innerHeight - box.offsetHeight) / 2
+})
+
+test('what is chosen stands in the middle of the room that the box leaves free', async ({ page }) => {
   await start(page, 'free')
   await select(page, 'saturn')
-  const still = async (what: string) => {
-    await frames(page, 6)
-    const { x, y } = await place(page, 'saturn')
-    expect(Math.hypot(x - 195, y - 422), what).toBeLessThan(1)
-  }
   await expect.poll(() => page.evaluate(() => window.app.camera.travels)).toBe(false)
-  await still('up')
+  const y = async () => (await place(page, 'saturn')).y
+  const centered = async (what: string) => {
+    await frames(page, 6)
+    expect(Math.abs((await place(page, 'saturn')).x - 195), what).toBeLessThan(1)
+    expect(Math.abs((await y()) - (await middle(page))), what).toBeLessThan(1)
+  }
+  await centered('up')
+  const up = await y()
   await pull(page, '#title', 90)
   await isLow(page)
-  await still('small')
+  await centered('small')
+  expect(await y()).toBeGreaterThan(up + 40)
+  // The ruler unfolds under the thumb. That is no reason to move anything.
+  const small = await y()
   await page.locator('#scale .flag p').tap()
   await expect(page.locator('#scale.small')).toHaveCount(0)
-  await still('ruler')
-  for (const button of ['#layers-button', '#time-button', '#menu-button']) {
-    await page.locator(button).tap()
-    await still(button)
-  }
-  await page.locator('#menu-button').tap()
+  await frames(page, 6)
+  expect(await y()).toBeCloseTo(small, 0)
+  await page.locator('#time-button').tap()
+  await centered('the time')
+  await page.locator('#time-button').tap()
   await openDetails(page)
-  await still('details')
+  await centered('the first details')
+  // What covers nearly everything leaves it where it is.
+  const before = await y()
+  await openMenu(page, 'Options')
+  await frames(page, 6)
+  expect(await y()).toBeCloseTo(before, 0)
+})
+
+test('a line of text more or less does not move the view', async ({ page }) => {
+  await start(page, 'free')
+  await select(page, 'mars')
+  await expect.poll(() => page.evaluate(() => window.app.camera.travels)).toBe(false)
+  await frames(page, 6)
+  const [y, tall] = [(await place(page, 'mars')).y, await high(page)]
+  await box(page).locator('.far').evaluate((el) => (el.style.paddingBottom = '22px'))
+  await page.evaluate(() => dispatchEvent(new Event('resize')))
+  await frames(page, 6)
+  expect(await high(page)).toBeCloseTo(tall + 22, 0)
+  expect((await place(page, 'mars')).y).toBeCloseTo(y, 0)
+})
+
+test.describe('with motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } })
+  test('the middle moves there in one go, without a jump and without turning back', async ({ page }) => {
+    await start(page, 'free')
+    await select(page, 'mars')
+    await expect.poll(() => page.evaluate(() => window.app.camera.travels), { timeout: 15_000 }).toBe(false)
+    await page.waitForTimeout(1500)
+    const from = (await place(page, 'mars')).y
+    const way = await page.evaluate(async () => {
+      const all: number[] = []
+      document.querySelector<HTMLElement>('#title .details')!.click()
+      for (const end = performance.now() + 2500; performance.now() < end;) {
+        await new Promise(requestAnimationFrame)
+        all.push(window.app.places.find(({ id }) => id === 'mars')!.y)
+      }
+      return all
+    })
+    expect(way.at(-1)).toBeCloseTo(await middle(page), 0)
+    expect(from - way.at(-1)!).toBeGreaterThan(50)
+    for (const [i, y] of way.entries()) if (i) expect(y).toBeLessThan(way[i - 1] + 0.1)
+  })
+})
+
+test('a box goes no higher than what it has to show, and leaves no gap below it', async ({ page }) => {
+  await start(page, 'free')
+  await select(page, 'mars')
+  /** Holds it high above its place, and says where its edges are then. */
+  const lift = async (from: string, on: string) => {
+    const before = (await page.locator(on).boundingBox())!
+    await pull(page, from, -400, false)
+    const { up, ground } = await page.locator(on).evaluate((el) => {
+      const { top, bottom } = el.getBoundingClientRect()
+      // What it brings along to stand on.
+      const shadow = getComputedStyle(el).boxShadow
+      return { up: top, ground: bottom + Math.max(0, ...[...shadow.matchAll(/([\d.]+)px/g)].map(([, px]) => Number(px))) }
+    })
+    await page.evaluate(() => dispatchEvent(new PointerEvent('pointercancel', { pointerId: 7, isPrimary: true, pointerType: 'touch' })))
+    expect(ground, on).toBeGreaterThanOrEqual(844)
+    return before.y - up
+  }
+  // To where the first details begin, and from there to where all of them do.
+  expect(await lift('#title', '#title')).toBeCloseTo(0.36 * 844 - (await high(page)), -1)
+  await openDetails(page)
+  const [half, all] = [(await page.locator('#panel').boundingBox())!.height, await page.locator('#panel').evaluate((el) => { el.classList.add('whole'); const { height } = el.getBoundingClientRect(); el.classList.remove('whole'); return height })]
+  expect(await lift('#panel header', '#panel')).toBeCloseTo(all - half, -1)
+  await page.locator('#panel .close').tap()
+  for (const [button, on] of [['#menu-button', '#menu'], ['#time-button', '#when']]) {
+    await page.locator(button).tap()
+    expect(await lift(`${on} header`, on), on).toBe(0)
+  }
 })
 
 test('probes can be switched off, and one that somebody picks is still there', async ({ page }) => {
@@ -389,11 +474,12 @@ test('next to what is chosen, everything else steps back', async ({ page }) => {
   const aside = () => page.locator('.label.seen.aside').allTextContents()
   await frames(page, 10)
   expect(await aside()).toEqual([])
+  await page.evaluate(() => window.app.setTime(9800))
   await select(page, 'jupiter')
   // Far enough away to see other planets, too.
   await page.evaluate(() => window.app.camera.jump(3e9))
   await frames(page, 30)
-  expect(await aside()).toContain('Saturn')
+  expect(await aside()).toContain('Mars')
   expect(await aside()).not.toContain('Sun')
   expect(await aside()).not.toContain('Jupiter')
 })

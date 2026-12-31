@@ -21,7 +21,7 @@ import { borderOf, type BorderId } from './borders.ts'
 import { Brackets } from './brackets.ts'
 import { basisOf, Camera, centerAt, depthOf, FOV, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toView, wayOut, type Mode } from './camera.ts'
 import { Craft, Hangar, SIDES } from './craft.ts'
-import { pulls, sink } from './drawer.ts'
+import { ENOUGH, pulls, sink } from './drawer.ts'
 import { Dust } from './dust.ts'
 import { loadCurves, type Curve, type EphemerisManifest, type SetsMeta, type Vec3 } from './ephemeris.ts'
 import { SOURCES, absence, dayOf, facts, formatAu, formatDuration, formatFar, lightTime, monthOf, nightNotes, noteOf, orbitFacts, orbitNotes, roughly, shortDay, starSort, yearLeft, type Fact } from './facts.ts'
@@ -1270,7 +1270,8 @@ async function start() {
   skip.addEventListener('click', () => endTour())
   /** Only that button ends the flight, because a tap or a turn of the wheel happens by accident. Everything else points to it. */
   function pointToSkip() {
-    if (!calm()) skip.animate([{ background: '#fff', color: '#000' }, {}], { duration: 900, easing: 'ease-in' })
+    const lit = { background: '#fff', color: '#000' }
+    skip.animate([lit, calm() ? lit : {}], { duration: 900, easing: 'ease-in' })
   }
   addEventListener('pointerup', (e) => { if (tour !== null && !(e.target as Element).closest?.('button')) pointToSkip() })
   // Before anything else hears of it, and would zoom.
@@ -1665,8 +1666,9 @@ async function start() {
   /** The next stop for the light of the Sun: the planets, Pluto, and what is the farthest away of all that people have built. */
   const AHEAD_OF_LIGHT: BodyId[] = [...BODIES.filter((b) => b.kind === 'Planet').map((b) => b.id), 'pluto', 'voyager1']
   function nextRide({ at, seconds }: { at: BodyId; seconds: number }) {
-    return AHEAD_OF_LIGHT.filter((id) => id !== at && system.has(id) && system.exists(id, t))
-      .map((id) => ({ id, seconds: system.sunlight(id, t) })).filter((x) => x.seconds > seconds).sort((a, b) => a.seconds - b.seconds)[0]
+    // Not the planet of a moon, which is as good as there already, and none that the data ends for on the way.
+    return AHEAD_OF_LIGHT.filter((id) => id !== at && id !== info(at).parent && system.has(id) && system.exists(id, t))
+      .map((id) => ({ id, seconds: system.aimLight(id, t, outlineOf(id))?.seconds ?? 0 })).filter((x) => x.seconds > seconds).sort((a, b) => a.seconds - b.seconds)[0]
   }
 
   function arrive() {
@@ -2550,17 +2552,16 @@ async function start() {
           update: () => tell(far, wayText(id)),
         }
         // In the same places as on the ride: how long it took, and which one could be next.
-        const next = arrival?.at === id ? nextRide(arrival) : null
-        if (arrival && next) {
-          const { seconds, t: then } = arrival
-          const took = node('p', 'huge took', formatDuration(seconds), ' ', node('small', '', tr('from the Sun')))
-          took.style.setProperty('--chars', String(formatDuration(seconds).length))
+        const came = arrival?.at === id ? arrival : null
+        const took = node('p', 'huge took', came ? formatDuration(came.seconds) : '', ' ', node('small', '', tr('from the Sun')))
+        const next = came && nextRide(came)
+        if (came && next) {
           const on = mainButton('light', tr`Ride to ${called(next.id)}`, () => startRide(next.id), 'go')
           return {
             content: [heading(name, 'huge'), took, far, act(on, ...actions())],
             update() {
               // By then, it is somewhere else.
-              if (Math.abs(t - then) > 1) {
+              if (Math.abs(t - came.t) > 1) {
                 arrival = null
                 return renderTitle()
               }
@@ -2583,7 +2584,7 @@ async function start() {
         if (craft) rest.push(craft.el)
         if (others) rest.push(others)
         return {
-          content: [heading(name, 'huge'), far, act(...actions(...(visit?.all ?? (id === 'sun' ? [] : [rideButton(id)]))), ...rest)],
+          content: [heading(name, 'huge'), ...(came ? [took] : []), far, act(...actions(...(visit?.all ?? (id === 'sun' ? [] : [rideButton(id)]))), ...rest)],
           update() {
             craft?.update()
             const km = system.distance(id === 'earth' ? 'moon' : id, 'earth', t)
@@ -3210,21 +3211,32 @@ async function start() {
     gauge.fold(0)
     doze(0)
   })
+  /** How far a finger holds the box above its place while something else takes over from it, px. */
+  let lifted = 0
   /** Up from the name to all about it, and on to the details. */
   function up(by = 0) {
     if (low) return setLow(false, by)
     const more = titleBox.querySelector<HTMLElement>('.details')
-    if (more && sheet === null) more.click()
-    else sink(titleBox, by)
+    if (more && sheet === null) {
+      lifted = by
+      more.click()
+      lifted = 0
+    } else sink(titleBox, by)
   }
   const down = (by = 0) => setLow(true, by)
+  /** How much of the height of the screen the first details take, as in the stylesheet. */
+  const DETAILS = 0.36
   const boxed = () => layout === 'tall'
   const hang = (by: number) => { for (const el of [$('#scale'), $('#ages'), $('#center')]) el.style.translate = by ? `0 ${by}px` : '' }
-  pulls(titleBox, { can: () => boxed(), up, down, moved: hang })
+  pulls(titleBox, {
+    can: () => boxed(), up, down, moved: hang,
+    // Up to where the next step stands: all about the name, or the first details.
+    room: () => (low ? full - titleBox.offsetHeight : titleBox.querySelector('.details') ? Math.max(ENOUGH, DETAILS * innerHeight - titleBox.offsetHeight) : 0),
+  })
   titleBox.addEventListener('click', (e) => { if (low && !(e.target as Element).closest('button, a')) up() })
   /** What has opened comes up from where the box was. */
   function raise(box: HTMLElement) {
-    if (boxed()) sink(box, box.offsetHeight - titleBox.offsetHeight)
+    if (boxed()) sink(box, box.offsetHeight - titleBox.offsetHeight + lifted)
   }
   /** Pulled down, it closes, and the box is as it was before. */
   const pullsDown = (box: HTMLElement, close: () => void) => pulls(box, {
@@ -3624,7 +3636,7 @@ async function start() {
       if (key === 'escape') {
         e.preventDefault()
         endTour()
-      } else if (key.length === 1 && !document.activeElement?.matches('button')) pointToSkip()
+      } else if (!/^(tab|shift|control|alt|meta)$/.test(key) && !document.activeElement?.matches('button')) pointToSkip()
       return
     }
     // Somebody looks for the controls, and there is only one.
@@ -3708,9 +3720,10 @@ async function start() {
     if (layout === 'tall') {
       // The planets side by side have to be seen as a whole, above the box as it is when it shows its words.
       if (inRow) return part(0, top, edge, (low ? innerHeight - full : title.top) - 12)
-      // Everything else stands in the middle of the screen, and stays there whatever opens or closes below it.
-      const height = Math.max(LEAST, innerHeight - 2 * BOX)
-      return part(0, (innerHeight - height) / 2, innerWidth, (innerHeight + height) / 2)
+      // Everything else stands in the middle of what the box leaves free, and moves there when that opens or closes. What covers nearly all leaves it where it is.
+      const free = innerHeight - top - boxHeight() - (ages || ride ? LINE : 0)
+      if (free >= LEAST || !spare || spare.width !== innerWidth) spare = part(0, top, innerWidth, top + Math.max(LEAST, free))
+      return spare
     }
     // A stop of a tour needs the whole height, so the row stands beside its words.
     const above = inRow && !guide
@@ -3720,6 +3733,20 @@ async function start() {
     // The title stands on the left, so the middle of the rest is a bit further right.
     return part(right * 0.1, (innerHeight - floor) / 2, right, (innerHeight + floor) / 2)
   }
+  /** The room above the box of a phone, as long as that leaves enough. */
+  let spare: { left: number; top: number; width: number; height: number } | null = null
+  /** What the box shows, and how high it was when that began, px. A line of text that comes or goes is no reason to move the view. */
+  const standing = { on: '', high: 0 }
+  function boxHeight() {
+    const box = [panelBox, $('#menu'), when].find((el) => el.offsetHeight > 0) ?? titleBox
+    const on = `${box.id} ${low} ${whole} ${titleBox.querySelector('h1')?.textContent}`
+    // Without its slide, which only moves what is drawn.
+    const high = box.offsetHeight
+    if (on !== standing.on || Math.abs(high - standing.high) > ROWS) Object.assign(standing, { on, high })
+    return standing.high
+  }
+  /** More than two lines of text, and less than a row of buttons, px. */
+  const ROWS = 46
   /** How high the box of a phone mostly is while it shows all about a name, px. */
   const BOX = 210
   /**
@@ -3813,6 +3840,14 @@ async function start() {
     // As long as the details are low, a finger that moves over them pulls. After that, it scrolls.
     can: (on, finger) => boxed() && (on.closest('header, .grip') !== null || (finger && isPart())),
     get up() { return isPart() ? (by: number) => setWhole(true, by) : undefined },
+    grows: true,
+    room() {
+      const before = panelBox.offsetHeight
+      panelBox.classList.add('whole')
+      const all = panelBox.offsetHeight
+      panelBox.classList.remove('whole')
+      return all - before
+    },
     down(by) {
       const before = panelBox.offsetHeight
       // A short way down from the whole height leads back to where they begin.
@@ -3822,6 +3857,8 @@ async function start() {
     },
   })
   sheetBody.addEventListener('scroll', () => { if (sheetBody.scrollTop > 0) setWhole(true) })
+  // The same as on the title: a tap on the name or on the short line brings up the rest.
+  for (const el of [sheetHead, panelBox.querySelector('.grip')!]) el.addEventListener('click', () => { if (isPart()) setWhole(true) })
   // What unfolds would stay out of sight.
   sheetBody.addEventListener('click', (e) => { if ((e.target as Element).closest('summary')) setWhole(true) })
   function measure() {
@@ -3848,12 +3885,26 @@ async function start() {
     signs.measure()
   }
   const middle = () => ({ x: area.left + area.width / 2, y: area.top + area.height / 2 })
+  /** How fast the middle of the view moves, px per second. */
+  const drift = { x: 0, y: 0 }
+  /** It gains speed and slows down like something with a weight, so that nobody sees where it starts. */
   function moveCenter(dt: number) {
-    const s = calm() ? 1 : 1 - Math.exp(-dt * 6)
-    const { x, y } = middle()
-    center.x += (x - center.x) * s
-    center.y += (y - center.y) * s
+    const to = middle()
+    for (const axis of ['x', 'y'] as const) {
+      if (calm()) {
+        center[axis] = to[axis]
+        drift[axis] = 0
+        continue
+      }
+      const away = center[axis] - to[axis]
+      const pull = (drift[axis] + STIFF * away) * dt
+      const fade = Math.exp(-STIFF * dt)
+      center[axis] = to[axis] + (away + pull) * fade
+      drift[axis] = (drift[axis] - STIFF * pull) * fade
+    }
   }
+  /** It is there in about half a second. */
+  const STIFF = 9
   /** The body at a point of the screen, or the nearest within `reach` pixels. A moon wins over the planet behind it. */
   function nearest(x: number, y: number, reach: number, counts = (id: BodyId) => labels.shows(id)) {
     const DISK = 10 // px that a marker may be away and still count more than a disk under the pointer

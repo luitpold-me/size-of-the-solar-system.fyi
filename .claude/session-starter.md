@@ -36,7 +36,9 @@ Parallel agents save time only when their work does not meet. Otherwise do it yo
 
 ## 4. Verify
 
-1. `npm run check`, then `npm run test:browser` if behavior changed, with the engines side by side to save time.
+1. `npm run check`. If behavior changed, run the browser tests of the files it touches, then push: GitHub runs all of
+   them in three engines. Read what failed there with `gh api repos/{owner}/{repo}/actions/jobs/{id}/logs`. Before
+   shipping, the complete run on a computer with a graphics card counts.
 2. Look at it: screenshots at 390 and 1440 px, more when layout changed. Console clean.
 3. Whatever moves or accepts input: keyboard, touch, reduced motion, in Chromium, Firefox and WebKit.
 4. Anything per frame: measure with the processor slowed down four times. 60 frames per second is the bar.
@@ -216,8 +218,11 @@ test or the code has made needless.
 - Two quick taps must neither wait for frames in between nor come with no gap at all.
 - Test the first visit with empty storage and read the address bar. Being offline is only honest with the server
   stopped. Drawing without a graphics card can drop tiles, so compare with the canvas before hunting a fault.
-- Without a graphics card, some browser tests need up to 90 seconds, and 13 fail whatever the code does. Run a new
-  failure alone, and on the last commit, before searching the code.
+- Without a graphics card, draw with Mesa (`--use-angle=gl-egl`, as in `playwright.config.ts`). SwiftShader, which
+  Chromium brings along, needs nearly three times as long. Run a new failure alone, and on the last commit, before
+  searching the code.
+- A slow machine finds what a fast one hides: a test that reads a place before the next picture, and once a style that
+  only won until the ruler had folded up. Wait for the state, not for a time, before reaching for `@local`.
 - `npm run data:preview readme` opens eight pages first that it does not need, which is too much for a slow computer.
 - Real files show what placeholders hide: the music came in 96 kHz.
 - Leave `src` alone while browser tests, reviewers or the user's phone are on the development server. With a checkout of

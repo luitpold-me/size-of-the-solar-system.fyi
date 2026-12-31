@@ -55,7 +55,8 @@ test('dragging beside what is chosen turns around that spot, and a click there l
   await expect(page.locator('#menu')).toBeHidden()
 })
 
-test('dragging the whole system turns it around the point under the pointer', async ({ page }) => {
+// The point has to be on the next picture within half a second.
+test('dragging the whole system turns it around the point under the pointer', { tag: '@local' }, async ({ page }) => {
   await start(page, 'free')
   await frames(page, 30)
   await page.mouse.move(700, 480)
@@ -349,7 +350,7 @@ test.describe('with motion', () => {
     const first = (await ruler.getAttribute('aria-valuetext'))!
     await expect(ruler).not.toHaveAttribute('aria-valuetext', first)
     await expect(ruler).toHaveAttribute('aria-valuetext', /Neptune/, { timeout: 8000 })
-    await expect.poll(async () => { const { x, y } = await place(page, 'neptune'); const [mx, my] = await middle(page); return Math.hypot(x - mx, y - my) }, { timeout: 8000 }).toBeLessThan(5)
+    await expect.poll(async () => { const { x, y } = await place(page, 'neptune'); const [mx, my] = await middle(page); return Math.hypot(x - mx, y - my) }, { timeout: process.env.CI ? 60_000 : 8000 }).toBeLessThan(5)
     await expect.poll(() => page.evaluate(() => window.app.camera.flying)).toBe(true)
   })
 

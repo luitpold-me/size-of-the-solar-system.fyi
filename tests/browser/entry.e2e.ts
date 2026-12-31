@@ -445,6 +445,10 @@ test.describe('first visit with reduced motion', () => {
     expect(before.mode).toBe('free')
     await expect(page.locator('#tour')).toContainText('only too small to see', { timeout: 10_000 })
     expect(await view()).toEqual(before)
+    // Here, too, a tap gets an answer. It only does not fade.
+    const skip = page.locator('#skip')
+    await page.mouse.click(300, 300)
+    await expect(skip).toHaveCSS('background-color', 'rgb(255, 255, 255)')
     await page.keyboard.press('Escape')
     await expect(page.locator('#tour')).toBeHidden()
   })
