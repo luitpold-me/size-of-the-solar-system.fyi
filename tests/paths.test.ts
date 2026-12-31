@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import { BODIES, isProbe, isStar, type BodyId } from '../src/bodies.ts'
+import { CLOSE_STARS } from '../src/center.ts'
 import { setsOf } from '../src/orbits.ts'
+import { PAIRS } from '../src/pairs.ts'
 import { pathOf, swingOf, type Path } from '../src/paths.ts'
 import { AU_KM, add, dot, length, sub } from '../src/system.ts'
 import type { TrackMeta, Vec3 } from '../src/ephemeris.ts'
@@ -178,4 +180,31 @@ test('the sharp end of a long orbit bends without corners', () => {
     most = Math.max(most, Math.acos(Math.min(1, dot(a, b) / length(a) / length(b))))
   }
   expect((most * 180) / Math.PI).toBeLessThan(20)
+})
+
+/** How close a drawn line comes to what it leads around, and how far it goes away, km. */
+function reach(line: ReturnType<typeof pathOf>, t: number) {
+  const center = line.center(t)
+  const { count, points } = line.at(t, center, center, 1e9, true)
+  const far = Array.from({ length: count }, (_, i) => length([points[i * 3], points[i * 3 + 1], points[i * 3 + 2]]))
+  return { least: Math.min(...far), most: Math.max(...far) }
+}
+
+test('the orbits of stars are whole, also where one takes longer than there are dates here', () => {
+  let long = 0
+  for (const t of [-18000, 9860, 36000]) {
+    for (const { id, e, days } of CLOSE_STARS) {
+      const { least, most } = reach(pathOf(id, system), t)
+      // The closest and the farthest point of an ellipse, from its shape alone.
+      expect(least / most, `${id} at ${t}`).toBeCloseTo((1 - e) / (1 + e), 2)
+      if (days > 150 * 365.25) long++
+    }
+    for (const { ids, orbit } of PAIRS.map((pair) => ({ ids: pair.ids as BodyId[], orbit: pair }))) {
+      for (const id of ids) {
+        const { least, most } = reach(pathOf(id, system), t)
+        expect(least / most, `${id} at ${t}`).toBeCloseTo((1 - orbit.e) / (1 + orbit.e), 2)
+      }
+    }
+  }
+  expect(long).toBeGreaterThan(20)
 })

@@ -179,6 +179,18 @@ test('by keyboard, the search switches them on and finds one by its name, and a 
   await expect(title(page)).toHaveText('Earth')
 })
 
+test('from far away, the search leads to a satellite, also with Earth still chosen', async ({ page }) => {
+  await open(page, '/#at=earth&view=free&km=90000&turn=30,20&card=earth')
+  await swarm(page).click()
+  await expect(status(page)).toContainText('active satellites. The dots show', { timeout: 20000 })
+  await page.evaluate(() => window.app.camera.jump(1.5e8))
+  await frames(page)
+  await expect(title(page)).toHaveText('Earth')
+  await search(page, 'calsphere 1')
+  await expect(title(page)).toHaveText('CALSPHERE 1')
+  await expect.poll(() => page.evaluate(() => window.app.camera.height), { timeout: 20000 }).toBeLessThan(1e6)
+})
+
 test('a link to a satellite that has left the list leads to Earth', async ({ page }) => {
   await open(page, '/#sat-1')
   await expect(status(page)).toContainText('not in the list of active ones')

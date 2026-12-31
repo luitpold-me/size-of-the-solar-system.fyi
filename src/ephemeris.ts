@@ -155,6 +155,11 @@ export abstract class Curve {
   }
 
   protected abstract read(t: number): Vec3
+
+  /** Where the line of its orbit is at a moment. For stars, that reaches beyond the years for which their places count. */
+  drawn(t: number): Vec3 {
+    return this.position(t)
+  }
 }
 
 /** Sum of Chebyshev polynomials for three axes; `x` runs from -1 to 1 along the piece. */

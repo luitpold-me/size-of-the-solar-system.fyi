@@ -103,6 +103,13 @@ uniform vec2 uPixels;  // half the canvas
 uniform float uLine;
 out vec4 vColor;
 out float vSide;
+// Brings an end that lies behind the eye back to just before it. Counted from the other end, whose numbers are small enough to have digits left.
+// Otherwise it could come out on the wrong side, and the line would cross the picture.
+vec4 cut(vec4 end, vec4 other) {
+  float near = 1e-4 * other.w;
+  if (end.w > near || end.w > 1e-4 * length(end.xy)) return end;
+  return vec4(other.xy + (end.xy - other.xy) * ((other.w - near) / (other.w - end.w)), 0.0, near);
+}
 void main() {
   bool chosen = whose.x == uOne;
   bool sight = whose.y == 1.0;
@@ -112,19 +119,18 @@ void main() {
   vec3 vb = seen(b, bWay);
   vec4 pa = project(va);
   vec4 pb = project(vb);
-  // What lies behind the eye is cut off.
-  const float NEAR = 1e-4;
   gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
-  if (strength < 0.004 || (pa.w < NEAR && pb.w < NEAR)) return;
-  if (pa.w < NEAR) pa = mix(pa, pb, (NEAR - pa.w) / (pb.w - pa.w));
-  if (pb.w < NEAR) pb = mix(pb, pa, (NEAR - pb.w) / (pa.w - pb.w));
+  if (strength < 0.004 || max(pa.w, pb.w) <= 0.0) return;
+  if (pa.w < pb.w) pa = cut(pa, pb);
+  else pb = cut(pb, pa);
   vec2 from = pa.xy / pa.w * uPixels;
   vec2 to = pb.xy / pb.w * uPixels;
   float px = max(length(to - from), 1e-3);
   vec2 along = (to - from) / px;
   // Stops short of the stars, so that they stay free.
   float gap = min(4.0 * uLine, px * 0.2);
-  vec2 at = mix(from + along * gap, to - along * gap, position.x) + vec2(-along.y, along.x) * position.y * (uLine + 1.0);
+  // One end can be millions of pixels away. Mixed with that, the other one would be rounded, on some devices to the middle of the screen.
+  vec2 at = (position.x < 0.5 ? from + along * gap : to - along * gap) + vec2(-along.y, along.x) * position.y * (uLine + 1.0);
   gl_Position = vec4(at / uPixels, 0.0, 1.0);
   vSide = position.y * (uLine + 1.0);
   vec3 color = sight ? vec3(0.95, 0.89, 0.02) : vec3(0.62, 0.62, 0.6);
@@ -493,7 +499,7 @@ export class Sky {
   }
 
   /** `all` is the strength of the lines of all figures, `chosen` the one that stands out by `full`, and `part` how much a part of it does. `band` is whether the Milky Way shows from inside, `galaxy` whether it does from outside, with or without `lines`. */
-  draw(t: number, f: Frame, all: number, chosen: FigureId | null, full: number, part: number, band: boolean, galaxy: boolean, lines: boolean, strong: string[] = [], faint = 0, lone: { table: StarTable; at: number } | null = null) {
+  draw(t: number, f: Frame, all: number, chosen: FigureId | null, full: number, part: number, band: boolean, galaxy: boolean, marks: boolean, lines: boolean, strong: string[] = [], faint = 0, lone: { table: StarTable; at: number } | null = null) {
     this.last = { t, f }
     const { unit, eye, perspective, out, real, gain, deep } = this.look(f)
     const move = this.moveAt(t)
@@ -501,7 +507,7 @@ export class Sky {
     const dots = lineDots()
     // The sky of the planets has only what the eye can see there. The others light up on the way to the nearest stars.
     const gone = smooth(Math.log10(eye / LY_KM / NEAR_LY))
-    this.galaxy.set(f, sub(f.focus, scale(f.basis.forward, 1 / unit)), galaxy ? 1 : 0, lines ? 1 : 0, strong)
+    this.galaxy.set(f, sub(f.focus, scale(f.basis.forward, 1 / unit)), galaxy ? 1 : 0, marks, lines ? 1 : 0, strong)
     // The stars we know best would outshine the middle of the galaxy.
     const quiet = 1 - 0.8 * this.galaxy.shown
     this.faintLight = this.faint ? faint * (this.ages ? 1 : gone) : 0

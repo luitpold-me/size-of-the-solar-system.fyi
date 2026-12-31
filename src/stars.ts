@@ -149,7 +149,11 @@ class Swing extends Curve {
 
   protected read(t: number): Vec3 {
     // How often it has gone around after a million years, nobody can say.
-    return isAges(t) ? [0, 0, 0] : scale(apart(this.orbit, t), this.part)
+    return isAges(t) ? [0, 0, 0] : this.drawn(t)
+  }
+
+  override drawn(t: number): Vec3 {
+    return scale(apart(this.orbit, t), this.part)
   }
 }
 

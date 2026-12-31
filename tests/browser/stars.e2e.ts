@@ -573,6 +573,43 @@ test('the tour of the constellations goes from Earth to the whole galaxy', async
   await expect(label(page, 'Neptune')).toBeVisible()
 })
 
+test('no lines of constellations meet in the middle of the screen', async ({ page }) => {
+  // Those that lead behind the eye did, but only on some graphics cards. Nothing else is in the way here.
+  const off = Object.fromEntries(['intro', 'music', 'orbits', 'dots', 'belts', 'band', 'borders', 'dust', 'names'].map((key) => [key, false]))
+  await page.addInitScript((settings) => localStorage.setItem('settings', settings), JSON.stringify({ ...off, figures: true }))
+  await start(page, 'free')
+  await page.addStyleTag({ content: 'body > :not(main), main > :not(canvas) { opacity: 0 !important }' })
+  /** Whether a line is in the very middle. */
+  const isLit = async () => {
+    const { data, info } = await sharp(await page.screenshot()).greyscale().raw().toBuffer({ resolveWithObject: true })
+    const [x, y] = [info.width / 2, info.height / 2]
+    return [-2, -1, 0, 1].some((dy) => [-2, -1, 0, 1].some((dx) => data[((y + dy) * info.width + x + dx) * info.channels] > 20))
+  }
+  const met: string[] = []
+  // The closer the view, the fewer digits were left. Here it is close to nothing at all.
+  for (const [yaw, pitch] of Array.from({ length: 12 }, (_, i) => 0.1 + (i * Math.PI) / 6).flatMap((yaw) => [[yaw, 0.6], [yaw, 0], [yaw, -0.5]])) {
+    await page.evaluate(([yaw, pitch]) => window.app.camera.restore('free', yaw, pitch, 1e5, [7e8, 2e8, 1e8]), [yaw, pitch])
+    await frames(page, 5)
+    if (await isLit()) met.push(`${yaw}, ${pitch}`)
+  }
+  // A real line or a star may be there a few times.
+  expect(met.length, met.join(' | ')).toBeLessThan(6)
+})
+
+test('up close to a star of a constellation, its lines are still there', async ({ page }) => {
+  const off = Object.fromEntries(['intro', 'music', 'orbits', 'belts', 'band', 'borders', 'dust'].map((key) => [key, false]))
+  await page.addInitScript((settings) => { if (location.protocol !== 'about:') localStorage.setItem('settings', settings) }, JSON.stringify({ ...off, figures: true }))
+  await page.goto('/#at=star-sirius&view=free&km=100000000000&turn=100,-20')
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  await page.addStyleTag({ content: 'body > :not(main), main > :not(canvas) { opacity: 0 !important }' })
+  await frames(page, 20)
+  // They lead to stars hundreds of times as far from the eye. Closer than its partner, there is nothing else around it.
+  const { x, y } = await place(page, 'star-sirius')
+  const { data, info } = await sharp(await page.screenshot()).greyscale().raw().toBuffer({ resolveWithObject: true })
+  const lit = Array.from({ length: 180 }, (_, i) => Math.max(...[13, 14, 15].map((r) => data[(Math.round(y + r * Math.sin((i * Math.PI) / 90)) * info.width + Math.round(x + r * Math.cos((i * Math.PI) / 90))) * info.channels])) > 25)
+  expect(lit.filter((on, i) => on && ![1, 2, 3, 4, 5].some((back) => lit[(i + 180 - back) % 180])).length).toBeGreaterThan(1)
+})
+
 test('the Big Dipper stands out from the rest of the Great Bear', async ({ page }) => {
   const bear = STARS.filter(({ con }) => con === 'UMa')
   const dipper = ['Alioth', 'Alkaid', 'Dubhe', 'Megrez', 'Merak', 'Mizar', 'Phecda']
