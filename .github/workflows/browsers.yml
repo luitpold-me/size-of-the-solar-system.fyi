@@ -1,0 +1,39 @@
+# The browser tests, in all three engines. Every machine runs a part of them, so all are done in the time of one part.
+# None has a graphics card: the processor draws, slowly. So tests that need a smooth picture stay local (`@local`).
+name: Browsers
+
+on:
+  push:
+    branches-ignore: [prototype]
+    paths-ignore: ['**.md', 'docs/**', '.claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.engine }} ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # Every part says what it found, also if another one has failed.
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+        part: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: npm run test:browser -- --project=${{ matrix.engine }} --shard=${{ matrix.part }}

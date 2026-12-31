@@ -16,8 +16,11 @@ declare global {
 
 export { expect }
 
-/** What Firefox remarks although all is well. */
-const FIREFOX = [
+/** What browsers remark although all is well. */
+const REMARKS = [
+  // From Chromium when the processor draws, about how slow it is to read a picture back, which only tests do.
+  'GL Driver Message',
+  // The rest is from Firefox.
   // About every file that it unpacks itself (`DecompressionStream`), and it unpacks them well.
   'execution of microtasks on this page was reordered',
   // About the single empty pixel that three.js puts where a globe has no shadows of its own.
@@ -47,7 +50,7 @@ export const test = base.extend<{ quiet: string[]; music: boolean; noMusic: void
     page.reload = (...how) => { leaving = true; return reload(...how) }
     page.on('domcontentloaded', () => { leaving = false })
     const hear = (text: string) => {
-      if (!FIREFOX.some((part) => text.includes(part)) && !(leaving && LOST.test(text))) heard.push(text)
+      if (!REMARKS.some((part) => text.includes(part)) && !(leaving && LOST.test(text))) heard.push(text)
     }
     page.on('pageerror', (e) => hear(e.message))
     page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) hear(m.text()) })
