@@ -25,7 +25,7 @@ const GAP = 6
 /** How far a sign may stand beside its way where the way itself is taken, px. The arrow is right all the same. */
 const ASIDE = [0, -20, 20, -40, 40, -60, 60, -80, 80, -100, 100]
 /** No closer to the middle than this, px. */
-const NEAR = 36
+export const NEAR = 36
 /** Cosine of 20°. Closer together, two signs would only stand in each other's way. */
 const SAME = 0.94
 

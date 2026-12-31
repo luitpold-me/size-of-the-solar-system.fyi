@@ -65,11 +65,29 @@ test('it says what is chosen, and only somebody who wants that makes it small', 
   await isUp(page)
 })
 
+test('it keeps its height while time runs', async ({ page }) => {
+  await start(page, 'free')
+  for (const width of [390, 411]) {
+    await page.setViewportSize({ width, height: 844 })
+    for (const [id, name] of [['mars', 'Mars'], ['voyager1', 'Voyager 1']] as [BodyId, string][]) {
+      await select(page, id)
+      await expect(title(page)).toHaveText(name)
+      const before = await high(page)
+      // The distance goes through all numbers of digits that it can have.
+      for (let i = 0; i < 25; i++) {
+        await page.evaluate((i) => window.app.setTime(8000 + i * 31.7), i)
+        await frames(page, 2)
+        expect(await high(page), `${name}, ${width} px, step ${i}`).toBe(before)
+      }
+    }
+  }
+})
+
 test('every box begins with the same line', async ({ page }) => {
   await start(page, 'free')
   await select(page, 'saturn')
   const line = (arrow: string, name: string) => page.evaluate(([arrow, name]) => {
-    const of = (el: Element) => { const { left, top, height } = el.getBoundingClientRect(); return [Math.round(left), Math.round(top + height / 2)] }
+    const of = (el: Element) => { const { left, top, height } = el.getBoundingClientRect(); return [Math.round(left), top + height / 2] }
     const [a, b] = [document.querySelector(`${arrow} svg:last-of-type`)!, document.querySelector(name)!]
     const box = a.closest('#title, #panel, #menu, #when')!.getBoundingClientRect()
     const [[x, y], [left, middle]] = [of(a), of(b)]

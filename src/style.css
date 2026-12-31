@@ -108,7 +108,8 @@ input { -webkit-user-select: text; user-select: text; }
 .sign.on { opacity: 1; }
 .sign:focus-visible { background: var(--signal); color: #000; }
 @media (hover: hover) { .sign:hover { background: var(--signal); color: #000; } }
-.sign i { width: 0; border: solid transparent; border-width: 5px 0 5px 10px; border-left-color: currentColor; }
+/* Clearly longer than it is wide, or one could not tell which corner points. */
+.sign i { width: 0; border: solid transparent; border-width: 4px 0 4px 14px; border-left-color: currentColor; }
 
 /* ---- the controls: white icons, and yellow for what is on ---- */
 [data-icon] { display: grid; flex: none; place-content: center; justify-items: center; gap: 4px; width: 44px; height: 44px; transition: background 0.12s, color 0.12s; }
@@ -129,7 +130,7 @@ input { -webkit-user-select: text; user-select: text; }
 #bar:not(.awake) :is(small, span) { opacity: 0; }
 #bar:not(.awake) > button:not(#find-button) > svg { translate: 0 8px; }
 /* Softly enough that there is no line. On black space, nobody sees it. */
-#dusk { position: fixed; inset: 0 0 auto; height: calc(240px + var(--high)); background: linear-gradient(rgb(0 0 0 / 0.7), rgb(0 0 0 / 0.66) 10%, rgb(0 0 0 / 0.58) 20%, rgb(0 0 0 / 0.47) 32%, rgb(0 0 0 / 0.33) 45%, rgb(0 0 0 / 0.19) 60%, rgb(0 0 0 / 0.08) 77%, rgb(0 0 0 / 0.02) 90%, transparent); pointer-events: none; }
+#dusk { position: fixed; inset: 0 0 auto; height: calc(240px + var(--high)); background: linear-gradient(rgb(0 0 0 / 0.7), rgb(0 0 0 / 0.69) 10%, rgb(0 0 0 / 0.66) 20%, rgb(0 0 0 / 0.61) 32%, rgb(0 0 0 / 0.52) 43%, rgb(0 0 0 / 0.35) 56%, rgb(0 0 0 / 0.17) 71%, rgb(0 0 0 / 0.05) 86%, transparent); pointer-events: none; }
 /* The planets side by side are there to be compared, so nothing makes one of them darker. The bar has a plate instead. */
 .beside #dusk { display: none; }
 .beside :is(#bar, #layers-button) { background: var(--ground); }
@@ -605,6 +606,8 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #title > p.huge { padding: 0; font-size: 32px; line-height: 40px; }
   #title .huge > small { font-size: 15px; }
   #title .far:nth-child(n), #title > .more { padding: 0; font-size: 15px; line-height: 1.45; }
+  /* A line of its own, or the box would change its height whenever a number gets a digit more. */
+  #title .far .time { display: block; }
   #title :is(.act, .act p) { background: none; }
   /* Two beside each other, so that a thumb finds them in the same places everywhere. */
   .act, #panel .act { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -616,8 +619,8 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* Only this line, and beside it the scale. */
   .low #title { padding-bottom: calc(10px + var(--low)); }
   .low #title > :not(h1, .back, .grip, .brief), .low #title:not(.says) .far { display: none; }
-  .low:not(.beside):has(#scale.small) #title > h1:nth-child(n) { padding-right: var(--flag); font-size: min(28px, (100vw - 2 * var(--in) - var(--flag)) / (var(--chars) * 0.55)); }
-  .low:not(.beside):has(#scale.small) #title > .back ~ h1:nth-child(n) { font-size: min(28px, (100vw - 2 * var(--in) - 32px - var(--flag)) / (var(--chars) * 0.55)); }
+  :root:not(.ages) .low:not(.beside):has(#scale.small) #title > h1:nth-child(n) { padding-right: var(--flag); font-size: min(28px, (100vw - 2 * var(--in) - var(--flag)) / (var(--chars) * 0.55)); }
+  :root:not(.ages) .low:not(.beside):has(#scale.small) #title > .back ~ h1:nth-child(n) { font-size: min(28px, (100vw - 2 * var(--in) - 32px - var(--flag)) / (var(--chars) * 0.55)); }
   .low #title > .brief { display: block; }
   .low #title.says .far { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -627,6 +630,9 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   :is(#menu, #when) header { min-height: 44px; margin: 0; padding: 0 var(--in) 0 calc(var(--in) - 12px); }
   #menu header .back:not([hidden]) { margin-left: 0; }
   .close { order: -1; }
+  /* Above the handle, which reaches a little below its line. */
+  :is(#menu, #when) header > button { position: relative; z-index: 1; }
+  #panel .close { z-index: 1; }
   .close > svg { display: none; }
   .close > svg:last-child { display: block; }
   #menu header .back:not([hidden]) ~ .close { display: none; }
@@ -698,7 +704,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
     /* Below the bar, where only the button for the layers stands. */
     #away { top: var(--top); right: calc(var(--right) + 64px); }
     .low .small { visibility: hidden; }
-    .low:not(.beside):has(#scale.small) #title > :is(h1, .back ~ h1):nth-child(n) { overflow: hidden; padding-right: 0; font-size: max(18px, min(28px, (100vw - 64px) / (var(--chars) * 0.55))); text-overflow: ellipsis; white-space: nowrap; }
+    :root .low:not(.beside):has(#scale.small) #title > :is(h1, .back ~ h1):nth-child(n) { overflow: hidden; padding-right: 0; font-size: max(18px, min(28px, (100vw - 64px) / (var(--chars) * 0.55))); text-overflow: ellipsis; white-space: nowrap; }
     .act, #panel .act { grid-template-columns: 1fr; }
   }
   @media (max-height: 420px) {
@@ -725,7 +731,10 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #title .huge { font-size: min(46px, 14vh, (var(--side) - 40px) / (var(--chars) * 0.55)); }
   #title.read .huge { font-size: min(28px, (var(--side) - 40px) / (var(--chars) * 0.55)); }
   #title :is(.far, .read .far) { font-size: 14px; line-height: 1.45; }
+  #title .huge.long { font-size: min(30px, (var(--side) - 40px) / (var(--chars) * 0.55)); }
   .ages body:not(.low) #title:not(.read) .far > span { min-height: 3lh; }
+  /* Beside the title, which can reach up to the bar. */
+  #messages { left: calc(var(--left) + var(--side)); padding-inline: 8px 70px; }
   #title .act { --button: 38px; gap: 6px; margin-top: 6px; font-size: 14px; }
   #title .act > button { gap: 8px; padding-inline: 11px; }
   /* The text of a stop can be higher than the screen, and what leads on stays in view. */

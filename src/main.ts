@@ -60,7 +60,7 @@ import { PathLine, SolarScene, type Frame } from './scene.ts'
 import { Search, type Goal } from './search.ts'
 import { loadSets } from './sets.ts'
 import { outOfRange, readView, stopIn, writeView, type View } from './share.ts'
-import { Signs } from './signs.ts'
+import { NEAR, Signs } from './signs.ts'
 import { SmallMoons } from './small-moons.ts'
 import { FAST, Satellites, isListed } from './satellites.ts'
 import { KEYS, LIVE, type NearFile } from './set-files.ts'
@@ -2125,7 +2125,8 @@ async function start() {
     if (about.kind === 'flash') return to(tr('End the flash'), exits.flash)
     if (about.kind === 'guide') return to(tr('End the tour'), exits.guide)
     if (about.kind === 'row') return to(from === tr('Back') ? from : tr`Back to ${from || tr('Solar System')}`, exits.row)
-    if (from && from !== name) return to(from === tr('Back') ? from : tr`Back to ${from}`, () => history.back())
+    // Light that has arrived leads to where somebody had set out for it. That is still a step.
+    if (from && (from !== name || about.kind === 'body')) return to(from === tr('Back') ? from : tr`Back to ${from}`, () => history.back())
     return ages ? toToday : []
   }
   /** On a phone, for whoever does not pull. */
@@ -2594,7 +2595,7 @@ async function start() {
             const white = r.back && Math.asin(Math.min(1, radiusOf('sun') / (r.startKm + s * C_KM_S))) > Math.atan(camera.tan * Math.min(1, innerWidth / innerHeight))
             const left = formatDuration(Math.max(0, Math.ceil(r.seconds - s)))
             tell(far, paceNow() ? tr`${paceNow()}. Arrives in ${left}.` : tr`Arrives in ${left}.`)
-            set(note, white ? tr('All this white is the Sun, which you have just left.') : tr('Without the distortions that relativity would add.'))
+            set(note, white ? tr('All this white is the Sun you have just left.') : tr('Without the distortions that relativity would add.'))
           },
         }
       }
@@ -2853,7 +2854,7 @@ async function start() {
     const why = absence(id, t, system)
     refreshSheet = () => { if (absence(id, t, system).text !== why.text) renderSheet() }
     return [
-      ...headOf(b), backButton(system.span(id), id), node('p', 'note', why.text, refs.cite(why.source)),
+      ...headOf(b), node('div', 'act', backButton(system.span(id), id)), node('p', 'note', why.text, refs.cite(why.source)),
       ...endOf(refs, aboutLink(id)),
     ]
   }
@@ -2867,7 +2868,7 @@ async function start() {
     const rows = rowsOf(factsNow(), refs)
     refreshSheet = () => { if (ringOf(o, t, system)) factsNow().forEach((f, i) => set(rows[i].value, f.value)) }
     return [
-      ...headOf(b), node('dl', '', ...rows.map((r) => r.el)), backButton(system.span(id), id, 1),
+      ...headOf(b), node('dl', '', ...rows.map((r) => r.el)), node('div', 'act', backButton(system.span(id), id, 1)),
       node('p', 'note', ...orbitNotes(o, ringOf(o, t, system)!, system).flatMap((n) => [n.text, refs.cite(n.source), ' '])),
       ...endOf(refs, link(b.wikipedia, tr`${titleOf(b)} on Wikipedia`)),
     ]
@@ -4106,7 +4107,7 @@ async function start() {
     const fade = calm() ? 1 : 1 - Math.exp(-dt * 10)
     // Where a sign has no room beside a spacecraft, the view of that comes first.
     const close = places.filter((p) => p.radius > SEEN && isProbe(p.id as BodyId)).map(({ x, y, radius: r }): Box => ({ l: x - r, r: x + r, t: y - r, b: y + r }))
-    const taken = signs.update(lost() ? LANDMARKS.filter((id) => casted.has(id)).map(wayTo) : [], center, screen, [...blocked, ...close])
+    const taken = signs.update(lost() ? LANDMARKS.filter((id) => casted.has(id) && !inMiddle(id)).map(wayTo) : [], center, screen, [...blocked, ...close])
     // Stars get the room that is left.
     const atHome = length(eye) < 0.1 * LY_KM
     // Neighbors are few and faint, so they are marked like planets. Farther out, the stars show themselves.
@@ -4157,6 +4158,10 @@ async function start() {
       return !places.some((p) => seen(p) && ((p.radius > SEEN && !isProbe(p.id as BodyId)) || LANDMARKS.includes(p.id) || (p.id !== target && p.id !== selected())))
     }
     /** With the distance from what is chosen, as on its card. Without that, from where one is. */
+    /** On a small phone, the flag of the ruler can cover the middle. There is no way to what stands there. */
+    function inMiddle(id: BodyId) {
+      return places.some((p) => p.id === id && p.visible && Math.hypot(p.x - center.x, p.y - center.y) < NEAR)
+    }
     function wayTo(id: BodyId) {
       const p = system.position(id, t)
       const [x, y] = toView(p, focus, basis)

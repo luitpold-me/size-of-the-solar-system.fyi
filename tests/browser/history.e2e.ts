@@ -113,6 +113,7 @@ test('a ride that has arrived is no step, or nobody would get back', async ({ pa
   await frames(page)
   await page.evaluate(() => window.app.setTime(window.app.t + 0.01))
   await expect(title(page)).toHaveText('Earth')
+  await expect(page.locator('#title .back')).toHaveText('Back to Solar System')
   await page.goBack()
   await expect(title(page)).toHaveText('Solar System')
   await frames(page, 5)

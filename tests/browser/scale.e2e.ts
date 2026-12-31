@@ -96,7 +96,8 @@ test('the flag is as wide as its words, and folded up it is still large enough f
     for (const km of [3000, 4e8, 4e9, 4e14, 2e18]) {
       await page.evaluate((km) => window.app.camera.jump(km), km)
       await frames(page, 8)
-      const [b, plate] = [(await flag(page).locator('b').boundingBox())!, (await flag(page).boundingBox())!]
+      // Both at once, because the flag may be on its way to the corner.
+      const [b, plate] = await flag(page).evaluate((el) => [el.querySelector('b')!, el].map((e) => { const { x, width } = e.getBoundingClientRect(); return { x, width } }))
       const says = `${await flag(page).textContent()}, ${width} px`
       expect(plate.width - b.width, says).toBeGreaterThan(8)
       expect(b.x - plate.x, says).toBeGreaterThan(4)
