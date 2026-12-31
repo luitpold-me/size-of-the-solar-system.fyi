@@ -21,7 +21,7 @@ const groupOf = (index: number) => {
   return GROUPS.find((g) => index < (end += g.shown))!
 }
 /** Answers from JPL Horizons, which also counts the pull of large asteroids and relativity. See scripts/build-swarm.ts. */
-const truth = JSON.parse(readFileSync('tests/fixtures/swarm.json', 'utf8')) as { index: number; t: number; p: Vec3; /** One standard deviation, km. */ unsure: number }[]
+const truth = JSON.parse(readFileSync('tests/fixtures/swarm.json', 'utf8')) as { index: number; spk: string; t: number; p: Vec3; /** One standard deviation, km. */ unsure: number }[]
 
 test('the file holds what the list of groups says', () => {
   expect(bodies.length).toBe(6 * GROUPS.reduce((sum, g) => sum + g.shown, 0))
@@ -67,6 +67,14 @@ test('JPL itself knows these orbits as well as the cards say', () => {
   expect(most.trojans).toBeLessThan(1e5)
   expect(most.kuiper).toBeLessThan(1.5e7)
   expect(most.centaurs).toBeLessThan(1.5e7)
+})
+
+test('2017 OF201 and 2010 WD81 are there, although errors that cancel each other make their orbits look uncertain', () => {
+  for (const spk of ['54533005', '54689012']) {
+    const answers = truth.filter((x) => x.spk === spk)
+    expect(answers.length, spk).toBe(6)
+    expect(groupOf(answers[0].index).id).toBe('kuiper')
+  }
 })
 
 test('running time back leads to where it began', () => {
