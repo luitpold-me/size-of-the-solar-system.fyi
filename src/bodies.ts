@@ -66,6 +66,7 @@ const TABLE = {
   quaoar: likely('Quaoar', { also: '50000 2002 LM60' }),
   gonggong: likely('Gonggong', { also: '225088 2007 OR10', article: 'Gonggong_(dwarf_planet)' }),
   orcus: likely('Orcus', { also: '90482 2004 DW', article: 'Orcus_(dwarf_planet)' }),
+  sedna: likely('Sedna', { also: '90377 2003 VB12', article: 'Sedna_(dwarf_planet)' }),
   moon: moon('Moon', 'Earth', 4, { called: 'the Moon' }),
   phobos: moon('Phobos', 'Mars', 2, { article: 'Phobos_(moon)' }),
   deimos: moon('Deimos', 'Mars', 2, { article: 'Deimos_(moon)' }),

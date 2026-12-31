@@ -7,7 +7,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { BODIES, type BodyId } from '../src/bodies.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
-import { SolarSystem, length, physical, sub } from '../src/system.ts'
+import { AU_KM, SolarSystem, length, physical, sub } from '../src/system.ts'
 import { RANGE } from '../src/time.ts'
 import { flightBetween, isGoal, lambert, velocityOf } from '../src/transfer.ts'
 import { allCurves } from './curves.ts'
@@ -29,13 +29,15 @@ const [FIRST, LAST] = [Math.ceil(RANGE.start) + 1, Math.floor(RANGE.end) - 1]
 const days = Array.from({ length: LAST - FIRST + 1 }, (_, i) => FIRST + i)
 const earth = days.map((t) => ({ from: system.position('earth', t), speed: velocityOf('earth', t, system) }))
 
-function flightsTo(to: BodyId) {
+function flightsTo(to: BodyId, shortest = SHORTEST): number[][] {
   const [year, round] = [physical('earth')!.orbitDays!, physical(to)!.orbitDays!]
-  const half = ((Math.cbrt(year ** 2) + Math.cbrt(round ** 2)) / 2) ** 1.5 / 2
   const again = 1 / Math.abs(1 / year - 1 / round)
   const span = system.span(to)
   // The center of mass of a planet with its moons is close enough to look for a date.
   const goal = days.map((t): Vec3 | null => (t > span.start && t < span.end ? system.curve(to).position(t) : null))
+  // Sedna is far closer in these years than on most of its orbit.
+  const reach = Math.min(Math.cbrt(round ** 2), Math.cbrt(year ** 2) * (Math.max(...goal.map((p) => (p ? length(p) : 0))) / AU_KM))
+  const half = ((Math.cbrt(year ** 2) + reach) / 2) ** 1.5 / 2
   const cost = (i: number, long: number) => {
     const there = goal[i + long]
     return there && earth[i] ? length(sub(lambert(earth[i].from, there, long * DAY)[0], earth[i].speed)) : Infinity
@@ -43,7 +45,7 @@ function flightsTo(to: BodyId) {
 
   const step = Math.max(1, Math.min(4, Math.floor(again / 40)))
   const longest = half < 800 ? LONGEST : OUTER
-  const lengths = [...new Set(Array.from({ length: LENGTHS + 1 }, (_, j) => Math.round(half * (SHORTEST + ((longest - SHORTEST) * j) / LENGTHS))))]
+  const lengths = [...new Set(Array.from({ length: LENGTHS + 1 }, (_, j) => Math.round(half * (shortest + ((longest - shortest) * j) / LENGTHS))))]
   const dates = Array.from({ length: Math.floor(days.length / step) }, (_, k) => {
     const costs = lengths.map((long) => cost(k * step, long))
     const least = Math.min(...costs)
@@ -55,14 +57,17 @@ function flightsTo(to: BodyId) {
   const possible = best.filter((d) => d.least > LEAST)
   const record = Math.min(...possible.map((d) => d.least))
 
-  return possible.filter((d) => {
+  const good = possible.filter((d) => {
     // Where the data ends before a longer flight could arrive, only that makes it the best. Then it has to be as good as any other.
     const cut = d.long === lengths.findLast((long) => goal[d.i + long])
     // Always as many on the whole, also near both ends.
     const from = Math.max(0, Math.min(d.i, days.length - ROUNDS * again) - ROUNDS * again)
     const rivals = possible.filter((o) => o.i >= from && o.i <= from + 2 * ROUNDS * again)
     return d.least <= POOR * (cut ? record : Math.min(...rivals.map((o) => o.least)))
-  }).map((d) => {
+  })
+  // Even shorter flights may be good, too. Near the end of the data, only those still arrive.
+  if (good.some((d) => d.long === lengths[0])) return flightsTo(to, shortest / 2)
+  return good.map((d) => {
     const near = around(dates.indexOf(d), window)
     const j = lengths.findIndex((_, n) => near.some((o) => o.costs[n] <= d.least * SPARE))
     const start = near.reduce((a, b) => (b.costs[j] < a.costs[j] ? b : a))

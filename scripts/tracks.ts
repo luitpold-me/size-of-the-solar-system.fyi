@@ -1,3 +1,6 @@
+import { J2000 } from '../src/ephemeris.ts'
+import type { Ellipse } from '../src/pairs.ts'
+import { answer } from './horizons.ts'
 import { STRIDE, adaptive, jd, reader, samples } from './samples.ts'
 
 /**
@@ -33,6 +36,10 @@ export const TRACKS = [
   { id: 'quaoar', target: '50000;', center: sun, from: '1804-01-01', to: '2246-01-01', step: 20 },
   { id: 'gonggong', target: '225088;', center: sun, from: '1670-01-01', to: '2380-01-01', step: 20 },
   { id: 'orcus', target: '90482;', center: sun, from: '1824-01-01', to: '2226-01-01', step: 20 },
+  // JPL calculates small bodies only from December 1599 to 2500, and Sedna needs about 11,400 years for one orbit. The rest of
+  // its line is the ellipse that JPL gives for this day, around the center of mass of everything. Around the Sun alone, the
+  // same orbit seems to take 10,500 to 13,000 years, depending on where Jupiter is.
+  { id: 'sedna', target: '90377;', center: sun, from: '1600-01-01', to: '2501-01-01', step: 20, ellipse: '2025-01-01' },
   // JPL's orbit rests on telescopes and ends before New Horizons came by. It is 21,700 km off there, and the probe would pass
   // 25 minutes late. So it leads through the place where the navigators of the probe found it, in km and km per day, from the
   // Sun along ecliptic J2000 axes: nh_recon_arrokoth_od147_v01.bsp at NASA NAIF on January 1, 2019, 5:33:22 UTC, read with SPICE.
@@ -189,6 +196,21 @@ function through(s: Float64Array, { t, p, v }: { t: number; p: number[]; v: numb
 export async function load(t: (typeof TRACKS)[number]) {
   const s = await adaptive(t.target, t.center, t.from, t.to, t.step, t.tolKm ?? 1)
   return nearPlanets(t.met ? through(s, t.met) : s, t.id, t.target)
+}
+
+/** The orbit of a body around the center of mass of the solar system, as JPL gives it for one day. */
+export async function ellipseOf(target: string, date: string): Promise<Ellipse> {
+  const [line] = await answer({ EPHEM_TYPE: 'ELEMENTS', COMMAND: target, CENTER: '500@0', REF_SYSTEM: 'ICRF', REF_PLANE: 'ECLIPTIC', OUT_UNITS: 'KM-D', CSV_FORMAT: 'YES', TLIST: String(daysOf(date) + J2000), TLIST_TYPE: 'JD' })
+  // Day, date, e, closest, tilt, node, direction of the closest point from there, when it is there, degrees per day, two angles, half length, farthest, days for one orbit.
+  const n = line.split(',').map(Number)
+  const [e, tilt, node, turn, closest, a, days] = [n[2], n[4], n[5], n[6], n[7], n[11], n[13]]
+  if (![e, tilt, node, turn, closest, a, days].every(Number.isFinite)) throw new Error(`Bad elements: ${line}`)
+  const [i, o] = [tilt, node].map((x) => (x * Math.PI) / 180)
+  const toward = (degrees: number, km: number) => {
+    const [c, s] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)]
+    return [Math.cos(o) * c - Math.sin(o) * s * Math.cos(i), Math.sin(o) * c + Math.cos(o) * s * Math.cos(i), s * Math.sin(i)].map((x) => Math.round(x * km))
+  }
+  return { close: toward(turn, a), ahead: toward(turn + 90, a * Math.sqrt(1 - e * e)), e, days, start: closest - J2000 }
 }
 
 if (import.meta.main) {

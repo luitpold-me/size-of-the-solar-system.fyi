@@ -366,8 +366,8 @@ export class SolarSystem {
 
   /**
    * Hill radius, km: how far a body's gravity rules over that of what it circles,
-   * a * cbrt(m / 3M). Inside it the free camera travels along with the body. Nobody has measured the masses of Arrokoth and
-   * Apophis, and those of spacecraft are not here. For the camera they count as if they were as loose as snow. This is shown nowhere.
+   * a * cbrt(m / 3M). Inside it the free camera travels along with the body. Nobody has measured the masses of Sedna,
+   * Arrokoth, and Apophis, and those of spacecraft are not here. For the camera they count as if they were as loose as snow. This is shown nowhere.
    */
   hill(id: BodyId, t: number) {
     if (id === 'sun') return Infinity

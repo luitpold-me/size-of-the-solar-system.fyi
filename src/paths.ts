@@ -1,5 +1,6 @@
 import { info, isProbe, type BodyId } from './bodies.ts'
 import { Waves, type Curve, type Track, type Vec3 } from './ephemeris.ts'
+import { apart, type Ellipse } from './pairs.ts'
 import { Sets } from './sets.ts'
 import { dot, physical, scale, sub, type SolarSystem } from './system.ts'
 
@@ -130,7 +131,7 @@ export abstract class Line {
   }
 }
 
-/** One orbit: half of it behind the body, half ahead. All places come from JPL data. */
+/** One orbit: half of it behind the body, half ahead. All places come from JPL data, or from an ellipse by JPL where that ends. */
 class Orbit extends Line {
   private readonly half: number
   /** Number of steps per orbit, and the length of one in days. Moments are whole steps from J2000. */
@@ -143,6 +144,7 @@ class Orbit extends Line {
   private end: number
   /** A planet and a moon that circle a point between them have the same orbit, each its part of it, on opposite sides. For all others it is 1. */
   private readonly part: number
+  private readonly beyond?: Ellipse
 
   constructor(id: BodyId, system: SolarSystem, part = 1) {
     super(id, system)
@@ -152,12 +154,13 @@ class Orbit extends Line {
     const middle = (meta.start + meta.end) / 2
     const [start, end] = system.curve(id).stretch(middle)
     ;[this.start, this.end] = [start, end]
+    this.beyond = meta.kind === 'track' ? meta.beyond : undefined
     // The middle can be in a hole of the data.
     const about = Math.min(middle, end - this.half)
     const reach = Array.from({ length: 65 }, (_, i) => Math.hypot(...this.place(about + (i / 32 - 1) * this.half * 0.98)))
     const [far, close] = [Math.max(...reach), Math.min(...reach)]
     // A long orbit rushes through its near end: take more steps the less round it is.
-    const e = meta.kind === 'swing' ? meta.e : (far - close) / (far + close)
+    const e = this.beyond?.e ?? (meta.kind === 'swing' ? meta.e : (far - close) / (far + close))
     this.short = SHORT * Math.min(1, 4 * (1 - e))
     this.size = Math.min(1200, Math.ceil((240 * (1 + e) ** 2) / (1 - e * e) ** 1.5))
     this.step = (2 * this.half) / this.size
@@ -168,6 +171,7 @@ class Orbit extends Line {
   /** Earth is drawn on its own path. Other planets follow the center of mass they share with their moons. */
   protected override place(t: number) {
     if (this.id === 'earth') return this.system.position('earth', t)
+    if (this.beyond && (t < this.start || t > this.end)) return apart(this.beyond, t)
     // Adding up days can land a hair outside the data.
     return this.own(super.place(Math.max(this.start, Math.min(this.end, t))))
   }
@@ -183,7 +187,7 @@ class Orbit extends Line {
   at(t: number, center: Vec3, focus: Vec3, height: number): Path {
     const { half, step, places, kept } = this
     ;[this.start, this.end] = this.system.curve(this.id).stretch(t)
-    const [back, ahead] = [Math.min(half, t - this.start), Math.min(half, this.end - t)]
+    const [back, ahead] = this.beyond ? [half, half] : [Math.min(half, t - this.start), Math.min(half, this.end - t)]
     const fixed: Fixed = {
       from: Math.ceil((t - back) / step),
       to: Math.floor((t + ahead) / step) + 1,
