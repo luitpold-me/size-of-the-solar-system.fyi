@@ -512,6 +512,8 @@ test('a date from the search can be confirmed at once, with a second press of En
 test('the time and its sign fit on small screens', async ({ page }) => {
   for (const [width, height] of [[360, 640], [844, 390], [1000, 700]]) {
     await page.setViewportSize({ width, height })
+    // Loaded again within a second, the page would still be at the date from before.
+    await page.goto('about:blank')
     await start(page)
     // Nobody needs the sign in the present.
     const sign = page.locator('#away')

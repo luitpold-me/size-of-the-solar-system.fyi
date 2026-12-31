@@ -382,9 +382,10 @@ test.describe('first visit', () => {
     await page.goto('/')
     await expect(flight(page)).toBeVisible()
     const music = flight(page).getByRole('button', { name: 'Music' })
-    await expect(music).toHaveAttribute('aria-pressed', 'true')
-    // The first press only starts it, because browsers are silent until then.
+    // Off for whoever saves data, like nearly every test, until they ask for it.
+    await expect(music).toHaveAttribute('aria-pressed', 'false')
     await music.click()
+    await expect(music).toHaveAttribute('aria-pressed', 'true')
     await music.click()
     await expect(music).toHaveAttribute('aria-pressed', 'false')
     await expect(flight(page)).toBeVisible()

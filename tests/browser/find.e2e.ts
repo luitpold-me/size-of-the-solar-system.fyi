@@ -407,7 +407,7 @@ test('what was typed goes first, and the list behind it is as it was', async ({ 
   await start(page)
   await page.locator('#find-button svg').click()
   const clear = page.locator('#search > .close')
-  await expect(clear).toBeHidden()
+  await expect(clear).toHaveAttribute('aria-label', 'Close')
   await shelf(page, 'stars').click()
   await way(page, 'large').click()
   await page.locator('.entry').nth(30).scrollIntoViewIfNeeded()

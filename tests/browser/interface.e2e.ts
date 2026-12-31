@@ -1062,3 +1062,32 @@ test('the layers stay open while somebody turns the view, and go with everything
     await expect(page.locator('body')).not.toHaveClass(/clean/)
   }
 })
+
+test('a phone whose page is enlarged to twice its size has room for all of it', async ({ page }) => {
+  await page.setViewportSize({ width: 195, height: 390 })
+  await start(page, 'free')
+  await page.evaluate(() => window.app.select('europa'))
+  await expect(title(page)).toHaveText('Europa')
+  const [bar, box] = [(await page.locator('#bar').boundingBox())!, (await page.locator('#title').boundingBox())!]
+  expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height)
+  // The name stays large enough to read.
+  await expect(page.locator('body.low')).toHaveCount(1, { timeout: 15_000 })
+  expect(await page.locator('#title h1').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(18)
+  await page.click('#time-button')
+  for (const id of ['#slower', '#play', '#faster']) {
+    const { x, width } = (await page.locator(id).boundingBox())!
+    expect(x, id).toBeGreaterThanOrEqual(0)
+    expect(x + width, id).toBeLessThanOrEqual(195)
+  }
+})
+
+test('forced colors still show the line of the years, and from where somebody looks', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' })
+  await start(page, 'free')
+  await page.click('#time-button')
+  expect(await page.locator('.years input').evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('gradient')
+  await page.click('#layers-button')
+  const color = (name: string) => page.locator('.looks').getByRole('button', { name }).evaluate((el) => getComputedStyle(el).backgroundColor)
+  expect(await color('3D')).not.toBe(await color('From above'))
+})
+

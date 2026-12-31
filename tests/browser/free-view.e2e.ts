@@ -344,10 +344,11 @@ test.describe('with motion', () => {
     await goTo(page, 'earth')
     await page.evaluate(() => window.app.select('neptune'))
     await expect(title(page)).toHaveText('Neptune')
-    const distance = page.locator('#scale .flag p')
-    const first = await distance.textContent()
-    await expect.poll(() => distance.textContent(), { timeout: 3000 }).not.toBe(first)
-    await expect(distance).toContainText('Neptune', { timeout: 8000 })
+    // The flag only has round numbers, so it is the ruler that counts.
+    const ruler = page.locator('#scale .track')
+    const first = (await ruler.getAttribute('aria-valuetext'))!
+    await expect(ruler).not.toHaveAttribute('aria-valuetext', first)
+    await expect(ruler).toHaveAttribute('aria-valuetext', /Neptune/, { timeout: 8000 })
     await expect.poll(async () => { const { x, y } = await place(page, 'neptune'); const [mx, my] = await middle(page); return Math.hypot(x - mx, y - my) }, { timeout: 8000 }).toBeLessThan(5)
     await expect.poll(() => page.evaluate(() => window.app.camera.flying)).toBe(true)
   })

@@ -155,7 +155,7 @@ test.describe('in a browser set to Vietnamese', () => {
     await page.keyboard.press('Escape')
     // The longest that the clock can say, with a way back to today.
     await page.click('#time-button')
-    for (let i = 0; i < 4; i++) await page.click('#slower')
+    for (let i = 0; i < 6; i++) await page.click('#slower')
     expect(await wide(), 'the time').toEqual([])
     await page.keyboard.press('Escape')
     const sign = page.locator('#away')

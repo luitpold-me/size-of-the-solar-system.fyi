@@ -176,8 +176,8 @@ input { -webkit-user-select: text; user-select: text; }
 #when { overflow: auto; overscroll-behavior: contain; }
 #when header { margin-bottom: -6px; }
 #when > :not(header, .grip) { margin-inline: 20px; }
-/* Among the stars there are only years, and those have a line of their own. */
-.ages #when:not(.zodiac) :is(.years, form) { display: none; }
+/* Among the stars, millions of years have a line of their own. The fields still lead back to a date with planets. */
+.ages #when .years { display: none; }
 #moment { font-size: 26px; font-weight: 200; line-height: 1.3; }
 #moment span { display: block; color: var(--dim); font-size: 15px; font-weight: 400; }
 #time, .looks { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--edge-line); }
@@ -654,8 +654,10 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 
   /* These two stand on the drawer, and the ruler goes before them. */
   #away { left: 0; top: auto; bottom: var(--drawer); translate: none; transition: bottom 0.35s var(--snap); }
+  /* The scale stands beside it. If there is no room for both, the way back goes below the date. */
+  body:not(.low) #away { flex-wrap: wrap; max-width: calc(100vw - var(--flag)); }
   #away button { padding: 0 11px; font-size: 14px; }
-  #clock { padding-left: 16px !important; }
+  :is(#clock, #now) { padding-left: 16px !important; }
   #clock time::before { content: none; }
   body:has(#scale.moves:not(.small)):not(.beside) #away { visibility: hidden; }
   /* Above the line of a ride and its flag. */
