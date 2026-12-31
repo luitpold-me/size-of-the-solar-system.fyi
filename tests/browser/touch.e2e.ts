@@ -446,26 +446,43 @@ test('the way back to the middle keeps clear of the ruler and of the other butto
   }
 })
 
-test('fingers between the chosen object and a closer one keep the chosen one', async ({ page }) => {
+/** Saturn from above, and what has a name around it. Where the moons are depends on the minute. */
+async function amongMoons(page: Page) {
   await start(page)
   await visit(page, 'saturn')
-  const { x, y, radius } = await place(page, 'saturn')
-  // A moon with a name, and a point that is closer to it than to the planet.
-  const between = await page.evaluate(({ x, y, radius }) => {
+  const saturn = await place(page, 'saturn')
+  const moons = await page.evaluate(() => {
     const names = new Set([...document.querySelectorAll('.label.seen')].map((el) => el.textContent!.toLowerCase()))
-    for (const p of window.app.places) {
-      const [dx, dy] = [p.x - x, p.y - y]
-      const beyond = Math.hypot(dx, dy) - radius
-      if (!names.has(p.id) || beyond < 50 || p.x < 40 || p.x > innerWidth - 40 || p.y < 60 || p.y > innerHeight - 260) continue
-      const share = 1 - (0.4 * beyond) / Math.hypot(dx, dy)
-      return [x + dx * share, y + dy * share]
-    }
-    throw new Error('No moon has a name')
-  }, { x, y, radius })
-  const [px, py] = between
-  await fingers(page, [[px - 20, py], [px + 20, py]], [[px - 50, py], [px + 50, py]])
-  await expect(title(page)).toHaveText('Saturn')
-  const after = await place(page, 'saturn')
-  expect(after.radius / radius).toBeGreaterThan(1.5)
-  expect(Math.hypot(after.x - x, after.y - y)).toBeLessThan(2)
+    return window.app.places.filter((p) => p.id !== 'saturn' && names.has(p.id)).map(({ x, y }) => ({ x, y }))
+  })
+  const free = moons.filter((p) => Math.hypot(p.x - saturn.x, p.y - saturn.y) - saturn.radius > 50 && p.x > 60 && p.x < 330 && p.y > 60 && p.y < 540)
+  /** How far a point is from Saturn's edge, and from the closest moon. */
+  const from = (x: number, y: number) => ({ edge: Math.hypot(x - saturn.x, y - saturn.y) - saturn.radius, moon: Math.min(...moons.map((p) => Math.hypot(p.x - x, p.y - y))) })
+  const spread = async ([x, y]: Point) => {
+    await fingers(page, [[x - 20, y], [x + 20, y]], [[x - 50, y], [x + 50, y]])
+    await expect(title(page)).toHaveText('Saturn')
+    const after = await place(page, 'saturn')
+    expect(after.radius / saturn.radius).toBeGreaterThan(1.5)
+    return Math.hypot(after.x - saturn.x, after.y - saturn.y)
+  }
+  return { saturn, free, from, spread }
+}
+
+test('fingers between the chosen object and a closer one keep the chosen one', async ({ page }) => {
+  const { saturn, free, from, spread } = await amongMoons(page)
+  // Closer to a moon than to the planet, which counts as six times as close. No other moon may be right there.
+  const between = free.flatMap((p) => [0.6, 0.65, 0.7, 0.55].map((share): Point => {
+    const far = Math.hypot(p.x - saturn.x, p.y - saturn.y)
+    const at = (saturn.radius + share * (far - saturn.radius)) / far
+    return [saturn.x + (p.x - saturn.x) * at, saturn.y + (p.y - saturn.y) * at]
+  })).find(([x, y]) => from(x, y).moon < from(x, y).edge && from(x, y).moon > from(x, y).edge / 6 + 4)
+  expect(between, 'No point between Saturn and one of its moons').toBeDefined()
+  expect(await spread(between!)).toBeLessThan(2)
+})
+
+test('fingers right on another object lead there', async ({ page }) => {
+  const { free, from, spread } = await amongMoons(page)
+  const on = free.find(({ x, y }) => from(x, y).edge > 50)
+  expect(on, 'No moon with a name beside Saturn').toBeDefined()
+  expect(await spread([on!.x, on!.y])).toBeGreaterThan(20)
 })

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { BodyId } from '../../src/bodies.ts'
-import { atRest, expect, frames, openDetails, start, test, title } from './app.ts'
+import { atRest, expect, frames, openDetails, place, start, test, title } from './app.ts'
 
 const clock = (page: Page) => page.locator('#clock')
 const row = (page: Page, name: string) => page.locator('#panel details dl > div', { hasText: name }).locator('dd')
@@ -93,3 +93,19 @@ test.describe('with motion', () => {
     await expect(page.locator('#craft')).toBeHidden()
   })
 })
+
+test('while a flight goes on, the Sun stays where it is', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await start(page, 'free')
+  await today(page)
+  await card(page, 'mars')
+  await flight(page).click()
+  await expect.poll(() => page.evaluate(() => window.app.camera.travels), { timeout: 20000 }).toBe(false)
+  const days = () => page.evaluate(() => window.app.t)
+  const [begun, sun] = [await days(), await place(page, 'sun')]
+  // Halfway along.
+  await expect.poll(async () => (await days()) - begun, { timeout: 60000 }).toBeGreaterThan(80)
+  const now = await place(page, 'sun')
+  expect(Math.hypot(now.x - sun.x, now.y - sun.y)).toBeLessThan(5)
+})
+

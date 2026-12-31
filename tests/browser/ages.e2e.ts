@@ -543,3 +543,17 @@ test('a screen reader hears no pause after a way through the years, and Hide lea
   await page.keyboard.press('u')
   await expect(flag(page)).toBeVisible()
 })
+
+test('from beside a planet, the travel begins without a word about the end of its data', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/#at=mars&view=free&km=1.3e15&turn=30,20&card=mars')
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  await page.evaluate(() => {
+    const said: string[] = Object.assign(window, { said: [] }).said
+    new MutationObserver(() => said.push(document.querySelector('#status')!.textContent!)).observe(document.querySelector('#status')!, { childList: true, characterData: true, subtree: true })
+  })
+  await search(page, 'stars over time')
+  await expect(flag(page)).toBeVisible({ timeout: 30000 })
+  await expect.poll(() => years(page), { timeout: 30000 }).toBeGreaterThan(200)
+  expect((await page.evaluate(() => (window as unknown as { said: string[] }).said)).filter((text) => text.includes('data'))).toEqual([])
+})

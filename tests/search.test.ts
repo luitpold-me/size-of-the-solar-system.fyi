@@ -5,7 +5,8 @@ import { FIGURES } from '../src/figures.ts'
 import { VISTAS } from '../src/vistas.ts'
 import { apart, soundOf } from '../src/almost.ts'
 import { THINGS } from '../src/addresses.ts'
-import { find, look } from '../src/search.ts'
+import { VIETNAMESE, find, look } from '../src/search.ts'
+import words from '../src/vi.ts'
 
 const names = (query: string) => find(query, BODIES).map((b) => b.name)
 
@@ -184,4 +185,15 @@ test('a date that somebody has typed comes before everything that has the same n
   expect(hits[0].to).toBe('date')
   expect(hits.length).toBeGreaterThan(20)
   expect(hits.at(-1)!.to).toBe('star')
+})
+
+test('the planets are found by their Vietnamese names on an English page, too', () => {
+  // The names are here twice, so that an English page does not have to bring the whole dictionary.
+  for (const [key, name] of Object.entries(VIETNAMESE)) expect((words as Record<string, string>)[key], key).toBe(name)
+  expect(names('sao hỏa')[0]).toBe('Mars')
+  expect(names('Sao Hoa')[0]).toBe('Mars')
+  expect(names('sao thổ')[0]).toBe('Saturn')
+  expect(names('trái đất')[0]).toBe('Earth')
+  expect(names('mat trang')[0]).toBe('Moon')
+  expect(names('hỏa')).toContain('Mars')
 })

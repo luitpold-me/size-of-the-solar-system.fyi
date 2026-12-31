@@ -22,13 +22,18 @@ const wordsIn = (text: string) => plain(text).split(/[^\p{L}\p{N}]+/u).filter((w
 /** Whether some words are all among others, in any order, as somebody asks: "saturn moons" for the moons of Saturn. One alone would fit to too much. Another number is another thing. */
 const asks = (asked: string[], words: string[]) => asked.length > 1 && asked.every((w) => words.some((x) => (/^\d+$/.test(w) ? x === w : x.startsWith(w.length > ENOUGH ? w.replace(/s$/, '') : w))))
 
+/** The largest and best known in the other language of the site. Somebody can think in one and have the page in the other. */
+export const VIETNAMESE: Record<string, string> = {
+  Sun: 'Mặt Trời', Mercury: 'Sao Thủy', Venus: 'Sao Kim', Earth: 'Trái Đất', Moon: 'Mặt Trăng', Mars: 'Sao Hỏa', Jupiter: 'Sao Mộc', Saturn: 'Sao Thổ',
+  Uranus: 'Sao Thiên Vương', Neptune: 'Sao Hải Vương', Pluto: 'Sao Diêm Vương', 'Milky Way': 'Ngân Hà',
+}
 type Named = Pick<Body, 'name' | 'key' | 'kind' | 'rank' | 'also'>
 /** All words of its names, and with those of its kind. Kept, because everything is asked at every key. */
 const known = new WeakMap<Named, { names: string[]; all: string[] }>()
 function wordsOf(b: Named) {
   let words = known.get(b)
   if (!words) {
-    const names = [b.name, b.key, b.also ?? '', alsoCalled(b.key)].flatMap(wordsIn)
+    const names = [b.name, b.key, b.also ?? '', alsoCalled(b.key), VIETNAMESE[b.key] ?? ''].flatMap(wordsIn)
     known.set(b, words = { names, all: [...names, ...wordsIn(b.kind), ...wordsIn(tr(b.kind))] })
   }
   return words
@@ -64,7 +69,7 @@ function scoring<T extends Named>(q: string) {
   }
   /** What else people call it in the language of the page is a name, too. */
   const isCalled = (b: T) => alsoCalled(b.key).split(', ').some((name) => name && squeeze(name) === q)
-  return (b: T) => (isCalled(b) ? WHOLE : Math.min(scoreOf(b.name), scoreOf(b.key), [b.kind, tr(b.kind), b.also ?? '', alsoCalled(b.key)].some(isKind) ? KIND : Infinity))
+  return (b: T) => (isCalled(b) || squeeze(VIETNAMESE[b.key] ?? '') === q ? WHOLE : Math.min(scoreOf(b.name), scoreOf(b.key), [b.kind, tr(b.kind), b.also ?? '', alsoCalled(b.key), VIETNAMESE[b.key] ?? ''].some(isKind) ? KIND : Infinity))
 }
 export const find = <T extends Named>(query: string, bodies: readonly T[]) => ranked(query, bodies).map(({ b }) => b)
 

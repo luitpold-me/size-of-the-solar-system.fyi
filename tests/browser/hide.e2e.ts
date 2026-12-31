@@ -144,3 +144,13 @@ test('a flash of light goes along, too, and comes back', async ({ page }) => {
   await everything(page)
   await expect(title(page)).toContainText('Flash from')
 })
+
+test('in the galaxy, only its light stays', async ({ page }) => {
+  await start(page, 'free')
+  await page.keyboard.press('g')
+  // Star clusters and pulsating stars are drawn as signs of their kind.
+  await page.addStyleTag({ content: '#labels, #title, #bar, #scale { opacity: 0 !important }' })
+  await expect.poll(() => yellow(page), { timeout: 20000 }).toBeGreaterThan(500)
+  await page.keyboard.press('u')
+  await expect.poll(() => yellow(page), { timeout: 20000 }).toBeLessThan(20)
+})

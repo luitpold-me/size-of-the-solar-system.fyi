@@ -240,7 +240,7 @@ export class Galaxy {
   }
 
   /** `eye` is in km from the Sun, and `share` says how strongly to show it, from 0 to 1. `strong` names the lines that stand out. */
-  set(f: Frame, eye: Vec3, share: number, lines: number, strong: string[]) {
+  set(f: Frame, eye: Vec3, share: number, marks: boolean, lines: number, strong: string[]) {
     const place = scale(eye, 1 / LY_KM)
     const away = length(place)
     this.shown = share * rise(away, ...PLACES)
@@ -249,6 +249,7 @@ export class Galaxy {
     this.mesh.visible = this.shown > 0.004
     if (!this.mesh.visible) return
     this.load()
+    if (this.dots) this.dots.visible = marks
     this.fit()
     const { own } = this
     const { right, up, forward } = f.basis

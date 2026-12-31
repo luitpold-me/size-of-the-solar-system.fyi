@@ -977,3 +977,38 @@ test('the numbers of several sources stand together, and each can be hit', async
     expect(a.left).toBeGreaterThanOrEqual(group[i - 1].right - 0.01)
   })
 })
+
+test('the clock is as wide in every month, so nothing beside it jumps as time runs', async ({ page }) => {
+  await start(page)
+  await page.keyboard.press('Space')
+  const left = () => page.evaluate(() => ['#clock', '#share', '#slower'].map((id) => document.querySelector(id)!.getBoundingClientRect().left))
+  await page.evaluate(() => window.app.setTime(9900))
+  await frames(page, 12)
+  const before = await left()
+  for (const month of Array.from({ length: 12 }, (_, i) => i)) {
+    await page.evaluate((t) => window.app.setTime(t), 9900 + 30.4 * month + 0.37 * month)
+    await frames(page, 12)
+    expect(await left(), `month ${month}`).toEqual(before)
+  }
+  // With 12 hours, some have one digit and some two.
+  await page.evaluate(() => localStorage.setItem('settings', '{"intro":false,"clock":"h12"}'))
+  await page.reload()
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  await page.keyboard.press('Space')
+  const all = new Set<string>()
+  for (const [day, hour] of [[9900, 3], [9900, 10], [9995, 11], [9995, 22], [10130, 9], [10130, 12]] as const) {
+    await page.evaluate((t) => window.app.setTime(t), day + hour / 24)
+    await frames(page, 12)
+    all.add(JSON.stringify(await left()))
+  }
+  expect([...all]).toHaveLength(1)
+})
+
+test('on a phone, the form for a date begins right below the bar', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 })
+  await start(page)
+  await page.locator('#clock').click()
+  await page.locator('#when').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  const [bar, form] = [(await page.locator('#time').boundingBox())!, (await page.locator('#when').boundingBox())!]
+  expect(Math.abs(form.y - bar.y - bar.height)).toBeLessThan(1)
+})

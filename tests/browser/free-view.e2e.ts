@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import type { BodyId } from '../../src/bodies.ts'
 import { MAX_HEIGHT } from '../../src/camera.ts'
 import { drag, expect, eyeFrom, frames, goTo, length, openDetails, openMenu, place, start, sub, test, title } from './app.ts'
 
@@ -385,4 +386,86 @@ test('flying straight away from a planet, the title keeps its name in every pict
     return [...names]
   })
   expect(names).toEqual(['Earth'])
+})
+
+/** Opens the free view of something, with its card. */
+const lookAt = async (page: Page, id: string, km: number, card = id) => {
+  await page.goto('about:blank')
+  await page.goto(`/#at=${id}&view=free&km=${km}&turn=20,25&card=${card}`)
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  await frames(page, 10)
+}
+/** How many pixels something moves while so many days pass. */
+const moves = async (page: Page, id: BodyId, days: number) => {
+  const before = await place(page, id)
+  await page.evaluate((days) => window.app.setTime(window.app.t + days), days)
+  await frames(page, 6)
+  const { x, y } = await place(page, id)
+  return Math.hypot(x - before.x, y - before.y)
+}
+
+test('what somebody has chosen stays where it is on the screen while time runs', async ({ page }) => {
+  // A moon stays with its planet, or everything would swing back and forth.
+  for (const [id, km, days, stays, card] of [['mars', 6e7, 60, 'mars', 'mars'], ['earth', 1.5e8, 100, 'earth', 'earth'], ['saturn', 1.5e9, 2000, 'saturn', 'saturn'], ['io', 8e8, 400, 'jupiter', 'io'], ['earth', 1.4e6, 10, 'earth', 'earthfield']] as const) {
+    await lookAt(page, id, km, card)
+    expect(await moves(page, stays, days * 0.3), card).toBeLessThan(3)
+    expect(await moves(page, stays, days), card).toBeLessThan(3)
+  }
+})
+
+test('from so far out that its orbit is in view, the Sun stands still, and beside the Sun as well', async ({ page }) => {
+  for (const id of ['mercury', 'mars'] as const) {
+    await lookAt(page, id, 1.2e9)
+    expect(await moves(page, 'sun', 40), id).toBeLessThan(3)
+    const { x, y } = await place(page, id)
+    expect(x > 0 && x < 1200 && y > 0 && y < 800, id).toBe(true)
+  }
+  // On the way to the Sun with Mars still chosen.
+  await lookAt(page, 'mars', 6e7)
+  await page.evaluate(() => {
+    const { camera, system, t } = window.app
+    camera.restore('free', 0.4, 0.4, 5e6, system.position('mars', t).map((x) => -x) as [number, number, number])
+  })
+  const sun = await place(page, 'sun')
+  await page.mouse.move(sun.x, sun.y)
+  await page.mouse.wheel(0, -60)
+  await frames(page, 20)
+  await expect(title(page)).toHaveText('Mars')
+  expect(await moves(page, 'sun', 3)).toBeLessThan(3)
+})
+
+test('without anything chosen, the view stays with the Sun', async ({ page }) => {
+  await page.goto('/#at=sun&view=free&km=2000000000&turn=20,40')
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  await frames(page, 10)
+  const [sun, jupiter] = [await place(page, 'sun'), await place(page, 'jupiter')]
+  await page.evaluate(() => window.app.setTime(window.app.t + 700))
+  await frames(page, 6)
+  const [later, moved] = [await place(page, 'sun'), await place(page, 'jupiter')]
+  expect(Math.hypot(later.x - sun.x, later.y - sun.y)).toBeLessThan(2)
+  expect(Math.hypot(moved.x - jupiter.x, moved.y - jupiter.y)).toBeGreaterThan(60)
+})
+
+test('a map cannot be dragged so far that nothing is left of the galaxy', async ({ page }) => {
+  await page.goto('/#at=sun&view=top&km=2000000000000000000&turn=0,90')
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  await page.addStyleTag({ content: '#labels, #title { pointer-events: none }' })
+  for (let i = 0; i < 8; i++) await drag(page, [1100, 300], [120, 300])
+  // The hole is in the middle of the disc, which is 120,000 light-years wide.
+  const { x } = await place(page, 'sgra')
+  const px = await page.evaluate(() => innerHeight / window.app.camera.height)
+  expect(x + 60_000 * 9.4607e12 * px).toBeGreaterThan(0)
+  // It still moves.
+  await drag(page, [300, 300], [700, 300])
+  expect((await place(page, 'sgra')).x).toBeGreaterThan(x + 200)
+})
+
+test('nor can it on a phone, where the screen is narrow', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/#at=sun&view=top&km=2000000000000000000&turn=0,90')
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  await page.addStyleTag({ content: '#labels, #title { pointer-events: none }' })
+  for (let i = 0; i < 10; i++) await drag(page, [360, 300], [20, 300])
+  const { x } = await place(page, 'sgra')
+  expect(x + 60_000 * 9.4607e12 * (await page.evaluate(() => innerHeight / window.app.camera.height))).toBeGreaterThan(30)
 })
