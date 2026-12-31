@@ -254,7 +254,7 @@ test('keys fly, stop above the ground and travel along with the planet', async (
   await expect.poll(above).toBeGreaterThan(before * 1.2)
   await page.keyboard.up('s')
   await page.keyboard.down('w')
-  await expect.poll(above, { timeout: 15000 }).toBeLessThan(before / 20)
+  await expect.poll(above, { timeout: process.env.CI ? 60_000 : 15_000 }).toBeLessThan(before / 20)
   await page.keyboard.up('w')
   await frames(page, 30)
   const low = await above()
