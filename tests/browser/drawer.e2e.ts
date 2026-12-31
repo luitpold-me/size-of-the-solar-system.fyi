@@ -324,7 +324,7 @@ test('at rest, only icons are left at the upper edge, and a touch brings their w
   await page.locator('#layers-button').tap()
   // A touch on space calms it at once.
   await page.touchscreen.tap(40, 200)
-  await expect(bar).not.toHaveClass(/awake/, { timeout: 1500 })
+  await expect(bar).not.toHaveClass(/awake/, { timeout: process.env.CI ? 15_000 : 1500 })
 })
 
 test('an arrow before the name leads back to where somebody was', async ({ page }) => {

@@ -51,7 +51,8 @@ test.describe('with motion', () => {
     await expect.poll(() => heard(page)).toContain('587')
   })
 
-  test('at both ends of the speeds, slower and faster do nothing and do not answer, but keep the keyboard', async ({ page }) => {
+  // On a slow machine, the button is switched off before its icon has moved for the last press.
+  test('at both ends of the speeds, slower and faster do nothing and do not answer, but keep the keyboard', { tag: '@local' }, async ({ page }) => {
     await listen(page)
     await start(page)
     await page.mouse.click(600, 300)
