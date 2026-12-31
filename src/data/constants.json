@@ -1105,13 +1105,13 @@
    "from": {
     "orbit": "sbdb",
     "size": "orcusSize",
-    "mass": "orcusMass",
+    "mass": "wikipedia",
     "albedo": "orcusSize",
     "color": "mboss"
    },
    "orbitDays": 90252.68650688507,
-   "kg": 632000000000000000000,
-   "gm": 42.181576,
+   "kg": 634800000000000000000,
+   "gm": 42.3684564,
    "massLabel": "Mass with its moon",
    "albedo": 0.23,
    "sbdb": 90482,

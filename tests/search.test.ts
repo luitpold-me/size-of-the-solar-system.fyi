@@ -26,7 +26,7 @@ test('kinds match too, but after names, and nothing is cut off', () => {
   expect(names('space probes')).toEqual(names('space probe'))
   expect(names('spacecraft')).toEqual(expect.arrayContaining(['Voyager 1', 'James Webb', 'Tesla Roadster']))
   expect(names('dwarf').sort()).toEqual(['Ceres', 'Eris', 'Gonggong', 'Haumea', 'Makemake', 'Orcus', 'Pluto', 'Quaoar'])
-  expect(names('candidate').sort()).toEqual(['Gonggong', 'Orcus', 'Quaoar'])
+  expect(names('likely').sort()).toEqual(['Gonggong', 'Orcus', 'Quaoar'])
   for (const [old, name] of [['2002 LM60', 'Quaoar'], ['50000', 'Quaoar'], ['2007 OR10', 'Gonggong'], ['225088', 'Gonggong'], ['2004 DW', 'Orcus'], ['90482', 'Orcus']]) expect(names(old)[0], old).toBe(name)
   expect(names('probe').length).toBe(20)
   expect(names('juno').slice(0, 2)).toEqual(['Juno', 'Juno (probe)'])
@@ -124,6 +124,8 @@ test('a name that is nearly right leads to the right one, and nonsense to nothin
     else if (name) expect(nearly(typed)[0], typed).toBe(name)
     else expect(nearly(typed), typed).toEqual([])
   }
+  // One letter apart, so this cannot be told from a typing error.
+  expect(nearly('quasar')).toEqual(['Quaoar'])
   // What only sounds a little alike is no help, and another number is another thing.
   for (const missing of ['curiosity', 'sputnik', 'kepler', 'pulsar']) expect(nearly(missing), missing).toEqual([])
   expect(nearly('voyagr 2')[0]).toBe('Voyager 2')

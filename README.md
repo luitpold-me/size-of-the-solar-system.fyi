@@ -36,7 +36,7 @@ It works on phones, by keyboard, and after the first visit even without a connec
 
 | What | How many |
 |---|---|
-| Planets and dwarf planets | 8 and 5, and 3 candidates: Quaoar, Gonggong, and Orcus |
+| Planets and dwarf planets | 8 and 5, and 3 likely ones: Quaoar, Gonggong, and Orcus |
 | Moons | 460, all that NASA's JPL has orbits for around the planets and Pluto |
 | Spacecraft | 28, and one of them is a Tesla Roadster |
 | Satellites around Earth | All that work, about 17,000, as dots where they are today |

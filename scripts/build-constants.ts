@@ -159,11 +159,12 @@ const ARTICLE: Partial<Record<BodyId, Partial<Omit<Physical, 'from'>> & { /** Wh
   haumea: { radii: [1061, 844, 514], sizeBy: 'haumeaSpin', kg: 3.952e21, massLabel: 'Mass with its moons', albedos: [0.51, 0.66], albedosBy: 'study' },
   makemake: { kg: 2.69e21, albedo: 0.82 },
   eris: { radii: ball(1163), kg: 1.638e22, spinDays: 15.786, albedo: 0.96 },
-  // Margoti et al. 2026, "Ellipsoidal modeling framework". A paper by the same authors, three months older, has a flattened ball of 1,094 km that turns in 8.84 hours.
+  // Margoti et al. 2026, "Ellipsoidal modeling framework". A paper by the same authors, three months older, has a flattened ball, 1,132 km wide and 1,022 km high, that turns in 8.84 hours.
   quaoar: { ...lump(1241.4, 1093, 1023), sizeBy: 'quaoarShape', kg: 1.212e21, spinDays: 17.6792 / 24, albedo: 0.111, from: { mass: 'quaoarMass', spin: 'quaoarShape', albedo: 'quaoarShape' } },
-  // Kiss et al. 2019, solution 3b, which they call the most plausible one, with the size that their summary gives.
+  // Kiss et al. 2019, solutions 3b and 3d, which they call the most plausible ones and which differ only in the pole, with the size that their summary gives.
   gonggong: { radii: ball(615), sizeBy: 'gonggong', kg: 1.75e21, massLabel: 'Mass with its moon', spinDays: 22.4 / 24, albedo: 0.14, from: { mass: 'gonggong', spin: 'gonggong', albedo: 'gonggong' } },
-  orcus: { radii: ball(455), sizeBy: 'orcusSize', kg: 6.32e20, massLabel: 'Mass with its moon', albedo: 0.23, from: { mass: 'orcusMass', albedo: 'orcusSize' } },
+  // Its article has the mass by Grundy et al. 2019. Brown and Butler 2023 calculate with an older one, 6.32e20 kg.
+  orcus: { radii: ball(455), sizeBy: 'orcusSize', kg: 6.348e20, massLabel: 'Mass with its moon', albedo: 0.23, from: { albedo: 'orcusSize' } },
   phobos: { radii: half(25.9, 22.6, 18.32), albedo: 0.071 },
   deimos: { radii: half(16.08, 11.78, 10.22), albedo: 0.068 },
   io: { radii: half(3662.2, 3640.8, 3633.2), albedo: 0.62 },
