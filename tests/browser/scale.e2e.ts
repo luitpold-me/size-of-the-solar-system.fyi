@@ -225,17 +225,50 @@ test('names in space keep clear of the flag and the ruler, also after a ride', a
 })
 
 test('on a phone the flag does not cover what is chosen', async ({ page }) => {
-  for (const [width, tall] of [[360, 640], [390, 844]]) {
+  for (const [width, tall] of [[360, 640], [390, 844], [375, 553]]) {
     await page.setViewportSize({ width, height: tall })
+    await page.goto('about:blank')
     await start(page)
     for (const id of ['mars', 'moon', 'jupiter'] as const) {
+      // Unfolded, where it takes the most room.
+      await flag(page).click()
       await page.evaluate((id) => window.app.select(id), id)
-      await frames(page, 20)
+      await frames(page, 4)
       const [{ x, y, radius }, f] = [await place(page, id), (await flag(page).boundingBox())!]
       expect(radius, id).toBeGreaterThan(50)
       expect(Math.hypot(Math.max(f.x - x, 0), Math.max(f.y - y, 0, y - f.y - f.height)), `${id}, ${width} px`).toBeGreaterThan(radius - 2)
     }
   }
+})
+
+test('on a phone the view makes room for the ruler, and takes it back when that has folded up', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await start(page, 'free')
+  const ruler = page.locator('#scale')
+  const y = async () => (await place(page, 'saturn')).y
+  await page.evaluate(() => window.app.select('saturn'))
+  await expect(ruler).toHaveClass(/small/, { timeout: 15_000 })
+  await expect(page.locator('body.low')).toHaveCount(1, { timeout: 15_000 })
+  await frames(page, 10)
+  const folded = await y()
+  // The first touch unfolds it.
+  await flag(page).hover()
+  await page.mouse.down()
+  await expect(ruler).not.toHaveClass(/small/)
+  // Half of the height that the ruler and its flag take.
+  await expect.poll(async () => folded - (await y())).toBeCloseTo(55.5, 0)
+  await page.mouse.up()
+  await expect(ruler).toHaveClass(/small/, { timeout: 15_000 })
+  await expect.poll(async () => folded - (await y())).toBeCloseTo(0, 0)
+  // A press on space folds it up at once, but the picture must not slide away below the hand.
+  await flag(page).click()
+  await expect.poll(async () => folded - (await y())).toBeCloseTo(55.5, 0)
+  await page.mouse.move(30, 160)
+  await page.mouse.down()
+  await expect(ruler).toHaveClass(/small/)
+  await frames(page, 10)
+  expect(folded - (await y())).toBeCloseTo(55.5, 0)
+  await page.mouse.up()
 })
 
 test('during a ride it is the way from the Sun, with what lies on it at its true share', async ({ page }) => {

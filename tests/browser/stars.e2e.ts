@@ -312,16 +312,15 @@ test('off the screen, the label of a star without a name is not made anew in eve
   await page.waitForFunction(() => window.app?.complete)
   await expect(title(page)).toHaveText('18 Scorpii')
   await page.evaluate(() => window.app.camera.restore('free', 0.3, 0.2, 1e14, [6e14, 9e14, 0]))
-  await frames(page)
-  const added = await page.evaluate(async () => {
+  // What is new in this view gets its label once, within the first few pictures.
+  await expect.poll(() => page.evaluate(async () => {
     let added = 0
     const watch = new MutationObserver((list) => { for (const { addedNodes } of list) added += addedNodes.length })
     watch.observe(document.querySelector('#labels')!, { childList: true })
     for (let i = 0; i < 10; i++) await new Promise(requestAnimationFrame)
     watch.disconnect()
     return added
-  })
-  expect(added).toBe(0)
+  })).toBe(0)
 })
 
 test('two stars of a pair circle each other, each with its name and card', async ({ page }) => {

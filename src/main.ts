@@ -1807,6 +1807,7 @@ async function start() {
       if (focus && !stays) (sheet && read ? sheetBody : told()).focus({ preventScroll: true })
     } else if (inside && opener instanceof HTMLButtonElement) opener.focus()
     measure()
+    if (other && cramped) gauge.fold(0)
   }
 
   function closePanel() {
@@ -2991,6 +2992,10 @@ async function start() {
   let low = false
   /** Whether the view has taken the room that this leaves. Not after a touch on space, or the picture would slide away below the finger. */
   let settledLow = false
+  /** The same for the ruler: a touch on space has folded it up, and the view keeps its room free until something else changes. */
+  let settledLine = true
+  /** On a very small phone, there is no room for the box, the unfolded ruler, and what is chosen. */
+  let cramped = false
   /** How high the box is when it shows all about the name, px. */
   let full = 0
   /** Somebody has pulled it up, so it stays that way until they touch space. */
@@ -3009,6 +3014,7 @@ async function start() {
     if (on) full = before
     low = on
     settledLow = on && takes
+    if (takes || !on) settledLine = true
     document.body.classList.toggle('low', low)
     grip.ariaLabel = low ? tr('Show more') : tr('Show less')
     grip.ariaExpanded = String(!low)
@@ -3073,6 +3079,7 @@ async function start() {
   /** Space needs no words, and gets the room at once. */
   $('#view').addEventListener('pointerdown', () => {
     pulledUp = false
+    if (gauge.open) settledLine = false
     gauge.fold(0)
     doze(0)
   })
@@ -3533,7 +3540,7 @@ async function start() {
   let wide = FOV
   /** Screen position of the focus. It moves aside when something opens. */
   const center = { x: innerWidth / 2, y: innerHeight / 2 }
-  /** How high the flag stands on its ruler, px. On the box of a phone, the line of the years or of a ride adds its own height. The ruler folds up there, so it takes no room. */
+  /** How high the flag stands on its ruler, px. On the box of a phone, what stands there adds its own height: the unfolded ruler, the line of the years, or that of a ride. */
   const [FLAG, LINE] = [59, 111]
   /** Less height than this is not worth moving the view for, px. Until there is more, it stays as it was. */
   const LEAST = 170
@@ -3555,8 +3562,12 @@ async function start() {
     const edge = innerWidth - (inRow && tall() ? namesWide() : 0)
     if (layout === 'tall') {
       const sheets = [panelBox, $('#menu'), when].filter((el) => el.offsetHeight > 0)
-      const floor = (low && !settledLow ? innerHeight - full : title.top) - (ages || ride ? LINE : 0)
+      const base = low && !settledLow ? innerHeight - full : title.top
+      // While the ruler is unfolded, it stands on the box with its flag. In the row and behind a list, it is hidden.
+      const line = gauge.open && !inRow && !drawn() ? title.top - LINE : base
+      const floor = ages || ride || (!gauge.open && !settledLine) ? base - LINE : Math.min(base, line)
       const free = part(0, top, edge, Math.min(floor, ...sheets.map((el) => box(el).top)) - (inRow ? 12 : 0))
+      cramped = gauge.open && free.height < LEAST
       // A list that covers nearly everything leaves the picture where it is.
       return free.height < LEAST && spare?.width === free.width ? spare : (spare = free)
     }
@@ -3620,7 +3631,10 @@ async function start() {
     hand.zoom = { base: id, offset: [0, 0, 0], radius: outlineOf(id), ray: unit(sub(system.position(id, t), eyeInSpace())) }
     camera.rezoom(Math.log(above(farFor(id, km)) / above(awayFrom(id))))
     // What is larger is deeper.
-  }, (power) => sound.play('notch', 7 - power))
+  }, (power) => sound.play('notch', 7 - power), () => {
+    if (gauge.open) settledLine = true
+    measure()
+  })
   function moveScale() {
     if (ride) return gauge.update(ride.startKm + (t - ride.t0) * DAY * C_KM_S, 0, 0)
     if (!camera.perspective) return gauge.update(camera.height, camera.minHeight, camera.maxHeight)
@@ -3658,6 +3672,8 @@ async function start() {
   pullsDown(panelBox, () => showSheet(null))
   function measure() {
     screen = { l: 0, r: innerWidth, t: 0, b: innerHeight }
+    // First, because an unfolded ruler takes room from the rest.
+    gauge.measure()
     area = freeArea()
     scene.show(0, innerHeight)
     // What hangs on the upper edge of the box goes along with it.
@@ -3667,7 +3683,6 @@ async function start() {
     fitWayBack()
     const chart = figure()
     wide = chart ? fovFor(chart, area) : FOV
-    gauge.measure()
     timeline.measure()
     const boxOf = (el: Element): Box => {
       const { left, right, top, bottom } = el.getBoundingClientRect()

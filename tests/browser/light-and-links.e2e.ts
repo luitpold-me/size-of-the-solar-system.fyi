@@ -549,10 +549,14 @@ test('the line of the years leads through them while the hand is on it', async (
   const year = () => page.evaluate(() => 2000 + window.app.t / 365.25)
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.down()
-  for (const [share, least, most] of [[0.2, 1978, 1983], [0.9, 2082, 2088]]) {
-    await page.mouse.move(box.x + box.width * share, box.y + box.height / 2, { steps: 4 })
-    await expect.poll(year).toBeGreaterThan(least)
-    expect(await year()).toBeLessThan(most)
+  for (const share of [0.2, 0.9]) {
+    // Not every browser knows fractions of a pixel for the mouse, and each pixel is half a year.
+    const x = Math.round(box.x + box.width * share)
+    await page.mouse.move(x, box.y + box.height / 2, { steps: 4 })
+    // The middle of the thumb is below the hand, and at both ends the thumb still lies on the line.
+    const thumb = 14
+    const there = 1950 + (150 * (x - box.x - thumb / 2)) / (box.width - thumb)
+    await expect.poll(async () => Math.abs((await year()) - there)).toBeLessThan(1.5)
   }
   await page.mouse.up()
   // The fields say the same date, and the way back is there.

@@ -28,8 +28,8 @@ const [AIR, WAITS] = [6, 22]
 const EDGE = 10
 /** So long after the last touch it stays unfolded, ms. */
 const REST = 2500
-/** At the start, everybody can see for so long what folds up there, ms. */
-const FIRST = 3200
+/** At the start, everybody can see for so long what folds up there, ms. As long as the name below it, so that the view moves once and not twice. */
+const FIRST = 4200
 
 /** The flag, and the longest line on it, px. */
 const [FLAG, LINE] = [144, 104]
@@ -60,6 +60,8 @@ export class Scale {
   private readonly zoom: (km: number) => void
   /** Told about every power of ten that somebody passes on the ruler. */
   private readonly passed: (power: number) => void
+  /** Told when it has folded up or unfolded, because that takes room from the view or gives it back. */
+  private readonly turned: () => void
   /** The first ones get their place first. */
   private marks: { mark: Mark; el: HTMLElement; waits: boolean; width: number }[] = []
   private low = NaN
@@ -82,8 +84,9 @@ export class Scale {
   private rest = 0
   private held: { id: number; x: number; power: number; tap: boolean } | null = null
 
-  constructor(root: HTMLElement, stops: readonly Stop[], zoom: (km: number) => void, passed: (power: number) => void) {
+  constructor(root: HTMLElement, stops: readonly Stop[], zoom: (km: number) => void, passed: (power: number) => void, turned: () => void) {
     this.root = root
+    this.turned = turned
     this.stops = stops
     this.zoom = zoom
     this.passed = passed
@@ -159,18 +162,27 @@ export class Scale {
     return this.root.classList.contains('small')
   }
 
+  /** Whether a ruler that can fold up is unfolded. */
+  get open() {
+    return this.moves && !this.small
+  }
+
   /** Where there is little room, only its flag is left after so many ms. */
   fold(ms = REST) {
     clearTimeout(this.folding)
     this.folding = setTimeout(() => {
       if (!this.moves || this.held || this.way || this.root.matches(':has(:focus-visible)')) return
+      if (this.small) return
       this.root.classList.add('small')
+      this.turned()
     }, ms)
   }
 
   unfold() {
     clearTimeout(this.folding)
+    if (!this.small) return
     this.root.classList.remove('small')
+    this.turned()
   }
 
   private ask(power: number) {
@@ -253,8 +265,11 @@ export class Scale {
     this.width = width
     this.moves = moves
     this.root.classList.toggle('moves', moves)
-    if (!moves) this.unfold()
-    else this.fold(FIRST)
+    if (moves) this.fold(FIRST)
+    else {
+      clearTimeout(this.folding)
+      this.root.classList.remove('small')
+    }
     if (!Number.isNaN(this.low) || this.way) this.drawTicks()
   }
 

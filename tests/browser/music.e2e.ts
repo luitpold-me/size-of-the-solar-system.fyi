@@ -11,8 +11,8 @@ test.use({ music: true })
 async function listen(page: Page, { seconds = 60, missing = [] }: { seconds?: number; missing?: string[] } = {}) {
   const starts = Object.fromEntries(Object.values(ALBUMS).flatMap(({ tracks }) => tracks.map(({ file, from }) => [file, from])))
   await page.addInitScript(({ seconds, missing, starts }) => {
-    // One small byte for each sample. WebKit on Linux has often failed to begin in the middle of tones of a megabyte, and never of some hundred kilobytes.
-    const rate = 4000
+    // One byte for each sample, to keep them small. At half this rate, WebKit on Linux plays only silence, and with two bytes it often fails to begin in the middle.
+    const rate = 8000
     const tone = (hertz: number, seconds: number) => {
       const wave = Uint8Array.from({ length: seconds * rate }, (_, i) => 128 + 31 * Math.sin((2 * Math.PI * hertz * i) / rate))
       const head = new DataView(new ArrayBuffer(44))

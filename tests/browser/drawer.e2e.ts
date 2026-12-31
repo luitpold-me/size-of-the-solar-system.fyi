@@ -207,6 +207,10 @@ test('what is chosen moves into the room that is left, and stays there when a li
   await select(page, 'saturn')
   const middle = async () => (await place(page, 'saturn')).y
   const room = async () => (52 + (await box(page).boundingBox())!.y) / 2
+  // Until it has folded up, the ruler takes some of it.
+  await expect(page.locator('#scale')).toHaveClass(/small/, { timeout: 15_000 })
+  await title(page).tap()
+  await isUp(page)
   await expect.poll(async () => Math.abs((await middle()) - (await room()))).toBeLessThan(2)
   // A touch on space sends the box down, but the picture must not slide away below the finger.
   const before = await middle()
