@@ -186,6 +186,20 @@ test('what somebody scrolls to or unfolds brings up all of the details', async (
   await expect.poll(tall).toBeGreaterThan(420)
 })
 
+test('a folded part of the details is as high as its line', async ({ page }) => {
+  await start(page, 'free')
+  await select(page, 'mars')
+  await openDetails(page)
+  const parts = await page.locator('#panel details').evaluateAll((all) => (all as HTMLDetailsElement[]).map((el) => {
+    const line = el.querySelector('summary')!
+    return { part: line.textContent!, open: el.open, more: Math.round(el.offsetHeight - line.offsetHeight) }
+  }))
+  expect(parts.length).toBeGreaterThan(3)
+  // Its border is all there is besides.
+  for (const { part, ...is } of parts) expect(is, part).toEqual({ open: false, more: 1 })
+  expect(await page.locator('#panel .body').evaluate((el) => el.scrollHeight)).toBeLessThan(560)
+})
+
 test('on a phone, the lists of the menu lead back to it', async ({ page }) => {
   await start(page, 'free')
   const [menu, back] = [page.locator('#menu'), page.locator('#panel .close')]
@@ -434,7 +448,7 @@ test('a box goes no higher than what it has to show, and leaves no gap below it'
   /** Holds it high above its place, and says where its edges are then. */
   const lift = async (from: string, on: string) => {
     const before = (await page.locator(on).boundingBox())!
-    await pull(page, from, -400, false)
+    await pull(page, from, -900, false)
     const { up, ground } = await page.locator(on).evaluate((el) => {
       const { top, bottom } = el.getBoundingClientRect()
       // What it brings along to stand on.

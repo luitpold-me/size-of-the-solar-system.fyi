@@ -24,7 +24,7 @@ jobs:
       # Every part says what it found, also if another one has failed.
       fail-fast: false
       matrix:
-        # Twenty machines at once is all that GitHub gives for free. Firefox takes the longest to draw, and WebKit the shortest.
+        # Twenty machines at once is all that GitHub gives for free.
         part:
           - chromium 1/7
           - chromium 2/7
@@ -33,19 +33,19 @@ jobs:
           - chromium 5/7
           - chromium 6/7
           - chromium 7/7
-          - firefox 1/9
-          - firefox 2/9
-          - firefox 3/9
-          - firefox 4/9
-          - firefox 5/9
-          - firefox 6/9
-          - firefox 7/9
-          - firefox 8/9
-          - firefox 9/9
-          - webkit 1/4
-          - webkit 2/4
-          - webkit 3/4
-          - webkit 4/4
+          - firefox 1/7
+          - firefox 2/7
+          - firefox 3/7
+          - firefox 4/7
+          - firefox 5/7
+          - firefox 6/7
+          - firefox 7/7
+          - webkit 1/6
+          - webkit 2/6
+          - webkit 3/6
+          - webkit 4/6
+          - webkit 5/6
+          - webkit 6/6
     env:
       PART: ${{ matrix.part }}
       # Without a graphics card, Firefox only finds Mesa this way, and only with a screen, even one that nobody sees.
@@ -63,4 +63,7 @@ jobs:
       - run: npx playwright install --with-deps "${PART% *}"
       # Mesa, which draws in the place of a graphics card.
       - run: sudo apt-get install -y --no-install-recommends libegl1 libgl1-mesa-dri
+      # Firefox starts no sound without something that could play it. This makes one up.
+      - if: startsWith(matrix.part, 'firefox')
+        run: sudo apt-get install -y --no-install-recommends pulseaudio && pulseaudio --start --exit-idle-time=-1
       - run: $SCREEN npm run test:browser -- --project="${PART% *}" --shard="${PART#* }"
