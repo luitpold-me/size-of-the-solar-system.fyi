@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, openMenu, test } from './app.ts'
+import { closeMenu, expect, openMenu, test } from './app.ts'
 
 /** How many pixels are not black. */
 async function lit(page: Page) {
@@ -49,11 +49,11 @@ test.describe('in motion', () => {
     await expect.poll(() => lit(page)).toBeLessThan(stars + 100)
     await words(page, true)
     await openMenu(page, 'Options')
-    const option = page.getByRole('switch', { name: 'Passing dust' })
+    const option = page.getByRole('switch', { name: 'Effects' })
     await expect(option).toBeChecked()
-    await expect(page.locator('#menu')).toContainText('Only an effect: this dust is not real.')
+    await expect(page.locator('#menu')).toContainText('Passing dust when you fly, and darker corners. Neither is real.')
     await option.click()
-    await page.keyboard.press('Escape')
+    await closeMenu(page)
     await words(page, false)
     expect(await zooming(page)).toBeLessThan(stars + 100)
   })

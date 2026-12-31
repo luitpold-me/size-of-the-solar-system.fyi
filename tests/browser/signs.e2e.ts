@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { BodyId } from '../../src/bodies.ts'
-import { expect, frames, openDetails, place, start, test, title } from './app.ts'
+import { expect, frames, openDetails, place, start, test, title, unfold } from './app.ts'
 
 const goTo = async (page: Page, id: BodyId) => {
   await page.evaluate((id) => window.app.select(id), id)
@@ -92,6 +92,8 @@ test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 640 } })
   test('signs fit beside the controls', async ({ page }) => {
     await start(page)
+    // Until it has folded up, the flag of the ruler stands where the marks would be.
+    await expect(page.locator('#scale')).toHaveClass(/small/, { timeout: 15_000 })
     for (const id of ['newhorizons', 'voyager1', 'voyager2', 'pioneer10'] as const) {
       await goTo(page, id)
       const fits = async (view: string) => {
@@ -104,11 +106,14 @@ test.describe('on a phone', () => {
         expect(sign.y + sign.height, view).toBeLessThan((await page.locator('#title').boundingBox())!.y)
         return sign
       }
+      await unfold(page)
+      await frames(page)
       const close = await fits(`${id} up close`)
       // It does not lie on the body of the probe, only on its booms.
       const body = await place(page, id)
       expect(body.radius, id).toBeGreaterThan(10)
       expect(body.x + body.radius < close.x || body.x - body.radius > close.x + close.width || body.y + body.radius < close.y || body.y - body.radius > close.y + close.height, id).toBe(true)
+      await unfold(page)
       await page.locator('#title .up').click()
       await frames(page)
       const { x, y, width, height } = await fits(`path of ${id}`)

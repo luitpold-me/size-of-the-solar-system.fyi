@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { ALBUMS } from '../../src/albums.ts'
-import { expect, frames, openMenu, start, test } from './app.ts'
+import { closeMenu, expect, frames, openMenu, start, test } from './app.ts'
 
 test.use({ music: true })
 
@@ -11,8 +11,8 @@ test.use({ music: true })
 async function listen(page: Page, { seconds = 60, missing = [] }: { seconds?: number; missing?: string[] } = {}) {
   const starts = Object.fromEntries(Object.values(ALBUMS).flatMap(({ tracks }) => tracks.map(({ file, from }) => [file, from])))
   await page.addInitScript(({ seconds, missing, starts }) => {
-    // One small byte for each sample. WebKit on Linux has often failed to begin in the middle of tones of a megabyte, and never of some hundred kilobytes.
-    const rate = 4000
+    // One byte for each sample, to keep them small. At half this rate, WebKit on Linux plays only silence, and with two bytes it often fails to begin in the middle.
+    const rate = 8000
     const tone = (hertz: number, seconds: number) => {
       const wave = Uint8Array.from({ length: seconds * rate }, (_, i) => 128 + 31 * Math.sin((2 * Math.PI * hertz * i) / rate))
       const head = new DataView(new ArrayBuffer(44))
@@ -60,8 +60,11 @@ async function listen(page: Page, { seconds = 60, missing = [] }: { seconds?: nu
   return () => page.evaluate(() => (window as unknown as { asked: string[] }).asked)
 }
 const loud = (page: Page) => page.evaluate(() => (window as unknown as { loud(): number }).loud())
-const button = (page: Page) => page.getByRole('button', { name: 'Music', exact: true })
-const line = (page: Page) => page.locator('#playing')
+/** Whether it is switched on. The options have the switch, and M is its key. */
+const isOn = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('settings') ?? '{}').music !== false)
+const played = (page: Page) => page.evaluate(() => window.app.played)
+/** What is playing, and nothing while it is silent. */
+const plays = (page: Page, what: string | RegExp) => (typeof what === 'string' ? expect.poll(() => played(page)).toBe(what) : expect.poll(() => played(page)).toMatch(what))
 /** Which track of an album comes first is up to chance. */
 const [SYSTEM, BEYOND] = [/^.+ by Stellardrone$/, /^.+ by Chris Zabriskie$/]
 const titleOf = (file: string) => Object.values(ALBUMS).flatMap(({ by, tracks }) => tracks.filter((t) => t.file === file).map((t) => `${t.title} by ${by}`))[0]
@@ -73,9 +76,9 @@ test('music begins with the first press, and another album plays among the stars
   await frames(page, 30)
   expect(await asked()).toEqual([])
   await page.mouse.click(600, 200)
-  await expect(line(page)).toHaveText(SYSTEM)
+  await plays(page, SYSTEM)
   const [first] = await asked()
-  await expect(line(page)).toHaveText(titleOf(first))
+  await plays(page, titleOf(first))
   await expect.poll(() => loud(page)).toBeGreaterThan(0.05)
   // Close to a planet, and with the whole system in view, it stays.
   await page.keyboard.press('h')
@@ -84,13 +87,13 @@ test('music begins with the first press, and another album plays among the stars
   expect(await asked()).toEqual([first])
 
   await page.keyboard.press('g')
-  await expect(line(page)).toHaveText(BEYOND)
+  await plays(page, BEYOND)
   const other = (await asked())[1]
   await page.keyboard.press('h')
-  await expect(line(page)).toHaveText(titleOf(first))
+  await plays(page, titleOf(first))
   // Also where a star fills the screen.
   await page.evaluate(() => window.app.select('star-sirius'))
-  await expect(line(page)).toHaveText(titleOf(other))
+  await plays(page, titleOf(other))
   // Each goes on where it was, so nothing else had to be loaded.
   expect(await asked()).toEqual([first, other])
 })
@@ -102,7 +105,7 @@ test('a track that begins almost silent is played from where it can be heard', a
   await start(page)
   await page.mouse.click(600, 200)
   const [{ file, title, from }] = ALBUMS.system.tracks
-  await expect(line(page)).toHaveText(`${title} by Stellardrone`)
+  await plays(page, `${title} by Stellardrone`)
   const at = await page.evaluate((file) => (window as unknown as { audios: Record<string, HTMLMediaElement> }).audios[file].currentTime, file)
   expect(from).toBeGreaterThan(5)
   expect(at).toBeGreaterThanOrEqual(from)
@@ -112,60 +115,58 @@ test('a track that begins almost silent is played from where it can be heard', a
 test('it can be switched off, and stays off', async ({ page }) => {
   const asked = await listen(page)
   await start(page)
-  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+  expect(await isOn(page)).toBe(true)
   // On, but still silent: whoever presses this wants to hear it.
-  await button(page).click()
-  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('m')
+  expect(await isOn(page)).toBe(true)
   await expect.poll(() => loud(page)).toBeGreaterThan(0.05)
-  await button(page).click()
-  await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
+  await page.keyboard.press('m')
+  expect(await isOn(page)).toBe(false)
   await expect.poll(() => loud(page)).toBeLessThan(1e-3)
-  await expect(line(page)).toBeHidden()
+  await plays(page, '')
 
   await page.reload()
   await page.waitForFunction(() => window.app?.complete)
-  await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
+  expect(await isOn(page)).toBe(false)
   await page.mouse.click(600, 200)
   await page.keyboard.press('g')
   await frames(page, 20)
   expect(await asked()).toEqual([])
   // By keyboard.
   await page.keyboard.press('m')
-  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
-  await expect(line(page)).toHaveText(BEYOND)
+  expect(await isOn(page)).toBe(true)
+  await plays(page, BEYOND)
   await expect.poll(() => loud(page)).toBeGreaterThan(0.05)
 })
 
-test('on a phone, the button in the bar and the switch in the menu above it say the same', async ({ page }) => {
+test('the options say what is playing, and their switch and the key say the same', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 })
   await listen(page)
   await start(page)
-  await openMenu(page, 'Music')
-  const lever = page.getByRole('switch', { name: 'Music' })
+  await openMenu(page, 'Options')
+  const [lever, makers] = [page.getByRole('switch', { name: 'Music' }), page.locator('#menu [data-section="Music"]')]
   await expect(lever).toHaveAttribute('aria-checked', 'true')
   await expect.poll(() => loud(page)).toBeGreaterThan(0.05)
-  await button(page).click()
-  await expect(lever).toHaveAttribute('aria-checked', 'false')
-  await lever.click()
-  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
-})
-
-test('what is playing hangs from the button of the music', async ({ page }) => {
-  await listen(page)
-  await start(page)
-  await page.mouse.click(600, 200)
-  await expect(line(page)).toHaveText(SYSTEM)
-  const boxes = async () => {
-    const [name, at] = await Promise.all([line(page).boundingBox(), button(page).boundingBox()])
-    return { name: name!, at: at!, middle: at!.x + at!.width / 2 }
+  await expect.poll(() => played(page)).not.toBe('')
+  await expect(makers).toContainText(await played(page))
+  // It looks like the switches around it, and stands directly below the one for the music.
+  const shape = (el: Element) => {
+    const [{ left, right }, { fontSize, minHeight, padding, borderTopWidth }] = [el.getBoundingClientRect(), getComputedStyle(el)]
+    return { left, right, fontSize, minHeight, padding, borderTopWidth, small: getComputedStyle(el.querySelector('small')!).fontSize }
   }
-  const wide = await boxes()
-  expect(wide.name.y).toBeGreaterThan(wide.at.y + wide.at.height)
-  expect(wide.name.y - wide.at.y - wide.at.height).toBeLessThan(24)
-  expect(wide.middle - wide.name.x - wide.name.width).toBeCloseTo(14, 0)
-  // On a phone it would cover the ruler.
-  await page.setViewportSize({ width: 390, height: 780 })
-  await expect(line(page)).toBeHidden()
+  const sounds = page.getByRole('switch', { name: 'Sounds' })
+  expect(await makers.evaluate((el) => [el.previousElementSibling!, el.nextElementSibling!].map((el) => el.getAttribute('aria-label')))).toEqual(['Music', 'Sounds'])
+  expect(await makers.evaluate(shape)).toEqual(await sounds.evaluate(shape))
+  expect(await makers.evaluate((el) => el.firstElementChild!.getBoundingClientRect().left)).toBe(await sounds.evaluate((el) => el.firstElementChild!.getBoundingClientRect().left))
+  expect(await makers.locator('.onward').evaluate((el) => el.getBoundingClientRect().right)).toBe(await sounds.locator('i').evaluate((el) => el.getBoundingClientRect().right))
+  await lever.click()
+  await expect(lever).toHaveAttribute('aria-checked', 'false')
+  await expect.poll(() => loud(page)).toBeLessThan(1e-3)
+  await expect(makers).toHaveText('Music and its makers')
+  await closeMenu(page)
+  await page.keyboard.press('m')
+  await openMenu(page, 'Options')
+  await expect(lever).toHaveAttribute('aria-checked', 'true')
 })
 
 test('whoever saves data has to ask for it', async ({ page }) => {
@@ -176,8 +177,16 @@ test('whoever saves data has to ask for it', async ({ page }) => {
   await page.keyboard.press('h')
   await frames(page, 20)
   expect(await asked()).toEqual([])
-  await button(page).click()
-  await expect(line(page)).toHaveText(SYSTEM)
+  // It says so, and one press on the switch is enough.
+  const lever = page.getByRole('switch', { name: 'Music' })
+  await openMenu(page, 'Music')
+  await expect(lever).toHaveAttribute('aria-checked', 'false')
+  await lever.click()
+  await expect(lever).toHaveAttribute('aria-checked', 'true')
+  await plays(page, SYSTEM)
+  await lever.click()
+  await expect(lever).toHaveAttribute('aria-checked', 'false')
+  await plays(page, '')
 })
 
 test('one track follows the other, and what is missing is skipped', async ({ page, quiet }) => {
@@ -187,9 +196,14 @@ test('one track follows the other, and what is missing is skipped', async ({ pag
   // Longer than the crossfade, or they would rush by.
   const asked = await listen(page, { seconds: 6, missing: [tracks[1].file] })
   await start(page)
-  const titles = await line(page).evaluateHandle((el) => {
+  const titles = await page.evaluateHandle(() => {
     const seen: string[] = []
-    new MutationObserver(() => el.textContent && el.textContent !== seen.at(-1) && seen.push(el.textContent)).observe(el, { childList: true, characterData: true, subtree: true })
+    const look = () => {
+      const { played } = window.app
+      if (played && played !== seen.at(-1)) seen.push(played)
+      requestAnimationFrame(look)
+    }
+    look()
     return seen
   })
   await page.mouse.click(600, 200)
@@ -206,21 +220,21 @@ test('an album that is missing stays silent, and the other one plays', async ({ 
   await start(page)
   await page.mouse.click(600, 200)
   await expect.poll(async () => (await asked()).length).toBe(ALBUMS.system.tracks.length)
-  await expect(line(page)).toBeHidden()
+  await plays(page, '')
   // The click lets go of the name of the view, which has a sound of its own.
   await expect.poll(() => loud(page)).toBeLessThan(0.05)
   await expect(page.locator('#status')).toHaveText('The music could not be loaded.')
   // The other album is there, and plays.
   await page.keyboard.press('g')
-  await expect(line(page)).toHaveText(BEYOND)
+  await plays(page, BEYOND)
   // Once the files can be reached again, a press is enough.
   await page.evaluate(() => { (window as unknown as { missing: string[] }).missing.length = 0 })
   await page.keyboard.press('h')
   await expect.poll(async () => {
     await page.mouse.click(600, 200)
-    return line(page).textContent()
+    return played(page)
   }, { timeout: 12_000 }).toMatch(SYSTEM)
-  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+  expect(await isOn(page)).toBe(true)
   // Firefox has its own words for a file that is none.
   quiet.length = 0
 })
@@ -229,7 +243,7 @@ test('its volume and its credits are in the menu', async ({ page }) => {
   await listen(page)
   await start(page)
   await page.mouse.click(600, 200)
-  await line(page).click()
+  await openMenu(page, 'Music')
   const menu = page.locator('#menu')
   await expect(menu.getByRole('heading', { name: 'Music' })).toBeVisible()
   for (const { title, by, site, tracks } of Object.values(ALBUMS)) {

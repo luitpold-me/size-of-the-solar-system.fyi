@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { BodyId } from '../../src/bodies.ts'
-import { brightness, expect, goTo, openMenu, start, test } from './app.ts'
+import { brightness, closeMenu, expect, goTo, openMenu, start, test } from './app.ts'
 import { lightAt, noonOf } from './light.ts'
 
 test('the largest group of sunspots is where NOAA saw it, and other stars have none', async ({ page }) => {
@@ -33,7 +33,7 @@ test.describe('in a small window', () => {
     await outshines(india, sahara, 0)
     await openMenu(page, 'Options')
     await page.getByRole('switch', { name: 'Brighten night sides' }).click()
-    await page.keyboard.press('Escape')
+    await closeMenu(page)
     expect(await see(india, 0)).toBeLessThan(4)
   })
 })
@@ -145,6 +145,8 @@ test('only the corners of the picture are darker, and the options turn that off'
     await page.waitForLoadState('networkidle')
     await page.keyboard.press('u')
     await expect(page.locator('#bar')).toBeHidden()
+    // The way back lies in one of the corners.
+    await page.addStyleTag({ content: '#show { visibility: hidden }' })
     await page.waitForTimeout(500)
     return brightness(page, [[600, 400], [600, 60], [280, 400], [900, 560], [4, 4], [1195, 4], [4, 795], [1195, 795]])
   }

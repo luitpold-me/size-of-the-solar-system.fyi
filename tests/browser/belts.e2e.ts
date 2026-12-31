@@ -66,8 +66,8 @@ test('a link opens the asteroid belt, and the menu hides the dots', async ({ pag
   }
   const full = await ring()
   expect(full).toBeGreaterThan(80)
-  await openMenu(page, 'Options')
-  await page.getByRole('switch', { name: 'Small bodies' }).click()
+  await openMenu(page, 'Layers')
+  await page.getByRole('switch', { name: 'Asteroids and small moons' }).click()
   await page.keyboard.press('Escape')
   await frames(page)
   // Names and lines stay.

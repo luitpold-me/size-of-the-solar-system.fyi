@@ -107,29 +107,30 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [{ part: 0, ms: 460, frames: bump((x) => `scale(${1 - 0.08 * x}, ${1 - 0.4 * x}) rotate(${45 * x}deg)`) }],
     voice: [{ air: [1100, 600], start: 0, length: 0.4, loud: 0.07 }, { air: [600, 1300], start: 0.38, length: 0.36, loud: 0.07 }, [587, 0.62, 0.3, 0.05]],
   },
-  // Rises until it is almost seen from above, and tilts back.
-  iso: {
-    moves: [{ part: 0, ms: 460, frames: bump((x) => `rotate(${-45 * x}deg) scale(${1 - 0.2 * x}, ${1 + 0.2 * x})`) }],
-    voice: [{ air: [600, 1300], start: 0, length: 0.4, loud: 0.07 }, { air: [1300, 600], start: 0.38, length: 0.36, loud: 0.07 }, [440, 0.62, 0.3, 0.05]],
-  },
   // It turns by a quarter, counterclockwise like the planets, and looks the same again. Halfway, the side that has left on the right comes back on the left.
   free: {
     moves: [[{ transform: lid(0) }, { transform: lid(90) }], sides(-90, -90, 0, 90), [...sides(0, 0, 0, 45), ...sides(0, -180, 45, 90)]].map((frames, part) => ({ part, ms: 660, easing: AWAY, frames })),
     voice: [{ air: [600, 1300, 700], start: 0, length: 0.8, loud: 0.09, pan: [-0.4, 0, 0.4] }, { knock: 1300, start: 0.78, loud: 0.08 }, [587, 0.78, 0.2, 0.04]],
   },
-  turn: {
-    moves: [{ part: 0, ms: 520, easing: AWAY, around: '12px 13px', frames: round(360) }],
-    voice: [{ air: [600, 1200, 700], start: 0, length: 0.8, loud: 0.09, pan: [-0.4, 0.4, 0] }, { knock: 1500, start: 0.8, loud: 0.09 }],
+  // The upper sheet lifts off the lower one, and lies down again.
+  layers: {
+    moves: [{ part: 0, ms: 420, frames: bump((x) => `translateY(${-2.6 * x}px)`) }, { part: 1, ms: 420, late: 40, frames: bump((x) => `translateY(${1.2 * x}px)`) }],
+    voice: [{ air: [900, 1500], start: 0.05, length: 0.24, loud: 0.06 }, [587, 0.1, 0.25, 0.05], [784, 0.4, 0.25, 0.05], { knock: 1300, start: 0.6, loud: 0.08 }],
   },
-  // The eye looks to one side, to the other, and at you again.
-  view: {
-    moves: [{ part: 1, ms: 680, frames: [[0, 0], [-1, 0.2], [-1, 0.4], [1, 0.62], [1, 0.8], [0, 1]].map(([x, offset]) => at(right(2.2), x, offset, HOME)) }],
-    voice: [[587, 0.1, 0.25, 0.05, 587, -0.4], [784, 0.5, 0.25, 0.05, 784, 0.4], { air: [900, 1500], start: 0.4, length: 0.24, loud: 0.05, pan: [-0.4, 0.4] }],
+  // Once around, like the hands do in twelve hours.
+  time: {
+    moves: [{ part: 0, ms: 620, easing: AWAY, frames: round(360) }],
+    voice: [{ knock: 1900, start: 0.1, loud: 0.09, pan: -0.3 }, { knock: 1500, start: 0.36, loud: 0.09, pan: 0.3 }, { knock: 1900, start: 0.62, loud: 0.09, pan: -0.3 }],
   },
   // The eye blinks.
   hide: {
     moves: [{ part: 0, ms: 380, frames: bump((x) => `scaleY(${1 - 0.72 * x})`) }],
     voice: [{ air: [1500, 700], start: 0, length: 0.4, loud: 0.07 }, { air: [700, 1500], start: 0.38, length: 0.36, loud: 0.05 }, [494, 0.62, 0.3, 0.04]],
+  },
+  // The same eye, and it ends higher.
+  show: {
+    moves: [{ part: 0, ms: 380, frames: bump((x) => `scaleY(${1 - 0.72 * x})`) }],
+    voice: [{ air: [700, 1500], start: 0, length: 0.4, loud: 0.06 }, [494, 0.3, 0.3, 0.04], [659, 0.55, 0.4, 0.045]],
   },
   // It runs along the dashes, evenly.
   light: {
@@ -175,10 +176,6 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [{ part: 0, ms: 340, frames: bump(right(-2.8)) }],
     voice: [{ air: [1200, 600], start: 0, length: 0.45, loud: 0.09, pan: [0, -0.5] }, { knock: 900, start: 0.7, loud: 0.055 }],
   },
-  next: {
-    moves: [{ part: 0, ms: 340, frames: bump(right(2.8)) }],
-    voice: [{ air: [600, 1200], start: 0, length: 0.45, loud: 0.09, pan: [0, 0.5] }, { knock: 900, start: 0.7, loud: 0.055 }],
-  },
   // The star moves on, and what it leaves behind follows.
   ages: {
     moves: [{ part: 3, ms: 420, frames: bump(right(2.4)) }, ...[1, 0, 2].map((part, i) => ({ part, ms: 380, late: 50 + i * 40, frames: bump(right(1.6)) }))],
@@ -202,19 +199,28 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [0, 1].map((part) => ({ part, ms: 300, late: part * 60, frames: bump(right(2.4)) })),
     voice: [{ air: [800, 1300], start: 0, length: 0.4, loud: 0.07, pan: [0, 0.4] }, { air: [900, 1700], start: 0.2, length: 0.4, loud: 0.07, pan: [0, 0.5] }],
   },
-  // It runs up to the present, which stops it.
-  now: {
+  // It runs up to the moment, which stops it.
+  skipback: {
+    moves: [{ part: 0, ms: 340, frames: bump(right(-1.7)) }, { part: 1, ms: 300, late: 90, frames: bump(right(-1.6)) }],
+    voice: [{ air: [1300, 700], start: 0, length: 0.32, loud: 0.08, pan: [0.2, -0.4] }, { knock: 900, start: 0.3, loud: 0.12, pan: -0.4 }],
+  },
+  skip: {
     moves: [{ part: 0, ms: 340, frames: bump(right(1.7)) }, { part: 1, ms: 300, late: 90, frames: bump(right(1.6)) }],
-    voice: [{ air: [600, 1500], start: 0, length: 0.32, loud: 0.08, pan: [-0.3, 0.2] }, { knock: 900, start: 0.3, loud: 0.16 }, [392, 0.3, 0.3, 0.06, 370]],
+    voice: [{ air: [700, 1500], start: 0, length: 0.32, loud: 0.08, pan: [-0.2, 0.4] }, { knock: 900, start: 0.3, loud: 0.12, pan: 0.4 }],
+  },
+  // The past and the future close in on the present.
+  now: {
+    moves: [[0, 1.6], [2, -1.6]].map(([part, by]) => ({ part, ms: 340, frames: bump(right(by)) })),
+    voice: [{ air: [600, 1500], start: 0, length: 0.32, loud: 0.05, pan: [-0.5, -0.1] }, { air: [1500, 800], start: 0, length: 0.32, loud: 0.05, pan: [0.5, 0.1] }, { knock: 900, start: 0.3, loud: 0.16 }, [392, 0.3, 0.3, 0.06, 370]],
   },
   // The flag flaps at its pole.
   tour: {
     moves: [{ part: 1, ms: 480, easing: 'ease-in-out', around: '8px 8px', frames: rock((x) => `skewY(${-9 * x}deg) scaleX(${1 - 0.1 * Math.abs(x)})`) }],
     voice: [{ air: [500, 1000], start: 0.02, length: 0.3, loud: 0.09, q: 1 }, { air: [900, 480], start: 0.32, length: 0.28, loud: 0.07, q: 1 }, { air: [500, 760], start: 0.62, length: 0.24, loud: 0.04, q: 1 }],
   },
-  // Two sliders, each its own way.
+  // The gear goes on by two teeth.
   options: {
-    moves: [{ part: 1, ms: 340, frames: bump(right(-1.7)) }, { part: 2, ms: 340, late: 90, frames: bump(right(1.7)) }],
+    moves: [0, 1].map((part) => ({ part, ms: 460, easing: AWAY, frames: round(120) })),
     voice: [{ knock: 1500, start: 0.24, loud: 0.12, pan: -0.3 }, { knock: 1900, start: 0.45, loud: 0.12, pan: 0.3 }, [494, 0.24, 0.2, 0.04], [587, 0.45, 0.25, 0.04]],
   },
   // A thumb goes around the cross once.

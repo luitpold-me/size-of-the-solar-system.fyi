@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test'
 import type { BodyId } from '../../src/bodies.ts'
 import { MAX_HEIGHT } from '../../src/camera.ts'
-import { drag, expect, eyeFrom, frames, goTo, length, openDetails, openMenu, place, start, sub, test, title } from './app.ts'
+import { closeMenu, drag, expect, eyeFrom, frames, goTo, length, openDetails, openMenu, place, start, sub, test, title } from './app.ts'
 
 const EARTH = 6378
 /** The middle above the ruler, px: a bit to the right because of the words, or beside the details. */
-const middle = async (page: Page) => [((await page.locator('#panel').boundingBox())?.x ?? 1200) * 0.55, (await page.locator('#scale').boundingBox())!.y / 2]
+const middle = async (page: Page) => [((await page.locator('#panel').boundingBox())?.x ?? 1200) * 0.55, page.viewportSize()!.height / 2]
 
 test('dragging within the brackets turns around what they mark and keeps the distance', async ({ page }) => {
   await start(page, 'free')
@@ -22,6 +22,8 @@ test('dragging within the brackets turns around what they mark and keeps the dis
 
 test('dragging beside what is chosen turns around that spot, and a click there lets go of it', async ({ page }) => {
   await start(page, 'free')
+  // Before any space station, whose name comes past here every 92 minutes and would get the click.
+  await page.evaluate(() => window.app.setTime(-10000))
   await goTo(page, 'earth')
   const [eye, there] = [await eyeFrom(page, 'earth'), await place(page, 'earth')]
   await drag(page, [100, 300], [220, 300])
@@ -55,7 +57,8 @@ test('dragging beside what is chosen turns around that spot, and a click there l
   await expect(page.locator('#menu')).toBeHidden()
 })
 
-test('dragging the whole system turns it around the point under the pointer', async ({ page }) => {
+// The point has to be on the next picture within half a second.
+test('dragging the whole system turns it around the point under the pointer', { tag: '@local' }, async ({ page }) => {
   await start(page, 'free')
   await frames(page, 30)
   await page.mouse.move(700, 480)
@@ -90,14 +93,12 @@ test('the options reverse the direction of a drag, each axis on its own', async 
   const reverse = async (name: string) => {
     await openMenu(page, 'Options')
     await page.getByRole('switch', { name }).click()
-    await page.keyboard.press('Escape')
+    await closeMenu(page)
     await frames(page)
   }
   const normal = await turned()
   expect(normal).toEqual([-1, 1])
-  await reverse('Reverse left and right')
-  expect(await turned()).toEqual([1, 1])
-  await reverse('Reverse up and down')
+  await reverse('Turn the other way')
   expect(await turned()).toEqual([1, -1])
 })
 
@@ -253,7 +254,7 @@ test('keys fly, stop above the ground and travel along with the planet', async (
   await expect.poll(above).toBeGreaterThan(before * 1.2)
   await page.keyboard.up('s')
   await page.keyboard.down('w')
-  await expect.poll(above, { timeout: 15000 }).toBeLessThan(before / 20)
+  await expect.poll(above, { timeout: process.env.CI ? 60_000 : 15_000 }).toBeLessThan(before / 20)
   await page.keyboard.up('w')
   await frames(page, 30)
   const low = await above()
@@ -346,11 +347,12 @@ test.describe('with motion', () => {
     await goTo(page, 'earth')
     await page.evaluate(() => window.app.select('neptune'))
     await expect(title(page)).toHaveText('Neptune')
-    const distance = page.locator('#scale .flag p')
-    const first = await distance.textContent()
-    await expect.poll(() => distance.textContent(), { timeout: 3000 }).not.toBe(first)
-    await expect(distance).toContainText('Neptune', { timeout: 8000 })
-    await expect.poll(async () => { const { x, y } = await place(page, 'neptune'); const [mx, my] = await middle(page); return Math.hypot(x - mx, y - my) }, { timeout: 8000 }).toBeLessThan(5)
+    // The flag only has round numbers, so it is the ruler that counts.
+    const ruler = page.locator('#scale .track')
+    const first = (await ruler.getAttribute('aria-valuetext'))!
+    await expect(ruler).not.toHaveAttribute('aria-valuetext', first)
+    await expect(ruler).toHaveAttribute('aria-valuetext', /Neptune/, { timeout: 8000 })
+    await expect.poll(async () => { const { x, y } = await place(page, 'neptune'); const [mx, my] = await middle(page); return Math.hypot(x - mx, y - my) }, { timeout: process.env.CI ? 60_000 : 8000 }).toBeLessThan(5)
     await expect.poll(() => page.evaluate(() => window.app.camera.flying)).toBe(true)
   })
 

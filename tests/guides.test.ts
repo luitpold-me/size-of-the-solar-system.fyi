@@ -47,9 +47,13 @@ test('the tour of the controls points at some that are there, with a text for a 
       expect(text, s.title).not.toMatch(touch ? /scroll|W, A/i : /pinch|finger|tap/i)
     }
   }
-  // It begins with the view that everybody has at first, and names all the others.
+  // It begins with the view that everybody has at first, shows the map and the sizes, and points at all that is in the bar.
   expect(BASICS.stops[0].mode).toBe('free')
-  for (const mode of ['top', 'iso', 'free', 'row']) expect(BASICS.stops.some((s) => s.points?.includes(`[data-mode="${mode}"]`)), mode).toBe(true)
+  for (const mode of ['top', 'row']) expect(BASICS.stops.some((s) => s.mode === mode), mode).toBe(true)
+  const [, bar] = /<div id="bar"[^>]*>([\s\S]*?)<\/div>/.exec(page)!
+  const buttons = [...bar.matchAll(/<button id="([\w-]+)"/g)].map(([, id]) => id)
+  expect(buttons).toHaveLength(4)
+  for (const id of buttons) expect(BASICS.stops.some((s) => s.points?.includes(`#${id}`)), id).toBe(true)
 })
 
 test('texts leave out what has not happened yet', () => {

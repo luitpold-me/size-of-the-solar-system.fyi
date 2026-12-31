@@ -3,7 +3,7 @@ import { almost } from './almost.ts'
 import type { Body } from './bodies.ts'
 import { PLACES, anywhere, around, isComing, suggestions, wayOf, waysOf, type Moment, type Place, type Row, type Section } from './lists.ts'
 import { SHELVES, countOf, shelfOf } from './shelves.ts'
-import { button, icon, iconButton, node } from './ui.ts'
+import { button, icon, iconButton, node, onward } from './ui.ts'
 import { alsoCalled, locale, tr } from './words.ts'
 
 /** What has a name of its own: a thing with a card, or a tour, which brings its own way to `go`. */
@@ -181,13 +181,6 @@ function disk([wide, high]: [number, number], full: number) {
   for (const [key, value] of Object.entries({ cx: w > ROOM ? REACH - w / 2 : ROOM / 2, rx: w / 2, ry: h / 2 })) shape.setAttribute(key, value.toFixed(3))
   shape.setAttribute('cy', '50%')
   el.append(shape)
-  return el
-}
-
-/** Says that a line leads to a list, and not away from here. */
-function onward() {
-  const el = node('i', 'onward')
-  el.innerHTML = icon('back')
   return el
 }
 

@@ -113,10 +113,75 @@ test('a ride that has arrived is no step, or nobody would get back', async ({ pa
   await frames(page)
   await page.evaluate(() => window.app.setTime(window.app.t + 0.01))
   await expect(title(page)).toHaveText('Earth')
+  await expect(page.locator('#title .back')).toHaveText('Back to Solar System')
   await page.goBack()
   await expect(title(page)).toHaveText('Solar System')
   await frames(page, 5)
   await expect(title(page)).toHaveText('Solar System')
+})
+
+test('light that has arrived says how long it took, and offers the next ride on the way out', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => window.app.setTime(9800))
+  const box = page.locator('#title')
+  /** Ends a ride as time would, and gives how many minutes it took. */
+  const arrive = async (name: string, called = name) => {
+    await expect(title(page)).toHaveText(`Sunlight to ${called}`)
+    await page.evaluate(() => window.app.setTime(window.app.t + 1.02))
+    await expect(title(page)).toHaveText(name)
+    await expect(box.locator('.huge small')).toHaveText('from the Sun')
+    const [, h = '0', min] = /^(?:(\d+) h )?(\d+) min/.exec((await box.locator('p.huge').textContent())!)!
+    return Number(h) * 60 + Number(min)
+  }
+  await page.evaluate(() => window.app.startRide('mars'))
+  const mars = await arrive('Mars')
+  expect(mars).toBeGreaterThan(10)
+  expect(mars).toBeLessThan(15)
+  // The next one by the time that light needs, and not where its own is over already.
+  await expect(box).toContainText(/Next on the way out is Jupiter\. Sunlight needs \d+ min/)
+  await box.getByRole('button', { name: 'Ride to Jupiter' }).click()
+  const jupiter = await arrive('Jupiter')
+  expect(jupiter).toBeGreaterThan(40)
+  expect(jupiter).toBeLessThan(46)
+  await expect(box.getByRole('button', { name: 'Ride to Saturn' })).toBeVisible()
+  // From a moon, it is not the planet that the moon circles.
+  await page.evaluate(() => window.app.startRide('moon'))
+  expect(await arrive('Moon', 'the Moon')).toBe(8)
+  await expect(box.getByRole('button', { name: 'Ride to Mars' })).toBeVisible()
+  // The last one has none ahead, but says how long it took all the same.
+  await page.evaluate(() => window.app.startRide('voyager1'))
+  expect(await arrive('Voyager 1')).toBeGreaterThan(20 * 60)
+  await expect(box.getByRole('button', { name: /^Ride to/ })).toHaveCount(0)
+  await expect(box).toContainText('from Earth. Light needs')
+  // Something else and back, and it is a planet like any other.
+  await page.evaluate(() => window.app.select('earth'))
+  await expect(title(page)).toHaveText('Earth')
+  await page.evaluate(() => window.app.select('jupiter'))
+  await expect(title(page)).toHaveText('Jupiter')
+  await expect(box).toContainText('from Earth. Light needs')
+  await expect(box.locator('p.huge')).toHaveCount(0)
+  await expect(box.getByRole('button', { name: 'Ride the light' })).toBeVisible()
+})
+
+test('Escape leads one level up in the menu, and out of what somebody has opened directly', async ({ page }) => {
+  await start(page, 'free')
+  const name = page.locator('#menu h1')
+  await openMenu(page, 'Music')
+  await expect(name).toHaveText('Music')
+  for (const up of ['Options', 'Menu']) {
+    await page.keyboard.press('Escape')
+    await expect(name).toHaveText(up)
+  }
+  // The keyboard goes on at what it has come from.
+  await expect(page.locator('#menu [data-section="Options"]')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#menu')).toBeHidden()
+  // Nobody has come from the list here.
+  await page.getByRole('button', { name: 'Take a tour' }).click()
+  await expect(name).toHaveText('Tours')
+  await expect(page.locator('#menu .back')).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#menu')).toBeHidden()
 })
 
 test('the whole system and the first flight are one step each', async ({ page }) => {
@@ -142,7 +207,7 @@ test('the whole system and the first flight are one step each', async ({ page })
   await page.getByRole('button', { name: /From the Sun to Pluto/ }).click()
   await expect(page.locator('#tour')).toBeVisible()
   await page.waitForTimeout(1500)
-  await page.mouse.click(300, 300)
+  await page.keyboard.press('Escape')
   await expect(page.locator('#tour')).toBeHidden()
   await expect(title(page)).toHaveText('Solar System')
   expect(await steps(page)).toBe(before + 3)
@@ -234,6 +299,141 @@ test('loading the page again, or coming back from another one, changes nothing',
   await expect(title(page)).toHaveText('Solar System')
 })
 
+test('what runs is left for good: its arrow leads to where it began, and nothing leads back into it', async ({ page }) => {
+  await start(page, 'free')
+  await search(page, 'saturn')
+  await expect(title(page)).toHaveText('Saturn')
+  const { away } = await camera(page)
+  const back = page.locator('#title .back')
+  const leaves = async (name: string) => {
+    await expect(back).toHaveText(name)
+    await back.click()
+    await expect(title(page)).toHaveText('Saturn')
+    // Exactly as it was, and from here on it is as if the rest had never been.
+    await expect.poll(async () => (await camera(page)).away / away).toBeCloseTo(1, 3)
+    await expect(back).toHaveText('Back to Solar System')
+  }
+  await page.evaluate(() => window.app.startRide('mars'))
+  await expect(title(page)).toHaveText('Sunlight to Mars')
+  await leaves('End the ride')
+  await page.keyboard.press('4')
+  await expect(title(page)).toHaveText('Sizes')
+  await leaves('Back to Saturn')
+  // Several stops are several steps for the browser, and one way out.
+  await openMenu(page, 'Tours')
+  await page.getByRole('button', { name: /^Moons worth a visit/ }).click()
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Next' }).click()
+  await leaves('End the tour')
+  // To another moment among the stars is a step, too.
+  await page.locator('#menu-button').click()
+  await page.locator('#menu').getByRole('button', { name: /million years|Stars over time/ }).click()
+  await expect(back).toHaveText('Back to today', { timeout: 20_000 })
+  await page.locator('#ages .track').press('PageUp')
+  await page.locator('#ages .track').press('PageUp')
+  await leaves('Back to today')
+  await back.click()
+  await expect(title(page)).toHaveText('Solar System')
+  await expect(back).toHaveCount(0)
+})
+
+test('what runs inside a tour leads back to its stop, and the tour still to where it began', async ({ page }) => {
+  await start(page, 'free')
+  await search(page, 'saturn')
+  await openMenu(page, 'Tours')
+  await page.getByRole('button', { name: /^Moons worth a visit/ }).click()
+  await page.getByRole('button', { name: 'Next' }).click()
+  const second = await title(page).textContent()
+  const back = page.locator('#title .back')
+  // A ride that arrives leaves the tour waiting.
+  await page.evaluate(() => window.app.startRide('earth'))
+  await expect(back).toHaveText('End the ride')
+  await page.evaluate(() => window.app.setTime(window.app.t + 0.01))
+  await expect(title(page)).toHaveText('Earth')
+  await expect(back).toHaveText('Back to the tour')
+  await back.click()
+  await expect(title(page)).toHaveText(second!)
+  // One that somebody leaves leads back there, too.
+  await page.evaluate(() => window.app.startRide('mars'))
+  await expect(title(page)).toHaveText('Sunlight to Mars')
+  await back.click()
+  await expect(title(page)).toHaveText(second!)
+  await expect(back).toHaveText('End the tour')
+  await back.click()
+  await expect(title(page)).toHaveText('Saturn')
+  await expect(back).toHaveText('Back to Solar System')
+})
+
+test('the stars over time are a step, also for a constellation, and their arrow leads to the date from before', async ({ page }) => {
+  await start(page, 'free')
+  await page.evaluate(() => window.app.setTime(-7300))
+  await search(page, 'orion')
+  await expect(title(page)).toHaveText('Orion')
+  const back = page.locator('#title .back')
+  await page.locator('#title').getByRole('button', { name: 'Stars over time' }).click()
+  await expect(page.locator('html.ages')).toHaveCount(1, { timeout: 20_000 })
+  await expect(title(page)).toHaveText('Orion')
+  await expect(back).toHaveText('Back to Orion')
+  await back.click()
+  await expect(page.locator('html.ages')).toHaveCount(0)
+  await expect(title(page)).toHaveText('Orion')
+  await expect.poll(() => page.evaluate(() => Math.abs(window.app.t + 7300))).toBeLessThan(1)
+  await expect(back).toHaveText('Back to Solar System')
+})
+
+test('Escape does what the arrow does while a tour waits behind the stars over time', async ({ page }) => {
+  await start(page, 'free')
+  await openMenu(page, 'Tours')
+  await page.getByRole('button', { name: /^The sky in a million years/ }).click()
+  await expect(page.locator('#title .count')).toHaveText(/^1 of/, { timeout: 20_000 })
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(page.locator('#title .count')).toHaveText(/^2 of/)
+  await page.locator('#ages .track').press('ArrowRight')
+  await expect(page.locator('#title .back')).toHaveText('Back to the tour')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#title .count')).toHaveText(/^2 of/)
+  // Today, from among everything about time, ends it for good.
+  await page.keyboard.press('n')
+  await expect(page.locator('html.ages')).toHaveCount(0)
+  await expect(page.locator('#title .back')).toHaveCount(0)
+})
+
+test('without a place before, the way out of what runs leaves no way back into it', async ({ page }) => {
+  await page.goto('/stars-over-time/')
+  await page.waitForFunction(() => window.app?.complete)
+  const back = page.locator('#title .back')
+  await expect(back).toHaveText('Back to today', { timeout: 20_000 })
+  await back.click()
+  await expect(page.locator('html.ages')).toHaveCount(0)
+  await expect(back).toHaveCount(0)
+  await page.goto('/sizes/')
+  await page.waitForFunction(() => window.app?.complete)
+  await expect(back).toHaveText('Back to Solar System')
+  await back.click()
+  await expect(title(page)).toHaveText('Solar System')
+  await expect(back).toHaveCount(0)
+  await page.goto('/moons-worth-a-visit/')
+  await page.waitForFunction(() => window.app?.complete)
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(back).toHaveText('End the tour')
+  await back.click()
+  await expect(page.locator('#title .count')).toHaveCount(0)
+  await expect(back).toHaveCount(0)
+})
+
+test('in another language, the line that leads back is not left in the old one', async ({ page }) => {
+  await start(page)
+  await search(page, 'saturn')
+  await expect(page.locator('#title .back')).toHaveText('Back to Solar System')
+  await page.evaluate(() => localStorage.setItem('settings', JSON.stringify({ intro: false, language: 'vi' })))
+  await page.waitForTimeout(1500)
+  await page.reload()
+  await page.waitForFunction(() => window.app?.places.length)
+  await expect(title(page)).toHaveText('Sao Thổ')
+  await expect(page.locator('#title .back')).toHaveText('Quay lại')
+  await page.locator('#title .back').click()
+  await expect(title(page)).toHaveText('Hệ Mặt Trời')
+})
+
 test.describe('a link opened in a running page', () => {
   const jupiter = '#at=jupiter&view=top&km=5e6&turn=0,90'
   const saturn = '#at=saturn&view=top&km=5e6&turn=0,90'
@@ -292,8 +492,9 @@ test.describe('with a finger', () => {
     await expect(page.locator('#panel')).toBeHidden()
     await expect(title(page)).toHaveText('Mars')
     // And whatever the bar has opened.
-    for (const [button, box] of [['#menu-button', '#menu'], ['#find-button', '#search'], ['#light', '#panel'], ['#view-button', '#modes']]) {
-      await page.locator(button).tap()
+    for (const [button, box] of [['#menu-button', '#menu'], ['#layers-button', '#menu'], ['#find-button svg', '#search'], ['#title .details', '#panel']]) {
+      if (box === '#panel') await openDetails(page)
+      else await page.locator(button).tap()
       await expect(page.locator(box)).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(page.locator(box)).toBeHidden()

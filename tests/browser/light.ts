@@ -91,14 +91,21 @@ export async function look(page: Page, planet: BodyId, date: string, high: numbe
   // The card moves the middle of the view aside.
   const middle = await place(page, planet)
   const { data, info } = await sharp(await page.screenshot({ scale: 'css' })).removeAlpha().raw().toBuffer({ resolveWithObject: true })
-  /** Red, green and blue on the screen around a point, averaged over it and some more on each side. */
+  /**
+   * Red, green and blue on the screen around a point, averaged over as much as a pixel around it and some more on each
+   * side. Each pixel counts by how much of it lies in there. Rounded to whole pixels, the middle of the view would lie
+   * between two of them, and the last digit of a number would decide which one is measured.
+   */
   const at = (p: Vec3, more = 1) => {
     const d = p.map((x, i) => x - view.eye[i]) as Vec3
     const depth = dot(d, view.forward)
-    const [x, y] = [middle.x + (dot(d, view.right) / depth) * view.scale, middle.y - (dot(d, view.over) / depth) * view.scale].map(Math.floor)
-    expect(x > 1 && y > 1 && x < info.width - 1 && y < info.height - 1).toBe(true)
+    const [x, y] = [middle.x + (dot(d, view.right) / depth) * view.scale, middle.y - (dot(d, view.over) / depth) * view.scale]
+    expect(x > 2 && y > 2 && x < info.width - 2 && y < info.height - 2).toBe(true)
+    const reach = more + 0.5
+    /** The pixels around a place along one side, and how much of each. */
+    const parts = (v: number) => Array.from({ length: 2 * more + 2 }, (_, i) => Math.floor(v - reach) + i).map((i) => [i, Math.max(0, Math.min(i + 1, v + reach) - Math.max(i, v - reach)) / (2 * reach)])
     const sum = [0, 0, 0]
-    for (let j = -more; j <= more; j++) for (let i = -more; i <= more; i++) for (let c = 0; c < 3; c++) sum[c] += data[((y + j) * info.width + x + i) * 3 + c] / (2 * more + 1) ** 2
+    for (const [j, high] of parts(y)) for (const [i, wide] of parts(x)) if (high * wide) for (let c = 0; c < 3; c++) sum[c] += data[(j * info.width + i) * 3 + c] * high * wide
     return sum
   }
   return { ...view, at }

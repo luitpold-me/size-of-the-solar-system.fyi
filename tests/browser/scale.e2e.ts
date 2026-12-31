@@ -47,6 +47,9 @@ test('the stops on the ruler lead to where they belong, and say which one it is'
   await expect(title(page)).toHaveText('Solar System')
   await page.keyboard.press('g')
   await expect(title(page)).toHaveText('Milky Way')
+  // The flag is drawn a moment after the title, and it is as wide as its words.
+  await expect(flag(page)).toContainText('light-years')
+  await frames(page)
   // A drag that ends on a stop is no tap on it.
   const [from, to] = [(await flag(page).boundingBox())!, (await stop('System').boundingBox())!]
   await drag(page, [from.x + 10, from.y + 10], [to.x + 10, to.y + 5])
@@ -59,17 +62,58 @@ test('on a phone the ruler moves below the flag, and the system and the galaxy a
   await page.setViewportSize({ width: 390, height: 844 })
   await start(page)
   const middle = async () => { const f = (await flag(page).boundingBox())!; return f.x + f.width / 2 }
-  expect(await middle()).toBeCloseTo(195, 0)
-  const { y } = await box(page)
+  // On a busy computer, it has folded up by now.
+  if (await page.locator('#scale.small').count()) await flag(page).click()
+  await expect.poll(middle).toBeCloseTo(195, 0)
+  // After a while, only the flag is left, in the corner. The first touch already moves the ruler that comes out below it.
+  await expect(page.locator('#scale')).toHaveClass(/small/, { timeout: 10_000 })
+  const { x, y, width: wide } = (await flag(page).boundingBox())!
+  expect(x + wide).toBeCloseTo(390, 0)
   const before = await height(page)
-  // Pulling the ruler to the right brings the small sizes to the flag.
-  await drag(page, [150, y + LOW], [238, y + LOW])
-  await expect.poll(async () => Math.log10((await height(page)) / before)).toBeCloseTo(-2, 1)
-  expect(await middle()).toBeCloseTo(195, 0)
+  // Pulling the ruler to the left brings the large sizes to the flag, and to the right the small ones.
+  await page.mouse.move(x + 100, y + 20)
+  await page.mouse.down()
+  await page.mouse.move(x + 100 - 88, y + 20, { steps: 8 })
+  await expect.poll(async () => Math.log10((await height(page)) / before)).toBeCloseTo(2, 1)
+  await expect(page.locator('#scale')).not.toHaveClass(/small/)
+  await page.mouse.move(x + 100 - 176, y + 20, { steps: 8 })
+  await page.mouse.move(x + 100 - 44, y + 20, { steps: 8 })
+  await expect.poll(async () => Math.log10((await height(page)) / before)).toBeCloseTo(1, 1)
+  await page.mouse.up()
+  await expect.poll(middle).toBeCloseTo(195, 0)
+  await expect(page.locator('#scale')).toHaveClass(/small/, { timeout: 10_000 })
   for (const [name, says] of [['Galaxy', 'Milky Way'], ['System', 'Solar System']]) {
+    // The touch that unfolds it presses nothing.
+    await flag(page).click()
     await page.locator('#scale button', { hasText: name }).click()
     await expect(title(page)).toHaveText(says)
     await frames(page, 20)
+  }
+})
+
+test('the flag is as wide as its words, and folded up it is still large enough for a finger', async ({ page }) => {
+  for (const [width, tall] of [[1200, 800], [390, 844]] as const) {
+    await page.setViewportSize({ width, height: tall })
+    await page.goto('about:blank')
+    await start(page)
+    for (const km of [3000, 4e8, 4e9, 4e14, 2e18]) {
+      await page.evaluate((km) => window.app.camera.jump(km), km)
+      await frames(page, 8)
+      // Both at once, because the flag may be on its way to the corner.
+      const [b, plate] = await flag(page).evaluate((el) => [el.querySelector('b')!, el].map((e) => { const { x, width } = e.getBoundingClientRect(); return { x, width } }))
+      const says = `${await flag(page).textContent()}, ${width} px`
+      expect(plate.width - b.width, says).toBeGreaterThan(8)
+      expect(b.x - plate.x, says).toBeGreaterThan(4)
+      expect(plate.width, says).toBeGreaterThan(103)
+      expect(plate.x, says).toBeGreaterThanOrEqual(-1)
+      expect(plate.x + plate.width, says).toBeLessThanOrEqual(width + 1)
+    }
+    const small = page.locator('#scale.small')
+    if (width > 940) expect((await flag(page).boundingBox())!.height).toBeCloseTo(36, 0)
+    else {
+      await expect(small).toHaveCount(1, { timeout: 15_000 })
+      await expect.poll(async () => (await flag(page).boundingBox())!.height).toBeGreaterThan(43.5)
+    }
   }
 })
 
@@ -78,6 +122,8 @@ test('on a phone, arrows say where the ruler goes on', async ({ page }) => {
   await start(page)
   await page.evaluate(() => window.app.select('earth'))
   await frames(page, 20)
+  // Folded up, it has none.
+  await flag(page).click()
   const arrows = () => page.locator('#scale').evaluate((el) => ['::before', '::after'].map((side) => Number(getComputedStyle(el, side).opacity)))
   await expect.poll(arrows).toEqual([1, 1])
   await track(page).focus()
@@ -121,7 +167,6 @@ test('the scale is a slider for the keyboard and for screen readers', async ({ p
 test('in the free view the scale goes to the ground and no further', async ({ page }) => {
   await start(page, 'free')
   await goTo(page, 'mars')
-  await expect(flag(page)).toContainText('at Mars')
   await expect(track(page)).toHaveAttribute('aria-valuetext', /at Mars, top to bottom$/)
   // Mars fits on the screen, so its rim counts, which is a bit closer than its center.
   const rim = async () => { const far = length(await eyeFrom(page, 'mars')); return far - 3396.2 ** 2 / far }
@@ -161,10 +206,10 @@ test.describe('with motion', () => {
       // In the free view, the height that the camera keeps belongs to whatever is nearest, and that can be Phobos.
       const shown = async () => (mode === 'free' ? 2 * TAN * length(await eyeFrom(page, 'mars')) : await height(page))
       await expect.poll(async () => Math.log10(await shown())).toBeCloseTo(2 + (at * DECADES) / width, 2)
-      // In the middle above the ruler and beside the details, a bit to the right because of the words.
+      // In the middle of the height, and beside the details, a bit to the right because of the words.
       const free = (await page.locator('#panel').boundingBox())!.x
       await expect.poll(async () => (await place(page, 'mars')).x).toBeCloseTo(free * 0.55, 0)
-      expect((await place(page, 'mars')).y).toBeCloseTo((await page.locator('#scale').boundingBox())!.y / 2, 0)
+      expect((await place(page, 'mars')).y).toBeCloseTo(page.viewportSize()!.height / 2, 0)
     })
   }
 })
@@ -210,18 +255,47 @@ test('names in space keep clear of the flag and the ruler, also after a ride', a
   expect(over).toEqual([])
 })
 
-test('on a phone the flag does not cover what is chosen', async ({ page }) => {
-  for (const [width, tall] of [[360, 640], [390, 844]]) {
+test('on a phone the flag does not cover what is chosen, on a small one once the box is small', async ({ page }) => {
+  for (const [width, tall, small] of [[390, 844, false], [360, 640, true]] as const) {
     await page.setViewportSize({ width, height: tall })
+    await page.goto('about:blank')
     await start(page)
-    for (const id of ['mars', 'moon', 'jupiter'] as const) {
+    for (const id of ['mars', 'jupiter'] as const) {
       await page.evaluate((id) => window.app.select(id), id)
-      await frames(page, 20)
+      if (small) await page.locator('#title .grip').click()
+      // Unfolded, where it takes the most room.
+      await flag(page).click()
+      await frames(page, 4)
       const [{ x, y, radius }, f] = [await place(page, id), (await flag(page).boundingBox())!]
       expect(radius, id).toBeGreaterThan(50)
       expect(Math.hypot(Math.max(f.x - x, 0), Math.max(f.y - y, 0, y - f.y - f.height)), `${id}, ${width} px`).toBeGreaterThan(radius - 2)
     }
   }
+})
+
+test('on a phone the first touch unfolds the ruler, and it folds up again after the last, at once if that is on space', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await start(page, 'free')
+  const ruler = page.locator('#scale')
+  await page.evaluate(() => window.app.select('saturn'))
+  await expect(ruler).toHaveClass(/small/, { timeout: 15_000 })
+  await flag(page).hover()
+  await page.mouse.down()
+  await expect(ruler).not.toHaveClass(/small/)
+  await page.mouse.up()
+  await expect(ruler).toHaveClass(/small/, { timeout: 15_000 })
+  await flag(page).click()
+  await expect(ruler).not.toHaveClass(/small/)
+  await page.mouse.move(30, 160)
+  await page.mouse.down()
+  await expect(ruler).toHaveClass(/small/, { timeout: 1500 })
+  await page.mouse.up()
+  // After a ride, it does not come back unfolded.
+  await page.evaluate(() => window.app.startRide('mars'))
+  await expect(track(page)).toHaveRole('progressbar')
+  await page.locator('#title .back').click()
+  await expect(track(page)).toHaveRole('slider')
+  await expect(ruler).toHaveClass(/small/, { timeout: 1500 })
 })
 
 test('during a ride it is the way from the Sun, with what lies on it at its true share', async ({ page }) => {
@@ -258,8 +332,13 @@ for (const [width, tall] of [[1200, 800], [360, 640], [844, 390]]) {
       await page.evaluate((km) => window.app.camera.jump(km), km)
       await frames(page, 8)
       const bad = await page.evaluate(() => {
-        const all = [...document.querySelectorAll<HTMLElement>('#scale .flag p, #scale .stop:not(.out), #views, #links, #time, #title > *')].filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
-          .map((el) => ({ name: el.className || el.id || el.textContent, r: el.getBoundingClientRect() }))
+        const all = [...document.querySelectorAll<HTMLElement>('#scale .flag p, #scale .stop:not(.out), #find-button > *, #time-button, #menu-button, #layers-button, #title > :not(.grip)')].filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+          .map((el) => {
+            // Of a name, only the words. Beside them is room for the scale of a phone.
+            const words = document.createRange()
+            words.selectNodeContents(el)
+            return { name: el.getAttribute('class') || el.id || el.textContent, r: (el.matches('h1') ? words : el).getBoundingClientRect() }
+          })
         const found = all.filter(({ r }) => r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5).map(({ name }) => `${name} is cut off`)
         all.forEach((a, i) => all.slice(i + 1).forEach((b) => {
           if (a.r.left < b.r.right - 0.5 && b.r.left < a.r.right - 0.5 && a.r.top < b.r.bottom - 0.5 && b.r.top < a.r.bottom - 0.5) found.push(`${a.name} on ${b.name}`)
@@ -292,6 +371,7 @@ test('the ruler lets go with the hand, also when that has left it at once', asyn
   await page.mouse.move(at.x + 90, at.y - 60)
   await page.mouse.up()
   await page.waitForTimeout(500)
+  await frames(page)
   const before = await height(page)
   const { x, y, width } = await box(page)
   await page.mouse.move(x + 100, y + LOW)

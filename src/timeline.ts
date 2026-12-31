@@ -76,6 +76,7 @@ export class Timeline<M extends Mark> {
     this.passed = passed
     const { track, ticks, flag, plate, line } = this
     plate.append(...this.texts)
+    plate.id = 'year'
     flag.append(plate)
     ticks.setAttribute('class', 'ticks')
     ticks.ariaHidden = flag.ariaHidden = line.ariaHidden = 'true'
@@ -252,9 +253,7 @@ export class Timeline<M extends Mark> {
     if (!this.width) return
     const x = placeOf(years) * this.half
     this.line.style.transform = `translateX(${(this.moves ? -x : 0).toFixed(1)}px)`
-    this.flag.style.transform = `translateX(${(this.width / 2 + (this.moves ? 0 : x)).toFixed(1)}px)`
-    this.flag.classList.toggle('left', !this.moves && x > this.width * 0.1)
-    this.flag.classList.toggle('near', this.width / 2 + x < 640)
+    this.flag.style.setProperty('--x', `${(this.width / 2 + (this.moves ? 0 : x)).toFixed(1)}px`)
   }
 
   /** What the flag says. Together with the title, or both would have different numbers while time runs. */

@@ -32,7 +32,8 @@ test('an outline is drawn where the model has it, and goes with its option', asy
   await page.waitForFunction(() => window.app?.places.length)
   await expect(page.locator(label('Earth’s magnetosphere'))).toBeVisible()
   await frames(page, 20)
-  await page.addStyleTag({ content: '.leaders .lead, .leaders .brackets { display: none; }' })
+  // A name could stand right there.
+  await page.addStyleTag({ content: '#labels { opacity: 0; }' })
   // Along a line from Earth toward the Sun: dark inside, a bright rim ten radii out, dark outside.
   const rim = () => page.evaluate(() => {
     const { app } = window
@@ -47,7 +48,7 @@ test('an outline is drawn where the model has it, and goes with its option', asy
   expect(edge).toBeGreaterThan(inside + 25)
   expect(edge).toBeGreaterThan(outside + 25)
 
-  await openMenu(page, 'Options')
+  await openMenu(page, 'Layers')
   await page.getByRole('switch', { name: 'Invisible borders' }).click()
   await page.keyboard.press('Escape')
   await expect(page.locator(label('Earth’s magnetosphere'))).toBeHidden()

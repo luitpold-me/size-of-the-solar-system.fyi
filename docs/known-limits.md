@@ -115,7 +115,7 @@ What is missing, simplified, or not exact, and by how much. The card of an objec
 - The Moon's color is that of its near side.
 - The corona and chromosphere are brightened: in reality the corona is at least 250,000 times fainter than the disk. Their size is true. Streamers are not shown.
 - The Sun's spots are always those of May 2024, whatever the date. SDO's pictures for the public are painted in false colors. How dark a spot is comes from one of these colors, with the known darkening toward the edge as the scale. That scale is only checked down to half the light of the disk's middle, and the darkest parts of spots lie below it. They were seen at 617 nm; for the other colors Planck's law has to do. The poles, 2.6% of the surface, are plain.
-- Night sides are brightened to 4.5% of full sunlight so that a whole globe can be seen. The menu turns this off, and Earth's lights with it.
+- Night sides are brightened to 4.5% of full sunlight so that a whole globe can be seen. The options turn this off, and Earth's lights with it.
 - Earth's lights are drawn far brighter than that, up to full sunlight. NASA does not say how the values of its picture relate to light, so only which places are brighter is certain. They have no color, because the map has none. They come on between sunset and the end of civil twilight, everywhere alike.
 - Earth has no clouds or seasons yet. Light scattered more than once in the air is left out.
 - Light that is scattered more than once in the haze of Titan, the clouds of Venus and the dust of Mars is taken to go on evenly to all sides. Compared with Cassini, the whole disk of Titan is off by at most 15% when the Sun is up to 105° away from the viewer, up to 25% too dark from there to 150°, and 9 to 30% too bright at 165°, depending on the color. Most of the missing light is due to that simplification: a calculation that follows single rays gives up to 28% more between 120° and 150°. Venus is off by at most 10% up to 110°, and up to 18% too dark after that. Mars has the same simplification for its dust: compared with single rays, it is right within 3% up to 90°, about 10% too dark at 120°, and up to 25% at 150 to 160°. From about 145° at Venus and 155° at Titan, the brightest part of the edge is brighter than a screen can show, and turns white.
@@ -144,7 +144,7 @@ What is missing, simplified, or not exact, and by how much. The card of an objec
 - Earth's range of 8 to 13 radii is what the formula of Shue et al. 1998 gives between 8.5 and 0.5 nPa, the pressures it was made for.
 - Saturn's edge gathers around two distances, 20.7 and 27.1 radii. The second, slightly more common one is drawn. At other seasons than the measured ones, one pole may be flatter and the other rounder.
 - NASA says that Voyager 1 needs 300 years to the Oort cloud, but at its speed it gets to the 2,000 to 5,000 au on the same page only after 500 to 1,400. The card shows the calculated years.
-- “Here be dragons” is the edge of what this site shows, not of what is known. It is a smooth surface, so in single directions somewhat more or less than nine in ten of the stars are inside.
+- The “edge of this map” is the edge of what this site shows, not of what is known. It is a smooth surface, so in single directions somewhat more or less than nine in ten of the stars are inside.
 - Venus and Mars have no magnetic field of their own that surrounds them, so nothing is drawn there. Ganymede has one inside Jupiter's, which is missing. So are the bow waves in front of all these fields.
 
 ## Stars
@@ -199,7 +199,9 @@ What is missing, simplified, or not exact, and by how much. The card of an objec
 ## Using the site
 
 - The dust that passes by while the view moves is not real. How many grains there are, how bright, and how far apart is chosen so that motion shows.
+- Below the icons at the upper edge, the picture gets darker, by up to 70% at the edge itself and nothing 240 px below it. Otherwise nobody could see white icons on the Sun. "Hide everything but space" takes that away, too, and the planets side by side go without it.
 - The picture is up to 30% darker toward its corners, which is an effect and not how space looks. The inner half stays as it is, and the options can turn it off.
+- On a phone, what is in focus stands in the middle of the room above the box. It keeps its size when that room gets smaller, so on a small phone, long lists and all of the details can cover a part of it. Pulled down, the box leaves all of it free.
 - On a phone, the site is made to be held upright. Installed on Android, it stays that way, on tablets too. Elsewhere no page can decide that, so a phone on its side gets a line that asks to turn it. Whoever has a phone mounted on its side cannot use it like that.
 - The lists of the search go by the longest side of what is not round. Its disk is an ellipse as long and as high as the object, and not its shape.
 - A pinch zooms the view and never enlarges the page, also on phones. Larger text needs the page zoom of the browser, which phones have in its settings. A text size on its own changes nothing.

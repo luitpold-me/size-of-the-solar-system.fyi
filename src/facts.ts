@@ -1024,7 +1024,7 @@ export function borderNotes({ id, planet }: Border): Note[] {
   if (id === 'dragons') return [
     { text: tr('Nothing out there marks this border. It is the edge of this map: at least nine in ten of the stars shown here are inside, and beyond it are only those bright enough to be seen from so far away. That does not mean that nobody knows what comes next. Gaia has measured many more stars, but most of them are too faint for binoculars.'), source: ['dr4'] },
     { text: tr('It is flat, because the stars become few above and below the disk of the Milky Way. Within the disk, it lies where all but the brightest stars are too faint, and where dust hides many.'), source: ['dr4'] },
-    { text: tr('Old maps are said to have these words where knowledge ends. Hardly any does. They are known from a small copper globe of about 1510, where they stand in Latin on the coast of Asia.'), source: ['dragons'] },
+    { text: tr('Old maps are said to have the words “Here be dragons” where knowledge ends. Hardly any does. They are known from a small copper globe of about 1510, where they stand in Latin on the coast of Asia.'), source: ['dragons'] },
   ]
   return [
     { text: tr`${FAINT} At the outer line, the solar wind ends and the space between the stars begins. At the inner line, the wind suddenly slows down. What lies between them is called the heliosheath.`, source: ['interstellar'] },
@@ -1169,7 +1169,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   }
   if (EGGS[id]) notes.push(EGGS[id])
   notes.push(...more)
-  if (WITH_DOTS.has(id)) notes.push({ text: tr('Moons whose size nobody has measured are dots. These appear from farther away, unless small bodies are switched off in the menu, and mark places, not sizes or brightnesses.'), source: ['horizons'] })
+  if (WITH_DOTS.has(id)) notes.push({ text: tr('Moons whose size nobody has measured are dots. These appear from farther away, unless small bodies are switched off among the layers, and mark places, not sizes or brightnesses.'), source: ['horizons'] })
   if (b.faces) notes.push({ text: tr`A steady rotation would not keep it facing ${info(parent!).name} exactly. So only its axis is from the published one, and the side that faces ${info(parent!).name} follows from its position.`, source: [b.from.spin!, 'horizons'] })
   const shape = SHAPES[id]
   if (shape) {

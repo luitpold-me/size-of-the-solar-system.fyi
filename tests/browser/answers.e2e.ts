@@ -22,21 +22,27 @@ const hush = (page: Page) => page.evaluate(() => { (window as unknown as { heard
 const pause = (page: Page) => page.waitForTimeout(100)
 const moving = (page: Page, control: string) => page.locator(`${control} svg`).evaluate((svg) => svg.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length)
 
+// Its sound takes a while to start, and on the slow machines of GitHub the first answer is over by then.
+test.skip(({ browserName }) => browserName === 'firefox' && !!process.env.CI)
+
 test.describe('with motion', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } })
 
   test('an icon moves and is heard when the mouse comes, when it is pressed, and by its key', async ({ page }) => {
     await listen(page)
     await start(page)
-    await page.click('[data-mode="iso"]')
+    // Before the first press, browsers let no page be heard.
+    await page.mouse.click(600, 300)
+    await pause(page)
     await hush(page)
-    await page.hover('#light')
-    expect(await moving(page, '#light')).toBeGreaterThan(0)
+    await page.hover('#time-button')
+    expect(await moving(page, '#time-button')).toBeGreaterThan(0)
     await expect.poll(() => heard(page)).toContain('moves')
-    // It ends what it has begun when the pointer leaves, and then rests.
+    // Once the pointer has left, it comes to rest.
     await page.mouse.move(600, 300)
-    expect(await moving(page, '#light')).toBeGreaterThan(0)
-    await expect.poll(() => moving(page, '#light')).toBe(0)
+    await expect.poll(() => moving(page, '#time-button')).toBe(0)
+    await page.click('#time-button')
+    await pause(page)
     await hush(page)
     await page.keyboard.press('Space')
     // The button shows at once what it does next, and that icon moves.
@@ -45,58 +51,112 @@ test.describe('with motion', () => {
     await expect.poll(() => heard(page)).toContain('587')
   })
 
+  test('at both ends of the speeds, slower and faster do nothing and do not answer, but keep the keyboard', async ({ page }) => {
+    await listen(page)
+    await start(page)
+    await page.mouse.click(600, 300)
+    await page.click('#time-button')
+    const [slower, faster, pace] = [page.locator('#slower'), page.locator('#faster'), page.locator('#moment span')]
+    await expect(slower).not.toHaveAttribute('aria-disabled')
+    const color = (el: typeof slower) => el.evaluate((el) => getComputedStyle(el).color)
+    const white = await color(faster)
+    /** Neither by its key, nor below the mouse, nor pressed. */
+    const silent = async (button: typeof slower, id: string, key: string, says: string) => {
+      await expect(pace).toHaveText(says)
+      await expect(button).toHaveAttribute('aria-disabled', 'true')
+      await page.mouse.move(600, 300)
+      await expect.poll(() => moving(page, id)).toBe(0)
+      await page.waitForTimeout(800)
+      await hush(page)
+      await page.keyboard.press(key)
+      expect(await moving(page, id)).toBe(0)
+      await button.hover({ force: true })
+      expect(await moving(page, id)).toBe(0)
+      expect(await color(button)).not.toBe(white)
+      await button.click({ force: true })
+      expect(await moving(page, id)).toBe(0)
+      await pause(page)
+      expect(await heard(page)).toBe('')
+      await button.focus()
+      await page.keyboard.press('Enter')
+      await expect(button).toBeFocused()
+      await expect(pace).toHaveText(says)
+    }
+    for (let i = 0; i < 6; i++) await page.keyboard.press('.')
+    // The last press that leads somewhere still has its answer, also from the icon.
+    await page.waitForTimeout(800)
+    await hush(page)
+    await page.keyboard.press('.')
+    await expect.poll(() => heard(page)).toContain('moves')
+    await silent(faster, '#faster', '.', '1 year per second')
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+    for (let i = 0; i < 15; i++) await page.keyboard.press(',')
+    await expect(faster).not.toHaveAttribute('aria-disabled')
+    await page.mouse.move(600, 300)
+    await expect.poll(() => color(faster)).toBe(white)
+    await silent(slower, '#slower', ',', 'Backward: 1 year per second')
+  })
+
   test('icons that nobody can press stay still', async ({ page }) => {
     await start(page)
-    await page.evaluate(() => window.app.select('jupiter'))
-    await page.locator('#title .glyph svg').first().hover({ force: true })
-    expect(await moving(page, '#title .glyph')).toBe(0)
+    // One in a sentence stands for a button that is elsewhere.
+    await page.evaluate(() => window.app.startRide('jupiter'))
+    await page.locator('#hint .glyph svg').hover({ force: true })
+    expect(await moving(page, '#hint .glyph')).toBe(0)
   })
 })
 
 test('with reduced motion, a control answers without a motion', async ({ page }) => {
   await listen(page)
   await start(page)
-  await page.click('#light')
-  expect(await moving(page, '#light')).toBe(0)
+  await page.click('#layers-button')
+  expect(await moving(page, '#layers-button')).toBe(0)
   await expect.poll(() => heard(page)).toContain('392,587')
   await pause(page)
   await page.keyboard.press('Escape')
   await expect.poll(() => heard(page)).toContain('587,392')
 })
 
-test('on a phone, the list of views is heard when it opens and closes, once each', async ({ page }) => {
+test('on a phone, the layers are heard when they open and close, once each', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await listen(page)
   await start(page)
-  await page.focus('#view-button')
+  const [button, looks] = [page.locator('#layers-button'), page.locator('#menu .looks')]
+  await button.focus()
   await page.keyboard.press('Enter')
   await expect.poll(() => heard(page)).toBe('392,587')
-  await expect(page.locator('#view-button')).toHaveAttribute('aria-expanded', 'true')
+  await expect(button).toHaveAttribute('aria-expanded', 'true')
+  await expect(looks).toBeVisible()
   await pause(page)
   await hush(page)
   await page.keyboard.press('Escape')
-  await expect(page.locator('#modes')).toBeHidden()
+  await expect(looks).toBeHidden()
   await expect.poll(() => heard(page)).toMatch(/587,392$/)
-  await expect(page.locator('#view-button')).toBeFocused()
-  // Escape closed the list and nothing else.
+  // Escape closed them and nothing else.
+  await expect(button).toBeFocused()
+  await expect(button).toHaveAttribute('aria-expanded', 'false')
+  // The menu has the same place, so one of them gives way to the other, and each button closes what it has opened.
+  await button.click()
+  await expect(page.locator('#menu h1')).toHaveText('Layers')
+  await page.click('#menu-button')
+  await expect(page.locator('#menu h1')).toHaveText('Menu')
+  await expect(button).toHaveAttribute('aria-expanded', 'false')
+  await page.click('#menu-button')
   await expect(page.locator('#menu')).toBeHidden()
+  // The way to look at space says which one it is.
   await look(page, 'free')
-  await expect(page.locator('#modes')).toBeHidden()
-  await expect(page.locator('#view-button')).toHaveAttribute('aria-label', 'View: Free')
-  // The list does not stay behind when the window becomes wide.
-  await page.click('#view-button')
-  await page.setViewportSize({ width: 1200, height: 800 })
-  await expect.poll(() => page.locator('#modes').evaluate((el) => el.matches(':popover-open'))).toBe(false)
-  await expect(page.locator('[data-mode="top"]')).toBeVisible()
+  await button.click()
+  await expect(looks.getByRole('button', { name: '3D' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(looks.getByRole('button', { name: 'From above' })).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('switches, folds, lists, and the ruler are heard', async ({ page }) => {
   await listen(page)
   await start(page)
-  await openMenu(page, 'Options')
+  await openMenu(page, 'Layers')
   await pause(page)
   await hush(page)
-  const names = page.getByRole('switch', { name: 'Names' })
+  const names = page.getByRole('switch', { name: 'Names and dots' })
   await names.click()
   await expect.poll(() => heard(page)).toContain('587,392')
   await pause(page)

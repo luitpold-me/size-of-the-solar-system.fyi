@@ -9,7 +9,7 @@ const top = (page: Page) => page.locator('.lists').evaluate((el) => el.scrollTop
 
 test('an empty search shows everything there is, and places to start', async ({ page }) => {
   await start(page)
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   await expect(page.locator('.shelf')).toHaveCount(8)
   await expect(shelf(page, 'moons')).toHaveText('460Moons')
   await expect(line(page, 'Ganymede')).toContainText('Largest moon')
@@ -31,7 +31,7 @@ test('an empty search shows everything there is, and places to start', async ({ 
 
 test('a list opens again where somebody has chosen from it, until they leave it', async ({ page }) => {
   await start(page)
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   await shelf(page, 'moons').click()
   await expect(page.locator('.shelves h2')).toHaveText('Moons')
   await way(page, 'saturn').click()
@@ -140,7 +140,7 @@ test('a list that was typed opens in its place, and a screen reader hears it', a
 
 test('the arrow keys wait for lines that are not there yet', async ({ page }) => {
   await start(page)
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   await shelf(page, 'moons').click()
   // As on a computer that cannot keep up: only the keys make new lines.
   await page.evaluate(() => { IntersectionObserver.prototype.observe = () => {} })
@@ -159,22 +159,22 @@ test('the arrow keys wait for lines that are not there yet', async ({ page }) =>
 
 test('beside a wide view, the search goes when somebody goes on there', async ({ page }) => {
   await start(page)
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   await shelf(page, 'stars').click()
   // Leaving the window, or a press on its own words, is no reason.
   await field(page).evaluate((el: HTMLElement) => el.blur())
   await page.locator('.shelves h2').click()
   await expect(page.locator('#search')).toBeVisible()
-  await page.locator('#find-button').click()
+  await page.locator('#search .close').click()
   await expect(page.locator('#search')).toBeHidden()
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   await page.mouse.click(1000, 500)
   await expect(page.locator('#search')).toBeHidden()
 })
 
 test('a long list grows while somebody scrolls, and has all of it at the end', async ({ page }) => {
   await start(page)
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   await shelf(page, 'stars').click()
   await way(page, 'name').click()
   const lines = page.locator('.entry')
@@ -196,7 +196,7 @@ test('a long list grows while somebody scrolls, and has all of it at the end', a
 
 test('moons without a name unfold where somebody is, by keyboard, too', async ({ page }) => {
   await start(page)
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   await shelf(page, 'moons').click()
   const more = page.getByRole('button', { name: /291 more without a name/ })
   // The lists above it grow on the way.
@@ -215,7 +215,7 @@ test('moons without a name unfold where somebody is, by keyboard, too', async ({
 test('distances in the lists follow the clock', async ({ page }) => {
   await start(page)
   await page.evaluate(() => window.app.setTime(Date.UTC(2010, 0, 1) / 864e5 - 10957.5))
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   await shelf(page, 'craft').click()
   await expect(line(page, 'Cassini')).toContainText('Near Saturn')
   await page.evaluate(() => window.app.setTime(Date.UTC(2020, 0, 1) / 864e5 - 10957.5))
@@ -261,13 +261,13 @@ test.describe('on a phone', () => {
   test('the keyboard waits for a tap on the field, and goes when somebody scrolls', async ({ page }) => {
     await coarse(page)
     await start(page)
-    await page.locator('#find-button').tap()
+    await page.locator('#find-button svg').tap()
     await expect(page.locator('#search')).toBeVisible()
     await expect(field(page)).not.toBeFocused()
     await shelf(page, 'moons').tap()
     await line(page, 'Titan').tap()
     await expect(title(page)).toHaveText('Titan')
-    await page.locator('#find-button').tap()
+    await page.locator('#find-button svg').tap()
     await expect(field(page)).not.toBeFocused()
     await expect(page.locator('.shelves h2')).toHaveText('Moons')
     await field(page).tap()
@@ -279,7 +279,7 @@ test.describe('on a phone', () => {
     await page.locator('#found li').first().tap()
     await expect(title(page)).toHaveText('Io')
     // A list that was typed is not covered by the keyboard either.
-    await page.locator('#find-button').tap()
+    await page.locator('#find-button svg').tap()
     await field(page).tap()
     await page.keyboard.type('zodiac')
     await page.keyboard.press('Enter')
@@ -294,7 +294,7 @@ test.describe('on a phone', () => {
       Object.assign(window, { open, CloseWatcher: class { constructor() { open.add(this as unknown as CloseWatcher) } destroy() { open.delete(this as unknown as CloseWatcher) } } })
     })
     await start(page)
-    await page.locator('#find-button').tap()
+    await page.locator('#find-button svg').tap()
     await shelf(page, 'borders').tap()
     await expect(page.locator('.shelf')).toHaveCount(0)
     const back = () => page.evaluate(() => {
@@ -311,7 +311,7 @@ test.describe('on a phone', () => {
     await expect(page.locator('#search')).toBeHidden()
     await expect(title(page)).toHaveText('Solar System')
     // A key outside of the search does the same, and only once.
-    await page.locator('#find-button').tap()
+    await page.locator('#find-button svg').tap()
     await shelf(page, 'borders').tap()
     for (const seen of [true, false]) {
       await page.evaluate(() => (document.activeElement as HTMLElement).blur())
@@ -325,7 +325,7 @@ test.describe('on a phone', () => {
     test(`everything fits, ${width} px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 640 })
       await start(page)
-      await page.locator('#find-button').click()
+      await page.locator('#find-button svg').click()
       const wide = () => page.locator('.lists').evaluate((el) => [el.scrollWidth - el.clientWidth, ...[...el.querySelectorAll('span, small, b, h2, h3, p')].filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline').map((x) => x.textContent)])
       expect(await wide()).toEqual([0])
       for (const id of ['planets', 'moons', 'craft', 'small', 'stars', 'figures', 'galaxy', 'borders']) {
@@ -339,9 +339,10 @@ test.describe('on a phone', () => {
 })
 
 test('the wheel scrolls the lists, and the view behind them stays where it is', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 680 })
   await start(page, 'free')
   const before = await eyeFrom(page, 'jupiter')
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   const middle = async (what: string) => {
     const box = (await page.locator(what).first().boundingBox())!
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
@@ -368,7 +369,7 @@ test('the wheel scrolls the lists, and the view behind them stays where it is', 
 test('every line ends with a rule, and what follows one keeps its distance', async ({ page }) => {
   await start(page)
   await search(page, 'jupiter')
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   const look = () => page.locator('.lists').evaluate((lists) => {
     const all = [...lists.querySelectorAll<HTMLElement>('.entry, .shelf, .head, .ways, #found li')].filter((el) => el.checkVisibility())
     const text = (el: Element) => {
@@ -404,9 +405,9 @@ test('every line ends with a rule, and what follows one keeps its distance', asy
 
 test('what was typed goes first, and the list behind it is as it was', async ({ page }) => {
   await start(page)
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   const clear = page.locator('#search > .close')
-  await expect(clear).toBeHidden()
+  await expect(clear).toHaveAttribute('aria-label', 'Close')
   await shelf(page, 'stars').click()
   await way(page, 'large').click()
   await page.locator('.entry').nth(30).scrollIntoViewIfNeeded()
@@ -434,7 +435,7 @@ test('what was typed goes first, and the list behind it is as it was', async ({ 
 
 test('the way back stays in view, and hides no line that the keys go to', async ({ page }) => {
   await start(page)
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   await shelf(page, 'moons').click()
   await page.locator('.lists').evaluate((el) => { el.scrollTop = 900 })
   const back = page.getByRole('button', { name: 'Everything' })
@@ -476,7 +477,7 @@ test('down from the title comes the order that is chosen, and it stays pressed u
 
 test('spacecraft say for which day their distances are', async ({ page }) => {
   await start(page)
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   await shelf(page, 'craft').click()
   await expect(page.locator('.part .note').first()).toHaveText(/^How far they are from the Sun on \w+ \d+, \d{4}\.$/)
 })
@@ -486,7 +487,7 @@ test.describe('on a small phone', () => {
 
   test('the buttons above a list take one row, and the list begins on the screen', async ({ page }) => {
     await start(page)
-    await page.locator('#find-button').click()
+    await page.locator('#find-button svg').click()
     // It says that somebody can type there, because no keyboard does.
     await expect(field(page)).toHaveAttribute('placeholder', 'Nhập tên')
     await expect(field(page)).not.toBeFocused()
@@ -518,9 +519,9 @@ test('the search leaves no half of a number on the ruler', async ({ page }) => {
   await start(page)
   const says = page.locator('#scale .flag p')
   await expect(says).toBeVisible()
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   await expect(says).toBeHidden()
-  await page.locator('#find-button').click()
+  await page.locator('#search .close').click()
   await expect(says).toBeVisible()
 })
 
@@ -535,7 +536,7 @@ test('the whole system has a name to look for, too', async ({ page }) => {
 test('moons around a planet have disks of one scale, and all names begin at the same place', async ({ page }) => {
   await start(page)
   await search(page, 'saturn')
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   const near = page.locator('.shelves section').first()
   await expect(near.locator('h3')).toHaveText('Around Saturn')
   await expect(near.locator('ellipse')).toHaveCount(4)
@@ -547,7 +548,7 @@ test('moons around a planet have disks of one scale, and all names begin at the 
   expect(new Set(lefts).size).toBe(1)
   // One disk alone would say nothing.
   await search(page, 'earth')
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   await expect(near.locator('h3')).toHaveText('Around Earth')
   await expect(near.locator('.disk')).toHaveCount(0)
 })
@@ -572,7 +573,7 @@ test('what arrives later comes last, and moves nobody who has gone down the list
 
 test('the largest stars say which of them are measured, and which are estimated', async ({ page }) => {
   await start(page)
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   await shelf(page, 'stars').click()
   await expect(page.locator('.part .note').first()).toContainText('like HIP 418')
   await way(page, 'large').click()

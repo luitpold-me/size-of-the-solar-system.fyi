@@ -1,4 +1,5 @@
 /** The moments that are marked on the timeline among the stars, and who is the brightest star of the sky in between. */
+import { MOST_YEARS } from './ages.ts'
 import type { Moments } from './faint.ts'
 import type { Mark } from './timeline.ts'
 import { sig } from './units.ts'
@@ -23,7 +24,7 @@ export function epochsOf({ passes, peaks, names }: Moments, nameOf: (star: numbe
     ...passes.map(([star, years, ly]): Epoch => {
       const name = named(star)
       const says = name ? tr`${name} passes the Sun at ${sig(ly, 2)} light-years.` : tr`A star without a name passes the Sun at ${sig(ly, 2)} light-years.`
-      return { kind: 'pass', star, years, name, value: ly, says: ly === closest ? `${says} ${tr('Of all flybys that are known well, this is the closest.')}` : says }
+      return { kind: 'pass', star, years, name, value: ly, says: ly === closest ? `${says} ${tr('This is the closest flyby that is known well.')}` : says }
     }),
     ...peaks.map(([star, years, magnitude]): Epoch => {
       const [name, times] = [named(star), 10 ** (-0.4 * (magnitude - SIRIUS))]
@@ -35,3 +36,8 @@ export function epochsOf({ passes, peaks, names }: Moments, nameOf: (star: numbe
 
 /** The number of the brightest star of the sky by then. */
 export const brightestAt = ({ brightest }: Moments, years: number) => brightest.findLast(([from]) => from <= years)?.[1] ?? brightest[0][1]
+/** For how many years in all it is that one. */
+export function reignAt({ brightest }: Moments, years: number) {
+  const i = Math.max(0, brightest.findLastIndex(([from]) => from <= years))
+  return (brightest[i + 1]?.[0] ?? MOST_YEARS) - brightest[i][0]
+}

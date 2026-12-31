@@ -17,7 +17,7 @@ const goTo = async (page: Page, id: BodyId) => {
   await frames(page)
 }
 const back = (page: Page) => page.getByRole('button', { name: 'Back', exact: true })
-const stop = (page: Page) => page.locator('#title .act p')
+const stop = (page: Page) => page.locator('#title .count')
 const toTour = (page: Page) => page.getByRole('button', { name: 'Back to the tour' })
 const next = (page: Page) => page.getByRole('button', { name: 'Next' })
 
@@ -106,11 +106,11 @@ test('a tour goes from stop to stop by keyboard, and ends at the whole system', 
 test('the tour of the controls shows every view, points at what it explains, and can be left for a while', async ({ page }) => {
   await start(page)
   await tour(page, 'Views and controls')
-  const framed = () => page.locator('.here').evaluateAll((all) => all.filter((el) => (el as HTMLElement).offsetWidth).map((el) => el.id || (el as HTMLElement).dataset.mode))
+  const framed = () => page.locator('.here').evaluateAll((all) => all.filter((el) => (el as HTMLElement).offsetWidth).map((el) => el.closest('[id]')!.id))
   const mode = () => page.evaluate(() => window.app.camera.mode)
   const stops: [string, string, string[]][] = [
-    ['Names and dots', 'free', []], ['Free view', 'free', ['free']], ['Top and tilted', 'iso', ['top', 'iso', 'turn']], ['Sizes', 'row', ['row-button']],
-    ['The ruler', 'free', ['scale']], ['Time', 'free', ['time']], ['Light', 'free', ['light']], ['Find and menu', 'free', ['menu-button', 'find-button', 'hide']],
+    ['Names and dots', 'free', []], ['Moving around', 'free', []], ['Layers', 'top', ['layers-button']], ['Sizes', 'row', ['menu-button']],
+    ['The scale', 'free', ['scale']], ['Time', 'free', ['time-button']], ['Light', 'free', []], ['Search and menu', 'free', ['find-button', 'menu-button']],
   ]
   for (const [i, [name, way, controls]] of stops.entries()) {
     await expect(title(page)).toHaveText(name)
@@ -123,7 +123,7 @@ test('the tour of the controls shows every view, points at what it explains, and
   await back(page).click()
   await expect(title(page)).toHaveText('Light')
   await page.goBack()
-  await expect(title(page)).toHaveText('Find and menu')
+  await expect(title(page)).toHaveText('Search and menu')
   // The planets side by side have a stop here, so they do not end the tour.
   await page.keyboard.press('4')
   await expect(title(page)).toHaveText('Sizes')
@@ -134,11 +134,12 @@ test('the tour of the controls shows every view, points at what it explains, and
   await toTour(page).click()
   await expect(title(page)).toHaveText('Sizes')
   await expect.poll(mode).toBe('row')
-  await page.getByRole('button', { name: 'Skip' }).click()
+  await page.getByRole('button', { name: 'End the tour' }).click()
   await expect(stop(page)).toHaveCount(0)
   await expect.poll(framed).toEqual([])
-  // The words of the usual row are back.
-  await expect(page.locator('#title')).toContainText('screens from the Sun')
+  // Everything is as it was before the tour.
+  await expect(title(page)).toHaveText('Solar System')
+  await expect.poll(mode).toBe('top')
 })
 
 test('the stop about sizes stays with the planets side by side', async ({ page }) => {
@@ -163,9 +164,7 @@ test('the stop about sizes stays with the planets side by side', async ({ page }
   await again.click()
   await page.keyboard.press('Escape')
   await expect(stop(page)).toHaveCount(0)
-  expect(await mode()).toBe('row')
-  await page.keyboard.press('Escape')
-  await expect.poll(mode).toBe('free')
+  await expect.poll(mode).toBe('top')
   await expect(page.getByRole('button', { name: 'Take a tour' })).toBeVisible()
 })
 
@@ -323,12 +322,12 @@ test.describe('on a phone', () => {
   for (const [name, stops] of [['Views and controls', 8], ['How big is it?', 7], ['Four planets', 7], ['Moons worth', 8], ['Eight planets', 10]] as const) {
     test(`text and buttons of every stop fit, and leave room for what they are about: ${name}`, async ({ page }) => {
       await start(page)
-      const { y: bar } = (await page.locator('#scale').boundingBox())!
       await tour(page, name)
       for (let i = 0; i < stops; i++) {
         await frames(page, 3)
         const box = (await page.locator('#title').boundingBox())!
-        expect(box.y + box.height, `${name}, stop ${i + 1}`).toBeLessThanOrEqual(bar)
+        expect(box.y + box.height, `${name}, stop ${i + 1}`).toBeCloseTo(640, 0)
+        expect(await page.locator('#title').evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]), `${name}, stop ${i + 1}`).toEqual([0, 0])
         expect(box.y, `${name}, stop ${i + 1}`).toBeGreaterThan(640 * 0.29)
         await page.locator('#title .go').tap()
       }

@@ -5,13 +5,13 @@
 #labels :is(.label:not(.off), .line, .dot, .ring) { opacity: calc(var(--film-names) * var(--own, 1)); }
 #labels .line { --own: 0.42; }
 #labels .film-sun .dot { opacity: 1; }
-:is(.lead, .ray, .brackets) { opacity: var(--film-title); }
+.brackets { opacity: var(--film-title); }
 #labels .film-out { visibility: hidden !important; }
 #labels .film-out * { visibility: hidden; }
 #scale { opacity: var(--film-ruler); }
 #bar { opacity: var(--film-bar); }
 :is(#title, #panel) { opacity: var(--film-title); }
-#messages, #center, #pivot, #tip { display: none !important; }
+#messages, #center, #pivot, #tip, #away, #dusk { display: none !important; }
 
 #film { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
 #film .line { position: absolute; left: 40px; top: 84px; font-size: 54px; font-weight: 250; line-height: 1.1; letter-spacing: -0.015em; white-space: nowrap; }

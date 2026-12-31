@@ -1,0 +1,69 @@
+# The browser tests, in all three engines. Every machine runs a part of them, so all are done in the time of one part.
+# None has a graphics card: the processor draws, slowly. So tests that need a smooth picture stay local (`@local`).
+name: Browsers
+
+on:
+  push:
+    branches-ignore: [prototype]
+    paths-ignore: ['**.md', 'docs/**', '.claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # Every part says what it found, also if another one has failed.
+      fail-fast: false
+      matrix:
+        # Twenty machines at once is all that GitHub gives for free.
+        part:
+          - chromium 1/7
+          - chromium 2/7
+          - chromium 3/7
+          - chromium 4/7
+          - chromium 5/7
+          - chromium 6/7
+          - chromium 7/7
+          - firefox 1/7
+          - firefox 2/7
+          - firefox 3/7
+          - firefox 4/7
+          - firefox 5/7
+          - firefox 6/7
+          - firefox 7/7
+          - webkit 1/6
+          - webkit 2/6
+          - webkit 3/6
+          - webkit 4/6
+          - webkit 5/6
+          - webkit 6/6
+    env:
+      PART: ${{ matrix.part }}
+      # Without a graphics card, Firefox only finds Mesa this way, and only with a screen, even one that nobody sees.
+      MOZ_WEBGL_FORCE_EGL: 1
+      SCREEN: ${{ startsWith(matrix.part, 'firefox') && 'xvfb-run --auto-servernum' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps "${PART% *}"
+      # Mesa, which draws in the place of a graphics card.
+      - run: sudo apt-get install -y --no-install-recommends libegl1 libgl1-mesa-dri
+      # Firefox starts no sound without something that could play it. This makes one up.
+      - if: startsWith(matrix.part, 'firefox')
+        run: sudo apt-get install -y --no-install-recommends pulseaudio && pulseaudio --start --exit-idle-time=-1
+      - run: $SCREEN npm run test:browser -- --project="${PART% *}" --shard="${PART#* }"

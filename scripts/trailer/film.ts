@@ -178,7 +178,7 @@ const orion: Shot = {
     opacity('bar', 0)
     opacity('ruler', 0)
   },
-  pointer: [{ s: CUTS.orion[0] - 1, to: '#title .go' }, { s: CUTS.orion[0] + 0.35, to: '#title .go', press: true }],
+  pointer: [{ s: CUTS.orion[0] - 1, to: '#title .act > button:not(.details)' }, { s: CUTS.orion[0] + 0.35, to: '#title .act > button:not(.details)', press: true }],
 }
 
 const LY = 9.4607304725808e12
