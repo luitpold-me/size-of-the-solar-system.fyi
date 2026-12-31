@@ -24,6 +24,7 @@ const ICONS = {
   time: '<path fill-rule="evenodd" d="M12 1.8a10.2 10.2 0 1 0 0 20.4 10.2 10.2 0 0 0 0-20.4zM10.5 6h3v5.2l4 2.3-1.5 2.6-5.5-3.2z"/>',
   // An eye that is crossed out, like the note below.
   hide: '<path fill-rule="evenodd" d="M6.8 5h10.4L24 12l-6.8 7H6.8L0 12zM12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z"/><path stroke="#000" stroke-width="2.4" paint-order="stroke" d="M2.6 .6 23.4 21.4l-2 2L.6 2.6z"/>',
+  show: '<path fill-rule="evenodd" d="M6.8 5h10.4L24 12l-6.8 7H6.8L0 12zM12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z"/>',
   light: '<path d="M1 10.5h2v3H1z"/><path d="M5 10.5h3v3H5z"/><path d="M10 10.5h3.5v3H10z"/><path d="M15 5l8 7-8 7z"/>',
   flash: '<circle cx="12" cy="12" r="3.6"/><path d="M4.6 4.6 6.7 6.7a7.5 7.5 0 0 0 0 10.6l-2.1 2.1a10.5 10.5 0 0 1 0-14.8zM19.4 4.6a10.5 10.5 0 0 1 0 14.8l-2.1-2.1a7.5 7.5 0 0 0 0-10.6z"/>',
   share: '<path d="M3 7h7v3H6v8h12v-4h3v7H3z"/><path d="M12.5 3H21v8.5l-3-3-5.8 5.8-2.5-2.5L15.5 6z"/>',
@@ -36,14 +37,17 @@ const ICONS = {
   satellites: '<path d="M12.81 8.87 23.15 10.7 22.82 12.57 12.48 10.74zM12.65 10.31 23.97 17.66 22.94 19.26 11.62 11.9zM11.9 11.62 19.26 22.94 17.66 23.97 10.31 12.65zM10.74 12.48 12.57 22.82 10.7 23.15 8.87 12.81z"/><circle cx="9.2" cy="9.2" r="4.9"/><path opacity="0" d="M2.6 9.2A6.6 6.6 0 0 1 9.2 2.6L9.2 0.4A8.8 8.8 0 0 0 0.4 9.2z"/>',
   close: '<path d="m5 2.8 7 7 7-7L21.2 5l-7 7 7 7-2.2 2.2-7-7-7 7L2.8 19l7-7-7-7z"/>',
   back: '<path d="M12.5 2.5 15 5l-5.2 5.2H22v3.6H9.8L15 19l-2.5 2.5L3 12z"/>',
-  next: '<path d="M11.5 2.5 9 5l5.2 5.2H2v3.6h12.2L9 19l2.5 2.5L21 12z"/>',
   // A star that has come a long way.
   ages: '<path d="M1 5h9v3H1z"/><path d="M3 10.5h8v3H3z"/><path d="M1 16h9v3H1z"/><circle cx="17.5" cy="12" r="5"/>',
   pause: '<path d="M5 4h5v16H5z"/><path d="M14 4h5v16h-5z"/>',
   play: '<path d="M6 3l15 9-15 9z"/>',
   slower: '<path d="M12 5v14L2 12z"/><path d="M22 5v14l-9-7z"/>',
   faster: '<path d="M12 5v14l10-7z"/><path d="M2 5v14l9-7z"/>',
-  now: '<path d="M4 4l12 8-12 8z"/><path d="M17.5 4H21v16h-3.5z"/>',
+  // To the moment before, and to the next one.
+  skipback: '<path d="M20 4v16L8.5 12z"/><path d="M4 4h3.5v16H4z"/>',
+  skip: '<path d="M4 4l11.5 8L4 20z"/><path d="M16.5 4H20v16h-3.5z"/>',
+  // Today lies between the past and the future.
+  now: '<path d="M1.5 5l8 7-8 7z"/><path d="M10.3 3h3.4v18h-3.4z"/><path d="M22.5 5v14l-8-7z"/>',
   tour: '<path d="M4 2h3v20H4z"/><path d="M9 3h13l-4.5 5L22 13H9z"/>',
   options: '<path d="M9.8 0.8 14.2 0.8 14.2 6.0 9.8 6.0zM20.6 4.49 22.8 8.31 18.3 10.91 16.1 7.09zM22.8 15.69 20.6 19.51 16.1 16.91 18.3 13.09zM14.2 23.2 9.8 23.2 9.8 18.0 14.2 18.0zM3.4 19.51 1.2 15.69 5.7 13.09 7.9 16.91zM1.2 8.31 3.4 4.49 7.9 7.09 5.7 10.91z"/><path fill-rule="evenodd" d="M12 3.8a8.2 8.2 0 1 0 0 16.4 8.2 8.2 0 0 0 0-16.4zm0 4.8a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8z"/>',
   // A cross to steer with. Up, right, down, left.
@@ -85,6 +89,13 @@ export function iconButton(name: IconName, label: string, onClick: () => void, c
   const el = button('', onClick, className)
   setIcon(el, name)
   el.ariaLabel = label
+  return el
+}
+
+/** At the end of a line: it leads to a list, and not away from here. */
+export function onward() {
+  const el = node('i', 'onward')
+  el.innerHTML = icon('back')
   return el
 }
 

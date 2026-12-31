@@ -17,8 +17,8 @@ test('the line on the scale is as long as the number above it says, and the numb
     expect(px * kmPerPx / kmOf(text), text).toBeCloseTo(1, 9)
     expect(text).toMatch(/^[125](0*|(,?000)*|0{1,2}(,000)*) |^0\.0*[125] /)
     // It fits into its box, and is long enough to compare.
-    expect(px, text).toBeLessThanOrEqual(104.001)
-    expect(px, text).toBeGreaterThan(104 / 2.6)
+    expect(px, text).toBeLessThanOrEqual(80.001)
+    expect(px, text).toBeGreaterThan(80 / 2.6)
   }
 })
 

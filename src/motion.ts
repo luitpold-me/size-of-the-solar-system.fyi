@@ -127,6 +127,11 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [{ part: 0, ms: 380, frames: bump((x) => `scaleY(${1 - 0.72 * x})`) }],
     voice: [{ air: [1500, 700], start: 0, length: 0.4, loud: 0.07 }, { air: [700, 1500], start: 0.38, length: 0.36, loud: 0.05 }, [494, 0.62, 0.3, 0.04]],
   },
+  // The same eye, and it ends higher.
+  show: {
+    moves: [{ part: 0, ms: 380, frames: bump((x) => `scaleY(${1 - 0.72 * x})`) }],
+    voice: [{ air: [700, 1500], start: 0, length: 0.4, loud: 0.06 }, [494, 0.3, 0.3, 0.04], [659, 0.55, 0.4, 0.045]],
+  },
   // It runs along the dashes, evenly.
   light: {
     moves: [0, 1, 2, 3].map((part) => ({ part, ms: 260, late: part * 60, frames: bump(right(part === 3 ? 2.6 : 1.8)) })),
@@ -171,10 +176,6 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [{ part: 0, ms: 340, frames: bump(right(-2.8)) }],
     voice: [{ air: [1200, 600], start: 0, length: 0.45, loud: 0.09, pan: [0, -0.5] }, { knock: 900, start: 0.7, loud: 0.055 }],
   },
-  next: {
-    moves: [{ part: 0, ms: 340, frames: bump(right(2.8)) }],
-    voice: [{ air: [600, 1200], start: 0, length: 0.45, loud: 0.09, pan: [0, 0.5] }, { knock: 900, start: 0.7, loud: 0.055 }],
-  },
   // The star moves on, and what it leaves behind follows.
   ages: {
     moves: [{ part: 3, ms: 420, frames: bump(right(2.4)) }, ...[1, 0, 2].map((part, i) => ({ part, ms: 380, late: 50 + i * 40, frames: bump(right(1.6)) }))],
@@ -198,10 +199,19 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [0, 1].map((part) => ({ part, ms: 300, late: part * 60, frames: bump(right(2.4)) })),
     voice: [{ air: [800, 1300], start: 0, length: 0.4, loud: 0.07, pan: [0, 0.4] }, { air: [900, 1700], start: 0.2, length: 0.4, loud: 0.07, pan: [0, 0.5] }],
   },
-  // It runs up to the present, which stops it.
-  now: {
+  // It runs up to the moment, which stops it.
+  skipback: {
+    moves: [{ part: 0, ms: 340, frames: bump(right(-1.7)) }, { part: 1, ms: 300, late: 90, frames: bump(right(-1.6)) }],
+    voice: [{ air: [1300, 700], start: 0, length: 0.32, loud: 0.08, pan: [0.2, -0.4] }, { knock: 900, start: 0.3, loud: 0.12, pan: -0.4 }],
+  },
+  skip: {
     moves: [{ part: 0, ms: 340, frames: bump(right(1.7)) }, { part: 1, ms: 300, late: 90, frames: bump(right(1.6)) }],
-    voice: [{ air: [600, 1500], start: 0, length: 0.32, loud: 0.08, pan: [-0.3, 0.2] }, { knock: 900, start: 0.3, loud: 0.16 }, [392, 0.3, 0.3, 0.06, 370]],
+    voice: [{ air: [700, 1500], start: 0, length: 0.32, loud: 0.08, pan: [-0.2, 0.4] }, { knock: 900, start: 0.3, loud: 0.12, pan: 0.4 }],
+  },
+  // The past and the future close in on the present.
+  now: {
+    moves: [[0, 1.6], [2, -1.6]].map(([part, by]) => ({ part, ms: 340, frames: bump(right(by)) })),
+    voice: [{ air: [600, 1500], start: 0, length: 0.32, loud: 0.05, pan: [-0.5, -0.1] }, { air: [1500, 800], start: 0, length: 0.32, loud: 0.05, pan: [0.5, 0.1] }, { knock: 900, start: 0.3, loud: 0.16 }, [392, 0.3, 0.3, 0.06, 370]],
   },
   // The flag flaps at its pole.
   tour: {

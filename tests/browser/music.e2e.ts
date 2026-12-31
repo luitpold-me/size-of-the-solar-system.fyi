@@ -148,6 +148,16 @@ test('the options say what is playing, and their switch and the key say the same
   await expect(lever).toHaveAttribute('aria-checked', 'true')
   await expect.poll(() => loud(page)).toBeGreaterThan(0.05)
   await expect(makers).toContainText(await played(page))
+  // It looks like the switches around it, and stands directly below the one for the music.
+  const shape = (el: Element) => {
+    const [{ left, right }, { fontSize, minHeight, padding, borderTopWidth }] = [el.getBoundingClientRect(), getComputedStyle(el)]
+    return { left, right, fontSize, minHeight, padding, borderTopWidth, small: getComputedStyle(el.querySelector('small')!).fontSize }
+  }
+  const sounds = page.getByRole('switch', { name: 'Sounds' })
+  expect(await makers.evaluate((el) => [el.previousElementSibling!, el.nextElementSibling!].map((el) => el.getAttribute('aria-label')))).toEqual(['Music', 'Sounds'])
+  expect(await makers.evaluate(shape)).toEqual(await sounds.evaluate(shape))
+  expect(await makers.evaluate((el) => el.firstElementChild!.getBoundingClientRect().left)).toBe(await sounds.evaluate((el) => el.firstElementChild!.getBoundingClientRect().left))
+  expect(await makers.locator('.onward').evaluate((el) => el.getBoundingClientRect().right)).toBe(await sounds.locator('i').evaluate((el) => el.getBoundingClientRect().right))
   await lever.click()
   await expect(lever).toHaveAttribute('aria-checked', 'false')
   await expect.poll(() => loud(page)).toBeLessThan(1e-3)

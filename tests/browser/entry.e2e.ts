@@ -181,6 +181,8 @@ test.describe('planets side by side, with motion', () => {
       await frames(page)
       const heights = (await watch(page, '4')).map((s) => s.height)
       await page.keyboard.press('Escape')
+      // It is a step back of the browser, which takes a moment.
+      await expect.poll(() => mode(page)).not.toBe('row')
       await page.keyboard.press('4')
       await expect.poll(async () => {
         const before = await page.evaluate(() => window.app.camera.height)

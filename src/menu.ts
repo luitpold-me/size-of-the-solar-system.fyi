@@ -6,7 +6,7 @@ import { GROUPS } from './groups.ts'
 import { BASICS, GUIDES, type Guide } from './guides.ts'
 import { version } from '../package.json'
 import { REPOSITORY } from './feedback.ts'
-import { button, closer, feedbackLink, icon, iconButton, link, node, type IconName } from './ui.ts'
+import { button, closer, feedbackLink, icon, iconButton, link, mainButton, node, onward, type IconName } from './ui.ts'
 import { us } from './units.ts'
 import { language, locale, tr } from './words.ts'
 
@@ -62,7 +62,7 @@ const KEYS: [string, string][] = [
   ['1 2 3', tr('Seen from above, tilted, and in 3D')], ['4', tr('Sizes side by side')], [tr('Drag'), tr('Turn around what you hold, or move the map')], [tr('Scroll'), tr('Zoom toward the pointer')], [tr('Click beside'), tr('Close the details, then let go')],
   [tr('Right drag'), tr('Slide, also Shift and drag')], [tr('Ctrl drag'), tr('Look around in place')],
   ['W A S D', tr('Fly, with Shift for more speed')], ['Q E', tr('Fly down and up, or turn the tilted view')], [tr('Arrows'), tr('Move or turn')], ['+ −', tr('Zoom, like the ruler at the bottom')],
-  ['H', tr('Whole system')], ['G', tr('Whole galaxy')], [`/ ${MOD} K`, tr('Find an object')], ['L', tr('Ride the light')], ['F', tr('Flash of light from what is in focus')], ['M', tr('Music on and off')], ['C', tr('Share this view')], ['U', tr('Nothing but space')], [tr('Space'), tr('Pause')], [', .', tr('Slower, faster')], ['Page Up Page Down', tr('Next mark and mark before, on the line of the years')], ['N', tr('Back to today')], ['T', tr('Time, and other dates')], ['V', tr('Layers, or what you see')], ['R', tr('Center the view')], ['Esc', tr('Close, let go, or open this menu')],
+  ['H', tr('Whole system')], ['G', tr('Whole galaxy')], [`/ ${MOD} K`, tr('Find an object')], ['L', tr('Ride the light')], ['F', tr('Flash of light from what is in focus')], ['M', tr('Music on and off')], ['C', tr('Share this view')], ['U', tr('Nothing but space')], [tr('Space'), tr('Pause')], [', .', tr('Slower, faster')], ['Page Up Page Down', tr('Next moment and the one before, on the line of the years')], ['N', tr('Back to today')], ['T', tr('Time, and other dates')], ['V', tr('Layers, or what you see')], ['R', tr('Center the view')], ['Esc', tr('Close, let go, or open this menu')],
 ]
 /** Only a narrow or upright screen has it. */
 const BOX = tr('The box below')
@@ -90,8 +90,8 @@ export interface MenuActions {
   /** The link to what is on the screen. */
   view(): string
   share(): void
-  /** The buttons for the ways to look at space. */
-  views(): HTMLElement
+  /** The buttons for the ways to look at space. None on a ride, which goes its own way. */
+  views(): HTMLElement | null
   /** Whether somebody travels through millions of years. */
   ages(): boolean
   light(): void
@@ -190,6 +190,7 @@ export class Menu {
     const from = this.section
     this.section = section
     this.back.hidden = section === null || section === 'Layers'
+    this.back.ariaLabel = section === 'Music' ? tr('Back to the options') : tr('Back to the menu')
     this.title.textContent = section ? NAMES[section] : tr('Menu')
     this.dialog.ariaLabel = this.title.textContent
     this.body.replaceChildren(...(section ? this.sections[section].content() : this.list()))
@@ -217,7 +218,7 @@ export class Menu {
       to('Tours', tr('Take a tour'), tr('Short trips with a few words')),
       this.line('light', tr('Ride the light'), tr('Travel at the speed of light'), () => this.on.light()),
       this.line('row', tr('Compare sizes'), tr('All planets side by side'), () => this.on.sizes()),
-      this.line('ages', tr('The sky in a million years'), tr('Watch the stars move'), () => this.on.travel()),
+      this.line('ages', tr('Stars over time'), tr('Watch them move for millions of years'), () => this.on.travel()),
       node('h2', '', tr('This site')),
       this.line('share', tr('Share this view'), '', () => this.on.share()),
       to('Options', undefined, tr('Language, units, music, and more')), to('Controls'), to('Feedback'), to('About'),
@@ -225,11 +226,12 @@ export class Menu {
   }
 
   private layers() {
+    const views = this.on.views()
     return [
-      node('h2', '', tr('Look from')), this.on.views(),
+      ...(views ? [node('h2', '', tr('Look from')), views] : []),
+      mainButton('hide', tr('Hide everything but space'), () => this.close(() => this.on.hide()), 'plain'),
       node('h2', '', tr('Show')),
       ...(this.on.ages() ? [TRAILS, LAYERS.find(({ keys }) => keys[0] === 'figures')!, LAYERS[0]] : LAYERS).map((s) => this.switch(s)),
-      this.line('hide', tr('Hide everything but space'), touch() ? tr('A tap brings it back.') : tr('A click or Escape brings it back.'), () => this.on.hide()),
     ]
   }
 
@@ -326,14 +328,16 @@ export class Menu {
     const languages = choice(tr('Language'), 'English, Tiếng Việt', language, { en: 'English', vi: 'Tiếng Việt' }, rewrite('language'))
     languages.querySelectorAll('label').forEach((el, i) => (el.lang = ['en', 'vi'][i]))
     const reset = button(tr('Reset all options'), () => this.reset(), 'plain')
-    const credits = this.line('music', tr('Music and its makers'), this.on.playing(), () => this.go('Music'), true)
+    const playing = this.on.playing()
+    const credits = button('', () => this.go('Music'), 'leads')
     credits.dataset.section = 'Music'
+    credits.append(node('span', '', tr('Music and its makers'), ...(playing ? [node('small', '', playing)] : [])), onward())
     return [
       node('h2', '', tr('Language and units')),
       languages,
       choice(tr('Units'), tr('For distances, sizes, and speeds.'), us ? 'us' : 'metric', { metric: tr('Metric'), us: tr('US') }, rewrite('units')),
       choice(tr('Clock'), tr('In your local time.'), this.settings.clock, { h23: tr('24 hours'), h12: tr('12 hours') }, (id) => this.set('clock', id)),
-      ...part(tr('Sound'), [MUSIC, SOUNDS]), credits,
+      ...part(tr('Sound'), [MUSIC]), credits, this.switch(SOUNDS),
       ...part(tr('Picture'), PICTURE),
       ...part(tr('Moving around'), [REVERSE, ...(touch() ? [] : [KEY_SWITCH])]),
       reset,

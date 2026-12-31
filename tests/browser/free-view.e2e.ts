@@ -5,7 +5,7 @@ import { drag, expect, eyeFrom, frames, goTo, length, openDetails, openMenu, pla
 
 const EARTH = 6378
 /** The middle above the ruler, px: a bit to the right because of the words, or beside the details. */
-const middle = async (page: Page) => [((await page.locator('#panel').boundingBox())?.x ?? 1200) * 0.55, (await page.locator('#scale').boundingBox())!.y / 2]
+const middle = async (page: Page) => [((await page.locator('#panel').boundingBox())?.x ?? 1200) * 0.55, page.viewportSize()!.height / 2]
 
 test('dragging within the brackets turns around what they mark and keeps the distance', async ({ page }) => {
   await start(page, 'free')

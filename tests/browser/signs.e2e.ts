@@ -92,6 +92,8 @@ test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 640 } })
   test('signs fit beside the controls', async ({ page }) => {
     await start(page)
+    // Until it has folded up, the flag of the ruler stands where the marks would be.
+    await expect(page.locator('#scale')).toHaveClass(/small/, { timeout: 15_000 })
     for (const id of ['newhorizons', 'voyager1', 'voyager2', 'pioneer10'] as const) {
       await goTo(page, id)
       const fits = async (view: string) => {

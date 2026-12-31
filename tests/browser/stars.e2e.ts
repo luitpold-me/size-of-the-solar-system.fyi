@@ -717,8 +717,8 @@ test('the Milky Way stands behind the stars where it belongs, and can be switche
       const { right, up, forward } = camera.basis()
       const [a, b, c] = [right, up, forward].map((axis) => axis[0] * to[0] + axis[1] * to[1] + axis[2] * to[2])
       const px = innerHeight / 2 / camera.tan
-      // The middle of the view: on a wide screen a little to the right of the words, and above the ruler.
-      const [cx, cy] = [innerWidth * 0.55, document.querySelector('#scale')!.getBoundingClientRect().top / 2]
+      // The middle of the view: on a wide screen a little to the right, because of the words.
+      const [cx, cy] = [innerWidth * 0.55, innerHeight / 2]
       return [0, -14, 14].map((aside) => [cx + (a / c) * px + Math.tan(aside * rad) * px, cy - (b / c) * px] as [number, number])
     }, [ra, dec])
     await frames(page)

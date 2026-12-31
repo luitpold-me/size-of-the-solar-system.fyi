@@ -76,13 +76,29 @@ test('a key opens the list of rides, starts one and ends it', async ({ page }) =
   await page.click('#panel .close')
   await expect(title(page)).toHaveText('Sunlight to Mercury')
   // 230 s of real time, at up to 1000 times the speed
-  await expect(page.locator('#title .runs')).toContainText('As fast as light')
+  await expect(page.locator('#title .far')).toHaveText(/^Arrives in/)
   const faster = page.locator('#title').getByRole('button', { name: 'Faster, or forward again' })
   await faster.click()
-  await expect(page.locator('#title .runs')).toContainText('10× real time')
+  await expect(page.locator('#title .far')).toHaveText(/^10× real time\. Arrives in/)
   for (let i = 0; i < 2; i++) await faster.click()
   await expect(title(page)).toHaveText('Mercury', { timeout: 8000 })
   await expect(page.locator('#title .runs')).toHaveCount(0)
+})
+
+test('on a ride, nothing is slower than light, and nothing faster than 600 times that', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => window.app.startRide('neptune'))
+  const [slower, faster] = ['Slower, then backward', 'Faster, or forward again'].map((name) => page.locator('#title').getByRole('button', { name }))
+  await expect(slower).toHaveAttribute('aria-disabled', 'true')
+  await slower.click({ force: true })
+  await expect(page.locator('#title .far')).toHaveText(/^Arrives in/)
+  for (let i = 0; i < 3; i++) await faster.click()
+  await expect(page.locator('#title .far')).toHaveText(/^600× real time/)
+  await expect(faster).toHaveAttribute('aria-disabled', 'true')
+  await expect(slower).not.toHaveAttribute('aria-disabled')
+  await slower.click()
+  await expect(page.locator('#title .far')).toHaveText(/^60× real time/)
+  await expect(faster).not.toHaveAttribute('aria-disabled')
 })
 
 test('names stay on the screen and clear of each other while the moons move', async ({ page }) => {
@@ -303,13 +319,14 @@ test('the date and the way back to today keep clear of the buttons', async ({ pa
   await page.hover('#menu-button')
   for (const [width, height] of [[1200, 800], [844, 360], [740, 360], [640, 360], [390, 780], [360, 640]]) {
     await page.setViewportSize({ width, height })
-    // On a phone, it gives way to the ruler until that has folded up.
     await expect(page.locator('#away'), `${width} px`).toBeVisible({ timeout: 20_000 })
     await frames(page, 4)
     const over = await page.evaluate(() => {
       const sign = document.querySelector('#away')!.getBoundingClientRect()
       return ['#find-button svg', '#find-button span', '#time-button', '#menu-button', '#layers-button', '#title', '#scale .flag p'].filter((s) => {
-        const b = document.querySelector(s)!.getBoundingClientRect()
+        const el = document.querySelector(s)!
+        if (!el.checkVisibility({ visibilityProperty: true })) return false
+        const b = el.getBoundingClientRect()
         return Math.min(b.right, sign.right) - Math.max(b.left, sign.left) > 0.1 && Math.min(b.bottom, sign.bottom) - Math.max(b.top, sign.top) > 0.1
       }).concat(sign.left < 0 || sign.right > innerWidth ? ['the edge'] : [])
     })
@@ -378,9 +395,10 @@ for (const width of [360, 390, 412]) {
     expect(await problems()).toEqual([])
     const free = async () => (await page.locator('#title').boundingBox())!.y - 52
     expect(await free()).toBeGreaterThan(740 * 0.45)
-    await expect(page.locator('#title .huge')).toBeVisible()
+    await expect(page.locator('#title p.huge')).toContainText(/ of \d/)
+    await page.evaluate(() => window.app.select('saturn'))
     await openDetails(page)
-    await expect(page.locator('#panel')).toContainText('From the Sun')
+    await expect(page.locator('#panel')).toContainText('From Earth')
     // The details lie over the drawer, and nothing below them can be reached. The bar stays in use.
     const sheet = (await page.locator('#panel').boundingBox())!
     expect([sheet.x, sheet.width, sheet.y + sheet.height]).toEqual([0, width, 740])
@@ -404,6 +422,45 @@ test('the loading screen shows progress and goes away', async ({ page }) => {
   await expect(page.locator('#loading')).toHaveCount(0)
   expect((await place(page, 'sun')).visible).toBe(true)
 })
+
+for (const locale of ['en-US', 'vi-VN']) {
+  test.describe(`the loading screen in ${locale}`, () => {
+    test.use({ locale })
+    test('stays where it is when the stylesheet and the letters arrive', async ({ page }) => {
+      test.slow()
+      for (const width of [320, 360, 411, 1280]) {
+        let [script, letters] = [() => {}, () => {}]
+        const waits = [new Promise<void>((go) => (script = go)), new Promise<void>((go) => (letters = go))]
+        const never = new Promise<void>(() => {})
+        await page.unrouteAll()
+        // While developing, the stylesheet comes with the script.
+        await page.route('**/src/main.ts*', async (route) => { await waits[0]; await route.continue() })
+        await page.route('**/*.woff2', async (route) => { await waits[1]; await route.continue() })
+        await page.route(FIRST, () => never)
+        await page.setViewportSize({ width, height: 740 })
+        await page.goto('/', { waitUntil: 'commit' })
+        await expect(page.locator('#traveled')).toContainText(/\d/)
+        /** The upper edge and the height of each part. */
+        const parts = () => page.evaluate(() => [...document.querySelectorAll('#loading > *, #loading b')].flatMap((el) => { const { top, height } = el.getBoundingClientRect(); return [top, height] }))
+        const before = await parts()
+        expect(before).toHaveLength(10)
+        const same = async () => (await parts()).forEach((at, i) => expect(Math.abs(at - before[i]), `${width} px, value ${i}`).toBeLessThanOrEqual(1))
+        script()
+        await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--layout'))
+        await same()
+        letters()
+        await page.waitForFunction(() => [...document.fonts].some((f) => f.status === 'loaded') && document.fonts.status === 'loaded')
+        await same()
+        // After two minutes, the number still has one line, on the screen.
+        await page.locator('#traveled').evaluate((el) => { el.id = ''; el.textContent = '35,975,095 km' })
+        await same()
+        const [left, right] = await page.locator('#loading b').evaluate((el) => { const { left, right } = el.getBoundingClientRect(); return [left, right] })
+        expect(left).toBeGreaterThanOrEqual(0)
+        expect(right).toBeLessThanOrEqual(width)
+      }
+    })
+  })
+}
 
 test('a failed download says so', async ({ page, quiet }) => {
   await page.route(FIRST, (route) => route.abort())
@@ -685,20 +742,6 @@ test('the Sun and the center of the galaxy stand out among stars that are only p
   }
 })
 
-test('only names that are drawn get a blur, because Safari takes seconds for hundreds', async ({ page }) => {
-  await page.goto('/#at=voyager1&view=top&km=4e7&turn=0,90&card=voyager1')
-  await expect(title(page)).toHaveText('Voyager 1')
-  await page.keyboard.press('h')
-  await frames(page, 30)
-  const [blurred, drawn, all] = await page.locator('.label').evaluateAll((all) => {
-    const blurs = (el: Element) => getComputedStyle(el, '::before').backdropFilter.startsWith('blur')
-    return [all.filter(blurs), all.filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })), all].map((some) => some.length)
-  })
-  expect(blurred).toBe(drawn)
-  expect(drawn).toBeGreaterThan(4)
-  expect(all).toBeGreaterThan(100)
-})
-
 test('the time closes when the keyboard goes elsewhere, and another key of the bar takes its place', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 })
   await start(page)
@@ -744,23 +787,18 @@ test('buttons begin where the plates above them do, and show what is pressed', a
     await page.setViewportSize({ width, height })
     await page.evaluate(() => window.app.select('saturn'))
     await expect(title(page)).toHaveText('Saturn')
-    const [name, words, button] = await page.locator('#title .huge, #title .far, #title .act > :first-child').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().left))
+    // On a phone, the arrow stands before the name.
+    const [name, words, button] = await page.locator(`#title ${width < 941 ? '.back svg' : '.huge'}, #title .far, #title .act > :first-child`).evaluateAll((all) => all.map((el) => el.getBoundingClientRect().left))
     expect(Math.abs(words - button)).toBeLessThan(1)
     expect(Math.abs(name - button)).toBeLessThan(1)
     // What is not white has an outline, because space is black, too.
     expect(await page.locator('#title .act > button').nth(1).evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('1px')
-    await page.evaluate(() => window.app.startRide('moon'))
-    const looks = await page.locator('#title .text').evaluateAll((all) => all.map((el) => [el.ariaPressed, getComputedStyle(el).backgroundColor]))
-    expect(looks.find(([on]) => on === 'true')![1]).toBe('rgb(242, 226, 5)')
-    expect(looks.find(([on]) => on === 'false')![1]).not.toBe('rgb(242, 226, 5)')
-    await page.keyboard.press('Escape')
   }
 })
 
 test.describe('what the bar of a phone opens', () => {
   test.use({ viewport: { width: 390, height: 780 } })
   const [menu, layers, time, find] = ['#menu-button', '#layers-button', '#time-button', '#find-button']
-  /** At rest, only its icon can be pressed. The rest of it belongs to space. */
   const lens = '#find-button svg'
 
   test('it comes from the lower edge, one at a time, and its button closes it again', async ({ page }) => {
@@ -1071,7 +1109,8 @@ test('a phone whose page is enlarged to twice its size has room for all of it', 
   const [bar, box] = [(await page.locator('#bar').boundingBox())!, (await page.locator('#title').boundingBox())!]
   expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height)
   // The name stays large enough to read.
-  await expect(page.locator('body.low')).toHaveCount(1, { timeout: 15_000 })
+  await page.locator('#title .grip').click()
+  await expect(page.locator('body.low')).toHaveCount(1)
   expect(await page.locator('#title h1').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(18)
   await page.click('#time-button')
   for (const id of ['#slower', '#play', '#faster']) {

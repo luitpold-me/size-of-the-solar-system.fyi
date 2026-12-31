@@ -48,6 +48,52 @@ test.describe('with motion', () => {
     await expect.poll(() => heard(page)).toContain('587')
   })
 
+  test('at both ends of the speeds, slower and faster do nothing and do not answer, but keep the keyboard', async ({ page }) => {
+    await listen(page)
+    await start(page)
+    await page.mouse.click(600, 300)
+    await page.click('#time-button')
+    const [slower, faster, pace] = [page.locator('#slower'), page.locator('#faster'), page.locator('#moment span')]
+    await expect(slower).not.toHaveAttribute('aria-disabled')
+    const color = (el: typeof slower) => el.evaluate((el) => getComputedStyle(el).color)
+    const white = await color(faster)
+    /** Neither by its key, nor below the mouse, nor pressed. */
+    const silent = async (button: typeof slower, id: string, key: string, says: string) => {
+      await expect(pace).toHaveText(says)
+      await expect(button).toHaveAttribute('aria-disabled', 'true')
+      await page.mouse.move(600, 300)
+      await expect.poll(() => moving(page, id)).toBe(0)
+      await page.waitForTimeout(800)
+      await hush(page)
+      await page.keyboard.press(key)
+      expect(await moving(page, id)).toBe(0)
+      await button.hover({ force: true })
+      expect(await moving(page, id)).toBe(0)
+      expect(await color(button)).not.toBe(white)
+      await button.click({ force: true })
+      expect(await moving(page, id)).toBe(0)
+      await pause(page)
+      expect(await heard(page)).toBe('')
+      await button.focus()
+      await page.keyboard.press('Enter')
+      await expect(button).toBeFocused()
+      await expect(pace).toHaveText(says)
+    }
+    for (let i = 0; i < 6; i++) await page.keyboard.press('.')
+    // The last press that leads somewhere still has its answer, also from the icon.
+    await page.waitForTimeout(800)
+    await hush(page)
+    await page.keyboard.press('.')
+    await expect.poll(() => heard(page)).toContain('moves')
+    await silent(faster, '#faster', '.', '1 year per second')
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+    for (let i = 0; i < 15; i++) await page.keyboard.press(',')
+    await expect(faster).not.toHaveAttribute('aria-disabled')
+    await page.mouse.move(600, 300)
+    await expect.poll(() => color(faster)).toBe(white)
+    await silent(slower, '#slower', ',', 'Backward: 1 year per second')
+  })
+
   test('icons that nobody can press stay still', async ({ page }) => {
     await start(page)
     // One in a sentence stands for a button that is elsewhere.

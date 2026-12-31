@@ -4,6 +4,8 @@ import type { IconName } from './ui.ts'
 
 /** Everything that can be pressed. */
 const CONTROLS = 'button, summary, a[href], [type=radio]'
+/** What would do nothing now does not answer either. */
+const OFF = ':disabled, [aria-disabled="true"]'
 /** How loud an icon is: quiet below the pointer, and under a press loud enough to be heard beside its answer. */
 const [POINTED, PRESSED] = [0.7, 1.5]
 
@@ -31,6 +33,7 @@ export function answers(sound: Sound, calm: () => boolean) {
     sound.move(motion.voice, lengthOf(motion), loud)
   }
   const press = (control: Element | null) => {
+    if (control?.matches(OFF)) return
     sound.play(control ? answerOf(control) : 'tap')
     if (control) move(control, PRESSED, true)
   }
@@ -42,7 +45,7 @@ export function answers(sound: Sound, calm: () => boolean) {
   addEventListener('pointermove', (e) => { [x, y] = [e.clientX, e.clientY] }, { capture: true, passive: true })
   addEventListener('pointerover', (e) => {
     const control = controlOf(e)
-    if (!control || e.pointerType !== 'mouse' || e.buttons || control.matches(':disabled') || rests(e)) return
+    if (!control || e.pointerType !== 'mouse' || e.buttons || control.matches(OFF) || rests(e)) return
     if (e.relatedTarget instanceof Node && control.contains(e.relatedTarget)) return
     sound.play('hover')
     move(control, POINTED, false)
@@ -50,7 +53,7 @@ export function answers(sound: Sound, calm: () => boolean) {
   // The keyboard moves the icon, but Tab makes no noise.
   addEventListener('focusin', (e) => {
     const control = controlOf(e)
-    if (control?.matches(':focus-visible')) move(control, 0, false)
+    if (control?.matches(':focus-visible') && !control.matches(OFF)) move(control, 0, false)
   })
   addEventListener('click', (e) => {
     const control = controlOf(e)

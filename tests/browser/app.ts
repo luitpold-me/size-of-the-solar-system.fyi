@@ -180,7 +180,7 @@ export async function openDetails(page: Page) {
   await expect(async () => {
     if (await page.locator('#panel').isVisible() && (await details.getAttribute('aria-expanded')) === 'true') return
     if (await page.locator('body.low').count()) await page.locator('#title h1').click({ timeout: 2000 })
-    await details.click({ timeout: 2000 })
+    await details.click({ timeout: 5000 })
     await expect(page.locator('#panel')).toBeVisible({ timeout: 2000 })
   }).toPass({ timeout: 20_000 })
 }

@@ -47,15 +47,21 @@
       }, true)
     </script>
     <style>
-      /* Here and not in the stylesheet, because it has to work before anything else has arrived. */
-      #loading { position: fixed; inset: 0; padding: 0 24px; z-index: 9; display: grid; place-content: center; justify-items: center; background: #000; color: rgb(255 255 255 / 0.68); font: 400 15px/1.4 Oxanium, system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: center; transition: opacity 0.6s; }
+      /* Here and not in the stylesheet, because it has to work before anything else has arrived. Both the stylesheet and the letters come while
+         people look at it. So that nothing moves then, all distances and heights are written here, and none depends on how wide the letters are. */
+      #loading { position: fixed; inset: 0; box-sizing: border-box; padding: 0 24px; z-index: 9; display: grid; grid-template-columns: minmax(0, 1fr); place-content: center; justify-items: center; background: #000; color: rgb(255 255 255 / 0.68); font: 400 15px/1.4 Oxanium, system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: center; transition: opacity 0.6s; }
       :lang(vi) #loading { font-family: Saira, system-ui, sans-serif; }
       #loading.done { opacity: 0; pointer-events: none; }
       /* On a fast connection it never shows. */
       #loading > * { animation: loading 0.4s 0.25s backwards; }
-      #loading b { display: block; color: #fff; font-size: 44px; font-weight: 200; line-height: 1.2; }
+      #loading p { min-height: 1.4em; margin: 0; }
+      #loading p:first-child { margin-bottom: 14px; }
+      /* Two lines on a phone, in some letters only one. A third one would go on below without moving the others. */
+      #loading p:last-child { height: 2.8em; }
+      /* One line, however far it gets. */
+      #loading b { display: block; height: 1.2em; color: #fff; font-size: min(44px, 11vw); font-weight: 200; line-height: 1.2; white-space: nowrap; }
       /* From the middle of Earth to the middle of the Moon it is 384,400 km. At that scale, 300 px long, they are 10 and 2.7 px wide. */
-      #loading svg { width: 320px; height: 24px; margin: 26px 0 10px; fill: #fff; }
+      #loading svg { display: block; width: 320px; height: 24px; margin: 26px 0 10px; fill: #fff; }
       #loading rect { fill: #f2e205; animation: light 1.2822s linear infinite; }
       @keyframes loading { from { opacity: 0; } }
       @keyframes light { from { transform: translateX(0); } to { transform: translateX(300px); } }
@@ -102,7 +108,9 @@
       <button id="menu-button" data-icon="menu" aria-label="Menu" data-key="Esc"><small>Menu</small></button>
       <button id="layers-button" data-icon="layers" aria-label="Layers" data-key="V"><small>Layers</small></button>
     </div>
-    <div id="when" role="dialog" aria-label="Time" popover>
+    <!-- Only while everything but space is hidden, in the place of the menu. -->
+    <button id="show" type="button" data-icon="show" aria-label="Show the controls" data-key="U" hidden><small>Show</small></button>
+    <div id="when" role="dialog" aria-label="Time" popover="manual">
       <p id="moment"><time></time><span></span></p>
       <div id="time" role="group" aria-label="Speed of time">
         <button data-icon="slower" id="slower" aria-label="Slower, then backward" data-key=","><small>Slower</small></button>
@@ -128,7 +136,7 @@
       <div id="scale"></div>
       <div id="ages"></div>
       <button id="center" data-icon="center" aria-label="Center the view" data-key="R" hidden><small>Center</small></button>
-      <!-- Only on phones, while the title is behind something else. -->
+      <!-- Only while the title is behind something else or hidden. -->
       <p id="truth" hidden></p>
       <!-- Only while the time on the screen is not the present. -->
       <div id="away" hidden>

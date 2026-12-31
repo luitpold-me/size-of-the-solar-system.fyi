@@ -194,6 +194,7 @@ What is missing, simplified, or not exact, and by how much. The card of an objec
 - The dust that passes by while the view moves is not real. How many grains there are, how bright, and how far apart is chosen so that motion shows.
 - Below the icons at the upper edge, the picture gets darker, by up to 70% at the edge itself and nothing 240 px below it. Otherwise nobody could see white icons on the Sun. "Hide everything but space" takes that away, too, and the planets side by side go without it.
 - The picture is up to 30% darker toward its corners, which is an effect and not how space looks. The inner half stays as it is, and the options can turn it off.
+- On a phone, what is in focus stands in the exact middle of the screen, whatever the box below it shows. On a small one, a tour or the details cover its lower part. Pulled down, the box leaves all of it free.
 - On a phone, the site is made to be held upright. Installed on Android, it stays that way, on tablets too. Elsewhere no page can decide that, so a phone on its side gets a line that asks to turn it. Whoever has a phone mounted on its side cannot use it like that.
 - The lists of the search go by the longest side of what is not round. Its disk is an ellipse as long and as high as the object, and not its shape.
 - A pinch zooms the view and never enlarges the page, also on phones. Larger text needs the page zoom of the browser, which phones have in its settings. A text size on its own changes nothing.

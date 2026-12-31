@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, eyeFrom, frames, goTo, length, look, openDetails, place, search, start, sub, test, title } from './app.ts'
+import { expect, eyeFrom, frames, goTo, length, look, openDetails, openMenu, place, search, start, sub, test, title } from './app.ts'
 
 // Only Chromium lets a test place real fingers.
 test.skip(({ browserName }) => browserName !== 'chromium')
@@ -33,7 +33,7 @@ async function tapTwice(page: Page, [x, y]: Point) {
 
 /** Goes to a planet and waits until it stands still, in any view. */
 /** Until the ruler and the box have folded up by themselves. Then the view takes their room, and what was measured before would be somewhere else. */
-const folds = (page: Page) => expect(page.locator('body.low:has(#scale.small)')).toHaveCount(1, { timeout: 15_000 })
+const folds = (page: Page) => expect(page.locator('#scale.small')).toHaveCount(1, { timeout: 15_000 })
 
 async function visit(page: Page, id: 'saturn') {
   await page.evaluate((id) => window.app.select(id), id)
@@ -189,10 +189,10 @@ for (const mode of ['top', 'free'] as const) {
       await visit(page, 'saturn')
       const { x, y, radius } = await place(page, 'saturn')
       await tap(where === 'beside' ? await emptyPoint(page) : [x, y])
-      // Only its name is left at the lower edge, because that is still what the view shows.
-      await expect(page.locator('body'), where).toHaveClass(/\blow\b/)
       await expect.poll(() => page.evaluate(() => window.app.chosen), { message: where }).toBe(null)
+      // It is still what the view shows, and the box stays as it is.
       await expect(title(page), where).toHaveText('Saturn')
+      await expect(page.locator('body'), where).not.toHaveClass(/\blow\b/)
       // The view stays where it is.
       const after = await place(page, 'saturn')
       expect(Math.hypot(after.x - x, after.y - y, after.radius - radius), where).toBeLessThan(2)
@@ -215,7 +215,7 @@ test('a tap beside a ride does not end it', async ({ page }) => {
   await page.evaluate(() => window.app.startRide('neptune'))
   await expect(title(page)).toHaveText('Sunlight to Neptune')
   // Until the Sun is no longer all around.
-  for (let i = 0; i < 4; i++) await page.locator('#title').getByRole('button', { name: 'Faster, or forward again' }).tap()
+  for (let i = 0; i < 3; i++) await page.locator('#title').getByRole('button', { name: 'Faster, or forward again' }).tap()
   let beside: Point = [0, 0]
   await expect(async () => { beside = await emptyPoint(page) }).toPass()
   await fingers(page, [beside], [beside], 0)
@@ -373,9 +373,9 @@ test('a pinch on a dot without a name leads to something with a name', async ({ 
   expect(['Solar System', ...named]).toContain(await title(page).textContent())
 })
 
-for (const [name, button, sheet] of [['layers', '#layers-button', '#menu'], ['time', '#time-button', '#when']] as const) test(`a tap beside the ${name} closes it and chooses nothing`, async ({ page }) => {
-  // So high that the Sun has room above the sheet.
-  await page.setViewportSize({ width: 390, height: 1300 })
+for (const [name, button, sheet] of [['layers', '#layers-button', '#menu'], ['time', '#time-button', '#when']] as const) test(`a tap beside the ${name} neither closes it nor chooses anything`, async ({ page }) => {
+  // So high that the Sun, in the middle, has room above the sheet.
+  await page.setViewportSize({ width: 390, height: 1700 })
   await start(page)
   await expect(title(page)).toHaveText('Solar System')
   await page.locator(button).tap()
@@ -385,10 +385,12 @@ for (const [name, button, sheet] of [['layers', '#layers-button', '#menu'], ['ti
   const over = await sun()
   expect(over[1]).toBeLessThan((await page.locator(sheet).boundingBox())!.y - 10)
   await page.touchscreen.tap(...over)
-  await expect(page.locator(sheet)).toBeHidden()
   await page.waitForTimeout(400)
+  await expect(page.locator(sheet)).toBeVisible()
+  await page.locator(`${sheet} .close`).tap()
+  await expect(page.locator(sheet)).toBeHidden()
   await expect(title(page)).toHaveText('Solar System')
-  // The next one counts.
+  // Now it counts.
   await frames(page, 10)
   await page.touchscreen.tap(...await sun())
   await expect(title(page)).not.toHaveText('Solar System')
@@ -415,7 +417,7 @@ test('from a moon, a button leads to its planet', async ({ page }) => {
   await expect(page.locator('#title .up')).toHaveCount(0)
   // From the planet itself, the way back leads there, and a second button would only be in the way.
   await page.evaluate(() => window.app.select('enceladus'))
-  await expect(page.locator('#title .back')).toHaveText('Saturn')
+  await expect(page.locator('#title .back')).toHaveAccessibleName('Back to Saturn')
   await expect(page.locator('#title .up')).toHaveCount(0)
   await page.evaluate(() => window.app.select('mars'))
   await expect(title(page)).toHaveText('Mars')
@@ -439,10 +441,15 @@ test('details on a phone close on the way back, and stay when light arrives', as
 
   await page.evaluate(() => window.app.startRide('moon'))
   await expect(title(page)).toHaveText('Sunlight to the Moon')
-  await openDetails(page)
+  // Somebody reads something else in the meantime.
+  await openMenu(page, 'About')
+  await page.getByRole('button', { name: 'All sources' }).click()
+  await expect(title(page)).toHaveText('Sources')
   await page.evaluate(() => window.app.setTime(window.app.t + 530 / 86400))
+  await expect(page.locator('#status')).toContainText('this light reaches the Moon')
+  await expect(title(page)).toHaveText('Sources')
+  await page.locator('#panel .close').tap()
   await expect(title(page)).toHaveText('Moon')
-  await expect(page.locator('#panel')).toBeVisible()
 })
 
 test('the way back to the middle keeps clear of the ruler and of the other buttons', async ({ page }) => {

@@ -75,7 +75,7 @@ test('a link into a ride rides on, and a damaged one says so', async ({ page }) 
   await expect(title(page)).toHaveText('Sunlight to Mars')
   await expect(page.locator('#title .huge')).toContainText('1 min 4')
   await expect(page.locator('#clock span')).toHaveText('10× real time')
-  await expect(page.getByRole('button', { name: 'Look ahead' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Look back' })).toBeVisible()
   // Another link in the same tab.
   await page.evaluate(() => { location.hash = '#at=planet9&view=top' })
   await expect(page.locator('#status')).toContainText('Damaged link')
@@ -398,16 +398,34 @@ test('beside a light, the date is only said when it is another one, and nothing 
     await page.setViewportSize({ width, height })
     await page.goto('about:blank')
     await page.goto('/#at=earth&view=free&km=40000&turn=30,20&time=1989-08-25T00:00:00Z')
-    // On a phone, it comes once the ruler has folded up.
-    await expect(sign.getByRole('button', { name: 'Back to today' })).toBeVisible({ timeout: 15_000 })
+    // On a phone, the way back to today is behind the clock.
+    const today = sign.getByRole('button', { name: 'Back to today' })
+    if (width > 360) await expect(today).toBeVisible()
+    else await expect(sign).toContainText('Aug 25, 1989')
     await page.evaluate(() => window.app.startRide('mars'))
     await expect(title(page)).toHaveText('Sunlight to Mars')
-    await expect(sign.getByRole('button', { name: 'Back to today' })).toBeHidden()
+    await expect(today).toBeHidden()
     await expect(sign).toContainText('Aug 25, 1989')
     await expect(sign).toBeVisible()
     const [a, b] = [(await sign.boundingBox())!, (await page.locator('#scale .flag p').boundingBox())!]
     expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y + 0.1 || b.y + b.height <= a.y + 0.1, `${width} px`).toBe(true)
+    // All about time has nothing there that would lead to another date.
+    await page.locator('#time-button').click()
+    await expect(page.locator('#when').getByRole('group', { name: 'Speed of time' })).toBeVisible()
+    for (const other of ['.years', 'form', '.go']) await expect(page.locator(`#when ${other}`)).toBeHidden()
   }
+})
+
+test('whoever is at today has no way back to it', async ({ page }) => {
+  await start(page, 'free')
+  await page.locator('#time-button').click()
+  const today = page.locator('#when').getByRole('button', { name: 'Today' })
+  await expect(today).toBeDisabled()
+  await page.evaluate(() => window.app.setTime(-3500))
+  await expect(today).toBeEnabled()
+  await today.click()
+  await expect(today).toBeDisabled()
+  await expect(page.locator('#away')).toBeHidden()
 })
 
 test('midnight is on its own day, and nothing is left of a flash or of a tour that ended', async ({ page }) => {
@@ -537,7 +555,13 @@ test('the time and its sign fit on small screens', async ({ page }) => {
     await page.keyboard.press('Escape')
     await expect(sign).toContainText('Backward')
     inside((await sign.boundingBox())!)
-    await sign.getByRole('button', { name: 'Back to today' }).click()
+    const today = sign.getByRole('button', { name: 'Back to today' })
+    if (await today.isVisible()) await today.click()
+    else {
+      await sign.locator('#clock').click()
+      await form.getByRole('button', { name: 'Today' }).click()
+      await page.keyboard.press('Escape')
+    }
     await expect(sign).toBeHidden()
   }
 })

@@ -28,11 +28,11 @@ const [AIR, WAITS] = [6, 22]
 const EDGE = 10
 /** So long after the last touch it stays unfolded, ms. */
 const REST = 2500
-/** At the start, everybody can see for so long what folds up there, ms. As long as the name below it, so that the view moves once and not twice. */
+/** At the start, everybody can see for so long what folds up there, ms. */
 const FIRST = 4200
 
-/** The flag, and the longest line on it, px. */
-const [FLAG, LINE] = [144, 104]
+/** The least width of the flag, and the longest line on it, px. */
+const [FLAG, LINE] = [104, 80]
 /** The longest line of 1, 2, or 5 with zeros that fits on the flag, at so many km per pixel. */
 export function lineFor(kmPerPx: number) {
   const unit = unitOf(kmPerPx * LINE)
@@ -65,6 +65,8 @@ export class Scale {
   /** The first ones get their place first. */
   private marks: { mark: Mark; el: HTMLElement; waits: boolean; width: number }[] = []
   private low = NaN
+  /** How wide the flag is, px. */
+  private wide = FLAG
   /** Length of the way that it shows, km. Null while it shows sizes. */
   private way: number | null = null
   /** Whether the touch that is under way has unfolded it. */
@@ -76,6 +78,8 @@ export class Scale {
   private width = 0
   /** Whether the ruler moves and the flag stays, or the other way round. */
   private moves = false
+  /** Whether somebody has seen it unfolded once. */
+  private met = false
   private folding: ReturnType<typeof setTimeout> | undefined
   /** Shows only its lines. */
   quiet = false
@@ -267,8 +271,11 @@ export class Scale {
     this.width = width
     this.moves = moves
     this.root.classList.toggle('moves', moves)
-    if (moves) this.fold(FIRST)
-    else {
+    if (moves) {
+      // Only at the start, or it would unfold again after every ride.
+      this.fold(this.met ? 0 : FIRST)
+      this.met = true
+    } else {
       clearTimeout(this.folding)
       this.root.classList.remove('small')
     }
@@ -300,8 +307,8 @@ export class Scale {
     else this.ticks.style.transform = ''
     const x = Math.max(1, Math.min(width - 1, this.at(km)))
     this.flag.style.transform = `translateX(${x.toFixed(1)}px)`
-    this.flag.classList.toggle('left', x > width - FLAG / 2)
-    this.flag.classList.toggle('right', x < FLAG / 2)
+    this.flag.classList.toggle('left', x > width - this.wide / 2)
+    this.flag.classList.toggle('right', x < this.wide / 2)
     // Where the search can cover what it says.
     this.flag.classList.toggle('near', x < 640)
 
@@ -333,8 +340,9 @@ export class Scale {
     const { text, px } = this.way ? { text: km, px: 0 } : lineFor(this.km / innerHeight)
     if (length.textContent !== text) {
       length.textContent = text
-      // Folded up, it is as wide as its words, and the name beside it gets the rest. Counted, because measuring would cost a layout.
-      document.documentElement.style.setProperty('--flag', `${Math.max(128, 8 * text.length + 20)}px`)
+      // As wide as its words. Folded up, the name beside it gets the rest. Counted, because measuring would cost a layout.
+      this.wide = Math.max(FLAG, 7 * text.length + 20)
+      document.documentElement.style.setProperty('--flag', `${this.wide}px`)
     }
     line.style.width = `${px.toFixed(1)}px`
     for (const { mark, el } of this.marks) el.ariaCurrent = mark.name === stop ? 'true' : null

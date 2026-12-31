@@ -71,6 +71,7 @@ export class Calendar {
   private readonly time = node('input')
   private readonly line = node('input')
   private readonly sun: HTMLButtonElement
+  private readonly back: HTMLButtonElement
   private readonly note = node('p', 'note')
   private readonly on: Actions
   private seen: { id: string; name: string } | null = null
@@ -109,12 +110,13 @@ export class Calendar {
     })
     // Not every browser says that something has changed if a drag ends where it began.
     for (const type of ['change', 'pointerup', 'touchend', 'blur']) line.addEventListener(type, () => { this.sliding = false })
-    const now = mainButton('now', tr('Today'), () => {
+    this.back = mainButton('now', tr('Today'), () => {
+      if (this.back.ariaDisabled === 'true') return
       on.today()
       this.fill()
     })
     root.prepend(node('i', 'grip'), node('header', '', node('h2', '', tr('Time')), closer(() => root.hidePopover())))
-    root.append(years, form, now)
+    root.append(years, form, this.back)
     root.addEventListener('beforetoggle', (e) => {
       if ((e as ToggleEvent).newState === 'open') this.fill()
     })
@@ -138,6 +140,11 @@ export class Calendar {
     else this.root.showPopover()
     // With a finger, the keyboard or the wheels of the phone would cover the rest at once.
     if (!matchMedia('(pointer: coarse)').matches) this.day.focus()
+  }
+
+  /** Whoever is there already has no way back. It stays in its place, so that the keyboard does not lose it. */
+  tellNow(isNow: boolean) {
+    this.back.ariaDisabled = String(isNow)
   }
 
   /** While time runs, all of it goes along, except where somebody types. */

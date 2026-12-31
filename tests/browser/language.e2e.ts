@@ -133,7 +133,7 @@ test.describe('in a browser set to Vietnamese', () => {
     // The room that a finger gets around the number of a source reaches past the edge, unseen.
     await page.addStyleTag({ content: 'sup { margin-right: 0 !important } sup a:last-child { padding-right: 0 !important }' })
     const wide = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#title, #title *, #panel, #panel *, #menu .body, #menu .body *, #labels > *, #messages *, #when, #when *, #away, #away *')]
-      .filter((el) => !el.closest('.unseen, #spoken') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0)
+      .filter((el) => !el.closest('.unseen, #spoken, #title > .back > span') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0)
       .filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline' || el.getBoundingClientRect().right > innerWidth + 1)
       .map((el) => `${el.tagName} ${el.className} ${el.textContent!.slice(0, 40)}`))
     for (const id of ['earth', 'uranus', 'star-arcturus', 'voyager1'] as const) {
@@ -160,11 +160,10 @@ test.describe('in a browser set to Vietnamese', () => {
     await page.keyboard.press('Escape')
     const sign = page.locator('#away')
     await expect(sign).toContainText('−10 ngày mỗi giây')
-    await expect(sign.getByRole('button', { name: 'Hôm nay' })).toBeVisible()
     expect(await wide(), 'the sign').toEqual([])
-    // Beside the ruler, which is folded up in the corner.
-    const [left, right] = [(await sign.boundingBox())!, (await page.locator('#scale .flag p').boundingBox())!]
-    expect(left.x + left.width <= right.x || left.y + left.height <= right.y || right.y + right.height <= left.y).toBe(true)
+    // Between the icons for the search and for the time.
+    const [left, right] = [(await page.locator('#find-button svg').boundingBox())!, (await sign.boundingBox())!]
+    expect(left.x + left.width).toBeLessThan(right.x)
     // The longest that the scale can say.
     await page.keyboard.press('g')
     const flag = page.locator('#scale .flag p')

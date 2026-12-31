@@ -6,7 +6,7 @@ import { STARS } from '../src/bodies.ts'
 import index from '../src/data/faint.json' with { type: 'json' }
 import data from '../src/data/moments.json' with { type: 'json' }
 import type { Vec3 } from '../src/ephemeris.ts'
-import { brightestAt, epochsOf } from '../src/epochs.ts'
+import { brightestAt, epochsOf, reignAt } from '../src/epochs.ts'
 import { DETAILS, FLAGS, TILE, doubtOf, readColumns } from '../src/faint-files.ts'
 import { unpackPaces, unpackTile, type Moments } from '../src/faint.ts'
 import { Straight, wayOf } from '../src/stars.ts'
@@ -102,6 +102,9 @@ describe('moments', () => {
       expect(nameOf(brightestAt(moments, years)), `${years}`).toBe(name)
     }
     expect(brightestAt(moments, -MOST_YEARS)).toBe(moments.brightest[0][1])
+    // Sirius for 270,000 years in all, wherever in between one asks, and the last one until the end of the line.
+    expect([-50_000, 0, 150_000].map((years) => reignAt(moments, years))).toEqual([270_000, 270_000, 270_000])
+    expect(reignAt(moments, MOST_YEARS)).toBe(MOST_YEARS - moments.brightest.at(-1)![0])
   })
 
   it('are said in one sentence each', () => {
@@ -109,7 +112,7 @@ describe('moments', () => {
     expect(epochs).toHaveLength(moments.passes.length + moments.peaks.length)
     expect(epochs.map((e) => e.years)).toEqual(epochs.map((e) => e.years).toSorted((a, b) => a - b))
     for (const { says } of epochs) expect(says).toMatch(/^[A-Z].*\d.*\.$|^[A-Z].* about as bright as Sirius today\.$/)
-    expect(epochs.filter(({ says }) => says.includes('this is the closest')).map(({ name }) => name)).toEqual(['Gliese 710'])
+    expect(epochs.filter(({ says }) => says.includes('the closest flyby')).map(({ name }) => name)).toEqual(['Gliese 710'])
     expect(epochs.find((e) => e.name === 'Sirius')!.says).toBe('Sirius is the brightest star in the sky, 1.2 times as bright as today.')
   })
 })

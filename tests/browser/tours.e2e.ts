@@ -17,7 +17,7 @@ const goTo = async (page: Page, id: BodyId) => {
   await frames(page)
 }
 const back = (page: Page) => page.getByRole('button', { name: 'Back', exact: true })
-const stop = (page: Page) => page.locator('#title .act p')
+const stop = (page: Page) => page.locator('#title .count')
 const toTour = (page: Page) => page.getByRole('button', { name: 'Back to the tour' })
 const next = (page: Page) => page.getByRole('button', { name: 'Next' })
 
@@ -134,11 +134,12 @@ test('the tour of the controls shows every view, points at what it explains, and
   await toTour(page).click()
   await expect(title(page)).toHaveText('Sizes')
   await expect.poll(mode).toBe('row')
-  await page.getByRole('button', { name: 'Skip' }).click()
+  await page.getByRole('button', { name: 'End the tour' }).click()
   await expect(stop(page)).toHaveCount(0)
   await expect.poll(framed).toEqual([])
-  // The words of the usual row are back.
-  await expect(page.locator('#title')).toContainText('screens from the Sun')
+  // Everything is as it was before the tour.
+  await expect(title(page)).toHaveText('Solar System')
+  await expect.poll(mode).toBe('top')
 })
 
 test('the stop about sizes stays with the planets side by side', async ({ page }) => {
@@ -163,9 +164,7 @@ test('the stop about sizes stays with the planets side by side', async ({ page }
   await again.click()
   await page.keyboard.press('Escape')
   await expect(stop(page)).toHaveCount(0)
-  expect(await mode()).toBe('row')
-  await page.keyboard.press('Escape')
-  await expect.poll(mode).toBe('free')
+  await expect.poll(mode).toBe('top')
   await expect(page.getByRole('button', { name: 'Take a tour' })).toBeVisible()
 })
 
