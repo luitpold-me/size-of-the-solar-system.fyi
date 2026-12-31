@@ -30,7 +30,10 @@ export interface Wall {
 }
 
 interface Entry {
+  /** Its address is made from this one, so it stays. */
   name: string
+  /** What it is called on the screen, if that is something else. */
+  shown?: string
   /** The name inside a sentence. */
   called: string
   kind: string
@@ -177,7 +180,7 @@ const TABLE = {
     unit: AU_KM, view: 230000, least: OORT[0], most: OORT[3], walls: [],
   } as Entry,
   dragons: {
-    name: 'Here be dragons', called: 'the edge of the stars shown here', kind: 'Edge of the map', where: 'At least nine in ten of the stars shown here are inside', rank: 3.2, article: 'Here_be_dragons',
+    name: 'Here be dragons', shown: 'Edge of this map', called: 'the edge of the stars shown here', kind: 'Edge of the map', where: 'At least nine in ten of the stars shown here are inside', rank: 3.2, article: 'Here_be_dragons',
     unit: LY_KM, view: 12000, least: Math.min(...edgeOfStars.points.map((p) => p[2])), walls: [{ reach: starsEnd, sure: () => 1, strength: 1 }],
   } as Entry,
 }
@@ -193,7 +196,7 @@ export interface Border extends Omit<Entry, 'article'> {
 }
 
 export const BORDERS: Border[] = Object.entries(TABLE).map(([id, { article, ...more }]) =>
-  ({ ...more, key: more.name, name: tr(more.name), called: tr(more.called), where: tr(more.where), id: id as BorderId, also: 'Border', wikipedia: `https://en.wikipedia.org/wiki/${article}` }))
+  ({ ...more, key: more.name, name: tr(more.shown ?? more.name), called: tr(more.called), where: tr(more.where), id: id as BorderId, also: 'Border', wikipedia: `https://en.wikipedia.org/wiki/${article}` }))
 const BY_ID = new Map(BORDERS.map((b) => [b.id as string, b]))
 export const borderOf = (id: string) => BY_ID.get(id)
 

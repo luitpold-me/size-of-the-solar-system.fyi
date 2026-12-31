@@ -17,10 +17,8 @@ const ICONS = {
   hole: '<path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zM12 5.6a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/>',
   row: '<circle cx="2.2" cy="12" r="1.7"/><circle cx="8" cy="12" r="3"/><circle cx="17.8" cy="12" r="5.7"/>',
   top: '<path fill-rule="evenodd" d="M3 3h18v18H3zM8.5 8.5v7h7v-7z"/>',
-  iso: '<path fill-rule="evenodd" d="M12 4 24 12 12 20 0 12zM12 9l-4.5 3 4.5 3 4.5-3z"/>',
   // Its top, its left side, and its right side.
   free: '<path d="M12 1.2 20.81 6.28 12 11.37 3.19 6.28z"/><path d="M2.64 7.23 11.46 12.31 11.46 22.49 2.64 17.4z"/><path d="M12.54 12.31 21.36 7.23 21.36 17.4 12.54 22.49z"/>',
-  turn: '<path d="M12 4.2a8.8 8.8 0 1 0 8.8 8.8h-3.2A5.6 5.6 0 1 1 12 7.4V11l6.5-5.2L12 .6z"/>',
   // An eye that is crossed out, like the note below.
   // Two sheets that lie above each other.
   layers: '<path d="M12 2 23.5 8.6 12 15.2.5 8.6z"/><path d="m3.6 12.9 8.4 4.8 8.4-4.8 3.1 1.8L12 21.3.5 14.7z"/>',

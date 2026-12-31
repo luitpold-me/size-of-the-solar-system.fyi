@@ -3,7 +3,7 @@ import { SIGNAL, accentOf } from './accents.ts'
 import { AGES, MOST_YEARS, trust } from './ages.ts'
 import { aboutOf } from './about.ts'
 import { ROUTES, SITE, THINGS, addressOf, lookFurther, routeAt, thingAt, type Thing } from './addresses.ts'
-import { Zones } from './albums.ts'
+import { ALBUMS, Zones, type Track, type Zone } from './albums.ts'
 import { TRACES, armOf, traceOf } from './arms.ts'
 import { BODIES, MARKED, MET, STARS, called, info, isDeep, isMet, isProbe, isStar, moonsOf, satelliteOf, starOf, type Body, type BodyId } from './bodies.ts'
 import paths from './data/ephemeris.json'
@@ -18,6 +18,7 @@ import starsFile from './data/stars.bin?url'
 import distancesFile from './data/distances.bin?url'
 import { Belts } from './belts.ts'
 import { borderOf, type BorderId } from './borders.ts'
+import { Brackets } from './brackets.ts'
 import { basisOf, Camera, centerAt, depthOf, FOV, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toView, wayOut, type Mode } from './camera.ts'
 import { Craft, Hangar, SIDES } from './craft.ts'
 import { pulls, sink } from './drawer.ts'
@@ -41,7 +42,6 @@ import { flashFrom, radiusAt, type Flash } from './flash.ts'
 import { listen, type InputHandlers } from './input.ts'
 import { Labels, SEEN, type Box, type LabelId, type Placement } from './labels.ts'
 import { takeLists, type StarLists } from './lists.ts'
-import { Lead } from './lead.ts'
 import { Menu, type Settings } from './menu.ts'
 import { momentsOf, stagingOf, type Moment } from './moments.ts'
 import { BASICS, GUIDES, OVERVIEW_KM, type Guide } from './guides.ts'
@@ -345,7 +345,8 @@ async function start() {
     gear = Math.max(-speeds().length, Math.min(speeds().length, gear))
     sound.play('step', gear * 2)
   }
-  const isNow = () => !ages && !paused && !ride && gear === 1 && Math.abs(t - now()) * DAY < 2
+  /** The clock only shows minutes, and on a slow device, a picture can take seconds. */
+  const isNow = () => !ages && !paused && !ride && gear === 1 && Math.abs(t - now()) * DAY < 30
   /** The camera cannot follow a light to another date. */
   function jumpTo(date: number) {
     if (ride) overview()
@@ -1223,10 +1224,12 @@ async function start() {
   }
 
   // It gives way to whatever somebody does. A press alone is not enough: the controls would come back under the finger, and one of them would get the tap.
-  for (const type of ['click', 'wheel']) addEventListener(type, () => tour !== null && endTour(), { capture: true, passive: true })
+  /** Whoever only wants it to be quiet stays in it. */
+  const mutes = (e: Event) => e.target instanceof Element && e.target.closest('#music') !== null
+  for (const type of ['click', 'wheel']) addEventListener(type, (e) => { if (tour !== null && !mutes(e)) endTour() }, { capture: true, passive: true })
   // Safari makes no click of a tap on the sky. Without its default, no other browser makes one either, so nothing below gets the tap.
   addEventListener('touchend', (e) => {
-    if (tour === null) return
+    if (tour === null || mutes(e)) return
     e.preventDefault()
     endTour()
   }, { capture: true, passive: false })
@@ -1389,7 +1392,7 @@ async function start() {
       return sky && use === 'zoom' ? { ...body(under), back: beside()! } : body(under)
     }
 
-    const box = lead.boxes[0]
+    const box = brackets.boxes[0]
     if (use === 'turn' && framed && box && x > box.l && x < box.r && y > box.t && y < box.b) return body(framed)
 
     return beside()
@@ -2038,14 +2041,20 @@ async function start() {
     return says
   }
 
-  /** To where somebody was before. The browser has the same step. */
-  function stepBack() {
+  /** To where somebody was before. The browser has the same step. From millions of years, the present is what everybody looks for. */
+  function stepBack(about: Topic, name: string) {
+    // These have a way out of their own.
+    if (['ride', 'flash', 'guide'].includes(about.kind)) return []
+    if (ages) return [mainButton('back', tr('Back to today'), goNow, 'back')]
+    if (!from || from === name) return []
     const el = mainButton('back', from, () => history.back(), 'back')
     el.ariaLabel = tr`Back to ${from}`
-    return el
+    return [el]
   }
   /** On a phone, for whoever does not pull. */
   const grip = button('', () => (low ? up() : down()), 'grip')
+  grip.ariaLabel = tr('Show less')
+  grip.ariaExpanded = 'true'
   function renderTitle() {
     const about = topic()
     // Without a name, its room stays free, or the whole view would move.
@@ -2060,7 +2069,7 @@ async function start() {
     for (const el of document.querySelectorAll(`.here, ${points ?? '.here'}`)) el.classList.toggle('here', points !== undefined && el.matches(points))
     if (bar.querySelector('.here')) rouse()
     else if (pointed) doze()
-    fill(titleBox, [grip, ...(from && !['ride', 'flash', 'guide'].includes(about.kind) && !content.some((el) => el.textContent === from) ? [stepBack()] : []), ...content])
+    fill(titleBox, [grip, ...stepBack(about, content.find((el) => el.matches('h1'))!.textContent!), ...content])
     titleBox.ariaLabel = titleBox.querySelector('h1')!.textContent
     refreshTitle = () => (nameOf(topic()) === nameOf(about) ? update() : renderTitle())
     update()
@@ -2226,7 +2235,14 @@ async function start() {
     const far = node('p', 'far')
     far.id = 'words'
     const waits = meanwhile()
-    const act = (...all: HTMLElement[]) => node('div', 'act', ...all)
+    /** Only the first of the main actions is white, or none would stand out. Among the stars of other times, whatever is chosen stands in time that runs. */
+    const act = (...some: HTMLElement[]) => {
+      // The line above the name may lead there already.
+      const all = some.filter((el) => ages || !el.matches('.up') || el.textContent !== from)
+      if (ages && about.kind !== 'guide') all.unshift(transport)
+      for (const el of all.filter((el) => el.matches('.go')).slice(1)) el.classList.remove('go')
+      return node('div', 'act', ...all)
+    }
     const detailsButton = (go: () => void) => mainButton('details', tr('Details'), go, 'details go')
     const actions = (...first: HTMLElement[]) => {
       const more = detailsButton(() => {
@@ -2239,7 +2255,7 @@ async function start() {
       return [more, ...first, ...(runs ? [iconButton('back', tr`Back to the ${runs}`, closePanel)] : [])]
     }
     const end = (name: string) => iconButton('close', name, closePanel)
-    const agesButton = () => mainButton('ages', tr('Travel through time'), () => openAges())
+    const agesButton = () => mainButton('ages', tr('The sky in a million years'), () => openAges())
     const plain = (name: string, says: string) => ({ content: [heading(name, 'huge'), far, act(...actions())], update: () => tell(far, says) })
     const pixel = () => {
       const km = camera.height / innerHeight
@@ -2305,7 +2321,7 @@ async function start() {
           const step = (by: 1 | -1) => iconButton(by < 0 ? 'back' : 'next', by < 0 ? tr('The mark before') : tr('The next mark'), () => { const next = timeline.next(by); if (next) goToEpoch(next) })
           const [before, after] = [step(-1), step(1)]
           return {
-            content: [when, far, act(transport, before, after, view, ...actions())],
+            content: [when, far, act(before, after, view, ...actions())],
             update() {
               set(when, whenIs(yearsNow()))
               set(view, fromHome() ? tr('Fly among the stars') : tr('See it from the Sun'))
@@ -2350,19 +2366,19 @@ async function start() {
         const visit = isDeep(id) ? visitOf(id) : null
         const craft = isProbe(id) && !isPoint(id) ? craftButton(id) : null
         const others = id === 'earth' ? satellitesButton() : null
-        const content = [heading(name, 'huge'), far, act(...actions(...(visit?.all ?? (id === 'sun' ? [] : [rideButton(id)]))), ...(isStar(id) ? [agesButton()] : []))]
+        const rest = isStar(id) ? [agesButton()] : []
         // From up close to a moon, its planet is hard to find.
-        if (parent && parent !== 'sun' && from !== info(parent).name) {
+        if (parent && parent !== 'sun') {
           const up = mainButton('overview', info(parent).name, () => select(parent), 'up')
           up.ariaLabel = tr`Go to ${called(parent)}`
-          content[2].append(up)
+          rest.push(up)
         }
         // A dot leads back to what it circles.
-        if (satelliteOf(id) && from !== info('earth').name) content[2].append(mainButton('overview', info('earth').name, () => select('earth'), 'up'))
-        if (craft) content[2].append(craft.el)
-        if (others) content[2].append(others)
+        if (satelliteOf(id)) rest.push(mainButton('overview', info('earth').name, () => select('earth'), 'up'))
+        if (craft) rest.push(craft.el)
+        if (others) rest.push(others)
         return {
-          content,
+          content: [heading(name, 'huge'), far, act(...actions(...(visit?.all ?? (id === 'sun' ? [] : [rideButton(id)]))), ...rest)],
           update() {
             craft?.update()
             const km = system.distance(id === 'earth' ? 'moon' : id, 'earth', t)
@@ -2383,7 +2399,7 @@ async function start() {
         const { id } = about
         const why = absence(id, t, system).text
         return {
-          content: [heading(info(id).name, 'huge'), far, act(...actions(backButton(system.span(id), id)))],
+          content: [heading(info(id).name, 'huge'), far, act(backButton(system.span(id), id), ...actions())],
           // Before the launch, the way leads to another date than after the end.
           update: () => (absence(id, t, system).text === why ? tell(far, why) : renderTitle()),
         }
@@ -2391,7 +2407,7 @@ async function start() {
       case 'orbit': {
         const { id } = about
         return {
-          content: [heading(info(id).name, 'huge'), far, act(...actions(backButton(system.span(id), id, 1)))],
+          content: [heading(info(id).name, 'huge'), far, act(backButton(system.span(id), id, 1), ...actions())],
           update() {
             const ring = ringOf(orbitOf(id)!, t, system)
             if (!ring) return
@@ -2610,7 +2626,7 @@ async function start() {
    */
   function visitOf(id: BodyId) {
     const steps = [
-      { text: tr('With the Sun'), go: () => select(id, false, mapKm(id)) },
+      { text: tr('Zoom out to the Sun'), go: () => select(id, false, mapKm(id)) },
       ...(groupKm(id) ? [{ text: pairOf(id) ? tr('Both stars') : info(id).parent ? tr('Its orbit') : tr('The stars around it'), go: () => select(id, false, groupKm(id)) }] : []),
       ...(isPoint(id) ? [] : [{ text: tr('Up close'), go: () => select(id, false, closeKm(id)) }]),
     ]
@@ -2944,6 +2960,10 @@ async function start() {
   const bar = $('#bar')
   /** On a phone, the box at the lower edge is only as high as the name, or shows all about it. */
   let low = false
+  /** Whether the view has taken the room that this leaves. Not after a touch on space, or the picture would slide away below the finger. */
+  let settledLow = false
+  /** How high the box is when it shows all about the name, px. */
+  let full = 0
   /** Somebody has pulled it up, so it stays that way until they touch space. */
   let pulledUp = false
   let dozing = 0
@@ -2952,11 +2972,13 @@ async function start() {
   let hovers = false
   /** These have to say what they are for as long as they are in view: what is not true to scale, what is calculated, and what goes on by itself. */
   const speaks = () => row !== null || ages || ['ride', 'flash', 'guide'].includes(topic().kind)
-  function setLow(on: boolean, by = 0) {
+  function setLow(on: boolean, by = 0, takes = true) {
     on &&= layout === 'tall' && !speaks() && !drawn()
     if (on === low) return by ? sink(titleBox, by) : undefined
     const before = titleBox.offsetHeight
+    if (on) full = before
     low = on
+    settledLow = on && takes
     document.body.classList.toggle('low', low)
     grip.ariaLabel = low ? tr('Show more') : tr('Show less')
     grip.ariaExpanded = String(!low)
@@ -2980,13 +3002,16 @@ async function start() {
     const at = performance.now() + ms
     if (ms && at < due) return
     clearTimeout(dozing)
+    // Not a moment later, or the end of a quick tap would put it off.
+    if (!ms) return rest(false)
     due = at
-    dozing = window.setTimeout(() => {
-      due = 0
-      if (calendar.open || menu.open || hovers || bar.matches(':has(:focus-visible, .here)')) return
-      bar.classList.remove('awake')
-      if (!pulledUp && !titleBox.matches(':has(:focus-visible)')) setLow(true)
-    }, ms)
+    dozing = window.setTimeout(() => rest(), ms)
+  }
+  function rest(takes = true) {
+    due = 0
+    if (calendar.open || menu.open || hovers || bar.matches(':has(:focus-visible, .here)')) return
+    bar.classList.remove('awake')
+    if (!pulledUp && !titleBox.matches(':has(:focus-visible)')) setLow(true, 0, takes)
   }
   const [REST, READ] = [2500, 4200]
   /** At the start, everybody sees what there is. */
@@ -3006,7 +3031,7 @@ async function start() {
   })
   bar.addEventListener('focusin', (e) => { if ((e.target as Element).matches(':focus-visible')) rouse() })
   bar.addEventListener('focusout', () => doze())
-  addEventListener('pointerup', () => doze())
+  addEventListener('pointerup', () => { if (bar.matches('.awake') || !low) doze() })
   /** Space needs no words, and gets the room at once. */
   $('#view').addEventListener('pointerdown', () => {
     pulledUp = false
@@ -3073,6 +3098,7 @@ async function start() {
     sizes: () => lineUp(),
     travel: () => openAges(),
     hide: () => setClean(true),
+    playing: () => played,
     opened(before) {
       // Some options load the page again.
       save(1)
@@ -3107,8 +3133,11 @@ async function start() {
 
   // ---- music ------------------------------------------------------------------------------
   let toldLost = false
-  /** The menu has all tracks and their makers. */
-  function nowPlaying() {
+  let played = ''
+  /** The options say what is playing, and have all tracks and their makers. */
+  function nowPlaying(track: Track | null, zone: Zone) {
+    played = track ? tr`${track.title} by ${ALBUMS[zone].by}` : ''
+    menu.tellPlaying(played)
     if (!music.lost || toldLost) return
     toldLost = true
     say(tr('The music could not be loaded.'))
@@ -3444,7 +3473,7 @@ async function start() {
   // Pressed with a mouse or finger, a button gives the focus back. Otherwise Space would press it again instead of pausing. Not in the search, where all keys stay.
   addEventListener('click', (e) => {
     const focused = document.activeElement
-    if (e.detail && focused instanceof HTMLElement && focused.matches('button, summary') && !focused.closest('#search')) focused.blur()
+    if (e.detail && focused instanceof HTMLElement && focused.matches('button, summary') && !focused.closest('#search, #menu')) focused.blur()
   })
 
   let places: Placement[] = []
@@ -3452,6 +3481,8 @@ async function start() {
   let wide = FOV
   /** Screen position of the focus. It moves aside when something opens. */
   const center = { x: innerWidth / 2, y: innerHeight / 2 }
+  /** How high the flag stands on its ruler, px. On the box of a phone, the line of the years or of a ride adds its own height. The ruler folds up there, so it takes no room. */
+  const [FLAG, LINE] = [59, 111]
   /** Less height than this is not worth moving the view for, px. Until there is more, it stays as it was. */
   const LEAST = 170
   let spare: { left: number; top: number; width: number; height: number } | null = null
@@ -3463,21 +3494,25 @@ async function start() {
     if (tour !== null || clean) return part(0, 0, innerWidth, innerHeight)
     const box = (el: HTMLElement) => el.getBoundingClientRect()
     const [title, floor, top] = [box(titleBox), box($('#scale')).top, box(bar).bottom]
+    // The line above the name depends on where somebody came from, and a link has to show the same to everybody.
+    const named = titleBox.querySelector<HTMLElement>('.back ~ h1')
+    const name = named?.offsetHeight ? box(named).top : title.top
     // In the row every planet has to be seen, so nothing may cover it. A constellation is as wide as the screen, so it stands above the title, too.
     const inRow = camera.mode === 'row'
     // Below each other, the planets have their names beside them.
     const edge = innerWidth - (inRow && tall() ? namesWide() : 0)
     if (layout === 'tall') {
       const sheets = [panelBox, $('#menu'), when].filter((el) => el.offsetHeight > 0)
-      const free = part(0, top, edge, Math.min(title.top, ...sheets.map((el) => box(el).top)) - (inRow ? 12 : 0))
+      const floor = (low && !settledLow ? innerHeight - full : title.top) - (ages || ride ? LINE : 0)
+      const free = part(0, top, edge, Math.min(floor, ...sheets.map((el) => box(el).top)) - (inRow ? 12 : 0))
       // A list that covers nearly everything leaves the picture where it is.
       return free.height < LEAST && spare?.width === free.width ? spare : (spare = free)
     }
     // A stop of a tour needs the whole height, so the row stands beside its words.
     const above = inRow && !guide
-    if (layout === 'flat') return part(sheet ? box(panelBox).right : above ? 0 : title.right, top, edge, above ? title.top : floor)
+    if (layout === 'flat') return part(sheet ? box(panelBox).right : above ? 0 : title.right, top, edge, above ? name : floor - FLAG)
     const right = sheet ? box(panelBox).left : innerWidth
-    if (inRow || figure()) return part(0, top, right, title.top)
+    if (inRow || figure()) return part(0, top, right, name)
     // The title stands on the left, so the middle of the rest is a bit further right.
     return part(right * 0.1, 0, right, floor)
   }
@@ -3547,8 +3582,6 @@ async function start() {
   let blocked: Box[] = []
   let area = freeArea()
   const solid = ['#panel', '#center', '#away', '#menu', '#when', '#bar', '#layers-button', '#search', '#status', '#hint', '#tour'].map((s) => $(s))
-  /** Where the large name is, for the line that starts there. Null while there is none. */
-  let nameBox: Box | null = null
   const wayBack = $('#center')
   /** Its width with its word, px. */
   let worded = 0
@@ -3570,7 +3603,7 @@ async function start() {
     area = freeArea()
     scene.show(0, innerHeight)
     // What hangs on the upper edge of the box goes along with it.
-    const high = `${layout === 'tall' ? titleBox.offsetHeight : 0}px`
+    const high = `${layout === 'tall' ? titleBox.getBoundingClientRect().height : 0}px`
     if (document.body.style.getPropertyValue('--drawer') !== high) document.body.style.setProperty('--drawer', high)
     cover()
     fitWayBack()
@@ -3586,8 +3619,6 @@ async function start() {
     blocked = [...solid, ...titleBox.children, ...gauge.parts, ...timeline.parts].filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map(boxOf)
     // A name beside one of its lines would seem to belong to it. On a phone, so would one beside all of it.
     if (titleBox.checkVisibility({ opacityProperty: true, visibilityProperty: true })) blocked.push({ ...boxOf(titleBox), ...(layout === 'tall' ? { l: 0, r: innerWidth } : {}) })
-    const name = titleBox.querySelector('.huge')
-    nameBox = name?.checkVisibility() ? boxOf(name) : null
     signs.measure()
   }
   const middle = () => ({ x: area.left + area.width / 2, y: area.top + area.height / 2 })
@@ -3748,7 +3779,7 @@ async function start() {
   }
   // As long as nobody knows what stands on their labels, there is nothing to look for.
   const scout = new Scout(sky, () => (!nakedSigns ? 0 : faint.signs ? sky.count : table.count), (at) => (at < table.count ? nakedSigns?.[at] : faint.signs?.[at - table.count]) ?? 0)
-  const lead = new Lead($('#labels'), calm)
+  const brackets = new Brackets($('#labels'))
   /** What its brackets are around. */
   let framed: BodyId | null = null
   /** The two that everybody knows. A tap zooms out until both are in view, the one in focus and the one pointed at. */
@@ -3781,6 +3812,13 @@ async function start() {
   }
   addEventListener('resize', resize)
   resize()
+  // Words come and go while time runs, and what stands on the box of a phone has to go along.
+  let tallest = titleBox.offsetHeight
+  new ResizeObserver(() => {
+    const now = titleBox.offsetHeight
+    if (layout === 'tall' && now !== tallest) measure()
+    tallest = now
+  }).observe(titleBox)
 
   /** Moons get their markers when their orbit is this wide on the screen, px. */
   const APART = 8
@@ -3940,9 +3978,9 @@ async function start() {
     if (settings.names && tour === null && starry && amongStars() < GALAXY_LY) places.push(...sky.brightest(t, f, 30, wanted).filter(({ id }) => !hidden(id)).map(({ id, x, y }, i) => (
       { id, x: center.x + (x * innerHeight) / 2, y: center.y - (y * innerHeight) / 2, radius: 0, visible: true, rank: (spoken?.includes(id) ? 2 : 1) - i / 100, first: spoken?.includes(id), ...bare })))
     pointOut()
-    labels.update([...places, ...drawLoops(), ...drawBorders(), ...nameSky(), ...nameTraces(), ...nameClusters(), ...describeStars()], selected() ?? (orbit() && orbitOf(orbit()!)!.id) ?? border() ?? armNow() ?? clusterOf(vista() ?? '')?.id ?? null, titled(), screen, [...taken, ...lead.boxes], dt)
+    labels.update([...places, ...drawLoops(), ...drawBorders(), ...nameSky(), ...nameTraces(), ...nameClusters(), ...describeStars()], selected() ?? (orbit() && orbitOf(orbit()!)!.id) ?? border() ?? armNow() ?? clusterOf(vista() ?? '')?.id ?? null, titled(), screen, [...taken, ...brackets.boxes], dt)
 
-    /** Marks what the title is about, and leads from its name to there. The whole system and the stars have the Sun, the galaxy has its center. */
+    /** Marks what the title is about. The whole system and the stars have the Sun, the galaxy has its center. */
     /** The body that the title names. Borders and orbits have no line from there, so they keep their small names. */
     function titled() {
       const about = topic()
@@ -3957,7 +3995,7 @@ async function start() {
       const v = id && !ride && tour === null ? toView(system.position(id, t), focus, basis) : null
       const w = v ? 1 + v[2] * camera.k : 0
       framed = null
-      if (!id || !v || w < 1e-6) return lead.draw('', null, null, 1, 0, dt)
+      if (!id || !v || w < 1e-6) return brackets.draw(null)
       const [x, y] = [center.x + (v[0] * pxPerKm) / w, center.y - (v[1] * pxPerKm) / w]
       const { rings } = info(id)
       const pole = rings && axesOf(id, t, system)[2]
@@ -3966,7 +4004,7 @@ async function start() {
       const spot = { x, y, w: reach(basis.right), h: reach(basis.up) }
       const seen = x - spot.w > 0 && x + spot.w < innerWidth && y - spot.h > 0 && y + spot.h < innerHeight && !blocked.some((b) => x > b.l && x < b.r && y > b.t && y < b.b)
       if (seen) framed = id
-      lead.draw(nameOf(about) + (ages ? hero ?? '' : ''), seen ? spot : null, tall() ? null : nameBox, w / pxPerKm, pace, dt)
+      brackets.draw(seen ? spot : null)
     }
 
     /** Whether nothing is on the screen but the marker of what is in focus, or not even that. */
@@ -4235,7 +4273,7 @@ async function start() {
     column = down ? named : []
     labels.update(named, null, null, screen, blocked, dt)
     signs.update([], center, screen, blocked)
-    lead.draw('', null, null, 1, 0, dt)
+    brackets.draw(null)
     sky.draw(t, f, 0, null, 0, 0, false, false, false, false)
     scene.render(f, false)
   }
@@ -4289,8 +4327,6 @@ async function start() {
   let last = performance.now()
   let lastClock = Date.now()
   let sinceText = 1
-  /** How many seconds pass in one. */
-  let pace = 0
   function tick(ms: number) {
     requestAnimationFrame(tick)
     // The timer of the frames can stand still while a device sleeps, the clock does not.
@@ -4304,7 +4340,6 @@ async function start() {
     // Real time stays true through a pause in the background. Faster time would jump, so it waits.
     if (waiting && !camera.travels) waiting = false
     const speed = waiting ? 0 : ride ? (paused ? 0 : ride.speed) : rate()
-    pace = speed
     const step = ((Math.abs(speed) === 1 ? passed : dt) * speed) / DAY
     t += step
     if (passage) {
@@ -4322,7 +4357,7 @@ async function start() {
     const whole = ages ? AGES : RANGE
     if (t < whole.start || t > whole.end) {
       t = Math.max(whole.start, Math.min(whole.end, t))
-      if (!paused) say(ages ? tr('The timeline ends here. Farther away, the places of the stars are too uncertain.') : amongStars() >= 3 ? tr('The dates of the planets run from 1950 to 2100. For the stars, “Travel through time” goes much farther.') : t === RANGE.start ? tr('The simulation starts in 1950.') : tr('The simulation ends in 2100.'))
+      if (!paused) say(ages ? tr('The timeline ends here. Farther away, the places of the stars are too uncertain.') : amongStars() >= 3 ? tr('The dates of the planets run from 1950 to 2100. For the stars, “The sky in a million years” goes much farther.') : t === RANGE.start ? tr('The simulation starts in 1950.') : tr('The simulation ends in 2100.'))
       paused = true
     }
     if (ride && (t - ride.t0) * DAY >= ride.seconds) {
@@ -4390,7 +4425,8 @@ async function start() {
       const speed = speeds()[Math.abs(gear) - 1][1]
       const pace = passage ? '' : paused ? tr('Paused') : ride ? (ride.speed === 1 ? '' : tr`${ride.speed}× real time`) : gear < 0 ? tr`Backward: ${speed.toLowerCase()}` : gear > 1 || ages ? speed : ''
       set(clockSpeeds[0], pace || tr('Real time'))
-      set(clockSpeeds[1], pace)
+      // Beside the ruler of a phone, there is no room for more.
+      set(clockSpeeds[1], gear < -1 && !paused ? `−${speed.toLowerCase()}` : pace)
       set(runs.pace, pace || (ride ? tr('As fast as light') : passage ? '' : tr('Real time')))
       // The button with the clock is silent, or it would never stop.
       if (!passage && pace !== heard.pace) {
@@ -4501,7 +4537,7 @@ async function start() {
   })
 
   if (import.meta.env.DEV) {
-    Object.assign(window, { app: { camera, system, belts, satellites, sky, faint, radius: radiusOf, select, startRide, eye: eyeInSpace, setTime: (x: number) => (t = x), get t() { return t }, get places() { return places }, get complete() { return smallMoons !== null }, get lines() { return [...lines.keys()] }, get met() { return catalog && MET } } })
+    Object.assign(window, { app: { get played() { return played }, get chosen() { return selected() }, camera, system, belts, satellites, sky, faint, radius: radiusOf, select, startRide, eye: eyeInSpace, setTime: (x: number) => (t = x), get t() { return t }, get places() { return places }, get complete() { return smallMoons !== null }, get lines() { return [...lines.keys()] }, get met() { return catalog && MET } } })
   }
 }
 

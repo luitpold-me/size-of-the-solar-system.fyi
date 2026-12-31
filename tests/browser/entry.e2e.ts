@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { brightness, expect, frames, look, place, start, test, title } from './app.ts'
+import { brightness, expect, frames, look, openMenu, place, start, test, title } from './app.ts'
 
 // How somebody gets in: the planets side by side, and the flight on the first visit.
 
@@ -18,7 +18,7 @@ test.describe('planets side by side', () => {
       await frames(page, 20)
       const spots = await Promise.all(PLANETS.map((id) => place(page, id)))
       const box = async (selector: string) => (await page.locator(selector).isVisible() ? page.locator(selector).boundingBox() : null)
-      const boxes = (await Promise.all(['#title', '#views', '#links', '#time', '#scale', '#scale .flag p'].map(box))).filter((b) => b !== null)
+      const boxes = (await Promise.all(['#title', '#find-button svg', '#time-button', '#menu-button', '#layers-button', '#scale .track', '#scale .flag p'].map(box))).filter((b) => b !== null)
       for (const [i, { x, y, radius }] of spots.entries()) {
         expect(x - radius, PLANETS[i]).toBeGreaterThan(0)
         expect(x + radius, PLANETS[i]).toBeLessThan(width)
@@ -77,10 +77,9 @@ test.describe('planets side by side', () => {
       await page.keyboard.press('4')
       await frames(page, 20)
       for (const what of ['light', 'sources']) {
-        if (what === 'light') await page.locator('#light').click()
+        if (what === 'light') await page.keyboard.press('l')
         else {
-          await page.locator('#menu-button').click()
-          await page.getByRole('button', { name: 'About' }).click()
+          await openMenu(page, 'About')
           await page.getByRole('button', { name: 'All sources' }).click()
         }
         await expect(title(page)).toHaveText(what === 'light' ? 'Ride the light' : 'Sources')
@@ -353,8 +352,8 @@ test.describe('first visit', () => {
     // Pluto is small, so even the slow swing around it is a true speed.
     expect(speeds.at(-1)).toMatch(/^[\d,]+ km\/s, 5\.46 billion km from Earth$/)
     for (const [id, radius] of Object.entries(most)) expect(radius, id).toBeGreaterThan(150)
-    // The end comes by itself and takes the keyboard from nothing.
-    await expect(page.locator('#music')).toBeFocused()
+    // The end comes by itself, and its buttons go with it, so the keyboard goes on from the title.
+    await expect(page.locator('#title')).toBeFocused()
     // It needs more large maps at once than are kept otherwise. They must not push each other out.
     expect(maps.filter((map, i) => maps.indexOf(map) !== i)).toEqual([])
     expect(maps.length).toBeGreaterThan(8)
@@ -378,13 +377,26 @@ test.describe('first visit', () => {
     await expect(flight(page)).toBeHidden()
   })
 
+  test('its music can be switched off without leaving it', async ({ page }) => {
+    await page.goto('/')
+    await expect(flight(page)).toBeVisible()
+    const music = flight(page).getByRole('button', { name: 'Music' })
+    await expect(music).toHaveAttribute('aria-pressed', 'true')
+    // The first press only starts it, because browsers are silent until then.
+    await music.click()
+    await music.click()
+    await expect(music).toHaveAttribute('aria-pressed', 'false')
+    await expect(flight(page)).toBeVisible()
+    await page.mouse.click(600, 300)
+    await expect(flight(page)).toBeHidden()
+  })
+
   test('can be seen again from the menu, on the date shown', async ({ page }) => {
     await page.goto('/')
     await expect(flight(page)).toBeVisible()
     await page.keyboard.press('Escape')
     await page.evaluate(() => window.app.setTime(20000))
-    await page.locator('#menu-button').click()
-    await page.getByRole('button', { name: 'Tours' }).click()
+    await openMenu(page, 'Tours')
     await page.getByRole('button', { name: 'From the Sun to Pluto' }).click()
     await expect(flight(page)).toContainText('The Sun. Its light starts here')
     expect(await page.evaluate(() => window.app.t)).toBeCloseTo(20000, 2)

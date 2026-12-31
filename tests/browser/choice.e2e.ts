@@ -19,7 +19,6 @@ const empty = (page: Page) => page.evaluate(() => {
 
 test('the first view is the free one, from an angle, and nothing asks to be put right', async ({ page }) => {
   await start(page, 'first')
-  await expect(page.getByRole('button', { name: 'Free view' })).toHaveAttribute('aria-pressed', 'true')
   const { mode, pitch } = await page.evaluate(() => { const { mode, pitch } = window.app.camera; return { mode, pitch } })
   expect(mode).toBe('free')
   expect(pitch).toBeGreaterThan(0.3)
@@ -156,8 +155,9 @@ for (const width of [390, 1280]) {
     const lefts = (selector: string) => page.locator(selector).evaluateAll((all) => [...new Set(all.filter((el) => el.checkVisibility()).map((el) => Math.round(el.getBoundingClientRect().left)))])
     await page.evaluate(() => window.app.startRide('earth'))
     await expect(title(page)).toHaveText('Sunlight to Earth')
-    expect(await lefts('#title > *, #title .act > :first-child')).toHaveLength(1)
-    await page.locator('#light').click()
+    // On a phone, the first line has bare icons, and their room begins farther left.
+    expect(await lefts(`#title > :not(.grip), #title .act > ${width < 941 ? 'button:first-of-type' : ':first-child'}`)).toHaveLength(1)
+    await page.keyboard.press('l')
     // The words of a row, and the heading above.
     expect(await page.evaluate(() => [...document.querySelectorAll('#panel h1, #panel .pick b')].map((el) => {
       const words = document.createRange()

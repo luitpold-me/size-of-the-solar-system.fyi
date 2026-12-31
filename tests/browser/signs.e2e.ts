@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { BodyId } from '../../src/bodies.ts'
-import { expect, frames, openDetails, place, start, test, title } from './app.ts'
+import { expect, frames, openDetails, place, start, test, title, unfold } from './app.ts'
 
 const goTo = async (page: Page, id: BodyId) => {
   await page.evaluate((id) => window.app.select(id), id)
@@ -104,6 +104,8 @@ test.describe('on a phone', () => {
         expect(sign.y + sign.height, view).toBeLessThan((await page.locator('#title').boundingBox())!.y)
         return sign
       }
+      await unfold(page)
+      await frames(page)
       const close = await fits(`${id} up close`)
       // It does not lie on the body of the probe, only on its booms.
       const body = await place(page, id)

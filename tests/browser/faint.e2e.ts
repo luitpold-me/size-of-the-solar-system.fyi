@@ -43,7 +43,7 @@ test('whoever stays with the planets gets nothing of the faint stars, and whoeve
   expect(asked.filter((name) => name === 'dots')).toHaveLength(1)
   // The switch takes effect at once, in both directions.
   await openMenu(page, 'Options')
-  await page.getByRole('switch', { name: /^Faint stars/ }).click()
+  await page.getByRole('switch', { name: /faint stars$/ }).click()
   await page.keyboard.press('Escape')
   await expect.poll(() => light(page)).toBe(0)
   await expect(words(page)).toContainText('What the naked eye sees from Earth.')
@@ -239,13 +239,13 @@ test('stars without a name say what they are, and that leads to them', async ({ 
   // Without names there are none of them either.
   await leave(page, 300)
   await expect.poll(() => said.count()).toBeGreaterThan(4)
-  await openMenu(page, 'Options')
-  await page.getByRole('switch', { name: 'Names' }).click()
+  await openMenu(page, 'Layers')
+  await page.getByRole('switch', { name: 'Names and dots' }).click()
   await page.keyboard.press('Escape')
   await expect(said).toHaveCount(0)
   // In the whole galaxy, all of these stars are in one spot.
-  await openMenu(page, 'Options')
-  await page.getByRole('switch', { name: 'Names' }).click()
+  await openMenu(page, 'Layers')
+  await page.getByRole('switch', { name: 'Names and dots' }).click()
   await page.keyboard.press('Escape')
   await search(page, 'milky way')
   await expect(title(page)).toHaveText('Milky Way')
@@ -258,7 +258,7 @@ test('the lists of the search have the nearest stars and those with planets, als
   page.on('request', (r) => { if (r.resourceType() === 'fetch' && /\/lists\.json/.test(r.url())) asked.push(r.url()) })
   await start(page, 'free')
   const lines = page.locator('#search .part li')
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   await page.locator('[data-shelf="stars"]').click()
   await expect(lines.first()).toContainText('Sirius')
   expect(asked).toEqual([])
@@ -277,7 +277,7 @@ test('the lists of the search have the nearest stars and those with planets, als
   await expect(page.locator('#panel')).toContainText(/Known planets6/)
   await page.keyboard.press('Escape')
   // The same names can be typed, and a word leads to the list.
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   await page.locator('#search input').fill('wasp-33')
   await expect(page.locator('#found li')).toHaveText(['WASP-33Star'])
   await page.locator('#search input').fill('exoplanets')
@@ -286,7 +286,7 @@ test('the lists of the search have the nearest stars and those with planets, als
 
 test('what was found stays under the finger while the search still looks for names of stars', async ({ page }) => {
   await start(page, 'free')
-  await page.locator('#find-button').click()
+  await page.locator('#find-button svg').click()
   // As slowly as people type, so that more than a second goes by while the clock runs.
   await page.locator('#search input').pressSequentially('saturn', { delay: 300 })
   const found = page.locator('#found li').first()
@@ -336,20 +336,20 @@ test('clusters have a name among the stars, a card, and a place in the lists', a
 
 test('the edge of the map shows from outside, keeps its card open, and goes with the other borders', async ({ page }) => {
   await start(page, 'free')
-  const name = label(page, 'Here be dragons')
+  const name = label(page, 'Edge of this map')
   await expect(name).toHaveCount(0)
   await search(page, 'here be dragons')
-  await expect(title(page)).toHaveText('Here be dragons')
+  await expect(title(page)).toHaveText('Edge of this map')
   await expect(words(page)).toHaveText('At least nine in ten of the stars shown here are inside.')
   await frames(page, 40)
-  await expect(title(page)).toHaveText('Here be dragons')
+  await expect(title(page)).toHaveText('Edge of this map')
   await openDetails(page)
   await expect(page.locator('#panel')).toContainText('copper globe')
   await page.keyboard.press('Escape')
   await search(page, 'milky way')
   await expect(title(page)).toHaveText('Milky Way')
   await expect(name).toBeVisible()
-  await openMenu(page, 'Options')
+  await openMenu(page, 'Layers')
   await page.getByRole('switch', { name: 'Invisible borders' }).click()
   await page.keyboard.press('Escape')
   await expect(name).toHaveCount(0)

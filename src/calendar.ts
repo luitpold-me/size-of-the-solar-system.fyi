@@ -90,9 +90,12 @@ export class Calendar {
     this.sun = button('', () => { if (form.reportValidity()) this.leave(this.seen?.id) }, 'plain')
     const years = node('div', 'years', line, node('p', '', ...['1950', '2000', '2050', '2100'].map((year) => node('span', '', year))))
     const form = node('form', '', node('label', '', tr('Date'), day), node('label', '', tr('Time of day'), time), this.sun, this.note)
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', (e) => e.preventDefault())
+    // Without a button for it, browsers do not take Enter in one of two fields as the end.
+    form.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.target === this.sun) return
       e.preventDefault()
-      this.leave()
+      if (form.reportValidity()) this.leave()
     })
     form.addEventListener('input', () => this.look())
     // Whoever types a date sees it behind the form, as soon as it is one.

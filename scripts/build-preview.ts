@@ -52,7 +52,7 @@ async function draw(page: Page, path: string, name: string, words: string, file:
   if (await page.locator('#panel').isVisible()) await page.locator('#panel .close').click()
   // Only the title stays, with its line to what it names. The controls keep their room, so that the view stays as it is.
   await page.addStyleTag({ content: `
-    #bar, #scale, #messages, #center, #title .act { visibility: hidden !important; }
+    #bar, #dusk, #away, #scale, #messages, #center, #title :is(.act, .back) { visibility: hidden !important; }
     #title { bottom: 0 !important; left: 64px !important; }
     #title h1 { font-size: 80px !important; }
     #title .far { font-size: 28px !important; }

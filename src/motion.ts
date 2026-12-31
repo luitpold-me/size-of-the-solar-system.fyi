@@ -107,19 +107,10 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [{ part: 0, ms: 460, frames: bump((x) => `scale(${1 - 0.08 * x}, ${1 - 0.4 * x}) rotate(${45 * x}deg)`) }],
     voice: [{ air: [1100, 600], start: 0, length: 0.4, loud: 0.07 }, { air: [600, 1300], start: 0.38, length: 0.36, loud: 0.07 }, [587, 0.62, 0.3, 0.05]],
   },
-  // Rises until it is almost seen from above, and tilts back.
-  iso: {
-    moves: [{ part: 0, ms: 460, frames: bump((x) => `rotate(${-45 * x}deg) scale(${1 - 0.2 * x}, ${1 + 0.2 * x})`) }],
-    voice: [{ air: [600, 1300], start: 0, length: 0.4, loud: 0.07 }, { air: [1300, 600], start: 0.38, length: 0.36, loud: 0.07 }, [440, 0.62, 0.3, 0.05]],
-  },
   // It turns by a quarter, counterclockwise like the planets, and looks the same again. Halfway, the side that has left on the right comes back on the left.
   free: {
     moves: [[{ transform: lid(0) }, { transform: lid(90) }], sides(-90, -90, 0, 90), [...sides(0, 0, 0, 45), ...sides(0, -180, 45, 90)]].map((frames, part) => ({ part, ms: 660, easing: AWAY, frames })),
     voice: [{ air: [600, 1300, 700], start: 0, length: 0.8, loud: 0.09, pan: [-0.4, 0, 0.4] }, { knock: 1300, start: 0.78, loud: 0.08 }, [587, 0.78, 0.2, 0.04]],
-  },
-  turn: {
-    moves: [{ part: 0, ms: 520, easing: AWAY, around: '12px 13px', frames: round(360) }],
-    voice: [{ air: [600, 1200, 700], start: 0, length: 0.8, loud: 0.09, pan: [-0.4, 0.4, 0] }, { knock: 1500, start: 0.8, loud: 0.09 }],
   },
   // The upper sheet lifts off the lower one, and lies down again.
   layers: {
@@ -129,7 +120,7 @@ export const MOTIONS: Record<IconName, Motion> = {
   // Once around, like the hands do in twelve hours.
   time: {
     moves: [{ part: 0, ms: 620, easing: AWAY, frames: round(360) }],
-    voice: [{ knock: 1900, start: 0.1, loud: 0.09 }, { knock: 1500, start: 0.36, loud: 0.09 }, { knock: 1900, start: 0.62, loud: 0.09 }],
+    voice: [{ knock: 1900, start: 0.1, loud: 0.09, pan: -0.3 }, { knock: 1500, start: 0.36, loud: 0.09, pan: 0.3 }, { knock: 1900, start: 0.62, loud: 0.09, pan: -0.3 }],
   },
   // The eye blinks.
   hide: {

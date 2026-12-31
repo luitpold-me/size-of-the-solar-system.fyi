@@ -26,7 +26,7 @@ test('every icon moves once, for a moment, and ends as it was drawn', () => {
       const [first, last] = [frames[0].transform, frames.at(-1)!.transform].map(String)
       // The same place, or a turn after which the drawing is the same again.
       const turns = [first, last].map((f) => Number(/^rotate\((-?[\d.]+)deg\)$/.exec(f)?.[1] ?? NaN))
-      const same = { overview: 360, galaxy: 180, hole: 360, turn: 360, time: 360, options: 120, close: 90 }[name as string]
+      const same = { overview: 360, galaxy: 180, hole: 360, time: 360, options: 120, close: 90 }[name as string]
       if (name === 'free') continue // below
       if (same) expect(Math.abs(turns[1] - turns[0]) % same, name).toBe(0)
       else expect(numbers(last), name).toEqual(numbers(first))

@@ -96,6 +96,8 @@ export interface MenuActions {
   travel(): void
   /** Everything but space. */
   hide(): void
+  /** What is playing, and who made it. Empty while it is silent. */
+  playing(): string
   /** `before` is whether it was open already, with something else. */
   opened(before: boolean): void
   /** Just before it closes. */
@@ -158,6 +160,14 @@ export class Menu {
     const before = this.open
     if (!before) this.dialog.show()
     this.on.opened(before)
+  }
+
+  /** Another track has begun while the list may be open. */
+  tellPlaying(text: string) {
+    const line = this.body.querySelector('[data-section="Music"] > span')
+    if (!line) return
+    line.querySelector('small')?.remove()
+    if (text) line.append(node('small', '', text))
   }
 
   /** Whether an element is a part of it. */
@@ -306,7 +316,7 @@ export class Menu {
     const languages = choice(tr('Language'), 'English, Tiếng Việt', language, { en: 'English', vi: 'Tiếng Việt' }, rewrite('language'))
     languages.querySelectorAll('label').forEach((el, i) => (el.lang = ['en', 'vi'][i]))
     const reset = button(tr('Reset all options'), () => this.reset(), 'plain')
-    const credits = this.line('music', tr('Music and its makers'), '', () => this.go('Music'), true)
+    const credits = this.line('music', tr('Music and its makers'), this.on.playing(), () => this.go('Music'), true)
     credits.dataset.section = 'Music'
     return [
       node('h2', '', tr('Language and units')),

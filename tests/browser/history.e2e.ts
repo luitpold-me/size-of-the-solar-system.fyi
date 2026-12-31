@@ -292,8 +292,9 @@ test.describe('with a finger', () => {
     await expect(page.locator('#panel')).toBeHidden()
     await expect(title(page)).toHaveText('Mars')
     // And whatever the bar has opened.
-    for (const [button, box] of [['#menu-button', '#menu'], ['#find-button', '#search'], ['#light', '#panel'], ['#view-button', '#modes']]) {
-      await page.locator(button).tap()
+    for (const [button, box] of [['#menu-button', '#menu'], ['#layers-button', '#menu'], ['#find-button svg', '#search'], ['#title .details', '#panel']]) {
+      if (box === '#panel') await openDetails(page)
+      else await page.locator(button).tap()
       await expect(page.locator(box)).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(page.locator(box)).toBeHidden()

@@ -106,11 +106,11 @@ test('a tour goes from stop to stop by keyboard, and ends at the whole system', 
 test('the tour of the controls shows every view, points at what it explains, and can be left for a while', async ({ page }) => {
   await start(page)
   await tour(page, 'Views and controls')
-  const framed = () => page.locator('.here').evaluateAll((all) => all.filter((el) => (el as HTMLElement).offsetWidth).map((el) => el.id || (el as HTMLElement).dataset.mode))
+  const framed = () => page.locator('.here').evaluateAll((all) => all.filter((el) => (el as HTMLElement).offsetWidth).map((el) => el.closest('[id]')!.id))
   const mode = () => page.evaluate(() => window.app.camera.mode)
   const stops: [string, string, string[]][] = [
-    ['Names and dots', 'free', []], ['Free view', 'free', ['free']], ['Top and tilted', 'iso', ['top', 'iso', 'turn']], ['Sizes', 'row', ['row-button']],
-    ['The ruler', 'free', ['scale']], ['Time', 'free', ['time']], ['Light', 'free', ['light']], ['Find and menu', 'free', ['menu-button', 'find-button', 'hide']],
+    ['Names and dots', 'free', []], ['Moving around', 'free', []], ['Layers', 'top', ['layers-button']], ['Sizes', 'row', ['menu-button']],
+    ['The scale', 'free', ['scale']], ['Time', 'free', ['time-button']], ['Light', 'free', []], ['Find and menu', 'free', ['find-button', 'menu-button']],
   ]
   for (const [i, [name, way, controls]] of stops.entries()) {
     await expect(title(page)).toHaveText(name)
@@ -323,12 +323,12 @@ test.describe('on a phone', () => {
   for (const [name, stops] of [['Views and controls', 8], ['How big is it?', 7], ['Four planets', 7], ['Moons worth', 8], ['Eight planets', 10]] as const) {
     test(`text and buttons of every stop fit, and leave room for what they are about: ${name}`, async ({ page }) => {
       await start(page)
-      const { y: bar } = (await page.locator('#scale').boundingBox())!
       await tour(page, name)
       for (let i = 0; i < stops; i++) {
         await frames(page, 3)
         const box = (await page.locator('#title').boundingBox())!
-        expect(box.y + box.height, `${name}, stop ${i + 1}`).toBeLessThanOrEqual(bar)
+        expect(box.y + box.height, `${name}, stop ${i + 1}`).toBeCloseTo(640, 0)
+        expect(await page.locator('#title').evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]), `${name}, stop ${i + 1}`).toEqual([0, 0])
         expect(box.y, `${name}, stop ${i + 1}`).toBeGreaterThan(640 * 0.29)
         await page.locator('#title .go').tap()
       }

@@ -47,12 +47,13 @@ export function pulls(box: HTMLElement, on: Pulled) {
     const { by, pulled } = held
     held = null
     if (!pulled) return
-    ends = true
     box.style.translate = ''
     on.moved?.(0)
     if (e.type === 'pointerup' && by > ENOUGH) on.down(by)
     else if (e.type === 'pointerup' && by < -ENOUGH && on.up) on.up(by)
     else sink(box, by)
+    // Only now, because what the pull has pressed is meant.
+    ends = true
   }
   addEventListener('pointerup', drop)
   addEventListener('pointercancel', drop)

@@ -55,7 +55,7 @@ test('a link to the present stays in the present, on a screen of another shape',
   expect(url).not.toContain('time=')
   const width = (p: Page) => p.evaluate(() => {
     const box = (s: string) => document.querySelector(s)!.getBoundingClientRect()
-    const [w, h] = innerWidth > 940 ? [innerWidth * 0.9, box('#scale').top] : [innerWidth, box('#title').top - box('#time').bottom]
+    const [w, h] = innerWidth > 940 ? [innerWidth * 0.9, box('#scale').top] : [innerWidth, box('#title').top - box('#bar').bottom]
     return (window.app.camera.height / innerHeight) * Math.min(w, h)
   })
   const other = await context.newPage()
@@ -64,7 +64,7 @@ test('a link to the present stays in the present, on a screen of another shape',
   await other.waitForFunction(() => window.app?.places.length)
   await frames(other)
   await expect(title(other)).toHaveText('Jupiter')
-  await expect(other.locator('#now')).toHaveClass(/off/)
+  await expect(other.locator('#away')).toBeHidden()
   expect((await width(other)) / (await width(page))).toBeCloseTo(1, 1)
   expect(Math.cos((await pose(other)).yaw - (await pose(page)).yaw)).toBeCloseTo(1, 6)
 })
@@ -288,7 +288,11 @@ test('somebody picks the day of a birthday, sees where the Sun was, and shares e
   await start(page, 'free')
   const [clock, form] = [page.locator('#clock'), page.locator('#when')]
   await expect(form).toBeHidden()
-  await clock.click()
+  // Who asks for this gets the button for it. Everybody else only sees dates.
+  await page.click('#time-button')
+  await expect(form).toBeVisible()
+  await expect(form.getByRole('button', { name: /^The Sun in/ })).toBeHidden()
+  await search(page, 'your real star sign')
   await expect(form.getByLabel('Date')).toBeFocused()
   await form.getByLabel('Date').fill('1990-06-12')
   await form.getByLabel('Time of day').fill('08:15')
@@ -341,18 +345,23 @@ test('the form for a date works by keyboard, refuses what has no data, and keeps
   await page.keyboard.type('june 12 1985')
   await expect(page.locator('#search')).toContainText('Go to a date')
   await page.keyboard.press('Enter')
+  // It leads there at once, and the form is open for another day of that year.
   await expect(date).toHaveValue('1985-06-12')
+  await expect(page.locator('#clock')).toContainText('Jun 12, 1985')
   await page.keyboard.press('Enter')
+  await expect(form).toBeHidden()
   await expect(page.locator('#clock')).toContainText('Jun 12, 1985')
 })
 
-/** Opens the form, fills it, and presses its button. */
-async function toDate(page: Page, day: string, time = '12:00', button: string | RegExp = 'Show it') {
-  await page.keyboard.press('t')
+/** Goes to a date with the form, or to what the Sun stood in front of by then. */
+async function toDate(page: Page, day: string, time = '12:00', sign = false) {
+  if (sign) await search(page, 'your real star sign')
+  else await page.keyboard.press('t')
   const form = page.locator('#when')
   await form.getByLabel('Date').fill(day)
   await form.getByLabel('Time of day').fill(time)
-  await form.getByRole('button', { name: button }).click()
+  if (sign) await form.getByRole('button', { name: /^The Sun in/ }).click()
+  else await page.keyboard.press('Enter')
   await expect(form).toBeHidden()
 }
 
@@ -362,13 +371,14 @@ test('a date leads to its constellation from anywhere, and Back leads to where s
   // On that day, the ISS was not even built.
   await search(page, 'iss')
   await expect(title(page)).toHaveText('ISS')
-  await toDate(page, '1990-06-12', '12:00', /^The Sun in/)
+  await toDate(page, '1990-06-12', '12:00', true)
   await expect(title(page)).toHaveText('Taurus')
   await expect(page.locator('#labels .label.seen:text-is("Sun")')).toBeVisible()
   await expect(page).toHaveURL(/taurus/)
   await page.goBack()
+  // The date had changed there first, while it was picked.
   await expect(title(page)).toHaveText('ISS')
-  await expect(page.locator('#clock')).toContainText(String(new Date().getUTCFullYear()))
+  await expect(page.locator('#clock')).toContainText('Jun 12, 1990')
   // The same for a tour that starts today.
   await page.goto('/#at=cassini&view=free&km=0.1&turn=30,20&card=cassini&time=2010-06-01T00:00:00Z')
   await expect(title(page)).toHaveText('Cassini', { timeout: 30000 })
@@ -431,20 +441,20 @@ test('the form for a date makes room on a narrow screen, gives way to what comes
   // Whoever goes on by keyboard leaves it behind.
   await page.keyboard.press('t')
   await expect(date).toBeFocused()
-  await form.getByRole('button', { name: /^The Sun in/ }).focus()
+  await form.getByRole('button', { name: 'Today' }).focus()
   await page.keyboard.press('Tab')
   await expect(form).toBeHidden()
   await page.close()
 })
 
-test('the clock and its key also close the form, and a tap on space does nothing else', async ({ page }) => {
+test('the button and its key also close the form, and a tap on space does nothing else', async ({ page }) => {
   await start(page)
   await page.evaluate(() => window.app.select('saturn'))
   await expect(title(page)).toHaveText('Saturn')
-  const [clock, form] = [page.locator('#clock'), page.locator('#when')]
+  const [clock, form] = [page.locator('#time-button'), page.locator('#when')]
   const date = form.getByLabel('Date')
   await clock.click()
-  await expect(date).toBeFocused()
+  await expect(form).toBeVisible()
   await date.fill('1985-03-14')
   await clock.click()
   await expect(form).toBeHidden()
@@ -453,7 +463,7 @@ test('the clock and its key also close the form, and a tap on space does nothing
   await page.keyboard.press('t')
   await expect(date).toBeFocused()
   // Letters belong to the fields. On a button, they are keys again.
-  await form.getByRole('button', { name: 'Show it' }).focus()
+  await form.getByRole('button', { name: 'Today' }).focus()
   await page.keyboard.press('t')
   await expect(form).toBeHidden()
   await clock.click()
@@ -478,24 +488,59 @@ test('a date from the search can be confirmed at once, with a second press of En
   await expect(page.locator('#clock')).toContainText('Jun 12, 1985')
 })
 
-test('the form and the clock fit on small screens', async ({ page }) => {
+test('the time and its sign fit on small screens', async ({ page }) => {
   for (const [width, height] of [[360, 640], [844, 390], [1000, 700]]) {
     await page.setViewportSize({ width, height })
     await start(page)
-    const [clock, slower] = [(await page.locator('#clock').boundingBox())!, (await page.locator('#slower').boundingBox())!]
-    expect(clock.height, `${width} px`).toBeGreaterThanOrEqual(40)
-    expect(clock.x + clock.width, `${width} px`).toBeLessThanOrEqual(slower.x + 1)
-    await page.locator('#clock').click()
+    // Nobody needs the sign in the present.
+    const sign = page.locator('#away')
+    await expect(sign).toBeHidden()
+    await page.click('#time-button')
     const form = page.locator('#when')
     await expect(form).toBeVisible()
     // It drops into its place.
     await form.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
-    const r = (await form.boundingBox())!
-    expect(r.x).toBeGreaterThanOrEqual(0)
-    expect(r.x + r.width).toBeLessThanOrEqual(width)
-    const words = (await page.locator('#clock time').boundingBox())!
-    expect(r.y, `${width} px`).toBeGreaterThanOrEqual(words.y + words.height)
-    expect(r.y + r.height).toBeLessThan(height)
+    const inside = (r: { x: number; y: number; width: number; height: number }) => {
+      expect(r.x, `${width} px`).toBeGreaterThanOrEqual(0)
+      expect(r.x + r.width, `${width} px`).toBeLessThanOrEqual(width)
+      expect(r.y + r.height, `${width} px`).toBeLessThanOrEqual(height)
+    }
+    inside((await form.boundingBox())!)
+    const button = (await page.locator('#time-button').boundingBox())!
+    expect((await form.boundingBox())!.y, `${width} px`).toBeGreaterThanOrEqual(button.y + button.height - 0.5)
     expect(await form.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await page.click('#slower')
+    await page.keyboard.press('Escape')
+    await expect(sign).toContainText('Backward')
+    inside((await sign.boundingBox())!)
+    await sign.getByRole('button', { name: 'Back to today' }).click()
+    await expect(sign).toBeHidden()
   }
+})
+
+test('the line of the years leads through them while the hand is on it', async ({ page }) => {
+  await start(page)
+  await page.click('#time-button')
+  const line = page.locator('#when .years input')
+  const box = (await line.boundingBox())!
+  const year = () => page.evaluate(() => 2000 + window.app.t / 365.25)
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  for (const [share, least, most] of [[0.2, 1978, 1983], [0.9, 2082, 2088]]) {
+    await page.mouse.move(box.x + box.width * share, box.y + box.height / 2, { steps: 4 })
+    await expect.poll(year).toBeGreaterThan(least)
+    expect(await year()).toBeLessThan(most)
+  }
+  await page.mouse.up()
+  // The fields say the same date, and the way back is there.
+  await expect(page.locator('#when').getByLabel('Date')).toHaveValue(/^208\d-/)
+  await page.locator('#when').getByRole('button', { name: 'Today' }).click()
+  await expect.poll(year).toBeLessThan(2050)
+  // To both ends, and no further.
+  await line.focus()
+  await page.keyboard.press('Home')
+  await expect.poll(year).toBeLessThan(1950.1)
+  await page.keyboard.press('End')
+  await expect.poll(year).toBeGreaterThan(2099.9)
+  await expect(page.locator('#status')).not.toHaveClass(/on/)
 })

@@ -72,7 +72,7 @@ JPL's ways have flaws of their own. Between two published orbits, some of them s
 
 [`scripts/build-satellites.ts`](../scripts/build-satellites.ts), [`src/satellites.ts`](../src/satellites.ts), [`src/satellite-worker.ts`](../src/satellite-worker.ts), [`src/set-files.ts`](../src/set-files.ts)
 
-The button beside Earth's name shows every other active satellite as a dot at its place. Their orbits come from CelesTrak, which passes on what the US Space Force measures. A second thread calculates all of them with the same model, every five minutes of time on the clock. In between, the graphics card follows an ellipse, like for the asteroids. That is good to 0.3 km. A tap gives a dot its name, its card, and its orbit. The list loads when somebody first wants to see it. The search has a line that switches the dots on, and finds each by its name or number once the list is there, so that they can be reached without a pointer.
+A button beside Earth's name, or the layers, shows every other active satellite as a dot at its place. Their orbits come from CelesTrak, which passes on what the US Space Force measures. A second thread calculates all of them with the same model, every five minutes of time on the clock. In between, the graphics card follows an ellipse, like for the asteroids. That is good to 0.3 km. A tap gives a dot its name, its card, and its orbit. The list loads when somebody first wants to see it. The search has a line that switches the dots on, and finds each by its name or number once the list is there, so that they can be reached without a pointer.
 
 The dots are there from two days before the list was made to two weeks after, and each no longer than two weeks after it was measured, or until it burns up. For any other date, there are only numbers: how many tracked objects circled Earth on the first day of each month since 1957. They are counted in today's catalog, so what was only found later counts for earlier, too. CelesTrak dates a fragment by the launch of what it was once a part of. When it came off is in the catalog of Jonathan McDowell. When time runs faster than 10 minutes per second, the dots are hidden, because nobody could follow them.
 
@@ -228,7 +228,7 @@ A line shows where an object has just been, fading out half an orbit back, or wh
 
 One table. Magnetic fields follow published models at an average solar wind, turned against the wind that the planet feels on its way around the Sun: Mercury (Korth 2015), Earth (Shue 1998), Jupiter (Rutala 2025), Saturn (two papers by Pilkington and others, 2015), Uranus and Neptune (Voyager 2, with the shape of Masters 2014). The heliosphere is the smoothest surface through 56 directions: its inner border there comes from a simulation, the outer one from how far beyond it the IBEX satellite sounded. Each outline fades where its measurements end. The Oort cloud is a haze between the smallest and the largest published guess.
 
-“Here be dragons” is not out there. It is the edge of this map, so that nobody takes the last dots for the end of the stars. In 60 directions, spread evenly, it lies where nine in ten of the stars within 22° around are closer, and between them it is the same kind of surface as the heliosphere.
+The edge of this map is nothing out there. It is shown, so that nobody takes the last dots for the end of the stars. In 60 directions, spread evenly, it lies where nine in ten of the stars within 22° around are closer, and between them it is the same kind of surface as the heliosphere.
 
 ### Guides
 
@@ -374,13 +374,13 @@ Between the planets there is nothing that could pass by, so a trip looked like s
 
 `SolarScene` in [`src/scene.ts`](../src/scene.ts)
 
-The picture fades toward its corners, as in a camera, by up to 30% of the values on the screen. Like the dust, this is only an effect, and the options say so and can turn it off. Up to half of the way to the corners nothing changes, so whatever is in the middle keeps the brightness that was measured. On a phone held upright, that is the whole width of the screen, and only what lies between the bars counts as the picture. The planets side by side go without it, because they are there to be compared.
+The picture fades toward its corners, as in a camera, by up to 30% of the values on the screen. Like the dust, this is only an effect, and the options say so and can turn it off. Up to half of the way to the corners nothing changes, so whatever is in the middle keeps the brightness that was measured. On a phone held upright, that is the whole width of the screen. The planets side by side go without it, because they are there to be compared.
 
 ### Fingers
 
 [`src/input.ts`](../src/input.ts), `goalAt` in [`src/main.ts`](../src/main.ts)
 
-Between the objects is next to nothing, and a finger covers what it points at, so fingers hold on to an object whenever one is in sight. One finger turns the free view around what is in focus. A pinch leads to the closest object with a name and favors the one in focus, and more so the chosen one. Two fingers do one thing until one of them is lifted: zoom, turn, or slide. Only a slide becomes a zoom if they clearly come apart or together. A tap that lets go of something waits a third of a second, because two quick taps come closer. Once the view has been moved or turned far away, a button leads back to what the title names. The title of a moon has a way to its planet.
+Between the objects is next to nothing, and a finger covers what it points at, so fingers hold on to an object whenever one is in sight. One finger turns the free view around what is in focus. A pinch leads to the closest object with a name and favors the one in focus, and more so the chosen one. Two fingers do one thing until one of them is lifted: zoom, turn, or slide. Only a slide becomes a zoom if they clearly come apart or together. A tap that lets go of something waits a third of a second, because two quick taps come closer. Once the view has been moved or turned far away, a button leads back to what the title names.
 
 ### Planets side by side
 
@@ -406,13 +406,39 @@ One table of stops, each with a view, a text and its sources. Numbers in the tex
 
 [`src/main.ts`](../src/main.ts), [`src/style.css`](../src/style.css)
 
-The name of what is chosen stands large in space, with one line about it and what can be done next. If nothing is chosen, it is the name of what the view shows, such as the solar system. A click or tap beside everything, on the object, or on its small name lets go of it, and so does Escape. If its details are open, the first one only closes those. Then space has no large name until somebody picks something or the view comes to something else. The controls are icons with a word each, along the upper edge or, on a phone, the lower one, and everything else is behind Details. On a wide screen there is room for the details beside the view, so they open with whatever is chosen. Once closed, they stay closed until something else is chosen. On a phone, the menu, the search, the views, and the list of light rides rise from the bar and leave it free: the button that opened one is yellow and closes it, and another one takes its place. Details and Sources cover everything until they are closed. Three layouts share this: a tall screen, a wide one, and a low one, such as a large page zoom. What lies over space is a little transparent, and only names on phones go without a blur, which would cost too much there. Whoever asks the system for less transparency or more contrast gets solid black, and with more contrast white words and lines, too. Hide, or the key U, leaves nothing but space, also without lines and the dots of what is too small to see. Only the marks in the galaxy stay, because they are what was measured there. The camera still moves, and a tap, Escape, or anything that opens brings the rest back.
+The upper edge is for getting somewhere: the search on the left, time and the menu on the right, and the layers below them. What stands at the lower left, or on a phone in a drawer along the lower edge, is about what is chosen: its name, a line or two, and what can be done next. If nothing is chosen, it is the name of what the view shows, such as the solar system.
+
+At rest, only the icons of the upper edge are left. Their words and the glass below them come when a finger, a mouse, or the keyboard gets there, and go again after 2.5 seconds, or as soon as somebody touches space. What cannot be seen does not catch a finger either. So that white icons can be seen on the Sun, the picture gets darker toward that edge, in a gradient that nobody sees on black. A click or tap beside everything, on the object, or on its small name lets go of it, and so does Escape. If its details are open, the first one only closes those. On a wide screen, space then has no large name until somebody picks something or the view comes to something else. There, the details open with whatever is chosen. Once closed, they stay closed until something else is chosen.
+
+A line above the name leads back to where somebody was before. It is the same step as that of the browser, and its name is kept in the browser's history. After a moon, it often is the planet. If not, the moon has a button for that. Three layouts share all of this: a tall screen, a wide one, and a low one, such as a large page zoom. What lies over space is glass, and only names on phones go without a blur, which would cost too much there. Whoever asks the system for less transparency or more contrast gets solid black, and with more contrast white words and lines, too.
+
+"Hide everything but space" among the layers, or the key U, does that, also without lines and the dots of what is too small to see. Only the marks in the galaxy stay, because they are what was measured there. The camera still moves, and a tap, Escape, or anything that opens brings the rest back.
+
+### Drawer
+
+[`src/drawer.ts`](../src/drawer.ts), `setLow` and `doze` in [`src/main.ts`](../src/main.ts)
+
+On a phone, the name, the details, the menu, the layers, and the time are the same box at the lower edge, one at a time, and the bar above stays in use. It has three heights: only the name and the scale, what is chosen, and all about it. A finger pulls it up or down, a tap on the name brings it up, and a tap on space sends it down. By itself, it steps back 4.2 seconds after something was chosen, unless somebody has pulled it up or the keyboard is in it. What has to be said for as long as it is true keeps it open: that distances are not true in the row of planets, that the places of stars are calculated, and how far a light has come. The view moves what is in focus into the room that is left, but not for a list that leaves less than 170 px. The search is no part of the drawer, because the keyboard of the phone comes from below and would cover it.
+
+### Time
+
+[`src/calendar.ts`](../src/calendar.ts)
+
+Everything about time is in one place: the date and how fast it goes, slower, pause, and faster, a line of the years from 1950 to 2100, a field for a date and one for the time of day, and the way back to today. Only while the date is not today, or time does not run as it does in reality, a sign says so on the screen. A ride, a flash, and the travel among the stars run by themselves, so they have the same controls beside their name.
+
+### Layers and menu
+
+[`src/menu.ts`](../src/menu.ts)
+
+The layers have the ways to look at space, from the side and from above, and a switch for everything that is drawn into space. The tilted view of the map has no button. The key 2 and older links lead to it. The menu has what there is to do, and the options, which are about the page and the picture and can all be set back at once. Some switches stand for two options that belong together, such as names and dots, and are on if any of them is. Time and the picture go on behind all of these. Options, and whether the first flight was seen, are kept in the browser's local storage, nothing is sent anywhere.
 
 ### Ruler
 
 [`src/scale.ts`](../src/scale.ts)
 
-How much space the screen shows from top to bottom, on a logarithmic ruler along the lower edge, with stops at sizes that many people know. In the free view, where sizes only hold at one distance, that is the edge of what is in focus (`depthOf` in [`src/camera.ts`](../src/camera.ts)): the rim of a globe, or the ground at the edge of the screen once the globe is larger than that. For a spacecraft it is the middle, because one looks through between its panels. A stop leads to what it names. Dragging the ruler zooms, and the arrow keys do the same. On a phone the ruler moves below its flag, with arrows where it goes on, and the stops for the whole system and the galaxy wait at its ends. An option hides it. While somebody rides a light, it is the way from the Sun instead, with the planets at their true shares of it.
+A logarithmic ruler along the lower edge, with stops at sizes that many people know. Its place on the ruler is how much space the screen shows from top to bottom, and screen readers get that number. For the eye, the flag has a length and a line that is as long, like the scale of a map: the longest one of 1, 2, or 5 with zeros that fits. In the free view, where sizes only hold at one distance, that is the edge of what is in focus (`depthOf` in [`src/camera.ts`](../src/camera.ts)): the rim of a globe, or the ground at the edge of the screen once the globe is larger than that. For a spacecraft it is the middle, because one looks through between its panels. A stop leads to what it names. Dragging the ruler zooms, and the arrow keys do the same.
+
+On a phone the ruler moves below its flag, with arrows where it goes on, and the stops for the whole system and the galaxy wait at its ends. While nobody needs it, all of it folds up into the flag, in the lower right corner. The first touch there unfolds it, and it follows from the first pixel, because a drag counts from where it began and not from where the ruler is. While somebody rides a light, it is the way from the Sun instead, with the planets at their true shares of it.
 
 ### Signs
 
@@ -420,25 +446,25 @@ How much space the screen shows from top to bottom, on a logarithmic ruler along
 
 Where nothing but the marker of the chosen object is on the screen, or a spacecraft up close, signs at the edge give the direction of the Sun and Earth, and how far they are from it. A tap zooms out until both ends are in view.
 
-### Line to the object
+### Brackets
 
-[`src/lead.ts`](../src/lead.ts)
+[`src/brackets.ts`](../src/brackets.ts)
 
-It leads from the name to brackets around what is named. The bright piece that runs along it is light, as fast as it would be at the scale and the pace of time on the screen. Where it would be through in less than 0.15 seconds, it is left out.
+Four yellow corners stand around what the large name is about. If nothing is chosen, that is the Sun for the solar system and the stars, and the black hole for the galaxy.
 
 ### Names
 
 [`src/labels.ts`](../src/labels.ts)
 
-At a stop of a tour, probes, asteroids, and borders that its text is not about go without a name. Planets always get theirs if there is room, everything else by importance until the screen has enough, about 11 names on a phone. Other stars have none until the view is 3 light-years high, unless the view is about a constellation: a finger that misses a moon would hit one and leave the solar system. A name comes or goes only after its place has been free or taken for a fifth of a second, or names would flash while the view flies. The Sun, the planets, and the center of the galaxy are bold, and what is only a point here, like all other stars, is gray. Dots can be switched off, then only names and lines lead to what is too small to see.
+At a stop of a tour, probes, asteroids, and borders that its text is not about go without a name. Planets always get theirs if there is room, everything else by importance until the screen has enough, about 11 names on a phone. Other stars have none until the view is 3 light-years high, unless the view is about a constellation: a finger that misses a moon would hit one and leave the solar system. A name comes or goes only after its place has been free or taken for a fifth of a second, or names would flash while the view flies. The Sun, the planets, and the center of the galaxy are bold, and what is only a point here, like all other stars, is gray. Once a planet or a moon is chosen, everything that does not belong to that planet steps back: gray names, and orbits half as bright. Names and dots can be switched off, then only what is pointed at has a name.
 
 ### Details
 
-Details show what most people want to know. Mass, speed, distances in au, and the rest come with "More values" or the option for detailed cards. Notes about what a picture changes are always there. Two rows compare with what everybody knows: how many Earths would fit across, or how often it fits across Earth, and how long a car would need.
+Details show what most people want to know. Mass, speed, distances in au, and the rest come with "More values", and stay for all cards until somebody wants fewer. Notes about what a picture changes are always there. Two rows compare with what everybody knows: how many Earths would fit across, or how often it fits across Earth, and how long a car would need.
 
-### Search and menu
+### Search
 
-[`src/search.ts`](../src/search.ts), [`src/shelves.ts`](../src/shelves.ts), [`src/lists.ts`](../src/lists.ts), [`src/almost.ts`](../src/almost.ts), [`src/menu.ts`](../src/menu.ts)
+[`src/search.ts`](../src/search.ts), [`src/shelves.ts`](../src/shelves.ts), [`src/lists.ts`](../src/lists.ts), [`src/almost.ts`](../src/almost.ts)
 
 While nothing is typed, the search shows everything there is on eight shelves, and places to start. `shelves.ts` says what belongs where, also for the page that lists all objects, and `lists.ts` in which order and what stands beside a name. The places to start, like the largest moon, are not picked by anybody: they are calculated from the data for the date on the clock, and follow it. Each has to be true of everything there is, and not only of what is here, so “closest to the Sun” is not among them: JPL’s path of BepiColombo ends where it reaches Mercury. What belongs to the thing in view comes first, moons with their disks if there are at least two to compare. All disks in a list have the same scale, and what would be too small to see has none. A list opens again where somebody has chosen from it, until they leave it. Long lists are made 60 lines at a time while somebody scrolls.
 
@@ -446,7 +472,7 @@ Typing finds a name first, then lists like the moons of Saturn, and then kinds o
 
 Nobody would look through a list of all stars that go by a number, so there is none, and the lists say how many there are and how to find them. Two short ones have some of them: the 100 nearest, and those with planets. [`scripts/build-lists.ts`](../scripts/build-lists.ts) makes them from the files of the stars, 21 kB, and they come when somebody opens one.
 
-Ctrl or Command with K opens the search from everywhere, / does so while shortcuts are on. Options, and whether the first flight was seen, are kept in the browser's local storage, nothing is sent anywhere.
+Ctrl or Command with K opens the search from everywhere, / does so while shortcuts are on.
 
 ### Icons in motion
 
@@ -464,7 +490,7 @@ Plain tones and noise made by the browser, only after the first click or key, an
 
 [`src/albums.ts`](../src/albums.ts), [`src/music.ts`](../src/music.ts), [`scripts/build-music.ts`](../scripts/build-music.ts)
 
-One album for the solar system, another for everything beyond. It counts how far from the Sun the view is or how wide, whichever is more: past 120 AU the other album fades in, and below 100 AU it changes back, so that Eris at up to 98 AU still belongs to the planets. A trip counts by where it leads. The tracks of an album come in a new order with every visit and every round. Since any of them can come first, those that begin almost silent are played from where they can be heard. Each album pauses and later goes on where it was. Music begins with the first press, because browsers are silent until then, loads only what is played and what comes next, pauses while the page is out of sight, and is never kept for use without a connection. With the data saver of a browser it waits for its button. The name of a track hangs from that button for a moment, like the name of an object from its place, except on a phone, where it would cover the ruler. All fading is done by the audio engine of the browser, not once per frame.
+One album for the solar system, another for everything beyond. It counts how far from the Sun the view is or how wide, whichever is more: past 120 AU the other album fades in, and below 100 AU it changes back, so that Eris at up to 98 AU still belongs to the planets. A trip counts by where it leads. The tracks of an album come in a new order with every visit and every round. Since any of them can come first, those that begin almost silent are played from where they can be heard. Each album pauses and later goes on where it was. Music begins with the first press, because browsers are silent until then, loads only what is played and what comes next, pauses while the page is out of sight, and is never kept for use without a connection. With the data saver of a browser it waits until somebody presses M. The options say what is playing and who made it. All fading is done by the audio engine of the browser, not once per frame.
 
 ### Languages
 

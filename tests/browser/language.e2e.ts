@@ -31,8 +31,7 @@ test('somebody can pick Vietnamese, and the view stays where it is', async ({ pa
   await settled(page)
   await page.reload()
   await expect(title(page)).toHaveText('Sao Thiên Vương')
-  await page.getByRole('button', { name: 'Menu' }).click()
-  await page.getByRole('button', { name: 'Tùy chọn' }).click()
+  await openMenu(page, 'Options')
   await settled(page)
   await page.locator('summary', { hasText: 'Ngôn ngữ (Language)' }).click()
   await page.getByRole('radio', { name: 'English' }).click()
@@ -47,8 +46,7 @@ test.describe('far from Greenwich', () => {
     await page.goto('/#at=earth&view=free&km=30000&turn=30,20&time=1999-05-05T00:00:00Z&speed=3600')
     await expect(page.locator('#title h1')).toHaveText('Earth')
     await page.keyboard.press('Space')
-    await page.locator('#menu-button').click()
-    await page.getByRole('button', { name: 'Options' }).click()
+    await openMenu(page, 'Options')
     const stopped = await page.evaluate(() => window.app.t)
     await page.locator('summary', { hasText: 'Units' }).click()
     await Promise.all([page.waitForEvent('load'), page.getByRole('radiogroup', { name: 'Units' }).locator('label', { hasText: 'US' }).click()])
@@ -66,7 +64,10 @@ test.describe('far from Greenwich', () => {
     await page.goto('/#at=mars&view=top&km=20000&turn=0,90&card=mars&time=2026-07-04T22:05:00Z&paused')
     await page.waitForFunction(() => window.app?.complete)
     await expect(clock).toHaveText('Jul 4, 2026, 18:05')
-    await expect(page.locator('#scale')).toContainText('21,622 km')
+    // The flag has a length that is easy to read, and screen readers get how much the screen shows.
+    const [shown, flag] = [page.locator('#scale .track'), page.locator('#scale .flag')]
+    await expect(shown).toHaveAttribute('aria-valuetext', /^21,\d{3} km/)
+    await expect(flag).toHaveText('2,000 km')
     expect(await detail()).toContain('6,792.38 km')
     await page.keyboard.press('Escape')
     await openMenu(page, 'Options')
@@ -92,7 +93,8 @@ test.describe('far from Greenwich', () => {
     // The view and the clock stay.
     await expect(title(page)).toHaveText('Mars')
     await expect(clock).toHaveText('Jul 4, 2026, 6:05 PM')
-    await expect(page.locator('#scale')).toContainText('13,435 miles')
+    await expect(shown).toHaveAttribute('aria-valuetext', /^13,\d{3} miles/)
+    await expect(flag).toHaveText('1,000 miles')
     const text = await detail()
     expect(text).toContain('4,220.59 miles')
     expect(text).not.toMatch(/\bkm\b/)
@@ -102,7 +104,7 @@ test.describe('far from Greenwich', () => {
     await settled(page)
     await units.row.click()
     await units.list.getByRole('radio', { name: 'Metric' }).click()
-    await expect(page.locator('#scale')).toContainText('21,622 km')
+    await expect(shown).toHaveAttribute('aria-valuetext', /^21,\d{3} km/)
   })
 })
 
@@ -130,32 +132,39 @@ test.describe('in a browser set to Vietnamese', () => {
     await start(page)
     // The room that a finger gets around the number of a source reaches past the edge, unseen.
     await page.addStyleTag({ content: 'sup { margin-right: 0 !important } sup a:last-child { padding-right: 0 !important }' })
-    const wide = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#title, #title *, #panel, #panel *, #menu .body, #menu .body *, #labels > *, #messages *, #playing')]
+    const wide = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#title, #title *, #panel, #panel *, #menu .body, #menu .body *, #labels > *, #messages *, #when, #when *, #away, #away *')]
       .filter((el) => !el.matches('.unseen') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0)
       .filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline' || el.getBoundingClientRect().right > innerWidth + 1)
       .map((el) => `${el.tagName} ${el.className} ${el.textContent!.slice(0, 40)}`))
     for (const id of ['earth', 'uranus', 'star-arcturus', 'voyager1'] as const) {
       await page.evaluate((id) => window.app.select(id), id)
       await frames(page, 20)
-      await page.getByRole('button', { name: 'Chi tiết' }).click()
+      await openDetails(page)
       await frames(page, 20)
       expect(await wide(), id).toEqual([])
       await page.keyboard.press('Escape')
     }
     await page.keyboard.press('Escape')
-    for (const section of ['Tham quan', 'Nhạc', 'Tùy chọn', 'Điều khiển', 'Góp ý', 'Giới thiệu']) {
-      await page.locator('#menu-button').click()
-      await page.locator('#menu nav button', { hasText: section }).click()
+    for (const section of ['Tours', 'Music', 'Options', 'Controls', 'Feedback', 'About', 'Layers'] as const) {
+      await openMenu(page, section)
       expect(await wide(), section).toEqual([])
       await page.keyboard.press('Escape')
     }
-    // The longest that the clock can say, with a way back to now.
-    for (let i = 0; i < 4; i++) await page.locator('#time [data-icon]').nth(1).click()
-    await expect(page.locator('#clock')).toContainText('Chạy ngược')
-    await expect(page.locator('#time [data-icon]').filter({ visible: true })).toHaveCount(4)
-    const buttons = await page.locator('#time [data-icon]').evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map(({ width, right }) => [width, right]))
-    expect(Math.min(...buttons.map(([width]) => width))).toBeGreaterThan(35.9)
-    expect(Math.max(...buttons.map(([, right]) => right))).toBeLessThan(360.1)
+    await page.click('#menu-button')
+    expect(await wide(), 'the menu').toEqual([])
+    await page.keyboard.press('Escape')
+    // The longest that the clock can say, with a way back to today.
+    await page.click('#time-button')
+    for (let i = 0; i < 4; i++) await page.click('#slower')
+    expect(await wide(), 'the time').toEqual([])
+    await page.keyboard.press('Escape')
+    const sign = page.locator('#away')
+    await expect(sign).toContainText('−10 ngày mỗi giây')
+    await expect(sign.getByRole('button', { name: 'Hôm nay' })).toBeVisible()
+    expect(await wide(), 'the sign').toEqual([])
+    // Beside the ruler, which is folded up in the corner.
+    const [left, right] = [(await sign.boundingBox())!, (await page.locator('#scale .flag p').boundingBox())!]
+    expect(left.x + left.width <= right.x || left.y + left.height <= right.y || right.y + right.height <= left.y).toBe(true)
     // In the row, the names stand in a column with room for a finger, in the order of the planets, and lines lead there.
     await page.keyboard.press('4')
     await expect(title(page)).toHaveText('Kích thước')
@@ -195,7 +204,7 @@ test('every short word below an icon has room in Vietnamese', async ({ page }) =
     await page.setViewportSize({ width, height })
     await frames(page)
     const tight = await page.locator('#bar [data-icon]').filter({ visible: true }).evaluateAll((all) => all.filter((el) => {
-      const [box, word] = [el.getBoundingClientRect(), el.querySelector('small')!.getBoundingClientRect()]
+      const [box, word] = [el.getBoundingClientRect(), el.querySelector('small, span')!.getBoundingClientRect()]
       return word.left < box.left || word.right > box.right || word.left < 0 || word.right > innerWidth
     }).map((el) => el.textContent))
     expect(tight).toEqual([])

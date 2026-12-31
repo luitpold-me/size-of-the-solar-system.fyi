@@ -62,14 +62,13 @@ test('a pinch on the controls never enlarges the page', async ({ page }) => {
     await fingers(page, [[x - 15, y], [x + 15, y]], [[x - 120, y], [x + 120, y]])
     expect(await zoomed(), selector).toBe(1)
   }
-  for (const s of ['.label:visible', '#time', '#views', '#links', '#scale .track', '#scale .stop:not(.out)', '#title h1']) await pinchOn(s)
+  for (const s of ['.label:visible', '#time-button', '#layers-button', '#scale .flag p', '#title h1']) await pinchOn(s)
   await page.evaluate(() => window.app.select('earth'))
   await openDetails(page)
   await frames(page, 20)
   await pinchOn('#panel h1')
   await page.locator('#panel .close').tap()
   await page.locator('#menu-button').tap()
-  await pinchOn('#menu nav')
   await pinchOn('#menu .body')
 })
 
@@ -185,7 +184,10 @@ for (const mode of ['top', 'free'] as const) {
       await visit(page, 'saturn')
       const { x, y, radius } = await place(page, 'saturn')
       await tap(where === 'beside' ? await emptyPoint(page) : [x, y])
-      await expect(page.locator('#title'), where).toBeHidden()
+      // Only its name is left at the lower edge, because that is still what the view shows.
+      await expect(page.locator('body'), where).toHaveClass(/\blow\b/)
+      await expect.poll(() => page.evaluate(() => window.app.chosen), { message: where }).toBe(null)
+      await expect(title(page), where).toHaveText('Saturn')
       // The view stays where it is.
       const after = await place(page, 'saturn')
       expect(Math.hypot(after.x - x, after.y - y, after.radius - radius), where).toBeLessThan(2)
@@ -193,27 +195,27 @@ for (const mode of ['top', 'free'] as const) {
     // Another tap chooses it again, and one on something else goes there.
     const { x, y } = await place(page, 'saturn')
     await tap([x, y])
-    await expect(title(page)).toHaveText('Saturn')
+    await expect.poll(() => page.evaluate(() => window.app.chosen)).toBe('saturn')
     // A constellation is no object that could be tapped again.
     await search(page, 'orion')
     await expect(title(page)).toHaveText('Orion')
     await frames(page, 60)
     await tap(await emptyPoint(page))
-    await expect(page.locator('#title')).toBeHidden()
+    await expect(title(page)).not.toHaveText('Orion')
   })
 }
 
 test('a tap beside a ride does not end it', async ({ page }) => {
   await start(page)
-  await page.evaluate(() => window.app.startRide('mars'))
-  await expect(title(page)).toHaveText('Sunlight to Mars')
+  await page.evaluate(() => window.app.startRide('neptune'))
+  await expect(title(page)).toHaveText('Sunlight to Neptune')
   // Until the Sun is no longer all around.
-  for (let i = 0; i < 4; i++) await page.locator('#faster').tap()
+  for (let i = 0; i < 4; i++) await page.locator('#title').getByRole('button', { name: 'Faster, or forward again' }).tap()
   let beside: Point = [0, 0]
   await expect(async () => { beside = await emptyPoint(page) }).toPass()
   await fingers(page, [beside], [beside], 0)
   await page.waitForTimeout(500)
-  await expect(title(page)).toHaveText('Sunlight to Mars')
+  await expect(title(page)).toHaveText('Sunlight to Neptune')
 })
 
 test('two quick taps come closer, and a single one does not', async ({ page }) => {
@@ -233,7 +235,7 @@ test('two quick taps come closer, and a single one does not', async ({ page }) =
   await expect(title(page)).toHaveText('Saturn')
   const { radius: now } = await place(page, 'saturn')
   await fingers(page, [beside], [beside], 0)
-  await expect(page.locator('#title')).toBeHidden()
+  await expect.poll(() => page.evaluate(() => window.app.chosen)).toBe(null)
   expect((await place(page, 'saturn')).radius / now).toBeCloseTo(1, 2)
 })
 
@@ -364,14 +366,15 @@ test('a pinch on a dot without a name leads to something with a name', async ({ 
   expect(['Solar System', ...named]).toContain(await title(page).textContent())
 })
 
-test('a tap beside the list of views closes it and chooses nothing', async ({ page }) => {
+test('a tap beside the layers closes them and chooses nothing', async ({ page }) => {
   await start(page)
   await expect(title(page)).toHaveText('Solar System')
   const { x, y } = await place(page, 'sun')
-  await page.locator('#view-button').tap()
-  await expect(page.locator('#modes')).toBeVisible()
-  await page.touchscreen.tap(x, y)
-  await expect(page.locator('#modes')).toBeHidden()
+  await page.locator('#layers-button').tap()
+  await expect(page.locator('#menu')).toBeVisible()
+  // The sheet leaves a strip of space free above it, and the view moves only once there is more.
+  await page.touchscreen.tap(60, 90)
+  await expect(page.locator('#menu')).toBeHidden()
   await expect(title(page)).toHaveText('Solar System')
   // The next one counts.
   await page.waitForTimeout(400)
@@ -398,6 +401,12 @@ test('from a moon, a button leads to its planet', async ({ page }) => {
   await start(page)
   await visit(page, 'saturn')
   await expect(page.locator('#title .up')).toHaveCount(0)
+  // From the planet itself, the way back leads there, and a second button would only be in the way.
+  await page.evaluate(() => window.app.select('enceladus'))
+  await expect(page.locator('#title .back')).toHaveText('Saturn')
+  await expect(page.locator('#title .up')).toHaveCount(0)
+  await page.evaluate(() => window.app.select('mars'))
+  await expect(title(page)).toHaveText('Mars')
   await page.evaluate(() => window.app.select('enceladus'))
   await expect(title(page)).toHaveText('Enceladus')
   const up = page.locator('#title').getByRole('button', { name: 'Go to Saturn' })
@@ -436,7 +445,9 @@ test('the way back to the middle keeps clear of the ruler and of the other butto
     await fingers(page, [[80, 200]], [[300, 320]])
     await expect(center).toBeVisible()
     const box = (await center.boundingBox())!
-    for (const other of await page.locator('#title .act > *, #scale .flag p').all()) {
+    for (const other of await page.locator('#title, #scale .flag p, #scale .stop:not(.out), #layers-button').filter({ visible: true }).all()) {
+      // Folded up, the ruler has no stops.
+      if (await other.evaluate((el) => el.matches('.small .stop'))) continue
       const b = (await other.boundingBox())!
       expect(b.x + b.width <= box.x || b.y + b.height <= box.y || b.y >= box.y + box.height, `${id} at ${width} px: ${await other.textContent()}`).toBe(true)
     }

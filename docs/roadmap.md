@@ -8,11 +8,32 @@ Whatever is built has to follow the two rules of the [README](../README.md#two-r
 
 In December 2026, six testers used version 1.11.1 like visitors: somebody on a phone who comes from Google with one question, somebody curious without a goal, an amateur astronomer, a teacher who prepares a lesson, a student in Vietnam with a small phone, and somebody who is blind and uses a screen reader. All six were played by Claude, the AI that also wrote the code. They saw only what is on the screen, or what a screen reader says, and had to say what they expect before every click. An automated check of accessibility came on top.
 
-That finds dead ends and unclear words. It says nothing about what only people can tell: whether the flight moves them, how it feels under a thumb, how smoothly it runs on their phone, and how the music sounds. Tests with people are the next step, and they can change this order.
+That finds dead ends and unclear words. It says nothing about what only people can tell. So three people used version 1.13.0 after that, and left about fifty notes. Most of them had one cause: too much on the screen at once. Several asked what they were looking at. Nobody asked for comets or eclipses. That has changed the order below.
 
-What was small has been fixed right away. The rest is here.
+What was small has been fixed right away, and the controls have been arranged anew. The rest is here.
 
 ## Now
+
+### Cards that people like to read
+
+The details are right, and hard to scan. A new card begins with a picture and three large numbers. Photos of spacecraft and surfaces come from NASA, which allows that with credit, and load only when a card opens. Flags say whose spacecraft it was. Logos of agencies do not, because they need a permission.
+
+### The galaxy explains itself
+
+- A legend for what is measured there one by one: pulsating stars, places where stars are born, and star clusters. Today, nobody can tell them apart.
+- The arms show from the start, and a sentence says why one half looks empty: dust hides it from us.
+- It has to run more smoothly. Six tenths of the time for each picture go into the glow of its light, so that comes first. To be measured on real devices.
+- A flash of light is a sphere and looks like a ring. The sphere should show, faintly.
+
+### Answers to the big questions
+
+- Why does everything circle in one plane, and what is up and down? A stop in a tour, and a small sign for north.
+- How far is it from here to there, and how many Earths fit in between?
+- Why is Pluto not among the sizes? Because it is a dwarf planet. Everybody asks, so it should stand there, named as one.
+
+### Small and friendly
+
+A line in the menu that says how to put the site on the home screen of this phone, where it was made, and an answer for whoever searches for the Enterprise: the first space shuttle had that name, never flew to space, and stands in a museum in New York.
 
 ### Earth up close
 
@@ -47,8 +68,8 @@ The clock shows local time, while the dates in lists are in UTC. So a flyby on A
 - **Space is empty, also with asteroids.** Their dots make it look full. The first sight of them should say how large they really are.
 - **What waits in the background.** A flash of light or the introduction comes back when a card is closed, even far away in the galaxy. It should end when somebody leaves for the stars.
 - **After a tour.** A tour can change the way of looking at space. Whoever leaves it should get back the one they had.
-- **Music.** Choose a track, and see which one plays.
-- **A better first minute.** Say in one sentence what this is, before the flight. The introduction after it has eight steps, and some of them speak of buttons that a phone does not show.
+- **Music.** Choose a track. The options only say which one plays.
+- **A better first minute.** Say in one sentence what this is, before the flight. One tester asked whether it is a game. The introduction after it has eight steps, which may be too many.
 - **More words for ears.** Sizes in the view about sizes, and an introduction that explains the keys and not only the mouse.
 
 ## Later

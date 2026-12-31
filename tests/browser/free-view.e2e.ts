@@ -95,9 +95,7 @@ test('the options reverse the direction of a drag, each axis on its own', async 
   }
   const normal = await turned()
   expect(normal).toEqual([-1, 1])
-  await reverse('Reverse left and right')
-  expect(await turned()).toEqual([1, 1])
-  await reverse('Reverse up and down')
+  await reverse('Turn the other way')
   expect(await turned()).toEqual([1, -1])
 })
 

@@ -10,7 +10,7 @@ import type { SolarSystem } from '../../src/system.ts'
 declare global {
   interface Window {
     /** Only in development, see the end of `start` in main.ts. */
-    app: { camera: Camera; system: SolarSystem; sky: Sky; faint: Faint; /** Days since J2000. */ t: number; places: Placement[]; /** Whether the paths of the small moons, asteroids and probes are there too. */ complete: boolean; /** The stars without a name that somebody has come across. Null until their numbers are there. */ met: Body[] | null; belts: { clouds: { at: number }[] }; /** Whether the view is one in which they can be seen. */ satellites: { near: boolean }; /** Whose orbits and paths are in memory. */ lines: string[]; radius(id: BodyId): number; select(id: BodyId): void; startRide(id: BodyId): void; setTime(t: number): void; eye(): Vec3 }
+    app: { /** What is playing, and who made it. */ played: string; /** What is chosen, and not only in view. */ chosen: BodyId | null; camera: Camera; system: SolarSystem; sky: Sky; faint: Faint; /** Days since J2000. */ t: number; places: Placement[]; /** Whether the paths of the small moons, asteroids and probes are there too. */ complete: boolean; /** The stars without a name that somebody has come across. Null until their numbers are there. */ met: Body[] | null; belts: { clouds: { at: number }[] }; /** Whether the view is one in which they can be seen. */ satellites: { near: boolean }; /** Whose orbits and paths are in memory. */ lines: string[]; radius(id: BodyId): number; select(id: BodyId): void; startRide(id: BodyId): void; setTime(t: number): void; eye(): Vec3 }
   }
 }
 
@@ -140,25 +140,49 @@ export async function yellow(page: Page) {
   }, shot)
 }
 
-/** Opens a part of the menu, whether or not the menu is there. */
-export async function openMenu(page: Page, part: 'Tours' | 'Music' | 'Options' | 'About') {
-  if (!(await page.locator('#menu').isVisible())) await page.click('#menu-button')
-  await page.locator('#menu nav').getByRole('button', { name: part }).click()
+/** Opens a part of the menu, or the layers beside it, whatever is open. The music is a part of the options. */
+export async function openMenu(page: Page, part: 'Tours' | 'Music' | 'Options' | 'Controls' | 'Feedback' | 'About' | 'Layers') {
+  const menu = page.locator('#menu')
+  if (part === 'Layers') {
+    if (!(await menu.locator('.looks').isVisible())) await page.click('#layers-button')
+    return
+  }
+  if (!(await menu.isVisible()) || (await menu.locator('.looks').isVisible())) await page.click('#menu-button')
+  if (await menu.locator('.back').isVisible()) await menu.locator('.back').click()
+  if (part === 'Music') await menu.locator('[data-section="Options"]').click()
+  await menu.locator(`[data-section="${part}"]`).click()
 }
 
 /** The largest words on the screen. While something is open, they are at its top. */
 export const title = (page: Page) => page.locator('#panel h1:visible, body:not(:has(#panel h1:visible)) #title h1:visible').first()
-/** Picks a way to look at space. On a phone they are a list that has to be opened. */
+/** Picks a way to look at space. The map and the 3D view are among the layers, the sizes in the menu, and the tilted view has only a key. */
 export async function look(page: Page, way: 'top' | 'iso' | 'free' | 'row') {
-  const list = page.locator('#view-button')
-  if (await list.isVisible()) await list.click()
-  await page.locator(`#modes [data-mode="${way}"]`).click()
+  if (way === 'iso') return page.keyboard.press('2')
+  if (way === 'row') {
+    await page.click('#menu-button')
+    return page.locator('#menu').getByRole('button', { name: 'Compare sizes' }).click()
+  }
+  await openMenu(page, 'Layers')
+  await page.locator(`#menu [data-mode="${way}"]`).click()
+  await page.click('#layers-button')
+}
+/** On a phone, only the name may be left. A tap on it brings its buttons, and they stay until somebody touches space. */
+export async function unfold(page: Page) {
+  await expect(async () => {
+    if (await page.locator('body.low').count()) await page.locator('#title h1').click({ timeout: 2000 })
+    await expect(page.locator('body.low')).toHaveCount(0)
+  }).toPass({ timeout: 20_000 })
 }
 /** Opens the details of what the title names. They stay open for what is chosen next. On a wide screen they open by themselves with whatever is chosen. */
 export async function openDetails(page: Page) {
   const details = page.locator('#title .details')
-  if ((await details.getAttribute('aria-expanded')) === 'false') await details.click()
-  await expect(page.locator('#panel')).toBeVisible()
+  // On a phone, there may be only the name, and a tap on that brings the button.
+  await expect(async () => {
+    if (await page.locator('#panel').isVisible() && (await details.getAttribute('aria-expanded')) === 'true') return
+    if (await page.locator('body.low').count()) await page.locator('#title h1').click({ timeout: 2000 })
+    await details.click({ timeout: 2000 })
+    await expect(page.locator('#panel')).toBeVisible({ timeout: 2000 })
+  }).toPass({ timeout: 20_000 })
 }
 export const length = (v: Vec3) => Math.hypot(...v)
 export const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]

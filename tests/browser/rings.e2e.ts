@@ -154,8 +154,9 @@ for (const [date, seen] of [['2016-08-23', true], ['2026-12-24', false]] as cons
   expect(before).toBeGreaterThan(3)
   expect(between / before).toBeLessThan(1.1)
   for (const share of [fraternite / before, egalite / after]) {
-    if (seen) expect(share).toBeGreaterThan(1.2)
-    else expect(share).toBeLessThan(1.1)
+    // By how the line falls between the pixels, which depends on the size of the window, it is 0.97 to 1.13 without them, and 1.43 to 1.51 with them.
+    if (seen) expect(share).toBeGreaterThan(1.35)
+    else expect(share).toBeLessThan(1.2)
   }
 })
 

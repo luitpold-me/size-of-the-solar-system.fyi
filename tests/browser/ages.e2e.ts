@@ -20,7 +20,7 @@ const years = (page: Page) => page.evaluate(() => (window.app.t - (Date.now() / 
 /** How far the eye is from the Sun, light-years. */
 const eye = (page: Page) => page.evaluate(() => Math.hypot(...window.app.eye()) / 9.4607e12)
 
-test('a button among the stars opens the timeline, and Now leads back to the planets', async ({ page }) => {
+test('a button among the stars opens the timeline, and a button leads back to the planets of today', async ({ page }) => {
   await start(page, 'free')
   const ready = () => page.evaluate(() => window.app.faint.moves)
   await page.evaluate(() => window.app.camera.restore('free', 0.6, 0.5, 40 * 9.4607e12, [0, 0, 0]))
@@ -28,10 +28,10 @@ test('a button among the stars opens the timeline, and Now leads back to the pla
   await expect(flag(page)).toBeHidden()
   // The speeds of all stars are only for those who travel.
   expect(await ready()).toBe(false)
-  await button(page, 'Travel through time').click()
+  await button(page, 'The sky in a million years').click()
   await expect(flag(page)).toHaveText('Today')
   await expect(title(page)).toHaveText('Today')
-  await expect(words(page)).toContainText('Drag the line below, or press Play')
+  await expect(words(page)).toContainText('Drag the line of the years, or press Play')
   await expect(page.locator('#scale')).toBeHidden()
   expect(await ready()).toBe(true)
   // With reduced motion, nothing moves until somebody wants it.
@@ -44,7 +44,7 @@ test('a button among the stars opens the timeline, and Now leads back to the pla
   await expect(page.locator('#clock')).toContainText('10,000 years per second')
   await button(page, 'Pause').click()
   await expect(clock(page)).toHaveText(/^Year [\d,]+$/)
-  await button(page, 'Back to now').click()
+  await button(page, 'Back to today').click()
   await expect(flag(page)).toBeHidden()
   await expect(page.locator('#scale')).toBeVisible()
   await expect(clock(page)).toHaveText(/20\d\d/)
@@ -117,7 +117,7 @@ test('a constellation falls apart, and its lines stay tied to its stars', async 
   await start(page, 'free')
   await search(page, 'orion')
   await expect(title(page)).toHaveText('Orion')
-  await button(page, 'Travel through time').click()
+  await button(page, 'The sky in a million years').click()
   await expect(flag(page)).toHaveText('Today')
   await expect(title(page)).toHaveText('Orion')
   const spot = (name: string) => page.locator(`#labels .label.seen:text-is("${name}")`)
@@ -342,11 +342,11 @@ test('a number on the line leads to exactly that year, and keeps the constellati
   await button(page, 'Slower, then backward').click()
   await button(page, 'Slower, then backward').click()
   for (let i = 0; i < 4; i++) await button(page, 'Slower, then backward').click()
-  await expect(page.locator('#clock')).toContainText('Backward')
+  await expect(page.locator('#title .runs')).toContainText('Backward')
   await tap('Today')
   await button(page, 'Play').click()
-  await expect(page.locator('#clock')).toContainText('years per second')
-  await expect(page.locator('#clock')).not.toContainText('Backward')
+  await expect(page.locator('#title .runs')).toContainText('years per second')
+  await expect(page.locator('#title .runs')).not.toContainText('Backward')
 })
 
 test('a mouse on a mark says what happens there, all the way up to its tip', async ({ page }) => {
@@ -369,7 +369,7 @@ test('from the sky of the Sun, marks stay there, and Now shows the planets', asy
   await button(page, 'The mark before').click()
   await expect(words(page)).toContainText('passes the Sun')
   expect(await eye(page)).toBeLessThan(0.001)
-  await button(page, 'Back to now').click()
+  await button(page, 'Back to today').click()
   await expect(title(page)).toHaveText('Solar System')
   await expect(page.locator('#labels .label.seen:text-is("Neptune")')).toBeVisible()
 })
@@ -377,11 +377,11 @@ test('from the sky of the Sun, marks stay there, and Now shows the planets', asy
 test('from a star, and with ever faster time, the way leads to the timeline', async ({ page }) => {
   await start(page, 'free')
   await search(page, 'sirius')
-  await expect(button(page, 'Travel through time')).toBeVisible()
-  for (let i = 0; i < 7; i++) await button(page, 'Faster, or forward again').click()
+  await expect(button(page, 'The sky in a million years')).toBeVisible()
+  for (let i = 0; i < 7; i++) await page.keyboard.press('.')
   await expect(page.locator('#clock')).toContainText('1 year per second')
   await expect(flag(page)).toBeHidden()
-  await button(page, 'Faster, or forward again').click()
+  await page.keyboard.press('.')
   await expect(flag(page)).toBeVisible({ timeout: 30000 })
   await expect.poll(() => years(page)).toBeGreaterThan(1000)
   await expect(title(page)).toHaveText('Sirius')
@@ -410,7 +410,7 @@ test.describe('with all satellites', () => {
 
 test('a date leads from millions of years back to the planets', async ({ page }) => {
   await openAt(page, 1_000_000)
-  await page.locator('#clock').click()
+  await page.click('#time-button')
   await page.locator('#when').getByLabel('Date').fill('1969-07-20')
   await page.keyboard.press('Enter')
   await expect(flag(page)).toBeHidden()
@@ -453,11 +453,11 @@ test.describe('trails', () => {
   test('show only for those who want them, and only at another time', async ({ page }) => {
     await openAt(page, 200_000)
     expect(await shown(page)).toBe(false)
-    await openMenu(page, 'Options')
+    await openMenu(page, 'Layers')
     await page.getByRole('switch', { name: /^Trails of the stars/ }).click()
     await page.keyboard.press('Escape')
     await expect.poll(() => shown(page)).toBe(true)
-    await button(page, 'Back to now').click()
+    await button(page, 'Back to today').click()
     await expect.poll(() => shown(page)).toBe(false)
   })
 })
@@ -475,11 +475,13 @@ test.describe('on a phone', () => {
     await expect(flag(page)).toHaveText(/years from now/)
     const box = (await plate.boundingBox())!
     expect(Math.abs(box.x + box.width / 2 - 180)).toBeLessThan(2)
+    // All of the drawer is below the line.
     for (const el of await page.locator('#title .act > *').all()) {
       const { x, width, y, height } = (await el.boundingBox())!
       expect(x).toBeGreaterThanOrEqual(0)
       expect(x + width).toBeLessThanOrEqual(360)
-      expect(y + height).toBeLessThanOrEqual(box.y)
+      expect(y).toBeGreaterThanOrEqual(bar.y + bar.height)
+      expect(y + height).toBeLessThanOrEqual(640)
     }
   })
 })

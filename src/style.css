@@ -74,10 +74,8 @@ input { -webkit-user-select: text; user-select: text; }
 .leaders .ring { fill: none; stroke: var(--signal); stroke-width: 1; }
 .leaders .ring.lit { stroke-width: 2; animation: lit 1.6s ease-out; }
 @keyframes lit { to { opacity: 0; } }
-/* From the large name to what it names, with light on its way. */
-.leaders .lead { fill: none; stroke: #fff; stroke-width: 1; }
+/* Around what the large name is about. */
 .leaders .brackets { fill: none; stroke: var(--signal); stroke-width: 2; shape-rendering: crispEdges; }
-.leaders .ray { fill: none; stroke: var(--signal); stroke-width: 7; }
 /* The point that stays in place while the view turns. */
 #pivot { position: fixed; left: -9px; top: -9px; width: 18px; height: 18px; opacity: 0; transition: opacity 0.25s; pointer-events: none;
   background: linear-gradient(var(--signal) 0 0) 50% 0 / 2px 6px, linear-gradient(var(--signal) 0 0) 50% 100% / 2px 6px, linear-gradient(var(--signal) 0 0) 0 50% / 6px 2px, linear-gradient(var(--signal) 0 0) 100% 50% / 6px 2px; background-repeat: no-repeat; }
@@ -130,9 +128,11 @@ input { -webkit-user-select: text; user-select: text; }
 #find-button { display: flex; flex: 0 1 var(--side); align-items: center; justify-content: start; gap: 14px; margin-right: auto; padding: 0 22px; font-size: 17px; }
 /* At rest, only the icons are left. What cannot be seen does not catch a finger either. */
 #bar:not(.awake)::before, #bar:not(.awake) #layers-button::before, #bar:not(.awake) :is(small, span) { opacity: 0; }
+/* Glass that nobody sees would still be drawn anew with every picture. */
+#bar:not(.awake)::before, #bar:not(.awake) #layers-button::before { visibility: hidden; transition: opacity 0.35s, visibility 0s 0.35s; }
 #bar:not(.awake) > button:not(#find-button) > svg { translate: 0 8px; }
 #bar:not(.awake) #find-button { pointer-events: none; }
-#bar:not(.awake) #find-button > svg { box-sizing: content-box; margin: -16px -22px; padding: 16px 22px; pointer-events: auto; }
+#bar:not(.awake) #find-button > svg { box-sizing: content-box; margin: calc((20px - var(--bar)) / 2) -22px; padding: calc((var(--bar) - 20px) / 2) 22px; pointer-events: auto; }
 /* Softly enough that there is no line. On black space, nobody sees it. */
 #dusk { position: fixed; inset: 0 0 auto; height: calc(240px + var(--high)); background: linear-gradient(rgb(0 0 0 / 0.7), rgb(0 0 0 / 0.66) 10%, rgb(0 0 0 / 0.58) 20%, rgb(0 0 0 / 0.47) 32%, rgb(0 0 0 / 0.33) 45%, rgb(0 0 0 / 0.19) 60%, rgb(0 0 0 / 0.08) 77%, rgb(0 0 0 / 0.02) 90%, transparent); pointer-events: none; }
 
@@ -198,7 +198,7 @@ input { -webkit-user-select: text; user-select: text; }
 #search { --pad: 18px; --end: var(--pad); --line: 40px; position: fixed; left: var(--left); top: var(--high); z-index: 4; display: flex; flex-direction: column; width: 380px; max-height: calc(100dvh - var(--high) - var(--zone) - 1px); background: var(--ground); animation: drop 0.35s var(--snap); }
 #search:focus, .shelves h2:focus { outline: none; }
 /* It covers half of the title, and the other half would say nothing. Half of a number would even be wrong. */
-body:has(> #search:not([hidden])) :is(#title, .lead, .ray, .flag.near p) { visibility: hidden; }
+body:has(> #search:not([hidden])) :is(#title, .flag.near p) { visibility: hidden; }
 #search > .icon { position: absolute; left: var(--pad); top: 20px; width: 20px; height: 20px; fill: currentColor; color: var(--dim); pointer-events: none; }
 #search:has(> input:focus) > .icon { color: var(--signal); }
 #search input { flex: none; display: block; width: 100%; height: 60px; padding: 0 60px 0 calc(var(--pad) + 34px); border: 0; border-bottom: 1px solid #fff; border-radius: 0; outline: 0; background: none; color: var(--ink); caret-color: var(--signal); font: 300 26px/1 var(--face), system-ui, sans-serif; }
@@ -294,34 +294,30 @@ h3 + .everything { border-top: 1px solid var(--rule); }
 #title.read .far { max-width: min(36em, 100% + 16px); font-size: 17px; text-wrap: pretty; }
 .act { --button: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; }
 #title .act > button { position: relative; min-height: var(--button); }
-/* Only the first one is white, or none would be. */
-#title .act > :is(button:not(.go), .go ~ .go):not([aria-pressed='true']) { border: 1px solid var(--edge-line); background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); color: inherit; font-weight: 400; }
-#title .act > .go ~ .go:not([aria-pressed='true']):focus-visible { outline-width: 2px; }
+#title .act > button:not(.go, [aria-pressed='true']) { border: 1px solid var(--edge-line); background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); color: inherit; font-weight: 400; }
 /* To where somebody was before. */
 #title > .back { display: flex; align-items: center; gap: 9px; min-height: 40px; font-size: 16px; }
 #title > .back svg { width: 15px; height: 15px; }
-@media (hover: hover) { #title > .back:hover, #title .act > :is(:not(.go, p), .go ~ .go):not([aria-pressed='true']):hover { color: var(--signal); } }
-#title .act [data-icon] { width: var(--button); height: var(--button); }
+@media (hover: hover) { #title > .back:hover, #title .act > button:not(.go, [aria-pressed='true']):hover { color: var(--signal); } }
+#title .act > [data-icon] { justify-content: center; width: var(--button); height: var(--button); padding: 0; }
 #title .act > p { color: var(--dim); line-height: 2; }
-.go, .details, .swarm, .up { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; text-align: left; white-space: nowrap; transition: background 0.12s, color 0.12s; }
+.act > button, .go { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; text-align: left; white-space: nowrap; transition: background 0.12s, color 0.12s; }
 .go { background: #fff; color: #000; font-weight: 600; }
 @media (hover: hover) { .go:hover { background: var(--signal); } }
 /* On white, a yellow ring would not be seen. */
 .go:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
-:is(.go, .details, .swarm, .up) svg { width: 20px; height: 20px; }
-@media (hover: hover) { :is(.details, .swarm, .up):hover { color: var(--signal); } }
+:is(.act > button, .go) svg { width: 20px; height: 20px; }
 .either { display: grid; }
 .either > * { grid-area: 1 / 1; }
 .either > .off { visibility: hidden; }
 #title :is(.details[aria-expanded='true'], .swarm[aria-pressed='true']) { border-color: var(--signal); background: var(--signal); color: #000; }
 /* The controls of time, for what runs by itself. */
-.runs { display: flex; align-items: center; }
-#title .act > .runs { flex: 1 0 100%; justify-content: start; margin: -4px 0 -4px -12px; }
-#title .runs p { order: 1; margin-left: 12px; padding: 0; }
+.runs { display: flex; align-items: center; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+#title .runs p { margin: 0 14px 0 8px; padding: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 #title .runs svg { width: 20px; height: 20px; }
 /* This line is short of room, and by then everybody knows the icon. */
-#title .runs ~ .details { flex: none; justify-content: center; width: var(--button); padding: 0; }
-#title .runs ~ .details > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#title .runs ~ .details:not(:only-of-type) { flex: none; justify-content: center; width: var(--button); padding: 0; }
+#title .runs ~ .details:not(:only-of-type) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .text { min-height: 44px; padding: 0 12px; }
 @media (hover: hover) { .text:hover { color: var(--signal); } }
 .text[aria-pressed='true'] { background: var(--signal); color: #000; }
@@ -568,7 +564,8 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 @media (max-width: 940px) and (not ((min-width: 540px) and (max-height: 500px) and (orientation: landscape))) {
   :root { --layout: tall; --text: 16px; --ruler: 52px; --in: max(16px, (100vw - 640px) / 2); }
   #title, #menu, #when, #panel { inset: auto 0 0; width: auto; max-width: none; border: 0; }
-  #title { z-index: 0; justify-items: stretch; padding: 22px var(--in) calc(16px + var(--low)); background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); pointer-events: auto; touch-action: none; }
+  /* Above the names and their dots, and below the ruler, whose flag has its place in it. */
+  #title { z-index: 1; justify-items: stretch; padding: 22px var(--in) calc(16px + var(--low)); background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); pointer-events: auto; touch-action: none; }
   #title > :nth-child(n) { max-width: none; margin-left: 0; padding-inline: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; animation-name: words; }
   /* Whoever pulls takes the whole box, but this is where it looks like it. */
   .grip { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 100%; height: 22px; }
@@ -583,6 +580,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #title .act { margin-top: 10px; }
   #title .act > * { flex: 1 0 auto; justify-content: center; }
   #title .act > [data-icon] { flex: none; }
+  #title .act > .runs { flex-basis: 100%; justify-content: start; margin: -4px 0 -4px -12px; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   #title .act > .swarm { flex: none; justify-content: center; width: var(--button); padding: 0; }
   #title .act > .swarm > span { display: none; }
   .row .huge { --most: 28px; }
@@ -619,7 +617,8 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 
   /* The ruler runs below its flag, which stays in the middle, under the thumb. When nobody needs it, all of it folds up into the flag, in the corner. */
   #find-button { flex: 1; }
-  :is(#scale, #ages) { z-index: 1; bottom: var(--drawer); height: var(--ruler); --way: moves; transition: bottom 0.35s var(--snap); }
+  :is(#scale, #ages, #center) { z-index: 2; }
+  :is(#scale, #ages) { bottom: var(--drawer); height: var(--ruler); --way: moves; transition: bottom 0.35s var(--snap); }
   .stop { top: 15px; height: 32px; font-size: 13px; }
   .moves .tape, .moves .ticks, .moves .stop { transition: opacity 0.24s; }
   .moves .tape { clip-path: inset(0); transition: clip-path 0.24s var(--snap), opacity 0.24s; }
@@ -648,7 +647,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #clock time::before { content: none; }
   body:has(#scale.moves:not(.small)):not(.row) #away { visibility: hidden; }
   #center { right: 0; bottom: calc(var(--drawer) + var(--ruler)); transition: bottom 0.35s var(--snap); }
-  :is(.low, .row) #center { bottom: var(--drawer); }
+  .row #center, .low:has(#scale.small) #center { bottom: var(--drawer); }
   /* Beside the button for the layers. */
   #messages { padding-inline: 70px; }
   .tour { font-size: 16px; }
