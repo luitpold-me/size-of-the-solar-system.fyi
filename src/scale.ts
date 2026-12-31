@@ -170,12 +170,14 @@ export class Scale {
   /** Where there is little room, only its flag is left after so many ms. */
   fold(ms = REST) {
     clearTimeout(this.folding)
-    this.folding = setTimeout(() => {
-      if (!this.moves || this.held || this.way || this.root.matches(':has(:focus-visible)')) return
-      if (this.small) return
+    const now = () => {
+      if (!this.open || this.held || this.way || this.root.matches(':has(:focus-visible)')) return
       this.root.classList.add('small')
       this.turned()
-    }, ms)
+    }
+    // Not a moment later, or the view would move in between.
+    if (!ms) return now()
+    this.folding = setTimeout(now, ms)
   }
 
   unfold() {

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, eyeFrom, frames, goTo, length, look, openDetails, place, search, start, sub, test, title, unfold } from './app.ts'
+import { expect, eyeFrom, frames, goTo, length, look, openDetails, place, search, start, sub, test, title } from './app.ts'
 
 // Only Chromium lets a test place real fingers.
 test.skip(({ browserName }) => browserName !== 'chromium')
@@ -32,8 +32,12 @@ async function tapTwice(page: Page, [x, y]: Point) {
 }
 
 /** Goes to a planet and waits until it stands still, in any view. */
+/** Until the ruler and the box have folded up by themselves. Then the view takes their room, and what was measured before would be somewhere else. */
+const folds = (page: Page) => expect(page.locator('body.low:has(#scale.small)')).toHaveCount(1, { timeout: 15_000 })
+
 async function visit(page: Page, id: 'saturn') {
   await page.evaluate((id) => window.app.select(id), id)
+  await folds(page)
   await expect.poll(async () => {
     const before = await place(page, id)
     await frames(page, 4)
@@ -151,6 +155,7 @@ test('a drag that starts on a name moves the map and selects nothing', async ({ 
 test('two fingers do one thing at a time', async ({ page }) => {
   await start(page, 'free')
   await goTo(page, 'earth')
+  await folds(page)
   const now = () => page.evaluate(() => { const { yaw, pitch } = window.app.camera; return { yaw, pitch } })
   const [before, eye, { x, y }] = [await now(), await eyeFrom(page, 'earth'), await place(page, 'earth')]
   // Nobody's fingers come apart without turning a little and moving to one side.
@@ -243,6 +248,7 @@ test('a button leads back to what somebody has lost', async ({ page }) => {
   const center = page.locator('#center')
   await start(page, 'free')
   await goTo(page, 'saturn')
+  await folds(page)
   await expect(center).toBeHidden()
   const [there, eye] = [await place(page, 'saturn'), await eyeFrom(page, 'saturn')]
   await fingers(page, [[80, 250]], [[300, 420]])
@@ -251,8 +257,6 @@ test('a button leads back to what somebody has lost', async ({ page }) => {
   expect(Math.hypot((await place(page, 'saturn')).x - there.x, (await place(page, 'saturn')).y - there.y)).toBeGreaterThan(80)
   await center.tap()
   await expect(center).toBeHidden()
-  // The middle is that of the room above the box, which has folded up by now.
-  await unfold(page)
   await frames(page, 10)
   const [back, eyeNow] = [await place(page, 'saturn'), await eyeFrom(page, 'saturn')]
   expect(Math.hypot(back.x - there.x, back.y - there.y)).toBeLessThan(2)

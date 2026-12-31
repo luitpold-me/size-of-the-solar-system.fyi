@@ -398,7 +398,8 @@ test('beside a light, the date is only said when it is another one, and nothing 
     await page.setViewportSize({ width, height })
     await page.goto('about:blank')
     await page.goto('/#at=earth&view=free&km=40000&turn=30,20&time=1989-08-25T00:00:00Z')
-    await expect(sign.getByRole('button', { name: 'Back to today' })).toBeVisible()
+    // On a phone, it comes once the ruler has folded up.
+    await expect(sign.getByRole('button', { name: 'Back to today' })).toBeVisible({ timeout: 15_000 })
     await page.evaluate(() => window.app.startRide('mars'))
     await expect(title(page)).toHaveText('Sunlight to Mars')
     await expect(sign.getByRole('button', { name: 'Back to today' })).toBeHidden()

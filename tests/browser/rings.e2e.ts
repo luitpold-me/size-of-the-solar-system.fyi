@@ -100,9 +100,10 @@ test('Uranus’ wide rings are brightened by the same rule, but not in front of 
   }
   const front = [1, 2].map((i) => eye[i - 1] / Math.hypot(eye[0], eye[1]))
   const beside = (r: number) => at([r * front[0], r * front[1], 0])[1]
-  // Nothing is drawn between Zeta and the planet, so a jump at its inner edge could only come from the ring.
+  // Nothing is drawn between Zeta and the planet, so a jump at its inner edge could only come from the ring. The light of the clouds falls off evenly there.
   expect(beside(36_500)).toBeGreaterThan(60)
-  expect(Math.abs(beside(36_800) - beside(38_900))).toBeLessThan(6)
+  const falls = (from: number) => beside(from) - beside(from + 2100)
+  expect(Math.abs(falls(36_800) - falls(34_600))).toBeLessThan(2)
   expect(at([-39_600, 0, 0])[1]).toBeLessThan(2)
 })
 
@@ -207,7 +208,8 @@ test('Jupiter’s halo fades toward the planet as measured', async ({ page }) =>
     return (1e-6 * all) / 2 / column / Math.abs(ray[2])
   }
   for (const r of [102_000, 110_000, 120_000]) {
-    for (const degrees of [10, 80]) {
+    // At 80°, the bright edge of the planet would be a pixel away.
+    for (const degrees of [10, 70]) {
       const p: Vec3 = [r * Math.cos(degrees * DEG), r * Math.sin(degrees * DEG), 0]
       const share = at(p)[1] / lifted(2 * passed(p))
       expect(Math.abs(share - 1), `${r} km, ${degrees}°: ${share.toFixed(2)}`).toBeLessThan(0.1)
