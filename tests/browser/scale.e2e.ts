@@ -47,6 +47,8 @@ test('the stops on the ruler lead to where they belong, and say which one it is'
   await expect(title(page)).toHaveText('Solar System')
   await page.keyboard.press('g')
   await expect(title(page)).toHaveText('Milky Way')
+  // The flag is drawn a moment after the title, and it is as wide as its words.
+  await expect(flag(page)).toContainText('light-years')
   // A drag that ends on a stop is no tap on it.
   const [from, to] = [(await flag(page).boundingBox())!, (await stop('System').boundingBox())!]
   await drag(page, [from.x + 10, from.y + 10], [to.x + 10, to.y + 5])

@@ -99,7 +99,7 @@ const words: Record<string, string> = {
   'Which star is the brightest in the sky by then is not known well enough.': 'Chưa biết đủ rõ khi đó ngôi sao nào sáng nhất bầu trời.',
   'When it is closest is not known well enough.': 'Chưa biết đủ rõ khi nào nó ở gần nhất.',
   'When it is closest to the Sun is uncertain, too.': 'Cũng chưa rõ khi nào nó gần Mặt Trời nhất.',
-  'It moves, too, but the view goes along, so all else seems to move around it.': 'Nó cũng chuyển động, nhưng góc nhìn đi cùng, nên mọi thứ khác có vẻ chuyển động quanh nó.',
+  'It moves, too, but the view goes along, so all else seems to move around it.': 'Nó cũng di chuyển, nhưng góc nhìn đi cùng, nên mọi thứ khác có vẻ di chuyển quanh nó.',
   'Stars that move': 'Số ngôi sao chuyển động',
   'Seen with the naked eye today': 'Mắt thường thấy được hôm nay',
   'And five million years ago': 'Và năm triệu năm trước',
