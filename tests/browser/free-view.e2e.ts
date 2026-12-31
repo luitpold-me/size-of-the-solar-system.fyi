@@ -22,6 +22,8 @@ test('dragging within the brackets turns around what they mark and keeps the dis
 
 test('dragging beside what is chosen turns around that spot, and a click there lets go of it', async ({ page }) => {
   await start(page, 'free')
+  // Before any space station, whose name comes past here every 92 minutes and would get the click.
+  await page.evaluate(() => window.app.setTime(-10000))
   await goTo(page, 'earth')
   const [eye, there] = [await eyeFrom(page, 'earth'), await place(page, 'earth')]
   await drag(page, [100, 300], [220, 300])
