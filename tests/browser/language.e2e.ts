@@ -131,7 +131,7 @@ test.describe('in a browser set to Vietnamese', () => {
   test('everything fits on a small phone', async ({ page }) => {
     await start(page)
     // The room that a finger gets around the number of a source reaches past the edge, unseen.
-    await page.addStyleTag({ content: 'sup { margin-right: 0 !important } sup a:last-child { padding-right: 0 !important }' })
+    await page.addStyleTag({ content: 'sup, #panel dd { margin-right: 0 !important } sup a:last-child { padding-right: 0 !important }' })
     const wide = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#title, #title *, #panel, #panel *, #menu .body, #menu .body *, #labels > *, #messages *, #when, #when *, #away, #away *')]
       .filter((el) => !el.closest('.unseen, #spoken, #title > .back > span') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0)
       .filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline' || el.getBoundingClientRect().right > innerWidth + 1)

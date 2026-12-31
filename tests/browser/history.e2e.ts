@@ -310,7 +310,7 @@ test('what runs is left for good: its arrow leads to where it began, and nothing
     await back.click()
     await expect(title(page)).toHaveText('Saturn')
     // Exactly as it was, and from here on it is as if the rest had never been.
-    expect((await camera(page)).away / away).toBeCloseTo(1, 3)
+    await expect.poll(async () => (await camera(page)).away / away).toBeCloseTo(1, 3)
     await expect(back).toHaveText('Back to Solar System')
   }
   await page.evaluate(() => window.app.startRide('mars'))

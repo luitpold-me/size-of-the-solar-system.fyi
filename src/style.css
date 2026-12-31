@@ -451,6 +451,9 @@ body:has(:is(#menu[open], #when:popover-open)) #panel:nth-child(n) :nth-child(n)
 #panel dl > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 14px; padding: 7px 0; border-top: 1px solid var(--rule); }
 #panel dt { color: var(--dim); }
 #panel dd { margin-left: auto; text-align: right; }
+/* The room for a finger around the last number reaches past the edge. Here the value does, and not the number: Firefox would take the value for too wide otherwise, and give each a second line. */
+#panel dd:has(> sup:last-child) { margin-right: -9px; }
+#panel dd > sup:last-child { margin-right: 0; }
 /* A name that leads somewhere, as high as its line. */
 #panel dt button { margin: -7px 0; padding: 7px 0; color: var(--ink); text-align: left; text-decoration: underline var(--olive); text-underline-offset: 3px; }
 @media (hover: hover) { #panel dt button:hover { color: var(--signal); } }
@@ -657,6 +660,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* The name is all that has to be large here. */
   #panel .key > div:first-child { display: flex; padding: 7px 0; }
   #panel .key > div:first-child dd { margin-left: auto; font-size: 18px; font-weight: 400; line-height: inherit; text-align: right; }
+  #panel .key > div:first-child dd:has(> sup:last-child) { margin-right: -9px; }
 
   /* The keyboard of the phone comes from below, so the field and its list begin at the upper edge. */
   #search { --pad: max(20px, (100vw - 640px) / 2); --line: 47px; inset: 0; width: auto; max-height: none; padding-top: var(--high); animation: words 0.25s; }
