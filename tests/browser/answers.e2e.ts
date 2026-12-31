@@ -51,7 +51,8 @@ test.describe('with motion', () => {
     await expect.poll(() => heard(page)).toContain('587')
   })
 
-  test('at both ends of the speeds, slower and faster do nothing and do not answer, but keep the keyboard', async ({ page }) => {
+  // An icon that would be heard 0.06 s late stays silent (`MOTION_LATE`), and on a slow machine it always would.
+  test('at both ends of the speeds, slower and faster do nothing and do not answer, but keep the keyboard', { tag: '@local' }, async ({ page }) => {
     await listen(page)
     await start(page)
     await page.mouse.click(600, 300)

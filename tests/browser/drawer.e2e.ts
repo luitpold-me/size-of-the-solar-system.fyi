@@ -322,8 +322,14 @@ test('at rest, only icons are left at the upper edge, and a touch brings their w
   await expect(bar).toHaveClass(/awake/)
   await expect.poll(() => words('find-button')).toBe(1)
   await page.locator('#layers-button').tap()
-  // A touch on space calms it at once.
-  await page.touchscreen.tap(40, 200)
+  // A touch on space calms it at once. Where no name stands today, because that would be a choice.
+  const [x, y] = await page.evaluate(() => {
+    for (let y = 130; y < 560; y += 20) for (let x = 30; x < 300; x += 20) {
+      if ([[-15, 0], [15, 0], [0, -15], [0, 15]].every(([dx, dy]) => document.elementFromPoint(x + dx, y + dy)?.id === 'view')) return [x, y]
+    }
+    throw new Error('No empty spot')
+  })
+  await page.touchscreen.tap(x, y)
   await expect(bar).not.toHaveClass(/awake/, { timeout: 1500 })
 })
 
