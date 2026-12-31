@@ -67,6 +67,7 @@ test.describe('planets side by side', () => {
     await frames(page, 20)
     const [mercury, venus] = [await place(page, 'mercury'), await place(page, 'venus')]
     const between = (mercury.x + venus.x) / 2
+    await expect(page.locator('#dusk')).toBeHidden()
     expect(Math.max(...await brightness(page, [[between, mercury.y], [between, 150], [mercury.x, 150], [700, 150]]))).toBeLessThan(5)
   })
 

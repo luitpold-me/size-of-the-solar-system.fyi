@@ -110,7 +110,7 @@ test('the tour of the controls shows every view, points at what it explains, and
   const mode = () => page.evaluate(() => window.app.camera.mode)
   const stops: [string, string, string[]][] = [
     ['Names and dots', 'free', []], ['Moving around', 'free', []], ['Layers', 'top', ['layers-button']], ['Sizes', 'row', ['menu-button']],
-    ['The scale', 'free', ['scale']], ['Time', 'free', ['time-button']], ['Light', 'free', []], ['Find and menu', 'free', ['find-button', 'menu-button']],
+    ['The scale', 'free', ['scale']], ['Time', 'free', ['time-button']], ['Light', 'free', []], ['Search and menu', 'free', ['find-button', 'menu-button']],
   ]
   for (const [i, [name, way, controls]] of stops.entries()) {
     await expect(title(page)).toHaveText(name)
@@ -123,7 +123,7 @@ test('the tour of the controls shows every view, points at what it explains, and
   await back(page).click()
   await expect(title(page)).toHaveText('Light')
   await page.goBack()
-  await expect(title(page)).toHaveText('Find and menu')
+  await expect(title(page)).toHaveText('Search and menu')
   // The planets side by side have a stop here, so they do not end the tour.
   await page.keyboard.press('4')
   await expect(title(page)).toHaveText('Sizes')

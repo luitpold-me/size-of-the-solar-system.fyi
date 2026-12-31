@@ -30,6 +30,6 @@ test('in US units it is, too', async () => {
   for (let power = -6; power < 17; power += 0.037) {
     const { text, px } = usLine(10 ** power)
     expect(px * 10 ** power / kmOf(text), text).toBeCloseTo(1, 9)
-    expect(text).toMatch(/^[\d.,]+ (ft|miles?|(million|billion|trillion) miles|light-years?)$/)
+    expect(text).toMatch(/^([125](0*|(,?000)*|0{1,2}(,000)*)|0\.0*[125]) (ft|miles?|(million|billion|trillion) miles|light-years?)$/)
   }
 })

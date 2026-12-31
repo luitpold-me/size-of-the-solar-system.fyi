@@ -146,6 +146,7 @@ test('a line shows where a planet has been, and its whole orbit while it is poin
       return Math.max(...context.getImageData(0, 0, image.width, image.height).data.filter((_, i) => i % 4 === 2))
     }, shot)
   }
+  // Orbits are half as bright as names, because they only lead the eye.
   expect(await light(-12)).toBeGreaterThan(30)
   expect(await light(-12)).toBeGreaterThan(await light(-40))
   expect(await light(12)).toBeLessThan(12)
@@ -302,11 +303,11 @@ test('the date and the way back to today keep clear of the buttons', async ({ pa
   await page.hover('#menu-button')
   for (const [width, height] of [[1200, 800], [844, 360], [740, 360], [640, 360], [390, 780], [360, 640]]) {
     await page.setViewportSize({ width, height })
+    // On a phone, it gives way to the ruler until that has folded up.
+    await expect(page.locator('#away'), `${width} px`).toBeVisible({ timeout: 20_000 })
     await frames(page, 4)
     const over = await page.evaluate(() => {
       const sign = document.querySelector('#away')!.getBoundingClientRect()
-      // It gives way to the ruler while that is unfolded.
-      if (!document.querySelector('#away')!.checkVisibility({ visibilityProperty: true })) return []
       return ['#find-button svg', '#find-button span', '#time-button', '#menu-button', '#layers-button', '#title', '#scale .flag p'].filter((s) => {
         const b = document.querySelector(s)!.getBoundingClientRect()
         return Math.min(b.right, sign.right) - Math.max(b.left, sign.left) > 0.1 && Math.min(b.bottom, sign.bottom) - Math.max(b.top, sign.top) > 0.1
@@ -993,4 +994,71 @@ test('the sign with the date is as wide in every month, so nothing in it jumps a
     all.add(JSON.stringify(await left()))
   }
   expect([...all]).toHaveLength(1)
+})
+
+test('the line of the years always shows the year', async ({ page }) => {
+  await start(page, 'free')
+  await page.keyboard.press('t')
+  const line = page.getByRole('slider', { name: 'Year' })
+  const year = async () => Math.round(2000 + Number(await line.inputValue()) / 365.25)
+  // A date that is typed moves it.
+  await page.locator('#when').getByLabel('Date').fill('1977-09-05')
+  await expect.poll(year).toBe(1978)
+  // A drag that ends where it began is over, too.
+  await page.evaluate(() => window.app.setTime(36524))
+  const { x, y, width, height } = (await line.boundingBox())!
+  await page.mouse.move(x + width - 2, y + height / 2)
+  await page.mouse.down()
+  await page.mouse.move(x + width - 60, y + height / 2, { steps: 3 })
+  await page.mouse.move(x + width + 20, y + height / 2, { steps: 3 })
+  await page.mouse.up()
+  await expect.poll(year).toBe(2100)
+  await page.locator('#when').getByRole('button', { name: 'Today' }).click()
+  await expect.poll(year).toBeLessThan(2090)
+  // Afterward, the keys work as anywhere else, and the one that has opened the form closes it.
+  await page.mouse.click(x + width / 2, y + height / 2)
+  await page.keyboard.press('Space')
+  await expect(page.locator('#play')).toHaveAttribute('data-icon', 'play')
+  await page.keyboard.press('t')
+  await expect(page.locator('#when')).toBeHidden()
+  await page.keyboard.press('v')
+  await expect(page.locator('#menu')).toBeVisible()
+  await page.keyboard.press('v')
+  await expect(page.locator('#menu')).toBeHidden()
+})
+
+test('the wheel scrolls the time in a low window, and leaves space alone', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 420 })
+  await start(page, 'free')
+  await page.keyboard.press('t')
+  const sheet = page.locator('#when')
+  await expect(sheet).toBeVisible()
+  const height = () => page.evaluate(() => window.app.camera.height)
+  const before = await height()
+  await page.mouse.move((await sheet.boundingBox())!.x + 60, 200)
+  await page.mouse.wheel(0, 300)
+  await expect.poll(() => sheet.evaluate((el) => el.scrollTop)).toBeGreaterThan(40)
+  expect((await height()) / before).toBeCloseTo(1, 4)
+})
+
+test('the layers stay open while somebody turns the view, and go with everything else', async ({ page }) => {
+  await start(page, 'free')
+  const [menu, sheet] = [page.locator('#menu'), page.locator('#when')]
+  await page.keyboard.press('v')
+  await expect(menu).toBeVisible()
+  await drag(page, [400, 300], [560, 340])
+  await frames(page, 10)
+  await expect(menu).toBeVisible()
+  await page.mouse.click(400, 300)
+  await expect(menu).toBeHidden()
+  for (const [button, box] of [['#layers-button', menu], ['#time-button', sheet]] as const) {
+    await page.locator(button).click()
+    await expect(box).toBeVisible()
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+    await page.keyboard.press('u')
+    await expect(box).toBeHidden()
+    await expect(page.locator('body')).toHaveClass(/clean/)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('body')).not.toHaveClass(/clean/)
+  }
 })

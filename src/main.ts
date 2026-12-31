@@ -39,7 +39,7 @@ import { CENTER, GALACTIC } from './galactic.ts'
 import { groupOf, type GroupId } from './groups.ts'
 import { cross } from './elements.ts'
 import { flashFrom, radiusAt, type Flash } from './flash.ts'
-import { listen, type InputHandlers } from './input.ts'
+import { CLICK_PX, listen, type InputHandlers } from './input.ts'
 import { Labels, SEEN, type Box, type LabelId, type Placement } from './labels.ts'
 import { takeLists, type StarLists } from './lists.ts'
 import { Menu, type Settings } from './menu.ts'
@@ -132,8 +132,10 @@ async function start() {
   const dust = new Dust()
   scene.add(dust)
   const sound = new Sound()
-  /** Whether somebody asked their browser to save data. Then music only starts when they ask for it, too. */
+  /** Whether somebody asked their browser to save data. */
   const saveData = (navigator as { connection?: { saveData: boolean } }).connection?.saveData ?? false
+  /** Then music only starts when they ask for it, too, and until then it counts as off. */
+  let wanted = !saveData
   const music = new Music(nowPlaying, (on) => {
     menu.set('music', on)
     showStates()
@@ -315,7 +317,8 @@ async function start() {
   /** The pace that whoever only listens knows about, and the line that has said it. */
   const heard = { pace: '', line: null as HTMLElement | null }
   const speeds = () => (ages ? LEAPS : SPEEDS)
-  let t = now()
+  const loaded = now()
+  let t = loaded
   /** The date for everything that has one. Between the stars of other times, that is today. */
   const day = () => (ages ? now() : t)
   /** Position in the list of speeds, starting at 1. Negative runs backward. */
@@ -893,6 +896,7 @@ async function start() {
     gear = figure() ? 3 : 4
     t = now()
     document.documentElement.classList.add('ages')
+    menu.renew()
     measure()
     timeline.measure()
   }
@@ -914,6 +918,7 @@ async function start() {
     if (guide?.of.ages) guide = null
     if (panel?.kind === 'guide' && !guide) panel = null
     document.documentElement.classList.remove('ages')
+    menu.renew()
     if (!next) {
       // There is nothing left that they could be about.
       if (!panel && sheet === 'details') sheet = null
@@ -1863,8 +1868,16 @@ async function start() {
   /** On a phone, the title, the details, the menu, and the time are the same box at the lower edge, one at a time. The search covers everything. */
   const covered = () => layout === 'tall' && search.open
   const drawn = () => layout === 'tall' && (sheet !== null || menu.open || calendar.open)
-  const behind = ['#labels', '#ages', '#bar'].map((s) => $(s))
-  const below = ['#title', '#scale', '#center', '#away'].map((s) => $(s))
+  const behind = ['#labels', '#bar'].map((s) => $(s))
+  const below = ['#title', '#scale', '#ages', '#center', '#away'].map((s) => $(s))
+  const truth = $('#truth')
+  /** What is not true on the screen has to be said for as long as it is there, also while the title is behind something. */
+  function sayTruth() {
+    const says = !drawn() || clean ? '' : row ? tr('Not true: distances and light.') : ages && Math.abs(yearsNow()) >= SOON ? tr('Calculated from how the stars move today.') : ''
+    if (truth.textContent !== says) truth.textContent = says
+    truth.hidden = !says
+    document.body.classList.toggle('beside', camera.mode === 'row')
+  }
   /** What cannot be seen is not there for the keyboard either. */
   function cover(on = covered(), under = on || drawn()) {
     for (const el of behind) el.inert = on || clean
@@ -1873,6 +1886,7 @@ async function start() {
     $('#messages').inert = on
     panelBox.inert = clean
     document.body.classList.toggle('drawn', under)
+    sayTruth()
   }
 
   /** Nothing but space: no names, no lines, no controls. A tap, Escape, and all that opens something bring them back. */
@@ -1881,6 +1895,11 @@ async function start() {
   let wasAt: HTMLElement | null = null
   function setClean(on: boolean) {
     if (on === clean) return
+    if (on) {
+      if (calendar.open) when.hidePopover()
+      if (menu.open) menu.close(() => {})
+      search.close()
+    }
     clean = on
     const focused = document.activeElement
     if (on) wasAt = focused instanceof HTMLElement && focused.matches(':focus-visible') ? focused : null
@@ -2048,7 +2067,7 @@ async function start() {
     if (ages) return [mainButton('back', tr('Back to today'), goNow, 'back')]
     if (!from || from === name) return []
     const el = mainButton('back', from, () => history.back(), 'back')
-    el.ariaLabel = tr`Back to ${from}`
+    if (from !== tr('Back')) el.ariaLabel = tr`Back to ${from}`
     return [el]
   }
   /** On a phone, for whoever does not pull. */
@@ -2063,6 +2082,7 @@ async function start() {
     tellAddress(about)
     const { content, update } = titleFor(about.kind === 'none' ? surroundings() : about)
     document.body.classList.toggle('row', about.kind === 'row')
+    document.body.classList.toggle('beside', camera.mode === 'row')
     titleBox.classList.toggle('read', about.kind === 'guide')
     const points = about.kind === 'guide' ? guide!.of.stops[guide!.step].points : undefined
     const pointed = bar.querySelector('.here') !== null
@@ -2073,7 +2093,12 @@ async function start() {
     titleBox.ariaLabel = titleBox.querySelector('h1')!.textContent
     refreshTitle = () => (nameOf(topic()) === nameOf(about) ? update() : renderTitle())
     update()
-    if (low && speaks()) setLow(false)
+    const says = speaks()
+    // It cannot get smaller then.
+    grip.inert = says
+    if (low && says) setLow(false)
+    if (spoke && !says) doze(READ)
+    spoke = says
   }
 
   // Taken now, because later the address is another one.
@@ -2095,7 +2120,7 @@ async function start() {
     if (left) {
       history.replaceState(left, '')
       from = leftName
-      history.pushState({ entry: ++entry, from }, '', address)
+      history.pushState({ entry: ++entry, from, language }, '', address)
       kept.delete(entry)
       left = null
       unsaved = 1
@@ -2105,13 +2130,16 @@ async function start() {
 
   // ---- back and forward -------------------------------------------------------------------
   /** One place in the browser's history. All of it stays in the browser. */
-  interface Entry { entry: number; /** The name of the place before. */ from?: string; view?: string; guide?: { id: string; step: number; open: boolean } | null; /** Something is chosen, and its details, which would lie beside the view, are closed. */ closed?: boolean }
-  let { entry = 0, from = '' } = (history.state ?? {}) as Partial<Entry>
+  interface Entry { entry: number; /** The name of the place before, and in which language that is. */ from?: string; language?: string; view?: string; guide?: { id: string; step: number; open: boolean } | null; /** Something is chosen, and its details, which would lie beside the view, are closed. */ closed?: boolean }
+  /** The browser remembers names as somebody has read them. After another language was picked, they would be in the wrong one. */
+  const cameFrom = (at: Partial<Entry>) => (at.from && at.language !== language ? tr('Back') : at.from ?? '')
+  let { entry = 0 } = (history.state ?? {}) as Partial<Entry>
+  let from = cameFrom(history.state ?? {})
   // From now on, a place without a state is a link that somebody has just opened. Nothing is written there until it has been read.
   if (!history.state) history.replaceState({ entry }, '')
   /** Places that somebody left by going back or ahead. By then, the browser no longer lets us write to them. */
   const kept = new Map<number, Entry>()
-  const entryNow = (): Entry => (awaited ? { ...awaited, entry, from } : { entry, from, view: writeView(viewNow()), guide: guide && { id: guide.of.id, step: guide.step, open: panel?.kind === 'guide' }, closed: panel !== null && 'id' in panel && layout === 'wide' && sheet !== 'details' })
+  const entryNow = (): Entry => (awaited ? { ...awaited, entry, from, language } : { entry, from, language, view: writeView(viewNow()), guide: guide && { id: guide.of.id, step: guide.step, open: panel?.kind === 'guide' }, closed: panel !== null && 'id' in panel && layout === 'wide' && sheet !== 'details' })
   /** What the place that somebody is about to leave looks like, until the next one has its address, or nothing has changed by the end of the trip. */
   let left: Entry | null = null
   let leftName = ''
@@ -2164,6 +2192,7 @@ async function start() {
       return loadAges(() => goTo({ entry, view, guide: at, closed }))
     }
     if (menu.open) menu.close()
+    if (calendar.open) when.hidePopover()
     search.close()
     if (sheet && layout === 'tall') showSheet(null, false)
     quietly(() => {
@@ -2194,7 +2223,7 @@ async function start() {
     keep()
     entry = state.entry
     const at = kept.get(entry) ?? { ...state, entry }
-    from = at.from ?? ''
+    from = cameFrom(at)
     // From here on, the browser has it again.
     kept.delete(entry)
     history.replaceState(at, '')
@@ -2970,8 +2999,9 @@ async function start() {
   let due = 0
   /** Only of a mouse. After a tap, a phone goes on as if the finger were still there. */
   let hovers = false
-  /** These have to say what they are for as long as they are in view: what is not true to scale, what is calculated, and what goes on by itself. */
-  const speaks = () => row !== null || ages || ['ride', 'flash', 'guide'].includes(topic().kind)
+  /** These have to say what they are for as long as they are in view: what is not true to scale, what is calculated, what goes on by itself, and why something is not there. */
+  const speaks = () => camera.mode === 'row' || ages || ['ride', 'flash', 'guide', 'absent', 'orbit'].includes(topic().kind)
+  let spoke = false
   function setLow(on: boolean, by = 0, takes = true) {
     on &&= layout === 'tall' && !speaks() && !drawn()
     if (on === low) return by ? sink(titleBox, by) : undefined
@@ -3009,7 +3039,7 @@ async function start() {
   }
   function rest(takes = true) {
     due = 0
-    if (calendar.open || menu.open || hovers || bar.matches(':has(:focus-visible, .here)')) return
+    if (holds || calendar.open || menu.open || hovers || bar.matches(':has(:focus-visible, .here)')) return
     bar.classList.remove('awake')
     if (!pulledUp && !titleBox.matches(':has(:focus-visible)')) setLow(true, 0, takes)
   }
@@ -3031,7 +3061,15 @@ async function start() {
   })
   bar.addEventListener('focusin', (e) => { if ((e.target as Element).matches(':focus-visible')) rouse() })
   bar.addEventListener('focusout', () => doze())
-  addEventListener('pointerup', () => { if (bar.matches('.awake') || !low) doze() })
+  /** Nothing goes away below a finger. */
+  let holds = false
+  addEventListener('pointerdown', ({ target: on }) => { holds = on instanceof Element && on.closest('#title, #scale, #ages') !== null }, true)
+  for (const type of ['pointerup', 'pointercancel']) {
+    addEventListener(type, () => {
+      holds = false
+      if (bar.matches('.awake') || !low) doze()
+    })
+  }
   /** Space needs no words, and gets the room at once. */
   $('#view').addEventListener('pointerdown', () => {
     pulledUp = false
@@ -3062,7 +3100,7 @@ async function start() {
   const LOW_PX = 72
   /** Pulled down, it closes, and only the name is left. */
   const pullsDown = (box: HTMLElement, close: () => void) => pulls(box, {
-    can: (on: Element) => boxed() && on.closest('.body, form, .years, #time, a, input') === null,
+    can: (on: Element) => boxed() && on.closest('header, .grip, #moment') !== null,
     down(by: number) {
       pulledUp = false
       close()
@@ -3079,7 +3117,10 @@ async function start() {
       settings = s
       music.setMuted(!s.music)
       music.setVolume(s.volume)
-      if (changed === 'music') music.start()
+      if (changed === 'music') {
+        wanted = true
+        music.start()
+      }
       scene.brightNights = s.night
       scene.corners = s.corners
       sound.on = s.sound
@@ -3099,6 +3140,7 @@ async function start() {
     travel: () => openAges(),
     hide: () => setClean(true),
     playing: () => played,
+    silent: () => !wanted,
     opened(before) {
       // Some options load the page again.
       save(1)
@@ -3144,14 +3186,13 @@ async function start() {
   }
   function toggleMusic() {
     // It is on from the start, but silent until the first press. If this is the first one, somebody wants to hear it.
-    if (settings.music && !music.playing) return music.start()
-    menu.set('music', !settings.music)
+    menu.set('music', !settings.music || !music.playing)
   }
   $('#music').addEventListener('click', toggleMusic)
   for (const type of ['pointerup', 'touchend', 'click', 'keydown']) {
     addEventListener(type, (e) => {
       const own = (e.target instanceof Element && e.target.closest('#music')) || (e instanceof KeyboardEvent && e.key.toLowerCase() === 'm')
-      if (!own && !saveData) music.start()
+      if (!own && wanted) music.start()
     }, { capture: true, passive: true })
   }
   /** How far the view reaches, or will after the trip that is under way, in AU: as far from the Sun as it is, or as wide as it is. */
@@ -3241,12 +3282,12 @@ async function start() {
   const looks = node('div', 'looks', ...modeButtons)
   looks.role = 'group'
   looks.ariaLabel = tr('Look from')
-  // A tap on space closes what has opened from the bar, and on a phone the details, too. It does nothing else.
-  let closes = false
+  // A tap on space closes what has opened from the bar, and on a phone the details, too. It does nothing else. With a mouse, a drag ends in a click as well.
+  let closes: { x: number; y: number } | null = null
   const lies = () => calendar.open || menu.open || drawn()
-  addEventListener('pointerdown', ({ target: on }) => { closes = lies() && on instanceof Element && on.closest('#view, #labels') !== null }, true)
+  addEventListener('pointerdown', ({ target: on, x, y }) => { closes = lies() && on instanceof Element && on.closest('#view, #labels') ? { x, y } : null }, true)
   addEventListener('click', (e) => {
-    if (closes && e.detail) {
+    if (closes && e.detail && Math.hypot(e.x - closes.x, e.y - closes.y) <= CLICK_PX) {
       e.stopPropagation()
       if (menu.open) menu.close()
       else if (drawn()) {
@@ -3254,7 +3295,7 @@ async function start() {
         setLow(true)
       }
     }
-    closes = false
+    closes = null
   }, true)
   const [clock, when, timeButton] = [$('#clock'), $('#when'), $('#time-button')]
   const calendar = new Calendar(when, {
@@ -3272,8 +3313,7 @@ async function start() {
       if (guide) guide.dated = true
       goToDate(date)
       sound.play('go')
-      tellTime()
-      speak(clockTimes[0].textContent!)
+      sayTime()
       if (constellation) {
         seeFigure(constellation as FigureId)
         say(tr('This is where the Sun really was. The signs of horoscopes no longer match the constellations.'))
@@ -3288,7 +3328,7 @@ async function start() {
     today() {
       goNow()
       sound.play('go')
-      tellTime()
+      sayTime()
       showStates()
     },
   })
@@ -3299,7 +3339,10 @@ async function start() {
     if (opens) makeRoom('time')
     for (const b of [clock, timeButton]) b.ariaExpanded = String(opens)
     sound.play(opens ? 'open' : 'close')
-    if (!opens) doze()
+    if (opens) return
+    doze()
+    // The focus goes back to where it was, and that has to be there again.
+    cover(false, false)
   })
   when.addEventListener('toggle', () => {
     cover()
@@ -3328,6 +3371,7 @@ async function start() {
   const passOn = (from: HTMLElement, to: HTMLElement) => { if (document.activeElement === from) to.focus({ preventScroll: true }) }
   $('#now').addEventListener('click', () => {
     goNow()
+    sayTime()
     passOn($('#now'), timeButton)
   })
   $('#center').addEventListener('click', () => {
@@ -3350,10 +3394,10 @@ async function start() {
     menuButton.ariaExpanded = String(menu.open && menu.section !== 'Layers')
     layersButton.ariaExpanded = String(menu.open && menu.section === 'Layers')
     const note = $('#music')
-    const heard = settings.music ? 'music' : 'mute'
+    const heard = settings.music && wanted ? 'music' : 'mute'
     if (note.dataset.icon !== heard) {
       setIcon(note, heard)
-      note.ariaPressed = String(settings.music)
+      note.ariaPressed = String(heard === 'music')
     }
   }
 
@@ -3363,14 +3407,15 @@ async function start() {
   tip.hidden = true
   document.body.append(tip)
   const iconAt = (e: Event) => (e.target as Element).closest<HTMLElement>(layout === 'wide' ? '[data-icon], .stop[data-key]' : '[data-icon], .stop[data-key], .swarm')
-  /** Of the clock, not the date, which can be read there anyway. */
-  const wordsOf = (b: HTMLElement) => b.ariaLabel ?? (b.querySelector('.unseen') ?? b).textContent
+  const wordsOf = (b: HTMLElement) => b.ariaLabel ?? b.textContent
   function showTip(b: HTMLElement) {
     tip.replaceChildren(wordsOf(b), ...(b.dataset.key && settings.keys ? [node('kbd', '', tr(b.dataset.key))] : []))
     tip.hidden = false
     hint()
     const r = b.getBoundingClientRect()
-    const x = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, r.left + r.width / 2 - tip.offsetWidth / 2))
+    // Nor may that of the menu cover the button below it.
+    const end = b === menuButton ? layersButton.getBoundingClientRect().left : innerWidth
+    const x = Math.max(8, Math.min(end - tip.offsetWidth - 8, r.left + r.width / 2 - tip.offsetWidth / 2))
     // Above a button of the search is its field.
     const above = b.closest('#search') ? 0 : r.top - tip.offsetHeight - 8
     tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(above > 0 ? above : r.bottom + 8)}px)`
@@ -3414,8 +3459,14 @@ async function start() {
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return
     if (menu.open && key === 'escape') return menu.close()
-    // In the menu, the keys belong to its lists.
-    if (menu.has(e.target) || e.target instanceof HTMLInputElement) return
+    // What a key has opened, the same key closes, also from within.
+    if (settings.keys && !e.repeat && ((key === 'v' && menu.open && menu.section === 'Layers') || (key === 't' && calendar.open))) {
+      e.preventDefault()
+      return key === 'v' ? menu.close() : when.hidePopover()
+    }
+    // In the menu, the keys belong to its lists. A slider only needs those that move it.
+    const field = e.target instanceof HTMLInputElement && (e.target.type !== 'range' || /^(arrow|page|home|end|tab)/.test(key))
+    if (menu.has(e.target) || field) return
     if (tour !== null) {
       if (key === 'tab' || key === 'shift') return
       e.preventDefault()
@@ -3446,6 +3497,7 @@ async function start() {
         // The line goes, and the keyboard goes on beside it.
         const inside = $('#ages').contains(document.activeElement)
         goNow()
+        sayTime()
         if (inside) timeButton.focus({ preventScroll: true })
       }, h: overview, g: toGalaxy, l: toggleLight, m: toggleMusic, c: share, r: () => strayed() && recenter(), t: () => (calendar.open ? when.hidePopover() : calendar.show()), v: () => toggleMenu('Layers'), u: () => setClean(!clean), f: () => startFlash(inFocus() ?? 'sun'),
       escape: () => {
@@ -3516,10 +3568,16 @@ async function start() {
     // The title stands on the left, so the middle of the rest is a bit further right.
     return part(right * 0.1, 0, right, floor)
   }
-  /** How many km high the window is for each km on the shorter side of the free part. */
+  /** How high the box of a phone mostly is while it shows all about a name, px. */
+  const BOX = 210
+  /**
+   * How many km high the window is for each km on the shorter side of the free part. Links and the browser's history
+   * count on it, so on a phone it must not change while the box goes up and down.
+   */
   const tallness = () => {
     const { width, height } = freeArea()
-    return innerHeight / Math.min(width, height)
+    const free = layout === 'tall' && tour === null ? innerHeight - bar.offsetHeight - BOX - (ages || ride ? LINE : 0) : height
+    return innerHeight / Math.min(width, Math.max(LEAST, free))
   }
   // ---- the ruler --------------------------------------------------------------------------
   /** What fits into the height of the screen. All but the way to a star are diameters. The first ones get their place first. */
@@ -3802,6 +3860,12 @@ async function start() {
     measure()
     // Beside the view, the details may have opened by themselves. Nobody has asked for them to cover it.
     if (before === 'wide' && layout !== 'wide' && sheet === 'details') showSheet(null, false)
+    // In a drawer, there is always a name.
+    if (before && before !== 'tall' && layout === 'tall') {
+      dropped = null
+      unnamed = ''
+      refreshTitle()
+    }
     // These two open in another place.
     if ((before === 'tall') !== (layout === 'tall')) {
       if (menu.open) menu.close()
@@ -3831,6 +3895,11 @@ async function start() {
   // ---- every frame ------------------------------------------------------------------------
   /** The date stands in the sheet about the time, and in the sign beside the view while it is not the present. */
   const [clockTimes, clockSpeeds] = [[$('#moment time'), $('#clock time')], [$('#moment span'), $('#clock span')]]
+  /** For whoever only listens, when they go to another date. */
+  const sayTime = () => {
+    tellTime()
+    speak(clockTimes[0].textContent!)
+  }
   const tellTime = () => { for (const el of clockTimes) set(el, ages ? yearText() : dates[settings.clock].format(dateAt(t))) }
   /** In the time of the place where the visitor is. */
   const written = (hourCycle: Settings['clock']) => new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', hour: hourCycle === 'h12' ? 'numeric' : '2-digit', minute: '2-digit', hourCycle })
@@ -4184,7 +4253,6 @@ async function start() {
       if (isListed(name)) dropLine(name)
     }
 
-    // Behind the open menu no time passes, but its switches show at once.
     if (!ages) belts.draw(t, settings.belts && !chart, group(), aids, camera.height, Math.max(1, Math.abs(1 + toView([0, 0, 0], focus, basis)[2] * camera.k)) / pxPerKm, fade, f)
 
     if (!ages) smallMoons?.draw(t, settings.belts && !plain && !clean, rate() / DAY, (planet, km) => (km * pxPerKm) / (k * length(sub(system.position(planet, t), eye))), fade, f)
@@ -4324,6 +4392,8 @@ async function start() {
     })
   }
 
+  // Loading takes time, too.
+  if (t === loaded) t = now()
   let last = performance.now()
   let lastClock = Date.now()
   let sinceText = 1
@@ -4341,7 +4411,9 @@ async function start() {
     if (waiting && !camera.travels) waiting = false
     const speed = waiting ? 0 : ride ? (paused ? 0 : ride.speed) : rate()
     const step = ((Math.abs(speed) === 1 ? passed : dt) * speed) / DAY
-    t += step
+    // Added up, the pictures of a slow device would leave the present behind.
+    if (isNow()) t = now()
+    else t += step
     if (passage) {
       const { from, to } = passage
       const share = Math.min(1, (passage.seconds += dt) / PASSAGE_SECONDS)
@@ -4438,7 +4510,11 @@ async function start() {
       outgrow()
       if (unnamed !== nameOf(surroundings())) unnamed = ''
       $('#center').hidden = !strayed()
-      $('#away').hidden = isNow() || ages || ride !== null || flash !== null
+      // Beside a light, only another date has to be said. Its own clock runs in the title, and the way to today would end it.
+      const light = ride ?? flash
+      $('#away').hidden = ages || (light ? Math.abs(light.t0 - now()) < 1 : isNow())
+      $('#now').hidden = light !== null
+      sayTruth()
       refreshTitle()
       if (!camera.travels) left = null
       refreshSheet()

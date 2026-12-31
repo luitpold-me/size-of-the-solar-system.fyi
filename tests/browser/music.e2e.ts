@@ -166,8 +166,16 @@ test('whoever saves data has to ask for it', async ({ page }) => {
   await page.keyboard.press('h')
   await frames(page, 20)
   expect(await asked()).toEqual([])
-  await page.keyboard.press('m')
+  // It says so, and one press on the switch is enough.
+  const lever = page.getByRole('switch', { name: 'Music' })
+  await openMenu(page, 'Music')
+  await expect(lever).toHaveAttribute('aria-checked', 'false')
+  await lever.click()
+  await expect(lever).toHaveAttribute('aria-checked', 'true')
   await plays(page, SYSTEM)
+  await lever.click()
+  await expect(lever).toHaveAttribute('aria-checked', 'false')
+  await plays(page, '')
 })
 
 test('one track follows the other, and what is missing is skipped', async ({ page, quiet }) => {

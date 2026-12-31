@@ -234,6 +234,20 @@ test('loading the page again, or coming back from another one, changes nothing',
   await expect(title(page)).toHaveText('Solar System')
 })
 
+test('in another language, the line that leads back is not left in the old one', async ({ page }) => {
+  await start(page)
+  await search(page, 'saturn')
+  await expect(page.locator('#title .back')).toHaveText('Solar System')
+  await page.evaluate(() => localStorage.setItem('settings', JSON.stringify({ intro: false, language: 'vi' })))
+  await page.waitForTimeout(1500)
+  await page.reload()
+  await page.waitForFunction(() => window.app?.places.length)
+  await expect(title(page)).toHaveText('Sao Thổ')
+  await expect(page.locator('#title .back')).toHaveText('Quay lại')
+  await page.locator('#title .back').click()
+  await expect(title(page)).toHaveText('Hệ Mặt Trời')
+})
+
 test.describe('a link opened in a running page', () => {
   const jupiter = '#at=jupiter&view=top&km=5e6&turn=0,90'
   const saturn = '#at=saturn&view=top&km=5e6&turn=0,90'

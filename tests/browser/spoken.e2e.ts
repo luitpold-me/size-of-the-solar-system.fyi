@@ -8,8 +8,9 @@ test('a screen reader hears what others see pass by', async ({ page }) => {
   // The pace of time, but not the clock. Of two in a row, only the newer one counts.
   await page.keyboard.press('.')
   await expect(lines).toHaveText(['1 minute per second'])
+  // The way back to today leads to a date, too.
   await page.keyboard.press('n')
-  await expect(lines).toHaveText(['Real time'])
+  await expect(lines).toHaveText([new RegExp(String(new Date().getUTCFullYear())), 'Real time'])
   await page.evaluate(() => window.app.startRide('mars'))
   await expect(page.locator('#title')).toContainText('Sunlight to Mars')
   // Venus is 5.9 to 6.1 light-minutes from the Sun, and Earth 8.2 to 8.5.

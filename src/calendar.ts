@@ -75,6 +75,8 @@ export class Calendar {
   private readonly on: Actions
   private seen: { id: string; name: string } | null = null
   private sliding = false
+  /** Somebody looks for a sign. Then the date is a question, and space stays where it is until they follow the answer. */
+  private signs = false
 
   constructor(root: HTMLElement, on: Actions) {
     this.root = root
@@ -99,13 +101,14 @@ export class Calendar {
     })
     form.addEventListener('input', () => this.look())
     // Whoever types a date sees it behind the form, as soon as it is one.
-    form.addEventListener('change', () => this.leave(undefined, false))
+    form.addEventListener('change', () => { if (!this.signs) this.leave(undefined, false) })
     line.addEventListener('input', () => {
       this.sliding = true
       on.slide(Number(line.value))
       this.fill()
     })
-    line.addEventListener('change', () => { this.sliding = false })
+    // Not every browser says that something has changed if a drag ends where it began.
+    for (const type of ['change', 'pointerup', 'touchend', 'blur']) line.addEventListener(type, () => { this.sliding = false })
     const now = mainButton('now', tr('Today'), () => {
       on.today()
       this.fill()
@@ -128,6 +131,7 @@ export class Calendar {
 
   /** Opens it at the date on the screen, or goes to another one first. With what the Sun stands in front of by then, for whoever has asked for that. */
   show(asked: number | null = null, sign = false) {
+    this.signs = sign
     this.root.classList.toggle('zodiac', sign)
     if (asked !== null) this.on.go(asked)
     if (this.open) this.fill()
@@ -138,7 +142,7 @@ export class Calendar {
 
   /** While time runs, all of it goes along, except where somebody types. */
   follow() {
-    if (this.open && !this.sliding && !this.root.contains(document.activeElement)) this.fill()
+    if (this.open && !this.sliding && !this.signs && !this.root.contains(document.activeElement)) this.fill()
   }
 
   private fill() {
@@ -157,6 +161,7 @@ export class Calendar {
     // Whoever compares with a published time has to know which one this is.
     this.note.textContent = tr`From 1950 to 2100, by your clock (${zoneOf(t ?? this.on.now())}).`
     this.line.ariaValueText = dayText(t ?? this.on.now())
+    if (t !== null && !this.sliding) this.line.value = String(t)
     this.seen = t === null ? null : this.on.behind(t)
     this.sun.hidden = !this.seen
     this.sun.textContent = this.seen ? tr`The Sun in ${this.seen.name}` : ''

@@ -16,6 +16,8 @@
   --above: 66px;
   /* How high the drawer of a phone is. The script knows. */
   --drawer: 0px;
+  /* How wide the scale of a phone is in its corner. */
+  --flag: 128px;
   /* What opens at the side. */
   --side: 380px;
   /* What stands in space lets a little of it through. A box to read lets less. */
@@ -125,6 +127,8 @@ input { -webkit-user-select: text; user-select: text; }
 #bar > button > :is(svg, small, span) { transition: opacity 0.35s, translate 0.35s var(--snap); }
 #layers-button { position: absolute; right: var(--right); top: 100%; }
 #layers-button[aria-expanded='true']::before { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* What is open covers it. */
+#find-button[aria-expanded='true'] { background: none; }
 #find-button { display: flex; flex: 0 1 var(--side); align-items: center; justify-content: start; gap: 14px; margin-right: auto; padding: 0 22px; font-size: 17px; }
 /* At rest, only the icons are left. What cannot be seen does not catch a finger either. */
 #bar:not(.awake)::before, #bar:not(.awake) #layers-button::before, #bar:not(.awake) :is(small, span) { opacity: 0; }
@@ -135,6 +139,9 @@ input { -webkit-user-select: text; user-select: text; }
 #bar:not(.awake) #find-button > svg { box-sizing: content-box; margin: calc((20px - var(--bar)) / 2) -22px; padding: calc((var(--bar) - 20px) / 2) 22px; pointer-events: auto; }
 /* Softly enough that there is no line. On black space, nobody sees it. */
 #dusk { position: fixed; inset: 0 0 auto; height: calc(240px + var(--high)); background: linear-gradient(rgb(0 0 0 / 0.7), rgb(0 0 0 / 0.66) 10%, rgb(0 0 0 / 0.58) 20%, rgb(0 0 0 / 0.47) 32%, rgb(0 0 0 / 0.33) 45%, rgb(0 0 0 / 0.19) 60%, rgb(0 0 0 / 0.08) 77%, rgb(0 0 0 / 0.02) 90%, transparent); pointer-events: none; }
+/* The planets side by side are there to be compared, so nothing makes one of them darker. The glass behind the icons stays instead. */
+.beside #dusk { display: none; }
+.beside #bar::before, .beside #bar #layers-button::before { opacity: 1 !important; visibility: visible !important; }
 
 /* Leads back once somebody has moved or turned the view. */
 #center { position: fixed; right: var(--right); bottom: var(--zone); z-index: 1; display: flex; align-items: center; gap: 10px; width: auto; height: 46px; padding: 0 18px; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
@@ -169,6 +176,8 @@ input { -webkit-user-select: text; user-select: text; }
 #when { overflow: auto; overscroll-behavior: contain; }
 #when header { margin-bottom: -6px; }
 #when > :not(header, .grip) { margin-inline: 20px; }
+/* Among the stars there are only years, and those have a line of their own. */
+.ages #when:not(.zodiac) :is(.years, form) { display: none; }
 #moment { font-size: 26px; font-weight: 200; line-height: 1.3; }
 #moment span { display: block; color: var(--dim); font-size: 15px; font-weight: 400; }
 #time, .looks { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--edge-line); }
@@ -204,8 +213,7 @@ body:has(> #search:not([hidden])) :is(#title, .flag.near p) { visibility: hidden
 #search input { flex: none; display: block; width: 100%; height: 60px; padding: 0 60px 0 calc(var(--pad) + 34px); border: 0; border-bottom: 1px solid #fff; border-radius: 0; outline: 0; background: none; color: var(--ink); caret-color: var(--signal); font: 300 26px/1 var(--face), system-ui, sans-serif; }
 #search input:focus { border-color: var(--signal); }
 #search input::placeholder { color: var(--dim); opacity: 1; }
-#search > .close { position: absolute; right: calc(var(--pad) - 13px); top: 8px; display: none; width: 44px; height: 44px; }
-#search input:not(:placeholder-shown) ~ .close { display: grid; }
+#search > .close { position: absolute; right: calc(var(--pad) - 13px); top: 8px; width: 44px; height: 44px; }
 .lists { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; font-size: 16px; }
 .lists:has(> .shelves:not([hidden]) > .head) { scroll-padding-top: 82px; }
 /* Where the bar of the lists takes 6 px, what is beside it stays in line with everything else. */
@@ -353,7 +361,7 @@ sup a:last-child { padding-right: 9px; }
 .flag b { font-weight: 600; }
 .flag i { height: 7px; border: solid currentColor; border-width: 0 2px 2px; }
 .way .flag i { display: none; }
-/* The years among the stars, in the place of the ruler, also for those who have switched that off. */
+/* The years among the stars, in the place of the ruler. */
 #ages, .ages #scale { visibility: hidden; }
 .ages #ages { visibility: visible; }
 #ages .flag p { left: 0; width: max-content; min-width: 144px; padding-inline: 10px; translate: -50%; }
@@ -588,11 +596,11 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .low #title { align-content: center; height: calc(72px + var(--low)); padding-block: 8px var(--low); }
   .low #title > :not(h1, .grip) { display: none; }
   #title > .back { margin-top: -2px; }
-  .low #title h1 { padding: 0 128px 0 0; font-size: min(28px, (100vw - 160px) / (var(--chars) * 0.55)); line-height: 34px; text-indent: 0; }
+  .low #title h1 { padding: 0 var(--flag) 0 0; font-size: min(28px, (100vw - var(--flag) - 32px) / (var(--chars) * 0.55)); line-height: 34px; text-indent: 0; }
 
   #menu, #when, #panel { max-height: calc(100dvh - var(--top) - var(--bar) - 22px); padding: 22px 0 var(--low); animation: none; }
-  .drawn :is(#title, #scale, #center, #away) { visibility: hidden; }
-  :is(#menu, #when, #panel) > :is(header, .grip) { touch-action: none; }
+  .drawn :is(#title, #scale, #ages, #center, #away) { visibility: hidden; }
+  :is(#menu, #when, #panel) > :is(header, .grip, #moment) { touch-action: none; }
   :is(#menu, #when) header { min-height: 48px; padding: 0 calc(var(--in) - 12px); }
   #menu header .back:not([hidden]) { margin-left: 0; }
   .close { order: -1; }
@@ -610,7 +618,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* The keyboard of the phone comes from below, so the field and its list begin at the upper edge. */
   #search { --pad: max(20px, (100vw - 640px) / 2); --line: 47px; inset: 0; width: auto; max-height: none; padding-top: var(--high); animation: words 0.25s; }
   #search > .icon { top: calc(16px + var(--high)); }
-  #search > .close { top: calc(4px + var(--high)); display: grid; }
+  #search > .close { top: calc(4px + var(--high)); }
   #search input { height: 52px; font-size: 20px; font-weight: 400; }
   /* The end of the list has to come out from behind the keyboard. */
   #search input:focus ~ .lists { padding-bottom: 40dvh; }
@@ -626,30 +634,48 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .moves .flag::before { transition: opacity 0.24s; }
   .small { pointer-events: none; }
   .small :is(.tape, .ticks, .stop), .small .flag::before { opacity: 0; }
-  .small .tape { clip-path: inset(0 0 0 calc(100% - 128px)); }
+  .small .tape { clip-path: inset(0 0 0 calc(100% - var(--flag))); }
   .small .track { pointer-events: none; }
-  .small .flag p { width: 128px; height: 52px; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); color: #fff; translate: calc(50vw - 56px) 65px; }
-  .low .small .flag p { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; translate: calc(50vw - 56px) 128px; }
+  .small .flag p { width: var(--flag); height: 52px; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); color: #fff; translate: calc(50vw + 72px - var(--flag)) 65px; }
+  .low .small .flag p { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; translate: calc(50vw + 72px - var(--flag)) 128px; }
   /* It goes on beyond both edges, so it sinks into the dark there, and an arrow points that way. */
   .moves::before, .moves::after { content: ''; position: absolute; inset: 0 auto 0 0; z-index: 1; width: 80px; pointer-events: none; transition: opacity 0.2s;
     background: linear-gradient(to bottom right, transparent 50%, #fff 51%) 4px 23px / 6px 6px no-repeat, linear-gradient(to top right, transparent 50%, #fff 51%) 4px 29px / 6px 6px no-repeat, linear-gradient(90deg, #000 12px, transparent); }
   .moves::after { left: auto; right: 0; scale: -1 1; }
   :is(.small, .lowest)::before, :is(.small, .highest)::after { opacity: 0; }
   .stop.waits { z-index: 2; }
-  .row #scale { visibility: hidden; }
+  .beside #scale { visibility: hidden; }
   /* The row has no layers but its names, which stand there. */
-  .row #layers-button { display: none; }
+  .beside #layers-button { display: none; }
+
+  /* In the place of the words beside the search, which belong to nobody while something is open. */
+  #truth { position: fixed; left: calc(var(--left) + 52px); right: calc(var(--right) + 128px); top: var(--high); z-index: 2; display: grid; align-content: center; height: var(--bar); font-size: 13px; line-height: 1.2; pointer-events: none; }
+  body:has(#truth:not([hidden])) #find-button span { visibility: hidden; }
 
   /* These two stand on the drawer, and the ruler goes before them. */
   #away { left: 0; top: auto; bottom: var(--drawer); translate: none; transition: bottom 0.35s var(--snap); }
   #away button { padding: 0 11px; font-size: 14px; }
   #clock { padding-left: 16px !important; }
   #clock time::before { content: none; }
-  body:has(#scale.moves:not(.small)):not(.row) #away { visibility: hidden; }
+  body:has(#scale.moves:not(.small)):not(.beside) #away { visibility: hidden; }
+  /* Above the line of a ride and its flag. */
+  body:has(#scale.way) #away { bottom: calc(var(--drawer) + var(--ruler) + 59px); }
   #center { right: 0; bottom: calc(var(--drawer) + var(--ruler)); transition: bottom 0.35s var(--snap); }
-  .row #center, .low:has(#scale.small) #center { bottom: var(--drawer); }
-  /* Beside the button for the layers. */
+  .beside #center, .low:has(#scale.small) #center { bottom: var(--drawer); }
+  /* Beside the button for the layers, and above whatever is open. */
   #messages { padding-inline: 70px; }
+  .drawn #messages { z-index: 5; }
+
+  /* A phone whose page somebody has enlarged to twice its size. Then there is less room than any phone has. */
+  @media (max-width: 299px) {
+    #find-button span, #time small { display: none; }
+    .low .small { visibility: hidden; }
+    .low #title h1 { overflow: hidden; padding: 0; font-size: max(18px, min(28px, (100vw - 32px) / (var(--chars) * 0.55))); text-overflow: ellipsis; white-space: nowrap; }
+  }
+  @media (max-height: 420px) {
+    #title { overflow: auto; max-height: calc(100dvh - var(--top)); }
+    body:not(.low) #scale { visibility: hidden; }
+  }
   .tour { font-size: 16px; }
 }
 @keyframes words { from { opacity: 0; } }
@@ -663,6 +689,8 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #search > .close { top: 2px; }
   :is(#menu, #when) header { min-height: 48px; }
   :is(#menu, #when) header :is(h1, h2) { font-size: 24px; }
+  #time > button { gap: 5px; padding: 0 2px; }
+  #time small { font-size: 14px; }
   #menu, #when { max-height: calc(100dvh - var(--top) - var(--zone)); }
   #title { max-width: calc(var(--side) - 20px); }
   #title .huge { font-size: min(46px, 14vh, (var(--side) - 40px) / (var(--chars) * 0.55)); }
@@ -716,9 +744,12 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .swatch::before { forced-color-adjust: none; }
   summary::after { forced-color-adjust: none; color: CanvasText; }
   .switch i { border: 1px solid; }
+  .years input { forced-color-adjust: none; background-image: linear-gradient(CanvasText 0 0); }
+  .years input::-webkit-slider-thumb { background: Highlight; }
+  .years input::-moz-range-thumb { background: Highlight; }
   .switch i::before { forced-color-adjust: none; background: CanvasText; }
   .switch[aria-checked='true'] i::before { background: Highlight; }
-  #found [aria-selected='true'], .text[aria-pressed='true'], .ways button[aria-pressed='true'], .entry[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  #found [aria-selected='true'], .text[aria-pressed='true'], .ways button[aria-pressed='true'], .looks [aria-pressed='true'], .entry[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   @media (hover: hover) { :is(.entry, .shelf):hover { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
   .entry[aria-current] small { color: inherit; }
   #search > .icon { color: CanvasText; }

@@ -64,9 +64,12 @@ const KEYS: [string, string][] = [
   ['W A S D', tr('Fly, with Shift for more speed')], ['Q E', tr('Fly down and up, or turn the tilted view')], [tr('Arrows'), tr('Move or turn')], ['+ −', tr('Zoom, like the ruler at the bottom')],
   ['H', tr('Whole system')], ['G', tr('Whole galaxy')], [`/ ${MOD} K`, tr('Find an object')], ['L', tr('Ride the light')], ['F', tr('Flash of light from what is in focus')], ['M', tr('Music on and off')], ['C', tr('Share this view')], ['U', tr('Nothing but space')], [tr('Space'), tr('Pause')], [', .', tr('Slower, faster')], ['Page Up Page Down', tr('Next mark and mark before, on the line of the years')], ['N', tr('Back to today')], ['T', tr('Time, and other dates')], ['V', tr('Layers, or what you see')], ['R', tr('Center the view')], ['Esc', tr('Close, let go, or open this menu')],
 ]
+/** Only a narrow or upright screen has it. */
+const BOX = tr('The box below')
+const boxed = () => getComputedStyle(document.documentElement).getPropertyValue('--layout') === 'tall'
 const GESTURES: [string, string][] = [
   [tr('Tap a name'), tr('Go there')], [tr('Tap it again, or beside it'), tr('Let go of it')], [tr('One finger'), tr('Turn around the object, or move the map')], [tr('Pinch'), tr('Zoom to the object, or to the closest one')], [tr('Double tap'), tr('Zoom in')],
-  [tr('Two fingers'), tr('Slide or turn')], [tr('Scale'), tr('Touch it and slide to zoom')], [tr('The box below'), tr('Pull it up for details, and down for space')], [tr('Center'), tr('Back to the object, upright')],
+  [tr('Two fingers'), tr('Slide or turn')], [tr('Scale'), tr('Touch it and slide to zoom')], [BOX, tr('Pull it up for details, and down for space')], [tr('Center'), tr('Back to the object, upright')],
 ]
 
 /** A work, its address, a word between, and who made it, with their address. */
@@ -98,6 +101,8 @@ export interface MenuActions {
   hide(): void
   /** What is playing, and who made it. Empty while it is silent. */
   playing(): string
+  /** Whether music waits until somebody asks for it, although it is on. */
+  silent(): boolean
   /** `before` is whether it was open already, with something else. */
   opened(before: boolean): void
   /** Just before it closes. */
@@ -160,6 +165,11 @@ export class Menu {
     const before = this.open
     if (!before) this.dialog.show()
     this.on.opened(before)
+  }
+
+  /** Among the stars there are other layers. */
+  renew() {
+    if (this.open && this.section === 'Layers') this.go('Layers', false)
   }
 
   /** Another track has begun while the list may be open. */
@@ -234,13 +244,13 @@ export class Menu {
     try {
       localStorage.setItem(KEY, JSON.stringify(this.settings))
     } catch { /* Works until the page closes. */ }
+    this.on.settings(this.settings, key)
     // The view and the keyboard can switch some of them, too.
     for (const el of this.body.querySelectorAll<HTMLButtonElement>('.switch')) el.ariaChecked = String(this.isOn(el.name.split(' ') as Lever[]))
-    this.on.settings(this.settings, key)
   }
 
   private isOn(keys: Lever[]) {
-    return keys.some((key) => this.settings[key])
+    return keys.some((key) => this.settings[key] && !(key === 'music' && this.on.silent()))
   }
 
   private switch({ keys, name, text }: Switch) {
@@ -343,7 +353,7 @@ export class Menu {
   private controls() {
     const row = (key: Node | string, text: string) => node('div', '', node('dt', '', key), node('dd', '', text))
     if (!touch()) return [node('dl', '', ...KEYS.map(([key, text]) => row(key, text)))]
-    return [node('dl', '', ...GESTURES.map(([key, text]) => row(key, text)))]
+    return [node('dl', '', ...GESTURES.filter(([key]) => key !== BOX || boxed()).map(([key, text]) => row(key, text)))]
   }
 
   private tours() {

@@ -1131,7 +1131,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   }
   if (EGGS[id]) notes.push(EGGS[id])
   notes.push(...more)
-  if (WITH_DOTS.has(id)) notes.push({ text: tr('Moons whose size nobody has measured are dots. These appear from farther away, unless small bodies are switched off in the menu, and mark places, not sizes or brightnesses.'), source: ['horizons'] })
+  if (WITH_DOTS.has(id)) notes.push({ text: tr('Moons whose size nobody has measured are dots. These appear from farther away, unless small bodies are switched off among the layers, and mark places, not sizes or brightnesses.'), source: ['horizons'] })
   if (b.faces) notes.push({ text: tr`A steady rotation would not keep it facing ${info(parent!).name} exactly. So only its axis is from the published one, and the side that faces ${info(parent!).name} follows from its position.`, source: [b.from.spin!, 'horizons'] })
   const shape = SHAPES[id]
   if (shape) {

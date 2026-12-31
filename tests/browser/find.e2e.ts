@@ -165,7 +165,7 @@ test('beside a wide view, the search goes when somebody goes on there', async ({
   await field(page).evaluate((el: HTMLElement) => el.blur())
   await page.locator('.shelves h2').click()
   await expect(page.locator('#search')).toBeVisible()
-  await page.locator('#find-button svg').click()
+  await page.locator('#search .close').click()
   await expect(page.locator('#search')).toBeHidden()
   await page.locator('#find-button svg').click()
   await page.mouse.click(1000, 500)
@@ -339,6 +339,7 @@ test.describe('on a phone', () => {
 })
 
 test('the wheel scrolls the lists, and the view behind them stays where it is', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 680 })
   await start(page, 'free')
   const before = await eyeFrom(page, 'jupiter')
   await page.locator('#find-button svg').click()
@@ -520,7 +521,7 @@ test('the search leaves no half of a number on the ruler', async ({ page }) => {
   await expect(says).toBeVisible()
   await page.locator('#find-button svg').click()
   await expect(says).toBeHidden()
-  await page.locator('#find-button svg').click()
+  await page.locator('#search .close').click()
   await expect(says).toBeVisible()
 })
 

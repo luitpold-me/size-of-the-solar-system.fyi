@@ -125,7 +125,11 @@ export class Scale {
       this.held = this.wanted = null
       this.fold()
     })
-    addEventListener('pointercancel', (e) => { if (this.held?.id === e.pointerId) this.held = this.wanted = null })
+    addEventListener('pointercancel', (e) => {
+      if (this.held?.id !== e.pointerId) return
+      this.held = this.wanted = null
+      this.fold()
+    })
     root.addEventListener('focusin', (e) => { if ((e.target as Element).matches(':focus-visible')) this.unfold() })
     root.addEventListener('focusout', () => this.fold())
     root.addEventListener('click', (e) => {
@@ -310,7 +314,11 @@ export class Scale {
     const km = formatKm(this.km)
     const [length, line] = this.texts
     const { text, px } = this.way ? { text: km, px: 0 } : lineFor(this.km / innerHeight)
-    if (length.textContent !== text) length.textContent = text
+    if (length.textContent !== text) {
+      length.textContent = text
+      // Folded up, it is as wide as its words, and the name beside it gets the rest. Counted, because measuring would cost a layout.
+      document.documentElement.style.setProperty('--flag', `${Math.max(128, 8 * text.length + 20)}px`)
+    }
     line.style.width = `${px.toFixed(1)}px`
     for (const { mark, el } of this.marks) el.ariaCurrent = mark.name === stop ? 'true' : null
     const { track, way } = this

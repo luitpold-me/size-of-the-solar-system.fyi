@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import type { BodyId } from '../../src/bodies.ts'
 import { expect, frames, openMenu, place, start, test, title } from './app.ts'
 
 // On a phone, one box at the lower edge has the name, what is chosen, its details, the menu, and the time.
@@ -7,7 +8,7 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
 const box = (page: Page) => page.locator('#title')
 const high = async (page: Page) => (await box(page).boundingBox())!.height
-const select = (page: Page, id: 'saturn' | 'titan' | 'jupiter' | 'voyager1') => page.evaluate((id) => window.app.select(id), id)
+const select = (page: Page, id: BodyId) => page.evaluate((id) => window.app.select(id), id)
 /** Only the name is left, and the scale beside it. */
 const isLow = (page: Page) => expect.poll(() => high(page)).toBe(72)
 const isUp = (page: Page) => expect.poll(() => high(page)).toBeGreaterThan(120)
@@ -124,6 +125,16 @@ test('what has to say something stays open', async ({ page }) => {
   await expect(box(page)).toContainText('Not true: distances and light.')
   await page.waitForTimeout(5000)
   await expect(box(page).locator('.far')).toBeVisible()
+  // Also while something else is in the place of the box, with the planets still above it.
+  for (const button of ['#time-button', '#menu-button']) {
+    await page.locator(button).tap()
+    await expect(box(page)).toBeHidden()
+    await expect(page.locator('#truth')).toHaveText('Not true: distances and light.')
+    await expect(page.locator('#truth')).toBeVisible()
+  }
+  await page.keyboard.press('Escape')
+  await expect(box(page).locator('.far')).toBeVisible()
+  await expect(page.locator('#truth')).toBeHidden()
 })
 
 test('at rest, only icons are left at the upper edge, and a touch brings their words', async ({ page }) => {
@@ -261,3 +272,113 @@ test('nothing in space shines through on top of it', async ({ page }) => {
   }, [x, y, width, height])
   expect(over).toEqual([])
 })
+
+test('loading the page again shows the map at the same size, whether the box is up or down', async ({ page }) => {
+  // So low that the free part is less high than it is wide.
+  await page.setViewportSize({ width: 375, height: 553 })
+  await start(page)
+  await select(page, 'mars')
+  await isUp(page)
+  const size = () => page.evaluate(() => window.app.camera.height)
+  await expect.poll(() => page.evaluate(() => window.app.camera.travels)).toBe(false)
+  const before = await size()
+  for (let i = 0; i < 2; i++) {
+    await page.touchscreen.tap(40, 130)
+    await isLow(page)
+    // Once a second, the view is written down.
+    await page.waitForTimeout(1500)
+    await page.reload()
+    await page.waitForFunction(() => window.app?.complete)
+    await expect(title(page)).toHaveText('Mars')
+    expect((await size()) / before).toBeCloseTo(1, 2)
+  }
+})
+
+test('nothing goes away while a finger holds it', async ({ page }) => {
+  await start(page, 'free')
+  await select(page, 'saturn')
+  await isUp(page)
+  await pull(page, '#title h1', -60, false)
+  await page.waitForTimeout(6000)
+  await isUp(page)
+  await page.evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, isPrimary: true, clientY: 0 })))
+  await expect(page.locator('#panel')).toBeVisible()
+})
+
+test('the box says why a probe is no longer there', async ({ page }) => {
+  await start(page, 'free')
+  await page.evaluate(() => window.app.setTime((Date.UTC(2017, 8, 14) - Date.UTC(2000, 0, 1, 12)) / 864e5))
+  await select(page, 'cassini')
+  await expect(title(page)).toHaveText('Cassini')
+  // By itself, because a tap on space would let go of it.
+  await expect.poll(() => high(page), { timeout: 15_000 }).toBe(72)
+  await page.evaluate(() => window.app.setTime((Date.UTC(2017, 8, 16) - Date.UTC(2000, 0, 1, 12)) / 864e5))
+  await isUp(page)
+  await page.waitForTimeout(5000)
+  await expect(box(page).getByText(/burned up/)).toBeVisible()
+})
+
+test('a ruler that the system has taken the finger from folds up again', async ({ page }) => {
+  await start(page, 'free')
+  await page.evaluate(() => window.app.setTime(-3500))
+  await expect(page.locator('#scale.small')).toHaveCount(1, { timeout: 15_000 })
+  await page.locator('#scale .flag p').evaluate((el) => {
+    const finger = (type: string) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, isPrimary: true, pointerType: 'touch', clientX: 340, clientY: 800 }))
+    finger('pointerdown')
+    finger('pointercancel')
+  })
+  await expect(page.locator('#scale.small')).toHaveCount(0)
+  await expect(page.locator('#scale.small')).toHaveCount(1, { timeout: 15_000 })
+  await expect(page.locator('#away')).toBeVisible()
+})
+
+test('a tablet that is turned upright has a name in its drawer', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 700 })
+  await start(page, 'free')
+  await select(page, 'mars')
+  await expect(title(page)).toHaveText('Mars')
+  await expect(async () => {
+    await page.keyboard.press('Escape')
+    await expect(box(page)).toBeHidden({ timeout: 1000 })
+  }).toPass()
+  await page.setViewportSize({ width: 700, height: 900 })
+  await expect(box(page)).toBeVisible()
+  await expect(title(page)).not.toBeEmpty()
+})
+
+test('the planets side by side say what is not true there, however somebody gets to them', async ({ page }) => {
+  await start(page, 'free')
+  const says = box(page).getByText('Not true: distances and light.')
+  await expect.poll(() => high(page), { timeout: 15_000 }).toBe(72)
+  await page.keyboard.press('4')
+  await expect(says).toBeVisible()
+  // Each planet has its name at the edge, so nothing else may stand there.
+  for (const id of ['#scale', '#layers-button']) await expect(page.locator(id)).toBeHidden()
+  await page.keyboard.press('3')
+  await expect(says).toBeHidden()
+  await expect(page.locator('#layers-button')).toBeVisible()
+  await openMenu(page, 'Tours')
+  await page.getByRole('button', { name: /^Views and controls/ }).click()
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click()
+  await expect(title(page)).toHaveText('Sizes')
+  await expect(box(page).getByText('The distances and the light are not true here.')).toBeVisible()
+  for (const id of ['#scale', '#layers-button']) await expect(page.locator(id)).toBeHidden()
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(page.locator('#scale')).toBeVisible()
+})
+
+test('what a layer has to say is in front of the layers', async ({ page }) => {
+  await start(page, 'free')
+  await select(page, 'earth')
+  await openMenu(page, 'Layers')
+  await page.getByRole('switch', { name: 'Satellites' }).tap()
+  const status = page.locator('#status')
+  await expect(status).toContainText('not how large', { timeout: 20_000 })
+  expect(await status.evaluate((el) => {
+    const { left, bottom, width } = el.getBoundingClientRect()
+    // Messages let every touch through.
+    el.parentElement!.style.pointerEvents = el.style.pointerEvents = 'auto'
+    return el.contains(document.elementFromPoint(left + width / 2, bottom - 4))
+  })).toBe(true)
+})
+

@@ -50,7 +50,7 @@ async function draw(page: Page, path: string, name: string, words: string, file:
   await page.waitForFunction(() => window.app?.complete)
   // In so wide a window, the details open by themselves.
   if (await page.locator('#panel').isVisible()) await page.locator('#panel .close').click()
-  // Only the title stays, with its line to what it names. The controls keep their room, so that the view stays as it is.
+  // Only the title stays. The controls keep their room, so that the view stays as it is.
   await page.addStyleTag({ content: `
     #bar, #dusk, #away, #scale, #messages, #center, #title :is(.act, .back) { visibility: hidden !important; }
     #title { bottom: 0 !important; left: 64px !important; }

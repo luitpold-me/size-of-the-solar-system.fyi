@@ -376,9 +376,8 @@ test('a date leads to its constellation from anywhere, and Back leads to where s
   await expect(page.locator('#labels .label.seen:text-is("Sun")')).toBeVisible()
   await expect(page).toHaveURL(/taurus/)
   await page.goBack()
-  // The date had changed there first, while it was picked.
   await expect(title(page)).toHaveText('ISS')
-  await expect(page.locator('#clock')).toContainText('Jun 12, 1990')
+  await expect(page.locator('#clock')).toContainText(String(new Date().getUTCFullYear()))
   // The same for a tour that starts today.
   await page.goto('/#at=cassini&view=free&km=0.1&turn=30,20&card=cassini&time=2010-06-01T00:00:00Z')
   await expect(title(page)).toHaveText('Cassini', { timeout: 30000 })
@@ -386,6 +385,28 @@ test('a date leads to its constellation from anywhere, and Back leads to where s
   await page.getByRole('button', { name: /^Eight planets/ }).click()
   await expect(title(page)).toHaveText('The Sun')
   await expect.poll(() => page.evaluate(() => Math.hypot(...window.app.eye()))).toBeLessThan(5e8)
+})
+
+test('beside a light, the date is only said when it is another one, and nothing there ends it', async ({ page }) => {
+  const sign = page.locator('#away')
+  await start(page, 'free')
+  await page.evaluate(() => window.app.startRide('mars'))
+  await expect(title(page)).toHaveText('Sunlight to Mars')
+  await frames(page, 10)
+  await expect(sign).toBeHidden()
+  for (const [width, height] of [[1200, 800], [844, 390], [360, 640]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto('about:blank')
+    await page.goto('/#at=earth&view=free&km=40000&turn=30,20&time=1989-08-25T00:00:00Z')
+    await expect(sign.getByRole('button', { name: 'Back to today' })).toBeVisible()
+    await page.evaluate(() => window.app.startRide('mars'))
+    await expect(title(page)).toHaveText('Sunlight to Mars')
+    await expect(sign.getByRole('button', { name: 'Back to today' })).toBeHidden()
+    await expect(sign).toContainText('Aug 25, 1989')
+    await expect(sign).toBeVisible()
+    const [a, b] = [(await sign.boundingBox())!, (await page.locator('#scale .flag p').boundingBox())!]
+    expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y + 0.1 || b.y + b.height <= a.y + 0.1, `${width} px`).toBe(true)
+  }
 })
 
 test('midnight is on its own day, and nothing is left of a flash or of a tour that ended', async ({ page }) => {

@@ -18,7 +18,7 @@ export interface InputHandlers {
   hover(x: number | null, y: number): void
 }
 
-const CLICK_PX = 4
+export const CLICK_PX = 4
 const WHEEL_PAUSE_MS = 250
 /** Two taps belong together within this time and distance. */
 const [AGAIN_MS, AGAIN_PX] = [320, 30]
@@ -152,9 +152,9 @@ export function listen(canvas: HTMLCanvasElement, on: InputHandlers) {
   let wheel = { at: -Infinity, x: 0, y: 0 }
   addEventListener('wheel', (e) => {
     // With Ctrl, which is also how a pinch on a trackpad arrives, the browser would enlarge the whole page.
-    if (!e.ctrlKey && (e.target as Element).closest('#panel, #search, dialog')) return
+    if (!e.ctrlKey && (e.target as Element).closest('#panel, #search, #when, dialog')) return
     e.preventDefault()
-    if ((e.target as Element).closest('dialog')) return
+    if ((e.target as Element).closest('#when, dialog')) return
     const elsewhere = Math.hypot(e.clientX - wheel.x, e.clientY - wheel.y) > CLICK_PX
     if (!pointers.size && (elsewhere || e.timeStamp - wheel.at > WHEEL_PAUSE_MS)) on.grab(e.clientX, e.clientY, false)
     wheel = { at: e.timeStamp, x: e.clientX, y: e.clientY }
@@ -167,7 +167,7 @@ export function listen(canvas: HTMLCanvasElement, on: InputHandlers) {
   let size = 1
   const pinch = (type: string, act: (e: Pinch) => void) => addEventListener(type, (e) => {
     e.preventDefault()
-    if (!pointers.size && !(e.target as Element).closest('dialog')) act(e as Pinch)
+    if (!pointers.size && !(e.target as Element).closest('#when, dialog')) act(e as Pinch)
   }, { passive: false })
   pinch('gesturestart', (e) => {
     size = 1

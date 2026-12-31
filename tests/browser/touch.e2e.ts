@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, eyeFrom, frames, goTo, length, look, openDetails, place, search, start, sub, test, title } from './app.ts'
+import { expect, eyeFrom, frames, goTo, length, look, openDetails, place, search, start, sub, test, title, unfold } from './app.ts'
 
 // Only Chromium lets a test place real fingers.
 test.skip(({ browserName }) => browserName !== 'chromium')
@@ -251,6 +251,9 @@ test('a button leads back to what somebody has lost', async ({ page }) => {
   expect(Math.hypot((await place(page, 'saturn')).x - there.x, (await place(page, 'saturn')).y - there.y)).toBeGreaterThan(80)
   await center.tap()
   await expect(center).toBeHidden()
+  // The middle is that of the room above the box, which has folded up by now.
+  await unfold(page)
+  await frames(page, 10)
   const [back, eyeNow] = [await place(page, 'saturn'), await eyeFrom(page, 'saturn')]
   expect(Math.hypot(back.x - there.x, back.y - there.y)).toBeLessThan(2)
   expect(length(sub(eyeNow, eye)) / length(eye)).toBeLessThan(0.05)
@@ -366,19 +369,24 @@ test('a pinch on a dot without a name leads to something with a name', async ({ 
   expect(['Solar System', ...named]).toContain(await title(page).textContent())
 })
 
-test('a tap beside the layers closes them and chooses nothing', async ({ page }) => {
+for (const [name, button, sheet] of [['layers', '#layers-button', '#menu'], ['time', '#time-button', '#when']] as const) test(`a tap beside the ${name} closes it and chooses nothing`, async ({ page }) => {
+  // So high that the Sun has room above the sheet.
+  await page.setViewportSize({ width: 390, height: 1300 })
   await start(page)
   await expect(title(page)).toHaveText('Solar System')
-  const { x, y } = await place(page, 'sun')
-  await page.locator('#layers-button').tap()
-  await expect(page.locator('#menu')).toBeVisible()
-  // The sheet leaves a strip of space free above it, and the view moves only once there is more.
-  await page.touchscreen.tap(60, 90)
-  await expect(page.locator('#menu')).toBeHidden()
+  await page.locator(button).tap()
+  await expect(page.locator(sheet)).toBeVisible()
+  await frames(page, 10)
+  const sun = async () => { const { x, y } = await place(page, 'sun'); return [x, y] as const }
+  const over = await sun()
+  expect(over[1]).toBeLessThan((await page.locator(sheet).boundingBox())!.y - 10)
+  await page.touchscreen.tap(...over)
+  await expect(page.locator(sheet)).toBeHidden()
+  await page.waitForTimeout(400)
   await expect(title(page)).toHaveText('Solar System')
   // The next one counts.
-  await page.waitForTimeout(400)
-  await page.touchscreen.tap(x, y)
+  await frames(page, 10)
+  await page.touchscreen.tap(...await sun())
   await expect(title(page)).not.toHaveText('Solar System')
 })
 

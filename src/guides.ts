@@ -127,7 +127,7 @@ export const BASICS: Guide = {
     },
     {
       title: tr('Sizes'), mode: 'row', points: '#menu-button', source: [],
-      text: () => tr('The planets side by side, with true sizes and tilts. Only here, the distances and the light are not true. The menu leads to it.'),
+      text: () => tr('The planets side by side, with true sizes and tilts. The distances and the light are not true here. In every other view, the distances are. The menu leads to it.'),
     },
     {
       title: tr('The scale'), mode: 'free', view: overview, points: '#scale .flag p', source: [],
@@ -142,8 +142,8 @@ export const BASICS: Guide = {
       text: (system, t) => tr`Ride along with sunlight, at its true speed. The menu and every planet lead to it. It needs ${sunlight('earth', system, t)} to reach Earth, and ${sunlight('neptune', system, t)} to reach Neptune.`,
     },
     {
-      title: tr('Find and menu'), mode: 'free', view: overview, points: '#find-button, #menu-button', source: [],
-      text: () => tr('Find takes you to anything by its name, and shows all there is. The menu has tours, options, and a list of all controls.'),
+      title: tr('Search and menu'), mode: 'free', view: overview, points: '#find-button, #menu-button', source: [],
+      text: () => tr('The search takes you to anything by its name, and shows all there is. The menu has tours, options, and a list of all controls.'),
     },
   ],
 }

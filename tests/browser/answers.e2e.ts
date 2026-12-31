@@ -35,7 +35,7 @@ test.describe('with motion', () => {
     await page.hover('#time-button')
     expect(await moving(page, '#time-button')).toBeGreaterThan(0)
     await expect.poll(() => heard(page)).toContain('moves')
-    // It ends what it has begun when the pointer leaves, and then rests.
+    // Once the pointer has left, it comes to rest.
     await page.mouse.move(600, 300)
     await expect.poll(() => moving(page, '#time-button')).toBe(0)
     await page.click('#time-button')

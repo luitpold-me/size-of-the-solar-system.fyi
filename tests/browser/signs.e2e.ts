@@ -111,6 +111,7 @@ test.describe('on a phone', () => {
       const body = await place(page, id)
       expect(body.radius, id).toBeGreaterThan(10)
       expect(body.x + body.radius < close.x || body.x - body.radius > close.x + close.width || body.y + body.radius < close.y || body.y - body.radius > close.y + close.height, id).toBe(true)
+      await unfold(page)
       await page.locator('#title .up').click()
       await frames(page)
       const { x, y, width, height } = await fits(`path of ${id}`)

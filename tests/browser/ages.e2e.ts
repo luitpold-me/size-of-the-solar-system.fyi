@@ -20,6 +20,18 @@ const years = (page: Page) => page.evaluate(() => (window.app.t - (Date.now() / 
 /** How far the eye is from the Sun, light-years. */
 const eye = (page: Page) => page.evaluate(() => Math.hypot(...window.app.eye()) / 9.4607e12)
 
+test('on a phone, it still says that places are calculated while something covers the title', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await openAt(page, 300_000)
+  await expect(words(page)).toContainText('Calculated from how the stars move today.')
+  for (const button of ['#layers-button', '#time-button']) {
+    await page.locator(button).click()
+    await expect(page.locator('#title')).toBeHidden()
+    await expect(page.locator('#truth')).toBeVisible()
+    await expect(page.locator('#truth')).toHaveText('Calculated from how the stars move today.')
+  }
+})
+
 test('a button among the stars opens the timeline, and a button leads back to the planets of today', async ({ page }) => {
   await start(page, 'free')
   const ready = () => page.evaluate(() => window.app.faint.moves)

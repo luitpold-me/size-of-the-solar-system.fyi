@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { drag, eyeFrom, expect, frames, goTo, length, openDetails, openMenu, start, sub, test, title, yellow } from './app.ts'
 
 /** Everything that lies over space, except the line that says how to get it back. */
-const OVER = ['#bar', '#title', '#labels', '#scale', '#panel', '#hint', '#center', '#craft']
+const OVER = ['#bar', '#title', '#labels', '#scale', '#panel', '#hint', '#center', '#craft', '#dusk', '#away']
 const seen = (page: Page) => page.evaluate((all) => all.filter((s) => document.querySelector(s)!.checkVisibility({ opacityProperty: true, visibilityProperty: true })), OVER)
 const nothing = (page: Page) => expect.poll(() => seen(page)).toEqual([])
 const everything = (page: Page) => expect.poll(() => seen(page)).toEqual(expect.arrayContaining(['#bar', '#title', '#labels', '#scale']))
