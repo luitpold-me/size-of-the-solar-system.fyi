@@ -170,6 +170,8 @@ test('two fingers do one thing at a time', async ({ page }) => {
 for (const mode of ['top', 'free'] as const) {
   test(`fingers beside the chosen object keep it, in the ${mode} view`, async ({ page }) => {
     await start(page, mode)
+    // June 11, 2026, when none of its moons is where the fingers are. One that is would be meant.
+    await page.evaluate(() => window.app.setTime(9657.5))
     await visit(page, 'saturn')
     const { x, y, radius } = await place(page, 'saturn')
     // Two fingers that come apart far from it.
