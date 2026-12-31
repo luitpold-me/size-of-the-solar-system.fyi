@@ -110,3 +110,10 @@ test('times at a steady speed are plain arithmetic', () => {
   expect(system.speed('voyager1', at('2026-12-24'))).toBeCloseTo(PACES[4].kmS, 1)
   expect(system.speed('parker', fromUnix(Date.parse('2024-12-24T11:53Z') / 1000))! / PACES[5].kmS).toBeCloseTo(1, 2)
 })
+
+test('flights to Sedna get shorter toward the end of the data, instead of ending early', () => {
+  // 15 years at 19 km/s, less than one and a half times what the best launch needs.
+  const flight = nextFlight('sedna', at('2080-01-01'), system)!
+  expect(flight.leave).toBeLessThan(at('2081-06-01'))
+  expect(flight.away).toBeLessThan(20)
+})
