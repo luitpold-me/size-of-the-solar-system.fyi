@@ -51,7 +51,7 @@ test.describe('with motion', () => {
     await expect.poll(() => heard(page)).toContain('587')
   })
 
-  // On a slow machine, the button is switched off before its icon has moved for the last press.
+  // An icon that would be heard 0.06 s late stays silent (`MOTION_LATE`), and on a slow machine it always would.
   test('at both ends of the speeds, slower and faster do nothing and do not answer, but keep the keyboard', { tag: '@local' }, async ({ page }) => {
     await listen(page)
     await start(page)
