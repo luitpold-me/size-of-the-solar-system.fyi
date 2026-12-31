@@ -11,18 +11,19 @@ test.use({ music: true })
 async function listen(page: Page, { seconds = 60, missing = [] }: { seconds?: number; missing?: string[] } = {}) {
   const starts = Object.fromEntries(Object.values(ALBUMS).flatMap(({ tracks }) => tracks.map(({ file, from }) => [file, from])))
   await page.addInitScript(({ seconds, missing, starts }) => {
-    const rate = 8000
+    // One small byte for each sample. WebKit on Linux has often failed to begin in the middle of tones of a megabyte, and never of some hundred kilobytes.
+    const rate = 4000
     const tone = (hertz: number, seconds: number) => {
-      const wave = Int16Array.from({ length: seconds * rate }, (_, i) => 8000 * Math.sin((2 * Math.PI * hertz * i) / rate))
+      const wave = Uint8Array.from({ length: seconds * rate }, (_, i) => 128 + 31 * Math.sin((2 * Math.PI * hertz * i) / rate))
       const head = new DataView(new ArrayBuffer(44))
       const word = (text: string, at: number) => [...text].forEach((c, i) => head.setUint8(at + i, c.charCodeAt(0)))
       word('RIFF', 0)
       head.setUint32(4, 36 + wave.byteLength, true)
       word('WAVEfmt ', 8)
       head.setUint32(16, 16, true)
-      for (const [at, value] of [[20, 1], [22, 1], [32, 2], [34, 16]]) head.setUint16(at, value, true)
+      for (const [at, value] of [[20, 1], [22, 1], [32, 1], [34, 8]]) head.setUint16(at, value, true)
       head.setUint32(24, rate, true)
-      head.setUint32(28, rate * 2, true)
+      head.setUint32(28, rate, true)
       word('data', 36)
       head.setUint32(40, wave.byteLength, true)
       return URL.createObjectURL(new Blob([head, wave], { type: 'audio/wav' }))
