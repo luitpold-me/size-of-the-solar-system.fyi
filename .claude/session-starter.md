@@ -171,6 +171,8 @@ test or the code has made needless.
   there, too.
 - Shared rules with an id beat rules for a state with a class. Search the whole stylesheet for a new class name first. A
   raised `z-index` makes the whole box catch clicks.
+- Names are longer in Vietnamese. Room kept for them on both sides once made the planets in Sizes half as large, and no
+  test in English saw it.
 - The box that is tested for room must be the box that is drawn. Measure text only after its font has loaded.
 - A visually hidden button can still be reached by keyboard, and one that looks free can be covered.
 - Popovers stand above everything, so close them when the focus or a sheet changes. A dialog that is not modal needs its

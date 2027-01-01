@@ -62,6 +62,9 @@ export function bodyAxes(id: BodyId, t: number): Axes {
   ]
 }
 
+/** Whether its poles are known. Hyperion and Nix tumble, and what nobody has measured has no model here. */
+export const hasPoles = (id: BodyId) => Boolean(physical(id)?.model && physical(id)!.spinDays)
+
 /**
  * How far its axis leans from that of its way around the Sun, in degrees. Above 90, it turns against the direction in
  * which it circles. Null where there is no model of its rotation here.

@@ -10,7 +10,7 @@ In December 2026, six testers used version 1.11.1 like visitors: somebody on a p
 
 That finds dead ends and unclear words. It says nothing about what only people can tell. So three people used version 1.13.0 after that, and left about fifty notes. Most of them had one cause: too much on the screen at once. Several asked what they were looking at. Nobody asked for comets or eclipses. That has changed the order below.
 
-What was small has been fixed right away, and the controls have been arranged anew. The rest is here.
+What was small has been fixed right away, and the controls have been arranged anew. After that came answers to what everybody had asked: which way is up, and why Pluto was not among the sizes. The rest is here.
 
 ## Now
 
@@ -20,20 +20,10 @@ The details are right, and hard to scan. A new card begins with a picture and th
 
 ### The galaxy explains itself
 
-- A legend for what is measured there one by one: pulsating stars, places where stars are born, and star clusters. Today, nobody can tell them apart.
-- The arms show from the start, and a sentence says why one half looks empty: dust hides it from us.
+- A legend on the screen for what is measured there one by one: pulsating stars, places where stars are born, and star clusters. Today, it is only in the details, where it is easy to miss.
+- The arms show from the start, but nothing says why one half looks empty. One sentence would do: dust hides it from us.
 - It has to run more smoothly. Six tenths of the time for each picture go into the glow of its light, so that comes first. To be measured on real devices.
 - A flash of light is a sphere and looks like a ring. The sphere should show, faintly.
-
-### Answers to the big questions
-
-- Why does everything circle in one plane, and what is up and down? A stop in a tour, and a small sign for north.
-- How far is it from here to there, and how many Earths fit in between?
-- Why is Pluto not among the sizes? Because it is a dwarf planet. Everybody asks, so it should stand there, named as one.
-
-### Small and friendly
-
-A line in the menu that says how to put the site on the home screen of this phone, where it was made, and an answer for whoever searches for the Enterprise: the first space shuttle had that name, never flew to space, and stands in a museum in New York.
 
 ### Earth up close
 
@@ -41,16 +31,16 @@ The map of Earth has 9.8 km per pixel, and 19.6 km on phones. From the height of
 
 - **Sharper ground.** NASA's Blue Marble has 500 m per pixel, close to what can be seen from the height of the ISS. In tiles that load only when they are needed, that is about 110 MB on the server, or 28 MB down to 1 km. That estimate comes from 64 random tiles. The twelve months of the same source would bring the seasons.
 - **Clouds of the day.** NASA publishes a picture of the whole Earth every day, half a megabyte at the size needed. It could come the way the orbits of the satellites do. It has gaps: the winter pole is dark, and the reflection of the Sun leaves stripes.
-- **Open:** where the tiles live, because the repository already holds 165 MB, and what to show on days without a picture. Clouds of another day would be made up.
+- **Open:** where the tiles live, because the repository already holds about 170 MB, and what to show on days without a picture. Clouds of another day would be made up.
 - The tiles should work for every body. The Moon and Mars come next.
-
-### Comets
-
-None has a name or a card here, and the search does not say so. Only two that also count as centaurs, Chiron and Echeclus, are among the dots. JPL has orbits for Halley, Hale-Bopp, 67P, and the three visitors from other stars: 1I/ʻOumuamua, 2I/Borisov, and 3I/ATLAS. ESA has the measured shape of 67P, from Rosetta. Gas that streams out pushes comets off their course, so their paths need the same care as those of the probes. How a tail looks on a given day is hardly ever measured, so at first there may be none.
 
 ### Eclipses
 
 Planets and moons throw no shadow on each other. All positions are here already, so the shadow of the Moon on Earth can be calculated, and so can eclipses of the Moon, the shadows of Jupiter's moons, and a list of dates to go to. The next total eclipse of the Sun is on August 2, 2027.
+
+### Comets
+
+None has a name or a card here, and the search does not say so. Only two that also count as centaurs, Chiron and Echeclus, are among the dots. JPL has orbits for Halley, Hale-Bopp, 67P, and the three visitors from other stars: 1I/ʻOumuamua, 2I/Borisov, and 3I/ATLAS. ESA has the measured shape of 67P, from Rosetta. Gas that streams out pushes comets off their course, so their paths need the same care as those of the probes. How a tail looks on a given day is hardly ever measured, so at first there may be none.
 
 ### Time that everybody can compare
 
@@ -58,6 +48,7 @@ The clock shows local time, while the dates in lists are in UTC. So a flyby on A
 
 ## Next
 
+- **From here to there.** How far apart any two objects are, and how many Earths fit in between. Perhaps as a part of something larger that plans a whole trip.
 - **Where people and probes have landed.** On the Moon, two testers looked for the astronauts, and found nothing. The places of the landings on the Moon, Mars, Venus, and Titan are published, and a point with a card is enough.
 - **Where the ISS is right now, in words.** Its card has the height and the speed, but does not say what lies below it. That was the question of one tester.
 - **What there is to see.** “What you see here” says where a map comes from. It could begin with what everybody notices, like the dark plains of the Moon.
@@ -69,7 +60,7 @@ The clock shows local time, while the dates in lists are in UTC. So a flyby on A
 - **What waits in the background.** A flash of light or the introduction comes back when a card is closed, even far away in the galaxy. It should end when somebody leaves for the stars.
 - **After a tour.** A tour can change the way of looking at space. Whoever leaves it should get back the one they had.
 - **Music.** Choose a track. The settings only say which one plays.
-- **A better first minute.** Say in one sentence what this is, before the flight. One tester asked whether it is a game. The introduction after it has eight steps, which may be too many.
+- **A better first minute.** Say in one sentence what this is, before the flight. One tester asked whether it is a game. The introduction that is offered after it has eight steps, which may be too many.
 - **More words for ears.** Sizes in the view about sizes, and an introduction that explains the keys and not only the mouse.
 
 ## Later

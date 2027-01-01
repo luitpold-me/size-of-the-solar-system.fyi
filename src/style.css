@@ -82,6 +82,9 @@ input { -webkit-user-select: text; user-select: text; }
 /* Where a probe would be on a calculated flight. */
 #craft { position: fixed; left: -4px; top: -4px; width: 8px; height: 8px; background: var(--signal); visibility: hidden; pointer-events: none; }
 #craft.on { visibility: visible; }
+/* At the end of the line through the poles of a globe. */
+#north { position: fixed; left: 0; top: 0; padding: 0 4px; background: var(--plate); font-size: 13px; line-height: 18px; white-space: nowrap; visibility: hidden; pointer-events: none; }
+#north.on { visibility: visible; }
 .label, .sign { position: absolute; left: 0; top: 0; color: var(--ink); font-size: 14px; pointer-events: auto; }
 .label { height: 30px; margin-top: -15px; padding: 0 6px; line-height: 30px; white-space: nowrap; touch-action: none; will-change: transform; }
 .label::before { content: ''; position: absolute; inset: calc(50% - 11px) 0; z-index: -1; background: var(--plate); }
@@ -405,7 +408,7 @@ body:has(> #search:not([hidden])) #ages .flag { --from: calc(min(380px, 60vw) + 
 #status.on { opacity: 1; }
 
 /* Nothing but space. The names are hidden by their opacity alone, because each of them says itself whether it can be seen. */
-.clean :is(#bar, #dusk, #title, #labels, #scale, #ages, #hint, #panel, #center, #away, #pivot, #craft) { opacity: 0 !important; visibility: hidden; transition: opacity 0.4s, visibility 0.4s; }
+.clean :is(#bar, #dusk, #title, #labels, #scale, #ages, #hint, #panel, #center, #away, #pivot, #craft, #north) { opacity: 0 !important; visibility: hidden; transition: opacity 0.4s, visibility 0.4s; }
 
 /* All that is left then lies where the menu was. Its word goes like those of the bar. */
 #show { position: fixed; top: var(--high); right: var(--right); z-index: 3; width: auto; min-width: 64px; height: var(--bar); background: #000; }

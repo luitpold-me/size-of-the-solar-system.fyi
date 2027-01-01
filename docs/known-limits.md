@@ -102,6 +102,8 @@ What is missing, simplified, or not exact, and by how much. The card of an objec
 - Vesta's axis wobbles by less than 0.001°, which is left out.
 - Earth's rotation follows the IAU model and stays within 0.4° of Horizons.
 
+- The line for north goes by the published models, which count in two ways: the north of planets and moons is the one on the north side of the solar system, and that of dwarf planets and asteroids follows from their rotation. So two globes that turn the same way can have their north on different ends.
+
 ## Maps, color, and light
 
 - Maps are pictures of one time: clouds on Jupiter and volcanoes on Io have changed since. Most were made to show the ground, not to measure it: contrasts are often stronger than in reality, and shadows are part of the picture.
@@ -204,4 +206,5 @@ What is missing, simplified, or not exact, and by how much. The card of an objec
 - On a phone, what is in focus stands in the middle of the room above the box. It keeps its size when that room gets smaller, so on a small phone, long lists and all of the details can cover a part of it. Pulled down, the box leaves all of it free.
 - On a phone, the site is made to be held upright. Installed on Android, it stays that way, on tablets too. Elsewhere no page can decide that, so a phone on its side gets a line that asks to turn it. Whoever has a phone mounted on its side cannot use it like that.
 - The lists of the search go by the longest side of what is not round. Its disk is an ellipse as long and as high as the object, and not its shape.
+- The steps that put the site on the home screen follow the names of the buttons in current browsers. Another version can have them in another place. On an iPhone, the app keeps settings of its own, apart from those in the browser.
 - A pinch zooms the view and never enlarges the page, also on phones. Larger text needs the page zoom of the browser, which phones have in its settings. A text size on its own changes nothing.

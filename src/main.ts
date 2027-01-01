@@ -51,7 +51,8 @@ import { Outlines } from './outlines.ts'
 import { PACES } from './paces.ts'
 import { circle, pathOf, swingOf, type Line } from './paths.ts'
 import { pairOf, partnerOf } from './pairs.ts'
-import { axesOf, bendOf, bodyAxes } from './rotation.ts'
+import { axesOf, bendOf, bodyAxes, hasPoles } from './rotation.ts'
+import { ENTERPRISE, towardNewYork } from './enterprise.ts'
 import { kindInRow, nameHeights, ROW, rowOf, systemKm, type Row } from './row.ts'
 import { Scale, type Stop } from './scale.ts'
 import { SOON, Timeline, placeOf as spotOf, whenIs, yearsAt } from './timeline.ts'
@@ -411,7 +412,7 @@ async function start() {
   let flash: Flash | null = null
   /** What is chosen or running. The title on the screen and everything else about it derive from this value. */
   type Card = { kind: 'body' | 'absent' | 'orbit'; id: BodyId } | { kind: 'group'; id: GroupId } | { kind: 'border'; id: BorderId } | { kind: 'vista'; id: VistaId } | { kind: 'figure'; id: FigureId }
-  type Subject = Card | { kind: 'ride' | 'flash' | 'guide' }
+  type Subject = Card | { kind: 'ride' | 'flash' | 'guide' | 'enterprise' }
   let panel: Subject | null = null
   /** What somebody let go of while the view is still with it. Being near does not bring its name back. */
   let dropped: BodyId | null = null
@@ -678,10 +679,15 @@ async function start() {
     return { of, step, body: edge || chart || whole ? null : (about as BodyId | null), border: edge?.id ?? null, figure: chart?.id ?? null, vista: whole?.id ?? null }
   }
 
+  /** From the side: along the plane in which Earth circles the Sun. */
+  const LEVEL = unit([ROW_BASIS.forward[0], ROW_BASIS.forward[1], 0])
+
   /** Goes to a stop, and back to it when a card that was open in between is closed. */
   function visit(step: number) {
     const { of } = guide!
-    const { view, passes, apart, mode, pace } = of.stops[step]
+    const { view, passes, apart, pace, level } = of.stops[step]
+    // After a stop with a way to look of its own, the next one has that of the tour again.
+    const mode = of.stops[step].mode ?? (of.stops[guide!.step].mode ? of.mode : undefined)
     leave()
     slowAgain()
     if (!of.ages) endAges()
@@ -712,6 +718,7 @@ async function start() {
     if (guide.body && !system.exists(guide.body, t)) goNow()
     const at = view?.center ?? guide.body!
     around(view ? view.km(system, t) : viewKm(at), { kind: 'guide' }, at)
+    if (level) camera.face(LEVEL)
     if (!pace || calm()) return
     paused = false
     gear = gearFor(pace)
@@ -824,6 +831,15 @@ async function start() {
     letGo()
     open(card)
     bound = look
+  }
+
+  /** The whole Earth, from above the museum. Time goes on as it does, or the city would be gone in a moment. */
+  function seeEnterprise() {
+    around(viewKm('earth'), { kind: 'enterprise' }, 'earth')
+    gear = 1
+    camera.setMode('free')
+    camera.face(scale(towardNewYork(t, system), -1))
+    camera.flyTo(viewKm('earth') * tallness())
   }
 
   /** From just above the ground of Earth, in its direction. */
@@ -1114,7 +1130,7 @@ async function start() {
     const height = row ? (fitted ?? camera.height) : 4e5
     const screen = (height * (row?.down ?? tall() ? innerHeight : innerWidth)) / innerHeight
     const screens = (id: BodyId) => sig(system.distance(id, 'sun', t) / screen, 2)
-    return tr`True sizes and tilts, without the faintest rings. Not true: distances and light. Earth would be ${screens('earth')} screens from the Sun, Neptune ${screens('neptune')}. Pluto is a dwarf planet, and here because many look for it. Eris is almost as wide.`
+    return tr`True sizes and tilts, without the faintest rings. Not true: distances and light. Earth would be ${screens('earth')} screens from the Sun, Neptune ${screens('neptune')}. Pluto is here because many look for it. Eris is almost as wide.`
   }
 
   /** `card` is the stop of a tour that shows the row. Every other tour ends here. */
@@ -2189,6 +2205,7 @@ async function start() {
    * What the view shows by its size alone has a place on the ruler.
    */
   function outward(about: Topic): { name: string; go: () => void } | null {
+    if (about.kind === 'enterprise') return { name: info('earth').name, go: () => open({ kind: 'body', id: 'earth' }) }
     if (!('id' in about) || (about.kind === 'vista' && ['galaxy', 'stars', 'ages'].includes(about.id))) return null
     if (ages) return { name: vistaOf('ages')!.name, go: () => open({ kind: 'vista', id: 'ages' }, true, false) }
     const seen = camera.bound / tallness()
@@ -2254,7 +2271,7 @@ async function start() {
     const { content, update } = titleFor(about.kind === 'none' ? surroundings() : about)
     document.body.classList.toggle('row', about.kind === 'row')
     document.body.classList.toggle('beside', camera.mode === 'row')
-    titleBox.classList.toggle('read', about.kind === 'guide')
+    titleBox.classList.toggle('read', about.kind === 'guide' || about.kind === 'enterprise')
     // Small, the box still says why nothing is there, or what is not known.
     titleBox.classList.toggle('says', ['absent', 'orbit'].includes(about.kind))
     const points = about.kind === 'guide' ? guide!.of.stops[guide!.step].points : undefined
@@ -2287,7 +2304,7 @@ async function start() {
   function tellAddress(about: Topic) {
     // The first flight passes by everything and is about nothing.
     if (addressed === undefined || tour !== null || passing) return
-    const thing = 'id' in about ? THINGS.find((x) => x.id === about.id) ?? MET.find((b) => b.id === about.id) : null
+    const thing = 'id' in about ? THINGS.find((x) => x.id === about.id) ?? MET.find((b) => b.id === about.id) : about.kind === 'enterprise' ? info('earth') : null
     const route = about.kind === 'row' ? ROUTES[0] : about.kind === 'guide' ? ROUTES.find((r) => r.guide === guide!.of) : null
     const name = thing?.name ?? route?.name
     // A ride and each stop of a tour are places too, although they have no address of their own.
@@ -2703,6 +2720,10 @@ async function start() {
           update: () => set(words, stop.text(system, t, coarse.matches)),
         }
       }
+      case 'enterprise': {
+        far.append(node('span', '', ENTERPRISE.text, new References().cite(ENTERPRISE.source)))
+        return { content: [heading(ENTERPRISE.name, 'huge'), node('p', 'more', tr(ENTERPRISE.kind)), far], update() {} }
+      }
       case 'ride': {
         const r = ride!
         const passes = node('span')
@@ -2772,7 +2793,7 @@ async function start() {
       case 'group': case 'border': case 'vista': case 'figure': return plainPanel(about.id)
       case 'flash': return flashPanel()
       // These say everything in their title.
-      case 'ride': case 'guide': return []
+      case 'ride': case 'guide': case 'enterprise': return []
     }
   }
 
@@ -3422,6 +3443,7 @@ async function start() {
     { id: 'tour-row', name: ROUTES[0].name, kind: 'Side by side', go: () => lineUp() },
     { id: 'date', name: tr('Go to a date'), key: 'Go to a date', kind: '1950 to 2100', also: 'Birthday Calendar Year Day', go: () => calendar.show(typed) },
     { id: 'sign', name: tr('Your real star sign'), key: 'Your real star sign', kind: 'What the Sun stood in front of', also: 'Zodiac Horoscope Birthday', go: () => calendar.show(typed, true) },
+    { ...ENTERPRISE, id: 'enterprise', go: () => seeEnterprise() },
     { id: 'swarm', name: tr('Satellites around Earth'), key: 'Satellites around Earth', kind: 'Option', go: () => { select('earth'); menu.set('satellites', true) } },
   ].map((trip) => ({ kind: 'Tour', key: trip.name, rank: 0.9, ...trip }))
   /** A date that somebody has typed into the search. */
@@ -4215,6 +4237,17 @@ async function start() {
     return year > 0 ? tr`Year ${year < 3000 ? year : year.toLocaleString(locale)}` : tr`${Math.max(1, -year).toLocaleString(locale)} BC`
   }
   const pivot = $('#pivot')
+  const northSign = $('#north')
+  northSign.textContent = tr('North')
+  /** How much room the word takes, px. */
+  const NORTH_BOX = [northSign.offsetWidth, northSign.offsetHeight]
+  document.fonts.ready.then(() => NORTH_BOX.splice(0, 2, northSign.offsetWidth, northSign.offsetHeight))
+  const axis = new PathLine('#fff')
+  axis.mesh.visible = false
+  scene.add(axis)
+  /** Both ends of the line, km from the center of the globe. */
+  const poles = new Float64Array(6)
+  const STILL = new Float64Array(2)
   const craft = $('#craft')
 
   /** How far the lines of the chosen constellation have come out, 0 to 1. */
@@ -4278,7 +4311,7 @@ async function start() {
     else if (binoculars && amongStars() > 0.01) faint.expect()
     if (faint.table) faintGlow = calm() ? Number(binoculars) : Math.max(0, Math.min(1, faintGlow + (binoculars ? dt : -dt)))
     const isWanted = (id: BodyId) => settings.probes || !isProbe(id) || chosen(id) || guide !== null || tour !== null
-    const isCast = (b: Body) => isWanted(b.id) && (!plain || b.rank >= 4 || (chart && b.deep && b.id === labels.hovered)) && (chosen(b.id) || b.id === 'sun' || (b.deep ? far && !ages && isWide(b.id) : !far && !b.dot)) && (!ages || b.id === 'sun' || (isStar(b.id) && !isLost(b.id))) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || (orbitPx(b.id) > APART && isUp(b.id)))
+    const isCast = (b: Body) => isWanted(b.id) && ((!plain && !stop?.level) || b.rank >= 4 || (chart && b.deep && b.id === labels.hovered)) && (chosen(b.id) || b.id === 'sun' || (b.deep ? far && !ages && isWide(b.id) : !far && !b.dot)) && (!ages || b.id === 'sun' || (isStar(b.id) && !isLost(b.id))) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || (orbitPx(b.id) > APART && isUp(b.id)))
     cast = BODIES.filter(isCast)
     for (const b of MET) if (isCast(b)) cast.push(b)
     /** Asteroids and most probes wait until the camera is among them: seen from far out, their names would hide the planets. Arrokoth circles outside of the planets, so its name comes as early as theirs. */
@@ -4328,12 +4361,13 @@ async function start() {
       })
     }
     places = seen.map((p) => ({ ...p, visible: p.visible && !hidden(p.id) }))
+    const north = drawNorth()
     labels.names = settings.names
     labels.dots = settings.dots
     const fade = calm() ? 1 : 1 - Math.exp(-dt * 10)
     // Where a sign has no room beside a spacecraft, the view of that comes first.
     const close = places.filter((p) => p.radius > SEEN && isProbe(p.id as BodyId)).map(({ x, y, radius: r }): Box => ({ l: x - r, r: x + r, t: y - r, b: y + r }))
-    const taken = signs.update(lost() ? LANDMARKS.filter((id) => casted.has(id) && !inMiddle(id)).map(wayTo) : [], center, screen, [...blocked, ...close])
+    const taken = signs.update(lost() ? LANDMARKS.filter((id) => casted.has(id) && !inMiddle(id)).map(wayTo) : [], center, screen, [...blocked, ...close, ...north])
     // Stars get the room that is left.
     const atHome = length(eye) < 0.1 * LY_KM
     // Neighbors are few and faint, so they are marked like planets. Farther out, the stars show themselves.
@@ -4347,6 +4381,41 @@ async function start() {
       { id, x: center.x + (x * innerHeight) / 2, y: center.y - (y * innerHeight) / 2, radius: 0, visible: true, rank: (spoken?.includes(id) ? 2 : 1) - i / 100, first: spoken?.includes(id), ...bare })))
     pointOut()
     labels.update([...places, ...drawLoops(), ...drawBorders(), ...nameSky(), ...nameTraces(), ...nameClusters(), ...describeStars()], selected() ?? (orbit() && orbitOf(orbit()!)!.id) ?? border() ?? armNow() ?? clusterOf(vista() ?? '')?.id ?? null, titled(), screen, [...taken, ...brackets.boxes], dt)
+
+    /** A short line through the poles of the globe that the title names, with a word at its north end. Gives back the room that the word takes. */
+    function drawNorth(): Box[] {
+      const about = topic()
+      const id = about.kind === 'body' ? about.id : stop ? selected() : null
+      const wanted = id !== null && (settings.poles || stop?.level) && !ages && !plain && !clean && hasPoles(id) && system.exists(id, t)
+      axis.mesh.visible = false
+      if (wanted) {
+        const p = system.position(id, t)
+        const v = toView(p, focus, basis)
+        const px = pxPerKm / (1 + v[2] * camera.k)
+        const radius = outlineOf(id) * px
+        // Long enough to be seen on both sides of a dot, and not much longer than a large globe.
+        const reach = scale(axesOf(id, t, system)[2], Math.max(1.2 * radius, radius + 28) / px)
+        const end = toView(add(p, reach), focus, basis)
+        const w = 1 + end[2] * camera.k
+        if (px > 0 && Number.isFinite(px) && w > 1e-6) {
+          reach.forEach((x, i) => { poles[i] = -x; poles[i + 3] = x })
+          axis.mesh.visible = true
+          axis.set({ count: 2, points: poles, days: STILL, center: p, back: 0 }, 2.6, 0, true, f)
+          const [x, y] = [center.x + (end[0] * pxPerKm) / w, center.y - (end[1] * pxPerKm) / w]
+          const [dx, dy] = [x - (center.x + v[0] * px), y - (center.y - v[1] * px)]
+          const far = Math.hypot(dx, dy) || 1
+          // Beyond the end of the line, in its direction.
+          const [l, t0] = [x + ((dx / far) * (NORTH_BOX[0] + 8)) / 2 - NORTH_BOX[0] / 2, y + ((dy / far) * (NORTH_BOX[1] + 8)) / 2 - NORTH_BOX[1] / 2]
+          if (!isBehind(add(p, reach))) {
+            northSign.style.transform = `translate(${l.toFixed(1)}px, ${t0.toFixed(1)}px)`
+            northSign.classList.add('on')
+            return [{ l, r: l + NORTH_BOX[0], t: t0, b: t0 + NORTH_BOX[1] }]
+          }
+        }
+      }
+      northSign.classList.remove('on')
+      return []
+    }
 
     /** Marks what the title is about. The whole system and the stars have the Sun, the galaxy has its center. */
     /** The body that the title names. Borders and orbits have no line from there, so they keep their small names. */
@@ -4613,6 +4682,8 @@ async function start() {
   /** The planets side by side, and nothing else. */
   function drawRow({ down, places: spots, light }: Row, f: Frame, dt: number) {
     craft.classList.remove('on')
+    northSign.classList.remove('on')
+    axis.mesh.visible = false
     const pxPerKm = innerHeight / f.height
     opening.seconds += dt
     /** The share of the way that is still to go, for whoever set off so many seconds later than the first. */

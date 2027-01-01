@@ -33,7 +33,7 @@ describe('Vietnamese', () => {
     expect(keys.size).toBeGreaterThan(700)
     expect([...keys, ...labels].filter((key) => !words[key])).toEqual([])
     // The kinds of things are only asked for by the thing.
-    const kinds = new Set([...BODIES.map(({ kind }) => kind), 'Satellite', 'Option', 'Tour', 'Side by side', 'Whole system'])
+    const kinds = new Set([...BODIES.map(({ kind }) => kind), 'Satellite', 'Option', 'Tour', 'Side by side', 'Whole system', 'Space shuttle'])
     expect(kinds.size).toBeGreaterThan(20)
     expect([...kinds].filter((kind) => !words[kind])).toEqual([])
   })
