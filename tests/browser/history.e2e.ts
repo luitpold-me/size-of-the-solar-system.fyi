@@ -357,6 +357,14 @@ test('somebody who goes somewhere else during a ride has left it, and the arrow 
     await page.goBack()
     await expect(title(page)).toHaveText(name)
   }
+  // The same goes for what runs next: that began where the ride did.
+  await page.evaluate(() => window.app.startRide('mars'))
+  await expect(title(page)).toHaveText('Sunlight to Mars')
+  await page.keyboard.press('4')
+  await expect(title(page)).toHaveText('Sizes')
+  await expect(back).toHaveText('Back to Uranus')
+  await back.click()
+  await expect(title(page)).toHaveText('Uranus')
 })
 
 test('the arrow never comes closer: what is chosen is let go of where the view shows more already', async ({ page }) => {

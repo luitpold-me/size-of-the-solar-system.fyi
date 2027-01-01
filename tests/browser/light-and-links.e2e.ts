@@ -608,5 +608,9 @@ test('the line of the years leads through them while the hand is on it', async (
   await expect.poll(year).toBeGreaterThan(2099.9)
   await expect(faster).toHaveAttribute('aria-disabled', 'true')
   await expect(slower).not.toHaveAttribute('aria-disabled')
+  // A few minutes before the end, there is a way forward again.
+  for (let i = 0; i < 3; i++) await slower.click()
+  await expect(faster).not.toHaveAttribute('aria-disabled')
+  await page.locator('#play').click()
   await expect(page.locator('#status')).not.toHaveClass(/on/)
 })

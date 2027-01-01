@@ -147,10 +147,30 @@ test('it has room for two lines, so a shorter text changes nothing', async ({ pa
     })
     return { lines, high: await high(page) }
   }
-  const [near, far, system] = [await box(2e14, 'Nearest stars'), await box(2e15, 'Stars we can see'), await box(1e10, 'Solar System')]
+  // Wide enough for the first of them in one line, whatever the browser makes of the letters.
+  await page.setViewportSize({ width: 430, height: 844 })
+  const [near, far, system] = [await box(6e13, 'Nearest stars'), await box(2e15, 'Stars we can see'), await box(1e10, 'Solar System')]
   expect([near.lines, far.lines]).toEqual([1, 2])
   expect([near.high, system.high]).toEqual([far.high, far.high])
 })
+
+for (const language of ['en', 'vi']) {
+  test(`on a ride, it keeps its height from the Sun to the end, in ${language}`, async ({ page }) => {
+    await page.addInitScript((language) => localStorage.setItem('settings', JSON.stringify({ intro: false, language })), language)
+    await page.setViewportSize({ width: 360, height: 700 })
+    await start(page, 'free')
+    await page.evaluate(() => window.app.startRide('uranus'))
+    await expect(title(page)).toContainText(language === 'en' ? 'Sunlight to Uranus' : 'Sao Thiên Vương')
+    await frames(page, 4)
+    const before = await high(page)
+    // Just out of the Sun, 59 minutes and some seconds, and more than an hour.
+    for (const days of [0.005, 0.036, 0.03]) {
+      await page.evaluate((days) => window.app.setTime(window.app.t + days), days)
+      await frames(page, 4)
+      expect(await high(page), `${days}`).toBe(before)
+    }
+  })
+}
 
 test('the way back to the middle and the scale are one tab on the edge of the box', async ({ page }) => {
   await start(page, 'free')
@@ -416,6 +436,17 @@ test('an arrow before the name leads one level out, from wherever somebody has c
   await back.tap()
   await expect(title(page)).toHaveText('Solar System')
   await expect(back).toHaveCount(0)
+  // Also from moons that are so far out that the view shows more than the big moons at first, from a border, and from a probe.
+  for (const [address, name] of [['carpo', 'Jupiter'], ['ymir', 'Saturn'], ['jupiters-magnetosphere', 'Jupiter']]) {
+    await page.goto(`/${address}/`)
+    await page.waitForFunction(() => window.app?.complete)
+    await expect(back, address).toHaveAccessibleName(`Back to ${name}`)
+    await back.tap()
+    await expect(title(page)).toHaveText(name)
+  }
+  await page.evaluate(() => window.app.setTime(3700))
+  await select(page, 'cassini')
+  await expect(back).toHaveAccessibleName('Back to Saturn')
 })
 
 test('at another date, the clock says so, and leads back to today', async ({ page }) => {
@@ -713,6 +744,42 @@ test('the planets side by side say what is not true there, however somebody gets
   for (const id of ['#scale', '#layers-button']) await expect(page.locator(id)).toBeHidden()
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.locator('#scale')).toBeVisible()
+})
+
+for (const [language, width, most] of [['en', 320, 1.4e6], ['en', 430, 1.1e6], ['vi', 360, 1.2e6], ['vi', 412, 1.1e6]] as const) {
+  test(`the planets side by side are as large as a screen of ${width} px allows, in ${language}`, async ({ page }) => {
+    await page.addInitScript((language) => localStorage.setItem('settings', JSON.stringify({ intro: false, language })), language)
+    await page.setViewportSize({ width, height: 2 * width })
+    await start(page, 'free')
+    await page.keyboard.press('4')
+    await frames(page, 20)
+    // How many km the screen shows from top to bottom, for a screen twice as high as it is wide.
+    await expect.poll(() => page.evaluate(() => window.app.camera.height), { timeout: 10_000 }).toBeLessThan(most)
+    const saturn = await place(page, 'saturn')
+    const name = (await page.locator('.label', { hasText: language === 'en' ? /^Saturn$/ : /^Sao Thổ$/ }).boundingBox())!
+    expect(saturn.x + 2.27 * saturn.radius).toBeLessThan(name.x)
+    expect(saturn.x - 2.27 * saturn.radius).toBeGreaterThan(0)
+    if (language === 'en') expect(Math.abs(saturn.x - width / 2)).toBeLessThan(1)
+  })
+}
+
+test('the way back to the middle stays on the screen and on the edge of the box, also where there is little room', async ({ page }) => {
+  for (const [width, height] of [[320, 410], [195, 420]]) {
+    await page.setViewportSize({ width, height })
+    await start(page, 'free')
+    await select(page, 'mars')
+    await page.evaluate(() => { const { camera } = window.app; camera.slide(0.5, 0.2, camera.away) })
+    const center = page.locator('#center')
+    await expect(center).toBeVisible()
+    // Until the ruler has folded up, where there is one.
+    await expect.poll(async () => {
+      const [a, b] = [(await center.boundingBox())!, (await box(page).boundingBox())!]
+      return [a.x >= 0, Math.round(a.x + a.width), Math.round(a.y + a.height - b.y)]
+    }, { timeout: 15_000, message: `${width} x ${height}` }).toEqual([true, width, 0])
+    // And it stays there when the ruler that nobody sees folds up.
+    await expect(page.locator('#scale.small')).toHaveCount(1, { timeout: 15_000 })
+    expect(Math.round((await center.boundingBox())!.x + (await center.boundingBox())!.width)).toBe(width)
+  }
 })
 
 test('what a layer has to say is in front of the layers', async ({ page }) => {

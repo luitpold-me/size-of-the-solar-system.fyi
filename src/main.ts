@@ -333,10 +333,10 @@ async function start() {
   const rate = () => (paused ? 0 : geared())
   /** Among the stars around us, nothing moves within the years of the planets. Faster than that begins where millions of years go by. */
   const leaps = (by: number) => !ages && Math.abs(gear) === SPEEDS.length && Math.sign(gear) === by && amongStars() >= 3 && amongStars() < GALAXY_LY / 4
-  /** Whether this is the first or the last day there is, so that time cannot go on in this direction. */
+  /** Whether these are the first or the last minutes there are, so that time cannot go on in this direction. */
   const atEnd = (by: number) => {
     const { start, end } = ages ? AGES : RANGE
-    return by < 0 ? t < start + 1 : t > end - 1
+    return by < 0 ? t < start + 0.002 : t > end - 0.002
   }
   /** Whether there is another speed in this direction, and time to spend it on. */
   const shifts = (by: number) => (ride ? RIDE_SPEEDS.indexOf(ride.speed) + by in RIDE_SPEEDS : passage !== null || leaps(by) || (!atEnd(by) && gear !== by * speeds().length))
@@ -597,6 +597,13 @@ async function start() {
     camera.restore('free', pose.yaw, pose.pitch, OVERVIEW_KM * tallness(), pose.offset)
     Object.assign(settled, { at: 'sun', ...pose })
   }
+  /** Out of a ride, on the way to something else. The solar system is no place where somebody has been then. */
+  function passBy() {
+    if (!ride) return
+    passing = true
+    try { overview() } finally { passing = false }
+  }
+  let passing = false
   const toGalaxy = () => overlook(vistaOf('galaxy')!, { kind: 'vista', id: 'galaxy' })
 
   /** Of the fixed speeds, the one that comes closest. */
@@ -655,6 +662,7 @@ async function start() {
   function begin(of: Guide) {
     if (of === BASICS) isNew = false
     leave()
+    passBy()
     letGoAt(now())
     // Before the tour begins, or the end of the years would end it, too.
     goNow()
@@ -900,7 +908,7 @@ async function start() {
       epochs = epochsOf(faint.paces!.moments, (star) => { const id = catalog!.at(star); return id ? info(id).name : '' })
       timeline.mark(epochs)
     }
-    if (ride) overview()
+    passBy()
     endFlash()
     voyage = slowdown = null
     waiting = false
@@ -1113,7 +1121,7 @@ async function start() {
   function lineUp(card: Subject | null = null) {
     leave()
     today()
-    if (ride) overview()
+    passBy()
     if (!row) {
       if (!quiet) setLow(false)
       sound.play('go', 5)
@@ -1134,6 +1142,7 @@ async function start() {
       sheet = null
       open(card, false)
       row = rowOf(tall(), system, t)
+      area = freeArea()
       // Ahead of the first frame in which they are large enough to need one.
       for (const { id } of ROW) scene.need(id, 2)
       // A planet on the screen stays in its place, and the others come to it. Without one, or from so far out that
@@ -2183,8 +2192,11 @@ async function start() {
     if (ages) return { name: vistaOf('ages')!.name, go: () => open({ kind: 'vista', id: 'ages' }, true, false) }
     const seen = camera.bound / tallness()
     const id = about.kind === 'body' || about.kind === 'absent' || about.kind === 'orbit' ? (about.id as BodyId) : null
-    const home = about.kind === 'border' ? borderOf(about.id)!.planet : id && (isLow(id) ? 'earth' : info(id).parent)
-    if (home && home !== 'sun' && seen < 3 * (isDeep(home) ? groupKm(home) : systemKm(home) ?? 20 * viewKm(home))) {
+    const edge = about.kind === 'border' ? borderOf(about.id)! : null
+    const home = edge ? edge.planet : id && (isLow(id) ? 'earth' : info(id).parent ?? system.around(id, t))
+    // As far out as it is first shown, it still belongs to its planet, also if the big moons there are much closer.
+    const own = edge ? edge.unit * edge.view : id && home ? viewKm(id) : 0
+    if (home && home !== 'sun' && seen < Math.max(1.5 * own, 3 * (isDeep(home) ? groupKm(home) : systemKm(home) ?? 20 * viewKm(home)))) {
       return { name: info(home).name, go: () => select(home, true, Math.max(viewKm(home), seen)) }
     }
     const far = about.kind === 'figure' ? (lookAt(figureOf(about.id)!) === 'home' ? 0 : Math.min(2.5 * shapeOf(figureOf(about.id)!, table).away.at(-1)!, (0.9 * GALAXY_LY) / tallness())) : 0
@@ -2273,7 +2285,7 @@ async function start() {
   /** The address goes along with the title, so that it can be copied or kept at any time. */
   function tellAddress(about: Topic) {
     // The first flight passes by everything and is about nothing.
-    if (addressed === undefined || tour !== null) return
+    if (addressed === undefined || tour !== null || passing) return
     const thing = 'id' in about ? THINGS.find((x) => x.id === about.id) ?? MET.find((b) => b.id === about.id) : null
     const route = about.kind === 'row' ? ROUTES[0] : about.kind === 'guide' ? ROUTES.find((r) => r.guide === guide!.of) : null
     const name = thing?.name ?? route?.name
@@ -2707,7 +2719,7 @@ async function start() {
             const white = r.back && Math.asin(Math.min(1, radiusOf('sun') / (r.startKm + s * C_KM_S))) > Math.atan(camera.tan * Math.min(1, innerWidth / innerHeight))
             const left = formatDuration(Math.max(0, Math.ceil(r.seconds - s)))
             tell(far, paceNow() ? tr`${paceNow()}. Arrives in ${left}.` : tr`Arrives in ${left}.`)
-            set(note, white ? tr('All this white is the Sun you have just left.') : tr('Without the distortions that relativity would add.'))
+            set(note, white ? tr('All this white is the Sun you have just left.') : tr('Without the distortions of relativity.'))
           },
         }
       }
@@ -3762,12 +3774,19 @@ async function start() {
     const name = named?.offsetHeight ? box(named).top : title.top
     // In the row every planet has to be seen, so nothing may cover it. A constellation is as wide as the screen, so it stands above the title, too.
     const inRow = camera.mode === 'row'
-    // Below each other, the planets have their names beside them, and stand in the middle all the same.
-    const aside = inRow && tall() ? namesWide() : 0
-    const edge = innerWidth - aside
+    // Below each other, the planets have their names beside them.
+    const edge = innerWidth - (inRow && tall() ? namesWide() : 0)
     if (layout === 'tall') {
       // The planets side by side have to be seen as a whole, above the box as it is when it shows its words.
-      if (inRow) return part(aside, top, edge, (low ? innerHeight - full : title.top) - 12)
+      if (inRow) {
+        const all = part(0, top, edge, (low ? innerHeight - full : title.top) - 12)
+        if (!row?.down) return all
+        // To stand in the middle of the screen, they may be a little smaller. Where the names are too long for that, as in Vietnamese, they only go as far toward it as they can.
+        const across = Math.min(edge, 2 * NAME_GAP + (row.wide * all.height) / row.long)
+        const inMiddle = 2 * edge - innerWidth
+        const width = inMiddle > 0.8 * across ? inMiddle : across
+        return { ...all, left: edge - width, width }
+      }
       // Everything else stands in the middle of what the box leaves free, and moves there when that opens or closes. What covers nearly all leaves it where it is.
       const free = innerHeight - top - boxHeight() - (ages || ride ? LINE : 0)
       if (free >= LEAST || !spare || spare.width !== innerWidth) spare = part(0, top, innerWidth, top + Math.max(LEAST, free))

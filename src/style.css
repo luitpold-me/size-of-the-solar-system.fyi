@@ -609,11 +609,13 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* Whoever pulls takes the whole box, but this is where it looks like it. A finger can be a little lower. */
   .grip { position: absolute; left: 0; top: 0; display: grid; justify-items: center; width: 100%; height: 26px; padding-top: 6px; }
   .grip::before { content: ''; width: 36px; height: 4px; background: rgb(255 255 255 / 0.45); }
-  #title > p.huge { padding: 0; font-size: 32px; line-height: 40px; }
+  #title > p.huge { padding: 0; font-size: 32px; line-height: 40px; white-space: nowrap; }
+  /* Minutes and seconds are words there, and have to stand in one line with the whole time. */
+  @media (max-width: 420px) { :root:lang(vi) #title > p.huge { font-size: 25px; } }
   #title .huge > small { font-size: 15px; }
   #title .far:nth-child(n), #title > .more { padding: 0; font-size: 15px; line-height: 1.45; }
   /* Room for two lines at all times, so that the box and its buttons stay where they are when a number gets a digit more. */
-  body:not(.low) #title:not(.read) > .far { min-height: 2lh; }
+  body:not(.low) #title:not(.read) > .far:not(:has(+ .more)) { min-height: 2lh; }
   /* A line of its own, or the box would change its height whenever a number gets a digit more. */
   #title .far .time { display: block; }
   #title :is(.act, .act p) { background: none; }
@@ -716,14 +718,14 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* A tab on the edge of whatever lies below it. With the ruler folded up, its flag and this are one tab on the edge of the box. */
   #center { right: 0; bottom: calc(var(--drawer) + var(--ruler)); box-shadow: inset 1px 1px var(--line); animation: rise 0.25s var(--snap); transition: bottom 0.35s var(--snap), right 0.35s var(--snap); }
   .beside #center, :root:not(.ages) body:has(#scale.small) #center { bottom: var(--drawer); }
-  :root:not(.ages) body:not(.low, .beside):has(#scale.small) #center { right: var(--flag); }
+  @media (min-height: 421px) { :root:not(.ages) body:not(.low, .beside):has(#scale.small) #center { right: var(--flag); } }
   /* Beside the button for the layers, and above whatever is open. */
   #messages { padding-inline: 70px; }
   .drawn #messages { z-index: 5; }
 
   /* A phone whose page somebody has enlarged to twice its size. Then there is less room than any phone has. */
   @media (max-width: 299px) {
-    #find-button span, #time small { display: none; }
+    #find-button span, #time small, #center > small { display: none; }
     /* Below the bar, where only the button for the layers stands. */
     #away { top: var(--top); right: calc(var(--right) + 64px); }
     .low .small { visibility: hidden; }
@@ -734,6 +736,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   @media (max-height: 420px) {
     #title { overflow: auto; max-height: calc(100dvh - var(--top)); }
     body:not(.low) #scale { visibility: hidden; }
+    :root body #center { bottom: var(--drawer); }
   }
   .tour { font-size: 16px; }
 }

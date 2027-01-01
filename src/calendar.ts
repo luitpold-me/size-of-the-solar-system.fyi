@@ -105,7 +105,8 @@ export class Calendar {
     form.addEventListener('change', () => { if (!this.signs) this.leave(undefined, false) })
     line.addEventListener('input', () => {
       this.sliding = true
-      on.slide(Number(line.value))
+      // Its days are counted at noon, and its ends are those of all dates. The very last moment belongs to the next day.
+      on.slide(line.value === line.min ? RANGE.start : line.value === line.max ? RANGE.end - 1e-3 : Number(line.value))
       this.fill()
     })
     // Not every browser says that something has changed if a drag ends where it began.

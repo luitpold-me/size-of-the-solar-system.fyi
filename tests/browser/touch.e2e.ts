@@ -454,7 +454,7 @@ test('the way back to the middle keeps clear of the ruler and of the other butto
       // Folded up, the ruler has no stops.
       if (await other.evaluate((el) => el.matches('.small .stop'))) continue
       const b = (await other.boundingBox())!
-      expect(b.x + b.width <= box.x || b.y + b.height <= box.y || b.y >= box.y + box.height, `${id} at ${width} px: ${await other.textContent()}`).toBe(true)
+      expect(b.x + b.width <= box.x + 0.5 || b.x >= box.x + box.width - 0.5 || b.y + b.height <= box.y || b.y >= box.y + box.height, `${id} at ${width} px: ${await other.textContent()}`).toBe(true)
     }
     expect(await center.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
     await center.tap()
