@@ -51,16 +51,22 @@ function fitPiece(read: Read, a: number, b: number, n: number, quantum: number) 
   return coef
 }
 
-function pieceError(read: Read, coef: Float64Array, a: number, b: number, n: number, quantum: number) {
+/**
+ * Looks at evenly spaced moments, and at every sample: a piece can be weeks long, and a few days after an engine burn would
+ * fall between those moments. `times` are all samples, in order.
+ */
+function pieceError(read: Read, times: Float64Array, coef: Float64Array, a: number, b: number, n: number, quantum: number) {
+  const axes = [0, 1, 2].map((axis) => [...coef.subarray(axis * n, (axis + 1) * n)])
+  const off = (x: number, t: number) => Math.hypot(...axes.map((c, axis) => chebyshev(c, x) * quantum - read(t, axis)))
   let worst = 0
-  for (let k = 0; k <= 2 * n; k++) {
-    const x = -1 + k / n
-    let sq = 0
-    for (let axis = 0; axis < 3; axis++) {
-      sq += (chebyshev([...coef.subarray(axis * n, (axis + 1) * n)], x) * quantum - read((a + b) / 2 + ((b - a) / 2) * x, axis)) ** 2
-    }
-    worst = Math.max(worst, Math.sqrt(sq))
+  for (let k = 0; k <= 2 * n; k++) worst = Math.max(worst, off(-1 + k / n, (a + b) / 2 + ((b - a) / 2) * (-1 + k / n)))
+  let [from, to] = [0, times.length]
+  while (from < to) {
+    const mid = (from + to) >> 1
+    if (times[mid] <= a) from = mid + 1
+    else to = mid
   }
+  for (let i = from; i < times.length && times[i] < b; i++) worst = Math.max(worst, off((2 * times[i] - a - b) / (b - a), times[i]))
   return worst
 }
 
@@ -69,7 +75,7 @@ const SHOWN = [-18628, 36890]
 
 const widthOf = (max: number) => (max < 2 ** 7 ? 1 : max < 2 ** 15 ? 2 : max < 2 ** 31 ? 4 : 8)
 
-function cut(read: Read, start: number, end: number, longest: number, degree: number, tolKm: number) {
+function cut(read: Read, times: Float64Array, start: number, end: number, longest: number, degree: number, tolKm: number) {
   const n = degree + 1
   const quantum = tolKm / 16
   const days = (end - start) / Math.ceil((end - start) / longest)
@@ -80,7 +86,7 @@ function cut(read: Read, start: number, end: number, longest: number, degree: nu
     const length = 2 ** -depth
     const [a, b] = [start + at * days, start + (at + length) * days]
     const coef = fitPiece(read, a, b, n, quantum)
-    const error = pieceError(read, coef, a, b, n, quantum)
+    const error = pieceError(read, times, coef, a, b, n, quantum)
     // Beyond the years shown, data only serves to draw the rest of an orbit.
     const allowed = b < SHOWN[0] || a > SHOWN[1] ? tolKm * 100 : tolKm
     if (error > allowed && b - a > 2 / 1440) {
@@ -119,13 +125,14 @@ async function fitTrack(job: (typeof TRACKS)[number]): Promise<Fit> {
   const s = await load(job)
   const tolKm = job.tolKm ?? 1
   const read = reader(s)
+  const times = Float64Array.from({ length: s.length / STRIDE }, (_, i) => s[i * STRIDE])
   const jump = jumpIn(s)
   const [start, end] = [s[0], s[s.length - STRIDE]]
   // The best length and degree differ from orbit to orbit, so try a few and keep the smallest.
   let best: ReturnType<typeof cut> | null = null
   for (const degree of [9, 12, 15]) {
     for (const longest of [512, 360]) {
-      const c = cut(read, start, end, longest, degree, tolKm)
+      const c = cut(read, times, start, end, longest, degree, tolKm)
       if (!best || c.size < best.size) best = c
     }
   }

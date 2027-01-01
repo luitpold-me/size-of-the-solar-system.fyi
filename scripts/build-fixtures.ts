@@ -68,7 +68,9 @@ cases.push(
   ...NEAR.map(({ id, target, from, to }): Case => ({ id: `${id}@earth`, what: 'curve', target, center: '500@399', jds: times(from + J2000 + 1, to + J2000 - 1, 80, id) })),
   // Hours after an engine burn, where long steps follow samples a minute apart. Reading between them once put these probes up to 195,000 km off.
   ...([['solarorbiter', '2021-08-22T18:00'], ['bepicolombo', '2019-11-24T15:15'], ['messenger', '2010-05-06T03:30'], ['voyager2', '1977-08-21T23:00'], ['ulysses', '1990-10-20T13:30'],
-    ['clipper', '2024-10-19T09:45'], ['galileo', '1993-02-23T03:30'], ['newhorizons', '2015-11-05T21:20'], ['parker', '2025-11-25T21:45'], ['psychecraft', '2026-07-15T02:00']] as const)
+    ['clipper', '2024-10-19T09:45'], ['galileo', '1993-02-23T03:30'], ['newhorizons', '2015-11-05T21:20'], ['parker', '2025-11-25T21:45'], ['psychecraft', '2026-07-15T02:00'],
+    // Days after one, in the middle of a piece that is weeks long. They were up to 4.5 km off where the fit did not look.
+    ['lucy', '2025-04-13T11:00'], ['juice', '2026-06-02T13:00'], ['newhorizons', '2012-05-31T00:00']] as const)
     .map(([id, date]): Case => ({ id, what: 'curve', target: TRACKS.find((t) => t.id === id)!.target, center: sun, jds: [daysOf(date) + J2000] })),
   { id: 'apophis', what: 'curve', target: '99942;', center: sun, jds: times(day('2029-04-13') - 1, day('2029-04-13') + 2, 12, 'apophis') },
 )
