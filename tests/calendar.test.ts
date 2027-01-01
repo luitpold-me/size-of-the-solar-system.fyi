@@ -26,7 +26,7 @@ test('the search knows a year and a date, and nothing that only looks like one',
   const today = dateFrom('2026-12-29', '10:30')!
   const said = (query: string) => { const t = dateIn(query, today); return t === null ? null : fieldsOf(t) }
   expect(said('1985')).toEqual({ day: '1985-12-29', time: '10:30' })
-  for (const query of ['june 12 1985', 'June 12, 1985', '12 Jun 1985', '12th june 1985', '1985-06-12', '1985-6-12', '12. Juni 1985', '12 juni 1985', '12 tháng 6 năm 1985', 'ngày 12 tháng 6, 1985']) expect(said(query), query).toEqual({ day: '1985-06-12', time: '10:30' })
+  for (const query of ['june 12 1985', 'June 12, 1985', '12 Jun 1985', '12th june 1985', '1985-06-12', '1985-6-12', '12. Juni 1985', '12 juni 1985', 'am 12. Juni 1985', '12 tháng 6 năm 1985', 'ngày 12 tháng 6, 1985']) expect(said(query), query).toEqual({ day: '1985-06-12', time: '10:30' })
   expect(said('september 1977')!.day).toBe('1977-09-01')
   // February 29 is not in every year.
   expect(fieldsOf(dateIn('1985', dateFrom('2028-02-29', '12:00')!)!).day).toBe('1985-02-28')
@@ -58,5 +58,16 @@ test('the form names the time that holds on its date, and not today’s', () => 
     vi.stubEnv('TZ', zone)
     expect(zoneOf(fromUnix(Date.parse(utc) / 1000)), `${zone}, ${utc}`).toBe(name)
     vi.unstubAllEnvs()
+  }
+})
+
+test('in German, two numbers and a year are a date, too', async () => {
+  vi.resetModules()
+  vi.stubGlobal('document', { documentElement: { lang: 'de' } })
+  const german = await import('../src/calendar.ts')
+  vi.unstubAllGlobals()
+  const today = dateFrom('2026-12-29', '10:30')!
+  for (const [query, day] of [['12.6.1985', '1985-06-12'], ['12. 6. 1985', '1985-06-12'], ['3. März 1985', '1985-03-03'], ['3. Maerz 1985', '1985-03-03'], ['12. Jänner 1985', '1985-01-12'], ['am 1. Mai 1985', '1985-05-01']]) {
+    expect(fieldsOf(german.dateIn(query, today)!).day, query).toBe(day)
   }
 })

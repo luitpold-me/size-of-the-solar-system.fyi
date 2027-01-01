@@ -2525,7 +2525,7 @@ async function start() {
             const eye = eyeInSpace()
             const { id, km } = (length(eye) < orbitKm('neptune') ? BODIES.filter((b) => b.id === 'sun' || b.kind === 'Planet') : [info('sun')])
               .map((b) => toSurface(b.id, eye)).reduce((a, b) => (b.km < a.km ? b : a))
-            return tell(far, tr`${formatKm(km)} to ${called(id)}`, lightNeeds(km))
+            return tell(far, tr`${formatKm(km)} to ${called(id)}.`, lightNeeds(km))
           }
           tell(far, `${pixel()}.${(2 * radiusOf('sun') * innerHeight) / camera.height < 1 ? tr(' Even the Sun is smaller.') : ''}`)
         },

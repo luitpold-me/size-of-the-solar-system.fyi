@@ -24,13 +24,13 @@ export function dateFrom(day: string, time: string): number | null {
 }
 
 /** In English and in German, without marks. */
-const MONTHS = [/^jan(uary?)?$/, /^feb(ruary?)?$/, /^mar(ch|z)?$/, /^apr(il)?$/, /^ma[yi]$/, /^jun[ei]?$/, /^jul[yi]?$/, /^aug(ust)?$/, /^sept?(ember)?$/, /^o[ck]t(ober)?$/, /^nov(ember)?$/, /^de[cz](ember)?$/]
+const MONTHS = [/^jan(uary?|ner)?$/, /^feb(ruary?)?$/, /^ma(r|rch|e?rz)$/, /^apr(il)?$/, /^ma[yi]$/, /^jun[ei]?$/, /^jul[yi]?$/, /^aug(ust)?$/, /^sept?(ember)?$/, /^o[ck]t(ober)?$/, /^nov(ember)?$/, /^de[cz](ember)?$/]
 /**
  * What somebody has typed into the search, if that is a year or a date: "1985", "June 12, 1985", "1985-06-12", "12. Juni 1985", or "12 tháng 6 năm 1985".
  * A year alone means this day in it. In English, nobody can say which of two numbers is the month, so it has to have a name.
  */
 export function dateIn(query: string, today: number): number | null {
-  const text = query.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/\b(ngay|nam)\b|[.,\s]+/g, ' ').replace(/ +/g, ' ').trim()
+  const text = query.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/\b(ngay|nam|am)\b|[.,\s]+/g, ' ').replace(/ +/g, ' ').trim()
   const now = fieldsOf(today)
   const at = (year: string, month: number | string, day: number | string = 1) => dateFrom(`${year}-${digits(Number(month))}-${digits(Number(day))}`, now.time)
   const only = (form: RegExp) => form.exec(text)?.slice(1)
