@@ -155,16 +155,16 @@ for (const width of [390, 1280]) {
     const lefts = (selector: string) => page.locator(selector).evaluateAll((all) => [...new Set(all.filter((el) => el.checkVisibility()).map((el) => Math.round(el.getBoundingClientRect().left)))])
     await page.evaluate(() => window.app.startRide('earth'))
     await expect(title(page)).toHaveText('Sunlight to Earth')
-    // On a phone, the first line has a bare icon before the name.
+    // On a phone, the way back is not in this line, but on the edge.
     const phone = width < 941
-    expect(await lefts(`${phone ? '#title > .back svg, #title > :not(.grip, .back, h1)' : '#title > :not(.grip)'}, #title .act > :first-child`)).toHaveLength(1)
+    expect(await lefts(`#title > :not(.grip${phone ? ', .back' : ''}), #title .act > :first-child`)).toHaveLength(1)
     await page.keyboard.press('l')
-    // The words of a row, and the heading above, or its icon.
-    expect(await page.evaluate((first) => [...document.querySelectorAll(`${first}, #panel .pick b`)].filter((el) => el.checkVisibility()).map((el) => {
+    // The words of a row, and the heading above.
+    expect(await page.evaluate(() => [...document.querySelectorAll('#panel h1, #panel .pick b')].filter((el) => el.checkVisibility()).map((el) => {
       const words = document.createRange()
       words.selectNodeContents(el)
-      return Math.round((el.matches('svg') ? el : words).getBoundingClientRect().left)
-    }).filter((x, _, all) => Math.abs(x - all[0]) > 1), phone ? '#panel .close svg' : '#panel h1')).toEqual([])
+      return Math.round(words.getBoundingClientRect().left)
+    }).filter((x, _, all) => Math.abs(x - all[0]) > 1))).toEqual([])
   })
 }
 

@@ -49,7 +49,7 @@ test('of two names that lie over each other for a finger, the closer one is mean
     document.body.append(root, style)
     const labels = new Labels(root, (id) => { document.body.dataset.picked = id }, () => true)
     const at = (id: 'venus' | 'mars', y: number) => ({ id, x: 100, y, radius: 0, visible: true, name: { x: 200, y } })
-    labels.update([at('venus', 200), at('mars', 224)], null, null, { l: 0, r: 1200, t: 0, b: 800 }, [], 0)
+    labels.update([at('venus', 200), at('mars', 224)], [], null, { l: 0, r: 1200, t: 0, b: 800 }, [], 0)
   })
   for (const [y, id] of [[200, 'venus'], [210, 'venus'], [214, 'mars'], [224, 'mars']] as const) {
     await page.mouse.click(215, y)
@@ -76,7 +76,7 @@ test('however many names are new in one picture, the page is laid out for them o
       return wide.get!.call(this) as number
     } })
     const places = STARS.slice(0, 20).map(({ id }, i) => ({ id, x: 100, y: 20 + 30 * i, radius: 0, visible: true }))
-    labels.update(places, null, null, { l: 0, r: 1200, t: 0, b: 800 }, [], 0)
+    labels.update(places, [], null, { l: 0, r: 1200, t: 0, b: 800 }, [], 0)
     Object.defineProperty(HTMLElement.prototype, 'offsetWidth', wide)
     const widths = places.map(({ id }) => labels.widthOf(id))
     root.remove()

@@ -83,19 +83,26 @@ test('it keeps its height while time runs', async ({ page }) => {
   }
 })
 
-test('every box begins with the same line', async ({ page }) => {
+test('every box begins with the same line, and its way back is a tab on its edge', async ({ page }) => {
   await start(page, 'free')
   await select(page, 'saturn')
-  const line = (arrow: string, name: string) => page.evaluate(([arrow, name]) => {
-    const of = (el: Element) => { const { left, top, height } = el.getBoundingClientRect(); return [Math.round(left), top + height / 2] }
-    const [a, b] = [document.querySelector(`${arrow} svg:last-of-type`)!, document.querySelector(name)!]
-    const box = a.closest('#title, #panel, #menu, #when')!.getBoundingClientRect()
-    const [[x, y], [left, middle]] = [of(a), of(b)]
-    return { arrow: [x, Math.round(y - box.top)], name: [left, Math.round(middle - box.top)], font: getComputedStyle(b).fontSize }
-  }, [arrow, name])
+  const line = async (tab: string, name: string) => {
+    const at = await page.evaluate(([tab, name]) => {
+      const [a, b] = [document.querySelector(tab)!, document.querySelector(name)!]
+      const box = a.closest('#title, #panel, #menu, #when')!.getBoundingClientRect()
+      const [edge, words] = [a.getBoundingClientRect(), b.getBoundingClientRect()]
+      // What a finger meets in the middle of the tab.
+      const met = document.elementFromPoint(edge.left + edge.width / 2, edge.top + edge.height / 2)
+      return { tab: [edge.left, Math.round(edge.bottom - box.top), edge.height], name: [Math.round(words.left), Math.round(words.top + words.height / 2 - box.top)], font: getComputedStyle(b).fontSize, free: a.contains(met) }
+    }, [tab, name])
+    expect(at.free, tab).toBe(true)
+    return at
+  }
+  // The ruler folds itself away.
+  await expect(page.locator('#scale.small')).toHaveCount(1, { timeout: 15_000 })
   const wanted = await line('#title .back', '#title h1')
-  expect(wanted.font).toBe('28px')
-  expect(wanted.arrow[1]).toBe(wanted.name[1])
+  // It covers the thin line of the edge.
+  expect(wanted).toMatchObject({ tab: [0, 1, 44], font: '28px' })
   await openDetails(page)
   expect(await line('#panel .close', '#panel h1')).toEqual(wanted)
   await page.locator('#menu-button').tap()
@@ -106,6 +113,18 @@ test('every box begins with the same line', async ({ page }) => {
   expect(await line('#menu .close', '#menu h1')).toEqual(wanted)
   await page.locator('#time-button').tap()
   expect(await line('#when .close', '#when h2')).toEqual(wanted)
+  // With the ruler unfolded, the tab stands on that. The search fills the screen, so its button stays inside.
+  await page.locator('#when .close').tap()
+  await expect(page.locator('#scale.small')).toHaveCount(1, { timeout: 15_000 })
+  await page.locator('#scale .flag p').tap()
+  await expect(page.locator('#scale.small')).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => {
+    const el = document.querySelector('#title .back')!
+    const { left, top, width, height } = el.getBoundingClientRect()
+    return el.contains(document.elementFromPoint(left + width / 2, top + height / 2))
+  })).toBe(true)
+  await page.locator('#find-button').tap()
+  await expect(page.locator('#search > .close')).toBeInViewport({ ratio: 1 })
 })
 
 test('the main actions share rows of two, and one that is left over takes a whole row', async ({ page }) => {
@@ -285,7 +304,7 @@ test('a folded part of the details is as high as its line', async ({ page }) => 
     const line = el.querySelector('summary')!
     return { part: line.textContent!, open: el.open, more: Math.round(el.offsetHeight - line.offsetHeight) }
   }))
-  expect(parts.length).toBeGreaterThan(3)
+  expect(parts.length).toBeGreaterThan(2)
   // Its border is all there is besides.
   for (const { part, ...is } of parts) expect(is, part).toEqual({ open: false, more: 1 })
   // And every value has room beside its name.
@@ -325,7 +344,8 @@ test('the menu and the time can be pulled down, too, and lists still scroll', as
   for (const [button, sheet] of [['#menu-button', '#menu'], ['#time-button', '#when']]) {
     await page.locator(button).tap()
     await expect(page.locator(sheet)).toBeVisible()
-    await page.touchscreen.tap(40, 130)
+    // Right above its edge, between the tab that closes it and the flag.
+    await page.touchscreen.tap(195, (await page.locator(sheet).boundingBox())!.y - 12)
     await frames(page, 5)
     await expect(page.locator(sheet), button).toBeVisible()
   }

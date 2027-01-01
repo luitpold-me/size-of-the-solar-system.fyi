@@ -5,7 +5,10 @@ import { tr } from './words.ts'
 /** A size that many people know, or a place on the way of a light. */
 export interface Mark {
   name: string
+  /** Where it is. On a way, in the unit of its length. */
   km: number
+  /** One of the two ends of a way, which count more than what lies between them. */
+  end?: true
 }
 /** A size on the ruler that leads to where it belongs. The two with an icon can be reached at any time. */
 export interface Stop extends Mark {
@@ -20,6 +23,8 @@ const [LOW, HIGH] = [2, 19]
 const TAP = 4
 /** What one press of an arrow key is worth, as a power of ten. */
 const STEP = 0.1
+/** The same on a way, as a share of it, and for the keys that go farther. */
+const [PACE, LEAP] = [0.01, 0.1]
 /** Width of a power of ten on a ruler that moves, px. */
 const DECADE = 44
 /** Room between two names, and half the width of an icon that waits at the end, px. */
@@ -46,7 +51,8 @@ export function lineFor(kmPerPx: number) {
  * How much space the screen shows from top to bottom, on a logarithmic ruler along its lower edge. Dragging it zooms.
  * On a wide screen a flag moves along the ruler. On a narrow one the ruler moves below the flag, and folds up into it as
  * long as nobody needs it. The first touch unfolds it, and it follows from the first pixel. While somebody rides a
- * light it is the way from the Sun instead, and that one is linear.
+ * light it is the way from the Sun instead, and that one is linear. So is the way of a route, along which somebody can
+ * drag themselves.
  */
 export class Scale {
   private readonly root: HTMLElement
@@ -69,6 +75,10 @@ export class Scale {
   private wide = FLAG
   /** Length of the way that it shows, km. Null while it shows sizes. */
   private way: number | null = null
+  /** Told where on the way somebody wants to be, from 0 to 1. Null where the way goes by itself. */
+  private slide: ((share: number) => void) | null = null
+  /** The part of the way that is done. */
+  private readonly past = node('i', 'past')
   /** Whether the touch that is under way has unfolded it. */
   private woken = false
   /** How many km there are now. */
@@ -101,14 +111,19 @@ export class Scale {
     ticks.ariaHidden = flag.ariaHidden = 'true'
     track.tabIndex = 0
     track.ariaOrientation = 'horizontal'
-    root.append(node('div', 'tape'), ticks, track, flag)
+    root.append(node('div', 'tape'), this.past, ticks, track, flag)
     // Its stops have the same names as some objects in space.
     root.role = 'group'
     root.ariaLabel = tr('Scale')
     this.follow(null)
 
     root.addEventListener('pointerdown', (e) => {
-      if (this.way || !e.isPrimary || e.button) return
+      if ((this.way && !this.slide) || !e.isPrimary || e.button) return
+      if (this.slide) {
+        this.held = { id: e.pointerId, x: e.clientX, power: 0, tap: false }
+        root.setPointerCapture(e.pointerId)
+        return this.slideTo(e.clientX / this.width)
+      }
       // Folded up, the touch is for all of it, and a stop that comes out below the finger is not pressed.
       this.woken = this.small
       this.unfold()
@@ -118,6 +133,7 @@ export class Scale {
     addEventListener('pointermove', (e) => {
       const { held } = this
       if (held?.id !== e.pointerId) return
+      if (this.slide) return this.slideTo(e.clientX / this.width)
       if (held.tap && Math.abs(e.clientX - held.x) > TAP) {
         held.tap = false
         // From here on it is a drag, and a stop below the hand is not pressed at the end.
@@ -153,7 +169,14 @@ export class Scale {
       this.nudge(Math.max(-0.4, Math.min(0.4, px * 0.001)))
     }, { passive: false })
     track.addEventListener('keydown', (e) => {
-      if (this.way || e.ctrlKey || e.metaKey || e.altKey) return
+      if ((this.way && !this.slide) || e.ctrlKey || e.metaKey || e.altKey) return
+      if (this.slide) {
+        const by = { ArrowUp: PACE, ArrowRight: PACE, ArrowDown: -PACE, ArrowLeft: -PACE, PageUp: LEAP, PageDown: -LEAP, Home: -Infinity, End: Infinity }[e.key]
+        if (!by) return
+        e.preventDefault()
+        e.stopPropagation()
+        return this.slideTo(this.km / this.way! + by)
+      }
       const by = { ArrowUp: STEP, ArrowRight: STEP, ArrowDown: -STEP, ArrowLeft: -STEP, PageUp: 1, PageDown: -1, Home: -Infinity, End: Infinity }[e.key]
       if (!by) return
       e.preventDefault()
@@ -199,6 +222,10 @@ export class Scale {
     this.zoom(this.wanted)
   }
 
+  private slideTo(share: number) {
+    this.slide!(Math.max(0, Math.min(1, share)))
+  }
+
   private nudge(by: number) {
     if (this.way) return
     this.ask(Math.log10(this.wanted ?? this.km) + by)
@@ -206,15 +233,27 @@ export class Scale {
     this.rest = window.setTimeout(() => (this.wanted = null), 400)
   }
 
-  /** Shows places on the way of a light, or sizes again. Its goal comes first, and then whatever gets room first. */
-  follow(way: Mark[] | null, name = tr('Zoom')) {
+  /** Shows places on the way of a light, or sizes again. Its goal comes first, and then whatever gets room first. With `slide`, somebody can go along it. */
+  follow(way: Mark[] | null, name = tr('Zoom'), slide: ((share: number) => void) | null = null) {
     this.way = way ? way[0].km : null
+    this.slide = slide
     this.held = this.wanted = null
     this.root.classList.toggle('way', way !== null)
+    this.root.classList.toggle('slides', slide !== null)
     const { track } = this
-    track.role = way ? 'progressbar' : 'slider'
-    track.tabIndex = way ? -1 : 0
+    track.role = way && !slide ? 'progressbar' : 'slider'
+    track.tabIndex = way && !slide ? -1 : 0
     track.ariaLabel = name
+    this.list(way)
+  }
+
+  /** The places on a way have moved, or are others now. Whoever drags goes on. */
+  move(way: Mark[]) {
+    const same = way.length === this.marks.length && way.every(({ name, km }) => this.marks.some(({ mark }) => mark.name === name && Math.abs(mark.km - km) < 1e-3 * this.way!))
+    if (!same) this.list(way)
+  }
+
+  private list(way: Mark[] | null) {
     for (const m of this.marks) m.el.remove()
     const stopOf = (stop: Stop) => {
       const el = node('button', 'stop')
@@ -226,7 +265,7 @@ export class Scale {
       return { mark: stop, el, waits: stop.icon !== undefined, width: 0 }
     }
     const markOf = (mark: Mark) => {
-      const el = node('p', 'stop', mark.name)
+      const el = node('p', mark.end ? 'stop end' : 'stop', mark.name)
       el.ariaHidden = 'true'
       return { mark, el, waits: false, width: 0 }
     }
@@ -306,6 +345,7 @@ export class Scale {
     if (moves) this.ticks.style.transform = `translateX(${Math.round(width / 2 - (Math.log10(km) - this.low) * DECADE)}px)`
     else this.ticks.style.transform = ''
     const x = Math.max(1, Math.min(width - 1, this.at(km)))
+    if (this.slide) this.past.style.transform = `scaleX(${(x / width).toFixed(4)})`
     this.flag.style.transform = `translateX(${x.toFixed(1)}px)`
     this.flag.classList.toggle('left', x > width - this.wide / 2)
     this.flag.classList.toggle('right', x < this.wide / 2)
@@ -333,9 +373,8 @@ export class Scale {
     }
   }
 
-  /** What the flag says, and what the ruler says to whoever only listens. Which stop the view is at, if it is at one. */
-  say(at: string, where: string, stop = '') {
-    const km = formatKm(this.km)
+  /** What the flag says, and what the ruler says to whoever only listens. Which stop the view is at, if it is at one. On a route, `km` is how long somebody has been on the way. */
+  say(at: string, where: string, stop = '', km = formatKm(this.km)) {
     const [length, line] = this.texts
     const { text, px } = this.way ? { text: km, px: 0 } : lineFor(this.km / innerHeight)
     if (length.textContent !== text) {
@@ -351,6 +390,6 @@ export class Scale {
     track.ariaValueMin = least.toFixed(2)
     track.ariaValueMax = most.toFixed(2)
     track.ariaValueNow = now.toFixed(2)
-    track.ariaValueText = `${km} ${at ? `${at}, ` : ''}${where}`
+    track.ariaValueText = this.slide ? [km, where].filter(Boolean).join(', ') : `${km} ${at ? `${at}, ` : ''}${where}`
   }
 }

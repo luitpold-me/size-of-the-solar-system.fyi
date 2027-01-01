@@ -258,13 +258,13 @@ export class Labels {
     this.lit.set(id, performance.now() + 1600)
   }
 
-  /** `titled` is what the large name leads to. */
-  update(places: Placement<LabelId>[], selected: LabelId | null, titled: LabelId | null, screen: Box, blocked: Box[], dt: number) {
+  /** `picked` is what somebody has chosen, or both ends of a route. `titled` is what the large name leads to. */
+  update(places: Placement<LabelId>[], picked: readonly LabelId[], titled: LabelId | null, screen: Box, blocked: Box[], dt: number) {
     const most = ((screen.r - screen.l) * (screen.b - screen.t)) / AIR
     this.prepare(places.map(({ id }) => id))
     const focused = document.activeElement?.matches('.label:focus-visible') ? document.activeElement : null
     const active = (id: LabelId) => id === this.hovered || this.item(id).el === focused
-    const ranked = places.map((p) => ({ p, rank: active(p.id) ? 200 : p.id === selected ? 100 : p.first ? 50 : p.rank ?? about(p.id).rank }))
+    const ranked = places.map((p) => ({ p, rank: active(p.id) ? 200 : picked.includes(p.id) ? 100 : p.first ? 50 : p.rank ?? about(p.id).rank }))
       .sort((a, b) => b.rank - a.rank).map(({ p }) => p)
     const onScreen = (p: Placement<LabelId>) => p.visible && p.x > screen.l && p.x < screen.r && p.y > screen.t && p.y < screen.b
     const shown = new Set<Placement<LabelId>>()
@@ -273,7 +273,7 @@ export class Labels {
       if (!onScreen(p)) continue
       // Moons keep clear of the disk of their planet too. Home is always marked.
       const { parent } = about(p.id)
-      const crowded = p.id !== selected && p.id !== 'earth' && [...shown].some((o) =>
+      const crowded = !picked.includes(p.id) && p.id !== 'earth' && [...shown].some((o) =>
         Math.hypot(p.x - o.x, p.y - o.y) < CROWDED + (o.id === parent ? 5 + Math.max(0, o.radius - SEEN) : 0))
       if (crowded && !this.steady(p.id)) continue
       shown.add(p)
@@ -336,11 +336,11 @@ export class Labels {
         names.push(best.box)
         lines.push(...best.parts)
         // What is pointed at or chosen answers at once.
-        if (!item.knee && item.free < LASTS && !isActive && p.id !== selected && !this.calm()) best = null
+        if (!item.knee && item.free < LASTS && !isActive && !picked.includes(p.id) && !this.calm()) best = null
       } else if (named && steady) best = place(item.spot)
 
-      dot.style.display = p.radius <= SEEN && !p.bare && (this.dots || isActive || p.id === selected) ? '' : 'none'
-      const outlined = !p.bare && isActive && p.id !== selected
+      dot.style.display = p.radius <= SEEN && !p.bare && (this.dots || isActive || picked.includes(p.id)) ? '' : 'none'
+      const outlined = !p.bare && isActive && !picked.includes(p.id)
       const lit = (this.lit.get(p.id) ?? 0) > performance.now()
       ring.classList.toggle('lit', lit)
       ring.style.display = outlined || lit ? '' : 'none'
@@ -357,7 +357,7 @@ export class Labels {
       // Only these get a blur. Safari would stop for seconds to prepare one for each of the hundreds that nobody sees.
       el.classList.toggle('seen', named && (best !== null || p.name !== undefined))
       el.classList.toggle('on', isActive)
-      el.classList.toggle('picked', p.id === selected)
+      el.classList.toggle('picked', picked.includes(p.id))
       line.style.display = best ? '' : 'none'
       if (!best) {
         const { x, y } = (named && p.name) || p

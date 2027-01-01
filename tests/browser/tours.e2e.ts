@@ -169,6 +169,8 @@ test('the stop about sizes stays with the planets side by side', async ({ page }
 })
 
 test('a stop shows only what its text is about', async ({ page }) => {
+  // For a day or so in each month, the Moon is behind the words, and then it has no name.
+  await page.clock.setSystemTime(new Date('2026-12-24T12:00:00Z'))
   await start(page)
   const shown = () => page.locator('.label.seen').allTextContents()
   await tour(page, 'How big is it?')

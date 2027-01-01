@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { closeMenu, drag, expect, frames, look, openDetails, openMenu, openSources, place, search, start, test, title } from './app.ts'
+import { atRest, closeMenu, drag, expect, frames, look, openDetails, openMenu, openSources, place, search, start, test, title } from './app.ts'
 import { lightAt, noonOf } from './light.ts'
 
 /** The data itself, not the module of the development server that knows its address. */
@@ -812,8 +812,7 @@ test('buttons begin where the plates above them do, and show what is pressed', a
     await page.setViewportSize({ width, height })
     await page.evaluate(() => window.app.select('saturn'))
     await expect(title(page)).toHaveText('Saturn')
-    // On a phone, the arrow stands before the name.
-    const [name, words, button] = await page.locator(`#title ${width < 941 ? '.back svg' : '.huge'}, #title .far, #title .act > :first-child`).evaluateAll((all) => all.map((el) => el.getBoundingClientRect().left))
+    const [name, words, button] = await page.locator('#title .huge, #title .far, #title .act > :first-child').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().left))
     expect(Math.abs(words - button)).toBeLessThan(1)
     expect(Math.abs(name - button)).toBeLessThan(1)
     // What is not white has an outline, because space is black, too.
@@ -928,7 +927,7 @@ for (const width of [390, 1200]) {
     for (const [button, sheet] of [['#menu-button', '#menu'], ['#layers-button', '#menu'], ['#time-button', '#when']]) await closeAtCorner(page, sheet, () => page.locator(button).click())
   })
 }
-/** Opens it, if that is still to be done, and closes it where people look for that: at the right on a wide screen, and with an arrow at the left on a phone. */
+/** Opens it, if that is still to be done, and closes it where people look for that: at the right on a wide screen, and with a tab at the left of its edge on a phone. */
 async function closeAtCorner(page: Page, sheet: string, open = async () => {}) {
   await open()
   const [box, close] = [(await page.locator(sheet).boundingBox())!, (await page.locator(`${sheet} .close`).boundingBox())!]
@@ -1015,7 +1014,11 @@ test('the words of a long name end before the details begin', async ({ page }) =
 
 test('the numbers of several sources stand together, and each can be hit', async ({ page }) => {
   await start(page)
-  await search(page, 'sun')
+  await search(page, 'mars')
+  await openDetails(page)
+  await page.locator('#panel').getByRole('button', { name: 'Plan a route' }).click()
+  await page.getByRole('button', { name: 'Compare all speeds' }).click()
+  await atRest(page)
   const groups = await page.locator('#panel sup').evaluateAll((all) => all.filter((el) => el.children.length > 2 && el.checkVisibility()).map((el) => [...el.children].map((a) => {
     const range = document.createRange()
     range.selectNodeContents(a)
@@ -1024,7 +1027,8 @@ test('the numbers of several sources stand together, and each can be hit', async
   })))
   expect(groups.length).toBeGreaterThan(0)
   for (const group of groups) group.forEach((a, i) => {
-    expect(a.width).toBeGreaterThan(12)
+    // A single digit is 6 to 6.4 px wide, depending on how the system rounds its letters, and has 3 px on each side.
+    expect(a.width).toBeGreaterThanOrEqual(12)
     expect(a.height).toBeGreaterThanOrEqual(24)
     if (!i) return
     // Apart like words, and what can be hit ends where the next begins.

@@ -24,6 +24,7 @@ Zoom out far enough, and you see next to nothing. The planets are all there, the
 - **Look through everything there is**, like moons by their size, the nearest stars, stars with planets, or how far away the spacecraft are today. The disks in these lists are at true scale, too.
 - **Pick any day** between 1950 and 2100. Planets, moons, and spacecraft are where they were then, or where NASA expects them to be.
 - **Wait a million years** and watch the [stars move](https://size-of-the-solar-system.fyi/stars-over-time/), the constellations fall apart, and Gliese 710 pass the Sun.
+- **[Plan a route](https://size-of-the-solar-system.fyi/route/)** between any two places, and see how long it takes to walk to Uranus, or to ride a motorbike to the nearest star.
 - **Ride along with sunlight** at its true speed. It needs about four hours to reach Neptune, but you may fast-forward.
 - **Follow 28 spacecraft** and be there for their flybys, like [Voyager 2](https://size-of-the-solar-system.fyi/voyager-2/) at Neptune. See 24 of them up close, a few meters away.
 - **Pull a [constellation](https://size-of-the-solar-system.fyi/orion/) apart** and see how far its stars are from each other.

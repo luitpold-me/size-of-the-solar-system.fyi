@@ -203,7 +203,7 @@ test('numbers in links and in the search are understood however they are written
   expect(linksIn('#at=gaia-1827242816201846144&km=5&card=HIP-98505')).toEqual(['gaia-1827242816201846144', 'hip-98505'])
   // However it is written, it is one star, and a link that names hundreds is damaged.
   expect(linksIn('#HIP-098505')).toEqual(['hip-98505'])
-  expect(linksIn(`#at=${Array.from({ length: 300 }, (_, i) => `hd-${i}`).join('&at=')}`)).toHaveLength(2)
+  expect(linksIn(`#at=${Array.from({ length: 300 }, (_, i) => `hd-${i}`).join('&at=')}`)).toHaveLength(3)
   for (const link of ['#ship-12', 'hip-', '#hd-12x', '#gaia-12345678901234567890', '#hip-12-3']) expect(linksIn(link), link).toEqual([])
 })
 

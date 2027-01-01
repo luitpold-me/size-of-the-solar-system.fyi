@@ -4,7 +4,7 @@ import { RANGE, fromUnix } from '../src/time.ts'
 
 const view: View = {
   mode: 'free', at: 'saturn', card: 'titan', km: 812345.678, offset: [-1234567.89, 0.4, 98765.4321], yaw: -2.123456, pitch: 0.654321,
-  t: fromUnix(Date.UTC(2026, 11, 24, 18, 30, 15, 250) / 1000), speed: -86400, paused: false, light: null, years: null,
+  t: fromUnix(Date.UTC(2026, 11, 24, 18, 30, 15, 250) / 1000), speed: -86400, paused: false, light: null, years: null, route: null,
 }
 
 test('a link brings back the view, finer than a pixel', () => {
@@ -24,10 +24,12 @@ test('a link brings back the view, finer than a pixel', () => {
     { ...view, at: 'sgra-s2', card: 'sgra-s2', km: 7.3e11 },
     { ...view, at: 'sun', card: 'figure-ori', km: 5e16, offset: [2e16, 1e16, -3e15] },
     { ...view, card: null, light: { kind: 'flash', body: 'sun', after: 0, back: true } },
+    { ...view, card: null, route: { from: 'earth', to: 'uranus', pace: 'foot', at: 0, whole: true } },
+    { ...view, card: null, route: { from: 'star-sirius', to: 'titan', pace: 'light', at: 0.25, whole: false } },
   ]
   for (const v of views) {
     const back = readView(`#${writeView(v)}`)!
-    expect(back).toMatchObject({ mode: v.mode, at: v.at, card: v.card, speed: v.speed, paused: v.paused, light: v.light })
+    expect(back).toMatchObject({ mode: v.mode, at: v.at, card: v.card, speed: v.speed, paused: v.paused, light: v.light, route: v.route })
     if (v.t === null) expect(back.t).toBeNull()
     else expect(Math.abs(back.t! - v.t) * 86400).toBeLessThan(0.002)
     expect(Math.abs(back.km / v.km - 1)).toBeLessThan(1e-4)
@@ -61,6 +63,18 @@ test('a damaged part falls away and leaves the rest', () => {
   expect(readView(`${dated}&flash=sun&after=5`)!.light).toMatchObject({ kind: 'flash', after: 5 })
   // Light that left before our data begins.
   for (const kind of ['flash=earth', 'ride=mars']) expect(readView(`${good}&time=1950-01-02T00:00:00Z&${kind}&after=1e9`)!.light, kind).toBeNull()
+})
+
+test('a link to a route needs both ends and a speed', () => {
+  const good = 'at=earth&view=top&km=5000&turn=0,90'
+  expect(readView(`${good}&route=earth&goal=new-horizons&pace=car`)!.route).toEqual({ from: 'earth', to: 'newhorizons', pace: 'car', at: 0, whole: false })
+  for (const along of [7, -0.5]) expect(readView(`${good}&route=earth&goal=mars&pace=car&along=${along}`)!.route!.at, String(along)).toBe(0)
+  for (const bad of ['route=earth', 'route=earth&goal=mars', 'route=earth&goal=earth&pace=car', 'route=earth&goal=mars&pace=warp', 'route=earth&goal=orion&pace=car']) {
+    expect(readView(`${good}&${bad}`)!.route, bad).toBeNull()
+  }
+  // It goes by the places of today, and is drawn instead of light.
+  expect(readView(`${good}&years=500000&route=earth&goal=mars&pace=car`)!.route).toBeNull()
+  expect(readView(`${good}&time=2020-01-01T00:00:00Z&flash=sun&after=5&route=earth&goal=mars&pace=car`)!.light).toBeNull()
 })
 
 test('the first and the last moment can be shared', () => {

@@ -277,8 +277,8 @@ export const SOURCES = {
   galileo: { label: 'Galileo at Jupiter', url: 'https://en.wikipedia.org/wiki/Galileo_(spacecraft)' },
   walking: { label: 'Walking speed', url: 'https://en.wikipedia.org/wiki/Preferred_walking_speed' },
   autobahn: { label: 'Recommended speed on the German autobahn', url: 'https://en.wikipedia.org/wiki/Advisory_speed_limit' },
+  motorbike: { label: 'Speed limits in Vietnam, Circular 38/2024, article 6', url: 'https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2024/11/43378/53130-1-20241355-135638-2024-tt-bgtvt.pdf' },
   a380: { label: 'Airbus A380', url: 'https://en.wikipedia.org/wiki/Airbus_A380' },
-  concorde: { label: 'Concorde', url: 'https://en.wikipedia.org/wiki/Concorde' },
   parker: { label: 'Parker Solar Probe', url: 'https://en.wikipedia.org/wiki/Parker_Solar_Probe' },
   lambert: { label: 'How to calculate an orbit between two places', url: 'https://en.wikipedia.org/wiki/Lambert%27s_problem' },
   huygens: { label: 'Landing of Huygens on Titan, ESA', url: 'https://sci.esa.int/web/cassini-huygens/-/36280-titan-surface-landing' },
@@ -1222,7 +1222,8 @@ export const lightTime = (km: number, digits = 3) => roughly(km / C_KM_S, digits
 /** Nobody needs months of travel to the hour, so long times are rounded. */
 export function roughly(seconds: number, digits = 3) {
   const days = seconds / 86400
-  return days > 365.25 ? tr`${sig(days / 365.25, digits)} years` : days > 9 ? tr`${sig(days, digits)} days` : formatDuration(days * 86400)
+  const years = sig(days / 365.25, digits)
+  return days > 365.25 ? (years === '1' ? tr('1 year') : tr`${years} years`) : days > 9 ? tr`${sig(days, digits)} days` : formatDuration(days * 86400)
 }
 
 const G = 6.6743e-20 // km^3 kg^-1 s^-2, CODATA 2022
@@ -1240,6 +1241,9 @@ function straightOf(id: BodyId, system: SolarSystem) {
   const curve = system.curve(id)
   return (curve.meta.kind === 'swing' ? curve.meta.base : curve) as Straight
 }
+
+/** How far off the distance of a star from here may be, as a share of it. */
+export const errorOf = (id: BodyId, system: SolarSystem) => straightOf(id, system).error
 
 /** When light that arrives now left a star. As exact as the distance of the star. */
 export function yearLeft(id: BodyId, t: number, system: SolarSystem) {

@@ -102,6 +102,16 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [['2.2px 12px', 0.3], ['8px 12px', 0.22], ['17.8px 12px', 0.14]].map(([around, by], part) => ({ part, ms: 320, late: part * 80, around: around as string, frames: bump(grow(by as number)) })),
     voice: [[988, 0.04, 0.16, 0.05, 988, -0.4], [659, 0.2, 0.2, 0.06, 659, -0.1], [330, 0.37, 0.45, 0.1, 320, 0.3]],
   },
+  // One step after the other, and then the pin lands.
+  route: {
+    moves: [...[1, 2].map((part, i) => ({ part, ms: 300, late: i * 90, frames: bump((x) => `translate(${1.6 * x}px, ${-1.6 * x}px)`) })), { part: 3, ms: 380, late: 180, frames: bump((x) => `translateY(${-2.2 * x}px)`) }],
+    voice: [{ knock: 700, start: 0.06, loud: 0.07, pan: -0.3 }, { knock: 820, start: 0.28, loud: 0.07 }, [587, 0.5, 0.45, 0.055, 659, 0.3]],
+  },
+  // Both go the way that they point, and come back.
+  swap: {
+    moves: [{ part: 0, ms: 360, frames: bump(right(-2)) }, { part: 1, ms: 360, late: 60, frames: bump(right(2)) }],
+    voice: [{ air: [1200, 700], start: 0, length: 0.4, loud: 0.07, pan: [0.2, -0.5] }, { air: [700, 1200], start: 0.3, length: 0.5, loud: 0.07, pan: [-0.2, 0.5] }],
+  },
   // Tilts a little and comes back to being seen from above.
   top: {
     moves: [{ part: 0, ms: 460, frames: bump((x) => `scale(${1 - 0.08 * x}, ${1 - 0.4 * x}) rotate(${45 * x}deg)`) }],
