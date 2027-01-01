@@ -43,7 +43,7 @@ const LAYERS: Switch[] = [
   { keys: ['satellites'], name: tr('Satellites'), text: tr`${orbiters.active.toLocaleString(locale)} dots around Earth, much larger than they are. Their list takes 0.4 MB.` },
   { keys: ['probes'], name: tr('Probes and stations'), text: tr('Off, only the one you pick.') },
   { keys: ['borders'], name: tr('Invisible borders'), text: tr('Magnetic fields, the Oort cloud, the arms of the galaxy, and more. Off, only the one you pick.') },
-  { keys: ['poles'], name: tr('North'), text: tr('A line through the poles of the globe you pick') },
+  { keys: ['poles'], name: tr('North'), text: tr('A line through the poles of the globe you pick.') },
 ]
 /** Only among the stars, when somebody travels through time. */
 const TRAILS: Switch = { keys: ['trails'], name: tr('Trails of the stars'), text: tr('Lines behind them that show where they came from.') }

@@ -35,7 +35,7 @@ const words: Record<string, string> = {
   'Compare sizes': 'So sánh kích thước',
   'All planets and Pluto, side by side': 'Tất cả hành tinh và Sao Diêm Vương, cạnh nhau',
   'North': 'Bắc',
-  'A line through the poles of the globe you pick': 'Một đường qua hai cực của thiên thể bạn chọn',
+  'A line through the poles of the globe you pick.': 'Một đường qua hai cực của thiên thể bạn chọn.',
   'Up and down': 'Trên và dưới',
   'In space, nothing is up or down. People agreed on a north: seen from there, the planets go counterclockwise. From the side, all of their orbits lie in nearly the same plane, because they formed in a flat disk around the Sun. The one that stands out is that of Pluto, tilted by 17°. The line goes through the poles of the Sun.': 'Trong không gian không có trên hay dưới. Con người quy ước hướng bắc: nhìn từ đó, các hành tinh đi vòng ngược chiều kim đồng hồ. Nhìn từ bên cạnh, mọi quỹ đạo của chúng nằm gần như trên cùng một mặt phẳng, vì chúng hình thành trong một đĩa phẳng quanh Mặt Trời. Quỹ đạo lệch hẳn ra là của Sao Diêm Vương, nghiêng 17°. Đường kẻ đi qua hai cực của Mặt Trời.',
   'Space shuttle': 'Tàu con thoi',
