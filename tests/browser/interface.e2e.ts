@@ -1028,7 +1028,8 @@ test('the numbers of several sources stand together, and each can be hit', async
   })))
   expect(groups.length).toBeGreaterThan(0)
   for (const group of groups) group.forEach((a, i) => {
-    expect(a.width).toBeGreaterThan(12)
+    // A single digit is 6 to 6.4 px wide, depending on how the system rounds its letters, and has 3 px on each side.
+    expect(a.width).toBeGreaterThanOrEqual(12)
     expect(a.height).toBeGreaterThanOrEqual(24)
     if (!i) return
     // Apart like words, and what can be hit ends where the next begins.
