@@ -537,8 +537,8 @@ test.describe('with motion', () => {
   })
 })
 
-// The largest and the smallest room for the words, in both languages.
-for (const [language, width, height] of [['en', 360, 640], ['vi', 360, 640], ['vi', 600, 400], ['en', 1280, 800]] as const) {
+// The largest and the smallest room for the words, in all languages.
+for (const [language, width, height] of [['en', 360, 640], ['vi', 360, 640], ['vi', 600, 400], ['de', 360, 640], ['de', 600, 400], ['en', 1280, 800]] as const) {
   test.describe(`${language}, ${width} px`, () => {
     test.use({ viewport: { width, height }, storageState: settings({ language }) })
     test('nothing in the title moves while the years go by', async ({ page }) => {

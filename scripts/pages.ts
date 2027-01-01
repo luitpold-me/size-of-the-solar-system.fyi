@@ -202,10 +202,10 @@ function startPage(): Page {
     data: {
       '@context': 'https://schema.org',
       '@graph': [
-        { ...WEBSITE, description: TEXT, inLanguage: ['en-US', 'vi'], publisher: { '@id': PERSON['@id'] } },
+        { ...WEBSITE, description: TEXT, inLanguage: ['en-US', 'de', 'vi'], publisher: { '@id': PERSON['@id'] } },
         {
           '@type': 'WebApplication', name: SITE, url: ORIGIN, description: TEXT, applicationCategory: 'EducationalApplication', operatingSystem: 'Any',
-          browserRequirements: 'WebGL 2', isAccessibleForFree: true, inLanguage: ['en-US', 'vi'], image: `${ORIGIN}preview.jpg`,
+          browserRequirements: 'WebGL 2', isAccessibleForFree: true, inLanguage: ['en-US', 'de', 'vi'], image: `${ORIGIN}preview.jpg`,
           isPartOf: { '@id': WEBSITE['@id'] }, author: { '@id': PERSON['@id'] },
         },
         PERSON,

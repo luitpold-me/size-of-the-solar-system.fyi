@@ -512,9 +512,11 @@ One album for the solar system, another for everything beyond. It counts how far
 
 ### Languages
 
-[`src/words.ts`](../src/words.ts), [`src/vi.ts`](../src/vi.ts)
+[`src/words.ts`](../src/words.ts), [`src/de.ts`](../src/de.ts), [`src/vi.ts`](../src/vi.ts)
 
-American English is written in the code, and Vietnamese in a dictionary whose keys are the English texts. A browser set to Vietnamese gets it by itself, and an option changes it. Whole sentences are translated, with numbers and names put in, and a test finds what is missing or still English. Names of planets, constellations, and stars are those of the Vietnamese Wikipedia, and what has none there keeps its international name. Oxanium has no Vietnamese letters, so Saira takes its place. The page for search engines, the imprint, the privacy policy, and the names of sources stay English, and links are the same in both.
+American English is written in the code, and German and Vietnamese each in a dictionary whose keys are the English texts. A browser set to one of them gets it by itself, and an option changes it. Whole sentences are translated, with numbers and names put in, and a test finds what is missing or still English. Names of planets, constellations, and stars are those of the Wikipedia in that language, and what has none there keeps its international name. Oxanium has no Vietnamese letters, so Saira takes its place. The page for search engines, the imprint, the privacy policy, and the names of sources stay English, and links are the same in all languages.
+
+German changes words by their place in a sentence. Where a name or a length of time is put in, its dictionary can ask for a case: `{0d}` is the dative, `{0a}` the accusative, and `{0g}` the genitive. So “zu {0d}” becomes “zum Mars” and “zur Erde”, and “3 Tage” becomes “3 Tagen”. Most names have no article. Those that need one within a sentence are listed in `inSentence`. Visitors are addressed with “du”.
 
 ### Units and time
 

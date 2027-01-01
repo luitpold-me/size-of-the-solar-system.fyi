@@ -8,12 +8,12 @@ import { version } from '../package.json'
 import { REPOSITORY } from './feedback.ts'
 import { button, closer, feedbackLink, icon, iconButton, link, mainButton, node, onward, type IconName } from './ui.ts'
 import { us } from './units.ts'
-import { language, locale, tr } from './words.ts'
+import { language, locale, tr, type Language } from './words.ts'
 
 const touch = () => matchMedia('(pointer: coarse)').matches
 
 /** What people can switch, the language if they picked one, units and clock, how loud the music is, and whether the first flight is still to come. Kept in this browser only. */
-const DEFAULTS = { language: '' as '' | 'en' | 'vi', units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, satellites: false, probes: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, dust: true, corners: true, faint: true, trails: false, figures: false, /** Whether the cards show all values. They have a button for it. */ details: false }
+const DEFAULTS = { language: '' as '' | Language, units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, satellites: false, probes: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, dust: true, corners: true, faint: true, trails: false, figures: false, /** Whether the cards show all values. They have a button for it. */ details: false }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 const BASE = import.meta.env.BASE_URL
@@ -348,12 +348,13 @@ export class Menu {
       return el
     }
     /** These two are in nearly every text, so all of them are written anew. The view stays, it is in the history. */
-    const rewrite = (key: 'language' | 'units') => (id: 'en' | 'vi' | 'metric' | 'us') => {
+    const rewrite = (key: 'language' | 'units') => (id: Language | 'metric' | 'us') => {
       this.set(key, id)
       location.reload()
     }
-    const languages = choice(tr('Language'), 'English, Tiếng Việt', language, { en: 'English', vi: 'Tiếng Việt' }, rewrite('language'))
-    languages.querySelectorAll('label').forEach((el, i) => (el.lang = ['en', 'vi'][i]))
+    const names: Record<Language, string> = { en: 'English', de: 'Deutsch', vi: 'Tiếng Việt' }
+    const languages = choice(tr('Language'), Object.values(names).join(', '), language, names, rewrite('language'))
+    languages.querySelectorAll('label').forEach((el, i) => (el.lang = Object.keys(names)[i]))
     const reset = button(tr('Reset all settings'), () => this.reset(), 'plain')
     const playing = this.on.playing()
     const credits = button('', () => this.go('Music'), 'leads')

@@ -38,7 +38,7 @@ describe('units', () => {
     expect([u.formatHeat(5772), u.formatSpeed(29.78, 3), u.formatRange(0.005, 0.03, 2), u.formatHourly(2154)]).toEqual(['5,500 °C', '29.8 km/s', '5 to 30 m', '2,154 km/h'])
   })
 
-  test.each(['en-US', 'vi'])('nothing metric is left in any text in US units (%s)', async (lang) => {
+  test.each(['en-US', 'vi', 'de'])('nothing metric is left in any text in US units (%s)', async (lang) => {
     const [, { THINGS }, { GUIDES }, { aboutOf }, { momentsOf }, { BODIES }, { GROUPS }, { PACES }] = await load('us', lang)
     const t = Date.UTC(2026, 11, 25) / 864e5 - 10957.5
     const said = new Map<string, string>()
@@ -57,6 +57,6 @@ describe('units', () => {
     // Castor B is of class “A m”.
     const metric = /(?<=\s)(?<!^A )(km|m|cm|kg|°C|km\/s|km\/h|m\/s|kilometers?|meters?)(?!\p{L})/u
     expect([...said].filter(([, text]) => metric.test(text))).toEqual([])
-    expect([...said.values()].some((text) => /\d (miles|dặm)/.test(text))).toBe(true)
+    expect([...said.values()].some((text) => /\d (miles|dặm|Meilen)/.test(text))).toBe(true)
   })
 })

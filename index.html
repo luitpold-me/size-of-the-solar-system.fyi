@@ -10,10 +10,11 @@
     <meta name="description" content="" />
     <title>Size of the Solar System</title>
     <script>
-      // The language picked in the settings, or else the one of the browser, before anything is drawn. All words are in src/vi.ts, and units in src/units.ts.
+      // The language picked in the settings, or else the one of the browser, before anything is drawn. All words are in src/vi.ts and src/de.ts, and units in src/units.ts.
       try { var picked = JSON.parse(localStorage.getItem('settings')) } catch (e) {}
       picked = picked || {}
-      if (String(picked.language || navigator.language).slice(0, 2) === 'vi') document.documentElement.lang = 'vi'
+      var language = String(picked.language || navigator.language).slice(0, 2)
+      if (language === 'vi' || language === 'de') document.documentElement.lang = language
       if (picked.units === 'us') document.documentElement.dataset.units = 'us'
     </script>
     <link rel="canonical" href="" />
@@ -41,9 +42,10 @@
         var loading = document.getElementById('loading')
         if (!loading) return
         loading.querySelectorAll('.way').forEach(function (el) { el.remove() })
-        loading.querySelector('[role=status]').textContent = document.documentElement.lang === 'vi'
-          ? 'Trang này không khởi động được. Hãy tải lại, hoặc thử một trình duyệt mới hơn.'
-          : 'The page could not start. Please reload it, or try a current browser.'
+        loading.querySelector('[role=status]').textContent = {
+          vi: 'Trang này không khởi động được. Hãy tải lại, hoặc thử một trình duyệt mới hơn.',
+          de: 'Die Seite konnte nicht starten. Bitte lade sie neu oder nimm einen aktuellen Browser.'
+        }[document.documentElement.lang] || 'The page could not start. Please reload it, or try a current browser.'
       }, true)
     </script>
     <style>
@@ -90,20 +92,20 @@
         <path d="M12 1.5v3A7.5 7.5 0 1 0 19.5 12h3A10.5 10.5 0 1 1 12 1.5z" />
         <circle cx="18.2" cy="5.8" r="3.2" fill="#f2e205" />
       </svg>
-      <p role="status" data-vi="Đang tải Hệ Mặt Trời">Loading the solar system</p>
+      <p role="status" data-vi="Đang tải Hệ Mặt Trời" data-de="Lädt das Sonnensystem">Loading the solar system</p>
       <div class="way" aria-hidden="true">
-        <p><span data-vi="Ánh sáng đã đi được">Light has already traveled</span> <b id="traveled"></b></p>
+        <p><span data-vi="Ánh sáng đã đi được" data-de="So weit ist das Licht schon">Light has already traveled</span> <b id="traveled"></b></p>
         <svg viewBox="0 0 320 24">
           <line x1="20" y1="12" x2="304" y2="12" />
           <circle cx="10" cy="12" r="4.98" />
           <circle cx="310" cy="12" r="1.36" />
           <rect x="7.5" y="9.5" width="5" height="5" />
         </svg>
-        <div class="ends"><span data-vi="Trái Đất">Earth</span><span data-vi="Ở tỷ lệ thật">At true scale</span><span data-vi="Mặt Trăng">Moon</span></div>
+        <div class="ends"><span data-vi="Trái Đất" data-de="Erde">Earth</span><span data-vi="Ở tỷ lệ thật" data-de="Im wahren Maßstab">At true scale</span><span data-vi="Mặt Trăng" data-de="Mond">Moon</span></div>
       </div>
     </div>
     <script>
-      if (document.documentElement.lang === 'vi') document.querySelectorAll('[data-vi]').forEach(function (el) { el.textContent = el.dataset.vi })
+      document.querySelectorAll('[data-vi]').forEach(function (el) { el.textContent = el.dataset[document.documentElement.lang] || el.textContent })
       // The light between Earth and the Moon has left when the page was opened, like the one that is counted. So it is at the Moon at 384,400 km, and then on its way back.
       try { document.querySelector('.way rect').getAnimations()[0].startTime = 0 } catch (e) { /* Less motion, or an older browser. */ }
       // True to the kilometer as far as the browser's clock goes: it starts when the page is opened.
@@ -112,7 +114,7 @@
         if (!el) return
         const { lang, dataset } = document.documentElement
         const us = dataset.units === 'us'
-        el.textContent = Math.round(performance.now() * (us ? 186.282397 : 299.792458)).toLocaleString(lang) + (us ? (lang === 'vi' ? ' dặm' : ' miles') : ' km')
+        el.textContent = Math.round(performance.now() * (us ? 186.282397 : 299.792458)).toLocaleString(lang) + (us ? ({ vi: ' dặm', de: ' Meilen' }[lang] || ' miles') : ' km')
         requestAnimationFrame(count)
       })()
     </script>

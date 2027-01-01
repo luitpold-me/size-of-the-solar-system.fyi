@@ -63,7 +63,7 @@ The clock shows local time, while the dates in lists are in UTC. So a flyby on A
 - **What there is to see.** “What you see here” says where a map comes from. It could begin with what everybody notices, like the dark plains of the Moon.
 - **A lineup of your own.** The view with the planets side by side could hold any objects: only Earth and Neptune, or Bennu beside the ISS. That view already says that its distances are not true.
 - **The star of your birthday.** The star whose light left when you were born. Everything it needs is here. The date would stay in the browser.
-- **Vietnamese that can be found, and German.** Both languages share one address, so search engines only know the English pages. Each language needs addresses of its own. German would be the third.
+- **German and Vietnamese that can be found.** All languages share one address, so search engines only know the English pages. Each language needs addresses of its own.
 - **For the classroom, and for friends.** A picture to send and not only a link, a short link and a code to scan, options that travel with a link, a view that other sites can embed, and a clear answer to the question of who may use the pictures.
 - **Space is empty, also with asteroids.** Their dots make it look full. The first sight of them should say how large they really are.
 - **What waits in the background.** A flash of light or the introduction comes back when a card is closed, even far away in the galaxy. It should end when somebody leaves for the stars.

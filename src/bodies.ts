@@ -5,7 +5,7 @@ import list from './data/moons.json' with { type: 'json' } // also read by the b
 import stars from './data/stars.json' with { type: 'json' }
 import type { SourceId } from './facts.ts'
 import { RINGS } from './rings.ts'
-import { tr } from './words.ts'
+import { inSentence, moonName, tr } from './words.ts'
 
 export type Look = 'star' | 'planet' | 'moon' | 'probe' | 'hole'
 
@@ -250,7 +250,7 @@ const ARTICLES: Record<string, string> = { S2: 'S2_(star)', S55: 'S55_(star)' }
 const NEAREST = CLOSE_STARS.map(({ id, name, also }, i) => [id, { name, also, article: ARTICLES[name] ?? 'Sagittarius_A*_cluster', kind: 'Star around a black hole', look: 'star', parent: 'sgra', rank: name === 'S2' ? 3 : 2 - i / 100, deep: true }] as [string, Entry])
 const bodyOf = ([id, b]: [string, Entry]): Body => ({
   ...b, id: id as BodyId, parent: b.parent as BodyId | undefined, key: b.name,
-  name: b.parent && id !== 'moon' ? b.name : tr(b.name), called: b.called && tr(b.called),
+  name: b.parent && id !== 'moon' ? moonName(b.name) : tr(b.name), called: inSentence(b.name) ?? (b.called && tr(b.called)),
   wikipedia: `https://en.wikipedia.org/wiki/${b.article ?? b.name.replace(/ /g, '_')}`,
 })
 export const BODIES: Body[] = [...Object.entries<Entry>(TABLE), ...DOTS, ...SUNS, ...NEAREST].map(bodyOf)

@@ -23,9 +23,10 @@ export function dateFrom(day: string, time: string): number | null {
   return Math.max(RANGE.start, Math.min(RANGE.end, fromUnix(d.getTime() / 1000)))
 }
 
-const MONTHS = [/^jan(uary)?$/, /^feb(ruary)?$/, /^mar(ch)?$/, /^apr(il)?$/, /^may$/, /^june?$/, /^july?$/, /^aug(ust)?$/, /^sept?(ember)?$/, /^oct(ober)?$/, /^nov(ember)?$/, /^dec(ember)?$/]
+/** In English and in German, without marks. */
+const MONTHS = [/^jan(uary?)?$/, /^feb(ruary?)?$/, /^mar(ch|z)?$/, /^apr(il)?$/, /^ma[yi]$/, /^jun[ei]?$/, /^jul[yi]?$/, /^aug(ust)?$/, /^sept?(ember)?$/, /^o[ck]t(ober)?$/, /^nov(ember)?$/, /^de[cz](ember)?$/]
 /**
- * What somebody has typed into the search, if that is a year or a date: "1985", "June 12, 1985", "1985-06-12", or "12 tháng 6 năm 1985".
+ * What somebody has typed into the search, if that is a year or a date: "1985", "June 12, 1985", "1985-06-12", "12. Juni 1985", or "12 tháng 6 năm 1985".
  * A year alone means this day in it. In English, nobody can say which of two numbers is the month, so it has to have a name.
  */
 export function dateIn(query: string, today: number): number | null {
@@ -38,7 +39,7 @@ export function dateIn(query: string, today: number): number | null {
   if (year) return at(year[0], now.day.slice(5, 7), now.day.slice(8)) ?? at(year[0], now.day.slice(5, 7), 28)
   const iso = only(/^(\d{4})-(\d\d?)-(\d\d?)$/)
   if (iso) return at(iso[0], iso[1], iso[2])
-  const numbered = only(/^(?:(\d\d?) )?thang (\d\d?) (\d{4})$/) ?? (language === 'vi' ? only(/^(\d\d?)[/ -](\d\d?)[/ -](\d{4})$/) : undefined)
+  const numbered = only(/^(?:(\d\d?) )?thang (\d\d?) (\d{4})$/) ?? (language !== 'en' ? only(/^(\d\d?)[/ -](\d\d?)[/ -](\d{4})$/) : undefined)
   if (numbered) return at(numbered[2], numbered[1], numbered[0])
   const named = only(/^(?:(\d\d?)(?:st|nd|rd|th)? )?([a-z]+)(?: (\d\d?)(?:st|nd|rd|th)?)? (\d{4})$/)
   if (!named || (named[0] && named[2])) return null

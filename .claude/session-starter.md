@@ -164,8 +164,8 @@ test or the code has made needless.
 
 - Look at new markers and controls in every view, up close to a planet, and while a flight is under way. What works from
   the top can fail in the free view.
-- Look at every layout at 360 × 640 in Vietnamese, on a phone on its side, with a crowded date, and with forced colors.
-  A longer label pushes others out of room.
+- Look at every layout at 360 × 640 in German and Vietnamese, on a phone on its side, with a crowded date, and with
+  forced colors. A longer label pushes others out of room.
 - Links have to wait for data that arrives late. What it replaces has to leave the scene, and not only the list.
 - Where no frames run, as behind the menu, buttons do not refresh their state by themselves. An option must show at once
   there, too.

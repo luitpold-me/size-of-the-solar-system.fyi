@@ -154,13 +154,13 @@ test('it has room for two lines, so a shorter text changes nothing', async ({ pa
   expect([near.high, system.high]).toEqual([far.high, far.high])
 })
 
-for (const language of ['en', 'vi']) {
+for (const [language, name] of [['en', 'Sunlight to Uranus'], ['vi', 'Sao Thiên Vương'], ['de', 'Mit dem Licht zum Uranus']]) {
   test(`on a ride, it keeps its height from the Sun to the end, in ${language}`, async ({ page }) => {
     await page.addInitScript((language) => localStorage.setItem('settings', JSON.stringify({ intro: false, language })), language)
     await page.setViewportSize({ width: 360, height: 700 })
     await start(page, 'free')
     await page.evaluate(() => window.app.startRide('uranus'))
-    await expect(title(page)).toContainText(language === 'en' ? 'Sunlight to Uranus' : 'Sao Thiên Vương')
+    await expect(title(page)).toContainText(name)
     await frames(page, 4)
     const before = await high(page)
     // Just out of the Sun, 59 minutes and some seconds, and more than an hour.
@@ -746,7 +746,7 @@ test('the planets side by side say what is not true there, however somebody gets
   await expect(page.locator('#scale')).toBeVisible()
 })
 
-for (const [language, width, most] of [['en', 320, 1.4e6], ['en', 430, 1.1e6], ['vi', 360, 1.2e6], ['vi', 412, 1.1e6]] as const) {
+for (const [language, width, most] of [['en', 320, 1.4e6], ['en', 430, 1.1e6], ['vi', 360, 1.2e6], ['vi', 412, 1.1e6], ['de', 360, 1.3e6], ['de', 412, 1.1e6]] as const) {
   test(`the planets side by side are as large as a screen of ${width} px allows, in ${language}`, async ({ page }) => {
     await page.addInitScript((language) => localStorage.setItem('settings', JSON.stringify({ intro: false, language })), language)
     await page.setViewportSize({ width, height: 2 * width })
@@ -756,7 +756,7 @@ for (const [language, width, most] of [['en', 320, 1.4e6], ['en', 430, 1.1e6], [
     // How many km the screen shows from top to bottom, for a screen twice as high as it is wide.
     await expect.poll(() => page.evaluate(() => window.app.camera.height), { timeout: 10_000 }).toBeLessThan(most)
     const saturn = await place(page, 'saturn')
-    const name = (await page.locator('.label', { hasText: language === 'en' ? /^Saturn$/ : /^Sao Thổ$/ }).boundingBox())!
+    const name = (await page.locator('.label', { hasText: language === 'vi' ? /^Sao Thổ$/ : /^Saturn$/ }).boundingBox())!
     expect(saturn.x + 2.27 * saturn.radius).toBeLessThan(name.x)
     expect(saturn.x - 2.27 * saturn.radius).toBeGreaterThan(0)
     if (language === 'en') expect(Math.abs(saturn.x - width / 2)).toBeLessThan(1)

@@ -445,7 +445,7 @@ test.describe('with motion', () => {
   })
 })
 
-for (const locale of ['en-US', 'vi-VN']) {
+for (const locale of ['en-US', 'vi-VN', 'de-DE']) {
   test.describe(`the loading screen in ${locale}`, () => {
     test.use({ locale })
     test('stays where it is when the stylesheet and the letters arrive', async ({ page }) => {

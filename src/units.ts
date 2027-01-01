@@ -16,7 +16,7 @@ export const n0 = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 })
 /** Making one takes far longer than using it, and a list has hundreds of numbers. */
 const formats: Intl.NumberFormat[] = []
 export const sig = (x: number, digits = 4) => (formats[digits] ??= new Intl.NumberFormat(locale, { maximumSignificantDigits: digits })).format(x)
-const miles = (text: string) => tr`${text} mile${text === '1' ? '' : 's'}`
+const miles = (text: string) => (text === '1' ? tr`${text} mile` : tr`${text} miles`)
 
 export function trillions(km: number, digits = 4) {
   const x = sig(unitsOf(km) / 1e12, digits)
@@ -26,7 +26,10 @@ export function trillions(km: number, digits = 4) {
 /** `digits` is how many the source is good for. They count in the unit that is shown, or converting would make up more. */
 export function formatKm(km: number, digits = 15) {
   const few = Math.min(digits, 4)
-  if (km >= LY_KM) return tr`${sig(km / LY_KM, few)} light-year${sig(km / LY_KM, few) === '1' ? '' : 's'}`
+  if (km >= LY_KM) {
+    const years = sig(km / LY_KM, few)
+    return years === '1' ? tr`${years} light-year` : tr`${years} light-years`
+  }
   const x = Number(unitsOf(km).toPrecision(digits))
   // As the reader sees it, or there would be 1,000 million of something.
   const shown = Number(x.toPrecision(few))

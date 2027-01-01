@@ -30,7 +30,7 @@ Zoom out far enough, and you see next to nothing. The planets are all there, the
 - **Line up the [planets side by side](https://size-of-the-solar-system.fyi/sizes/).** It's the only view without true distances, and it says so.
 - **Take a tour**, or start with the flight from the Sun to Pluto.
 
-It works on phones, by keyboard, and after the first visit even without a connection. It speaks English and Vietnamese. There are no ads, no accounts, and no trackers.
+It works on phones, by keyboard, and after the first visit even without a connection. It speaks English, German, and Vietnamese. There are no ads, no accounts, and no trackers.
 
 ## What's in it
 

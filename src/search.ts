@@ -9,31 +9,33 @@ import { alsoCalled, locale, tr } from './words.ts'
 /** What has a name of its own: a thing with a card, or a tour, which brings its own way to `go`. */
 export type Goal = Pick<Body, 'name' | 'key' | 'kind' | 'rank' | 'also' | 'deep'> & { id: string; go?: () => void }
 
-const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd')
+const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/ß/g, 'ss')
 const squeeze = (text: string) => plain(text).replace(/[^\p{L}\p{N}]/gu, '')
 
 /** Fewer letters would lead to nearly everything. */
 const ENOUGH = 3
 /** Words that say nothing, and words for the same. */
-const EMPTY = new Set(['a', 'of', 'the', 'in', 'to', 'cua'])
+const EMPTY = new Set(['a', 'of', 'the', 'in', 'to', 'cua', 'der', 'die', 'das', 'des', 'von', 'vom', 'im', 'zum', 'zur'])
 const SAME: Record<string, string> = { biggest: 'largest', nearest: 'closest', furthest: 'farthest' }
 const BEST = ['largest', 'smallest', 'closest', 'farthest', 'brightest']
 const wordsIn = (text: string) => plain(text).split(/[^\p{L}\p{N}]+/u).filter((w) => w && !EMPTY.has(w)).map((w) => SAME[w] ?? w)
 /** Whether some words are all among others, in any order, as somebody asks: "saturn moons" for the moons of Saturn. One alone would fit to too much. Another number is another thing. */
 const asks = (asked: string[], words: string[]) => asked.length > 1 && asked.every((w) => words.some((x) => (/^\d+$/.test(w) ? x === w : x.startsWith(w.length > ENOUGH ? w.replace(/s$/, '') : w))))
 
-/** The largest and best known in the other language of the site. Somebody can think in one and have the page in the other. */
+/** The largest and best known in the other languages of the site. Somebody can think in one and have the page in another. */
 export const VIETNAMESE: Record<string, string> = {
   Sun: 'Mặt Trời', Mercury: 'Sao Thủy', Venus: 'Sao Kim', Earth: 'Trái Đất', Moon: 'Mặt Trăng', Mars: 'Sao Hỏa', Jupiter: 'Sao Mộc', Saturn: 'Sao Thổ',
   Uranus: 'Sao Thiên Vương', Neptune: 'Sao Hải Vương', Pluto: 'Sao Diêm Vương', 'Milky Way': 'Ngân Hà',
 }
+export const GERMAN: Record<string, string> = { Sun: 'Sonne', Mercury: 'Merkur', Earth: 'Erde', Moon: 'Mond', Neptune: 'Neptun', 'Milky Way': 'Milchstraße' }
+const elsewhere = (key: string) => [VIETNAMESE[key], GERMAN[key]].filter(Boolean)
 type Named = Pick<Body, 'name' | 'key' | 'kind' | 'rank' | 'also'>
 /** All words of its names, and with those of its kind. Kept, because everything is asked at every key. */
 const known = new WeakMap<Named, { names: string[]; all: string[] }>()
 function wordsOf(b: Named) {
   let words = known.get(b)
   if (!words) {
-    const names = [b.name, b.key, b.also ?? '', alsoCalled(b.key), VIETNAMESE[b.key] ?? ''].flatMap(wordsIn)
+    const names = [b.name, b.key, b.also ?? '', alsoCalled(b.key), ...elsewhere(b.key)].flatMap(wordsIn)
     known.set(b, words = { names, all: [...names, ...wordsIn(b.kind), ...wordsIn(tr(b.kind))] })
   }
   return words
@@ -69,7 +71,7 @@ function scoring<T extends Named>(q: string) {
   }
   /** What else people call it in the language of the page is a name, too. */
   const isCalled = (b: T) => alsoCalled(b.key).split(', ').some((name) => name && squeeze(name) === q)
-  return (b: T) => (isCalled(b) || squeeze(VIETNAMESE[b.key] ?? '') === q ? WHOLE : Math.min(scoreOf(b.name), scoreOf(b.key), [b.kind, tr(b.kind), b.also ?? '', alsoCalled(b.key), VIETNAMESE[b.key] ?? ''].some(isKind) ? KIND : Infinity))
+  return (b: T) => (isCalled(b) || elsewhere(b.key).some((name) => squeeze(name) === q) ? WHOLE : Math.min(scoreOf(b.name), scoreOf(b.key), [b.kind, tr(b.kind), b.also ?? '', alsoCalled(b.key), ...elsewhere(b.key)].some(isKind) ? KIND : Infinity))
 }
 export const find = <T extends Named>(query: string, bodies: readonly T[]) => ranked(query, bodies).map(({ b }) => b)
 
