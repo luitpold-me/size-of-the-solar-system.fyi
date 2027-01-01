@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises'
+import { promisify } from 'node:util'
+import { gzip, gzipSync } from 'node:zlib'
 import { defineConfig, runnerImport, type Plugin } from 'vite'
 import { version } from './package.json' with { type: 'json' }
 import { LIVE } from './src/set-files.ts'
@@ -64,6 +67,37 @@ const offline: Plugin = {
   },
 }
 
+/**
+ * Compresses the files with the paths, because servers leave files alone that they do not know. They are not stored that way:
+ * git would have to keep all of a compressed file again after every small change. While developing, the app gets them compressed, too.
+ */
+const PATHS = ['src/data/ephemeris-first.bin', 'src/data/ephemeris-rest.bin']
+const packed: Plugin = {
+  name: 'packed',
+  configureServer({ middlewares }) {
+    middlewares.use(async (req, res, next) => {
+      const path = PATHS.find((file) => req.url?.split('?')[0] === `/${file}`)
+      if (!path) return next()
+      try {
+        // Quickly rather than well, because every test asks for both.
+        const file = await promisify(gzip)(await readFile(path), { level: 1 })
+        res.setHeader('Content-Type', 'application/octet-stream')
+        res.setHeader('Cache-Control', 'no-cache')
+        res.end(file)
+      } catch (error) {
+        next(error)
+      }
+    })
+  },
+  generateBundle(_, bundle) {
+    for (const path of PATHS) {
+      const file = Object.values(bundle).find((x) => x.type === 'asset' && x.originalFileNames.includes(path))
+      if (file?.type !== 'asset') throw new Error(`${path} is missing.`)
+      file.source = gzipSync(file.source, { level: 9 })
+    }
+  },
+}
+
 /** Leaves out the second version of satellite.js, as machine code, which nothing here uses. It is five times as large as the first one. */
 const lean: Plugin = {
   name: 'lean',
@@ -75,7 +109,7 @@ const lean: Plugin = {
 export default defineConfig({
   // Works at any address, also in a folder.
   base: './',
-  plugins: [lean, pages, docs, offline],
+  plugins: [lean, packed, pages, docs, offline],
   worker: { plugins: () => [lean] },
   build: {
     // Small files would be packed into the code. The security policy in public/.htaccess does not let them be fetched from there.
