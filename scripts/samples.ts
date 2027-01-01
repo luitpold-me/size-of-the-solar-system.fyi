@@ -44,7 +44,7 @@ export function interpolate(s: Float64Array, nodes: number[], t: number, axis: n
 
 /**
  * Reads between samples: a curve of degree 7 through the two samples on either side. Where a long step follows a minute, those
- * a minute apart would say more about how places and speeds were rounded than about the way, so the outer one is left out.
+ * a minute apart would say more about how places and speeds were rounded than about the way, so the outer one is farther away.
  */
 export function reader(s: Float64Array) {
   const count = s.length / STRIDE
@@ -52,9 +52,11 @@ export function reader(s: Float64Array) {
   return (t: number, axis: number) => {
     while (i > 1 && t < s[i * STRIDE]) i--
     while (i < count - 3 && t > s[(i + 1) * STRIDE]) i++
-    const at = (k: number) => s[k * STRIDE]
-    const least = (at(i + 1) - at(i)) / 16
-    return interpolate(s, [i - 1, i, i + 1, i + 2].filter((k) => k === i || k === i + 1 || Math.abs(at(k) - at(k < i ? i : i + 1)) >= least), t, axis)
+    let [before, after] = [i - 1, i + 2]
+    const least = (s[(i + 1) * STRIDE] - s[i * STRIDE]) / 8
+    while (before > 0 && s[i * STRIDE] - s[before * STRIDE] < least) before--
+    while (after < count - 1 && s[after * STRIDE] - s[(i + 1) * STRIDE] < least) after++
+    return interpolate(s, [before, i, i + 1, after], t, axis)
   }
 }
 

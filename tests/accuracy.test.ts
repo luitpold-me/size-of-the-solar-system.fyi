@@ -63,7 +63,7 @@ describe('curves match JPL Horizons', () => {
   })
 
   test('Hera goes on from the path of JPL to the plan of ESA, and ends with it', () => {
-    // From hera_flp_000007_241007_270430_v02.bsp, read with NASA's SPICE: days since 2000 and km from the Sun.
+    // From hera_fsp_000091_241007_270430_v01.bsp, read with NASA's SPICE: days since 2000 and km from the Sun.
     const planned: [number, Vec3][] = [
       [9804.31, [153209442.884, -92319746.04, -10350750.162]], [9830.77, [160415352.453, -19928924.307, -9498137.952]], [9861.12, [136841608.086, 65640106.07, -6659766.203]],
       [9873.94, [116071384.04, 97969451.117, -4910682.188]], [9890.58, [81340028.92, 133057105.784, -2317054.981]], [9922.43, [1278313.984, 173487755.444, 2955538.42]],
@@ -73,7 +73,7 @@ describe('curves match JPL Horizons', () => {
     // In between, it is on the way from one to the other. JPL's path is from hera_fsp_000106_241007_270113_v01.bsp.
     const [plan, jpl]: Vec3[] = [[152305243.849, -95664851.117, -10357562.586], [152305242.259, -95664849.694, -10357563.008]]
     for (const p of [plan, jpl]) expect(length(sub(system.position('hera', 9803), p))).toBeLessThan(length(sub(plan, jpl)))
-    // ESA wrote on December 21, 2026, that it flies 25 to 13 km from Didymos, and JPL's old prediction has it at 30 km and more:
+    // ESA wrote on December 21, 2026, that it flies 25 to 13 km from Didymos, and JPL's prediction has it at 28 km and more:
     // https://www.esa.int/articles/about-us/directorates/operations/space-safety/hera/hera-asteroid-mission-versus-boulders-what-next
     const away = Array.from({ length: 40 }, (_, i) => system.distance('hera', 'didymos', 9841.5 + i / 2))
     expect(Math.max(...away)).toBeLessThan(26)
@@ -82,6 +82,17 @@ describe('curves match JPL Horizons', () => {
     expect(system.exists('hera', at('2027-04-30T10:00Z'))).toBe(true)
     expect(system.exists('hera', at('2027-05-01T00:00Z'))).toBe(false)
     expect(absence('hera', at('2027-05-01T00:00Z'), system).text).toBe('ESA’s plan for Hera that is used here ends on April 30, 2027.')
+  })
+
+  test('Hera is right in the hours after an engine burn, where samples a minute apart meet long steps', () => {
+    // From hera_fsp_000106_241007_270113_v01.bsp, the file that JPL Horizons has, read with NASA's SPICE. It was 220 km off here once.
+    expect(length(sub(system.position('hera', 9792.12), [143175705.228, -122330640.919, -10301191.806]))).toBeLessThan(0.5)
+  })
+
+  test('the card of Hera names ESA as the source of its place once that is from ESA', () => {
+    const from = (date: string) => facts('hera', fromUnix(Date.parse(date) / 1000), system).find((f) => f.label === 'From the Sun')!.source
+    expect(from('2026-10-30T00:00Z')).not.toContain('heraPlan')
+    expect(from('2027-02-28T00:00Z')).toContain('heraPlan')
   })
 
   test('Arrokoth is where the navigators of New Horizons have it, and the probe passes it on time', () => {

@@ -75,11 +75,12 @@ export const TRACKS = [
   { id: 'messenger', target: '-236', center: sun, from: '2004-08-03T08:00', to: '2011-03-17T20:00', step: 1 },
   { id: 'mariner2', target: '-2', center: sun, from: '1962-08-27T07:21', to: '1962-12-31T23:00', step: 1 },
   { id: 'roadster', target: '-143205', center: sun, from: '2018-02-07T03:01', to: '2089-12-31', step: 1 },
-  // JPL's path ends on January 12, 2027, and is an old prediction from November 1, 2026, on: on January 1, it is 44 km from Didymos, when ESA says
-  // that Hera flies 13 to 25 km from there. ESA's own plan of July 2026 goes on until April and fits that. Both are 2.2 km apart in the two days
-  // of November between two engine burns in which one leads over into the other. So close to Didymos, a km is a lot.
+  // JPL has the path that ESA made on November 2, 2026. It ends on January 12, 2027, and drifts away from Didymos: in the middle of December, it
+  // is 28 km and more from there, when ESA says that Hera flies 13 to 25 km from it. ESA's older plan of September 2026 fits that better, and goes
+  // on until April. One leads over into the other in the two days of November between two engine burns, when both are 2.2 to 2.7 km apart. So close
+  // to Didymos, a km is a lot.
   { id: 'hera', target: '-91', center: sun, from: '2024-10-07T16:12', to: '2026-11-10', step: 1, tolKm: 0.25,
-    then: { file: 'https://spiftp.esac.esa.int/data/SPICE/HERA/kernels/spk/hera_flp_000007_241007_270430_v02.bsp', from: '2026-11-02T00:00', full: '2026-11-04T00:00', to: '2027-04-30T10:40' } },
+    then: { file: 'https://spiftp.esac.esa.int/data/SPICE/HERA/kernels/spk/hera_fsp_000091_241007_270430_v01.bsp', from: '2026-11-02T00:00', full: '2026-11-04T00:00', to: '2027-04-30T10:40' } },
   { id: 'dart', target: '-135', center: sun, from: '2021-11-24T07:20', to: '2022-09-26T23:14', step: 1 },
   { id: 'psychecraft', target: '-255', center: sun, from: '2023-10-13T15:23', to: '2029-02-26', step: 1 },
   { id: 'lucy', target: '-49', center: sun, from: '2021-10-16T11:00', to: '2033-03-12', step: 1 },
