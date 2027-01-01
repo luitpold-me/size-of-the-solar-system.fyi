@@ -303,6 +303,7 @@ test('what runs is left for good: its arrow leads to where it began, and nothing
   await start(page, 'free')
   await search(page, 'saturn')
   await expect(title(page)).toHaveText('Saturn')
+  await expect.poll(() => page.evaluate(() => window.app.camera.travels)).toBe(false)
   const { away } = await camera(page)
   const back = page.locator('#title .back')
   const leaves = async (name: string) => {

@@ -352,7 +352,8 @@ test.describe('first visit', () => {
     await page.goto('/')
     await expect(flight(page)).toBeVisible()
     // Otherwise time also runs by itself, and a slow browser misses the start.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 600))
+    // On its way there, the answer can come later than the moment it names.
+    await expect(async () => page.clock.pauseAt(await page.evaluate(() => Date.now() + 600))).toPass()
     expect((await place(page, 'sun')).radius).toBeGreaterThan(200)
     const lines: string[] = []
     const speeds: string[] = []
