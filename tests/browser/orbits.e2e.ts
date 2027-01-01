@@ -243,7 +243,8 @@ test.describe('orbits from today', () => {
     await open(page, link(TODAY, 'iss'))
     // Without them, there would only be its orbit by then.
     await expect.poll(() => page.evaluate((t) => window.app.system.exists('iss', t), measured + 16)).toBe(true)
-    await page.goto(link(TODAY + 2 * DAY))
+    // Not before all of its files are there, or Safari reports those that no longer arrive.
+    await open(page, link(TODAY + 2 * DAY))
     await page.reload()
     await page.waitForFunction(() => window.app?.places.length && window.app.complete)
     await swarm(page).click()

@@ -400,6 +400,12 @@ Between the objects is next to nothing, and a finger covers what it points at, s
 
 The same globes at one common scale, with their true tilt and rotation at the time shown, all seen from the same direction and lit from the side of the Sun. The gaps are there for the names. On a tall screen these stand in a column at the edge with a line to each planet, while the planets keep as close to the middle as the names allow, and every point of the screen belongs to a planet, its line, or its name, because Mercury is three pixels wide. The Sun is without its corona and the thin red layer below it, whose glow would cover the row. The faint rings of Jupiter, Uranus, and Neptune are there up to the brightest one, and the gaps leave them room. The rest of them would cross the neighbors. A line says what is not true, and how many screens away from the Sun Earth and Neptune would be at this scale.
 
+### While it loads
+
+[`index.html`](../index.html)
+
+Until the first picture is there, the page shows its icon, how far light has traveled since somebody opened it, and light on its way between Earth and the Moon. Both and their distance are at true scale there, 300 px for 384,400 km, and only the mark of the light is larger than it is. Number and mark count from the same moment, so the mark is at the Moon at 384,400 km, and then on its way back. All of this is part of the page itself, with its own styles, because it has to work before anything else has arrived. The letters are asked for early, only those of the language in use, and nothing moves when they come. On a fast connection, none of it shows. If the app cannot start, a line says so in the same place.
+
 ### First flight
 
 [`src/tour.ts`](../src/tour.ts)

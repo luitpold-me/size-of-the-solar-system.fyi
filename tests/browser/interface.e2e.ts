@@ -424,6 +424,27 @@ test('the loading screen shows progress and goes away', async ({ page }) => {
   expect((await place(page, 'sun')).visible).toBe(true)
 })
 
+test.describe('with motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } })
+  test('the light between Earth and the Moon is where the number above says', async ({ page }) => {
+    await page.route(FIRST, () => new Promise(() => {}))
+    await page.goto('/')
+    await expect(page.locator('#traveled')).toContainText(/\d/)
+    // There and back, and measured in the middle of a frame, in which neither of them moves on.
+    for (let i = 0; i < 5; i++) {
+      const [light, number] = await page.evaluate(() => new Promise<[number, number]>((done) => requestAnimationFrame(() => requestAnimationFrame((ms) => {
+        const middle = (el: Element) => { const { left, width } = el.getBoundingClientRect(); return left + width / 2 }
+        const [earth, moon] = document.querySelectorAll('.way circle')
+        const away = (384_400 * (middle(document.querySelector('.way rect')!) - middle(earth))) / (middle(moon) - middle(earth))
+        const km = (ms * 299.792458) % 768_800
+        done([away, Math.min(km, 768_800 - km)])
+      }))))
+      expect(Math.abs(light - number)).toBeLessThan(4000)
+      await page.waitForTimeout(430)
+    }
+  })
+})
+
 for (const locale of ['en-US', 'vi-VN']) {
   test.describe(`the loading screen in ${locale}`, () => {
     test.use({ locale })
@@ -442,9 +463,9 @@ for (const locale of ['en-US', 'vi-VN']) {
         await page.goto('/', { waitUntil: 'commit' })
         await expect(page.locator('#traveled')).toContainText(/\d/)
         /** The upper edge and the height of each part. */
-        const parts = () => page.evaluate(() => [...document.querySelectorAll('#loading > *, #loading b')].flatMap((el) => { const { top, height } = el.getBoundingClientRect(); return [top, height] }))
+        const parts = () => page.evaluate(() => [...document.querySelectorAll('#loading > *, .way > *, #loading b')].flatMap((el) => { const { top, height } = el.getBoundingClientRect(); return [top, height] }))
         const before = await parts()
-        expect(before).toHaveLength(10)
+        expect(before).toHaveLength(14)
         const same = async () => (await parts()).forEach((at, i) => expect(Math.abs(at - before[i]), `${width} px, value ${i}`).toBeLessThanOrEqual(1))
         script()
         await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--layout'))
@@ -549,6 +570,9 @@ test('a missing script says so', async ({ page, quiet }) => {
   await page.route('**/src/main.ts*', (route) => route.abort())
   await page.goto('/')
   await expect(page.locator('#loading')).toContainText('could not start')
+  // Nothing is on its way any more.
+  await expect(page.locator('#loading .mark')).toBeVisible()
+  await expect(page.locator('#loading .way')).toHaveCount(0)
   quiet.length = 0
 })
 
