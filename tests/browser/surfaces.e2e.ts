@@ -6,7 +6,8 @@ import { lightAt, noonOf } from './light.ts'
 test('the largest group of sunspots is where NOAA saw it, and other stars have none', async ({ page }) => {
   await start(page, 'free')
   await goTo(page, 'sun')
-  await expect.poll(async () => (await lightAt(page, 'sun', 348, -19)) / (await lightAt(page, 'sun', 348, 40))).toBeLessThan(0.97)
+  // The time limit includes the looking. Without a graphics card, the Sun up close takes up to a second for each picture.
+  await expect.poll(async () => (await lightAt(page, 'sun', 348, -19, 4)) / (await lightAt(page, 'sun', 348, 40, 4)), { timeout: 60_000 }).toBeLessThan(0.97)
   await goTo(page, 'star-proximacentauri')
   expect((await lightAt(page, 'star-proximacentauri', 348, -19)) / (await lightAt(page, 'star-proximacentauri', 348, 40))).toBeCloseTo(1, 2)
 })
