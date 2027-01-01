@@ -125,7 +125,7 @@ export const BASICS: Guide = {
     },
     {
       title: tr('Sizes'), mode: 'row', points: '#menu-button', source: [],
-      text: () => tr('The planets side by side, with true sizes and tilts. The distances and the light are not true here. In every other view, the distances are. The menu leads to it.'),
+      text: () => tr('The planets and Pluto side by side, with true sizes and tilts. Distances and light are not true here. In every other view, distances are. The menu leads to it.'),
     },
     {
       title: tr('The scale'), mode: 'free', view: overview, points: '#scale .flag p', source: [],

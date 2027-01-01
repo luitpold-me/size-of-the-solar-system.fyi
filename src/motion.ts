@@ -142,6 +142,11 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [{ part: 0, ms: 300, frames: bump(grow(0.28)) }, { part: 1, ms: 380, late: 80, frames: bump(grow(0.2)) }],
     voice: [[587, 0, 0.3, 0.09], [1175, 0.2, 0.7, 0.05], { air: [900, 2400], start: 0.18, length: 0.6, loud: 0.05 }],
   },
+  // It drops, and the screen gives way a little.
+  install: {
+    moves: [{ part: 0, ms: 420, frames: leap((x) => `translateY(${2.2 * x}px)`) }, { part: 1, ms: 300, late: 150, frames: bump((x) => `translateY(${1.2 * x}px)`) }],
+    voice: [{ air: [1500, 700], start: 0.1, length: 0.45, loud: 0.08 }, { knock: 900, start: 0.56, loud: 0.13 }, [392, 0.56, 0.4, 0.05]],
+  },
   // Out of the box.
   share: {
     moves: [{ part: 1, ms: 420, frames: leap((x) => `translate(${3.2 * x}px, ${-3.2 * x}px)`) }],

@@ -52,7 +52,7 @@ import { PACES } from './paces.ts'
 import { circle, pathOf, swingOf, type Line } from './paths.ts'
 import { pairOf, partnerOf } from './pairs.ts'
 import { axesOf, bendOf, bodyAxes } from './rotation.ts'
-import { nameHeights, ROW, rowOf, systemKm, type Row } from './row.ts'
+import { kindInRow, nameHeights, ROW, rowOf, systemKm, type Row } from './row.ts'
 import { Scale, type Stop } from './scale.ts'
 import { SOON, Timeline, placeOf as spotOf, whenIs, yearsAt } from './timeline.ts'
 import { Scout } from './scout.ts'
@@ -1114,7 +1114,7 @@ async function start() {
     const height = row ? (fitted ?? camera.height) : 4e5
     const screen = (height * (row?.down ?? tall() ? innerHeight : innerWidth)) / innerHeight
     const screens = (id: BodyId) => sig(system.distance(id, 'sun', t) / screen, 2)
-    return tr`True sizes and tilts, without the faintest rings. Not true: distances and light. Earth would be ${screens('earth')} screens from the Sun, Neptune ${screens('neptune')}.`
+    return tr`True sizes and tilts, without the faintest rings. Not true: distances and light. Earth would be ${screens('earth')} screens from the Sun, Neptune ${screens('neptune')}. Pluto is a dwarf planet, and here because many look for it. Eris is almost as wide.`
   }
 
   /** `card` is the stop of a tour that shows the row. Every other tour ends here. */
@@ -1191,6 +1191,7 @@ async function start() {
     if (row.down !== tall()) fitted = 0
     if (fitted === null) return
     row = rowOf(tall(), system, t)
+    labelBox.classList.toggle('down', row.down)
     const height = rowHeight(row)
     if (Math.abs(height / fitted - 1) < 0.003) return
     fitted = height
@@ -2508,6 +2509,8 @@ async function start() {
     }
     /** Small, the box has no room for more, but this has to be said for as long as the planets stand side by side. */
     const untrue = () => node('p', 'brief', tr('Not true: distances and light.'))
+    /** Whoever misses the other dwarf planets in the row finds them in their list. */
+    const others = button(tr('All dwarf planets'), () => search.show(false, { shelf: 'planets' }, tr('Dwarf planets')), 'within')
     const agesButton = () => mainButton('ages', tr('Stars over time'), () => openAges())
     const plain = (name: string, says: string) => ({ content: [heading(name, 'huge'), far, act(...actions())], update: () => tell(far, says) })
     const pixel = () => {
@@ -2598,7 +2601,11 @@ async function start() {
       }
       case 'row': return {
         content: [heading(tr('Sizes'), 'huge'), untrue(), far],
-        update: () => tell(far, rowText()),
+        update() {
+          // What is told anew takes the place of everything in there.
+          tell(far, rowText())
+          if (!far.contains(others)) far.append(' ', others)
+        },
       }
       case 'body': {
         const { id } = about
@@ -4116,6 +4123,10 @@ async function start() {
     else if (isChosen(id)) goBack()
     else choose(id)
   }, calm)
+  for (const { id } of ROW) {
+    const kind = kindInRow(id)
+    if (kind) labels.explain(id, tr(kind))
+  }
   /** Enters a star by the words that stand instead of its name. */
   function meetStranger(at: number) {
     moveOn()
@@ -4641,7 +4652,7 @@ async function start() {
   }
 
   /** Room for the names of the planets on the right side, px. */
-  const namesWide = () => Math.max(...ROW.map(({ id }) => labels.widthOf(id))) + 12
+  const namesWide = () => Math.max(...ROW.map(({ id }) => labels.reachOf(id))) + 12
   /** The planets below each other have their names in a column beside them, with room for a finger on each. Lines lead there. */
   function nameColumn(arrived: (i: number) => boolean): Placement[] {
     const all = places.map((p, i) => {
@@ -4676,11 +4687,14 @@ async function start() {
         if (ends.length > below) ends[below] = x + width + 3
         return { id: p.id, x, y, radius: 0, visible, bare: true, name: { x, y } }
       }
-      const x = Math.max(6, Math.min(innerWidth - 6 - width, p.x - width / 2))
-      const [from, to] = [x - 3, x + width + 3]
-      const line = ends.findIndex((end) => from >= end)
+      // With words below it, a name needs the next line as well, if there is one.
+      const reach = labels.reachOf(p.id)
+      const middle = Math.max(6 + reach / 2, Math.min(innerWidth - 6 - reach / 2, p.x))
+      const [from, to] = [middle - reach / 2 - 3, middle + reach / 2 + 3]
+      const line = ends.findIndex((end, at) => from >= end && !(kindInRow(p.id) && at + 1 < below && ends[at + 1] > from))
       if (line < 0) return { ...p, visible: false }
       ends[line] = to
+      const x = middle - width / 2
       const y = line < below ? center.y + half + (line + 0.5) * NAME_ROOM : center.y - half - (line - below + 0.5) * NAME_ROOM
       return { ...p, name: { x, y }, visible }
     })

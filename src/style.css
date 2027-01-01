@@ -89,6 +89,11 @@ input { -webkit-user-select: text; user-select: text; }
 .label.main { font-weight: 600; }
 .label.faint:where(:not(.picked)) { color: rgb(255 255 255 / 0.66); }
 .leaders .faint .dot { opacity: 0.7; }
+/* What something is, below its name. Only among the planets side by side, where it could be taken for one of them. */
+.label small { position: absolute; left: 50%; top: calc(50% + 11px); padding: 0 6px 2px; background: var(--plate); font-size: 12px; font-weight: 400; line-height: 16px; translate: -50%; visibility: hidden; }
+.beside .label:not(.off) small { visibility: inherit; }
+/* In a column, all names begin at the same place. */
+.down .label small { left: 0; translate: none; }
 /* Words that say what is there are not its name. */
 .label.nameless { color: rgb(255 255 255 / 0.6); }
 .leaders .nameless .line { opacity: 0.6; }
@@ -297,6 +302,8 @@ h3 + .everything { border-top: 1px solid var(--rule); }
 #title .glyph svg { margin-left: 0; }
 #title .far .time { white-space: nowrap; }
 /* Only in the small box of a phone. */
+#title .within { position: relative; text-decoration: underline var(--olive); text-underline-offset: 3px; }
+@media (hover: hover) { #title .within:hover { color: var(--signal); } }
 #title > .brief { display: none; }
 #title > :is(.count, .more) { color: var(--dim); }
 #title .huge > small { margin-left: 0.7em; font-size: 16px; font-weight: 400; letter-spacing: 0; white-space: nowrap; }
@@ -527,6 +534,11 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 .tour + .tour { border-top: 1px solid var(--rule); }
 @media (hover: hover) { .tour:hover { color: var(--signal); } }
 .tour small { text-wrap: pretty; display: block; color: var(--dim); font-size: 14px; }
+/* What to do, one after the other. */
+.steps { margin: 6px 0 0; padding: 0; list-style: none; counter-reset: step; }
+.steps li { display: flex; gap: 18px; padding: 12px 0; font-size: 17px; counter-increment: step; }
+.steps li::before { content: counter(step); flex: none; width: 21px; color: var(--signal); text-align: center; }
+.steps li + li { border-top: 1px solid var(--rule); }
 /* What the menu leads to. */
 .line { display: flex; align-items: center; gap: 18px; width: 100%; min-height: 54px; padding: 7px 0; font-size: 17px; text-align: left; }
 .line svg { flex: none; width: 21px; height: 21px; fill: currentColor; }
@@ -793,6 +805,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .label { height: 44px; margin-top: -22px; line-height: 44px; }
   /* Smaller to the eye than to the finger. */
   #title .act > button::after, #center::after { content: ''; position: absolute; inset: -5px 0; }
+  #title .within::after { content: ''; position: absolute; inset: -12px -8px; }
   /* A finger needs more room between them. */
   sup { --gap: 5px; }
   sup a { padding-block: 14px; }

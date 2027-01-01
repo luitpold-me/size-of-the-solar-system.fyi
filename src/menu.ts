@@ -4,6 +4,7 @@ import FAINT_STARS from './data/faint-stars.json'
 import orbiters from './data/orbiters.json'
 import { GROUPS } from './groups.ts'
 import { BASICS, GUIDES, type Guide } from './guides.ts'
+import { install, wayToInstall, type Way } from './install.ts'
 import { version } from '../package.json'
 import { REPOSITORY } from './feedback.ts'
 import { button, closer, feedbackLink, icon, iconButton, link, mainButton, node, onward, type IconName } from './ui.ts'
@@ -111,9 +112,9 @@ export interface MenuActions {
   closed(more: boolean): void
 }
 
-export type Section = 'Tours' | 'Music' | 'Settings' | 'Controls' | 'Feedback' | 'About' | 'Layers'
+export type Section = 'Tours' | 'Music' | 'Settings' | 'Controls' | 'Feedback' | 'About' | 'Install' | 'Layers'
 
-const NAMES: Record<Section, string> = { Tours: tr('Tours'), Music: tr('Music'), Settings: tr('Settings'), Controls: tr('How to move around'), Feedback: tr('Feedback'), About: tr('About'), Layers: tr('Layers') }
+const NAMES: Record<Section, string> = { Tours: tr('Tours'), Music: tr('Music'), Settings: tr('Settings'), Controls: tr('How to move around'), Feedback: tr('Feedback'), About: tr('About'), Install: tr('Put it on your home screen'), Layers: tr('Layers') }
 
 /** What opens from the bar: a list of what there is to do, and in its place the section that was chosen. What the view shows has a button of its own. */
 export class Menu {
@@ -134,6 +135,7 @@ export class Menu {
     Controls: { icon: 'controls', content: () => this.controls() },
     Feedback: { icon: 'feedback', content: () => this.feedback() },
     About: { icon: 'about', content: () => this.about() },
+    Install: { icon: 'install', content: () => this.install() },
     Layers: { icon: 'layers', content: () => this.layers() },
   }
   /** What to do once the menu has closed and everybody knows. */
@@ -239,16 +241,48 @@ export class Menu {
       node('h2', '', tr('Explore')),
       to('Tours', tr('Take a tour'), tr('Short trips with a few words')),
       this.line('light', tr('Ride the light'), tr('Travel at the speed of light'), () => this.on.light()),
-      this.line('row', tr('Compare sizes'), tr('All planets side by side'), () => this.on.sizes()),
+      this.line('row', tr('Compare sizes'), tr('All planets and Pluto, side by side'), () => this.on.sizes()),
       this.line('ages', tr('Stars over time'), tr('Watch them move for millions of years'), () => this.on.travel()),
       node('h2', '', tr('General')),
       this.line('share', tr('Share this view'), '', () => this.on.share()), to('Controls'), to('Feedback'),
       node('h2', '', tr('This app')),
       to('About'),
+      ...this.installLine(),
       this.line('sources', tr('Sources'), tr('For all values, pictures, and motions'), () => this.on.sources()),
       this.lineTo('version', tr('What’s new'), tr`Version ${version}`, `${REPOSITORY}/releases`),
       this.lineTo('licenses', tr('Credits and licenses'), tr('Data, music, and open source software'), `${BASE}credits.txt`),
       node('p', 'made links', link(REPOSITORY, tr('Source code')), link(`${BASE}objects/`, tr('All objects')), link(`${BASE}imprint/`, tr('Imprint')), link(`${BASE}privacy/`, tr('Privacy'))),
+      node('p', 'made', tr('Made in Ho Chi Minh City')),
+    ]
+  }
+
+  /** Nothing where the browser cannot do it, or where it is done. */
+  private installLine() {
+    const way = wayToInstall()
+    if (!way) return []
+    const words = touch() ? NAMES.Install : tr('Put it among your apps')
+    const text = tr('Opens like an app, also without a connection')
+    const el = way !== 'button' ? this.line('install', words, text, () => this.go('Install'), true) : this.line('install', words, text, async () => {
+      await install()
+      // The line may have done its work, and whoever used the keyboard goes on from the title.
+      if (this.open && this.section === null) this.go(null)
+    }, true)
+    el.dataset.section = 'Install'
+    return [el]
+  }
+
+  /** What only the browser itself can do, one step after the other. */
+  private install() {
+    const steps: Record<Exclude<Way, 'button'>, string[]> = {
+      iphone: [tr('Tap Share. If you don’t see it, open the menu of your browser first.'), tr('Scroll down to “Add to Home Screen”. It may be under “More”.'), tr('Tap “Add”.')],
+      android: [tr('Open the menu of your browser.'), tr('Tap “Add to Home screen” or “Install”.')],
+      mac: [tr('Open the File menu of Safari.'), tr('Choose “Add to Dock”.')],
+    }
+    const way = wayToInstall()
+    return [
+      node('ol', 'steps', ...(way && way !== 'button' ? steps[way] : []).map((step) => node('li', '', step))),
+      // Chrome and Firefox on Android share them.
+      ...(way === 'android' ? [] : [node('p', 'made', tr('It keeps its own settings there, apart from those in your browser.'))]),
     ]
   }
 
