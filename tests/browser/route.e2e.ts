@@ -118,6 +118,7 @@ test('a link shows the view that was shared, and only the whole way where it was
   expect(await height()).toBeLessThan(30000)
   await page.goto('about:blank')
   await page.goto('/#at=sun&view=free&km=20000&turn=1,40&route=earth&goal=uranus&pace=foot&whole')
+  await expect(title(page)).toContainText('from Earth to Uranus')
   await expect.poll(height).toBeGreaterThan(1e9)
   // Back to it, it still follows both ends.
   await page.evaluate(() => window.app.select('mars'))
