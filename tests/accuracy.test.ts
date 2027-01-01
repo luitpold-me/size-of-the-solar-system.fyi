@@ -62,6 +62,28 @@ describe('curves match JPL Horizons', () => {
     expect(rows.filter((r) => !(r.worst < r.limit))).toEqual([])
   })
 
+  test('Hera goes on from the path of JPL to the plan of ESA, and ends with it', () => {
+    // From hera_flp_000007_241007_270430_v02.bsp, read with NASA's SPICE: days since 2000 and km from the Sun.
+    const planned: [number, Vec3][] = [
+      [9804.31, [153209442.884, -92319746.04, -10350750.162]], [9830.77, [160415352.453, -19928924.307, -9498137.952]], [9861.12, [136841608.086, 65640106.07, -6659766.203]],
+      [9873.94, [116071384.04, 97969451.117, -4910682.188]], [9890.58, [81340028.92, 133057105.784, -2317054.981]], [9922.43, [1278313.984, 173487755.444, 2955538.42]],
+      [9951.86, [-74088102.755, 181545542.188, 7395133.133]], [9980.71, [-140290103.05, 169299963.24, 10957529.398]],
+    ]
+    for (const [t, p] of planned) expect(length(sub(system.position('hera', t), p)), String(t)).toBeLessThan(0.5)
+    // In between, it is on the way from one to the other. JPL's path is from hera_fsp_000106_241007_270113_v01.bsp.
+    const [plan, jpl]: Vec3[] = [[152305243.849, -95664851.117, -10357562.586], [152305242.259, -95664849.694, -10357563.008]]
+    for (const p of [plan, jpl]) expect(length(sub(system.position('hera', 9803), p))).toBeLessThan(length(sub(plan, jpl)))
+    // ESA wrote on December 21, 2026, that it flies 25 to 13 km from Didymos, and JPL's old prediction has it at 30 km and more:
+    // https://www.esa.int/articles/about-us/directorates/operations/space-safety/hera/hera-asteroid-mission-versus-boulders-what-next
+    const away = Array.from({ length: 40 }, (_, i) => system.distance('hera', 'didymos', 9841.5 + i / 2))
+    expect(Math.max(...away)).toBeLessThan(26)
+    expect(Math.min(...away)).toBeGreaterThan(9)
+    const at = (date: string) => fromUnix(Date.parse(date) / 1000)
+    expect(system.exists('hera', at('2027-04-30T10:00Z'))).toBe(true)
+    expect(system.exists('hera', at('2027-05-01T00:00Z'))).toBe(false)
+    expect(absence('hera', at('2027-05-01T00:00Z'), system).text).toBe('ESA’s plan for Hera that is used here ends on April 30, 2027.')
+  })
+
   test('Arrokoth is where the navigators of New Horizons have it, and the probe passes it on time', () => {
     // From nh_recon_arrokoth_od147_v01.bsp at NASA NAIF, read with SPICE: days since 2000 and km from the Sun. Our orbit was led
     // only through the place on January 1, 2019, so this shows that it was led there rightly. That the navigators are not exact in

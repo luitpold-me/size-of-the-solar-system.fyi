@@ -21,6 +21,8 @@ Positions, sizes, masses, rotation
   Gomes-Júnior et al. 2020 (rotation of Phoebe), Ortiz et al. 2017 and 2026, Proudfoot et al. 2026 (rotation of Haumea)
   Margoti et al. 2026 and Proudfoot et al. 2025 (Quaoar), Kiss et al. 2019 (Gonggong), Brown and Butler 2018 and 2023 (Orcus),
   Pál et al. 2012 and Gaudi et al. 2005 (Sedna)
+  Path of Hera from November 2, 2026, on: ESA SPICE Service and the Hera team, used with the permission of the ESA SPICE Service,
+  Hera Operational SPICE Kernel Dataset, https://doi.org/10.57780/esa-k25x2cv. Changed: packed as curves within 0.5 km of it
   Orbits of satellites: US Space Force, 18th and 19th Space Defense Squadrons, via Space-Track.org and CelesTrak
   (T.S. Kelso), https://celestrak.org. Changed: rounded, and without what has a card of its own
   Objects around Earth by date: SATCAT of the US Space Force via CelesTrak, and data from GCAT (J. McDowell,

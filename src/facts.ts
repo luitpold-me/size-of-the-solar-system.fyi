@@ -154,6 +154,7 @@ export const SOURCES = {
   solarAntennas: { label: 'The first days of Solar Orbiter’s antennas', url: 'https://eprints.gla.ac.uk/263592/1/263592.pdf' },
   solarBoom: { label: 'ESA, the boom and the dish of Solar Orbiter', url: 'https://www.esa.int/media/solar-orbiter-boom-deployment-and-first-magnetic-field-measurements' },
   heraData: { label: 'ESA SPICE Service, Hera Operational SPICE Kernel Dataset', url: 'https://doi.org/10.57780/esa-k25x2cv' },
+  heraPlan: { label: 'ESA, where Hera is planned to fly', url: 'https://spiftp.esac.esa.int/data/SPICE/HERA/kernels/spk/' },
   heraModel: { label: 'Model of Hera, ESA SPICE Service, used with permission', url: 'https://spiftp.esac.esa.int/data/SPICE/HERA/misc/cosmo/models/3ds/' },
   heraCraft: { label: 'ESA, the size of Hera', url: 'https://www.esa.int/articles/about-us/directorates/operations/space-safety/hera/the-hera-spacecraft' },
   heraTurned: { label: 'How Hera is turned, ESA', url: 'https://spiftp.esac.esa.int/data/SPICE/HERA/kernels/ck/' },
@@ -705,7 +706,7 @@ const FLIGHTS: Partial<Record<BodyId, Flight>> = {
   messenger: { launched: 'August 3, 2004', over: path(tr('MESSENGER circled Mercury from March 18, 2011, to 2015. These quick orbits are not shown.'), 'horizons', 'wikipedia') },
   mariner2: { launched: 'August 27, 1962', path: path(tr`JPL’s path is rebuilt from the radio signals of 1962. ${history}`), over: path(tr('JPL’s path for Mariner 2 ends on December 31, 1962, 17 days after it passed Venus.')) },
   roadster: { launched: 'February 6, 2018', path: path(tr`JPL’s path follows sightings from February 8 to March 19, 2018. After that it is calculated. By the 2080s, it may be off by several million ${KM}.`) },
-  hera: { launched: 'October 7, 2024', path: measured('November 1, 2026') },
+  hera: { launched: 'October 7, 2024', path: path(tr('JPL’s path follows measurements until November 1, 2026. What comes after that is ESA’s plan of July 2026, and the real path will differ from it.'), 'horizons', 'heraPlan'), over: path(tr('ESA’s plan for Hera that is used here ends on April 30, 2027.'), 'heraPlan') },
   dart: { launched: 'November 24, 2021', over: path(tr('DART hit Dimorphos, the moon of Didymos, on September 26, 2022.')) },
   psychecraft: { launched: 'October 13, 2023', path: measured('December 10, 2026') },
   lucy: { launched: 'October 16, 2021', path: measured('November 22, 2026') },
@@ -840,7 +841,7 @@ const CRAFT: Record<ModelId, { by: SourceId | SourceId[]; what?: string; size: O
     size: { label: tr('Span of its panels'), value: formatSize(0.0115, 3), source: ['heraCraft'] },
     notes: [
       { text: tr('Its antenna points to Earth. In its first week, its cameras did, and from October 5, 2026, on, they point to Didymos. In reality, it turned back to Earth about half of the time there until November 5, which is not shown. What it looked at after that is not known here. How it is turned around that line is real here for most of the flight. Its panels follow the Sun.'), source: ['heraTurned'] },
-      { text: tr('Two small companions, Juventas and Milani, sit inside. They are planned to leave in January 2027, after the last day that is shown here.'), source: ['heraCubes'] },
+      { text: tr('Two small companions, Juventas and Milani, came along inside. ESA plans to let Juventas go on January 16, 2027, and Milani two weeks later. That is not shown here.'), source: ['heraCubes'] },
     ],
   },
   webb: {
