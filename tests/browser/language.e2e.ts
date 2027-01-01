@@ -180,7 +180,8 @@ test.describe('in a browser set to Vietnamese', () => {
     await expect.poll(async () => (await page.locator('#labels').getByText('Mặt Trời', { exact: true }).boundingBox())?.x ?? 0).toBeGreaterThan(180)
     const boxes = []
     for (const name of ['Mặt Trời', 'Sao Thủy', 'Sao Kim', 'Trái Đất', 'Sao Hỏa', 'Sao Mộc', 'Sao Thổ', 'Sao Thiên Vương', 'Sao Hải Vương', 'Sao Diêm Vương']) {
-      const label = page.locator('#labels').getByText(name, { exact: true })
+      // Below the last one stands what it is.
+      const label = page.locator('#labels').getByText(name, { exact: name !== 'Sao Diêm Vương' })
       await expect(label).toBeVisible()
       boxes.push((await label.boundingBox())!)
     }
