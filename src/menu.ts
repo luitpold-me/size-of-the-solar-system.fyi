@@ -4,6 +4,7 @@ import FAINT_STARS from './data/faint-stars.json'
 import orbiters from './data/orbiters.json'
 import { GROUPS } from './groups.ts'
 import { BASICS, GUIDES, type Guide } from './guides.ts'
+import { install, wayToInstall, type Way } from './install.ts'
 import { version } from '../package.json'
 import { REPOSITORY } from './feedback.ts'
 import { button, closer, feedbackLink, icon, iconButton, link, mainButton, node, onward, type IconName } from './ui.ts'
@@ -13,7 +14,7 @@ import { language, locale, tr, type Language } from './words.ts'
 const touch = () => matchMedia('(pointer: coarse)').matches
 
 /** What people can switch, the language if they picked one, units and clock, how loud the music is, and whether the first flight is still to come. Kept in this browser only. */
-const DEFAULTS = { language: '' as '' | Language, units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, satellites: false, probes: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, dust: true, corners: true, faint: true, trails: false, figures: false, /** Whether the cards show all values. They have a button for it. */ details: false }
+const DEFAULTS = { language: '' as '' | Language, units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, satellites: false, probes: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, dust: true, corners: true, faint: true, poles: false, trails: false, figures: false, /** Whether the cards show all values. They have a button for it. */ details: false }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 const BASE = import.meta.env.BASE_URL
@@ -42,6 +43,7 @@ const LAYERS: Switch[] = [
   { keys: ['satellites'], name: tr('Satellites'), text: tr`${orbiters.active.toLocaleString(locale)} dots around Earth, much larger than they are. Their list takes 0.4 MB.` },
   { keys: ['probes'], name: tr('Probes and stations'), text: tr('Off, only the one you pick.') },
   { keys: ['borders'], name: tr('Invisible borders'), text: tr('Magnetic fields, the Oort cloud, the arms of the galaxy, and more. Off, only the one you pick.') },
+  { keys: ['poles'], name: tr('North'), text: tr('A line through the poles of the globe you pick.') },
 ]
 /** Only among the stars, when somebody travels through time. */
 const TRAILS: Switch = { keys: ['trails'], name: tr('Trails of the stars'), text: tr('Lines behind them that show where they came from.') }
@@ -111,9 +113,9 @@ export interface MenuActions {
   closed(more: boolean): void
 }
 
-export type Section = 'Tours' | 'Music' | 'Settings' | 'Controls' | 'Feedback' | 'About' | 'Layers'
+export type Section = 'Tours' | 'Music' | 'Settings' | 'Controls' | 'Feedback' | 'About' | 'Install' | 'Layers'
 
-const NAMES: Record<Section, string> = { Tours: tr('Tours'), Music: tr('Music'), Settings: tr('Settings'), Controls: tr('How to move around'), Feedback: tr('Feedback'), About: tr('About'), Layers: tr('Layers') }
+const NAMES: Record<Section, string> = { Tours: tr('Tours'), Music: tr('Music'), Settings: tr('Settings'), Controls: tr('How to move around'), Feedback: tr('Feedback'), About: tr('About'), Install: tr('Put it on your home screen'), Layers: tr('Layers') }
 
 /** What opens from the bar: a list of what there is to do, and in its place the section that was chosen. What the view shows has a button of its own. */
 export class Menu {
@@ -122,6 +124,8 @@ export class Menu {
   private readonly body = node('div', 'body')
   private readonly back = iconButton('back', tr('Back to the menu'), () => this.up())
   private readonly title = node('h1')
+  /** How the line in the list said that it is done. The browser may offer its button only after that. */
+  private way: Way | null = null
   /** What is open, or null for the list. */
   section: Section | null = null
   /** What somebody has opened it with. Nothing leads from there to the list, because they have not come from it. */
@@ -134,6 +138,7 @@ export class Menu {
     Controls: { icon: 'controls', content: () => this.controls() },
     Feedback: { icon: 'feedback', content: () => this.feedback() },
     About: { icon: 'about', content: () => this.about() },
+    Install: { icon: 'install', content: () => this.install() },
     Layers: { icon: 'layers', content: () => this.layers() },
   }
   /** What to do once the menu has closed and everybody knows. */
@@ -201,7 +206,7 @@ export class Menu {
     this.section = section
     this.back.hidden = section === this.first
     this.back.ariaLabel = section === 'Music' ? tr('Back to the settings') : tr('Back to the menu')
-    this.title.textContent = section ? NAMES[section] : tr('Menu')
+    this.title.textContent = section === 'Install' ? this.installName() : section ? NAMES[section] : tr('Menu')
     this.dialog.ariaLabel = this.title.textContent
     this.body.replaceChildren(...(section ? this.sections[section].content() : this.list()))
     this.body.scrollTop = 0
@@ -239,16 +244,54 @@ export class Menu {
       node('h2', '', tr('Explore')),
       to('Tours', tr('Take a tour'), tr('Short trips with a few words')),
       this.line('light', tr('Ride the light'), tr('Travel at the speed of light'), () => this.on.light()),
-      this.line('row', tr('Compare sizes'), tr('All planets side by side'), () => this.on.sizes()),
+      this.line('row', tr('Compare sizes'), tr('All planets and Pluto, side by side'), () => this.on.sizes()),
       this.line('ages', tr('Stars over time'), tr('Watch them move for millions of years'), () => this.on.travel()),
       node('h2', '', tr('General')),
       this.line('share', tr('Share this view'), '', () => this.on.share()), to('Controls'), to('Feedback'),
       node('h2', '', tr('This app')),
       to('About'),
+      ...this.installLine(),
       this.line('sources', tr('Sources'), tr('For all values, pictures, and motions'), () => this.on.sources()),
       this.lineTo('version', tr('What’s new'), tr`Version ${version}`, `${REPOSITORY}/releases`),
       this.lineTo('licenses', tr('Credits and licenses'), tr('Data, music, and open source software'), `${BASE}credits.txt`),
       node('p', 'made links', link(REPOSITORY, tr('Source code')), link(`${BASE}objects/`, tr('All objects')), link(`${BASE}imprint/`, tr('Imprint')), link(`${BASE}privacy/`, tr('Privacy'))),
+      node('p', 'made', tr('Made in Ho Chi Minh City')),
+    ]
+  }
+
+  /** Nothing where the browser cannot do it, or where it is done. */
+  private installLine() {
+    const way = wayToInstall()
+    if (!way) return []
+    this.way = way
+    const words = this.installName()
+    const text = tr('Opens like an app, also without a connection')
+    const el = way !== 'button' ? this.line('install', words, text, () => this.go('Install'), true) : this.line('install', words, text, async () => {
+      await install()
+      // The line may have done its work, and whoever used the keyboard goes on from the title.
+      if (this.open && this.section === null) this.go(null)
+    }, true)
+    el.dataset.section = 'Install'
+    return [el]
+  }
+
+  /** A computer has no home screen. */
+  private installName() {
+    return touch() ? NAMES.Install : tr('Put it among your apps')
+  }
+
+  /** What only the browser itself can do, one step after the other. */
+  private install() {
+    const steps: Record<Exclude<Way, 'button'>, string[]> = {
+      iphone: [tr('Tap Share. If you don’t see it, open the menu of your browser first.'), tr('Scroll down to “Add to Home Screen”. You may have to show all actions first.'), tr('If you see “Open as Web App”, leave it on. Then tap “Add”.')],
+      android: [tr('Open the menu of your browser.'), tr('Tap “Add to Home screen” or “Install and create shortcut”.')],
+      mac: [tr('Open the File menu of Safari.'), tr('Choose “Add to Dock”. It is there since macOS 14.')],
+    }
+    const { way } = this
+    return [
+      node('ol', 'steps', ...(way && way !== 'button' ? steps[way] : []).map((step) => node('li', '', step))),
+      // Chrome and Firefox on Android share them.
+      ...(way === 'android' ? [] : [node('p', 'made', tr('It keeps its own settings there, apart from those in your browser.'))]),
     ]
   }
 

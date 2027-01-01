@@ -6,10 +6,12 @@ import { axesOf } from './rotation.ts'
 import { dot, orbitKm, outlineOf, radiusOf, scale, type SolarSystem } from './system.ts'
 
 /**
- * The Sun and the planets side by side. Their sizes, tilts and turns are true, and seen from one direction.
- * Their distances are not: at this scale, the real row would be thousands of screens long.
+ * The Sun and the planets side by side, and Pluto at the end, because people look for it there. Their sizes, tilts and turns
+ * are true, and seen from one direction. Their distances are not: at this scale, the real row would be thousands of screens long.
  */
-export const ROW = BODIES.filter((b) => b.id === 'sun' || b.kind === 'Planet')
+export const ROW = BODIES.filter((b) => b.id === 'sun' || b.kind === 'Planet' || b.id === 'pluto')
+/** What is said below a name in the row, so that nobody takes Pluto for the ninth planet. */
+export const kindInRow = (id: BodyId) => (id === 'sun' || info(id).kind === 'Planet' ? undefined : info(id).kind)
 /** Side by side on a wide screen, below each other on a tall one, all in km. */
 const LAYOUT = {
   /** `gap` lies between two of them, and the small ones get at least `least`: beside each other, so that their names fit,

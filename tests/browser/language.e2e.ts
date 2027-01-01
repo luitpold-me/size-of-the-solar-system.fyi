@@ -153,8 +153,8 @@ test.describe('in a browser set to German', () => {
 
 // Names and sentences are longer there than in English.
 for (const { locale, slowest, longest, sizes, names } of [
-  { locale: 'vi-VN', slowest: '−10 ngày mỗi giây', longest: '20.000 năm ánh sáng', sizes: 'Kích thước', names: ['Mặt Trời', 'Sao Thủy', 'Sao Kim', 'Trái Đất', 'Sao Hỏa', 'Sao Mộc', 'Sao Thổ', 'Sao Thiên Vương', 'Sao Hải Vương'] },
-  { locale: 'de-DE', slowest: '−10 Tage pro Sekunde', longest: '20.000 Lichtjahre', sizes: 'Größen', names: ['Sonne', 'Merkur', 'Venus', 'Erde', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptun'] },
+  { locale: 'vi-VN', slowest: '−10 ngày mỗi giây', longest: '20.000 năm ánh sáng', sizes: 'Kích thước', names: ['Mặt Trời', 'Sao Thủy', 'Sao Kim', 'Trái Đất', 'Sao Hỏa', 'Sao Mộc', 'Sao Thổ', 'Sao Thiên Vương', 'Sao Hải Vương', 'Sao Diêm Vương'] },
+  { locale: 'de-DE', slowest: '−10 Tage pro Sekunde', longest: '20.000 Lichtjahre', sizes: 'Größen', names: ['Sonne', 'Merkur', 'Venus', 'Erde', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptun', 'Pluto'] },
 ]) {
   test.describe(`on a small phone in ${locale}`, () => {
     test.use({ locale, viewport: { width: 360, height: 640 } })
@@ -211,7 +211,8 @@ for (const { locale, slowest, longest, sizes, names } of [
       await expect.poll(async () => (await page.locator('#labels').getByText(names[0], { exact: true }).boundingBox())?.x ?? 0).toBeGreaterThan(180)
       const boxes = []
       for (const name of names) {
-        const label = page.locator('#labels').getByText(name, { exact: true })
+        // Below the last one stands what it is.
+        const label = page.locator('#labels').getByText(name, { exact: name !== names[9] })
         await expect(label).toBeVisible()
         boxes.push((await label.boundingBox())!)
       }
@@ -223,7 +224,7 @@ for (const { locale, slowest, longest, sizes, names } of [
       }
       const { x, y, radius } = await place(page, 'earth')
       const from = await page.locator('.leaders .line').evaluateAll((all) => all.filter((el) => (el as SVGElement).style.display === '').map((el) => el.getAttribute('d')!.match(/^M([\d.]+) ([\d.]+)/)!.slice(1).map(Number)))
-      expect(from.length).toBe(9)
+      expect(from.length).toBe(10)
       expect(Math.min(...from.map(([fx, fy]) => Math.hypot(fx - x - radius, fy - y)))).toBeLessThan(8)
       await page.setViewportSize({ width: 390, height: 844 })
       await expect.poll(() => page.locator('#labels').getByText(names[8], { exact: true }).evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(390)

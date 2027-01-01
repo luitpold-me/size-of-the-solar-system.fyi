@@ -252,20 +252,20 @@ test('a link shared on a tour leads to the same stop of the tour', async ({ page
   await page.goto('/how-big-is-it/')
   await page.waitForFunction(() => window.app?.complete)
   await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.locator('#title')).toContainText('2 of 7')
+  await expect(page.locator('#title')).toContainText('2 of 8')
   const stop = await page.locator('#title h1').textContent()
   const link = await copyLink(page)
   expect(link).toMatch(/\/how-big-is-it\/#.*&stop=2$/)
   const other = await context.newPage()
   await other.goto(link)
-  await expect(other.locator('#title')).toContainText('2 of 7')
+  await expect(other.locator('#title')).toContainText('2 of 8')
   await expect(other.locator('#title h1')).toHaveText(stop!)
   await other.getByRole('button', { name: 'Next' }).click()
-  await expect(other.locator('#title')).toContainText('3 of 7')
+  await expect(other.locator('#title')).toContainText('3 of 8')
   // A stop that the tour does not have leaves the view.
   await other.goto(link.replace('stop=2', 'stop=99'))
   await other.waitForFunction(() => window.app?.complete)
-  await expect(other.locator('#title')).not.toContainText('of 7')
+  await expect(other.locator('#title')).not.toContainText('of 8')
 })
 
 test('a link to a stop shows its view, even if the numbers for the text do not arrive', async ({ browser }) => {
@@ -277,7 +277,7 @@ test('a link to a stop shows its view, even if the numbers for the text do not a
   // The height belongs to whatever is nearest, so it is not exactly that of the link. The whole system would be 400 times as high.
   await expect.poll(() => page.evaluate(() => window.app.camera.height)).toBeLessThan(4e7)
   expect(await page.evaluate(() => window.app.camera.height)).toBeGreaterThan(2e7)
-  await expect(page.locator('#title')).not.toContainText('of 7')
+  await expect(page.locator('#title')).not.toContainText('of 8')
   await page.close()
 })
 

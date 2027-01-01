@@ -33,6 +33,8 @@ export interface Stop {
   passes?: BodyId | BorderId
   /** The way to look at space that it shows. */
   mode?: Mode
+  /** Seen from the side, so that the orbits of the planets are almost lines, and with the line for north. */
+  level?: boolean
   /** How fast time runs there, in seconds per second. */
   pace?: number
   /** The controls it is about, as a selector. They get a frame. */
@@ -125,7 +127,7 @@ export const BASICS: Guide = {
     },
     {
       title: tr('Sizes'), mode: 'row', points: '#menu-button', source: [],
-      text: () => tr('The planets side by side, with true sizes and tilts. The distances and the light are not true here. In every other view, the distances are. The menu leads to it.'),
+      text: () => tr('The planets and Pluto side by side, with true sizes and tilts. Distances and light are not true here. In every other view, distances are. The menu leads to it.'),
     },
     {
       title: tr('The scale'), mode: 'free', view: overview, points: '#scale .flag p', source: [],
@@ -202,6 +204,11 @@ export const GUIDES: Trip[] = [
         title: tr('Neptune'), about: 'neptune', view: within('neptune'),
         text: (system, t) => tr`Neptune is the outermost planet. Sunlight needs ${sunlight('neptune', system, t)} to reach it. Seen from above, the Sun and all planets together cover one part in ${sig(emptiness('neptune', system, t) / 1e6, 2)} million of the disk inside its orbit. Almost all the rest is empty.`,
         source: ['horizons', 'light', 'pck'],
+      },
+      {
+        title: tr('Up and down'), about: 'sun', view: within('neptune'), mode: 'free', level: true,
+        text: () => tr('In space, nothing is up or down. People agreed on a north: seen from there, the planets go counterclockwise. From the side, all of their orbits lie in nearly the same plane, because they formed in a flat disk around the Sun. The one that stands out is that of Pluto, tilted by 17°. The line goes through the poles of the Sun.'),
+        source: ['horizons', 'north', 'flatDisk', 'pck'],
       },
       {
         title: 'Voyager 1', about: 'voyager1', view: within('voyager1'),

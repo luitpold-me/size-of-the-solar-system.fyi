@@ -51,6 +51,11 @@ export interface Box {
 interface Item {
   el: HTMLButtonElement
   width: number
+  /** Small words below the name. The stylesheet decides where they show. */
+  below?: HTMLElement
+  aside?: number
+  /** How wide the name is with them, px. */
+  reach: number
   line: SVGPathElement
   dot: SVGCircleElement
   ring: SVGCircleElement
@@ -126,7 +131,10 @@ export class Labels {
     for (const { id } of [...MARKED, ...ORBITS, ...BORDERS]) this.make(id)
     const measure = () => {
       this.widths.clear()
-      for (const i of this.items.values()) i.width = i.el.offsetWidth
+      for (const i of this.items.values()) {
+        i.width = i.el.offsetWidth
+        i.reach = Math.max(i.width, i.below?.offsetWidth ?? 0)
+      }
     }
     measure()
     document.fonts.ready.then(measure)
@@ -148,7 +156,7 @@ export class Labels {
     const [line, dot, ring] = [svg('path', 'line'), svg('circle', 'dot'), svg('circle', 'ring')]
     group.append(line, dot, ring)
     this.sheet.append(group)
-    const item: Item = { el, line, dot, ring, width: 0, spot: 0, left: 0, middle: 0, room: false, free: 0, knee: null }
+    const item: Item = { el, line, dot, ring, width: 0, reach: 0, spot: 0, left: 0, middle: 0, room: false, free: 0, knee: null }
     this.items.set(id, item)
     return item
   }
@@ -214,6 +222,29 @@ export class Labels {
   /** How wide its name is, px. */
   widthOf(id: LabelId) {
     return this.item(id).width
+  }
+
+  /** The same with the words below it. */
+  reachOf(id: LabelId) {
+    return this.item(id).reach
+  }
+
+  /** Puts small words below a name, which is not wider for that. */
+  explain(id: LabelId, words: string) {
+    const item = this.item(id)
+    item.below = document.createElement('small')
+    item.below.textContent = words
+    // With a space before it, so that it is read as a word of its own.
+    item.el.append(' ', item.below)
+    item.reach = Math.max(item.width, item.below.offsetWidth)
+  }
+
+  /** Those words stand so many pixels beside the middle of the name. */
+  moveBelow(id: LabelId, px: number) {
+    const item = this.item(id)
+    if (!item.below || item.aside === px) return
+    item.aside = px
+    item.below.style.setProperty('--aside', `${px}px`)
   }
 
   /** Light has met a body: its marker answers with a ring that fades. */

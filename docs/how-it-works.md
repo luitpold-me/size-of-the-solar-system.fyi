@@ -250,6 +250,12 @@ The edge of this map is nothing out there. It is shown, so that nobody takes the
 
 Lines, dots, names, and brackets are only guides, so they are white, and yellow for what people built. The dots of the galaxy have colors of their own, which its card explains. The brighter yellow stands for light and for whatever is active. The bodies themselves have their measured colors.
 
+### North
+
+[`src/rotation.ts`](../src/rotation.ts)
+
+A switch among the layers draws a line through the poles of the globe that the title names, with a word at the north end. It is off at first, and the tour stop about up and down shows it by itself. The line is as long as the globe is wide and a little more, and on a dot long enough to be seen. There is no compass, because it would never move: the 3D view cannot lean to the side, so the north of Earth's orbit is always up. Only the globes stand differently in it. Which pole is north is as in the models of their rotation. For planets and their moons, it is [the one on the north side of the solar system](https://doi.org/10.1017/S0074180900173498), and for dwarf planets, their moons, and asteroids the one from which they turn counterclockwise. So the north of Pluto and Charon points down, and Uranus lies on its side. What has no model of its poles gets no line. Neither do Hyperion, which tumbles, Nix, whose direction is only known for the days of the flyby, and stars, for which nobody has agreed on a north, except for the Sun.
+
 ### Flash of light
 
 [`src/flash.ts`](../src/flash.ts)
@@ -400,7 +406,7 @@ Between the objects is next to nothing, and a finger covers what it points at, s
 
 [`src/row.ts`](../src/row.ts)
 
-The same globes at one common scale, with their true tilt and rotation at the time shown, all seen from the same direction and lit from the side of the Sun. The gaps are there for the names. On a tall screen these stand in a column at the edge with a line to each planet, while the planets keep as close to the middle as the names allow, and every point of the screen belongs to a planet, its line, or its name, because Mercury is three pixels wide. The Sun is without its corona and the thin red layer below it, whose glow would cover the row. The faint rings of Jupiter, Uranus, and Neptune are there up to the brightest one, and the gaps leave them room. The rest of them would cross the neighbors. A line says what is not true, and how many screens away from the Sun Earth and Neptune would be at this scale.
+The Sun, the planets, and Pluto at the end, because people look for it there. Pluto is the only one with its kind below its name, and the text says that Eris is almost as wide and leads to the list of all dwarf planets. Pluto and the words about it already make the planets a sixth smaller on a phone of 360 × 640 px. On larger screens, they cost nothing to 6%. All five dwarf planets would take far more. The same globes are used at one common scale, with their true tilt and rotation at the time shown, all seen from the same direction and lit from the side of the Sun. The gaps are there for the names. On a tall screen these stand in a column at the edge with a line to each planet, while the planets keep as close to the middle as the names allow, and every point of the screen belongs to a planet, its line, or its name, because Mercury is three pixels wide. The Sun is without its corona and the thin red layer below it, whose glow would cover the row. The faint rings of Jupiter, Uranus, and Neptune are there up to the brightest one, and the gaps leave them room. The rest of them would cross the neighbors. A line says what is not true, and how many screens away from the Sun Earth and Neptune would be at this scale.
 
 ### While it loads
 
@@ -418,7 +424,7 @@ From the Sun to Earth, Jupiter, Saturn, and Pluto, in half a minute. It starts b
 
 [`src/guides.ts`](../src/guides.ts)
 
-One table of stops, each with a view, a text and its sources. Numbers in the texts are calculated for the date shown, and what had not happened by then is left out. The visit to the planets begins at the Sun and says at each how long sunlight is on its way there. The stops with Voyager 2 are moments of its flight. A tour waits while another card is open, and closing that leads back to the stop. The tour of the views and controls works the same way, but has no page of its own. It follows the first flight once, can be skipped at every stop, and frames the controls it speaks of. Whoever follows a link or opens the search during the flight is spared it, and the menu has it for everyone.
+One table of stops, each with a view, a text and its sources. Numbers in the texts are calculated for the date shown, and what had not happened by then is left out. The visit to the planets begins at the Sun and says at each how long sunlight is on its way there. The stops with Voyager 2 are moments of its flight. A tour waits while another card is open, and closing that leads back to the stop. A stop can look at space in its own way, like the one about up and down, which looks along the plane of Earth's orbit. The next one has that of the tour again. The tour of the views and controls works the same way, but has no page of its own, and frames the controls it speaks of. After the first flight, a button offers it, and the menu has it for everyone.
 
 ## Interface
 
@@ -490,6 +496,8 @@ While nothing is typed, the search shows everything there is on eight shelves, a
 
 Typing finds a name first, then lists like the moons of Saturn, and then kinds of objects. Several words can come in any order, like “saturn moons” or “largest moon”, and words like “the” do not count. If no name is even nearly right, but one of the words is a name, that is what comes, and the search says so. What was typed goes first, with Escape, the cross, or a step back, and the list behind it is as it was. If nothing has the name, it offers what is spelled nearly the same or has the same consonants, so that “Beetlejuice” leads to Betelgeuse. The stars that go by a number come last, and as soon as their file has arrived. Among the largest stars, those whose size is only an estimate have a part of their own. With fingers, the keyboard waits until somebody taps the field, because it covers half of the screen, and goes when they scroll.
 
+Whoever looks for the Enterprise gets a few words about the first space shuttle ([`src/enterprise.ts`](../src/enterprise.ts)), while Earth turns to New York, where it stands in a museum. It is nothing in space, so it has no address, no mark, and no place on a shelf.
+
 Nobody would look through a list of all stars that go by a number, so there is none, and the lists say how many there are and how to find them. Two short ones have some of them: the 100 nearest, and those with planets. [`scripts/build-lists.ts`](../scripts/build-lists.ts) makes them from the files of the stars, 21 kB, and they come when somebody opens one.
 
 Ctrl or Command with K opens the search from everywhere, / does so while shortcuts are on.
@@ -547,6 +555,10 @@ Whatever is too much for everybody waits in one line, in which what matters most
 [`src/service-worker.ts`](../src/service-worker.ts)
 
 After the first visit, the browser keeps the files of the site, 9 MB with a small map of every surface and all shapes. Larger maps, the models of spacecraft, and the stars for binoculars are kept once seen. The page itself is always asked for first, so that an update shows right away. Browsers set to save data are left alone.
+
+[`src/install.ts`](../src/install.ts)
+
+The menu has a line that puts the site among the apps. Chrome, Edge, and Samsung Internet offer that to a page with an event, which can come before the app has started, so a script in `index.html` keeps it. Then the line is a button. On iPhones and iPads, on a Mac with Safari, and on Android without that event, it leads to the steps, because there only the browser itself can do it. Where nothing of this works, and in the app itself, there is no such line.
 
 ### Links
 

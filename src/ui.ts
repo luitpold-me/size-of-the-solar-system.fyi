@@ -28,6 +28,8 @@ const ICONS = {
   show: '<path fill-rule="evenodd" d="M6.8 5h10.4L24 12l-6.8 7H6.8L0 12zM12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z"/>',
   light: '<path d="M1 10.5h2v3H1z"/><path d="M5 10.5h3v3H5z"/><path d="M10 10.5h3.5v3H10z"/><path d="M15 5l8 7-8 7z"/>',
   flash: '<circle cx="12" cy="12" r="3.6"/><path d="M4.6 4.6 6.7 6.7a7.5 7.5 0 0 0 0 10.6l-2.1 2.1a10.5 10.5 0 0 1 0-14.8zM19.4 4.6a10.5 10.5 0 0 1 0 14.8l-2.1-2.1a7.5 7.5 0 0 0 0-10.6z"/>',
+  // It comes down onto a screen.
+  install: '<path d="M10.3 1.5h3.4v6h4L12 14 6.3 7.5h4z"/><path d="M2 11h3v8h14v-8h3v11H2z"/>',
   share: '<path d="M3 7h7v3H6v8h12v-4h3v7H3z"/><path d="M12.5 3H21v8.5l-3-3-5.8 5.8-2.5-2.5L15.5 6z"/>',
   details: '<path fill-rule="evenodd" d="M3 3h18v18H3zM7 7h10v2H7zM7 11h10v2H7zM7 15h6v2H7z"/>',
   // A spacecraft with a wing on each side.

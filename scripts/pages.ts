@@ -183,7 +183,7 @@ function routePage({ address, name, guide }: Route, today: number): Page {
       const size = aboutOf(id, today, system, table).facts.find((f) => f.label.startsWith('Diameter'))!
       return `<div><dt>${to(id, info(id).name)}</dt><dd>${esc(size.value)}${sources.cite(size.source)}</dd></div>`
     }).join('')}</dl>`]
-  const text = guide ? `${guide.about}. A tour with ${guide.stops.length} stops through the solar system at true scale, with sources.` : 'The Sun and the planets side by side, at their true sizes and tilts. Only the distances between them are left out.'
+  const text = guide ? `${guide.about}. A tour with ${guide.stops.length} stops through the solar system at true scale, with sources.` : 'The Sun, the planets, and Pluto as a dwarf planet side by side, at their true sizes and tilts. Only the distances between them are left out.'
   return {
     path, title: `${name} | ${SITE}`, text,
     article: [`<h1>${esc(name)}</h1><p>${esc(text)}</p>`, ...parts, `<p>See it in <a href="./">the solar system at true scale</a>, or pick from <a href="objects/">everything there is to see</a>.</p>`,
