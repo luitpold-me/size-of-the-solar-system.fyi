@@ -260,8 +260,8 @@ export class Labels {
 
   /** `titled` is what the large name leads to. */
   update(places: Placement<LabelId>[], selected: LabelId | null, titled: LabelId | null, screen: Box, blocked: Box[], dt: number) {
-    this.prepare(places.map(({ id }) => id))
     const most = ((screen.r - screen.l) * (screen.b - screen.t)) / AIR
+    this.prepare(places.map(({ id }) => id))
     const focused = document.activeElement?.matches('.label:focus-visible') ? document.activeElement : null
     const active = (id: LabelId) => id === this.hovered || this.item(id).el === focused
     const ranked = places.map((p) => ({ p, rank: active(p.id) ? 200 : p.id === selected ? 100 : p.first ? 50 : p.rank ?? about(p.id).rank }))
