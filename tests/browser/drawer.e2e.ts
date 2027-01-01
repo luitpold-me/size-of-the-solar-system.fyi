@@ -344,7 +344,8 @@ test('the menu and the time can be pulled down, too, and lists still scroll', as
   for (const [button, sheet] of [['#menu-button', '#menu'], ['#time-button', '#when']]) {
     await page.locator(button).tap()
     await expect(page.locator(sheet)).toBeVisible()
-    await page.touchscreen.tap(40, 130)
+    // Right above its edge, between the tab that closes it and the flag.
+    await page.touchscreen.tap(195, (await page.locator(sheet).boundingBox())!.y - 12)
     await frames(page, 5)
     await expect(page.locator(sheet), button).toBeVisible()
   }
