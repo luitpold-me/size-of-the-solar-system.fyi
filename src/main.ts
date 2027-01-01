@@ -181,7 +181,7 @@ async function start() {
   /** The many more that only binoculars show. They come when somebody leaves for the stars, or looks for one of them. */
   const faint = new Faint(new Supply(saveData), {
     welcome: (star, physical, record, table, at) => greet(star, physical, record, table, system, at),
-    shine: () => sky.addFaint(faint.table!, faint.grid!),
+    shine: () => sky.addFaint(faint.table!, faint.grid!, faint.order!),
     moved(from, count) {
       sky.moveFaint(from, count)
       // What a resting mouse points at has a name now.

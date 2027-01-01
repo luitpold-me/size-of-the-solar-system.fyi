@@ -172,17 +172,23 @@ export class Labels {
     return best
   }
 
-  /** The hundreds of small moons get theirs when somebody first points at one. Only then its width is read, once. */
-  private item(id: LabelId) {
-    let item = this.items.get(id)
-    if (!item) {
-      item = this.make(id)
+  /**
+   * The hundreds of small moons get theirs when somebody first points at one. Only then its width is read, once. Each reading after a change
+   * lays out the whole page again, and on the way out dozens of stars get a name at once. So first all are made, and then all are read.
+   */
+  private prepare(ids: LabelId[]) {
+    const fresh = ids.flatMap((id) => (this.items.has(id) ? [] : [{ id, item: this.make(id) }]))
+    for (const { id, item } of fresh) {
       // The same few words come again and again.
       const words = strangerOf(id) && item.el.textContent
       item.width = (words && this.widths.get(words)) || item.el.offsetWidth
       if (words) this.widths.set(words, item.width)
     }
-    return item
+  }
+
+  private item(id: LabelId) {
+    if (!this.items.has(id)) this.prepare([id])
+    return this.items.get(id)!
   }
 
   private forget(id: LabelId, { el, line }: Item) {
@@ -255,6 +261,7 @@ export class Labels {
   /** `titled` is what the large name leads to. */
   update(places: Placement<LabelId>[], selected: LabelId | null, titled: LabelId | null, screen: Box, blocked: Box[], dt: number) {
     const most = ((screen.r - screen.l) * (screen.b - screen.t)) / AIR
+    this.prepare(places.map(({ id }) => id))
     const focused = document.activeElement?.matches('.label:focus-visible') ? document.activeElement : null
     const active = (id: LabelId) => id === this.hovered || this.item(id).el === focused
     const ranked = places.map((p) => ({ p, rank: active(p.id) ? 200 : p.id === selected ? 100 : p.first ? 50 : p.rank ?? about(p.id).rank }))

@@ -22,7 +22,7 @@ The details are right, and hard to scan. A new card begins with a picture and th
 
 - A legend on the screen for what is measured there one by one: pulsating stars, places where stars are born, and star clusters. Today, it is only in the details, where it is easy to miss.
 - The arms show from the start, but nothing says why one half looks empty. One sentence would do: dust hides it from us.
-- It has to run more smoothly. Six tenths of the time for each picture go into the glow of its light, so that comes first. To be measured on real devices.
+- The way out no longer stops for the names of the stars, and the glow and the stars take less work. How smooth it is now has to be measured on real devices (`npm run compare`).
 - A flash of light is a sphere and looks like a ring. The sphere should show, faintly.
 
 ### Earth up close

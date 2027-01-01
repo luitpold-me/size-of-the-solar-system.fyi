@@ -4,6 +4,7 @@ import { SEEN_LY, SPIRAL_ARMS, TRACES, armOf } from '../src/arms.ts'
 import counts from '../src/data/galaxy.json' with { type: 'json' }
 import type { Vec3 } from '../src/ephemeris.ts'
 import { CENTER, CENTER_LY, GALACTIC, ROUND_YEARS, outward } from '../src/galactic.ts'
+import { cellFor } from '../src/galaxy.ts'
 import { PARSEC_LY } from '../src/star-files.ts'
 import { add, dot, length, scale, sub } from '../src/system.ts'
 
@@ -83,4 +84,18 @@ test('the circle is around the Sun in the plane of the galaxy, and one round tak
   // Bland-Hawthorn & Gerhard 2016: 248 km/s at 8.2 kpc.
   const years = (2 * Math.PI * 8200 * PARSEC_LY * 299792.458) / 248
   expect(Math.abs(ROUND_YEARS / years - 1)).toBeLessThan(0.05)
+})
+
+test('the grid of the glow is coarse where the light changes slowly, and as fine as it gets where the disc is thin', () => {
+  // The whole galaxy on a laptop has about 26 pixels for each kpc, and on a phone 12.
+  expect(cellFor(1, 26)).toBe(12)
+  expect(cellFor(0, 26)).toBe(6)
+  expect(cellFor(0.5, 12)).toBe(6)
+  // Close enough, the thin side is wide, too.
+  expect(cellFor(0, 200)).toBe(12)
+  let last = 0
+  for (let tilt = 0; tilt <= 0.98; tilt += 0.02) {
+    expect(cellFor(tilt, 20)).toBeGreaterThanOrEqual(last)
+    last = cellFor(tilt, 20)
+  }
 })

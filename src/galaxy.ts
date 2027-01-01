@@ -85,20 +85,23 @@ float column(vec3 from, vec3 way, float start) {
   return sum * turn;
 }`
 
-/** The light changes so little from pixel to pixel that it is enough to add it up at the corners of a grid, one every few pixels. */
+/**
+ * The light changes so little from pixel to pixel that it is enough to add it up at the corners of a grid, one every few pixels. Outward,
+ * the disc gets darker by the same factor again and again, so between the corners its logarithm is nearly a straight line, and the light is not.
+ */
 const GLOW_VERTEX = /* glsl */ `
 in vec3 position;
 uniform mat3 uTurn;    // from view directions to the axes of the model
 uniform vec3 uFrom;    // the focus, seen from the center, kpc
 uniform vec2 uWide;    // from the middle of the view to its edge, kpc
 uniform float uBend;   // like uK, for each kpc
-out float vMass;
+out float vMass;        // its logarithm
 ${MODEL}
 void main() {
   vec2 q = (position.xy - uShift) * uWide;
   vec3 way = vec3(q * uBend, 1.0);
   float long_ = length(way);
-  vMass = column(uFrom + uTurn * vec3(q, 0.0), uTurn * way / long_, uBend > 0.0 ? -long_ / uBend : -1.0e4);
+  vMass = log(max(1.0e-5, column(uFrom + uTurn * vec3(q, 0.0), uTurn * way / long_, uBend > 0.0 ? -long_ / uBend : -1.0e4)));
   gl_Position = vec4(position.xy, 0.0, 1.0);
 }`
 
@@ -108,7 +111,7 @@ uniform float uGlow;
 // Its color index B-V as a whole is 0.74, tinted by the same rule as the dots of the stars.
 const vec3 TINT = vec3(1.0, 0.917, 0.838);
 // As on a photograph, exposed so that the surroundings of the Sun can be seen.
-void main() { outColor = vec4(encode(TINT * (1.0 - exp(-vMass / 2.0)) * uGlow), 1.0); }`
+void main() { outColor = vec4(encode(TINT * (1.0 - exp(-exp(vMass) / 2.0)) * uGlow), 1.0); }`
 
 const DOT_VERTEX = /* glsl */ `
 in vec3 place;         // light-years from the Sun
@@ -143,19 +146,30 @@ void main() {
   outColor = vec4(vColor, 0.7 * uLight * (vShape < 0.5 ? dot_ : vShape < 1.5 ? 1.0 : ring));
 }`
 
-const CELL = 4.5
+/** Widths of a cell of that grid, px. */
+const CELLS = [12, 9, 6]
+/** A cell is no wider than this share of the way on which the disc gets darker by the factor e. More, and its edges show steps. */
+const SHARE = 0.42
+/** That way, in kpc: within the disc, and up from it, which is all there is of it from the side. */
+const [LONG, THICK] = [2, 0.3]
+/** `tilt` is how directly the view looks down on the disc, from 0 to 1, and `px` how many pixels a kpc is wide. */
+export const cellFor = (tilt: number, px: number) => CELLS.find((cell) => cell <= SHARE * px * (LONG * tilt + THICK * Math.sqrt(1 - tilt * tilt))) ?? CELLS.at(-1)!
+
 function grid(columns: number, rows: number) {
   const g = new THREE.BufferGeometry()
-  const [corners, index]: [number[], number[]] = [[], []]
-  for (let r = 0; r <= rows; r++) {
-    for (let c = 0; c <= columns; c++) {
-      corners.push((2 * c) / columns - 1, (2 * r) / rows - 1, 0)
-      const i = r * (columns + 1) + c
-      if (r < rows && c < columns) index.push(i, i + 1, i + columns + 1, i + 1, i + columns + 2, i + columns + 1)
+  const corners = new Float32Array((columns + 1) * (rows + 1) * 3)
+  const index = new Uint32Array(columns * rows * 6)
+  for (let r = 0, i = 0, at = 0; r <= rows; r++) {
+    for (let c = 0; c <= columns; c++, i++) {
+      corners[i * 3] = (2 * c) / columns - 1
+      corners[i * 3 + 1] = (2 * r) / rows - 1
+      if (r === rows || c === columns) continue
+      index.set([i, i + 1, i + columns + 1, i + 1, i + columns + 2, i + columns + 1], at)
+      at += 6
     }
   }
-  g.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3))
-  g.setIndex(index)
+  g.setAttribute('position', new THREE.BufferAttribute(corners, 3))
+  g.setIndex(new THREE.BufferAttribute(index, 1))
   return g
 }
 
@@ -178,7 +192,9 @@ export class Galaxy {
     uWidth: lineWidth, uLight: { value: 0 }, uGlow: { value: 0 },
   }
   private readonly glow: THREE.Mesh
-  private corners = ''
+  /** The grids for this size of the window, by the width of a cell. */
+  private readonly grids = new Map<number, THREE.BufferGeometry>()
+  private size = ''
   private readonly lines = TRACES.flatMap(({ id, points, over }) => {
     const path: Path = { count: points.length, points: Float64Array.from(points.flatMap((p) => scale(p, LY_KM))), days: new Float64Array(points.length), center: [0, 0, 0], back: 0 }
     if (!over) return [{ id, path, over: false, drawn: new PathLine(PLAIN) }]
@@ -230,13 +246,17 @@ export class Galaxy {
     }
   }
 
-  private fit() {
-    // In steps, so that not every pixel of a changing window makes a new one.
-    const [columns, rows] = [[innerWidth, 256], [innerHeight, 208]].map(([size, most]) => Math.min(most, Math.ceil(size / CELL / 16) * 16))
-    if (this.corners === `${columns} ${rows}`) return
-    this.corners = `${columns} ${rows}`
-    this.glow.geometry.dispose()
-    this.glow.geometry = grid(columns, rows)
+  private fit(cell: number) {
+    // In steps, so that not every pixel of a changing window makes new ones.
+    const [wide, high] = [innerWidth, innerHeight].map((px) => Math.ceil(px / 72) * 72)
+    if (this.size !== `${wide} ${high}`) {
+      for (const g of this.grids.values()) g.dispose()
+      this.grids.clear()
+      this.size = `${wide} ${high}`
+    }
+    let g = this.grids.get(cell)
+    if (!g) this.grids.set(cell, g = grid(Math.min(256, wide / cell), Math.min(208, high / cell)))
+    this.glow.geometry = g
   }
 
   /** `eye` is in km from the Sun, and `share` says how strongly to show it, from 0 to 1. `strong` names the lines that stand out. */
@@ -250,13 +270,13 @@ export class Galaxy {
     if (!this.mesh.visible) return
     this.load()
     if (this.dots) this.dots.visible = marks
-    this.fit()
     const { own } = this
     const { right, up, forward } = f.basis
     const focus = scale(f.focus, 1 / LY_KM)
     const from = scale(sub(focus, CENTER), 1 / KPC_LY)
     const half = f.height / 2 / LY_KM
     const [x, y, z] = AXES
+    if (this.glow.visible) this.fit(cellFor(Math.min(1, Math.abs(dot(z, forward))), (innerHeight * KPC_LY) / (2 * half)))
     own.uTurn.value.set(dot(x, right), dot(x, up), dot(x, forward), dot(y, right), dot(y, up), dot(y, forward), dot(z, right), dot(z, up), dot(z, forward))
     own.uFrom.value.set(dot(from, x), dot(from, y), dot(from, z))
     own.uWide.value.set((half * f.aspect) / KPC_LY, half / KPC_LY)
