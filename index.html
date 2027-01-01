@@ -16,15 +16,6 @@
       if (String(picked.language || navigator.language).slice(0, 2) === 'vi') document.documentElement.lang = 'vi'
       if (picked.units === 'us') document.documentElement.dataset.units = 'us'
     </script>
-    <!-- The letters that this language needs are on their way before the styles that ask for them have been read. Nothing in a template loads by itself. -->
-    <template id="letters">
-      <link rel="preload" href="/node_modules/@fontsource-variable/oxanium/files/oxanium-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-      <link lang="vi" rel="preload" href="/node_modules/@fontsource-variable/saira/files/saira-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-      <link lang="vi" rel="preload" href="/node_modules/@fontsource-variable/saira/files/saira-vietnamese-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-    </template>
-    <script>
-      document.getElementById('letters').content.querySelectorAll(document.documentElement.lang === 'vi' ? '[lang]' : ':not([lang])').forEach(function (el) { document.head.append(document.importNode(el)) })
-    </script>
     <link rel="canonical" href="" />
     <!-- data -->
     <!-- For previews of links. They need whole addresses. Both pictures come from scripts/build-preview.ts. -->
@@ -86,6 +77,10 @@
       @keyframes light { from { transform: translateX(0); } to { transform: translateX(300px); } }
       @media (prefers-reduced-motion: reduce) { .way rect { animation: none; transform: translateX(150px); } }
     </style>
+    <script>
+      // The letters of this language are on their way before the stylesheet has been read and anything asks for them.
+      if (document.fonts) document.fonts.load(document.documentElement.lang === 'vi' ? '15px Saira' : '15px Oxanium', document.documentElement.lang === 'vi' ? 'Đang tải' : 'Loading').catch(function () {})
+    </script>
   </head>
   <body>
     <div id="loading">
