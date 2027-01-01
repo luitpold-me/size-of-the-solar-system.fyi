@@ -157,7 +157,7 @@ function craftList({ t, system }: Moment): Section[] {
     { title: tr('Around Earth'), note: tr('How high above the ground they are.'), rows: rising(all.filter((x) => here(x) && low(x)), (x) => altitude(x.id as BodyId, t, system)).map((x) => ({ ...plain(x), value: formatKm(altitude(x.id as BodyId, t, system)) })) },
     {
       // Some of them are there all the same, like one that has just reached its planet.
-      title: tr('No data for this date'), note: tr('The years are those that JPL has data for.'),
+      title: tr('No data for this date'), note: tr('The years are those with data.'),
       rows: all.filter((x) => !here(x)).sort(byNames).map((x) => {
         const { start, end } = system.span(x.id as BodyId)
         const [from, to] = [yearOf(start), yearOf(end)]

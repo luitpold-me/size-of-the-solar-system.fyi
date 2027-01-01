@@ -1,7 +1,9 @@
 import { J2000 } from '../src/ephemeris.ts'
 import type { Ellipse } from '../src/pairs.ts'
+import { download } from './download.ts'
 import { answer } from './horizons.ts'
 import { STRIDE, adaptive, jd, reader, samples } from './samples.ts'
+import { readSpk } from './spk.ts'
 
 /**
  * Everything stored piece by piece. Orbit lines show half an orbit to either side of the date,
@@ -73,7 +75,12 @@ export const TRACKS = [
   { id: 'messenger', target: '-236', center: sun, from: '2004-08-03T08:00', to: '2011-03-17T20:00', step: 1 },
   { id: 'mariner2', target: '-2', center: sun, from: '1962-08-27T07:21', to: '1962-12-31T23:00', step: 1 },
   { id: 'roadster', target: '-143205', center: sun, from: '2018-02-07T03:01', to: '2089-12-31', step: 1 },
-  { id: 'hera', target: '-91', center: sun, from: '2024-10-07T16:12', to: '2027-01-12T23:00', step: 1 },
+  // JPL has the path that ESA made on November 2, 2026. It ends on January 12, 2027, and drifts away from Didymos: in the middle of December, it
+  // is 28 km and more from there, when ESA says that Hera flies 13 to 25 km from it. ESA's older plan of September 2026 fits that better, and goes
+  // on until April. One leads over into the other in the two days of November between two engine burns, when both are 2.2 to 2.7 km apart. So close
+  // to Didymos, a km is a lot.
+  { id: 'hera', target: '-91', center: sun, from: '2024-10-07T16:12', to: '2026-11-10', step: 1, tolKm: 0.25,
+    then: { file: 'https://spiftp.esac.esa.int/data/SPICE/HERA/kernels/spk/hera_fsp_000091_241007_270430_v01.bsp', from: '2026-11-02T00:00', full: '2026-11-04T00:00', to: '2027-04-30T10:40' } },
   { id: 'dart', target: '-135', center: sun, from: '2021-11-24T07:20', to: '2022-09-26T23:14', step: 1 },
   { id: 'psychecraft', target: '-255', center: sun, from: '2023-10-13T15:23', to: '2029-02-26', step: 1 },
   { id: 'lucy', target: '-49', center: sun, from: '2021-10-16T11:00', to: '2033-03-12', step: 1 },
@@ -193,9 +200,34 @@ function through(s: Float64Array, { t, p, v }: { t: number; p: number[]; v: numb
   return moved
 }
 
+/** Days between two samples of a path from a kernel. Engine burns bend it, but too little to matter in ten minutes. */
+const FINE = 10 / 1440
+
+/** Goes on with another path. Between `from` and `full`, the first one leads over into it. */
+async function goOn(s: Float64Array, target: string, { file, from, full, to }: { file: string; from: string; full: string; to: string }) {
+  const { place } = readSpk(await download(file), Number(target))
+  const before = reader(s)
+  const [start, whole, end] = [from, full, to].map(daysOf)
+  const at = (t: number, axis: number) => {
+    if (t >= whole) return place(t, axis)
+    const u = Math.max(0, (t - start) / (whole - start))
+    const old = before(t, axis)
+    return old + (place(t, axis) - old) * u * u * (3 - 2 * u)
+  }
+  const kept = s.filter((_, i) => s[i - (i % STRIDE)] < start)
+  const steps = Math.round((end - start) / FINE)
+  const added = Array.from({ length: steps + 1 }, (_, i) => {
+    const t = start + ((end - start) * i) / steps
+    const [a, b] = [t - FINE / 20, t + FINE / 20]
+    return [t, ...[0, 1, 2].map((axis) => at(t, axis)), ...[0, 1, 2].map((axis) => (at(b, axis) - at(a, axis)) / (b - a))]
+  })
+  return Float64Array.from([...kept, ...added.flat()])
+}
+
 export async function load(t: (typeof TRACKS)[number]) {
   const s = await adaptive(t.target, t.center, t.from, t.to, t.step, t.tolKm ?? 1)
-  return nearPlanets(t.met ? through(s, t.met) : s, t.id, t.target)
+  const path = await nearPlanets(t.met ? through(s, t.met) : s, t.id, t.target)
+  return t.then ? goOn(path, t.target, t.then) : path
 }
 
 /** The orbit of a body around the center of mass of the solar system, as JPL gives it for one day. */

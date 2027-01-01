@@ -188,7 +188,7 @@ interface Leg {
 /** How strongly an egg of 0.2 tons per cubic meter pulls, for each cubic km between its three half lengths, km^3/s^2. */
 const SNOW = 6.6743e-20 * 0.2e12 * (4 / 3) * Math.PI
 
-/** Sun-centered positions in km, from JPL data only. */
+/** Sun-centered positions in km, from JPL data, and for Hera from a plan of ESA, too. */
 export class SolarSystem {
   /** One for everything but some probes, in order of time. */
   private readonly legs = new Map<BodyId, Leg[]>()
@@ -257,7 +257,7 @@ export class SolarSystem {
     return this.partners.get(planet)
   }
 
-  /** First and last moment that JPL has data for. The Sun is where everything is counted from, so it needs none. */
+  /** First and last moment that there is data for. The Sun is where everything is counted from, so it needs none. */
   span(id: BodyId): { start: number; end: number } {
     if (id === 'sun') return RANGE
     const legs = this.legs.get(id)!
@@ -269,7 +269,7 @@ export class SolarSystem {
     return this.legs.get(id)!.flatMap(({ curve: { meta } }) => (meta.kind === 'track' && meta.jump) || []).sort((a, b) => b.km - a.km)[0]
   }
 
-  /** Whether JPL has data for this moment. For probes and some small moons it begins or ends between 1950 and 2100. */
+  /** Whether there is data for this moment. For probes and some small moons it begins or ends between 1950 and 2100. */
   exists(id: BodyId, t: number) {
     if (id === 'sun') return true
     if (!this.has(id)) return false

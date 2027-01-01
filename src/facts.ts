@@ -154,6 +154,7 @@ export const SOURCES = {
   solarAntennas: { label: 'The first days of Solar Orbiter’s antennas', url: 'https://eprints.gla.ac.uk/263592/1/263592.pdf' },
   solarBoom: { label: 'ESA, the boom and the dish of Solar Orbiter', url: 'https://www.esa.int/media/solar-orbiter-boom-deployment-and-first-magnetic-field-measurements' },
   heraData: { label: 'ESA SPICE Service, Hera Operational SPICE Kernel Dataset', url: 'https://doi.org/10.57780/esa-k25x2cv' },
+  heraPlan: { label: 'ESA, where Hera is planned to fly', url: 'https://spiftp.esac.esa.int/data/SPICE/HERA/kernels/spk/' },
   heraModel: { label: 'Model of Hera, ESA SPICE Service, used with permission', url: 'https://spiftp.esac.esa.int/data/SPICE/HERA/misc/cosmo/models/3ds/' },
   heraCraft: { label: 'ESA, the size of Hera', url: 'https://www.esa.int/articles/about-us/directorates/operations/space-safety/hera/the-hera-spacecraft' },
   heraTurned: { label: 'How Hera is turned, ESA', url: 'https://spiftp.esac.esa.int/data/SPICE/HERA/kernels/ck/' },
@@ -681,6 +682,8 @@ interface Flight {
   by?: SourceId
   /** What the path rests on. */
   path?: Note
+  /** From when on its path is from elsewhere. */
+  then?: { from: string; by: SourceId }
   /** Said once its path has ended: why, or what happened then. */
   over?: Note
   /** Its flybys are taken from another path of JPL, see FLYBYS in scripts/tracks.ts. */
@@ -705,7 +708,7 @@ const FLIGHTS: Partial<Record<BodyId, Flight>> = {
   messenger: { launched: 'August 3, 2004', over: path(tr('MESSENGER circled Mercury from March 18, 2011, to 2015. These quick orbits are not shown.'), 'horizons', 'wikipedia') },
   mariner2: { launched: 'August 27, 1962', path: path(tr`JPL’s path is rebuilt from the radio signals of 1962. ${history}`), over: path(tr('JPL’s path for Mariner 2 ends on December 31, 1962, 17 days after it passed Venus.')) },
   roadster: { launched: 'February 6, 2018', path: path(tr`JPL’s path follows sightings from February 8 to March 19, 2018. After that it is calculated. By the 2080s, it may be off by several million ${KM}.`) },
-  hera: { launched: 'October 7, 2024', path: measured('November 1, 2026') },
+  hera: { launched: 'October 7, 2024', path: path(tr('JPL’s path follows measurements until November 1, 2026. What comes after that is ESA’s plan of September 2026, and the real path will differ from it.'), 'horizons', 'heraPlan'), then: { from: 'November 2, 2026', by: 'heraPlan' }, over: path(tr('ESA’s plan for Hera that is used here ends on April 30, 2027.'), 'heraPlan') },
   dart: { launched: 'November 24, 2021', over: path(tr('DART hit Dimorphos, the moon of Didymos, on September 26, 2022.')) },
   psychecraft: { launched: 'October 13, 2023', path: measured('December 10, 2026') },
   lucy: { launched: 'October 16, 2021', path: measured('November 22, 2026') },
@@ -840,7 +843,7 @@ const CRAFT: Record<ModelId, { by: SourceId | SourceId[]; what?: string; size: O
     size: { label: tr('Span of its panels'), value: formatSize(0.0115, 3), source: ['heraCraft'] },
     notes: [
       { text: tr('Its antenna points to Earth. In its first week, its cameras did, and from October 5, 2026, on, they point to Didymos. In reality, it turned back to Earth about half of the time there until November 5, which is not shown. What it looked at after that is not known here. How it is turned around that line is real here for most of the flight. Its panels follow the Sun.'), source: ['heraTurned'] },
-      { text: tr('Two small companions, Juventas and Milani, sit inside. They are planned to leave in January 2027, after the last day that is shown here.'), source: ['heraCubes'] },
+      { text: tr('Two small companions, Juventas and Milani, came along inside. ESA plans to let Juventas go on January 16, 2027, and Milani two weeks later. That is not shown here.'), source: ['heraCubes'] },
     ],
   },
   webb: {
@@ -1442,24 +1445,27 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
   const parent = system.around(id, t)
   const low = setsOf(id, system)
   if (low) return lowFacts(id, t, system, all)
-  if (parent) (parent === 'earth' ? addMain : add)(tr`From ${info(parent).name}`, formatKm(system.distance(id, parent, t)), 'horizons')
+  const { then } = FLIGHTS[id] ?? {}
+  /** Where the positions are from. */
+  const places: SourceId[] = then && toUnix(t) * 1000 >= Date.parse(`${then.from} UTC`) ? [then.by, 'horizons'] : ['horizons']
+  if (parent) (parent === 'earth' ? addMain : add)(tr`From ${info(parent).name}`, formatKm(system.distance(id, parent, t)), ...places)
   /** Astronomers count in au, most others do not. */
-  const far = (label: string, km: number, au: boolean, main: boolean) => (main ? addMain : add)(label, `${formatKm(km)}${all && au ? ` (${formatAu(km)})` : ''}`, 'horizons', ...(all ? ['au' as const] : []))
+  const far = (label: string, km: number, au: boolean, main: boolean) => (main ? addMain : add)(label, `${formatKm(km)}${all && au ? ` (${formatAu(km)})` : ''}`, ...places, ...(all ? ['au' as const] : []))
   if (id !== 'sun' && (all || !parent || isProbe(id))) far(tr('From the Sun'), system.distance(id, 'sun', t), true, id === 'earth')
   // The same way as on the light ride: from surface to surface.
   if (id === 'earth') {
     // Light that leaves in the last minutes of 2099 arrives after the data ends.
     const aim = system.aimLight(id, t, outlineOf(id))
-    addMain(tr('Sunlight needs'), aim ? tr`${formatDuration(aim.seconds)}, from surface to surface` : tr('No data'), 'horizons', 'light')
+    addMain(tr('Sunlight needs'), aim ? tr`${formatDuration(aim.seconds)}, from surface to surface` : tr('No data'), ...places, 'light')
   }
   else {
     const d = system.distance(id, 'earth', t)
     if (parent !== 'earth') far(tr('From Earth'), d, d > 1e7, true)
-    addMain(tr('Light needs'), lightTime(d), 'horizons', 'light')
-    addMain(tr`By car at ${CAR.speed}`, roughly(d / CAR.kmS), 'horizons', CAR.source)
+    addMain(tr('Light needs'), lightTime(d), ...places, 'light')
+    addMain(tr`By car at ${CAR.speed}`, roughly(d / CAR.kmS), ...places, CAR.source)
   }
   const speed = id === 'sun' || !(all || isProbe(id)) ? null : system.speed(id, t, parent)
-  if (speed !== null) (isProbe(id) ? addMain : add)(parent ? tr`Speed around ${info(parent).name}` : isProbe(id) ? tr('Speed relative to the Sun') : tr('Speed around the Sun'), formatSpeed(speed), 'horizons')
+  if (speed !== null) (isProbe(id) ? addMain : add)(parent ? tr`Speed around ${info(parent).name}` : isProbe(id) ? tr('Speed relative to the Sun') : tr('Speed around the Sun'), formatSpeed(speed), ...places)
   if (isProbe(id)) {
     const { launched, by } = FLIGHTS[id]!
     const { model } = info(id)
