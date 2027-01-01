@@ -39,8 +39,8 @@ function measure() {
       last = now
       if (now - begin < 15_000) return requestAnimationFrame(next)
       const [way, there] = [gaps.filter(([at]) => at < 10_000), gaps.filter(([at]) => at >= 10_000)]
-      const sum = there.reduce((all, [, gap]) => all + gap, 0)
-      button.textContent = `Longest pause on the way: ${Math.round(Math.max(...way.map(([, gap]) => gap)))} ms\nPauses over 50 ms: ${way.filter(([, gap]) => gap > 50).length}\nAt the galaxy: ${Math.round((1000 * there.length) / sum)} pictures per second\nReload the page to measure again.`
+      const pace = (some: typeof gaps) => Math.round((1000 * some.length) / some.reduce((sum, [, gap]) => sum + gap, 0))
+      button.textContent = `Longest pause on the way: ${Math.round(Math.max(...way.map(([, gap]) => gap)))} ms\nOn the way: ${pace(way)} pictures per second\nAt the galaxy: ${pace(there)} pictures per second\nReload the page to measure again.`
     }
     requestAnimationFrame(next)
     dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }))
