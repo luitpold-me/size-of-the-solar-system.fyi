@@ -450,7 +450,7 @@ test('from far away, first only stars go that are too dark to show, then weak on
   }
 })
 
-test('the stars that are left out are the weakest, and none are while somebody has chosen one or travels through time', () => {
+test('the stars that are left out are the weakest, the one that somebody has chosen stays, and so do all while somebody travels through time', () => {
   // The stars step back beside the glow of the galaxy, which never gets its dots here.
   for (const [name, value] of Object.entries({ devicePixelRatio: 1, innerWidth: 1200, innerHeight: 800, fetch: () => new Promise(() => {}) })) vi.stubGlobal(name, value)
   expect(new Set(sky.order).size).toBe(count)
@@ -460,10 +460,10 @@ test('the stars that are left out are the weakest, and none are while somebody h
   all.addFaint(table, sky.grid, sky.order)
   const { geometry, material } = all.mesh.children.find((x) => (x as Points).geometry?.getAttribute('place')?.count === count) as Points<BufferGeometry, RawShaderMaterial>
   const camera = new Camera()
-  const draw = (ly: number, lone = false) => {
+  const draw = (ly: number, lone = -1) => {
     camera.restore('free', 0.7, 0.4, ly * LY_KM, [0, 0, 0])
     const f: Frame = { focus: [0, 0, 0], basis: camera.basis(), height: camera.height, k: camera.k, aspect: 1.5, shift: [0, 0] }
-    all.draw(0, f, 0, null, 0, 0, false, true, false, false, [], 1, lone ? { table, at: 5 } : null)
+    all.draw(0, f, 0, null, 0, 0, false, true, false, false, [], 1, lone < 0 ? null : { table, at: lone })
     return { drawn: geometry.drawRange.count, ordered: geometry.index !== null, cut: material.uniforms.uCut.value as number }
   }
   expect(draw(3000)).toEqual({ drawn: count, ordered: false, cut: 100 })
@@ -475,7 +475,16 @@ test('the stars that are left out are the weakest, and none are while somebody h
   expect(sky.look[sky.order[far.drawn - 1] * 2] / 1000).toBeLessThan(far.cut)
   expect(far.drawn / count).toBeGreaterThan(0.15)
   expect(far.drawn / count).toBeLessThan(0.33)
-  expect(draw(150_000, true)).toEqual({ drawn: count, ordered: false, cut: 100 })
+  // Who chooses one, or lets go of it, changes nothing about the others.
+  const single = all.mesh.children.find((x) => (x as Points).geometry?.getAttribute('place')?.count === 1)!
+  const [weakest, strongest] = [sky.order[count - 1], sky.order[0]]
+  expect(draw(150_000, weakest)).toEqual(far)
+  expect(single.visible).toBe(true)
+  // Those that are there anyway are not drawn twice.
+  expect(draw(150_000, strongest)).toEqual(far)
+  expect(single.visible).toBe(false)
+  draw(3000, weakest)
+  expect(single.visible).toBe(false)
   all.ages = true
   expect(draw(150_000)).toEqual({ drawn: count, ordered: false, cut: 100 })
   all.ages = false

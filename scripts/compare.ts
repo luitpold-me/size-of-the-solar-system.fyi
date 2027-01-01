@@ -16,6 +16,11 @@ const room = mkdtempSync(join(tmpdir(), 'compare-'))
 const git = (...args: string[]) => execFileSync('git', args, { cwd: home, encoding: 'utf8' }).trim()
 const build = (from: string, to: string) => execFileSync(process.execPath, [join(home, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', join(room, to), '--emptyOutDir', '--logLevel', 'error'], { cwd: from, stdio: 'inherit' })
 
+/** Runs before the page starts. The first flight would be measured instead of the way out, and only in the version that is opened first. */
+function skipFlight() {
+  localStorage.setItem('settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('settings') ?? '{}'), intro: false }))
+}
+
 /** Runs in the page. Everything in it is its own, and it touches nothing of the site. */
 function measure() {
   const button = document.createElement('button')
@@ -50,13 +55,18 @@ const START = (name: string) => `<!doctype html><html lang="en"><meta name="view
 <body style="background:#000;color:#fff;font:18px/1.5 sans-serif;padding:24px"><p>Open one, wait until it is there, and tap the yellow button. Then do the same with the other one.</p>
 <p><a style="color:#f2e205" href="/before/">Before: ${name.replace(/[&<"]/g, '')}</a></p><p><a style="color:#f2e205" href="/after/">After: this version</a></p></body></html>`
 
+/** Anybody in the network can ask for anything. */
+const pathOf = (address: string) => {
+  try { return decodeURIComponent(address.split(/[?#]/)[0]) } catch { return '' }
+}
+
 const old = join(room, 'source')
 const tidy = () => {
   try { git('worktree', 'remove', '--force', old) } catch { /* It was never there, or is gone. */ }
   rmSync(room, { recursive: true, force: true })
 }
 process.on('exit', tidy)
-for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit())
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => process.exit())
 
 git('worktree', 'add', '--quiet', '--detach', old, with_)
 symlinkSync(join(home, 'node_modules'), join(old, 'node_modules'), 'junction')
@@ -66,7 +76,7 @@ console.log('Building this version …')
 build(home, 'after')
 
 createServer((request, answer) => {
-  const path = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname)
+  const path = pathOf(request.url ?? '/')
   const send = (type: string, body: string | Buffer) => answer.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' }).end(body)
   if (path === '/') return send(TYPES['.html'], START(with_))
   let file = join(room, path)
@@ -75,7 +85,7 @@ createServer((request, answer) => {
   if (!inside || !existsSync(file)) return answer.writeHead(404).end()
   const type = TYPES[extname(file)] ?? 'application/octet-stream'
   if (extname(file) !== '.html') return send(type, readFileSync(file))
-  send(type, readFileSync(file, 'utf8').replace('</body>', `<script>(${measure.toString()})()</script></body>`))
+  send(type, readFileSync(file, 'utf8').replace(/<head[^>]*>/, (head) => `${head}<script>(${skipFlight.toString()})()</script>`).replace('</body>', `<script>(${measure.toString()})()</script></body>`))
 }).listen(PORT, () => {
   const own = Object.values(networkInterfaces()).flat().filter((x) => x?.family === 'IPv4' && !x.internal).map((x) => `http://${x!.address}:${PORT}/`)
   console.log(`\nOn a phone in the same network, open ${own.join(' or ') || 'the address of this computer'}\nHere: http://localhost:${PORT}/\nCtrl+C ends it and cleans up.`)

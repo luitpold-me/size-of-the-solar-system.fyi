@@ -17,6 +17,8 @@ import { Trails } from './trails.ts'
 
 /** What has less light than this on the screen does not show. */
 const DARK = 0.004
+/** Stars that are only a little brighter than those that are left out fade, over so many magnitudes. */
+const FADE = 0.5
 
 /** Where a star is in the view, in light-years from the focus. */
 const PLACE = /* glsl */ `
@@ -77,7 +79,7 @@ void main() {
   float cool = clamp((kelvin - 6500.0) / 9000.0, 0.0, 1.0);
   vec3 tint = look.y > ${UNMEASURED - 1}.0 ? vec3(1.0) : mix(mix(vec3(1.0), vec3(1.0, 0.72, 0.45), warm), vec3(0.68, 0.79, 1.0), cool);
   // The star in focus and its partner stand at their places in every view, and never in the sky around them.
-  vColor = tint * light * (dot(v, v) < 1e-4 ? uFlat : uLight) * shown(v, place) * sure(place, way, doubt) * (1.0 - smoothstep(uLeast, uLeast + 0.4, magnitude)) * (1.0 - smoothstep(uCut - 0.5, uCut, look.x * 1e-3));
+  vColor = tint * light * (dot(v, v) < 1e-4 ? uFlat : uLight) * shown(v, place) * sure(place, way, doubt) * (1.0 - smoothstep(uLeast, uLeast + 0.4, magnitude)) * (1.0 - smoothstep(uCut - ${FADE}, uCut, look.x * 1e-3));
   // What is too faint to show costs nothing.
   if (max(vColor.r, vColor.b) < ${DARK}) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
 }`
@@ -519,11 +521,14 @@ export class Sky {
     for (const pass of [this.places, this.sky, this.lone.pass, this.faint?.pass]) if (pass) pass.least = least
     this.places.set(f, move, 1, f.k * LY_KM, unit * LY_KM, [(f.height / 2 / LY_KM) * f.aspect, f.height / 2 / LY_KM], gain, real * quiet, 1 - out, deep, dots, Math.max(real, out) > 0.004)
     this.setLone(lone)
-    for (const [pass, light] of [[this.faint?.pass, this.faintLight], [this.lone.pass, lone ? Math.max(0, (this.ages ? 1 : gone) - this.faintLight) : 0]] as const) {
+    // A journey through time may bring each of them close.
+    const cut = this.ages ? Infinity : faintest(eye / LY_KM, quiet, gain)
+    this.faint?.pass.thin(cut)
+    // The one that somebody has chosen stays, also where others like it are left out.
+    const isOut = lone !== null && lone.table.look[lone.at * 2] / 1000 > cut - FADE / 2
+    for (const [pass, light] of [[this.faint?.pass, this.faintLight], [this.lone.pass, lone ? Math.max(0, (this.ages ? 1 : gone) - (isOut ? 0 : this.faintLight)) : 0]] as const) {
       pass?.set(f, move, 1, f.k * LY_KM, unit * LY_KM, [(f.height / 2 / LY_KM) * f.aspect, f.height / 2 / LY_KM], gain, real * quiet * light, 1, deep, dots, real * light > 0.004)
     }
-    // Somebody can have chosen any of them, and a journey through time may bring each one close.
-    this.faint?.pass.thin(lone || this.ages ? Infinity : faintest(eye / LY_KM, quiet, gain))
     this.sky.set(f, move, 0, 1, 1, [TAN * f.aspect, TAN], 0, 0.4 * (1 - real), 1 - out, DEEP, dots)
     // A map is no view of the sky: there, a cloud of stars would look like something between the planets.
     this.band.set(f, band ? perspective ** 4 : 0, eye / LY_KM, move.bends ? move.years : 0)
@@ -554,7 +559,7 @@ const isSame = (a: Frame, b: Frame) => isAbout(a.k, b.k) && isAbout(a.height, b.
 export const isStill = (a: { t: number; f: Frame }, b: { t: number; f: Frame }) => Math.abs(a.t - b.t) <= STILL_DAYS && isSame(a.f, b.f)
 const smooth = (x: number) => { const y = Math.max(0, Math.min(1, x)); return y * y * (3 - 2 * y) }
 
-/** From here on, all stars together are so small a spot that the weaker ones only make it a little brighter, and at the second distance it has to do with the brightest, light-years. */
+/** From here on, all stars together are a small spot, too bright for a screen with or without the weaker ones. At the second distance it has to do with the brightest. In light-years. */
 const SPOT = [24_000, 120_000]
 /**
  * The absolute magnitude of the weakest stars to draw from so far away. At first, it leaves out only what is too dark to show anyway.
