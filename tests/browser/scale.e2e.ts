@@ -334,10 +334,11 @@ for (const [width, tall] of [[1200, 800], [360, 640], [844, 390]]) {
       const bad = await page.evaluate(() => {
         const all = [...document.querySelectorAll<HTMLElement>('#scale .flag p, #scale .stop:not(.out), #find-button > *, #time-button, #menu-button, #layers-button, #title > :not(.grip)')].filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
           .map((el) => {
-            // Of a name, only the words. Beside them is room for the scale of a phone.
+            // Of a name, only as wide as its words. Beside them is room for the scale of a phone.
             const words = document.createRange()
             words.selectNodeContents(el)
-            return { name: el.getAttribute('class') || el.id || el.textContent, r: (el.matches('h1') ? words : el).getBoundingClientRect() }
+            const [{ top, bottom, left, right }, wide] = [el.getBoundingClientRect(), words.getBoundingClientRect()]
+            return { name: el.getAttribute('class') || el.id || el.textContent, r: el.matches('h1') ? { top, bottom, left: wide.left, right: wide.right } : { top, bottom, left, right } }
           })
         const found = all.filter(({ r }) => r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5).map(({ name }) => `${name} is cut off`)
         all.forEach((a, i) => all.slice(i + 1).forEach((b) => {

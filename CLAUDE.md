@@ -11,7 +11,7 @@ or not exact. Read both before changing anything. `README.md` is for visitors an
 2. **Nothing is made up.** Every value, picture and motion has a source that the visitor can open. No source, no
    feature. What is unknown is shown as unknown; the code refuses dates without data and never extrapolates. There are
    two exceptions, both decisions of the owner. The dust that passes by while the view moves (`src/dust.ts`) is not
-   real: the options say so, and can turn it off. And outside of 1950 to 2100, the places of stars are calculated from
+   real: the settings say so, and can turn it off. And outside of 1950 to 2100, the places of stars are calculated from
    their measured speeds, up to five million years away: the view says so for as long as it shows that.
 3. **Accuracy comes before effects.** A visual aid (brighter night sides, plain gray instead of a missing map) is
    allowed only if the card of the object says so.
@@ -54,9 +54,9 @@ that need a smooth picture carry the tag `@local` and only run on a computer wit
   `measure()`. Phones are the target.
 - Comments explain a why that the code cannot say, in plain English. No history; that belongs in the commit.
 - Visible text is American English, short, in sentence case, and calm. New visible texts need an entry in `src/vi.ts`.
-  Units are metric, US units are an option.
+  Units are metric, US units are a setting.
 - Must work in current Chromium, Firefox and Safari, on phones from 360 px width, by keyboard, and with reduced motion.
-- No trackers, no requests to other servers. Stored in the browser are only the options, whether the first flight was
+- No trackers, no requests to other servers. Stored in the browser are only the settings, whether the first flight was
   seen, and the files of the site itself, so that it works without a connection.
 
 ## Working here

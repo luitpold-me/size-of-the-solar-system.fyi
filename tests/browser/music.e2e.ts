@@ -60,7 +60,7 @@ async function listen(page: Page, { seconds = 60, missing = [] }: { seconds?: nu
   return () => page.evaluate(() => (window as unknown as { asked: string[] }).asked)
 }
 const loud = (page: Page) => page.evaluate(() => (window as unknown as { loud(): number }).loud())
-/** Whether it is switched on. The options have the switch, and M is its key. */
+/** Whether it is switched on. The settings have the switch, and M is its key. */
 const isOn = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('settings') ?? '{}').music !== false)
 const played = (page: Page) => page.evaluate(() => window.app.played)
 /** What is playing, and nothing while it is silent. */
@@ -139,11 +139,11 @@ test('it can be switched off, and stays off', async ({ page }) => {
   await expect.poll(() => loud(page)).toBeGreaterThan(0.05)
 })
 
-test('the options say what is playing, and their switch and the key say the same', async ({ page }) => {
+test('the settings say what is playing, and their switch and the key say the same', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 })
   await listen(page)
   await start(page)
-  await openMenu(page, 'Options')
+  await openMenu(page, 'Settings')
   const [lever, makers] = [page.getByRole('switch', { name: 'Music' }), page.locator('#menu [data-section="Music"]')]
   await expect(lever).toHaveAttribute('aria-checked', 'true')
   await expect.poll(() => loud(page)).toBeGreaterThan(0.05)
@@ -165,7 +165,7 @@ test('the options say what is playing, and their switch and the key say the same
   await expect(makers).toHaveText('Music and its makers')
   await closeMenu(page)
   await page.keyboard.press('m')
-  await openMenu(page, 'Options')
+  await openMenu(page, 'Settings')
   await expect(lever).toHaveAttribute('aria-checked', 'true')
 })
 

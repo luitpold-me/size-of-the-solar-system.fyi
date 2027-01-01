@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import type { BodyId } from '../../src/bodies.ts'
 import { brightness, expect, frames, goTo, place, start, test } from './app.ts'
 
-const up = (page: Page) => page.locator('#title .up')
+const up = (page: Page) => page.locator('#title .path')
 const height = (page: Page) => page.evaluate(() => window.app.camera.height)
 /** From the eye to its middle, km. */
 const distance = (page: Page, id: BodyId) => page.evaluate((id) => {
@@ -45,7 +45,7 @@ test('a spacecraft is seen up close first, and a button leads to its path and ba
   await goTo(page, 'jupiter')
   expect(models).toEqual([])
   await goTo(page, 'voyager1')
-  await expect(up(page)).toHaveText('Its path', { useInnerText: true })
+  await expect(up(page)).toHaveText('Show its path', { useInnerText: true })
   await expect.poll(() => height(page), { timeout: 15_000 }).toBeLessThan(0.1)
   await expect.poll(() => models).toEqual(['voyager'])
   // Its white antenna faces Earth, and so nearly the Sun.
@@ -55,7 +55,7 @@ test('a spacecraft is seen up close first, and a button leads to its path and ba
   await expect(up(page)).toHaveText('Up close', { useInnerText: true })
   await expect.poll(() => height(page), { timeout: 15_000 }).toBeGreaterThan(1e7)
   await up(page).click()
-  await expect(up(page)).toHaveText('Its path', { useInnerText: true })
+  await expect(up(page)).toHaveText('Show its path', { useInnerText: true })
   await expect.poll(() => height(page), { timeout: 15_000 }).toBeLessThan(0.1)
   // Its twin looks the same.
   await goTo(page, 'voyager2')
@@ -158,12 +158,13 @@ test('a model that does not arrive says so, and leaves the path to look at', asy
 test('no planet takes the view away from a spacecraft', async ({ page }) => {
   await start(page, 'free')
   // Webb within reach of Earth's gravity, Voyager 1 beside Jupiter, and Cassini closer to Saturn than anybody else may come.
-  for (const [id, date] of [['webb', '2026-10-13T00:00Z'], ['voyager1', '1979-03-05T12:04Z'], ['cassini', '2017-09-15T10:28Z']] as const) {
+  for (const [id, date, way] of [['webb', '2026-10-13T00:00Z', 'orbit'], ['voyager1', '1979-03-05T12:04Z', 'path'], ['cassini', '2017-09-15T10:28Z', 'orbit']] as const) {
     await page.evaluate((t) => { window.app.select('sun'); window.app.setTime(t) }, Date.parse(date) / 864e5 - 10957.5)
     await goTo(page, id)
     await frames(page, 8)
     expect(await distance(page, id), id).toBeLessThan(0.1)
-    await expect(up(page).last()).toHaveText('Its path', { useInnerText: true })
+    // Voyager 1 only passes.
+    await expect(up(page).last()).toHaveText(`Show its ${way}`, { useInnerText: true })
   }
 })
 

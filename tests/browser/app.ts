@@ -147,8 +147,8 @@ export async function yellow(page: Page) {
   }, shot)
 }
 
-/** Opens a part of the menu, or the layers beside it, whatever is open. The music is a part of the options. */
-export async function openMenu(page: Page, part: 'Tours' | 'Music' | 'Options' | 'Controls' | 'Feedback' | 'About' | 'Layers') {
+/** Opens a part of the menu, or the layers beside it, whatever is open. The music is a part of the settings. */
+export async function openMenu(page: Page, part: 'Tours' | 'Music' | 'Settings' | 'Controls' | 'Feedback' | 'About' | 'Layers') {
   const menu = page.locator('#menu')
   if (part === 'Layers') {
     if (!(await menu.locator('.looks').isVisible())) await page.click('#layers-button')
@@ -156,8 +156,15 @@ export async function openMenu(page: Page, part: 'Tours' | 'Music' | 'Options' |
   }
   if (!(await menu.isVisible()) || (await menu.locator('.looks').isVisible())) await page.click('#menu-button')
   if (await menu.locator('.back').isVisible()) await menu.locator('.back').click()
-  if (part === 'Music') await menu.locator('[data-section="Options"]').click()
+  if (part === 'Music') await menu.locator('[data-section="Settings"]').click()
   await menu.locator(`[data-section="${part}"]`).click()
+}
+
+/** The list of all sources, which the menu leads to. */
+export async function openSources(page: Page) {
+  const menu = page.locator('#menu')
+  if (!(await menu.isVisible()) || (await menu.locator('.looks').isVisible())) await page.click('#menu-button')
+  await menu.getByRole('button', { name: /^Sources/ }).click()
 }
 
 /** Out of the menu, whatever part of it is open. Each press leads one level up. */

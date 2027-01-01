@@ -69,9 +69,9 @@ const beeps = (pose: (on: boolean) => Keyframe): Keyframe[] => [
  * to the answers of the controls (sound.ts).
  */
 export const MOTIONS: Record<IconName, Motion> = {
-  // Three bars that draw in, top to bottom.
+  // Three bars that draw in, top to bottom, and the gear beside them goes on by two teeth.
   menu: {
-    moves: [0, 1, 2].map((part) => ({ part, ms: 340, late: part * 50, around: '3px 12px', frames: bump((x) => `scaleX(${1 - 0.24 * x})`) })),
+    moves: [...[0, 1, 2].map((part) => ({ part, ms: 340, late: part * 50, around: '2px 12px', frames: bump((x) => `scaleX(${1 - 0.24 * x})`) })), { part: 3, ms: 440, easing: AWAY, around: '17.2px 16.2px', frames: round(120) }],
     voice: [[659, 0.04, 0.16, 0.05], [587, 0.16, 0.16, 0.05], [494, 0.28, 0.24, 0.055]],
   },
   // The lens looks around once.
@@ -219,7 +219,7 @@ export const MOTIONS: Record<IconName, Motion> = {
     voice: [{ air: [500, 1000], start: 0.02, length: 0.3, loud: 0.09, q: 1 }, { air: [900, 480], start: 0.32, length: 0.28, loud: 0.07, q: 1 }, { air: [500, 760], start: 0.62, length: 0.24, loud: 0.04, q: 1 }],
   },
   // The gear goes on by two teeth.
-  options: {
+  settings: {
     moves: [0, 1].map((part) => ({ part, ms: 460, easing: AWAY, frames: round(120) })),
     voice: [{ knock: 1500, start: 0.24, loud: 0.12, pan: -0.3 }, { knock: 1900, start: 0.45, loud: 0.12, pan: 0.3 }, [494, 0.24, 0.2, 0.04], [587, 0.45, 0.25, 0.04]],
   },
@@ -251,6 +251,15 @@ export const MOTIONS: Record<IconName, Motion> = {
   about: {
     moves: [{ part: 0, ms: 420, easing: 'ease-in-out', frames: rock((x) => `rotate(${-9 * x}deg)`) }],
     voice: [[494, 0.05, 0.3, 0.07, 485, -0.2], [392, 0.38, 0.3, 0.06, 385, 0.2], [440, 0.66, 0.3, 0.035]],
+  },
+  // It swings on its hole.
+  version: {
+    moves: [{ part: 0, ms: 460, easing: 'ease-in-out', around: '7px 7px', frames: rock((x) => `rotate(${12 * x}deg)`) }],
+    voice: [[587, 0.05, 0.25, 0.06, 575, 0.2], [494, 0.34, 0.3, 0.055, 485, -0.2]],
+  },
+  licenses: {
+    moves: [{ part: 1, ms: 480, easing: AWAY, frames: round(360) }],
+    voice: [{ air: [900, 1300, 900], start: 0, length: 0.5, loud: 0.06, pan: [-0.3, 0, 0.3] }, [440, 0.3, 0.35, 0.06]],
   },
 }
 

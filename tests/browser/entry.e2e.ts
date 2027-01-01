@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { brightness, expect, frames, look, openMenu, place, start, test, title } from './app.ts'
+import { brightness, expect, frames, look, openMenu, openSources, place, start, test, title } from './app.ts'
 
 // How somebody gets in: the planets side by side, and the flight on the first visit.
 
@@ -79,10 +79,7 @@ test.describe('planets side by side', () => {
       await frames(page, 20)
       for (const what of ['light', 'sources']) {
         if (what === 'light') await page.keyboard.press('l')
-        else {
-          await openMenu(page, 'About')
-          await page.getByRole('button', { name: 'All sources' }).click()
-        }
+        else await openSources(page)
         await expect(title(page)).toHaveText(what === 'light' ? 'Ride the light' : 'Sources')
         await frames(page, 40)
         const [panel, text] = [(await page.locator('#panel').boundingBox())!, (await caption(page).boundingBox())!]
@@ -167,6 +164,8 @@ test.describe('planets side by side, with motion', () => {
       expect(away).toBeLessThan(1e6)
     }
     await page.keyboard.press('Escape')
+    // To where the ride began, which is a step back of the browser, too.
+    await expect.poll(() => mode(page)).not.toBe('row')
     await page.evaluate(() => window.app.select('neptune'))
     await expect.poll(async () => (await place(page, 'neptune')).radius, { timeout: 15_000 }).toBeGreaterThan(100)
     await page.keyboard.press('h')

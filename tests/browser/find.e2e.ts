@@ -29,7 +29,7 @@ test('an empty search shows everything there is, and places to start', async ({ 
   await expect(title(page)).toHaveText('Betelgeuse')
 })
 
-test('a list opens again where somebody has chosen from it, until they leave it', async ({ page }) => {
+test('the search opens with all shelves every time, whatever somebody has chosen from', async ({ page }) => {
   await start(page)
   await page.locator('#find-button svg').click()
   await shelf(page, 'moons').click()
@@ -37,25 +37,16 @@ test('a list opens again where somebody has chosen from it, until they leave it'
   await way(page, 'saturn').click()
   await expect(way(page, 'saturn')).toHaveAttribute('aria-pressed', 'true')
   await line(page, 'Helene').scrollIntoViewIfNeeded()
-  const before = await top(page)
-  expect(before).toBeGreaterThan(100)
+  expect(await top(page)).toBeGreaterThan(100)
   await line(page, 'Helene').click()
   await expect(title(page)).toHaveText('Helene')
   await expect(page.locator('#search')).toBeHidden()
 
   await page.keyboard.press('/')
-  await expect(line(page, 'Helene')).toBeVisible()
-  await expect(line(page, 'Helene')).toHaveAttribute('aria-current', 'true')
-  expect(await top(page)).toBe(before)
-  // Typing still searches all there is.
-  await page.keyboard.type('mars')
-  await page.keyboard.press('Enter')
-  await expect(title(page)).toHaveText('Mars')
-  await page.keyboard.press('/')
   await expect(page.locator('.shelf')).toHaveCount(8)
-  // Now with what is around the place somebody is at.
-  await expect(page.locator('.shelves h3').first()).toHaveText('Around Mars')
-  await expect(line(page, 'Phobos')).toBeVisible()
+  expect(await top(page)).toBe(0)
+  // First with what is around the place somebody is at.
+  await expect(page.locator('.shelves h3').first()).toHaveText('Around Saturn')
   await shelf(page, 'moons').click()
   await page.keyboard.press('Escape')
   await page.keyboard.press('/')
@@ -269,7 +260,6 @@ test.describe('on a phone', () => {
     await expect(title(page)).toHaveText('Titan')
     await page.locator('#find-button svg').tap()
     await expect(field(page)).not.toBeFocused()
-    await expect(page.locator('.shelves h2')).toHaveText('Moons')
     await field(page).tap()
     await expect(field(page)).toBeFocused()
     await page.keyboard.type('i')

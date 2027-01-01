@@ -157,7 +157,7 @@ export class Camera {
   maxHeight = MAX_HEIGHT
   /** 0 is orthographic, 1 the full field of view. Eases toward `perspTo`. */
   private persp = 0
-  private pose: { yaw: number; pitch: number; t: number; to: (typeof POSES)[Mode]; seconds?: number } | null = null
+  private pose: { yaw: number; pitch: number; t: number; to: (typeof POSES)[Mode]; seconds?: number; /** The eye stays where it is. Otherwise, the focus does. */ inPlace?: boolean } | null = null
   /** Angle from the top to the bottom of the free view, in radians, and what it changes to. */
   private fov = FOV
   fovTo = FOV
@@ -291,6 +291,11 @@ export class Camera {
     this.persp = 1
     this.pose = null
     this.turnTo(yaw, pitch)
+  }
+
+  /** The same, but somebody sees the way there. */
+  turnAround(yaw: number, pitch: number) {
+    this.pose = { yaw: this.yaw, pitch: this.pitch, t: this.calm() ? 1 : 0, to: { yaw, pitch }, seconds: 0.9, inPlace: true }
   }
 
   /** Turn in place: the eye stays where it is. */
@@ -513,8 +518,9 @@ export class Camera {
       if (this.mode === 'top') p.to = topPose(this.height)
       p.t = Math.min(1, p.t + dt / (p.seconds ?? 1.1))
       const e = ease(p.t)
-      this.yaw = p.yaw + shortest(p.to.yaw - p.yaw) * e
-      this.pitch = p.pitch + (p.to.pitch - p.pitch) * e
+      const [yaw, pitch] = [p.yaw + shortest(p.to.yaw - p.yaw) * e, p.pitch + (p.to.pitch - p.pitch) * e]
+      if (p.inPlace) this.turnTo(yaw, pitch)
+      else Object.assign(this, { yaw, pitch })
       if (p.t === 1) this.pose = null
     }
     const persp = this.mode === 'free' ? 1 : 0

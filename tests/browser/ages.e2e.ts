@@ -93,9 +93,10 @@ test('the name stays the same whatever the year, also for the way back, and the 
     await expect(page.locator('#title')).toHaveAttribute('aria-label', 'Stars over time')
     await expect(page.locator('#title')).toHaveAccessibleDescription(text === '+100,000' ? /100,000 years from now ?calculated$/ : /1 million years ago ?calculated$/)
   }
-  await search(page, 'saturn')
-  await expect(title(page)).toHaveText('Saturn')
-  await expect(page.locator('#title > .back')).toHaveAccessibleName('Back to Stars over time')
+  await search(page, 'sirius')
+  await expect(title(page)).toHaveText('Sirius')
+  await page.locator('#title > .back').click()
+  await expect(title(page)).toHaveText('Stars over time')
 })
 
 test('all of the flag stays on the screen at both ends of the line, and beside the search', async ({ page }) => {

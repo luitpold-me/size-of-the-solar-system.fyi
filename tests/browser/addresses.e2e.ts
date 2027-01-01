@@ -132,7 +132,7 @@ test('the list of all objects leads to them', async ({ page }) => {
   await expect(title(page)).toHaveText('Enceladus')
 })
 
-test('feedback takes along what is in view, and the legal pages are two clicks away', async ({ page }) => {
+test('feedback takes along what is in view, and the legal pages are in the menu', async ({ page }) => {
   await page.goto('/titan/')
   await ready(page)
   await openDetails(page)
@@ -145,7 +145,6 @@ test('feedback takes along what is in view, and the legal pages are two clicks a
   expect(view).toContain('/titan/#at=titan')
   await page.keyboard.press('Escape')
   await page.locator('#menu-button').click()
-  await page.getByRole('button', { name: 'About', exact: true }).click()
   for (const name of ['Imprint', 'Privacy']) {
     const url = await page.getByRole('link', { name, exact: true }).evaluate((a: HTMLAnchorElement) => a.href)
     const answer = await page.request.get(url, { headers: { accept: 'text/html' } })

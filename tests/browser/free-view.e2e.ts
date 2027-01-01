@@ -79,7 +79,7 @@ test('dragging the whole system turns it around the point under the pointer', { 
   await page.mouse.up()
 })
 
-test('the options reverse the direction of a drag, each axis on its own', async ({ page }) => {
+test('the settings reverse the direction of a drag, each axis on its own', async ({ page }) => {
   await start(page, 'free')
   await goTo(page, 'earth')
   const pose = () => page.evaluate(() => [window.app.camera.yaw, window.app.camera.pitch])
@@ -91,7 +91,7 @@ test('the options reverse the direction of a drag, each axis on its own', async 
     return [Math.sign(yaw2 - yaw), Math.sign(pitch2 - pitch)]
   }
   const reverse = async (name: string) => {
-    await openMenu(page, 'Options')
+    await openMenu(page, 'Settings')
     await page.getByRole('switch', { name }).click()
     await closeMenu(page)
     await frames(page)

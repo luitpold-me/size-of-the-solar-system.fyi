@@ -68,7 +68,7 @@ The clock shows local time, while the dates in lists are in UTC. So a flyby on A
 - **Space is empty, also with asteroids.** Their dots make it look full. The first sight of them should say how large they really are.
 - **What waits in the background.** A flash of light or the introduction comes back when a card is closed, even far away in the galaxy. It should end when somebody leaves for the stars.
 - **After a tour.** A tour can change the way of looking at space. Whoever leaves it should get back the one they had.
-- **Music.** Choose a track. The options only say which one plays.
+- **Music.** Choose a track. The settings only say which one plays.
 - **A better first minute.** Say in one sentence what this is, before the flight. One tester asked whether it is a game. The introduction after it has eight steps, which may be too many.
 - **More words for ears.** Sizes in the view about sizes, and an introduction that explains the keys and not only the mouse.
 

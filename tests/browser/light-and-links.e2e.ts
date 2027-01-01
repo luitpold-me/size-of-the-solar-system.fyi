@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { HOLE } from '../../src/center.ts'
-import { copyLink, expect, eyeFrom, frames, goTo, length, listenToClipboard, openDetails, openMenu, search, start, sub, test, title } from './app.ts'
+import { copyLink, expect, eyeFrom, frames, goTo, length, listenToClipboard, openDetails, openMenu, openSources, search, start, sub, test, title } from './app.ts'
 
 const pose = (page: Page) => page.evaluate(() => {
   const { mode, yaw, pitch, height } = window.app.camera
@@ -200,7 +200,7 @@ test('sounds are short, quiet and can be switched off', async ({ page }) => {
   expect(await made()).toBe(0)
   await page.click('#menu-button')
   expect(await made()).toBe(1)
-  await openMenu(page, 'Options')
+  await openMenu(page, 'Settings')
   await page.getByRole('switch', { name: 'Sounds' }).click()
   await page.reload()
   await page.waitForFunction(() => window.app?.places.length)
@@ -238,9 +238,7 @@ test('what ends by itself does not close a list that somebody reads', async ({ p
   await page.evaluate(() => window.app.select('earth'))
   await page.keyboard.press('f')
   await expect(title(page)).toHaveText('Flash from Earth')
-  await page.locator('#menu-button').click()
-  await page.getByRole('button', { name: 'About' }).click()
-  await page.getByRole('button', { name: 'All sources' }).click()
+  await openSources(page)
   await expect(title(page)).toHaveText('Sources')
   await page.evaluate(() => window.app.setTime(window.app.t + 400))
   await frames(page, 20)
@@ -602,7 +600,17 @@ test('the line of the years leads through them while the hand is on it', async (
   await line.focus()
   await page.keyboard.press('Home')
   await expect.poll(year).toBeLessThan(1950.1)
+  // There, time only goes the other way.
+  const [slower, faster] = [page.locator('#slower'), page.locator('#faster')]
+  await expect(slower).toHaveAttribute('aria-disabled', 'true')
+  await expect(faster).not.toHaveAttribute('aria-disabled')
   await page.keyboard.press('End')
   await expect.poll(year).toBeGreaterThan(2099.9)
+  await expect(faster).toHaveAttribute('aria-disabled', 'true')
+  await expect(slower).not.toHaveAttribute('aria-disabled')
+  // A few minutes before the end, there is a way forward again.
+  for (let i = 0; i < 3; i++) await slower.click()
+  await expect(faster).not.toHaveAttribute('aria-disabled')
+  await page.locator('#play').click()
   await expect(page.locator('#status')).not.toHaveClass(/on/)
 })
