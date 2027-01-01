@@ -516,7 +516,11 @@ export class Search {
       if (down) {
         e.preventDefault()
         this.mark((this.active + down + this.hits.length) % this.hits.length)
-      } else if (e.key === 'Enter' && this.hits[this.active]) this.choose(this.hits[this.active].to)
+      } else if (e.key === 'Enter' && this.hits[this.active]) {
+        // What the focus goes to next must not be pressed by the same key.
+        e.preventDefault()
+        this.choose(this.hits[this.active].to)
+      }
     } else if (down || (across && !field)) {
       e.preventDefault()
       this.step(across, down)

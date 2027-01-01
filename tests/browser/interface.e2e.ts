@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { closeMenu, drag, expect, frames, look, openDetails, openMenu, openSources, place, search, start, test, title } from './app.ts'
+import { atRest, closeMenu, drag, expect, frames, look, openDetails, openMenu, openSources, place, search, start, test, title } from './app.ts'
 import { lightAt, noonOf } from './light.ts'
 
 /** The data itself, not the module of the development server that knows its address. */
@@ -1015,7 +1015,11 @@ test('the words of a long name end before the details begin', async ({ page }) =
 
 test('the numbers of several sources stand together, and each can be hit', async ({ page }) => {
   await start(page)
-  await search(page, 'sun')
+  await search(page, 'mars')
+  await openDetails(page)
+  await page.locator('#panel').getByRole('button', { name: 'Plan a route' }).click()
+  await page.getByRole('button', { name: 'Compare all speeds' }).click()
+  await atRest(page)
   const groups = await page.locator('#panel sup').evaluateAll((all) => all.filter((el) => el.children.length > 2 && el.checkVisibility()).map((el) => [...el.children].map((a) => {
     const range = document.createRange()
     range.selectNodeContents(a)

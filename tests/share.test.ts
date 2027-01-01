@@ -24,8 +24,8 @@ test('a link brings back the view, finer than a pixel', () => {
     { ...view, at: 'sgra-s2', card: 'sgra-s2', km: 7.3e11 },
     { ...view, at: 'sun', card: 'figure-ori', km: 5e16, offset: [2e16, 1e16, -3e15] },
     { ...view, card: null, light: { kind: 'flash', body: 'sun', after: 0, back: true } },
-    { ...view, card: null, route: { from: 'earth', to: 'uranus', pace: 'foot', at: 0 } },
-    { ...view, card: null, route: { from: 'star-sirius', to: 'titan', pace: 'light', at: 0.25 } },
+    { ...view, card: null, route: { from: 'earth', to: 'uranus', pace: 'foot', at: 0, whole: true } },
+    { ...view, card: null, route: { from: 'star-sirius', to: 'titan', pace: 'light', at: 0.25, whole: false } },
   ]
   for (const v of views) {
     const back = readView(`#${writeView(v)}`)!
@@ -67,8 +67,8 @@ test('a damaged part falls away and leaves the rest', () => {
 
 test('a link to a route needs both ends and a speed', () => {
   const good = 'at=earth&view=top&km=5000&turn=0,90'
-  expect(readView(`${good}&route=earth&goal=new-horizons&pace=car`)!.route).toEqual({ from: 'earth', to: 'newhorizons', pace: 'car', at: 0 })
-  expect(readView(`${good}&route=earth&goal=mars&pace=car&along=7`)!.route!.at).toBe(0)
+  expect(readView(`${good}&route=earth&goal=new-horizons&pace=car`)!.route).toEqual({ from: 'earth', to: 'newhorizons', pace: 'car', at: 0, whole: false })
+  for (const along of [7, -0.5]) expect(readView(`${good}&route=earth&goal=mars&pace=car&along=${along}`)!.route!.at, String(along)).toBe(0)
   for (const bad of ['route=earth', 'route=earth&goal=mars', 'route=earth&goal=earth&pace=car', 'route=earth&goal=mars&pace=warp', 'route=earth&goal=orion&pace=car']) {
     expect(readView(`${good}&${bad}`)!.route, bad).toBeNull()
   }

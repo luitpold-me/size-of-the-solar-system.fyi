@@ -17,17 +17,17 @@ export interface Ends {
 }
 
 /** What circles Earth just above the ground is as far away as it is high, as on its card. */
-const overGround = ({ from, to }: Ends, system: SolarSystem) => (from === 'earth' && setsOf(to, system) ? to : to === 'earth' && setsOf(from, system) ? from : null)
+export const nearGround = ({ from, to }: Ends, system: SolarSystem) => (from === 'earth' && setsOf(to, system) ? to : to === 'earth' && setsOf(from, system) ? from : null)
 
 /** Length of the way, km, from middle to middle like all distances here. */
 export function wayKm(ends: Ends, t: number, system: SolarSystem) {
-  const low = overGround(ends, system)
+  const low = nearGround(ends, system)
   return low ? altitude(low, t, system) : system.distance(ends.from, ends.to, t)
 }
 
 /** How many Earths have room between the two, in a row. Less than one is null. */
 export function earthsBetween(ends: Ends, t: number, system: SolarSystem) {
-  const free = wayKm(ends, t, system) - (overGround(ends, system) ? 0 : outlineOf(ends.from) + outlineOf(ends.to))
+  const free = wayKm(ends, t, system) - (nearGround(ends, system) ? 0 : outlineOf(ends.from) + outlineOf(ends.to))
   const count = free / (2 * radiusOf('earth'))
   // Nobody fits a part of an Earth in, except where there are only a few.
   return count >= 10 ? Math.floor(count) : count >= 1 ? Math.floor(count * 10) / 10 : null
@@ -41,14 +41,17 @@ export function digitsOf(ends: Ends, t: number, system: SolarSystem) {
   return off ? Math.max(1, Math.min(4, 1 - Math.floor(Math.log10(off)))) : 4
 }
 
-/** From so many years on, there is a word for them. */
+/** From so many years on, there is a word for them. One of them has a form of its own in other languages. */
 const MILLION = 1e6 * 365.25 * 86400
 /** How long the way takes. Walking to a star takes longer than there has been a universe, and nobody counts those zeros. */
 export function formatWay(seconds: number, digits = 3) {
   const few = Math.min(3, digits)
   if (Number((seconds / MILLION).toPrecision(few)) < 1) return roughly(seconds, few)
   const millions = Number((seconds / MILLION).toPrecision(few))
-  return millions < 1e3 ? tr`${sig(millions, few)} million years` : millions < 1e6 ? tr`${sig(millions / 1e3, few)} billion years` : tr`${sig(millions / 1e6, few)} trillion years`
+  const count = (size: number) => sig(millions / size, few)
+  if (millions < 1e3) return millions === 1 ? tr('1 million years') : tr`${count(1)} million years`
+  if (millions < 1e6) return millions === 1e3 ? tr('1 billion years') : tr`${count(1e3)} billion years`
+  return millions === 1e6 ? tr('1 trillion years') : tr`${count(1e6)} trillion years`
 }
 /** A large number with a word for it, like 218,600 or 3.16 million. */
 export function formatCount(x: number, digits = 4) {
@@ -90,12 +93,14 @@ const PLANETS = BODIES.filter((b) => b.kind === 'Planet').map((b) => b.id)
  * itself, but passes above or below. The planets that it leads to or from are left out, and so is everything near their moons.
  */
 export function crossings({ from, to }: Ends, t: number, system: SolarSystem): Crossing[] {
-  if (isDeep(from) || isDeep(to)) return []
+  if (isDeep(from) && isDeep(to)) return []
   const [a, b] = [system.position(from, t), system.position(to, t)]
   const way = sub(b, a)
   const whole = dot(way, way)
   const own = [from, to].flatMap((id) => [id, system.around(id, t), info(id).parent])
   if (!whole || headOf(from, t, system) === headOf(to, t, system)) return []
+  /** What is as close to an end as this is a part of it. Between the stars, all planets would be. */
+  const edge = isDeep(from) || isDeep(to) ? 0 : 0.001
   const found: Crossing[] = []
   for (const id of PLANETS) {
     if (own.includes(id)) continue
@@ -109,17 +114,32 @@ export function crossings({ from, to }: Ends, t: number, system: SolarSystem): C
         if (Number.isNaN(at)) break
         r = system.orbitToward(id, add(a, scale(way, at)), t)
       }
-      if (at > 0.001 && at < 0.999) found.push({ id, at })
+      if (at > edge && at < 1 - edge) found.push({ id, at })
     }
   }
   return found.sort((x, y) => x.at - y.at)
 }
 
-/** Between the stars, all planets are at one end of the way. How much of it that is, as a share, and which end. Null for everything else. */
-export function planetsAt({ from, to }: Ends, t: number, system: SolarSystem) {
-  const near = (id: BodyId) => !isDeep(id) && length(system.position(id, t)) < 1.5 * orbitKm('neptune')
-  const first = near(from) && isDeep(to)
-  return first || (near(to) && isDeep(from)) ? { first, share: orbitKm('neptune') / system.distance(from, to, t) } : null
+/** On the way to or from another star, all orbits that it crosses are at one end. How much of it that is, as a share, and which end. Null if there are none. */
+export function orbitsAt({ from, to }: Ends, t: number, system: SolarSystem) {
+  if (isDeep(from) === isDeep(to)) return null
+  const first = isDeep(to)
+  // Seen from here, because next to 1 the share would lose its digits.
+  const last = crossings(first ? { from, to } : { from: to, to: from }, t, system).at(-1)
+  return last ? { first, share: last.at } : null
+}
+/** What the line leads through: the Sun, or the planet whose moons are at its ends. */
+export function inTheWay({ from, to }: Ends, t: number, system: SolarSystem) {
+  const heads = [from, to].filter((id) => !isDeep(id)).map((id) => headOf(id, t, system))
+  if (!heads.length) return null
+  const a = system.position(from, t)
+  const way = sub(system.position(to, t), a)
+  return (['sun', ...heads] as BodyId[]).find((id) => {
+    if (id === from || id === to) return false
+    const aside = sub(system.position(id, t), a)
+    const at = dot(aside, way) / dot(way, way)
+    return at > 0 && at < 1 && length(sub(aside, scale(way, at))) < radiusOf(id)
+  }) ?? null
 }
 
 // ---- shortest and longest ---------------------------------------------------------------
@@ -165,8 +185,8 @@ const SAME = 5e-6
 const QUICK = 20_000
 /** More than so many looks would take a phone too long. */
 const MOST = 300_000
-/** After so many looks, it asks whether there is time for more. */
-const PAUSE = 100
+/** After so many looks, it asks whether there is time for more. At planets with many moons, this many take a millisecond. */
+const PAUSE = 10
 
 /**
  * Looks for both from a moment on, as far as there is data, at the latest until 2100. It gives way after every few
@@ -176,12 +196,13 @@ export function* extremes(ends: Ends, start: number, system: SolarSystem): Gener
   const { from, to } = ends
   const family = familyOf(ends)
   if (!family && (isDeep(from) || isDeep(to))) return 'still'
-  if ([from, to].some((id) => setsOf(id, system))) return 'fast'
-  const end = Math.min(...[from, to].map((id) => system.span(id).end), RANGE.end)
-  if (!(end - start > 1) || ![from, to].every((id) => system.exists(id, start))) return 'gone'
+  const end = Math.min(...[from, to].map((id) => system.span(id).end), RANGE.end - 1)
+  // Where satellites are is only known for some days.
+  if ([from, to].some((id) => setsOf(id, system)) || !(end - start > 1) || ![from, to].every((id) => system.exists(id, start))) return 'gone'
   const km = (t: number) => system.distance(from, to, t)
   const heads = family ? [from, to] : [from, to].map((id) => headOf(id, start, system))
-  const daysOf = (id: BodyId) => physical(id)?.orbitDays ?? (id === 'sun' ? Infinity : 90)
+  /** Spacecraft can turn around something within hours. Most of them have data for a few years only, so there is time for more steps. */
+  const daysOf = (id: BodyId) => physical(id)?.orbitDays ?? (id === 'sun' ? Infinity : Math.max(5, Math.min(90, (end - start) / 160)))
   let [looks, next] = [0, PAUSE]
 
   /** Lowest and highest of `of` in steps of so many days, each with the exact moment between the steps. */
@@ -200,7 +221,7 @@ export function* extremes(ends: Ends, start: number, system: SolarSystem): Gener
         // The parabola through the three of them says how much better it can get, and a tenth of its bend how far off that is.
         const bend = Math.abs(before - 2 * here + after)
         if (sign * (here - best.km) > (bend ? (after - before) ** 2 / (8 * bend) : 0) + 0.1 * bend) continue
-        const found = closeIn(of, at(Math.max(0, i - 1)), at(Math.min(count, i + 1)), sign)
+        const found = yield* closeIn(of, at(Math.max(0, i - 1)), at(Math.min(count, i + 1)), sign)
         looks += 25
         if (sign * (found.km - best.km) < 0) sign > 0 ? (near = found) : (far = found)
       }
@@ -255,13 +276,14 @@ export function* extremes(ends: Ends, start: number, system: SolarSystem): Gener
 }
 
 /** The lowest point between two moments for `sign` 1, or the highest for -1, by the golden section. */
-function closeIn(of: (t: number) => number, a: number, b: number, sign: number): Extreme {
+function* closeIn(of: (t: number) => number, a: number, b: number, sign: number): Generator<void, Extreme> {
   const golden = (Math.sqrt(5) - 1) / 2
   let [low, high] = [a, b]
   let [c, d] = [b - golden * (b - a), a + golden * (b - a)]
   let [fc, fd] = [sign * of(c), sign * of(d)]
   // To about a minute, for steps of days.
   for (let i = 0; i < 20; i++) {
+    if (i % PAUSE === PAUSE - 1) yield
     if (fc < fd) {
       ;[high, d, fd] = [d, c, fc]
       c = high - golden * (high - low)

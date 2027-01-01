@@ -390,6 +390,6 @@ export class Scale {
     track.ariaValueMin = least.toFixed(2)
     track.ariaValueMax = most.toFixed(2)
     track.ariaValueNow = now.toFixed(2)
-    track.ariaValueText = `${km} ${at ? `${at}, ` : ''}${where}`
+    track.ariaValueText = this.slide ? [km, where].filter(Boolean).join(', ') : `${km} ${at ? `${at}, ` : ''}${where}`
   }
 }

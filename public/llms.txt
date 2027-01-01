@@ -22,6 +22,7 @@ The address of an object opens it. For an exact view, the part after `#` can hol
 - `time`: a moment in UTC like `1980-11-12T23:45:00Z`. Without it, the view shows the present.
 - `years`: instead of `time`, for a view among the stars: so many years from now, from -5000000 to 5000000
 - `card`: whose values are shown
+- `route` and `goal`: for the route planner, the two ends of a straight line, by their names as in `at`, with `pace`: `foot`, `motorbike`, `car`, `jet`, `parker` or `light`. `along` is how much of the way is done, from 0 to 1. With `whole`, the view shows all of it.
 
 Stars without a name have no page of their own. After `#`, their number alone leads to them: `hip-` with the number in Hipparcos, `hd-` with that of Henry Draper, `gaia-` with that of Gaia's fourth release, or `gl-` or `hr-` for the few without any of these. For example, 18 Scorpii: https://size-of-the-solar-system.fyi/#hip-79672
 

@@ -28,8 +28,8 @@ export interface View {
   paused: boolean
   /** Light on its way: along one line to a body, or in all directions from one. `after` is in seconds. */
   light: { kind: 'ride' | 'flash'; body: BodyId; after: number; back: boolean } | null
-  /** The route planner: both ends, how fast, and how much of the way is done, 0 to 1. */
-  route: { from: BodyId; to: BodyId; pace: string; at: number } | null
+  /** The route planner: both ends, how fast, how much of the way is done, 0 to 1, and whether the view is the one that shows the whole way, and not one that somebody has moved. */
+  route: { from: BodyId; to: BodyId; pace: string; at: number; whole: boolean } | null
 }
 
 const DEG = 180 / Math.PI
@@ -58,6 +58,7 @@ export function writeView(v: View) {
   if (v.route) {
     parts.push(`route=${v.route.from}`, `goal=${v.route.to}`, `pace=${v.route.pace}`)
     if (v.route.at) parts.push(`along=${round(v.route.at, 1e-5)}`)
+    if (v.route.whole) parts.push('whole')
   }
   return parts.join('&')
 }
@@ -109,7 +110,7 @@ export function readView(hash: string): View | null {
   const light = lit && left && !isDeep(lit) && !(kind === 'ride' && lit === 'sun') ? { kind, body: lit, after, back: !q.has('ahead') } as const : null
   const [start, goal] = [body('route'), body('goal')]
   const pace = PACES.find(({ id }) => id === q.get('pace'))?.id
-  const route = start && goal && start !== goal && pace && years === null ? { from: start, to: goal, pace, at: Math.max(0, numbers('along', 1, 1)?.[0] ?? 0) } : null
+  const route = start && goal && start !== goal && pace && years === null ? { from: start, to: goal, pace, at: Math.max(0, numbers('along', 1, 1)?.[0] ?? 0), whole: q.has('whole') } : null
   return {
     at, mode: mode as Mode, km, t: years === null ? t : null, years, light: years === null && !route ? light : null, route, card: named('card'), speed: numbers('speed', 1, years === null ? 4e7 : 4e12)?.[0] || 1, paused: q.has('paused'),
     offset: (numbers('from', 3, MAX_HEIGHT * 4) ?? [0, 0, 0]) as Vec3, yaw: turn[0] / DEG, pitch: turn[1] / DEG,

@@ -366,7 +366,11 @@ h3 + .everything { border-top: 1px solid var(--rule); }
   #title.route > .act { grid-area: 4 / 1; margin-top: 8px; }
   #title.route > .reach { grid-area: 3 / 2 / span 2; align-self: end; justify-self: stretch; margin: 0; }
   #title .travel { min-width: 132px; }
-  /* Above the button that leads back to the whole route. */
+  /* Beside the button that leads back to the whole route, or below it where there is no room for that. */
+  body:has(#title.route):not(.open) #center { right: calc(var(--text) + 420px + 24px); }
+}
+@media (min-width: 941px) and (max-width: 1199px) {
+  body:has(#title.route):not(.open) #center { right: var(--right); }
   body:has(#center:not([hidden])) #title.route > .reach { margin-bottom: 60px; }
 }
 /* Beside the list of speeds, there is only room for the sentence. */
@@ -375,7 +379,10 @@ h3 + .everything { border-top: 1px solid var(--rule); }
   .open #title.route > .reach { display: none; }
   .open #title h1.route { font-size: min(clamp(34px, 3.6vw, 52px), 11vh); }
 }
-@media (min-width: 1501px) { .open #title.route { width: calc(100vw - var(--side) - 2 * var(--text)); } }
+@media (min-width: 1501px) {
+  .open #title.route { width: calc(100vw - var(--side) - 2 * var(--text)); }
+  .open #title h1.route { font-size: min(3.6vw, 68px, 11vh); }
+}
 /* A small number, but wide enough to be hit. What it takes for that is not seen. Several stand together like words, so there it is only the outer ones that reach that far to the side. */
 sup { --gap: 3px; margin: 0 -9px 0 -6px; font-size: 11px; line-height: 0; }
 sup a { padding: 9px var(--gap); color: var(--soft); text-decoration: none; }
@@ -562,6 +569,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 [data-sheet='speeds'] .pick time { padding-left: 12px; font-size: 15px; }
 [data-sheet='speeds'] .more { margin-top: 12px; }
 .pick:focus-visible { outline-offset: -2px; }
+.pick[aria-pressed='true']:focus-visible { outline-color: #000; outline-offset: -4px; }
 #panel .elapsed { margin: 10px 0 2px; color: var(--signal); font-size: 36px; font-weight: 200; line-height: 1.1; }
 .plain { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border: 1px solid #fff; }
 .plain svg { width: 20px; height: 20px; }
@@ -838,8 +846,8 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #title .act { --button: 38px; gap: 6px; margin-top: 6px; font-size: 14px; }
   #title .act > button { gap: 8px; padding-inline: 11px; }
   /* The text of a stop can be higher than the screen, and what leads on stays in view. */
-  #title.read { max-height: calc(100dvh - var(--top) - var(--zone) - 76px); margin-left: -8px; padding-left: 8px; overflow: auto; overscroll-behavior: contain; pointer-events: auto; }
-  #title.read .act { position: sticky; bottom: 0; }
+  #title:is(.read, .route) { max-height: calc(100dvh - var(--top) - var(--zone) - 76px); margin-left: -8px; padding-left: 8px; overflow: auto; overscroll-behavior: contain; pointer-events: auto; }
+  #title:is(.read, .route) .act { position: sticky; bottom: 0; }
   #panel { left: var(--left); right: auto; top: var(--top); max-height: calc(100dvh - var(--top) - var(--zone)); }
   #panel header { padding: 10px 56px 8px 20px; }
   #panel .body { padding: 0 20px 8px; }
@@ -864,6 +872,10 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 @media (pointer: coarse) {
   .label { height: 44px; margin-top: -22px; line-height: 44px; }
   /* Smaller to the eye than to the finger. */
+  /* They stand in lines of text. Small, the box opens first. */
+  #title .word { position: relative; }
+  #title .word::after { content: ''; position: absolute; inset: -4px 0; }
+  .low #title .word { pointer-events: none; }
   #title .act > button::after, #center::after { content: ''; position: absolute; inset: -5px 0; }
   #title .within::after { content: ''; position: absolute; inset: -12px -8px; }
   /* A finger needs more room between them. */
@@ -886,9 +898,9 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .years input::-moz-range-thumb { background: Highlight; }
   .switch i::before { forced-color-adjust: none; background: CanvasText; }
   .switch[aria-checked='true'] i::before { background: Highlight; }
-  #found [aria-selected='true'], .ways button[aria-pressed='true'], .looks [aria-pressed='true'], .entry[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  #found [aria-selected='true'], .ways button[aria-pressed='true'], .looks [aria-pressed='true'], .pick[aria-pressed='true'], .entry[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   @media (hover: hover) { :is(.entry, .shelf):hover { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
-  .entry[aria-current] small { color: inherit; }
+  .entry[aria-current] small, .pick[aria-pressed='true'] :is(small, time) { background: none; color: inherit; }
   #search > .icon { color: CanvasText; }
 }
 /* Asked for in the settings of the system. */

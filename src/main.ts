@@ -54,7 +54,7 @@ import { circle, pathOf, swingOf, type Line } from './paths.ts'
 import { pairOf, partnerOf } from './pairs.ts'
 import { axesOf, bendOf, bodyAxes, hasPoles } from './rotation.ts'
 import { ENTERPRISE, towardNewYork } from './enterprise.ts'
-import { baseOf, crossings, digitsOf as digitsOfWay, earthsBetween, extremes, formatCount, formatWay, planetsAt, sentence, wayKm, type Ends, type Extreme, type Span } from './route.ts'
+import { baseOf, crossings, digitsOf as digitsOfWay, earthsBetween, extremes, formatCount, formatWay, inTheWay, nearGround, orbitsAt, sentence, wayKm, type Ends, type Extreme, type Span } from './route.ts'
 import { kindInRow, nameHeights, ROW, rowOf, systemKm, type Row } from './row.ts'
 import { Scale, type Mark, type Stop } from './scale.ts'
 import { SOON, Timeline, placeOf as spotOf, whenIs, yearsAt } from './timeline.ts'
@@ -653,12 +653,17 @@ async function start() {
     const km = 2.4 * Math.max(system.distance('sun', 'earth', leave), system.distance('sun', to, arrive))
     play({ center: 'sun', km }, panel, { from: leave, still: arrive, until: arrive, gear: gearFor(((arrive - leave) * DAY) / VOYAGE_SECONDS), pause: false })
     voyage = { flight, path: new Voyage(flight, system) }
+    Object.assign(trip, { at: 0, goes: false })
   }
 
   // ---- the route planner ------------------------------------------------------------------
   /** Where from, where to, how fast, and how much of the way is done, 0 to 1. It stays as somebody left it. */
   const trip: Ends & { pace: Pace; at: number; /** On the way by itself. */ goes: boolean } = { from: 'earth', to: 'uranus', pace: PACES[0], at: 0, goes: false }
   const planning = () => panel?.kind === 'route'
+  /** How much of the way is done, where somebody can go along it. Elsewhere, it is always the whole way. */
+  const along = () => (layout === 'wide' && !voyage ? trip.at : 0)
+  /** The last moment for which both ends had data. */
+  let lastT = 0
   /** Both ends while there is a route on the screen. */
   const routeEnds = (): BodyId[] => (planning() ? [trip.from, trip.to] : [])
   /** The whole way by itself takes so many seconds, however long it is. */
@@ -688,6 +693,7 @@ async function start() {
     endFlash()
     if (!turned) letGo()
     Object.assign(trip, next, { pace, at, goes: false })
+    lastT = t
     if (before) camera.setMode(before)
     open({ kind: 'route' })
     if (!turned) aim()
@@ -700,8 +706,8 @@ async function start() {
     satellites.known(id)
     const { from, to } = trip
     if (id === trip[slot]) return titleBox.focus({ preventScroll: true })
-    if (id === from || id === to) return plan({ from: to, to: from })
-    plan({ from, to, [slot]: id })
+    plan(id === from || id === to ? { from: to, to: from } : { from, to, [slot]: id })
+    titleBox.querySelector<HTMLElement>(`[data-slot='${slot}']`)?.focus({ preventScroll: true })
   }
 
   function askFor(slot: 'from' | 'to') {
@@ -730,6 +736,7 @@ async function start() {
   }
   function travel(dt: number) {
     if (!trip.goes) return
+    if (layout !== 'wide') return void (trip.goes = false)
     trip.at = Math.min(1, trip.at + dt / TRAVEL_SECONDS)
     if (trip.at < 1) return
     trip.goes = false
@@ -795,12 +802,14 @@ async function start() {
     const isIn = (s: typeof a) => s !== null && Math.abs(s.x) + s.r < area.width / 2 - 24 && Math.abs(s.y) + s.r < area.height / 2 - 16
     const room = routeRoom()
     const small = !hurries() && a && b && Math.max((Math.abs(a.x - b.x) + a.r + b.r) / room.width, (Math.abs(a.y - b.y) + a.r + b.r) / room.height) < 0.35
-    if (!isIn(a) || !isIn(b) || small) aim(Math.abs(t - aimed.t) < 30)
+    // Only another date gets another direction, and not time that runs quickly.
+    if (!isIn(a) || !isIn(b) || small) aim(Math.abs(t - aimed.t) < 30 + Math.abs(rate()) / DAY)
   }
 
   /** The places on the line at the lower edge: both ends, and the orbits that it crosses. */
   function routeMarks(): Mark[] {
     const orbits = crossings(trip, t, system).map(({ id, at }) => ({ name: tr`Orbit of ${called(id)}`, km: at }))
+    if (isDeep(trip.from) || isDeep(trip.to)) orbits.length = 0
     return [{ name: info(trip.to).name, km: 1, end: true }, { name: info(trip.from).name, km: 0, end: true }, ...orbits]
   }
   /** Whether the line at the lower edge shows the route just now, instead of sizes. */
@@ -818,8 +827,16 @@ async function start() {
   /** How far somebody has come, in words. */
   function placeOnWay() {
     if (trip.at >= 1) return tr('You have arrived.')
-    const edge = planetsAt(trip, t, system)
-    if (edge) return edge.first ? tr`All planets are within the first ${sig(edge.share * 100, 1)}% of the way.` : tr`All planets are within the last ${sig(edge.share * 100, 1)}% of the way.`
+    const through = inTheWay(trip, t, system)
+    if (through) return tr`The line leads through ${called(through)}.`
+    const edge = orbitsAt(trip, t, system)
+    if (edge) {
+      // Rounded up, or the last orbit would be beyond it.
+      const size = 10 ** Math.floor(Math.log10(edge.share * 100))
+      const share = sig(Math.ceil((edge.share * 100) / size) * size, 1)
+      return edge.first ? tr`The line crosses orbits of planets only in the first ${share}% of the way.` : tr`The line crosses orbits of planets only in the last ${share}% of the way.`
+    }
+    if (isDeep(trip.from) || isDeep(trip.to)) return tr('Nothing but space in between.')
     const all = crossings(trip, t, system)
     const [last, next] = [all.findLast(({ at }) => at <= trip.at), all.find(({ at }) => at > trip.at)]
     if (last && next) return last.id === next.id ? tr`Inside the orbit of ${called(last.id)}.` : tr`Between the orbits of ${called(last.id)} and ${called(next.id)}.`
@@ -885,7 +902,9 @@ async function start() {
       else {
         const [asked, go] = asks[part.slot]
         const word = button(part.text, go, 'word')
-        word.ariaLabel = `${part.text}. ${asked}`
+        // Beside its name, or a screen reader would read the questions as parts of the sentence.
+        word.setAttribute('aria-description', asked)
+        word.dataset.slot = part.slot
         word.ariaHasPopup = 'dialog'
         name.append(word)
       }
@@ -899,7 +918,10 @@ async function start() {
       sound.play(trip.goes ? 'play' : 'pause')
       refreshTitle()
     }, 'travel')
-    const swap = mainButton('swap', tr('Swap'), () => plan({ from: trip.to, to: trip.from }))
+    const swap = mainButton('swap', tr('Swap'), () => {
+      plan({ from: trip.to, to: trip.from })
+      titleBox.querySelector<HTMLElement>('.swap')?.focus({ preventScroll: true })
+    }, 'swap')
     return {
       content: [name, far, reach.el, act(speeds, ...(layout === 'wide' ? [start] : []), swap)],
       update() {
@@ -913,12 +935,13 @@ async function start() {
         const icon = trip.goes ? 'pause' : 'play'
         if (start.dataset.icon !== icon) setIcon(start, icon)
         set(start.querySelector('span')!, trip.goes ? tr('Pause') : trip.at >= 1 ? tr('Start over') : tr('Travel'))
-        if (!trip.at) {
+        const at = along()
+        if (!at) {
           const earths = earthsBetween(trip, t, system)
-          return tell(far, tr`${formatKm(km, digits)} in a straight line, without a break.`, earths === null ? '' : tr`${formatCount(earths, Math.min(digits, 4))} Earths would fit in between.`)
+          return tell(far, tr`${formatKm(km, digits)} in a straight line, as if nothing moved.`, earths === null ? '' : earths === 1 ? tr('One Earth would fit in between.') : tr`${formatCount(earths, Math.min(digits, 4))} Earths would fit in between.`)
         }
-        const [past, left] = [trip.at, 1 - trip.at].map((share) => formatKm(km * share, Math.min(digits, 3)))
-        tell(far, trip.at >= 1 ? tr`${takes()} ${trip.pace.tail}: ${past} done.` : tr`${takes(trip.at)} ${trip.pace.tail}: ${past} done, ${left} to go.`, trip.goes ? tr`${takes()} in ${TRAVEL_SECONDS} seconds.` : placeOnWay())
+        const [past, left] = [at, 1 - at].map((share) => formatKm(km * share, Math.min(digits, 3)))
+        tell(far, at >= 1 ? tr`${takes()} ${trip.pace.tail}: ${past} done.` : tr`${takes(at)} ${trip.pace.tail}: ${past} done, ${left} to go.`, trip.goes ? tr`${takes()} in ${TRAVEL_SECONDS} seconds.` : placeOnWay())
       },
     }
   }
@@ -2066,7 +2089,7 @@ async function start() {
       t: ages || (isNow() && !flash) ? null : t, years: ages ? (passage ? yearsAt(passage.to) : yearsNow()) : null, speed: ride?.speed ?? Math.sign(gear) * speeds()[Math.abs(gear) - 1][0], paused,
       // Whoever opens a link in the middle of a moment gets to where time slows down, or it would run on and on.
       ...(slowdown && { t: slowdown.t, speed: 1, paused: slowdown.pause }),
-      route: planning() ? { from: trip.from, to: trip.to, pace: trip.pace.id, at: trip.at } : null,
+      route: planning() ? { from: trip.from, to: trip.to, pace: trip.pace.id, at: trip.at, whole: posed === 'route' } : null,
     }
   }
 
@@ -2120,8 +2143,13 @@ async function start() {
     open(way ? { kind: 'route' } : v.card && !(ages && !isAgeless(v.card)) ? cardOf(v.card) : resting(), false, details)
     camera.restore(v.mode, v.yaw, v.pitch, v.mode === 'free' ? v.km : v.km * tallness(), v.offset)
     const whole = panel?.kind === 'vista' ? vistaOf(panel.id)!.middle : undefined
+    // Where nobody has moved the view, it shows the whole way on any screen, and keeps doing that.
+    if (way?.whole) posed = 'route'
+    lastT = t
     Object.assign(settled, { at: target, offset: whole ?? (figure() ? v.offset : [0, 0, 0]), yaw: camera.yaw, pitch: camera.pitch })
     Object.assign(center, middle())
+    const missing = v.route && !way && [v.route.from, v.route.to].find((id) => system.has(id) && !system.exists(id, t))
+    if (missing) say(absence(missing, t, system).text)
   }
 
   async function share() {
@@ -2237,7 +2265,7 @@ async function start() {
     if (next) sheetBody.focus({ preventScroll: true })
     else if (inside) {
       // The button in the title was made anew.
-      const back = opener instanceof HTMLButtonElement && opener.isConnected ? opener : titleBox.querySelector<HTMLElement>('.details')
+      const back = opener instanceof HTMLButtonElement && opener.isConnected ? opener : titleBox.querySelector<HTMLElement>(opener instanceof HTMLElement && opener.dataset.slot ? `[data-slot='${opener.dataset.slot}']` : '.details')
       back?.focus()
       if (document.activeElement !== back) titleBox.focus({ preventScroll: true })
     }
@@ -2597,7 +2625,7 @@ async function start() {
     const name = thing?.name ?? route?.name
     // A ride and each stop of a tour are places too, although they have no address of their own.
     // So is the same star or constellation at other times.
-    const now = `${thing?.id ?? route?.address ?? (['ride', 'flash'].includes(about.kind) ? about.kind : '')}${about.kind === 'guide' ? ` ${guide!.step}` : ''}${about.kind === 'enterprise' ? ' enterprise' : ''}${ages ? ' ages' : ''}`
+    const now = `${thing?.id ?? route?.address ?? (['ride', 'flash'].includes(about.kind) ? about.kind : '')}${about.kind === 'guide' ? ` ${guide!.step}` : ''}${about.kind === 'enterprise' ? ' enterprise' : ''}${about.kind === 'route' ? ` ${trip.from} ${trip.to}` : ''}${ages ? ' ages' : ''}`
     if (now === addressed || !history.state) return
     addressed = now
     const address = thing ? (isMet(thing.id) ? `${home}#${thing.id}` : `${home}${addressOf(thing.id)}/`) : route ? `${home}${route.address}/` : home
@@ -3160,7 +3188,8 @@ async function start() {
       el.append(node('b', '', pace.name, node('small', '', pace.speed)), time)
       return { pace, el, time }
     })
-    const note = node('p', 'more', tr('In a straight line, as if everything stood still. Only light really travels like that.'), refs.cite(PACES.map(({ source }) => source)))
+    const low = nearGround(trip, system) !== null
+    const note = node('p', 'more', low ? tr('In a straight line, from the ground up, as if everything stood still. Only light really goes straight.') : tr('In a straight line, from middle to middle, as if everything stood still. Only light really goes straight.'), refs.cite(PACES.map(({ source }) => source)))
     const flight = trip.from === 'earth' && isGoal(trip.to) ? flightPart(trip.to, refs) : null
     refreshSheet = () => {
       const [km, digits] = [wayKm(trip, t, system), digitsOfWay(trip, t, system)]
@@ -4200,7 +4229,7 @@ async function start() {
     gauge.update(shownAt(id, awayFrom(id)), shownAt(id, isPoint(id) ? 100 : reachOf(id) * 1.05), 2 * camera.tan * MAX_HEIGHT)
   }
   function tellScale() {
-    if (strip) return gauge.say('', trip.at ? placeOnWay() : tr('Start'), '', trip.at ? formatWay((wayKm(trip, t, system) * trip.at) / trip.pace.kmS, digitsOfWay(trip, t, system)) : tr('Start'))
+    if (strip) return gauge.say('', trip.at ? placeOnWay() : '', '', trip.at ? formatWay((wayKm(trip, t, system) * trip.at) / trip.pace.kmS, digitsOfWay(trip, t, system)) : tr('Start'))
     if (ride) return gauge.say('', tr('from the Sun'))
     // Who looks at a constellation from Earth would take the width at Earth for a width in the sky.
     gauge.quiet = figure() !== null && fromHome()
@@ -4278,7 +4307,9 @@ async function start() {
     // An empty or faded hint takes no room.
     blocked = [...solid, ...titleBox.children, ...gauge.parts, ...timeline.parts].filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map(boxOf)
     // A name beside one of its lines would seem to belong to it. On a phone, so would one beside all of it.
-    if (titleBox.checkVisibility({ opacityProperty: true, visibilityProperty: true })) blocked.push(besideTitle = { ...boxOf(titleBox), ...(layout === 'tall' ? { l: 0, r: innerWidth } : {}) })
+    // The sentence of a route is as wide as the window, and what stands beside its end is free.
+    if (planning() && layout === 'wide') besideTitle = null
+    else if (titleBox.checkVisibility({ opacityProperty: true, visibilityProperty: true })) blocked.push(besideTitle = { ...boxOf(titleBox), ...(layout === 'tall' ? { l: 0, r: innerWidth } : {}) })
     signs.measure()
   }
   const middle = () => {
@@ -4498,7 +4529,7 @@ async function start() {
       search.close()
     }
     // A phone that was turned has another side to put the stars along.
-    if (posed === 'route') aim()
+    if (posed === 'route' && planning()) aim()
     else if (posed && posed === figure()?.id) stepAside(posed, 1)
   }
   addEventListener('resize', resize)
@@ -4908,15 +4939,15 @@ async function start() {
     function drawRoute(): Vec3 | null {
       const shown = routed.length > 0 && !voyage && !clean
       done.mesh.visible = shown
-      ahead.mesh.visible = shown && trip.at > 0 && trip.at < 1
+      ahead.mesh.visible = shown && along() > 0 && along() < 1
       if (!shown) return null
       const [from, to] = routed.map((id) => system.position(id, t))
       const way = sub(to, from)
       // Before somebody sets off, all of it stands out.
-      const here = add(from, scale(way, trip.at || 1))
-      stretch(done, from, scale(way, trip.at || 1), doneLine, ROUTE)
+      const here = add(from, scale(way, along() || 1))
+      stretch(done, from, scale(way, along() || 1), doneLine, ROUTE)
       if (ahead.mesh.visible) stretch(ahead, here, sub(to, here), aheadLine, ROUTE / 2)
-      return trip.at ? here : null
+      return along() ? here : null
     }
     /** A straight piece from a point. */
     function stretch(line: PathLine, from: Vec3, way: Vec3, points: Float64Array, strength: number) {
@@ -5182,14 +5213,20 @@ async function start() {
     // A route ends with the data for one of its ends, and time stands there.
     const without = routeEnds().find((id) => !system.exists(id, t))
     if (without) {
-      const { start, end } = system.span(without)
       const why = absence(without, t, system).text
-      t = t < start ? start : end
+      const there = (at: number) => routeEnds().every((id) => system.exists(id, at))
+      for (let i = 0; i < 50; i++) {
+        const half = (lastT + t) / 2
+        if (there(half)) lastT = half
+        else t = half
+      }
+      t = lastT
       paused = true
       gear = 1
       slowdown = null
       say(why)
     }
+    lastT = t
     // Outside a probe's data: let go of it instead of inventing a place for it.
     const gone = [target, selected()].find((id): id is BodyId => id !== null && id !== 'photon' && !system.exists(id, t))
     if (gone) {
@@ -5323,8 +5360,6 @@ async function start() {
         const [of, step] = [routeAt(pathname)?.guide, stopIn(hash)]
         if (of && step !== null && of.stops[step]) goTo({ entry, view: hash, guide: { id: of.id, step, open: true } })
         else show(view)
-        // On another screen, what somebody saw there may not fit.
-        if (planning()) posed = 'route'
         // Loading the page again leads back here.
         return history.replaceState(history.state, '', location.pathname + hash)
       }

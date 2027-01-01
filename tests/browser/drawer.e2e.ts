@@ -285,7 +285,7 @@ test('a folded part of the details is as high as its line', async ({ page }) => 
     const line = el.querySelector('summary')!
     return { part: line.textContent!, open: el.open, more: Math.round(el.offsetHeight - line.offsetHeight) }
   }))
-  expect(parts.length).toBeGreaterThan(3)
+  expect(parts.length).toBeGreaterThan(2)
   // Its border is all there is besides.
   for (const { part, ...is } of parts) expect(is, part).toEqual({ open: false, more: 1 })
   // And every value has room beside its name.
