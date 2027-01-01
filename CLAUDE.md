@@ -53,8 +53,8 @@ that need a smooth picture carry the tag `@local` and only run on a computer wit
 - Work per frame counts: no allocations in inner loops, nothing for what is off screen, no layout reads outside
   `measure()`. Phones are the target.
 - Comments explain a why that the code cannot say, in plain English. No history; that belongs in the commit.
-- Visible text is American English, short, in sentence case, and calm. New visible texts need an entry in `src/vi.ts`.
-  Units are metric, US units are a setting.
+- Visible text is American English, short, in sentence case, and calm. New visible texts need an entry in `src/de.ts`
+  and in `src/vi.ts`. Units are metric, US units are a setting.
 - Must work in current Chromium, Firefox and Safari, on phones from 360 px width, by keyboard, and with reduced motion.
 - No trackers, no requests to other servers. Stored in the browser are only the settings, whether the first flight was
   seen, and the files of the site itself, so that it works without a connection.

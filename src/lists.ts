@@ -1,6 +1,6 @@
 /** What stands on each shelf at a moment: in which order, and what beside each name. */
 import type { Thing } from './addresses.ts'
-import { info, isStar, moonsOf, starOf, type BodyId } from './bodies.ts'
+import { called, info, isStar, moonsOf, starOf, type BodyId } from './bodies.ts'
 import { BORDERS, borderOf } from './borders.ts'
 import counts from './data/lists-count.json' with { type: 'json' }
 import { brightness, digitsOf, formatFar, lightYears } from './facts.ts'
@@ -141,7 +141,7 @@ function craftList({ t, system }: Moment): Section[] {
   const away = (x: Thing) => system.distance(x.id as BodyId, 'sun', t)
   const row = (x: Thing): Row => {
     const planet = system.around(x.id as BodyId, t)
-    return { ...plain(x), about: planet && tr`Near ${info(planet).name}`, value: formatKm(away(x), 4) }
+    return { ...plain(x), about: planet && tr`Near ${called(planet)}`, value: formatKm(away(x), 4) }
   }
   const here = (x: Thing) => isThere(x, { t, system })
   /** Around Earth, their height says more than the way to the Sun, which is the same for all of them. */

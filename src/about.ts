@@ -61,14 +61,14 @@ function figureAbout(f: Figure, t: number, system: SolarSystem, table: StarTable
     name: f.name, kind: [tr('Constellation'), language === 'en' ? meaning(f).replace('The', 'the') : f.key].filter((x) => x).join(', '), wikipedia: f.wikipedia,
     facts: [
       fact(tr('Stars in the figure'), String(f.stars.length), 'figures'), fact(tr('Nearest'), ...far(0)), fact(tr('Farthest'), ...far(away.length - 1)),
-      ...(unknown ? [fact(tr('Distance not well known'), tr`${unknown} star${unknown > 1 ? 's' : ''}`, 'hipparcos')] : []),
+      ...(unknown ? [fact(tr('Distance not well known'), unknown > 1 ? tr`${unknown} stars` : tr`${unknown} star`, 'hipparcos')] : []),
       ...(pass ? [fact(tr('The Sun is in front of it'), tr`${monthDay(pass[0])} to ${monthDay(pass[1])}`, 'constellationBorders', 'horizons')] : []),
     ],
     more: {
       title: tr('Its stars with a name'),
       facts: order.flatMap((at, i) => {
         const star = STARS.find((s) => s.at === at)
-        return star ? [{ ...fact(star.name, ...far(i)), to: star.id }] : []
+        return star ? [{ ...fact(info(star.id).name, ...far(i)), to: star.id }] : []
       }),
     },
     notes: [

@@ -127,97 +127,131 @@ test.describe('in a browser set to Vietnamese', () => {
     // Links are the same in every language.
     expect(new URL(page.url()).pathname).toBe('/jupiter/')
   })
+})
 
-  test('everything fits on a small phone', async ({ page }) => {
+test.describe('in a browser set to German', () => {
+  test.use({ locale: 'de-DE' })
+
+  test('the page speaks German, and finds names without their marks, and the English ones', async ({ page }) => {
     await start(page)
-    // The room that a finger gets around the number of a source reaches past the edge, unseen.
-    await page.addStyleTag({ content: 'sup, #panel dd { margin-right: 0 !important } sup a:last-child { padding-right: 0 !important }' })
-    const wide = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#title, #title *, #panel, #panel *, #menu .body, #menu .body *, #labels > *, #messages *, #when, #when *, #away, #away *')]
-      .filter((el) => !el.closest('.unseen, #spoken, #title > .back > span') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0)
-      .filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline' || el.getBoundingClientRect().right > innerWidth + 1)
-      .map((el) => `${el.tagName} ${el.className} ${el.textContent!.slice(0, 40)}`))
-    for (const id of ['earth', 'uranus', 'star-arcturus', 'voyager1'] as const) {
-      await page.evaluate((id) => window.app.select(id), id)
-      await frames(page, 20)
-      await openDetails(page)
-      await frames(page, 20)
-      expect(await wide(), id).toEqual([])
-      await page.keyboard.press('Escape')
+    await expect(title(page)).toHaveText('Sonnensystem')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+    expect(await typefaces(page)).toEqual(['Oxanium'])
+    for (const [says, name] of [['erde', 'Erde'], ['milchstrasse', 'Milchstraße'], ['grosser wagen', 'Großer Bär'], ['abendstern', 'Venus'], ['neptune', 'Neptun']]) {
+      await search(page, says)
+      await expect(title(page), says).toHaveText(name)
     }
+    expect(new URL(page.url()).pathname).toBe('/neptune/')
+    await openDetails(page)
+    await expect(page.locator('#panel')).toContainText('49.528 km')
     await page.keyboard.press('Escape')
-    for (const section of ['Tours', 'Music', 'Settings', 'Controls', 'Feedback', 'About', 'Layers'] as const) {
-      await openMenu(page, section)
-      expect(await wide(), section).toEqual([])
-      await closeMenu(page)
-    }
-    await page.click('#menu-button')
-    expect(await wide(), 'the menu').toEqual([])
-    await page.keyboard.press('Escape')
-    // The longest that the clock can say, with a way back to today.
-    await page.click('#time-button')
-    for (let i = 0; i < 6; i++) await page.click('#slower')
-    expect(await wide(), 'the time').toEqual([])
-    await page.keyboard.press('Escape')
-    const sign = page.locator('#away')
-    await expect(sign).toContainText('−10 ngày mỗi giây')
-    expect(await wide(), 'the sign').toEqual([])
-    // Between the icons for the search and for the time.
-    const [left, right] = [(await page.locator('#find-button svg').boundingBox())!, (await sign.boundingBox())!]
-    expect(left.x + left.width).toBeLessThan(right.x)
-    // The longest that the scale can say.
-    await page.keyboard.press('g')
-    const flag = page.locator('#scale .flag p')
-    await expect(flag).toHaveText('20.000 năm ánh sáng')
-    await expect(page.locator('#scale.small')).toHaveCount(1, { timeout: 20_000 })
-    await frames(page, 10)
-    const [length, edge] = await flag.locator('b').evaluate((el) => [el.getBoundingClientRect(), innerWidth] as const)
-    expect(length.right).toBeLessThanOrEqual(edge)
-    expect(length.left).toBeGreaterThan(edge / 2)
-    // In the row, the names stand in a column with room for a finger, in the order of the planets, and lines lead there.
-    await page.keyboard.press('4')
-    await expect(title(page)).toHaveText('Kích thước')
-    // Each goes to its place when it is drawn next.
-    await expect.poll(async () => (await page.locator('#labels').getByText('Mặt Trời', { exact: true }).boundingBox())?.x ?? 0).toBeGreaterThan(180)
-    const boxes = []
-    for (const name of ['Mặt Trời', 'Sao Thủy', 'Sao Kim', 'Trái Đất', 'Sao Hỏa', 'Sao Mộc', 'Sao Thổ', 'Sao Thiên Vương', 'Sao Hải Vương', 'Sao Diêm Vương']) {
-      // Below the last one stands what it is.
-      const label = page.locator('#labels').getByText(name, { exact: name !== 'Sao Diêm Vương' })
-      await expect(label).toBeVisible()
-      boxes.push((await label.boundingBox())!)
-    }
-    for (const [i, box] of boxes.entries()) {
-      expect(box.x + box.width).toBeLessThanOrEqual(360)
-      if (i) expect(box.x).toBeCloseTo(boxes[0].x, 0)
-      // Closer than this, a finger would hit two of them. Farther apart, Jupiter's would stand beside Saturn.
-      if (i) expect(box.y - boxes[i - 1].y).toBeGreaterThan(27)
-    }
-    const { x, y, radius } = await place(page, 'earth')
-    const from = await page.locator('.leaders .line').evaluateAll((all) => all.filter((el) => (el as SVGElement).style.display === '').map((el) => el.getAttribute('d')!.match(/^M([\d.]+) ([\d.]+)/)!.slice(1).map(Number)))
-    expect(from.length).toBe(10)
-    expect(Math.min(...from.map(([fx, fy]) => Math.hypot(fx - x - radius, fy - y)))).toBeLessThan(8)
-    await page.setViewportSize({ width: 390, height: 844 })
-    await expect.poll(() => page.locator('#labels').getByText('Sao Hải Vương', { exact: true }).evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(390)
+    await openMenu(page, 'Settings')
+    await page.locator('summary', { hasText: 'Sprache (Language)' }).click()
+    await expect(page.getByRole('radio', { name: 'Deutsch' })).toBeChecked()
   })
 })
 
+// Names and sentences are longer there than in English.
+for (const { locale, slowest, longest, sizes, names } of [
+  { locale: 'vi-VN', slowest: '−10 ngày mỗi giây', longest: '20.000 năm ánh sáng', sizes: 'Kích thước', names: ['Mặt Trời', 'Sao Thủy', 'Sao Kim', 'Trái Đất', 'Sao Hỏa', 'Sao Mộc', 'Sao Thổ', 'Sao Thiên Vương', 'Sao Hải Vương', 'Sao Diêm Vương'] },
+  { locale: 'de-DE', slowest: '−10 Tage pro Sekunde', longest: '20.000 Lichtjahre', sizes: 'Größen', names: ['Sonne', 'Merkur', 'Venus', 'Erde', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptun', 'Pluto'] },
+]) {
+  test.describe(`on a small phone in ${locale}`, () => {
+    test.use({ locale, viewport: { width: 360, height: 640 } })
+
+    test('everything fits', async ({ page }) => {
+      await start(page)
+      // The room that a finger gets around the number of a source reaches past the edge, unseen.
+      await page.addStyleTag({ content: 'sup, #panel dd { margin-right: 0 !important } sup a:last-child { padding-right: 0 !important }' })
+      const wide = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#title, #title *, #panel, #panel *, #menu .body, #menu .body *, #labels > *, #messages *, #when, #when *, #away, #away *')]
+        .filter((el) => !el.closest('.unseen, #spoken, #title > .back > span') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0)
+        .filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline' || el.getBoundingClientRect().right > innerWidth + 1)
+        .map((el) => `${el.tagName} ${el.className} ${el.textContent!.slice(0, 40)}`))
+      for (const id of ['earth', 'uranus', 'star-arcturus', 'voyager1'] as const) {
+        await page.evaluate((id) => window.app.select(id), id)
+        await frames(page, 20)
+        await openDetails(page)
+        await frames(page, 20)
+        expect(await wide(), id).toEqual([])
+        await page.keyboard.press('Escape')
+      }
+      await page.keyboard.press('Escape')
+      for (const section of ['Tours', 'Music', 'Settings', 'Controls', 'Feedback', 'About', 'Layers'] as const) {
+        await openMenu(page, section)
+        expect(await wide(), section).toEqual([])
+        await closeMenu(page)
+      }
+      await page.click('#menu-button')
+      expect(await wide(), 'the menu').toEqual([])
+      await page.keyboard.press('Escape')
+      // The longest that the clock can say, with a way back to today.
+      await page.click('#time-button')
+      for (let i = 0; i < 6; i++) await page.click('#slower')
+      expect(await wide(), 'the time').toEqual([])
+      await page.keyboard.press('Escape')
+      const sign = page.locator('#away')
+      await expect(sign).toContainText(slowest)
+      expect(await wide(), 'the sign').toEqual([])
+      // Between the icons for the search and for the time.
+      const [left, right] = [(await page.locator('#find-button svg').boundingBox())!, (await sign.boundingBox())!]
+      expect(left.x + left.width).toBeLessThan(right.x)
+      // The longest that the scale can say.
+      await page.keyboard.press('g')
+      const flag = page.locator('#scale .flag p')
+      await expect(flag).toHaveText(longest)
+      await expect(page.locator('#scale.small')).toHaveCount(1, { timeout: 20_000 })
+      await frames(page, 10)
+      const [length, edge] = await flag.locator('b').evaluate((el) => [el.getBoundingClientRect(), innerWidth] as const)
+      expect(length.right).toBeLessThanOrEqual(edge)
+      expect(length.left).toBeGreaterThan(edge / 2)
+      // In the row, the names stand in a column with room for a finger, in the order of the planets, and lines lead there.
+      await page.keyboard.press('4')
+      await expect(title(page)).toHaveText(sizes)
+      // Each goes to its place when it is drawn next.
+      await expect.poll(async () => (await page.locator('#labels').getByText(names[0], { exact: true }).boundingBox())?.x ?? 0).toBeGreaterThan(180)
+      const boxes = []
+      for (const name of names) {
+        // Below the last one stands what it is.
+        const label = page.locator('#labels').getByText(name, { exact: name !== names[9] })
+        await expect(label).toBeVisible()
+        boxes.push((await label.boundingBox())!)
+      }
+      for (const [i, box] of boxes.entries()) {
+        expect(box.x + box.width).toBeLessThanOrEqual(360)
+        if (i) expect(box.x).toBeCloseTo(boxes[0].x, 0)
+        // Closer than this, a finger would hit two of them. Farther apart, Jupiter's would stand beside Saturn.
+        if (i) expect(box.y - boxes[i - 1].y).toBeGreaterThan(27)
+      }
+      const { x, y, radius } = await place(page, 'earth')
+      const from = await page.locator('.leaders .line').evaluateAll((all) => all.filter((el) => (el as SVGElement).style.display === '').map((el) => el.getAttribute('d')!.match(/^M([\d.]+) ([\d.]+)/)!.slice(1).map(Number)))
+      expect(from.length).toBe(10)
+      expect(Math.min(...from.map(([fx, fy]) => Math.hypot(fx - x - radius, fy - y)))).toBeLessThan(8)
+      await page.setViewportSize({ width: 390, height: 844 })
+      await expect.poll(() => page.locator('#labels').getByText(names[8], { exact: true }).evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(390)
+    })
+  })
+}
+
 test('another language of the browser gets English', async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ locale: 'de-DE', baseURL, storageState: { cookies: [], origins: [{ origin: baseURL!, localStorage: [{ name: 'settings', value: '{"intro":false}' }] }] } })
+  const context = await browser.newContext({ locale: 'fr-FR', baseURL, storageState: { cookies: [], origins: [{ origin: baseURL!, localStorage: [{ name: 'settings', value: '{"intro":false}' }] }] } })
   const page = await context.newPage()
   await start(page)
   await expect(title(page)).toHaveText('Solar System')
   await context.close()
 })
 
-test('every short word below an icon has room in Vietnamese', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ language: 'vi', intro: false })))
-  await start(page)
-  for (const [width, height] of [[1280, 800], [360, 661], [600, 400]]) {
-    await page.setViewportSize({ width, height })
-    await frames(page)
-    const tight = await page.locator('#bar [data-icon]').filter({ visible: true }).evaluateAll((all) => all.filter((el) => {
-      const [box, word] = [el.getBoundingClientRect(), el.querySelector('small, span')!.getBoundingClientRect()]
-      return word.left < box.left || word.right > box.right || word.left < 0 || word.right > innerWidth
-    }).map((el) => el.textContent))
-    expect(tight).toEqual([])
-  }
-})
+for (const language of ['vi', 'de']) {
+  test(`every short word below an icon has room in ${language}`, async ({ page }) => {
+    await page.addInitScript((language) => localStorage.setItem('settings', JSON.stringify({ language, intro: false })), language)
+    await start(page)
+    for (const [width, height] of [[1280, 800], [360, 661], [600, 400]]) {
+      await page.setViewportSize({ width, height })
+      await frames(page)
+      const tight = await page.locator('#bar [data-icon]').filter({ visible: true }).evaluateAll((all) => all.filter((el) => {
+        const [box, word] = [el.getBoundingClientRect(), el.querySelector('small, span')!.getBoundingClientRect()]
+        return word.left < box.left || word.right > box.right || word.left < 0 || word.right > innerWidth
+      }).map((el) => el.textContent))
+      expect(tight).toEqual([])
+    }
+  })
+}

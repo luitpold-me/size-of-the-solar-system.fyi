@@ -979,7 +979,7 @@ export function borderFacts({ id, planet, unit, least }: Border, system: SolarSy
     const [first] = source
     return [
       { label: tr('From the center toward the Sun'), value: tr`About ${formatKm(nose * unit, 2)}`, source },
-      { label: tr`In radii of ${info(planet).name}`, value: tr`About ${sig(nose, 3)}`, source },
+      { label: tr`In radii of ${called(planet)}`, value: tr`About ${sig(nose, 3)}`, source },
       ...(range ? [{ label: range[0], value: range[1], source: [first] }] : []),
       { label: tr('Measured by'), value: by, source: [first] },
     ]
@@ -1151,7 +1151,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   const b = physical(id)!
   const parent = info(id).parent
   const motion: Note[] = b.falls ? [{
-    text: tr`Between positions from JPL that lie years apart, its motion is calculated here, with the pull of ${info(parent!).name} and its large moons, the Sun, and the other giant planets.`,
+    text: tr`Between positions from JPL that lie years apart, its motion is calculated here, with the pull of ${called(parent!)} and its large moons, the Sun, and the other giant planets.`,
     source: ['horizons', 'laskar', GRAVITY[parent!]!],
   }] : []
   if (!b.radii) return [
@@ -1159,7 +1159,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
     ...(b.falls ? [{ text: tr('JPL does not say how certain this position is. Some moons like this were seen so briefly that they count as lost.'), source: ['horizons', 'lostMoons'] } as Note] : []),
   ]
   const map = MAPS[id]
-  const percent = (x: number) => `${sig(x * 100, x < 1 ? 2 : 3)}%`
+  const percent = (x: number) => tr`${sig(x * 100, x < 1 ? 2 : 3)}%`
   const measured = [...new Set([b.from.albedo!, b.from.color ?? b.from.albedo!])]
   if (map) {
     const { text, source, gap = (share) => tr`The plain part, ${share} of the surface, is where no good picture exists.` } = SURFACES[id]!
@@ -1177,7 +1177,7 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   if (EGGS[id]) notes.push(EGGS[id])
   notes.push(...more)
   if (WITH_DOTS.has(id)) notes.push({ text: tr('Moons whose size nobody has measured are dots. These appear from farther away, unless small bodies are switched off among the layers, and mark places, not sizes or brightnesses.'), source: ['horizons'] })
-  if (b.faces) notes.push({ text: tr`A steady rotation would not keep it facing ${info(parent!).name} exactly. So only its axis is from the published one, and the side that faces ${info(parent!).name} follows from its position.`, source: [b.from.spin!, 'horizons'] })
+  if (b.faces) notes.push({ text: tr`A steady rotation would not keep it facing ${called(parent!)} exactly. So only its axis is from the published one, and the side that faces ${called(parent!)} follows from its position.`, source: [b.from.spin!, 'horizons'] })
   const shape = SHAPES[id]
   if (shape) {
     // One digit would turn 14 km into 10.
@@ -1198,7 +1198,7 @@ export const nightNotes = (id: BodyId): Note[] => [
   ...(MAPS[id]?.lights ? [{ text: tr('Its lights are those of 2016, brightened far more. NASA’s map of them has no color.'), source: ['nightLights'] } as Note] : []),
 ]
 
-export const formatAu = (km: number) => `${sig(km / AU_KM)} au`
+export const formatAu = (km: number) => tr`${sig(km / AU_KM)} au`
 
 export function formatDuration(seconds: number) {
   if (seconds < 1e-6) return `${sig(seconds * 1e9, 3)} ns`
@@ -1292,7 +1292,7 @@ function starSize(id: BodyId, all: boolean, measured: SourceId): Fact[] {
   const km = (radius: number) => formatKm(2 * radius, digits)
   // White dwarfs are as small as planets.
   const next = radii[0] < 0.05 * radiusOf('sun') ? 'earth' : 'sun'
-  const times = tr`${sig(radii[0] / radiusOf(next), digits)} times ${next === 'sun' ? tr('the Sun') : tr('Earth')}`
+  const times = tr`${sig(radii[0] / radiusOf(next), digits)} times ${called(next)}`
   const flat = radii[2] < radii[0]
   const source = [from!.size!, measured]
   return [
@@ -1452,7 +1452,7 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
   const { then } = FLIGHTS[id] ?? {}
   /** Where the positions are from. */
   const places: SourceId[] = then && toUnix(t) * 1000 >= Date.parse(`${then.from} UTC`) ? [then.by, 'horizons'] : ['horizons']
-  if (parent) (parent === 'earth' ? addMain : add)(tr`From ${info(parent).name}`, formatKm(system.distance(id, parent, t)), ...places)
+  if (parent) (parent === 'earth' ? addMain : add)(tr`From ${called(parent)}`, formatKm(system.distance(id, parent, t)), ...places)
   /** Astronomers count in au, most others do not. */
   const far = (label: string, km: number, au: boolean, main: boolean) => (main ? addMain : add)(label, `${formatKm(km)}${all && au ? ` (${formatAu(km)})` : ''}`, ...places, ...(all ? ['au' as const] : []))
   if (id !== 'sun' && (all || !parent || isProbe(id))) far(tr('From the Sun'), system.distance(id, 'sun', t), true, id === 'earth')
@@ -1469,7 +1469,7 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
     addMain(tr`By car at ${CAR.speed}`, roughly(d / CAR.kmS), ...places, CAR.source)
   }
   const speed = id === 'sun' || !(all || isProbe(id)) ? null : system.speed(id, t, parent)
-  if (speed !== null) (isProbe(id) ? addMain : add)(parent ? tr`Speed around ${info(parent).name}` : isProbe(id) ? tr('Speed relative to the Sun') : tr('Speed around the Sun'), formatSpeed(speed), ...places)
+  if (speed !== null) (isProbe(id) ? addMain : add)(parent ? tr`Speed around ${called(parent)}` : isProbe(id) ? tr('Speed relative to the Sun') : tr('Speed around the Sun'), formatSpeed(speed), ...places)
   if (isProbe(id)) {
     const { launched, by } = FLIGHTS[id]!
     const { model } = info(id)
@@ -1506,12 +1506,12 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
   if (b.spinDays) {
     const locked = parent && b.orbitDays && Math.abs(Math.abs(b.spinDays) / b.orbitDays - 1) < 1e-3
     // The sign of the period does not say it: the models count the north pole of small bodies in another way than that of planets.
-    const how = locked ? tr`, always facing ${info(parent).name}` : tilt !== null && tilt > 90 ? tr(', backward') : ''
+    const how = locked ? tr`, always facing ${called(parent)}` : tilt !== null && tilt > 90 ? tr(', backward') : ''
     add(tr(b.spinLabel ?? 'One rotation'), formatDuration(Math.abs(b.spinDays) * 86400) + how, from.spin!)
   }
   // Most axes of small bodies were worked out from Earth, and are only known to a few degrees.
   if (tilt !== null) add(tr('Tilt of its axis'), `${info(id).kind === 'Planet' ? sig(tilt, tilt < 1 ? 1 : 3) : Math.round(tilt)}°`, AXIS_FROM[id] ?? from.spin!, 'horizons')
-  if (b.orbitDays) add(parent ? tr`One orbit of ${info(parent).name}` : tr('One orbit'), formatDuration(b.orbitDays * 86400), from.orbit!)
+  if (b.orbitDays) add(parent ? tr`One orbit of ${called(parent)}` : tr('One orbit'), formatDuration(b.orbitDays * 86400), from.orbit!)
   const count = id === 'earth' && orbitersAt(toUnix(t))
   if (count) add(tr('Tracked around it'), tr`${n0.format(count.all)} objects, ${n0.format(count.satellites)} of them satellites, working or not`, 'satcat', 'gcat')
   // Some were lost and found again. Then each name comes with its own year.

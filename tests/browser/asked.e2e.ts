@@ -31,7 +31,7 @@ test('Pluto ends the row of sizes as a dwarf planet, and leads to the others', a
 
 test.describe('on a small phone', () => {
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true })
-  for (const language of ['en', 'vi']) test(`every name of the row has room, in ${language}`, async ({ page }) => {
+  for (const language of ['en', 'vi', 'de']) test(`every name of the row has room, in ${language}`, async ({ page }) => {
     await page.addInitScript((language) => localStorage.setItem('settings', JSON.stringify({ intro: false, language })), language)
     await page.goto('/sizes/')
     await page.waitForFunction(() => window.app?.places.length === 10 && window.app.complete)
@@ -49,7 +49,7 @@ test.describe('on a small phone', () => {
   })
 })
 
-for (const [language, width, height] of [['en', 900, 420], ['vi', 900, 420], ['en', 1000, 450], ['vi', 1280, 600]] as const) {
+for (const [language, width, height] of [['en', 900, 420], ['vi', 900, 420], ['en', 1000, 450], ['vi', 1280, 600], ['de', 900, 420], ['de', 1000, 450]] as const) {
   test(`in a low window, the names of the row keep clear of each other and of all else: ${width} x ${height}, ${language}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.addInitScript((language) => localStorage.setItem('settings', JSON.stringify({ intro: false, language })), language)
@@ -114,6 +114,8 @@ test('other words for it lead there, too', async ({ page }) => {
 
 test('a line marks north where poles are known, once somebody asks for it', async ({ page }) => {
   const north = page.locator('#north')
+  // At some times of the day, the name of a space station stands beside the line.
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, names: false, probes: false })))
   await start(page, 'free')
   await goTo(page, 'earth')
   await expect(north).toBeHidden()

@@ -78,7 +78,7 @@ import { firstFlight } from './tour.ts'
 import { Voyage, isGoal, nextFlight, type Transfer } from './transfer.ts'
 import { References, button, closer, feedbackLink, glyph, iconButton, link, mainButton, node, setIcon, type IconName } from './ui.ts'
 import { vistaOf, type Vista, type VistaId } from './vistas.ts'
-import { language, locale, tr } from './words.ts'
+import { inLowerCase, language, locale, tr } from './words.ts'
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 const canvas = $<HTMLCanvasElement>('#view')
@@ -365,7 +365,7 @@ async function start() {
     const speed = speeds()[Math.abs(gear) - 1][1]
     if (paused) return tr('Paused')
     if (ride) return ride.speed === 1 ? '' : tr`${ride.speed}× real time`
-    return gear < 0 ? tr`Backward: ${speed.toLowerCase()}` : gear > 1 || ages ? speed : ''
+    return gear < 0 ? tr`Backward: ${inLowerCase(speed)}` : gear > 1 || ages ? speed : ''
   }
   /** The clock only shows minutes, and on a slow device, a picture can take seconds. */
   const isNow = () => !ages && !paused && !ride && gear === 1 && Math.abs(t - now()) * DAY < 30
@@ -1672,7 +1672,7 @@ async function start() {
   /** Its goal, and where a light comes past on the way there: the Sun and the orbits of the planets. Those first that most people look for. */
   function wayOf({ to, direction, startKm, seconds, t0 }: Ride) {
     const goal = { name: info(to).name, km: startKm + seconds * C_KM_S }
-    const orbits = BODIES.filter((b) => b.kind === 'Planet' && b.id !== to).map((b) => ({ id: b.id, name: tr`Orbit of ${b.name}`, km: system.orbitToward(b.id, direction, t0) }))
+    const orbits = BODIES.filter((b) => b.kind === 'Planet' && b.id !== to).map((b) => ({ id: b.id, name: tr`Orbit of ${called(b.id)}`, km: system.orbitToward(b.id, direction, t0) }))
     return [goal, { name: tr('Sun'), km: 0 }, ...orbits.filter((o) => o.km < goal.km * 0.98).sort((a, b) => Number(b.id === 'earth') - Number(a.id === 'earth'))]
   }
 
@@ -2553,7 +2553,7 @@ async function start() {
             const eye = eyeInSpace()
             const { id, km } = (length(eye) < orbitKm('neptune') ? BODIES.filter((b) => b.id === 'sun' || b.kind === 'Planet') : [info('sun')])
               .map((b) => toSurface(b.id, eye)).reduce((a, b) => (b.km < a.km ? b : a))
-            return tell(far, tr`${formatKm(km)} to ${called(id)}`, lightNeeds(km))
+            return tell(far, tr`${formatKm(km)} to ${called(id)}.`, lightNeeds(km))
           }
           tell(far, `${pixel()}.${(2 * radiusOf('sun') * innerHeight) / camera.height < 1 ? tr(' Even the Sun is smaller.') : ''}`)
         },
@@ -4910,7 +4910,7 @@ async function start() {
       const pace = passage ? '' : paceNow()
       set(clockSpeeds[0], pace || tr('Real time'))
       // Beside the ruler of a phone, there is no room for more.
-      set(clockSpeeds[1], gear < -1 && !paused ? `−${speeds()[-gear - 1][1].toLowerCase()}` : pace)
+      set(clockSpeeds[1], gear < -1 && !paused ? `−${inLowerCase(speeds()[-gear - 1][1])}` : pace)
       // The button with the clock is silent, or it would never stop.
       if (!passage && pace !== heard.pace) {
         heard.pace = pace
