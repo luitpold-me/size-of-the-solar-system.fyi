@@ -20,7 +20,7 @@ export interface Pace {
 export const CAR: Pace = { id: 'car', name: tr('By car'), verb: tr('Driving'), tail: tr('by car'), speed: formatHourly(130), kmS: 130 / 3600, source: 'autobahn' }
 /** Speeds that people know, and the fastest there are, as their sources give them. */
 export const PACES: Pace[] = [
-  { id: 'foot', name: tr('On foot'), verb: tr('Walking'), tail: tr('on foot'), speed: us ? tr('3.1 mph') : tr('1.4 m/s'), kmS: 0.0014, source: 'walking' },
+  { id: 'foot', name: tr('On foot'), verb: tr('Walking'), tail: tr('on foot'), speed: us ? tr('3.1 mph') : formatHourly(5), kmS: 5 / 3600, source: 'walking' },
   { id: 'motorbike', name: tr('By motorbike'), verb: tr('Riding a motorbike'), tail: tr('by motorbike'), speed: tr`${formatHourly(60)}, country roads in Vietnam`, kmS: 60 / 3600, source: 'motorbike' },
   CAR,
   { id: 'jet', name: tr('By jet'), verb: tr('Flying in a jet'), tail: tr('by jet'), speed: `Airbus A380, ${formatHourly(903)}`, kmS: 903 / 3600, source: 'a380' },

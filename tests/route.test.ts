@@ -55,7 +55,7 @@ describe('how long it takes', () => {
 
 test('the sentence has four parts that are not only words', () => {
   const parts = sentence(way('earth', 'moon'), PACES[0].verb, '8.5 years')
-  expect(parts).toEqual([{ slot: 'pace', text: 'Walking' }, ' from ', { slot: 'from', text: 'Earth' }, ' to the ', { slot: 'to', text: 'Moon' }, ' takes ', { slot: 'takes', text: '8.5 years' }, '.'])
+  expect(parts).toEqual([{ slot: 'pace', text: 'Walking' }, '\nfrom ', { slot: 'from', text: 'Earth' }, '\nto the ', { slot: 'to', text: 'Moon' }, '\ntakes ', { slot: 'takes', text: '8.5 years' }, '.'])
 })
 
 describe('what the way comes past', () => {

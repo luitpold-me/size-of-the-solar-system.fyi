@@ -43,9 +43,12 @@ export function digitsOf(ends: Ends, t: number, system: SolarSystem) {
 
 /** From so many years on, there is a word for them. One of them has a form of its own in other languages. */
 const MILLION = 1e6 * 365.25 * 86400
-/** How long the way takes. Walking to a star takes longer than there has been a universe, and nobody counts those zeros. */
-export function formatWay(seconds: number, digits = 3) {
-  const few = Math.min(3, digits)
+/** How long the way takes, with so many digits `at most`. Walking to a star takes longer than there has been a universe, and nobody counts those zeros. */
+export function formatWay(seconds: number, digits = 3, most = 3) {
+  const few = Math.min(most, digits)
+  // Nobody plans days of walking to the minute.
+  const days = sig(seconds / 86400, few)
+  if (seconds >= 86400 && seconds < 9.5 * 86400) return days === '1' ? tr('1 day') : tr`${days} days`
   if (Number((seconds / MILLION).toPrecision(few)) < 1) return roughly(seconds, few)
   const millions = Number((seconds / MILLION).toPrecision(few))
   const count = (size: number) => sig(millions / size, few)
@@ -72,9 +75,9 @@ function namedIn(slot: Slot, id: BodyId) {
   const [whole, { name }] = [called(id), info(id)]
   return whole.includes(name) ? whole.replace(name, () => marked(slot, name)) : marked(slot, whole)
 }
-/** The parts of the sentence in the order of the language: words, and what can be picked. */
+/** The parts of the sentence in the order of the language: words, and what can be picked. Where lines are short, each `\n` begins a new one. */
 export function sentence({ from, to }: Ends, pace: string, takes: string): (string | { slot: Slot; text: string })[] {
-  const all = tr`${marked('pace', pace)} from ${namedIn('from', from)} to ${namedIn('to', to)} takes ${marked('takes', takes)}.`
+  const all = tr`${marked('pace', pace)}\nfrom ${namedIn('from', from)}\nto ${namedIn('to', to)}\ntakes ${marked('takes', takes)}.`
   return all.split(/([\ue000-\ue003][^\ue010]*\ue010)/).filter(Boolean).map((part) => {
     const slot = SLOTS[part.charCodeAt(0) - OPEN]
     return slot ? { slot, text: part.slice(1, -1) } : part

@@ -812,8 +812,7 @@ test('buttons begin where the plates above them do, and show what is pressed', a
     await page.setViewportSize({ width, height })
     await page.evaluate(() => window.app.select('saturn'))
     await expect(title(page)).toHaveText('Saturn')
-    // On a phone, the arrow stands before the name.
-    const [name, words, button] = await page.locator(`#title ${width < 941 ? '.back svg' : '.huge'}, #title .far, #title .act > :first-child`).evaluateAll((all) => all.map((el) => el.getBoundingClientRect().left))
+    const [name, words, button] = await page.locator('#title .huge, #title .far, #title .act > :first-child').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().left))
     expect(Math.abs(words - button)).toBeLessThan(1)
     expect(Math.abs(name - button)).toBeLessThan(1)
     // What is not white has an outline, because space is black, too.

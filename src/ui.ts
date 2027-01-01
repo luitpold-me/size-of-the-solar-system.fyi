@@ -108,12 +108,8 @@ export function onward() {
   return el
 }
 
-/** Closes a sheet. On a phone, where that lies at the bottom, an arrow leads back to what was there before. */
-export function closer(onClick: () => void) {
-  const el = iconButton('close', tr('Close'), onClick, 'close')
-  el.insertAdjacentHTML('beforeend', icon('back'))
-  return el
-}
+/** Closes a sheet. */
+export const closer = (onClick: () => void) => iconButton('close', tr('Close'), onClick, 'close')
 
 /** The main action, with an icon before its words. */
 export function mainButton(name: IconName, words: string, onClick: () => void, className = 'go') {

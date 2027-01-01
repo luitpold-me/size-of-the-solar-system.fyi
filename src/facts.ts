@@ -1222,7 +1222,8 @@ export const lightTime = (km: number, digits = 3) => roughly(km / C_KM_S, digits
 /** Nobody needs months of travel to the hour, so long times are rounded. */
 export function roughly(seconds: number, digits = 3) {
   const days = seconds / 86400
-  return days > 365.25 ? tr`${sig(days / 365.25, digits)} years` : days > 9 ? tr`${sig(days, digits)} days` : formatDuration(days * 86400)
+  const years = sig(days / 365.25, digits)
+  return days > 365.25 ? (years === '1' ? tr('1 year') : tr`${years} years`) : days > 9 ? tr`${sig(days, digits)} days` : formatDuration(days * 86400)
 }
 
 const G = 6.6743e-20 // km^3 kg^-1 s^-2, CODATA 2022

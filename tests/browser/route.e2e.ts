@@ -26,25 +26,25 @@ async function inView(page: Page, id: string) {
 
 test('the words of the sentence are its controls', async ({ page }) => {
   await plan(page)
-  await expect(title(page)).toHaveText('Walking from Earth to Saturn takes 31,300 years.')
-  await expect(page.locator('#title')).toContainText('1.385 billion km in a straight line, as if nothing moved.')
+  await expect(title(page)).toHaveText('Walking from Earth to Saturn takes 31,600 years.')
+  await expect(page.locator('#title')).toContainText('1.385 billion km in a straight line, if nothing moved.')
   for (const id of ['earth', 'saturn']) expect(await inView(page, id), id).toBe(true)
   // How fast.
   await word(page, 'Walking').click()
   await page.locator('#panel').getByRole('button', { name: /By motorbike/ }).click()
-  await expect(title(page)).toHaveText(/^Riding a motorbike from Earth to Saturn takes 2,630 years\.$/)
+  await expect(title(page)).toHaveText(/^Riding a motorbike\sfrom Earth\sto Saturn\stakes 2,630 years\.$/)
   // Where to.
   await word(page, 'Saturn').click()
   await page.keyboard.type('uranus')
   await page.keyboard.press('Enter')
-  await expect(title(page)).toHaveText(/^Riding a motorbike from Earth to Uranus takes \d,\d\d0 years\.$/)
+  await expect(title(page)).toHaveText(/^Riding a motorbike\sfrom Earth\sto Uranus\stakes \d,\d\d0 years\.$/)
   // Where from, and what is already at the other end changes places.
   await word(page, 'Earth').click()
   await page.keyboard.type('uranus')
   await page.keyboard.press('Enter')
-  await expect(title(page)).toHaveText(/^Riding a motorbike from Uranus to Earth takes/)
+  await expect(title(page)).toHaveText(/^Riding a motorbike\sfrom Uranus\sto Earth\stakes/)
   await button(page, 'Swap').click()
-  await expect(title(page)).toHaveText(/^Riding a motorbike from Earth to Uranus takes/)
+  await expect(title(page)).toHaveText(/^Riding a motorbike\sfrom Earth\sto Uranus\stakes/)
 })
 
 test('only places can be picked, and no region or picture in the sky', async ({ page }) => {
@@ -61,12 +61,21 @@ test('closest and farthest are dates to go to, and back', async ({ page }) => {
   const near = page.getByRole('button', { name: /^Closest/ })
   await expect(near).toContainText(/55\.\d+ million km/)
   await near.click()
-  await expect(page.locator('#title')).toContainText(/^.*55\.\d+ million km in a straight line/)
+  await expect(page.locator('#title')).toContainText(/55\.\d+ million km in a straight line/)
   await expect(near).toHaveAttribute('aria-pressed', 'true')
   await frames(page)
   for (const id of ['earth', 'mars']) expect(await inView(page, id), id).toBe(true)
   await page.getByRole('button', { name: /^Farthest/ }).click()
   await expect(page.locator('#title')).toContainText(/40\d\.?\d* million km in a straight line/)
+  // Today keeps its place on the line, and leads back.
+  const today = page.locator('#title .today')
+  const [mark, line, now] = await Promise.all(['.rail > i:not(.tick)', '.rail', '.rail > .tick'].map((part) => page.locator(`#title ${part}`).evaluate((el) => el.getBoundingClientRect().right)))
+  expect(Math.abs(mark - line)).toBeLessThan(2)
+  expect(now).toBeLessThan(line - 20)
+  await expect(today).toHaveAttribute('aria-pressed', 'false')
+  await today.click()
+  await expect(today).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#title')).not.toContainText(/40\d\.?\d* million km in a straight line/)
 })
 
 test('the line at the lower edge is the way, by keyboard and by hand', async ({ page }) => {
@@ -81,7 +90,7 @@ test('the line at the lower edge is the way, by keyboard and by hand', async ({ 
   await page.mouse.down()
   await page.mouse.move(box.x + box.width / 2, box.y + 10, { steps: 4 })
   await page.mouse.up()
-  await expect(page.locator('#title')).toContainText(/15,700 years on foot: 692 million km done, 692 million km to go\./)
+  await expect(page.locator('#title')).toContainText(/15,800 years on foot: 692 million km done, 692 million km to go\./)
   await expect(page.locator('#title')).toContainText(/Jupiter/)
   await expect(page.locator('#craft')).toBeVisible()
 })
@@ -93,20 +102,20 @@ test('a link, the history, and the address lead to the same route', async ({ pag
   await expect(title(page)).toHaveText(/^Traveling at light speed/)
   // Another goal is another place, and so is another thing.
   await button(page, 'Swap').press('Enter')
-  await expect(title(page)).toHaveText(/^Traveling at light speed from Saturn to Earth/)
+  await expect(title(page)).toHaveText(/^Traveling at light speed\sfrom Saturn\sto Earth/)
   await expect(button(page, 'Swap')).toBeFocused()
   await page.goBack()
-  await expect(title(page)).toHaveText(/^Traveling at light speed from Earth to Saturn/)
+  await expect(title(page)).toHaveText(/^Traveling at light speed\sfrom Earth\sto Saturn/)
   await page.evaluate(() => window.app.select('mars'))
   await expect(title(page)).toHaveText('Mars')
   await page.goBack()
-  await expect(title(page)).toHaveText(/^Traveling at light speed from Earth to Saturn/)
+  await expect(title(page)).toHaveText(/^Traveling at light speed\sfrom Earth\sto Saturn/)
   // Without the history, which would bring back that one.
   await page.goto('about:blank')
   await page.goto('/route/')
-  await expect(title(page)).toHaveText(/^Walking from Earth to Uranus takes 6\d,\d00 years\.$/)
+  await expect(title(page)).toHaveText(/^Walking\sfrom Earth\sto Uranus\stakes 6\d,\d00 years\.$/)
   await page.goto('/#at=sun&view=free&km=5e9&turn=1,40&route=star-sirius&goal=titan&pace=parker&along=0.5')
-  await expect(title(page)).toHaveText(/^Flying like Parker Solar Probe from Sirius to Titan takes 13,\d00 years\.$/)
+  await expect(title(page)).toHaveText(/^Flying like Parker Solar Probe\sfrom Sirius\sto Titan\stakes 13,\d00 years\.$/)
   await expect(page.locator('#title')).toContainText('The line crosses orbits of planets only in the last')
 })
 
@@ -145,7 +154,7 @@ test('the button goes along the way by itself, and a real flight takes its place
   await button(page, 'Travel').click()
   await button(page, 'Compare all speeds').click()
   await page.getByRole('button', { name: 'Watch this flight' }).click()
-  await expect(page.locator('#title')).toContainText('as if nothing moved')
+  await expect(page.locator('#title')).toContainText('if nothing moved')
   await expect(button(page, 'Pause')).toHaveCount(0)
 })
 

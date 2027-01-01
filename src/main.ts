@@ -78,7 +78,7 @@ import { RANGE, dateAt, fromUnix, now, toUnix } from './time.ts'
 import { KM, formatKm, formatSize, formatSpeed, sig, us } from './units.ts'
 import { firstFlight } from './tour.ts'
 import { Voyage, isGoal, nextFlight, type Transfer } from './transfer.ts'
-import { References, button, closer, feedbackLink, glyph, iconButton, link, mainButton, node, setIcon, type IconName } from './ui.ts'
+import { References, button, closer, feedbackLink, glyph, icon, iconButton, link, mainButton, node, setIcon, type IconName } from './ui.ts'
 import { vistaOf, type Vista, type VistaId } from './vistas.ts'
 import { inLowerCase, language, locale, tr } from './words.ts'
 
@@ -712,7 +712,7 @@ async function start() {
 
   function askFor(slot: 'from' | 'to') {
     search.show(!coarse.matches, null, undefined, {
-      words: slot === 'from' ? tr('From where?') : tr('Where to?'), now: trip[slot],
+      words: slot === 'from' ? tr`From where to ${called(trip.to)}?` : tr`Where to from ${called(trip.from)}?`, now: trip[slot],
       // What is only a region or a picture in the sky has no place to go to.
       fits: (id) => isNumbered(id) || isListed(id) || info(id as BodyId) !== undefined,
       answer: (id) => setEnd(slot, id),
@@ -724,7 +724,10 @@ async function start() {
     // On a phone, the list covers what it has changed.
     if (layout === 'wide') render()
     else showSheet(null)
+    sayRoute()
   }
+  /** The whole sentence, for whoever does not see that the answer is another one. */
+  const sayRoute = () => void speak(titleBox.ariaLabel!)
 
   /** Somebody goes along the way by hand. */
   function slideTo(at: number) {
@@ -847,49 +850,60 @@ async function start() {
   /** When the way is shortest and longest, and where between the two it is now. */
   function reachOfWay() {
     const el = node('div', 'reach')
-    const mark = node('i')
+    /** Where the way is now among all its lengths, and where it was today. */
+    const [mark, tick] = [node('i'), node('i', 'tick')]
+    const back = button(tr('Today'), () => lead(goNow), 'today')
+    /** To another date, and the whole way stays in view. */
+    function lead(go: () => void) {
+      if (guide) guide.dated = true
+      go()
+      if (posed === 'route') aim()
+      sound.play('go')
+      sayTime()
+      refreshTitle()
+      sayRoute()
+    }
     let shown: Span | undefined
     let buttons: { el: HTMLButtonElement; at: number }[] = []
     const say = (text: string) => el.replaceChildren(node('p', 'note', text))
     function draw() {
       buttons = []
       if (!shown) return say(tr('Looking for the closest and farthest dates'))
-      if (shown === 'still') return say(tr('This hardly changes within a lifetime.'))
-      if (shown === 'fast') return say(tr('This changes within hours or days.'))
-      if (shown === 'gone') return say(tr`There is no data after ${dayOf(Math.min(...[trip.from, trip.to].map((id) => system.span(id).end)))}.`)
+      if (shown === 'still') return say(tr('The distance hardly changes within a lifetime.'))
+      if (shown === 'fast') return say(tr('The distance changes within hours or days.'))
+      if (shown === 'gone') return say(tr`Closest and farthest are unknown, because the data ends on ${dayOf(Math.min(...[trip.from, trip.to].map((id) => system.span(id).end)))}.`)
       const { near, far, end } = shown
       const way = (name: string, { t: at, km }: Extreme) => {
-        const b = button('', () => {
-          if (guide) guide.dated = true
-          if (b.ariaPressed === 'true') goNow()
-          else goToDate(at)
-          if (posed === 'route') aim()
-          sound.play('go')
-          sayTime()
-          refreshTitle()
-        }, 'extreme')
-        b.append(node('b', '', name), node('time', '', shortDay(at)), node('small', '', formatKm(km, 4)))
+        const b = button('', () => lead(() => goToDate(at)), 'extreme')
+        b.append(node('b', '', name), node('small', '', formatKm(km, 4)), node('time', '', shortDay(at)))
         buttons.push({ el: b, at })
         return b
       }
-      el.replaceChildren(node('div', 'rail', mark), way(tr('Closest'), near), way(tr('Farthest'), far), node('p', 'note', end > RANGE.end - 2 ? tr('From today to the end of 2099.') : tr`From today to ${shortDay(end)}.`))
+      el.replaceChildren(node('div', 'rail', back, tick, mark), way(tr('Closest'), near), node('p', 'note', end > RANGE.end - 2 ? tr('From today to the end of 2099.') : tr`From today to ${shortDay(end)}.`), way(tr('Farthest'), far))
     }
     return {
       el,
       update() {
-        const now = spans.get(spanOf(trip))
-        if (now !== shown || !el.firstChild) {
-          shown = now
+        const found = spans.get(spanOf(trip))
+        if (found !== shown || !el.firstChild) {
+          shown = found
           draw()
         }
         if (!shown || typeof shown === 'string') return
-        const share = (wayKm(trip, t, system) - shown.near.km) / (shown.far.km - shown.near.km)
+        const { near, far } = shown
+        const shareAt = (t: number) => (wayKm(trip, t, system) - near.km) / (far.km - near.km)
+        const [share, before] = [shareAt(t), shareAt(now())]
         mark.hidden = share < -0.01 || share > 1.01
-        mark.style.left = `${(Math.max(0, Math.min(1, share)) * 100).toFixed(1)}%`
+        // Before today, the way can be longer or shorter than it will be.
+        for (const [part, at] of [[mark, share], [tick, before], [back, before]] as const) part.style.setProperty('--at', Math.max(0, Math.min(1, at)).toFixed(3))
         for (const b of buttons) b.el.ariaPressed = String(Math.abs(t - b.at) < 1)
+        back.ariaPressed = String(Math.abs(t - now()) < 1)
       },
     }
   }
+
+  /** So long for so many km. Light needs as many years as there are light-years, so there it is the same number. */
+  const takesFor = (km: number, digits: number, pace = trip.pace) => formatWay(km / pace.kmS, digits, pace.id === 'light' ? 4 : 3)
 
   /** The large sentence, whose underlined words are what somebody can change. */
   function routeTitle(far: HTMLElement, act: (...some: HTMLElement[]) => HTMLElement) {
@@ -910,26 +924,28 @@ async function start() {
       }
     }
     const reach = reachOfWay()
-    const speeds = button(tr('Compare all speeds'), () => showSheet(sheet === 'speeds' ? null : 'speeds'), 'details go')
+    const speeds = button(tr('Compare all speeds'), () => showSheet(sheet === 'speeds' ? null : 'speeds'), layout === 'wide' ? 'details' : 'details go')
     speeds.ariaExpanded = String(sheet === 'speeds')
     const start = mainButton('play', tr('Travel'), () => {
       if (trip.at >= 1) trip.at = 0
       trip.goes = !trip.goes
       sound.play(trip.goes ? 'play' : 'pause')
       refreshTitle()
-    }, 'travel')
+    }, 'travel go')
     const swap = mainButton('swap', tr('Swap'), () => {
       plan({ from: trip.to, to: trip.from })
       titleBox.querySelector<HTMLElement>('.swap')?.focus({ preventScroll: true })
     }, 'swap')
     return {
-      content: [name, far, reach.el, act(speeds, ...(layout === 'wide' ? [start] : []), swap)],
+      content: [name, far, reach.el, act(...(layout === 'wide' ? [start] : []), speeds, swap)],
       update() {
         const [km, digits] = [wayKm(trip, t, system), digitsOfWay(trip, t, system)]
-        const takes = (share = 1) => formatWay((km * share) / trip.pace.kmS, digits)
+        const takes = (share = 1) => takesFor(km * share, digits)
         if (took.textContent !== takes()) {
           took.textContent = takes()
-          titleBox.ariaLabel = name.textContent
+          titleBox.ariaLabel = name.textContent!.replaceAll('\n', ' ')
+          // On a phone, each part has a line of its own, and the longest one decides how large all are.
+          name.style.setProperty('--chars', String(Math.max(...name.textContent!.split('\n').map((line) => line.length))))
         }
         reach.update()
         const icon = trip.goes ? 'pause' : 'play'
@@ -938,10 +954,11 @@ async function start() {
         const at = along()
         if (!at) {
           const earths = earthsBetween(trip, t, system)
-          return tell(far, tr`${formatKm(km, digits)} in a straight line, as if nothing moved.`, earths === null ? '' : earths === 1 ? tr('One Earth would fit in between.') : tr`${formatCount(earths, Math.min(digits, 4))} Earths would fit in between.`)
+          return tell(far, tr`${formatKm(km, digits)} in a straight line, if nothing moved.`, earths === null ? '' : earths === 1 ? tr('One Earth would fit in between.') : tr`${formatCount(earths, Math.min(digits, 4))} Earths would fit in between.`)
         }
         const [past, left] = [at, 1 - at].map((share) => formatKm(km * share, Math.min(digits, 3)))
-        tell(far, at >= 1 ? tr`${takes()} ${trip.pace.tail}: ${past} done.` : tr`${takes(at)} ${trip.pace.tail}: ${past} done, ${left} to go.`, trip.goes ? tr`${takes()} in ${TRAVEL_SECONDS} seconds.` : placeOnWay())
+        if (at >= 1) return tell(far, placeOnWay(), tr`${takes()} ${trip.pace.tail}: ${past} done.`)
+        tell(far, tr`${takes(at)} ${trip.pace.tail}: ${past} done, ${left} to go.`, trip.goes ? tr`${takes()} in ${TRAVEL_SECONDS} seconds.` : placeOnWay())
       },
     }
   }
@@ -2552,7 +2569,12 @@ async function start() {
    * because the name itself has to stand in this line.
    */
   function stepBack(about: Topic, name: string) {
-    const to = (words: string, go: () => void) => [mainButton('back', words, go, 'back')]
+    const to = (words: string, go: () => void) => {
+      const el = mainButton('back', words, go, 'back')
+      // Where it stands at the other end of the line, an arrow would point the wrong way.
+      el.insertAdjacentHTML('beforeend', icon('close'))
+      return [el]
+    }
     const waits = meanwhile()
     if (waits && waits.kind !== about.kind) return to({ ride: tr`Back to the ${tr('ride')}`, flash: tr`Back to the ${tr('flash')}`, guide: tr`Back to the ${tr('tour')}` }[waits.kind as 'ride' | 'flash' | 'guide'], closePanel)
     // Whoever set out at another date comes back to that one.
@@ -2562,7 +2584,7 @@ async function start() {
     if (about.kind === 'ride') return to(tr('End the ride'), exits.ride)
     if (about.kind === 'flash') return to(tr('End the flash'), exits.flash)
     if (about.kind === 'guide') return to(tr('End the tour'), exits.guide)
-    if (about.kind === 'route') return to(before('route', tr`Back to ${info(trip.to).name}`), exits.route)
+    if (about.kind === 'route') return to(tr('End the route'), exits.route)
     if (about.kind === 'row') return to(before('row', tr`Back to ${tr('Solar System')}`), exits.row)
     // Whoever set out from here leaves the years from here, too.
     if (!outward(about) || (ages && began.ages?.name === name)) return ages ? toToday : []
@@ -3188,16 +3210,19 @@ async function start() {
       el.append(node('b', '', pace.name, node('small', '', pace.speed)), time)
       return { pace, el, time }
     })
+    const ends = node('p', 'kind')
     const low = nearGround(trip, system) !== null
     const note = node('p', 'more', low ? tr('In a straight line, from the ground up, as if everything stood still. Only light really goes straight.') : tr('In a straight line, from middle to middle, as if everything stood still. Only light really goes straight.'), refs.cite(PACES.map(({ source }) => source)))
     const flight = trip.from === 'earth' && isGoal(trip.to) ? flightPart(trip.to, refs) : null
     refreshSheet = () => {
       const [km, digits] = [wayKm(trip, t, system), digitsOfWay(trip, t, system)]
-      for (const { pace, time } of paces) set(time, formatWay(km / pace.kmS, digits))
+      for (const { pace, time } of paces) set(time, takesFor(km, digits, pace))
+      // The bar with the date is behind this list on a phone.
+      set(ends, Math.abs(t - now()) < 1 ? tr`From ${called(trip.from)} to ${called(trip.to)}` : tr`From ${called(trip.from)} to ${called(trip.to)} on ${shortDay(t)}`)
       flight?.update()
     }
     return [
-      heading(tr('How fast?')), node('p', 'kind', tr`From ${called(trip.from)} to ${called(trip.to)}`), ...paces.map(({ el }) => el),
+      heading(tr('How fast?')), ends, ...paces.map(({ el }) => el),
       note,
       ...(flight?.content ?? []), ...endOf(refs),
     ]
@@ -4110,6 +4135,8 @@ async function start() {
   const [FLAG, LINE] = [43, 95]
   /** Less height than this is too little for anything, px. */
   const LEAST = 170
+  /** The height of what stands on the edge of the box of a phone, px. */
+  const TAB = 44
   /** The part of the screen that no words and no controls cover for long. */
   function freeArea() {
     // The stylesheet decides where the title and the sheet go.
@@ -4138,9 +4165,9 @@ async function start() {
       }
       // Everything else stands in the middle of what the box leaves free, and moves there when that opens or closes. What covers nearly all leaves it where it is.
       const free = innerHeight - top - boxHeight() - (ages || ride ? LINE : 0)
-      // Both ends of a route have to be seen, even if there is little room for them.
-      const least = planning() ? LEAST / 2 : LEAST
-      if (free >= least || !spare || spare.width !== innerWidth) spare = part(0, top, innerWidth, top + Math.max(least, free))
+      // Both ends of a route have to be seen, even if there is little room for them, and not behind the tabs on the edge of the box.
+      const [least, tabs] = planning() ? [LEAST / 2, TAB] : [LEAST, 0]
+      if (free >= least || !spare || spare.width !== innerWidth) spare = part(0, top, innerWidth, top + Math.max(least, free - tabs))
       return spare
     }
     // A stop of a tour needs the whole height, so the row stands beside its words.
@@ -4229,7 +4256,7 @@ async function start() {
     gauge.update(shownAt(id, awayFrom(id)), shownAt(id, isPoint(id) ? 100 : reachOf(id) * 1.05), 2 * camera.tan * MAX_HEIGHT)
   }
   function tellScale() {
-    if (strip) return gauge.say('', trip.at ? placeOnWay() : '', '', trip.at ? formatWay((wayKm(trip, t, system) * trip.at) / trip.pace.kmS, digitsOfWay(trip, t, system)) : tr('Start'))
+    if (strip) return gauge.say('', trip.at ? placeOnWay() : '', '', trip.at ? takesFor(wayKm(trip, t, system) * trip.at, digitsOfWay(trip, t, system)) : tr('Start'))
     if (ride) return gauge.say('', tr('from the Sun'))
     // Who looks at a constellation from Earth would take the width at Earth for a width in the sky.
     gauge.quiet = figure() !== null && fromHome()
@@ -4305,7 +4332,7 @@ async function start() {
       return { l: left, r: right, t: top, b: bottom }
     }
     // An empty or faded hint takes no room.
-    blocked = [...solid, ...titleBox.children, ...gauge.parts, ...timeline.parts].filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map(boxOf)
+    blocked = [...solid, panelBox.querySelector('.close')!, ...titleBox.children, ...gauge.parts, ...timeline.parts].filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map(boxOf)
     // A name beside one of its lines would seem to belong to it. On a phone, so would one beside all of it.
     // The sentence of a route is as wide as the window, and what stands beside its end is free.
     if (planning() && layout === 'wide') besideTitle = null
