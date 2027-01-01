@@ -114,6 +114,8 @@ test('other words for it lead there, too', async ({ page }) => {
 
 test('a line marks north where poles are known, once somebody asks for it', async ({ page }) => {
   const north = page.locator('#north')
+  // At some times of the day, the name of a space station stands beside the line.
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, names: false, probes: false })))
   await start(page, 'free')
   await goTo(page, 'earth')
   await expect(north).toBeHidden()
