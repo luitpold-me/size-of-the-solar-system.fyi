@@ -76,8 +76,10 @@ const packed: Plugin = {
   name: 'packed',
   configureServer({ middlewares }) {
     middlewares.use(async (req, res, next) => {
-      const path = PATHS.find((file) => req.url?.split('?')[0] === `/${file}`)
-      if (!path) return next()
+      const [address, query = ''] = (req.url ?? '').split('?')
+      const path = PATHS.find((file) => address === `/${file}`)
+      // With "import" behind it, this is the module that only says where the file is.
+      if (!path || /\bimport\b/.test(query)) return next()
       try {
         // Quickly rather than well, because every test asks for both.
         const file = await promisify(gzip)(await readFile(path), { level: 1 })
