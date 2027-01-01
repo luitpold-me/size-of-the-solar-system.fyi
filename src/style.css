@@ -685,6 +685,10 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* Above the ruler, where that lies on the edge. */
   :is(#title > .back, #panel > .close):nth-child(n) { bottom: calc(100% + var(--ruler)); }
   .beside :is(#title > .back, #panel > .close):nth-child(n), :root:not(.ages) body:has(#scale.small:not(.way)) :is(#title > .back, #panel > .close):nth-child(n) { bottom: 100%; }
+  /* The flag stands in the middle then, so there is only room for the arrow. */
+  body:not(.beside):has(#scale:not(.small, .way)) #title > .back > span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+  body:not(.beside):has(#scale:not(.small, .way)) #panel > .close::after { content: none; }
+  body:not(.beside):has(#scale:not(.small, .way)) :is(#title > .back, #panel > .close):nth-child(n) { padding-right: 12px; }
   /* On a way, the flag moves along the whole edge. So there, the way out is a cross at the end of the first line. */
   :is(.ages, :root:has(#scale.way)) :is(#title > .back, #panel > .close):nth-child(n) { inset: var(--grip) calc(var(--in) - 12px) auto auto; padding: 0 12px; background: none; box-shadow: none; }
   :is(.ages, :root:has(#scale.way)) #title > .back > svg { display: none; }

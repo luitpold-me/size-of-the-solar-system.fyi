@@ -927,7 +927,7 @@ for (const width of [390, 1200]) {
     for (const [button, sheet] of [['#menu-button', '#menu'], ['#layers-button', '#menu'], ['#time-button', '#when']]) await closeAtCorner(page, sheet, () => page.locator(button).click())
   })
 }
-/** Opens it, if that is still to be done, and closes it where people look for that: at the right on a wide screen, and with an arrow at the left on a phone. */
+/** Opens it, if that is still to be done, and closes it where people look for that: at the right on a wide screen, and with a tab at the left of its edge on a phone. */
 async function closeAtCorner(page: Page, sheet: string, open = async () => {}) {
   await open()
   const [box, close] = [(await page.locator(sheet).boundingBox())!, (await page.locator(`${sheet} .close`).boundingBox())!]
