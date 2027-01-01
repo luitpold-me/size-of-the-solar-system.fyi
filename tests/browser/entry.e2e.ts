@@ -164,6 +164,8 @@ test.describe('planets side by side, with motion', () => {
       expect(away).toBeLessThan(1e6)
     }
     await page.keyboard.press('Escape')
+    // To where the ride began, which is a step back of the browser, too.
+    await expect.poll(() => mode(page)).not.toBe('row')
     await page.evaluate(() => window.app.select('neptune'))
     await expect.poll(async () => (await place(page, 'neptune')).radius, { timeout: 15_000 }).toBeGreaterThan(100)
     await page.keyboard.press('h')

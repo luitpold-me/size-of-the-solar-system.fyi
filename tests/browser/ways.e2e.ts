@@ -21,7 +21,7 @@ test('what is not there on this date is shown where it would be', async ({ page 
   await expect(title(page)).toHaveText('Daphnis')
   const saturn = await page.evaluate(() => window.app.places.find((p) => p.id === 'saturn')!)
   expect(Math.hypot(saturn.x - 600, saturn.y - 400)).toBeLessThan(400)
-  expect(await page.evaluate(height)).toBeLessThan(2e7)
+  await expect.poll(() => page.evaluate(height)).toBeLessThan(2e7)
 })
 
 test('a ride that is left early does not end in the dark', async ({ page }) => {
