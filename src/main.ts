@@ -51,8 +51,9 @@ import { Outlines } from './outlines.ts'
 import { PACES } from './paces.ts'
 import { circle, pathOf, swingOf, type Line } from './paths.ts'
 import { pairOf, partnerOf } from './pairs.ts'
-import { axesOf, bendOf, bodyAxes } from './rotation.ts'
-import { nameHeights, ROW, rowOf, systemKm, type Row } from './row.ts'
+import { axesOf, bendOf, bodyAxes, hasPoles } from './rotation.ts'
+import { ENTERPRISE, towardNewYork } from './enterprise.ts'
+import { kindInRow, nameHeights, ROW, rowOf, systemKm, type Row } from './row.ts'
 import { Scale, type Stop } from './scale.ts'
 import { SOON, Timeline, placeOf as spotOf, whenIs, yearsAt } from './timeline.ts'
 import { Scout } from './scout.ts'
@@ -411,7 +412,7 @@ async function start() {
   let flash: Flash | null = null
   /** What is chosen or running. The title on the screen and everything else about it derive from this value. */
   type Card = { kind: 'body' | 'absent' | 'orbit'; id: BodyId } | { kind: 'group'; id: GroupId } | { kind: 'border'; id: BorderId } | { kind: 'vista'; id: VistaId } | { kind: 'figure'; id: FigureId }
-  type Subject = Card | { kind: 'ride' | 'flash' | 'guide' }
+  type Subject = Card | { kind: 'ride' | 'flash' | 'guide' | 'enterprise' }
   let panel: Subject | null = null
   /** What somebody let go of while the view is still with it. Being near does not bring its name back. */
   let dropped: BodyId | null = null
@@ -678,10 +679,15 @@ async function start() {
     return { of, step, body: edge || chart || whole ? null : (about as BodyId | null), border: edge?.id ?? null, figure: chart?.id ?? null, vista: whole?.id ?? null }
   }
 
+  /** From the side: along the plane in which Earth circles the Sun. */
+  const LEVEL = unit([ROW_BASIS.forward[0], ROW_BASIS.forward[1], 0])
+
   /** Goes to a stop, and back to it when a card that was open in between is closed. */
   function visit(step: number) {
     const { of } = guide!
-    const { view, passes, apart, mode, pace } = of.stops[step]
+    const { view, passes, apart, pace, level } = of.stops[step]
+    // After a stop with a way to look of its own, the next one has that of the tour again.
+    const mode = of.stops[step].mode ?? (of.stops[guide!.step].mode ? of.mode : undefined)
     leave()
     slowAgain()
     if (!of.ages) endAges()
@@ -712,6 +718,7 @@ async function start() {
     if (guide.body && !system.exists(guide.body, t)) goNow()
     const at = view?.center ?? guide.body!
     around(view ? view.km(system, t) : viewKm(at), { kind: 'guide' }, at)
+    if (level) camera.face(LEVEL)
     if (!pace || calm()) return
     paused = false
     gear = gearFor(pace)
@@ -825,6 +832,18 @@ async function start() {
     open(card)
     bound = look
   }
+
+  /** The whole Earth, from above the museum. Time goes on as it does, or the city would be gone in a moment. */
+  function seeEnterprise() {
+    around(viewKm('earth'), { kind: 'enterprise' }, 'earth')
+    // A flash sets the pace of its own light.
+    if (!flash) gear = 1
+    camera.setMode('free')
+    faceNewYork()
+    camera.flyTo(viewKm('earth') * tallness())
+  }
+
+  const faceNewYork = () => camera.face(scale(towardNewYork(t, system), -1))
 
   /** From just above the ground of Earth, in its direction. */
   function seeFigure(id: FigureId, card: Subject = { kind: 'figure', id }) {
@@ -1114,7 +1133,7 @@ async function start() {
     const height = row ? (fitted ?? camera.height) : 4e5
     const screen = (height * (row?.down ?? tall() ? innerHeight : innerWidth)) / innerHeight
     const screens = (id: BodyId) => sig(system.distance(id, 'sun', t) / screen, 2)
-    return tr`True sizes and tilts, without the faintest rings. Not true: distances and light. Earth would be ${screens('earth')} screens from the Sun, Neptune ${screens('neptune')}.`
+    return tr`True sizes and tilts, without the faintest rings. Not true: distances and light. Earth would be ${screens('earth')} screens from the Sun, Neptune ${screens('neptune')}. Many look for Pluto. Eris is almost as wide.`
   }
 
   /** `card` is the stop of a tour that shows the row. Every other tour ends here. */
@@ -1191,6 +1210,7 @@ async function start() {
     if (row.down !== tall()) fitted = 0
     if (fitted === null) return
     row = rowOf(tall(), system, t)
+    labelBox.classList.toggle('down', row.down)
     const height = rowHeight(row)
     if (Math.abs(height / fitted - 1) < 0.003) return
     fitted = height
@@ -1561,7 +1581,8 @@ async function start() {
     sound.play('go')
     follow(at)
     if (camera.mode === 'free') {
-      if (at === 'sun' || length(offset)) camera.face(basisOf(settled).forward)
+      if (panel?.kind === 'enterprise' && at === 'earth') faceNewYork()
+      else if (at === 'sun' || length(offset)) camera.face(basisOf(settled).forward)
       else faceBest(at, km)
     }
     camera.flyTo(Math.max(km, minHeight(at) * 2), false, offset)
@@ -1763,7 +1784,7 @@ async function start() {
     // On the way somewhere, that is what counts, not a point on the way.
     const goal = camera.goal
     return {
-      mode: camera.mode, at: target === 'photon' ? ride!.to : target, card: selected() ?? absent() ?? group() ?? orbit() ?? border() ?? figure()?.id ?? vista(), light,
+      mode: camera.mode, at: target === 'photon' ? ride!.to : target, card: selected() ?? (panel?.kind === 'enterprise' ? 'earth' : null) ?? absent() ?? group() ?? orbit() ?? border() ?? figure()?.id ?? vista(), light,
       km: camera.mode === 'free' ? goal.height : goal.height / tallness(),
       offset: goal.offset, yaw: goal.yaw, pitch: goal.pitch,
       t: ages || (isNow() && !flash) ? null : t, years: ages ? (passage ? yearsAt(passage.to) : yearsNow()) : null, speed: ride?.speed ?? Math.sign(gear) * speeds()[Math.abs(gear) - 1][0], paused,
@@ -2188,6 +2209,10 @@ async function start() {
    * What the view shows by its size alone has a place on the ruler.
    */
   function outward(about: Topic): { name: string; go: () => void } | null {
+    if (about.kind === 'enterprise') {
+      if (camera.bound / tallness() < 3 * systemKm('earth')!) return { name: info('earth').name, go: () => open({ kind: 'body', id: 'earth' }) }
+      about = { kind: 'body', id: 'earth' }
+    }
     if (!('id' in about) || (about.kind === 'vista' && ['galaxy', 'stars', 'ages'].includes(about.id))) return null
     if (ages) return { name: vistaOf('ages')!.name, go: () => open({ kind: 'vista', id: 'ages' }, true, false) }
     const seen = camera.bound / tallness()
@@ -2253,7 +2278,7 @@ async function start() {
     const { content, update } = titleFor(about.kind === 'none' ? surroundings() : about)
     document.body.classList.toggle('row', about.kind === 'row')
     document.body.classList.toggle('beside', camera.mode === 'row')
-    titleBox.classList.toggle('read', about.kind === 'guide')
+    titleBox.classList.toggle('read', about.kind === 'guide' || about.kind === 'enterprise')
     // Small, the box still says why nothing is there, or what is not known.
     titleBox.classList.toggle('says', ['absent', 'orbit'].includes(about.kind))
     const points = about.kind === 'guide' ? guide!.of.stops[guide!.step].points : undefined
@@ -2286,12 +2311,12 @@ async function start() {
   function tellAddress(about: Topic) {
     // The first flight passes by everything and is about nothing.
     if (addressed === undefined || tour !== null || passing) return
-    const thing = 'id' in about ? THINGS.find((x) => x.id === about.id) ?? MET.find((b) => b.id === about.id) : null
+    const thing = 'id' in about ? THINGS.find((x) => x.id === about.id) ?? MET.find((b) => b.id === about.id) : about.kind === 'enterprise' ? info('earth') : null
     const route = about.kind === 'row' ? ROUTES[0] : about.kind === 'guide' ? ROUTES.find((r) => r.guide === guide!.of) : null
     const name = thing?.name ?? route?.name
     // A ride and each stop of a tour are places too, although they have no address of their own.
     // So is the same star or constellation at other times.
-    const now = `${thing?.id ?? route?.address ?? (['ride', 'flash'].includes(about.kind) ? about.kind : '')}${about.kind === 'guide' ? ` ${guide!.step}` : ''}${ages ? ' ages' : ''}`
+    const now = `${thing?.id ?? route?.address ?? (['ride', 'flash'].includes(about.kind) ? about.kind : '')}${about.kind === 'guide' ? ` ${guide!.step}` : ''}${about.kind === 'enterprise' ? ' enterprise' : ''}${ages ? ' ages' : ''}`
     if (now === addressed || !history.state) return
     addressed = now
     const address = thing ? (isMet(thing.id) ? `${home}#${thing.id}` : `${home}${addressOf(thing.id)}/`) : route ? `${home}${route.address}/` : home
@@ -2360,7 +2385,8 @@ async function start() {
     if (left || quiet || tour !== null || addressed === undefined) return
     left = entryNow()
     ends = over
-    leftName = over ? '' : titleBox.querySelector('h1')?.textContent ?? ''
+    // What has no address leads back to where it stands.
+    leftName = over ? '' : panel?.kind === 'enterprise' ? info('earth').name : titleBox.querySelector('h1')?.textContent ?? ''
   }
 
   /** The same, once it is no longer the browser's current place. */
@@ -2508,6 +2534,8 @@ async function start() {
     }
     /** Small, the box has no room for more, but this has to be said for as long as the planets stand side by side. */
     const untrue = () => node('p', 'brief', tr('Not true: distances and light.'))
+    /** Whoever misses the other dwarf planets in the row finds them in their list. */
+    const others = button(tr('All dwarf planets'), () => search.show(false, { shelf: 'planets' }, tr('Dwarf planets')), 'within')
     const agesButton = () => mainButton('ages', tr('Stars over time'), () => openAges())
     const plain = (name: string, says: string) => ({ content: [heading(name, 'huge'), far, act(...actions())], update: () => tell(far, says) })
     const pixel = () => {
@@ -2596,9 +2624,11 @@ async function start() {
           update: () => tell(far, tr`About 100 billion stars. ${camera.perspective ? tr`The Sun is one of them, ${sig(length(eyeInSpace()) / LY_KM, 2)} light-years away` : pixel()}.`),
         }
       }
-      case 'row': return {
-        content: [heading(tr('Sizes'), 'huge'), untrue(), far],
-        update: () => tell(far, rowText()),
+      case 'row': {
+        // The numbers change with every zoom, and the button must not lose the keyboard over that.
+        const says = node('span')
+        far.append(says, ' ', others)
+        return { content: [heading(tr('Sizes'), 'huge'), untrue(), far], update: () => tell(says, rowText()) }
       }
       case 'body': {
         const { id } = about
@@ -2696,6 +2726,10 @@ async function start() {
           update: () => set(words, stop.text(system, t, coarse.matches)),
         }
       }
+      case 'enterprise': {
+        far.append(node('span', '', ENTERPRISE.text, new References().cite(ENTERPRISE.source)))
+        return { content: [heading(ENTERPRISE.name, 'huge'), node('p', 'more', tr(ENTERPRISE.kind)), far], update() {} }
+      }
       case 'ride': {
         const r = ride!
         const passes = node('span')
@@ -2765,7 +2799,7 @@ async function start() {
       case 'group': case 'border': case 'vista': case 'figure': return plainPanel(about.id)
       case 'flash': return flashPanel()
       // These say everything in their title.
-      case 'ride': case 'guide': return []
+      case 'ride': case 'guide': case 'enterprise': return []
     }
   }
 
@@ -3415,6 +3449,7 @@ async function start() {
     { id: 'tour-row', name: ROUTES[0].name, kind: 'Side by side', go: () => lineUp() },
     { id: 'date', name: tr('Go to a date'), key: 'Go to a date', kind: '1950 to 2100', also: 'Birthday Calendar Year Day', go: () => calendar.show(typed) },
     { id: 'sign', name: tr('Your real star sign'), key: 'Your real star sign', kind: 'What the Sun stood in front of', also: 'Zodiac Horoscope Birthday', go: () => calendar.show(typed, true) },
+    { ...ENTERPRISE, id: 'enterprise', go: () => seeEnterprise() },
     { id: 'swarm', name: tr('Satellites around Earth'), key: 'Satellites around Earth', kind: 'Option', go: () => { select('earth'); menu.set('satellites', true) } },
   ].map((trip) => ({ kind: 'Tour', key: trip.name, rank: 0.9, ...trip }))
   /** A date that somebody has typed into the search. */
@@ -3798,7 +3833,9 @@ async function start() {
     const right = sheet ? box(panelBox).left : innerWidth
     if (inRow || figure()) return part(0, top, right, name)
     // The title stands on the left, so the middle of the rest is a bit further right.
-    return part(right * 0.1, (innerHeight - floor) / 2, right, (innerHeight + floor) / 2)
+    // Seen from the side, all planets stand in one line. Beside the title, their names would have no room.
+    const higher = panel?.kind === 'guide' && guide?.of.stops[guide.step].level && !sheet ? (top + name - innerHeight) / 2 : 0
+    return part(right * 0.1, (innerHeight - floor) / 2 + higher, right, (innerHeight + floor) / 2 + higher)
   }
   /** The room above the box of a phone, as long as that leaves enough. */
   let spare: { left: number; top: number; width: number; height: number } | null = null
@@ -3884,6 +3921,8 @@ async function start() {
   /** What labels keep clear of: the screen edge, all words and all controls. */
   let screen: Box = { l: 0, r: 0, t: 0, b: 0 }
   let blocked: Box[] = []
+  /** The one of them that stands for all of the title, and not for one of its lines. */
+  let besideTitle: Box | null = null
   let area = freeArea()
   const solid = ['#panel', '#center', '#away', '#menu', '#when', '#bar', '#layers-button', '#search', '#status', '#hint', '#tour'].map((s) => $(s))
   const wayBack = $('#center')
@@ -3948,10 +3987,14 @@ async function start() {
     // An empty or faded hint takes no room.
     blocked = [...solid, ...titleBox.children, ...gauge.parts, ...timeline.parts].filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map(boxOf)
     // A name beside one of its lines would seem to belong to it. On a phone, so would one beside all of it.
-    if (titleBox.checkVisibility({ opacityProperty: true, visibilityProperty: true })) blocked.push({ ...boxOf(titleBox), ...(layout === 'tall' ? { l: 0, r: innerWidth } : {}) })
+    if (titleBox.checkVisibility({ opacityProperty: true, visibilityProperty: true })) blocked.push(besideTitle = { ...boxOf(titleBox), ...(layout === 'tall' ? { l: 0, r: innerWidth } : {}) })
     signs.measure()
   }
-  const middle = () => ({ x: area.left + area.width / 2, y: area.top + area.height / 2 })
+  const middle = () => {
+    // Side by side, the last name has words below it, so the row stands a little higher where it can.
+    const spare = row && !row.down ? area.height - 4 * NAME_ROOM - (row.wide * innerHeight) / rowHeight(row) : 0
+    return { x: area.left + area.width / 2, y: area.top + area.height / 2 - Math.max(0, Math.min(16, spare)) }
+  }
   /** How fast the middle of the view moves, px per second. */
   const drift = { x: 0, y: 0 }
   /** It gains speed and slows down like something with a weight, so that nobody sees where it starts. */
@@ -4116,6 +4159,10 @@ async function start() {
     else if (isChosen(id)) goBack()
     else choose(id)
   }, calm)
+  for (const { id } of ROW) {
+    const kind = kindInRow(id)
+    if (kind) labels.explain(id, tr(kind))
+  }
   /** Enters a star by the words that stand instead of its name. */
   function meetStranger(at: number) {
     moveOn()
@@ -4204,6 +4251,17 @@ async function start() {
     return year > 0 ? tr`Year ${year < 3000 ? year : year.toLocaleString(locale)}` : tr`${Math.max(1, -year).toLocaleString(locale)} BC`
   }
   const pivot = $('#pivot')
+  const northSign = $('#north')
+  northSign.textContent = tr('North')
+  /** How much room the word takes, px. */
+  const NORTH_BOX = [northSign.offsetWidth, northSign.offsetHeight]
+  document.fonts.ready.then(() => NORTH_BOX.splice(0, 2, northSign.offsetWidth, northSign.offsetHeight))
+  const axis = new PathLine('#fff')
+  axis.mesh.visible = false
+  scene.add(axis)
+  /** Both ends of the line, km from the center of the globe. */
+  const poles = new Float64Array(6)
+  const STILL = new Float64Array(2)
   const craft = $('#craft')
 
   /** How far the lines of the chosen constellation have come out, 0 to 1. */
@@ -4267,7 +4325,7 @@ async function start() {
     else if (binoculars && amongStars() > 0.01) faint.expect()
     if (faint.table) faintGlow = calm() ? Number(binoculars) : Math.max(0, Math.min(1, faintGlow + (binoculars ? dt : -dt)))
     const isWanted = (id: BodyId) => settings.probes || !isProbe(id) || chosen(id) || guide !== null || tour !== null
-    const isCast = (b: Body) => isWanted(b.id) && (!plain || b.rank >= 4 || (chart && b.deep && b.id === labels.hovered)) && (chosen(b.id) || b.id === 'sun' || (b.deep ? far && !ages && isWide(b.id) : !far && !b.dot)) && (!ages || b.id === 'sun' || (isStar(b.id) && !isLost(b.id))) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || (orbitPx(b.id) > APART && isUp(b.id)))
+    const isCast = (b: Body) => isWanted(b.id) && ((!plain && !stop?.level) || b.rank >= 4 || (chart && b.deep && b.id === labels.hovered)) && (chosen(b.id) || b.id === 'sun' || (b.deep ? far && !ages && isWide(b.id) : !far && !b.dot)) && (!ages || b.id === 'sun' || (isStar(b.id) && !isLost(b.id))) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || (orbitPx(b.id) > APART && isUp(b.id)))
     cast = BODIES.filter(isCast)
     for (const b of MET) if (isCast(b)) cast.push(b)
     /** Asteroids and most probes wait until the camera is among them: seen from far out, their names would hide the planets. Arrokoth circles outside of the planets, so its name comes as early as theirs. */
@@ -4306,23 +4364,22 @@ async function start() {
     const big = cast.filter(({ id }) => !isPoint(id) && !blurred(id) && radiusOf(id) * pxPerKm > 6 * k * length(sub(system.position(id, t), eye)))
       .map(({ id }) => ({ id, p: system.position(id, t), r: outlineOf(id) }))
     const hidden = (id: BodyId) => isBehind(system.position(id, t), id)
-    const isBehind = (p: Vec3, id?: BodyId) => {
+    const isBehind = (p: Vec3, id?: BodyId) => big.some((o) => o.id !== id && covers(o.p, o.r, p))
+    const covers = (ball: Vec3, r: number, p: Vec3) => {
       const away = sub(eye, p)
       const km = length(away)
-      return big.some((o) => {
-        if (o.id === id) return false
-        const v = sub(o.p, p)
-        const along = dot(v, away) / km
-        return along > 0 && along < km && length(sub(v, scale(away, along / km))) < o.r
-      })
+      const v = sub(ball, p)
+      const along = dot(v, away) / km
+      return along > 0 && along < km && length(sub(v, scale(away, along / km))) < r
     }
     places = seen.map((p) => ({ ...p, visible: p.visible && !hidden(p.id) }))
+    const north = drawNorth()
     labels.names = settings.names
     labels.dots = settings.dots
     const fade = calm() ? 1 : 1 - Math.exp(-dt * 10)
     // Where a sign has no room beside a spacecraft, the view of that comes first.
     const close = places.filter((p) => p.radius > SEEN && isProbe(p.id as BodyId)).map(({ x, y, radius: r }): Box => ({ l: x - r, r: x + r, t: y - r, b: y + r }))
-    const taken = signs.update(lost() ? LANDMARKS.filter((id) => casted.has(id) && !inMiddle(id)).map(wayTo) : [], center, screen, [...blocked, ...close])
+    const taken = signs.update(lost() ? LANDMARKS.filter((id) => casted.has(id) && !inMiddle(id)).map(wayTo) : [], center, screen, [...blocked, ...close, ...north])
     // Stars get the room that is left.
     const atHome = length(eye) < 0.1 * LY_KM
     // Neighbors are few and faint, so they are marked like planets. Farther out, the stars show themselves.
@@ -4336,6 +4393,42 @@ async function start() {
       { id, x: center.x + (x * innerHeight) / 2, y: center.y - (y * innerHeight) / 2, radius: 0, visible: true, rank: (spoken?.includes(id) ? 2 : 1) - i / 100, first: spoken?.includes(id), ...bare })))
     pointOut()
     labels.update([...places, ...drawLoops(), ...drawBorders(), ...nameSky(), ...nameTraces(), ...nameClusters(), ...describeStars()], selected() ?? (orbit() && orbitOf(orbit()!)!.id) ?? border() ?? armNow() ?? clusterOf(vista() ?? '')?.id ?? null, titled(), screen, [...taken, ...brackets.boxes], dt)
+
+    /** A short line through the poles of the globe that the title names, with a word at its north end. Gives back the room that the word takes. */
+    function drawNorth(): Box[] {
+      const about = topic()
+      const id = about.kind === 'body' ? about.id : stop ? selected() : null
+      const wanted = id !== null && (settings.poles || stop?.level) && !ages && !plain && !clean && hasPoles(id) && system.exists(id, t)
+      axis.mesh.visible = false
+      if (wanted) {
+        const p = system.position(id, t)
+        const v = toView(p, focus, basis)
+        const px = pxPerKm / (1 + v[2] * camera.k)
+        const radius = outlineOf(id) * px
+        // Long enough to be seen on both sides of a dot, and not much longer than a large globe.
+        const reach = scale(axesOf(id, t, system)[2], Math.max(1.2 * radius, radius + 28) / px)
+        const end = toView(add(p, reach), focus, basis)
+        const w = 1 + end[2] * camera.k
+        if (px > 0 && Number.isFinite(px) && w > 1e-6) {
+          reach.forEach((x, i) => { poles[i] = -x; poles[i + 3] = x })
+          axis.mesh.visible = true
+          axis.set({ count: 2, points: poles, days: STILL, center: p, back: 0 }, 2.6, 0, true, f)
+          const [x, y] = [center.x + (end[0] * pxPerKm) / w, center.y - (end[1] * pxPerKm) / w]
+          const [dx, dy] = [x - (center.x + v[0] * px), y - (center.y - v[1] * px)]
+          const far = Math.hypot(dx, dy) || 1
+          // Beyond the end of the line, in its direction.
+          const [l, t0] = [x + ((dx / far) * (NORTH_BOX[0] + 8)) / 2 - NORTH_BOX[0] / 2, y + ((dy / far) * (NORTH_BOX[1] + 8)) / 2 - NORTH_BOX[1] / 2]
+          // A long asteroid hides less than a ball around it would.
+          if (!isBehind(add(p, reach), id) && !covers(p, Math.min(...physical(id)!.radii!), add(p, reach))) {
+            northSign.style.transform = `translate(${l.toFixed(1)}px, ${t0.toFixed(1)}px)`
+            northSign.classList.add('on')
+            return [{ l, r: l + NORTH_BOX[0], t: t0, b: t0 + NORTH_BOX[1] }]
+          }
+        }
+      }
+      northSign.classList.remove('on')
+      return []
+    }
 
     /** Marks what the title is about. The whole system and the stars have the Sun, the galaxy has its center. */
     /** The body that the title names. Borders and orbits have no line from there, so they keep their small names. */
@@ -4602,6 +4695,8 @@ async function start() {
   /** The planets side by side, and nothing else. */
   function drawRow({ down, places: spots, light }: Row, f: Frame, dt: number) {
     craft.classList.remove('on')
+    northSign.classList.remove('on')
+    axis.mesh.visible = false
     const pxPerKm = innerHeight / f.height
     opening.seconds += dt
     /** The share of the way that is still to go, for whoever set off so many seconds later than the first. */
@@ -4640,8 +4735,9 @@ async function start() {
     scene.render(f, false)
   }
 
-  /** Room for the names of the planets on the right side, px. */
-  const namesWide = () => Math.max(...ROW.map(({ id }) => labels.widthOf(id))) + 12
+  const widestName = () => Math.max(...ROW.map(({ id }) => labels.widthOf(id)))
+  /** Room for the names of the planets on the right side, px. The words below the last one have room beside so small a dot. */
+  const namesWide = () => widestName() + 12
   /** The planets below each other have their names in a column beside them, with room for a finger on each. Lines lead there. */
   function nameColumn(arrived: (i: number) => boolean): Placement[] {
     const all = places.map((p, i) => {
@@ -4649,6 +4745,7 @@ async function start() {
       const x = p.id === 'sun' ? p.x + 70 : p.x + p.radius + 6
       return { ...p, i, from: { x, y: p.id === 'sun' ? p.y + Math.sqrt(Math.max(0, p.radius ** 2 - 70 ** 2)) - 4 : p.y } }
     }).filter(({ from }) => from.y > 0 && from.y < innerHeight)
+    for (const { id } of all) if (kindInRow(id)) labels.moveBelow(id, Math.min(0, widestName() - labels.reachOf(id)))
     const ys = nameHeights(all.map(({ from, radius }) => ({ y: from.y, radius })), area.top, area.top + area.height)
     return all.map(({ i, ...p }, at) => ({ ...p, ...p.from, radius: 0, visible: arrived(i), bare: true, name: { x: area.left + area.width, y: ys[at] } }))
   }
@@ -4660,30 +4757,52 @@ async function start() {
     const arrived = (i: number) => stands && opening.seconds > Math.min(all, Math.abs(i - Math.max(0, first))) * LATER + 0.7 * BRAKES
     if (down) return nameColumn(arrived)
     const half = ((row!.wide / 2) * innerHeight) / camera.height
-    /** Where the last name of each line ends. If there is no room next to it, the next line is for the next one: first below the row, and then above. */
+    /** Where a line has no room left, a name goes into the next one: first below the row, and then above. */
     const linesIn = (px: number, most: number) => Math.max(0, Math.min(most, Math.round(px / NAME_ROOM)))
     const below = Math.max(1, linesIn(area.top + area.height - center.y - half, 3))
-    const ends = Array<number>(below + linesIn(center.y - half - area.top, 2)).fill(-Infinity)
-    return places.map((p, i) => {
-      const width = labels.widthOf(p.id)
-      const visible = arrived(i)
-      if (p.id === 'sun') {
-        // Most of it is off the screen, so its name goes next to its edge, away from Mercury.
-        const aside = -half - NAME_ROOM / 2
-        const edge = Math.sqrt(Math.max(0, p.radius ** 2 - aside ** 2))
-        const [x, y] = [p.x + edge + NAME_GAP, p.y + aside]
-        // Its line is the first one above the row.
-        if (ends.length > below) ends[below] = x + width + 3
-        return { id: p.id, x, y, radius: 0, visible, bare: true, name: { x, y } }
-      }
-      const x = Math.max(6, Math.min(innerWidth - 6 - width, p.x - width / 2))
-      const [from, to] = [x - 3, x + width + 3]
-      const line = ends.findIndex((end) => from >= end)
-      if (line < 0) return { ...p, visible: false }
-      ends[line] = to
-      const y = line < below ? center.y + half + (line + 0.5) * NAME_ROOM : center.y - half - (line - below + 0.5) * NAME_ROOM
-      return { ...p, name: { x, y }, visible }
-    })
+    const lines = below + linesIn(center.y - half - area.top, 2)
+    const heightOf = (line: number) => (line < below ? center.y + half + (line + 0.5) * NAME_ROOM : center.y - half - (line - below + 0.5) * NAME_ROOM)
+    /** From the last one to the first, because Pluto needs the most room. It begins in line `start`. */
+    const arrange = (start: number) => {
+      const ends = Array<number>(lines).fill(Infinity)
+      let cost = 0
+      const names = [...places].reverse().map((p, k): Placement => {
+        const visible = arrived(places.length - 1 - k)
+        const width = labels.widthOf(p.id)
+        if (p.id === 'sun') {
+          // Most of it is off the screen, so its name goes next to its edge, away from Mercury. That is the first line above the row.
+          const aside = -half - NAME_ROOM / 2
+          const [x, y] = [p.x + Math.sqrt(Math.max(0, p.radius ** 2 - aside ** 2)) + NAME_GAP, p.y + aside]
+          return { id: p.id, x, y, radius: 0, visible, bare: true, name: { x, y } }
+        }
+        /** Close to the edge of the screen, both move away from it, and the words below a name farther than the name. */
+        const onScreen = (wide: number) => Math.max(2 + wide / 2, Math.min(innerWidth - 2 - wide / 2, p.x))
+        const [middle, reach, kind] = [onScreen(width), labels.reachOf(p.id), Boolean(kindInRow(p.id))]
+        const [from, to, under] = [middle - width / 2 - 1, middle + width / 2 + 1, onScreen(reach) - reach / 2]
+        const isFree = (l: number, r: number, t: number, b: number) => !blocked.some((box) => box !== besideTitle && box.l < r && box.r > l && box.t < b && box.b > t)
+        const line = ends.findIndex((end, at) => {
+          const y = heightOf(at)
+          return (!kind || (at >= start && isFree(under, under + reach, y + 8, y + 26))) && to <= end && !(at === below && from < sunEnd) && isFree(from, to, y - 8, y + 8)
+        })
+        if (line < 0) {
+          cost += 10
+          return { ...p, visible: false }
+        }
+        cost += line
+        ends[line] = from
+        // The words below a name take the room of the next line.
+        if (kind && line !== below) ends[line < below ? line + 1 : line - 1] = under
+        if (kind) labels.moveBelow(p.id, Math.round(onScreen(reach) - middle))
+        return { ...p, name: { x: middle - width / 2, y: heightOf(line) }, visible }
+      })
+      return { names: names.reverse(), cost }
+    }
+    const sun = places.find(({ id }) => id === 'sun')
+    const sunEnd = sun ? sun.x + Math.sqrt(Math.max(0, sun.radius ** 2 - (half + NAME_ROOM / 2) ** 2)) + NAME_GAP + labels.widthOf('sun') + 3 : -Infinity
+    const best = arrange(0)
+    // Where Pluto stands so close to Neptune that there is no room for both, it goes a line down.
+    const other = best.cost ? arrange(1) : best
+    return (other.cost <= best.cost ? other : best).names
   }
 
   // Loading takes time, too.

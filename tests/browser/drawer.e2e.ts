@@ -736,7 +736,7 @@ test('the planets side by side say what is not true there, however somebody gets
   await page.getByRole('button', { name: /^Views and controls/ }).click()
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click()
   await expect(title(page)).toHaveText('Sizes')
-  await expect(box(page).getByText('The distances and the light are not true here.')).toBeVisible()
+  await expect(box(page).getByText('Distances and light are not true here.')).toBeVisible()
   await pull(page, '#title', 90)
   await expect(page.locator('body.low')).toHaveCount(1)
   await expect(box(page).locator('.brief')).toBeVisible()
@@ -746,7 +746,8 @@ test('the planets side by side say what is not true there, however somebody gets
   await expect(page.locator('#scale')).toBeVisible()
 })
 
-for (const [language, width, most] of [['en', 320, 1.4e6], ['en', 430, 1.1e6], ['vi', 360, 1.2e6], ['vi', 412, 1.1e6]] as const) {
+// Pluto at the end of the row takes 6% of its height.
+for (const [language, width, most] of [['en', 320, 1.4e6], ['en', 430, 1.13e6], ['vi', 360, 1.25e6], ['vi', 412, 1.13e6]] as const) {
   test(`the planets side by side are as large as a screen of ${width} px allows, in ${language}`, async ({ page }) => {
     await page.addInitScript((language) => localStorage.setItem('settings', JSON.stringify({ intro: false, language })), language)
     await page.setViewportSize({ width, height: 2 * width })

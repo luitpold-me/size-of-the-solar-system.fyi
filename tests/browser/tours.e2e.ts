@@ -85,13 +85,13 @@ test('a tour goes from stop to stop by keyboard, and ends at the whole system', 
   await start(page)
   await tour(page, 'How big is it?')
   await expect(title(page)).toHaveText('Earth and the Moon')
-  await expect(stop(page)).toHaveText('1 of 7')
+  await expect(stop(page)).toHaveText('1 of 8')
   await expect(page.locator('#title')).toBeFocused()
   await expect(back(page)).toBeDisabled()
   // Safari only stops at buttons with Option, or after a change of its settings.
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
   if (!(await next(page).evaluate((el) => el === document.activeElement))) await next(page).focus()
-  for (const name of ['The Sun', 'Jupiter', 'Neptune', 'Voyager 1', 'The heliosphere', 'The Oort cloud']) {
+  for (const name of ['The Sun', 'Jupiter', 'Neptune', 'Up and down', 'Voyager 1', 'The heliosphere', 'The Oort cloud']) {
     await page.keyboard.press('Enter')
     await expect(title(page)).toHaveText(name)
     await expect(page.locator('#title .go')).toBeFocused()
@@ -207,14 +207,14 @@ test('the tour with Voyager 2 travels through time, and waits while another card
 test('a tour survives what somebody does in between', async ({ page }) => {
   await start(page)
   await tour(page, 'How big is it?')
-  for (let i = 0; i < 4; i++) await next(page).click()
+  for (let i = 0; i < 5; i++) await next(page).click()
   await expect(title(page)).toHaveText('Voyager 1')
   // Before its launch, there is no Voyager 1. The way back leads to the present.
   await page.evaluate(() => window.app.setTime(-12000))
   await expect(title(page)).toHaveText('Voyager 1')
   await expect(page.locator('#title')).toContainText('Go to')
   await toTour(page).click()
-  await expect(stop(page)).toHaveText('5 of 7')
+  await expect(stop(page)).toHaveText('6 of 8')
   expect(await now(page)).toBeGreaterThan(9000)
   // A flash of light and a ride come first, then the tour is back.
   await page.keyboard.press('f')
@@ -224,7 +224,7 @@ test('a tour survives what somebody does in between', async ({ page }) => {
   await page.getByRole('button', { name: 'Back to the flash' }).click()
   await expect(title(page)).toContainText('Flash from')
   await page.getByRole('button', { name: 'End the flash' }).click()
-  await expect(stop(page)).toHaveText('5 of 7')
+  await expect(stop(page)).toHaveText('6 of 8')
   // The planets side by side end it.
   await page.keyboard.press('4')
   await expect(title(page)).toHaveText('Sizes')
@@ -319,7 +319,7 @@ test.describe('with motion', () => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true })
   // One page for each: WebKit allows 100 changes of the history in ten seconds, which nobody but a test makes.
-  for (const [name, stops] of [['Views and controls', 8], ['How big is it?', 7], ['Four planets', 7], ['Moons worth', 8], ['Eight planets', 10]] as const) {
+  for (const [name, stops] of [['Views and controls', 8], ['How big is it?', 8], ['Four planets', 7], ['Moons worth', 8], ['Eight planets', 10]] as const) {
     test(`text and buttons of every stop fit, and leave room for what they are about: ${name}`, async ({ page }) => {
       await start(page)
       await tour(page, name)

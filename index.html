@@ -36,6 +36,10 @@
     <!-- From the home screen of an iPhone, the picture goes all the way up behind the clock. -->
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <script>
+      // Some browsers can make an app of this site. They say so only once, maybe before the app has arrived, and would show a line of their own. The menu has one, see src/install.ts.
+      addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.installPrompt = e })
+    </script>
+    <script>
       // What the app cannot report itself: that its script never arrived, or that this browser cannot read it.
       addEventListener('error', function () {
         var loading = document.getElementById('loading')
@@ -157,6 +161,7 @@
       <div id="labels"></div>
       <div id="pivot"></div>
       <div id="craft"></div>
+      <div id="north" aria-hidden="true"></div>
       <div id="panel" hidden></div>
       <div id="scale"></div>
       <div id="ages"></div>

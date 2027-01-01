@@ -171,6 +171,8 @@ test or the code has made needless.
   there, too.
 - Shared rules with an id beat rules for a state with a class. Search the whole stylesheet for a new class name first. A
   raised `z-index` makes the whole box catch clicks.
+- Names are longer in Vietnamese. Room kept for them on both sides once made the planets in Sizes half as large, and no
+  test in English saw it.
 - The box that is tested for room must be the box that is drawn. Measure text only after its font has loaded.
 - A visually hidden button can still be reached by keyboard, and one that looks free can be covered.
 - Popovers stand above everything, so close them when the focus or a sheet changes. A dialog that is not modal needs its
@@ -215,6 +217,8 @@ test or the code has made needless.
   look for frames that go A, B, A. Pictures of an animation wait for its end.
 - Playwright: `evaluate` counts as a gesture of the user, media in WebKit bypasses `route`, and its polling uses
   `requestAnimationFrame` itself. `window.app` can be called with what no visitor can reach.
+- A test must not leave or reload a page before it is complete. WebKit reports the files that no longer arrive.
+- In the cloud, only Chromium runs. Firefox and WebKit are only seen on GitHub, so push early.
 - Two quick taps must neither wait for frames in between nor come with no gap at all.
 - Test the first visit with empty storage and read the address bar. Being offline is only honest with the server
   stopped. Drawing without a graphics card can drop tiles, so compare with the canvas before hunting a fault.
@@ -227,7 +231,8 @@ test or the code has made needless.
 - Real files show what placeholders hide: the music came in 96 kHz.
 - Leave `src` alone while browser tests, reviewers or the user's phone are on the development server. With a checkout of
   their own (`git worktree add`), the work can go on beside them. Below `.claude/worktrees`, `git add -A` takes it
-  along, and the unit tests run twice. Unit tests with time limits do not run beside browser tests, and GitHub's
+  along, and the unit tests run twice. A checkout that only links to `node_modules` gives one font two addresses, and
+  browsers warn about that. Unit tests with time limits do not run beside browser tests, and GitHub's
   machines are slower.
 
 ### Reviews and release

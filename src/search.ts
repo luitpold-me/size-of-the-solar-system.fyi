@@ -297,10 +297,10 @@ export class Search {
     return squeeze(this.input.value) !== ''
   }
 
-  /** Opens with all shelves, at a list, or at the one that somebody has just chosen from. `typing` puts the focus into the field. */
-  show(typing = true, place: Place | null = null) {
-    const { activeElement: from } = document
-    this.origin = from instanceof HTMLButtonElement && !this.root.contains(from) ? from : null
+  /** Opens with all shelves, at a list, or at the one that somebody has just chosen from. `typing` puts the focus into the field. `from` is the title in the list at which it begins. */
+  show(typing = true, place: Place | null = null, from?: string) {
+    const { activeElement: opener } = document
+    this.origin = opener instanceof HTMLButtonElement && !this.root.contains(opener) ? opener : null
     this.place = place
     this.here = this.on.at()
     this.input.value = ''
@@ -310,6 +310,12 @@ export class Search {
     this.lists.scrollTop = 0
     if (typing) this.input.focus()
     else this.rest()
+    const title = from && [...this.part.querySelectorAll('h3')].find((el) => el.textContent === from)
+    if (!title) return
+    title.scrollIntoView({ block: 'start' })
+    // The keyboard goes on from there, too.
+    title.tabIndex = -1
+    title.focus({ preventScroll: true })
   }
 
   close() {
