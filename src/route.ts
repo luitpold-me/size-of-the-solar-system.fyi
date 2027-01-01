@@ -29,7 +29,8 @@ export function wayKm(ends: Ends, t: number, system: SolarSystem) {
 export function earthsBetween(ends: Ends, t: number, system: SolarSystem) {
   const free = wayKm(ends, t, system) - (overGround(ends, system) ? 0 : outlineOf(ends.from) + outlineOf(ends.to))
   const count = free / (2 * radiusOf('earth'))
-  return count >= 1 ? count : null
+  // Nobody fits a part of an Earth in, except where there are only a few.
+  return count >= 10 ? Math.floor(count) : count >= 1 ? Math.floor(count * 10) / 10 : null
 }
 
 /** How many digits of the way are known. The distance of most stars is not known well. */

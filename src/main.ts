@@ -4109,7 +4109,9 @@ async function start() {
       }
       // Everything else stands in the middle of what the box leaves free, and moves there when that opens or closes. What covers nearly all leaves it where it is.
       const free = innerHeight - top - boxHeight() - (ages || ride ? LINE : 0)
-      if (free >= LEAST || !spare || spare.width !== innerWidth) spare = part(0, top, innerWidth, top + Math.max(LEAST, free))
+      // Both ends of a route have to be seen, even if there is little room for them.
+      const least = planning() ? LEAST / 2 : LEAST
+      if (free >= least || !spare || spare.width !== innerWidth) spare = part(0, top, innerWidth, top + Math.max(least, free))
       return spare
     }
     // A stop of a tour needs the whole height, so the row stands beside its words.
@@ -4757,7 +4759,9 @@ async function start() {
       /** How far it reaches in a direction of the screen. Rings are seen at an angle. */
       const reach = (way: Vec3) => (Math.max(wholeOf(id), pole ? rings.outer * Math.sqrt(1 - dot(pole, way) ** 2) : 0) * pxPerKm) / w
       const spot = { x, y, w: reach(basis.right), h: reach(basis.up) }
-      const inSight = x - spot.w > 0 && x + spot.w < innerWidth && y - spot.h > 0 && y + spot.h < innerHeight && !blocked.some((b) => x > b.l && x < b.r && y > b.t && y < b.b)
+      // On a phone, the ruler is only a flag in the corner, and a route needs the space beside it.
+      const covered = routed.length && layout === 'tall' ? besideTitle && y > besideTitle.t : blocked.some((b) => x > b.l && x < b.r && y > b.t && y < b.b)
+      const inSight = x - spot.w > 0 && x + spot.w < innerWidth && y - spot.h > 0 && y + spot.h < innerHeight && !covered
       return inSight ? spot : null
     }
 

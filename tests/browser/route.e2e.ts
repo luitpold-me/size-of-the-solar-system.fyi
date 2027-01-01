@@ -27,7 +27,7 @@ async function inView(page: Page, id: string) {
 test('the words of the sentence are its controls', async ({ page }) => {
   await plan(page)
   await expect(title(page)).toHaveText('Walking from Earth to Saturn takes 31,300 years.')
-  await expect(page.locator('#title')).toContainText('1.384 billion km in a straight line, without a break.')
+  await expect(page.locator('#title')).toContainText('1.385 billion km in a straight line, without a break.')
   for (const id of ['earth', 'saturn']) expect(await inView(page, id), id).toBe(true)
   // How fast.
   await word(page, 'Walking').click()

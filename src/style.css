@@ -679,6 +679,8 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* The sentence needs more lines than a name, and its words stand in them and not below each other. */
   #title > h1.route:nth-child(n), #title > .back ~ h1.route:nth-child(n) { display: block; grid-row: auto; padding: 4px 0; font-size: 28px; line-height: 1.3; }
   #title.route > .reach:nth-child(n) { margin-top: 4px; }
+  /* On a low screen, space needs the room more. */
+  @media (max-height: 700px) { .reach > .rail { display: none; } }
   #title .far:nth-child(n), #title > .more { padding: 0; font-size: 15px; line-height: 1.45; }
   /* Room for two lines at all times, so that the box and its buttons stay where they are when a number gets a digit more. */
   body:not(.low) #title:not(.read) > .far:not(:has(+ .more)) { min-height: 2lh; }
@@ -825,6 +827,10 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #title .huge { font-size: min(46px, 14vh, (var(--side) - 40px) / (var(--chars) * 0.55)); }
   #title.read .huge { font-size: min(28px, (var(--side) - 40px) / (var(--chars) * 0.55)); }
   #title :is(.far, .read .far) { font-size: 14px; line-height: 1.45; }
+  /* Of the closest and the farthest, there is only room for the dates. */
+  #title h1.route { font-size: 21px; }
+  #title.route > .far { max-width: none; }
+  .reach > .rail, .reach:has(.rail) > .note, .reach .extreme small { display: none; }
   #title .huge.long { font-size: min(30px, (var(--side) - 40px) / (var(--chars) * 0.55)); }
   .ages body:not(.low) #title:not(.read) .far > span { min-height: 3lh; }
   /* Beside the title, which can reach up to the bar. */
