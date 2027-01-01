@@ -9,7 +9,8 @@ import { tr } from './words.ts'
  * the order that motion.ts counts them.
  */
 const ICONS = {
-  menu: '<path d="M3 4h18v4H3z"/><path d="M3 10h12v4H3z"/><path d="M3 16h18v4H3z"/>',
+  // The lines of a list, and the gear of the settings, which begin it.
+  menu: '<path d="M2 3h20v3.6H2z"/><path d="M2 10.2h7.4v3.6H2z"/><path d="M2 17.4h7.4V21H2z"/><g><g transform="translate(17.2 16.2) scale(0.56) translate(-12 -12)"><path d="M9.8 0.8 14.2 0.8 14.2 6.0 9.8 6.0zM20.6 4.49 22.8 8.31 18.3 10.91 16.1 7.09zM22.8 15.69 20.6 19.51 16.1 16.91 18.3 13.09zM14.2 23.2 9.8 23.2 9.8 18.0 14.2 18.0zM3.4 19.51 1.2 15.69 5.7 13.09 7.9 16.91zM1.2 8.31 3.4 4.49 7.9 7.09 5.7 10.91z"/><path fill-rule="evenodd" d="M12 3.8a8.2 8.2 0 1 0 0 16.4 8.2 8.2 0 0 0 0-16.4zm0 4.8a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8z"/></g></g>',
   find: '<path fill-rule="evenodd" d="M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm0 4.4a3.6 3.6 0 1 1 0 7.2 3.6 3.6 0 0 1 0-7.2z"/><path d="m16.2 18.4 2.2-2.2 4.4 4.4-2.2 2.2z"/>',
   overview: '<circle cx="12" cy="12" r="3.6"/><g><path d="M12 1.5v3A7.5 7.5 0 1 0 19.5 12h3A10.5 10.5 0 1 1 12 1.5z"/><circle cx="18.2" cy="5.8" r="3"/></g>',
   galaxy: '<circle cx="12" cy="12" r="2.9"/><g><path d="M22.5 13.2C22.5 6.4 17.6 2.6 12.2 2.6 7.6 2.6 4.4 5.6 4 9.2c2-2.4 4.6-3.3 7.4-3.1 4.6.3 7.6 3 7.7 7.1z"/><path d="M1.5 10.8c0 6.8 4.9 10.6 10.3 10.6 4.6 0 7.8-3 8.2-6.6-2 2.4-4.6 3.3-7.4 3.1-4.6-.3-7.6-3-7.7-7.1z"/></g>',
@@ -49,7 +50,7 @@ const ICONS = {
   // Today lies between the past and the future.
   now: '<path d="M1.5 5l8 7-8 7z"/><path d="M10.3 3h3.4v18h-3.4z"/><path d="M22.5 5v14l-8-7z"/>',
   tour: '<path d="M4 2h3v20H4z"/><path d="M9 3h13l-4.5 5L22 13H9z"/>',
-  options: '<path d="M9.8 0.8 14.2 0.8 14.2 6.0 9.8 6.0zM20.6 4.49 22.8 8.31 18.3 10.91 16.1 7.09zM22.8 15.69 20.6 19.51 16.1 16.91 18.3 13.09zM14.2 23.2 9.8 23.2 9.8 18.0 14.2 18.0zM3.4 19.51 1.2 15.69 5.7 13.09 7.9 16.91zM1.2 8.31 3.4 4.49 7.9 7.09 5.7 10.91z"/><path fill-rule="evenodd" d="M12 3.8a8.2 8.2 0 1 0 0 16.4 8.2 8.2 0 0 0 0-16.4zm0 4.8a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8z"/>',
+  settings: '<path d="M9.8 0.8 14.2 0.8 14.2 6.0 9.8 6.0zM20.6 4.49 22.8 8.31 18.3 10.91 16.1 7.09zM22.8 15.69 20.6 19.51 16.1 16.91 18.3 13.09zM14.2 23.2 9.8 23.2 9.8 18.0 14.2 18.0zM3.4 19.51 1.2 15.69 5.7 13.09 7.9 16.91zM1.2 8.31 3.4 4.49 7.9 7.09 5.7 10.91z"/><path fill-rule="evenodd" d="M12 3.8a8.2 8.2 0 1 0 0 16.4 8.2 8.2 0 0 0 0-16.4zm0 4.8a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8z"/>',
   // A cross to steer with. Up, right, down, left.
   controls: '<path d="M8.5 1h7v6.3L12 10.8 8.5 7.3z"/><path d="M23 8.5v7h-6.3L13.2 12l3.5-3.5z"/><path d="M15.5 23h-7v-6.3l3.5-3.5 3.5 3.5z"/><path d="M1 15.5v-7h6.3l3.5 3.5-3.5 3.5z"/>',
   music: '<g><path d="M8 3h13v12.5h-3V8h-7v10.5H8z"/><circle cx="7.2" cy="18.3" r="3.8"/><circle cx="17.2" cy="15.3" r="3.8"/></g>',
@@ -58,6 +59,9 @@ const ICONS = {
   sources: '<path d="M2 4h9v16H2z"/><path d="M13 4h9v16h-9z"/>',
   feedback: '<path d="M2 3h20v14H11l-5 5v-5H2z"/>',
   about: '<path fill-rule="evenodd" d="M3 3h18v18H3zM10.5 6h3v3h-3zM10.5 10.5h3V18h-3z"/>',
+  // A label that hangs on something.
+  version: '<path fill-rule="evenodd" d="M2 2h10l10 10-10 10L2 12zM7 4.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z"/>',
+  licenses: '<path fill-rule="evenodd" d="M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21zm0 3a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15z"/><path fill="none" stroke="currentColor" stroke-width="2.4" d="M14.9 9.8a3.6 3.6 0 1 0 0 4.4"/>',
 } as const
 export type IconName = keyof typeof ICONS
 

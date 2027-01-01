@@ -131,7 +131,8 @@ describe('a satellite with a card', () => {
       expect(end - start, id).toBeGreaterThan(0)
       // About eight times per turn, and at both ends.
       const steps = Math.min(2000, Math.ceil((end - start) * 125))
-      for (let i = 0; i <= steps; i++) expect(length(system.position(id, start + ((end - start) * i) / steps)), id).toBeGreaterThan(0)
+      // One check for all of them, because each of these takes longer than the place itself.
+      expect(Array.from({ length: steps + 1 }, (_, i) => start + ((end - start) * i) / steps).filter((t) => !(length(system.position(id, t)) > 0)), id).toEqual([])
       expect(system.exists(id, end + 0.001), id).toBe(false)
       for (const f of facts(id, end, system, true)) expect(f.value, `${id}, ${f.label}`).not.toMatch(/NaN|undefined|Infinity/)
       expect(noteOf(id, system).length, id).toBeGreaterThan(1)

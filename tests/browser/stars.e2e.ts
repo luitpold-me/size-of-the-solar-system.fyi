@@ -729,7 +729,7 @@ test('the Milky Way stands behind the stars where it belongs, and can be switche
   await expect.poll(async () => (await look(269, -30))[0]).toBeGreaterThan(45)
   const [cloud, ...beside] = await look(80.894, -69.756)
   expect(cloud).toBeGreaterThan(2 * Math.max(...beside))
-  await openMenu(page, 'Options')
+  await openMenu(page, 'Settings')
   await page.getByRole('switch', { name: 'Glow of the Milky Way' }).click()
   await closeMenu(page)
   expect((await look(269, -30))[0]).toBeLessThan(30)
@@ -948,9 +948,9 @@ test('from the whole galaxy, the way leads to the black hole in its center, and 
   await expect(label(page, 'Sagittarius A*')).toBeVisible()
   await page.getByRole('button', { name: 'To the center' }).click()
   await expect(title(page)).toHaveText('Sagittarius A*')
-  // Up close at once, like the Sun. One button leads out to the stars around it, then to the Sun, and back in.
+  // Up close at once, like the Sun. One button leads out to the surrounding stars, then to the Sun, and back in.
   const step = page.locator('#title .act > button:not(.details)').first()
-  await expect(step).toHaveText('The stars around it')
+  await expect(step).toHaveText('Surrounding stars')
   await step.click()
   for (const name of ['S2', 'S38', 'S9']) await expect(label(page, name)).toBeVisible()
   await expect(step).toHaveText('Zoom out to the Sun')
@@ -958,7 +958,7 @@ test('from the whole galaxy, the way leads to the black hole in its center, and 
   await expect(label(page, 'Sun')).toBeVisible()
   await expect(step).toHaveText('Up close')
   await step.click()
-  await expect(step).toHaveText('The stars around it')
+  await expect(step).toHaveText('Surrounding stars')
   // In a black sky, its light, as calculated for whoever looks from here.
   await frames(page, 20)
   await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > :not(main), main > :not(canvas)')) el.style.opacity = '0' })

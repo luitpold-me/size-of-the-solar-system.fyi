@@ -97,7 +97,7 @@ test('back from the sizes, from a ride, and with the menu open', async ({ page }
   await page.evaluate(() => window.app.startRide('saturn'))
   await expect(title(page)).toContainText('Saturn')
   expect(await path(page)).toBe('/')
-  await openMenu(page, 'Options')
+  await openMenu(page, 'Settings')
   await page.goBack()
   await expect(page.locator('#menu')).toBeHidden()
   await expect(title(page)).toHaveText('Jupiter')
@@ -168,12 +168,12 @@ test('Escape leads one level up in the menu, and out of what somebody has opened
   const name = page.locator('#menu h1')
   await openMenu(page, 'Music')
   await expect(name).toHaveText('Music')
-  for (const up of ['Options', 'Menu']) {
+  for (const up of ['Settings', 'Menu']) {
     await page.keyboard.press('Escape')
     await expect(name).toHaveText(up)
   }
   // The keyboard goes on at what it has come from.
-  await expect(page.locator('#menu [data-section="Options"]')).toBeFocused()
+  await expect(page.locator('#menu [data-section="Settings"]')).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.locator('#menu')).toBeHidden()
   // Nobody has come from the list here.
@@ -336,6 +336,53 @@ test('what runs is left for good: its arrow leads to where it began, and nothing
   await expect(back).toHaveCount(0)
 })
 
+test('somebody who goes somewhere else during a ride has left it, and the arrow leads outward from there', async ({ page }) => {
+  await start(page, 'free')
+  await search(page, 'uranus')
+  const before = await steps(page)
+  await page.evaluate(() => window.app.startRide('uranus'))
+  await expect(title(page)).toHaveText('Sunlight to Uranus')
+  await search(page, 'ganymede')
+  await expect(title(page)).toHaveText('Ganymede')
+  const back = page.locator('#title .back')
+  for (const [words, name] of [['Back to Jupiter', 'Jupiter'], ['Back to Solar System', 'Solar System']]) {
+    await expect(back).toHaveText(words)
+    await back.click()
+    await expect(title(page)).toHaveText(name)
+  }
+  await expect(back).toHaveCount(0)
+  // The browser remembers Uranus, Ganymede, Jupiter, and the solar system, but not the ride.
+  expect(await steps(page)).toBe(before + 3)
+  for (const name of ['Jupiter', 'Ganymede', 'Uranus']) {
+    await page.goBack()
+    await expect(title(page)).toHaveText(name)
+  }
+})
+
+test('the arrow never comes closer: what is chosen is let go of where the view shows more already', async ({ page }) => {
+  await start(page, 'free')
+  const back = page.locator('#title .back')
+  await search(page, 'iss')
+  await expect(title(page)).toHaveText('ISS')
+  await expect(back).toHaveText('Back to Earth')
+  // As far out as the nearest stars.
+  await page.evaluate(() => window.app.camera.jump(4e14))
+  await expect(back).toHaveText('Back to Nearest stars')
+  const { away } = await camera(page)
+  await back.click()
+  await expect(title(page)).toHaveText('Nearest stars')
+  expect((await camera(page)).away / away).toBeCloseTo(1, 2)
+  // What the view shows by its size alone is a place on the ruler, and has no arrow.
+  await expect(back).toHaveCount(0)
+  // A star leads to its neighbors, and what is in the galaxy to all of it.
+  for (const [name, to] of [['sirius', 'Nearest stars'], ['pleiades', 'Stars we can see'], ['sagittarius a*', 'Milky Way']]) {
+    await search(page, name)
+    await expect(back).toHaveText(`Back to ${to}`)
+    await back.click()
+    await expect(title(page)).toHaveText(to)
+  }
+})
+
 test('what runs inside a tour leads back to its stop, and the tour still to where it began', async ({ page }) => {
   await start(page, 'free')
   await search(page, 'saturn')
@@ -417,7 +464,8 @@ test('without a place before, the way out of what runs leaves no way back into i
   await expect(back).toHaveText('End the tour')
   await back.click()
   await expect(page.locator('#title .count')).toHaveCount(0)
-  await expect(back).toHaveCount(0)
+  // The view is still with the moon of that stop, whose arrow leads to its planet.
+  await expect(back).toHaveText('Back to Jupiter')
 })
 
 test('in another language, the line that leads back is not left in the old one', async ({ page }) => {
@@ -429,7 +477,7 @@ test('in another language, the line that leads back is not left in the old one',
   await page.reload()
   await page.waitForFunction(() => window.app?.places.length)
   await expect(title(page)).toHaveText('Sao Thổ')
-  await expect(page.locator('#title .back')).toHaveText('Quay lại')
+  await expect(page.locator('#title .back')).toHaveText('Quay lại Hệ Mặt Trời')
   await page.locator('#title .back').click()
   await expect(title(page)).toHaveText('Hệ Mặt Trời')
 })

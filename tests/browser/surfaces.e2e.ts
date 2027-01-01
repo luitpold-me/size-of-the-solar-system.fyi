@@ -31,7 +31,7 @@ test.describe('in a small window', () => {
     await outshines(sahara, india, 12)
     // 1.16 to 1.21, depending on the season. Without the lamps, it would be 0.55.
     await outshines(india, sahara, 0)
-    await openMenu(page, 'Options')
+    await openMenu(page, 'Settings')
     await page.getByRole('switch', { name: 'Brighten night sides' }).click()
     await closeMenu(page)
     expect(await see(india, 0)).toBeLessThan(4)
@@ -136,7 +136,7 @@ for (const [name, width, height, size] of [['a desktop', 1200, 800, 4096], ['a p
   })
 }
 
-test('only the corners of the picture are darker, and the options turn that off', async ({ page }) => {
+test('only the corners of the picture are darker, and the settings turn that off', async ({ page }) => {
   // Nothing but the bright middle of the Sun, from close up.
   const bright = async () => {
     await page.goto('about:blank')
@@ -157,4 +157,17 @@ test('only the corners of the picture are darker, and the options turn that off'
   expect(Math.min(...plain)).toBeGreaterThan(150)
   for (const x of share.slice(0, 4)) expect(x).toBeGreaterThan(0.96)
   for (const x of share.slice(4)) expect(Math.abs(x - 0.7)).toBeLessThan(0.04)
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+  test('no part of the picture is darker, not even below the bar', async ({ page }) => {
+    await page.goto('/#at=sun&view=free&km=250000&turn=60,10&time=2024-05-30T12:00:00Z&paused&card=sun')
+    await page.waitForFunction(() => window.app?.places.length)
+    await page.waitForLoadState('networkidle')
+    await expect(page.locator('#dusk')).toBeHidden()
+    const all = await brightness(page, [[195, 300], [4, 4], [150, 70], [386, 120], [4, 500]])
+    expect(Math.min(...all)).toBeGreaterThan(150)
+    expect(Math.min(...all) / Math.max(...all)).toBeGreaterThan(0.93)
+  })
 })

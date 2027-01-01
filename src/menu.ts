@@ -49,7 +49,7 @@ const PICTURE: Switch[] = [
   { keys: ['night'], name: tr('Brighten night sides'), text: tr('Off, they are black.') },
   { keys: ['faint'], name: tr`${FAINT_STARS.count.toLocaleString(locale)} faint stars`, text: tr('They light up once you leave for the stars. They take 2.4 MB, so they stay away if your browser saves data.') },
   { keys: ['band'], name: tr('Glow of the Milky Way'), text: tr('The light of 1.7 billion faint stars, brighter than the eye sees it. In the 3D view, near the Sun.') },
-  { keys: ['dust', 'corners'], name: tr('Effects'), text: tr('Passing dust when you fly, and darker corners. Neither is real.') },
+  { keys: ['dust', 'corners'], name: tr('Effects'), text: tr('Passing dust when you fly and, on a large screen, darker corners. Neither is real.') },
 ]
 const MUSIC: Switch = { keys: ['music'], name: tr('Music'), text: tr('One album for the solar system, and another for everything beyond.') }
 const SOUNDS: Switch = { keys: ['sound'], name: tr('Sounds'), text: tr('For controls, light that arrives, and the first flight. Space is silent.') }
@@ -111,9 +111,9 @@ export interface MenuActions {
   closed(more: boolean): void
 }
 
-export type Section = 'Tours' | 'Music' | 'Options' | 'Controls' | 'Feedback' | 'About' | 'Layers'
+export type Section = 'Tours' | 'Music' | 'Settings' | 'Controls' | 'Feedback' | 'About' | 'Layers'
 
-const NAMES: Record<Section, string> = { Tours: tr('Tours'), Music: tr('Music'), Options: tr('Options'), Controls: tr('How to move around'), Feedback: tr('Feedback'), About: tr('About'), Layers: tr('Layers') }
+const NAMES: Record<Section, string> = { Tours: tr('Tours'), Music: tr('Music'), Settings: tr('Settings'), Controls: tr('How to move around'), Feedback: tr('Feedback'), About: tr('About'), Layers: tr('Layers') }
 
 /** What opens from the bar: a list of what there is to do, and in its place the section that was chosen. What the view shows has a button of its own. */
 export class Menu {
@@ -130,7 +130,7 @@ export class Menu {
   private readonly sections: Record<Section, { icon: IconName; content: () => Node[] }> = {
     Tours: { icon: 'tour', content: () => this.tours() },
     Music: { icon: 'music', content: () => this.music() },
-    Options: { icon: 'options', content: () => this.options() },
+    Settings: { icon: 'settings', content: () => this.choices() },
     Controls: { icon: 'controls', content: () => this.controls() },
     Feedback: { icon: 'feedback', content: () => this.feedback() },
     About: { icon: 'about', content: () => this.about() },
@@ -170,10 +170,10 @@ export class Menu {
     this.on.opened(before)
   }
 
-  /** Back to the list, or to the options from what is a part of them. False at the place somebody has begun with. */
+  /** Back to the list, or to the settings from what is a part of them. False at the place somebody has begun with. */
   up() {
     if (this.section === this.first) return false
-    this.go(this.section === 'Music' ? 'Options' : null)
+    this.go(this.section === 'Music' ? 'Settings' : null)
     return true
   }
 
@@ -200,7 +200,7 @@ export class Menu {
     const from = this.section
     this.section = section
     this.back.hidden = section === this.first
-    this.back.ariaLabel = section === 'Music' ? tr('Back to the options') : tr('Back to the menu')
+    this.back.ariaLabel = section === 'Music' ? tr('Back to the settings') : tr('Back to the menu')
     this.title.textContent = section ? NAMES[section] : tr('Menu')
     this.dialog.ariaLabel = this.title.textContent
     this.body.replaceChildren(...(section ? this.sections[section].content() : this.list()))
@@ -212,7 +212,17 @@ export class Menu {
 
   /** A line with an icon. What it does begins once the menu has closed. */
   private line(name: IconName, words: string, text: string, act: () => void, stays = false) {
-    const el = button('', () => (stays ? act() : this.close(act)), 'line')
+    return this.fill(button('', () => (stays ? act() : this.close(act)), 'line'), name, words, text)
+  }
+
+  /** The same for what is on another page. */
+  private lineTo(name: IconName, words: string, text: string, href: string) {
+    const el = link(href)
+    el.className = 'line'
+    return this.fill(el, name, words, text)
+  }
+
+  private fill(el: HTMLElement, name: IconName, words: string, text: string) {
     el.innerHTML = icon(name)
     el.append(node('span', '', words, ...(text ? [node('small', '', text)] : [])))
     return el
@@ -225,13 +235,20 @@ export class Menu {
       return el
     }
     return [
+      to('Settings', undefined, tr('Language, units, music, and more')),
+      node('h2', '', tr('Explore')),
       to('Tours', tr('Take a tour'), tr('Short trips with a few words')),
       this.line('light', tr('Ride the light'), tr('Travel at the speed of light'), () => this.on.light()),
       this.line('row', tr('Compare sizes'), tr('All planets side by side'), () => this.on.sizes()),
       this.line('ages', tr('Stars over time'), tr('Watch them move for millions of years'), () => this.on.travel()),
-      node('h2', '', tr('This site')),
-      this.line('share', tr('Share this view'), '', () => this.on.share()),
-      to('Options', undefined, tr('Language, units, music, and more')), to('Controls'), to('Feedback'), to('About'),
+      node('h2', '', tr('General')),
+      this.line('share', tr('Share this view'), '', () => this.on.share()), to('Controls'), to('Feedback'),
+      node('h2', '', tr('This app')),
+      to('About'),
+      this.line('sources', tr('Sources'), tr('For all values, pictures, and motions'), () => this.on.sources()),
+      this.lineTo('version', tr('What’s new'), tr`Version ${version}`, `${REPOSITORY}/releases`),
+      this.lineTo('licenses', tr('Credits and licenses'), tr('Data, music, and open source software'), `${BASE}credits.txt`),
+      node('p', 'made links', link(REPOSITORY, tr('Source code')), link(`${BASE}objects/`, tr('All objects')), link(`${BASE}imprint/`, tr('Imprint')), link(`${BASE}privacy/`, tr('Privacy'))),
     ]
   }
 
@@ -309,7 +326,7 @@ export class Menu {
     ]
   }
 
-  private options() {
+  private choices() {
     const part = (title: string, list: Switch[]) => [node('h2', '', title), ...list.map((s) => this.switch(s))]
     /** One of several. The row looks like that of a switch, says what is picked, and unfolds all of them. */
     const choice = <T extends string>(name: string, text: string, now: T, all: Record<T, string>, pick: (id: T) => void) => {
@@ -337,7 +354,7 @@ export class Menu {
     }
     const languages = choice(tr('Language'), 'English, Tiếng Việt', language, { en: 'English', vi: 'Tiếng Việt' }, rewrite('language'))
     languages.querySelectorAll('label').forEach((el, i) => (el.lang = ['en', 'vi'][i]))
-    const reset = button(tr('Reset all options'), () => this.reset(), 'plain')
+    const reset = button(tr('Reset all settings'), () => this.reset(), 'plain')
     const playing = this.on.playing()
     const credits = button('', () => this.go('Music'), 'leads')
     credits.dataset.section = 'Music'
@@ -361,7 +378,7 @@ export class Menu {
     for (const key of Object.keys(DEFAULTS) as (keyof Settings)[]) if (this.settings[key] !== DEFAULTS[key]) this.set(key, DEFAULTS[key] as never)
     this.set('intro', intro)
     if (anew) location.reload()
-    else this.go('Options')
+    else this.go('Settings')
   }
 
   private controls() {
@@ -383,12 +400,10 @@ export class Menu {
   }
 
   private about() {
-    const sources = button(tr('All sources'), () => this.close(() => this.on.sources()), 'plain')
-    sources.insertAdjacentHTML('afterbegin', icon('sources'))
     return [
       // In Luit's own voice.
       node('p', '', tr('It started with The Expanse. I’d seen the series before and read all of the books, and watching it again, I noticed how hard it is to get a sense of how vast and empty our solar system is. So I wanted something that lets you feel it. Nothing special - just our entire solar system, its neighborhood, and our galaxy, at true scale.')),
-      node('p', '', tr('There are two rules: true scale, always, and we don’t make anything up; every value, image, and motion has a source you can open. That’s also why you see next to nothing when you zoom out. The planets are all there, they’re just tiny, and space is mostly, well, space. The second rule has two exceptions. The dust that passes by as you move isn’t real, it only helps you feel the motion, and you can turn it off in the options. And the stars of other times are calculated from how they move today, which the view says all the time.')),
+      node('p', '', tr('There are two rules: true scale, always, and we don’t make anything up; every value, image, and motion has a source you can open. That’s also why you see next to nothing when you zoom out. The planets are all there, they’re just tiny, and space is mostly, well, space. The second rule has two exceptions. The dust that passes by as you move isn’t real, it only helps you feel the motion, and you can turn it off in the settings. And the stars of other times are calculated from how they move today, which the view says all the time.')),
       node('p', '', tr('Have fun getting lost out there! Luit')),
       node('h2', '', tr('What you see')),
       node('p', '', tr('The years from 1950 to 2100, and for the stars, five million years into the past and into the future. The clock shows your local time, and dates in the texts are UTC. Only “Sizes” leaves out the distances.')),
@@ -396,7 +411,6 @@ export class Menu {
       node('p', '', tr('Some things cannot be shown as they are, like the glow around the Sun or a night side. Pick an object to read what was changed.')),
       node('h2', '', tr('Take it along')),
       node('p', '', tr('After the first visit, this also works without a connection. Places you have not been to have less detailed maps, and spacecraft you have not been close to cannot be seen up close. The menu of most browsers can put it on your home screen or among your apps.')),
-      sources,
       node('p', 'maker', link('https://claude.com', 'Claude Opus 5.6')),
       node('p', '', tr('An AI model by Anthropic. It wrote all of the code, designed what you see, searched the papers for the values, and tested the result against NASA’s data.')),
       node('p', 'maker', link('https://luitpold.me', 'Luit')),
@@ -405,7 +419,6 @@ export class Menu {
       ...INSPIRATIONS.map(([work, at, by, who, where]) => node('p', '', link(at, work), ` ${by} `, link(where, who))),
       node('p', '', tr('And The Expanse, of course. I’m also a Trekkie who’s watched every Star Trek series and movie several times.')),
       node('p', 'made', tr('A personal, non-commercial project.')),
-      node('p', 'made links', link(`${REPOSITORY}/releases`, tr`Version ${version}`), link(REPOSITORY, tr('Code')), link(`${BASE}objects/`, tr('All objects')), link(`${BASE}credits.txt`, tr('Credits')), link(`${BASE}imprint/`, tr('Imprint')), link(`${BASE}privacy/`, tr('Privacy'))),
     ]
   }
 

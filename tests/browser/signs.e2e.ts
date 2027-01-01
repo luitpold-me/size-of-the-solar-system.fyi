@@ -41,7 +41,7 @@ test('signs stay away where something else is in view', async ({ page }) => {
     await goTo(page, id)
     // Up close, nothing else would be in view.
     if (id === 'webb') {
-      await page.locator('#title .up').click()
+      await page.locator('#title .path').click()
       await frames(page)
     }
     // In so small a window, the details leave no room beside a long name, and things would lie behind it.
@@ -114,7 +114,7 @@ test.describe('on a phone', () => {
       expect(body.radius, id).toBeGreaterThan(10)
       expect(body.x + body.radius < close.x || body.x - body.radius > close.x + close.width || body.y + body.radius < close.y || body.y - body.radius > close.y + close.height, id).toBe(true)
       await unfold(page)
-      await page.locator('#title .up').click()
+      await page.locator('#title .path').click()
       await frames(page)
       const { x, y, width, height } = await fits(`path of ${id}`)
       // It does not lie on the marks around the probe.

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { closeMenu, expect, eyeFrom, frames, goTo, length, look, openDetails, openMenu, place, search, start, sub, test, title } from './app.ts'
+import { closeMenu, expect, eyeFrom, frames, goTo, length, look, openDetails, openSources, place, search, start, sub, test, title } from './app.ts'
 
 // Only Chromium lets a test place real fingers.
 test.skip(({ browserName }) => browserName !== 'chromium')
@@ -413,25 +413,6 @@ test('a line between a planet and its name belongs to that planet', async ({ pag
   }
 })
 
-test('from a moon, a button leads to its planet', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 661 })
-  await start(page)
-  await visit(page, 'saturn')
-  await expect(page.locator('#title .up')).toHaveCount(0)
-  // From the planet itself, the way back leads there, and a second button would only be in the way.
-  await page.evaluate(() => window.app.select('enceladus'))
-  await expect(page.locator('#title .back')).toHaveAccessibleName('Back to Saturn')
-  await expect(page.locator('#title .up')).toHaveCount(0)
-  await page.evaluate(() => window.app.select('mars'))
-  await expect(title(page)).toHaveText('Mars')
-  await page.evaluate(() => window.app.select('enceladus'))
-  await expect(title(page)).toHaveText('Enceladus')
-  const up = page.locator('#title').getByRole('button', { name: 'Go to Saturn' })
-  await expect(up).toHaveText('Saturn')
-  await up.tap()
-  await expect(title(page)).toHaveText('Saturn')
-})
-
 test('details on a phone close on the way back, and stay when light arrives', async ({ page }) => {
   await start(page)
   await page.evaluate(() => window.app.select('earth'))
@@ -445,15 +426,14 @@ test('details on a phone close on the way back, and stay when light arrives', as
   await page.evaluate(() => window.app.startRide('moon'))
   await expect(title(page)).toHaveText('Sunlight to the Moon')
   // Somebody reads something else in the meantime.
-  await openMenu(page, 'About')
-  await page.getByRole('button', { name: 'All sources' }).click()
+  await openSources(page)
   await expect(title(page)).toHaveText('Sources')
   await page.evaluate(() => window.app.setTime(window.app.t + 530 / 86400))
   await expect(page.locator('#status')).toContainText('this light reaches the Moon')
   await expect(title(page)).toHaveText('Sources')
   // The arrow leads to where this list was opened, and from there out of the menu.
   await page.locator('#panel .close').tap()
-  await expect(page.locator('#menu h1')).toHaveText('About')
+  await expect(page.locator('#menu h1')).toHaveText('Menu')
   await closeMenu(page)
   await expect(title(page)).toHaveText('Moon')
 })

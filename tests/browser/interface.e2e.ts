@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { closeMenu, drag, expect, frames, look, openDetails, openMenu, place, search, start, test, title } from './app.ts'
+import { closeMenu, drag, expect, frames, look, openDetails, openMenu, openSources, place, search, start, test, title } from './app.ts'
 import { lightAt, noonOf } from './light.ts'
 
 /** The data itself, not the module of the development server that knows its address. */
@@ -28,7 +28,7 @@ test('search finds, moves by keyboard and closes', async ({ page }) => {
   await expect(title(page)).toHaveText('Neptune')
 })
 
-test('time goes on behind the menu, which keeps the options', async ({ page }) => {
+test('time goes on behind the menu, which keeps the settings', async ({ page }) => {
   await start(page)
   const t = () => page.evaluate(() => window.app.t)
   await page.keyboard.press('.')
@@ -42,16 +42,16 @@ test('time goes on behind the menu, which keeps the options', async ({ page }) =
   await page.keyboard.press('3')
   await expect.poll(t).toBeGreaterThan(before)
   expect(await page.evaluate(() => window.app.camera.mode)).toBe('top')
-  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('switch', { name: 'Brighten night sides' }).click()
   await page.keyboard.press('Escape')
   await page.reload()
   await page.waitForFunction(() => window.app?.places.length)
-  await openMenu(page, 'Options')
+  await openMenu(page, 'Settings')
   const night = page.getByRole('switch', { name: 'Brighten night sides' })
   await expect(night).toHaveAttribute('aria-checked', 'false')
   // One button takes all of it back, and asks nobody to see the first flight again.
-  await page.getByRole('button', { name: 'Reset all options' }).click()
+  await page.getByRole('button', { name: 'Reset all settings' }).click()
   await expect(night).toHaveAttribute('aria-checked', 'true')
   await page.reload()
   await page.waitForFunction(() => window.app?.places.length)
@@ -70,8 +70,7 @@ test('a key opens the list of rides, starts one and ends it', async ({ page }) =
   await expect(title(page)).toHaveText('Ride the light')
   await page.locator('.pick', { hasText: 'Mercury' }).click()
   await expect(title(page)).toHaveText('Sunlight to Mercury')
-  await openMenu(page, 'About')
-  await page.getByRole('button', { name: 'All sources' }).click()
+  await openSources(page)
   await expect(title(page)).toHaveText('Sources')
   await page.click('#panel .close')
   await expect(title(page)).toHaveText('Sunlight to Mercury')
@@ -248,12 +247,14 @@ test('cards are simple at first, show more for whoever wants it, and keep that',
   await page.evaluate(() => window.app.select('mars'))
   await expect(card).toContainText('Mass')
   await page.keyboard.press('Escape')
-  await openMenu(page, 'Options')
-  await expect(page.locator('#menu h1')).toHaveText('Options')
+  await openMenu(page, 'Settings')
+  await expect(page.locator('#menu h1')).toHaveText('Settings')
   await expect(page.locator('#menu h2')).toHaveText(['Language and units', 'Sound', 'Picture', 'Moving around'])
   await page.getByRole('button', { name: 'Back to the menu' }).click()
-  await expect(page.locator('#menu').getByRole('button', { name: 'Options' })).toBeFocused()
-  await page.getByRole('button', { name: 'About' }).click()
+  await expect(page.locator('#menu').getByRole('button', { name: 'Settings' })).toBeFocused()
+  // What begins the list is what most come for, and all about the site itself ends it.
+  await expect(page.locator('#menu h2')).toHaveText(['Explore', 'General', 'This app'])
+  await expect(page.locator('#menu .line').first()).toContainText('Settings')
   await expect(page.locator('#menu .body')).toContainText(/Version \d+\.\d+\.\d+/)
   await closeMenu(page)
   await openDetails(page)
@@ -655,7 +656,7 @@ test('beside open details, no button is hidden from the eye and still there for 
 
 test('shortcuts can be switched off', async ({ page }) => {
   await start(page)
-  await openMenu(page, 'Options')
+  await openMenu(page, 'Settings')
   await page.getByRole('switch', { name: 'Keyboard shortcuts' }).click()
   await closeMenu(page)
   await page.keyboard.press('3')
@@ -709,7 +710,7 @@ test('with forced colors, everything still shows what is on, and space stays bla
   expect(await ground('#view')).toBe('rgb(0, 0, 0)')
   await openMenu(page, 'Layers')
   expect(await ground('[data-mode="top"]')).not.toBe(await ground('[data-mode="free"]'))
-  await openMenu(page, 'Options')
+  await openMenu(page, 'Settings')
   const knob = () => page.locator('.switch i').first().evaluate((el) => getComputedStyle(el, '::before').backgroundColor)
   const on = await knob()
   await page.locator('.switch').first().click()

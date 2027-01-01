@@ -141,7 +141,7 @@ export const BASICS: Guide = {
     },
     {
       title: tr('Search and menu'), mode: 'free', view: overview, points: '#find-button, #menu-button', source: [],
-      text: () => tr('The search takes you to anything by its name, and shows all there is. The menu has tours, options, and a list of all controls.'),
+      text: () => tr('The search takes you to anything by its name, and shows all there is. The menu has tours, settings, and a list of all controls.'),
     },
   ],
 }

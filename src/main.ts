@@ -333,8 +333,13 @@ async function start() {
   const rate = () => (paused ? 0 : geared())
   /** Among the stars around us, nothing moves within the years of the planets. Faster than that begins where millions of years go by. */
   const leaps = (by: number) => !ages && Math.abs(gear) === SPEEDS.length && Math.sign(gear) === by && amongStars() >= 3 && amongStars() < GALAXY_LY / 4
-  /** Whether there is another speed in this direction. */
-  const shifts = (by: number) => (ride ? RIDE_SPEEDS.indexOf(ride.speed) + by in RIDE_SPEEDS : passage !== null || gear !== by * speeds().length || leaps(by))
+  /** Whether this is the first or the last day there is, so that time cannot go on in this direction. */
+  const atEnd = (by: number) => {
+    const { start, end } = ages ? AGES : RANGE
+    return by < 0 ? t < start + 1 : t > end - 1
+  }
+  /** Whether there is another speed in this direction, and time to spend it on. */
+  const shifts = (by: number) => (ride ? RIDE_SPEEDS.indexOf(ride.speed) + by in RIDE_SPEEDS : passage !== null || leaps(by) || (!atEnd(by) && gear !== by * speeds().length))
   function shift(by: number) {
     if (!shifts(by)) return
     // Not before this press has had its answer: at the end of the list, there is none.
@@ -348,7 +353,8 @@ async function start() {
       return sound.play('step', RIDE_SPEEDS.indexOf(ride.speed) * 2)
     }
     if (leaps(by)) return openAges(by)
-    gear += by
+    // From the end of time, the only way is back, and not slower toward the end.
+    gear = atEnd(-by) && Math.sign(gear) !== by ? by : gear + by
     if (gear === 0) gear = by
     gear = Math.max(-speeds().length, Math.min(speeds().length, gear))
     sound.play('step', gear * 2)
@@ -1640,9 +1646,12 @@ async function start() {
     return [goal, { name: tr('Sun'), km: 0 }, ...orbits.filter((o) => o.km < goal.km * 0.98).sort((a, b) => Number(b.id === 'earth') - Number(a.id === 'earth'))]
   }
 
-  function lookAlong() {
+  /** Back to where the light comes from, or ahead. `turns` is whether somebody sees the way there. */
+  function lookAlong(turns = false) {
     const d = ride!.back ? ride!.direction : scale(ride!.direction, -1)
-    camera.look(Math.atan2(d[1], d[0]), Math.asin(d[2]))
+    const [yaw, pitch] = [Math.atan2(d[1], d[0]), Math.asin(d[2])]
+    if (turns) camera.turnAround(yaw, pitch)
+    else camera.look(yaw, pitch)
   }
 
   function endRide() {
@@ -1910,9 +1919,8 @@ async function start() {
     const opens = next !== null && sheet === null
     sheet = next
     parent = null
-    // Lists are about nothing in view.
-    whole = next !== 'details'
-    panelBox.classList.toggle('whole', whole)
+    // Lists are about nothing in view. What closes keeps its height until it is gone, or the view would make room for another one.
+    if (next) panelBox.classList.toggle('whole', (whole = next !== 'details'))
     hint()
     render()
     sheetBody.scrollTop = 0
@@ -2112,9 +2120,11 @@ async function start() {
   /** The part of space in view. A map can show a small one that is far from the Sun. */
   function surroundings(): Space {
     if (ages) return { kind: 'vista', id: 'ages' }
-    const ly = Math.max(amongStars(), camera.perspective ? 0 : (2 * TAN * length(add(targetPosition(), camera.offset))) / LY_KM)
-    return ly < GALAXY_LY ? { kind: ly < 3 ? 'system' : ly < 100 ? 'near' : 'far' } : { kind: 'vista', id: 'galaxy' }
+    return spaceAt(Math.max(amongStars(), camera.perspective ? 0 : (2 * TAN * length(add(targetPosition(), camera.offset))) / LY_KM))
   }
+  /** What a view of so many light-years is about. */
+  const spaceAt = (ly: number): Space => (ly < GALAXY_LY ? { kind: ly < 3 ? 'system' : ly < 100 ? 'near' : 'far' } : { kind: 'vista', id: 'galaxy' })
+  const spaceName = (about: Space) => (about.kind === 'vista' ? vistaOf(about.id)!.name : { system: tr('Solar System'), near: tr('Nearest stars'), far: tr('Stars we can see') }[about.kind])
   /** What the camera is with. */
   function place(): Topic {
     const near = inFocus()
@@ -2164,24 +2174,60 @@ async function start() {
   }
 
   /**
-   * One step back, before the name: out of what runs, back to what waits, or to where somebody was before, as in the
-   * browser. On a phone it is only the arrow, because the name itself has to stand in this line.
+   * One level out from what is chosen: from a moon to its planet, from there to the solar system, and from a star to the
+   * stars around us. It never comes closer: whoever sees that much already only lets go. Null where nothing is chosen.
+   * What the view shows by its size alone has a place on the ruler.
+   */
+  function outward(about: Topic): { name: string; go: () => void } | null {
+    if (!('id' in about) || (about.kind === 'vista' && ['galaxy', 'stars', 'ages'].includes(about.id))) return null
+    if (ages) return { name: vistaOf('ages')!.name, go: () => open({ kind: 'vista', id: 'ages' }, true, false) }
+    const seen = camera.bound / tallness()
+    const id = about.kind === 'body' || about.kind === 'absent' || about.kind === 'orbit' ? (about.id as BodyId) : null
+    const home = about.kind === 'border' ? borderOf(about.id)!.planet : id && (isLow(id) ? 'earth' : info(id).parent)
+    if (home && home !== 'sun' && seen < 3 * (isDeep(home) ? groupKm(home) : systemKm(home) ?? 20 * viewKm(home))) {
+      return { name: info(home).name, go: () => select(home, true, Math.max(viewKm(home), seen)) }
+    }
+    const far = about.kind === 'figure' ? (lookAt(figureOf(about.id)!) === 'home' ? 0 : Math.min(2.5 * shapeOf(figureOf(about.id)!, table).away.at(-1)!, (0.9 * GALAXY_LY) / tallness())) : 0
+    const cluster = about.kind === 'vista' ? clusterOf(about.id) : null
+    const km = id && isDeep(id) ? mapKm(id) : far ? far * LY_KM : cluster ? 2.5 * cluster.ly * LY_KM : about.kind === 'vista' ? Infinity : OVERVIEW_KM
+    const to = spaceAt((km * tallness()) / LY_KM)
+    if (to.kind === 'vista') return { name: spaceName(to), go: toGalaxy }
+    if (seen < 0.9 * km) return { name: spaceName(to), go: () => around(km) }
+    return {
+      name: spaceName(surroundings()),
+      go() {
+        sound.play('close')
+        follow('sun')
+        open(null)
+      },
+    }
+  }
+
+  /**
+   * The arrow before the name: out of what runs, back to what waits, or one level out. On a phone it is only the arrow,
+   * because the name itself has to stand in this line.
    */
   function stepBack(about: Topic, name: string) {
     const to = (words: string, go: () => void) => [mainButton('back', words, go, 'back')]
     const waits = meanwhile()
     if (waits && waits.kind !== about.kind) return to({ ride: tr`Back to the ${tr('ride')}`, flash: tr`Back to the ${tr('flash')}`, guide: tr`Back to the ${tr('tour')}` }[waits.kind as 'ride' | 'flash' | 'guide'], closePanel)
     // Whoever set out at another date comes back to that one.
-    const toToday = to(began.ages && !began.ages.today ? tr`Back to ${began.ages.name}` : tr('Back to today'), exits.ages)
+    const before = (run: Run, otherwise: string) => (began[run]?.name ? tr`Back to ${began[run]!.name}` : began[run] ? tr('Back') : otherwise)
+    const toToday = to(began.ages && !began.ages.today ? before('ages', '') : tr('Back to today'), exits.ages)
     if (about.kind === 'vista' && about.id === 'ages') return toToday
     if (about.kind === 'ride') return to(tr('End the ride'), exits.ride)
     if (about.kind === 'flash') return to(tr('End the flash'), exits.flash)
     if (about.kind === 'guide') return to(tr('End the tour'), exits.guide)
-    if (about.kind === 'row') return to(from === tr('Back') ? from : tr`Back to ${from || tr('Solar System')}`, exits.row)
-    // Light that has arrived leads to where somebody had set out for it. That is still a step.
-    if (from && (from !== name || about.kind === 'body')) return to(from === tr('Back') ? from : tr`Back to ${from}`, () => history.back())
-    return ages ? toToday : []
+    if (about.kind === 'row') return to(before('row', tr`Back to ${tr('Solar System')}`), exits.row)
+    // Whoever set out from here leaves the years from here, too.
+    if (!outward(about) || (ages && began.ages?.name === name)) return ages ? toToday : []
+    // Where that is changes with how much the view shows, also on the way to what was chosen just now.
+    const [el] = to('', () => outward(topic())?.go())
+    const words = el.querySelector('span')!
+    pointOut = () => set(words, tr`Back to ${outward(topic())?.name ?? ''}`)
+    return [el]
   }
+  let pointOut = () => {}
   /** On a phone, for whoever does not pull. */
   const grip = button('', () => (low ? up() : down()), 'grip')
   grip.ariaLabel = tr('Show less')
@@ -2203,10 +2249,15 @@ async function start() {
     for (const el of document.querySelectorAll(`.here, ${points ?? '.here'}`)) el.classList.toggle('here', points !== undefined && el.matches(points))
     if (bar.querySelector('.here')) rouse()
     else if (pointed) doze()
+    pointOut = () => {}
     fill(titleBox, [grip, ...stepBack(about, content.find((el) => el.matches('h1'))!.textContent!), ...content])
     titleBox.ariaLabel = titleBox.querySelector('h1')!.textContent
-    refreshTitle = () => (nameOf(topic()) === nameOf(about) ? update() : renderTitle())
-    update()
+    const refresh = () => {
+      update()
+      pointOut()
+    }
+    refreshTitle = () => (nameOf(topic()) === nameOf(about) ? refresh() : renderTitle())
+    refresh()
     if (low && camera.mode === 'row') {
       // The row stands above the box as it is when it is not small, and that depends on its words.
       document.body.classList.remove('low')
@@ -2233,13 +2284,16 @@ async function start() {
     addressed = now
     const address = thing ? (isMet(thing.id) ? `${home}#${thing.id}` : `${home}${addressOf(thing.id)}/`) : route ? `${home}${route.address}/` : home
     if (left) {
-      history.replaceState(left, '')
-      const [before, here] = [left.runs ?? {}, { entry: left.entry, name: leftName, today: left.today ?? false }]
+      const before = left.runs ?? {}
+      // Whoever goes somewhere else during a ride has left it for good. No step leads back into the middle of it, so what comes next takes its place.
+      const done = before.ride !== undefined && !ride && before.guide === undefined
+      if (!done) history.replaceState(left, '')
+      const here = done ? before.ride : { entry: left.entry, name: leftName, today: left.today ?? false }
       // What a tour has begun goes on alone after its end, and then it is the tour that all of this began with.
       const outer = ends && before.guide !== undefined ? before.guide : undefined
       began = Object.fromEntries(running().map((run) => [run, outer !== undefined ? outer : before[run] !== undefined ? before[run] : here]))
-      from = leftName
-      history.pushState({ entry: ++entry, from, language, runs: began }, '', address)
+      if (done) history.replaceState({ entry, language, runs: began }, '', address)
+      else history.pushState({ entry: ++entry, language, runs: began }, '', address)
       kept.delete(entry)
       left = null
       unsaved = 1
@@ -2249,25 +2303,24 @@ async function start() {
 
   // ---- back and forward -------------------------------------------------------------------
   /** One place in the browser's history. All of it stays in the browser. */
-  interface Entry { entry: number; /** The name of the place before, and in which language that is. */ from?: string; language?: string; view?: string; guide?: { id: string; step: number; open: boolean } | null; /** Something is chosen, and its details, which would lie beside the view, are closed. */ closed?: boolean; /** What runs there, each with the place from which it began, or with null if a link has led there. */ runs?: Runs; /** Whether its date is that of the present. */ today?: boolean }
+  interface Entry { entry: number; /** The language of the names in `runs`. */ language?: string; view?: string; guide?: { id: string; step: number; open: boolean } | null; /** Something is chosen, and its details, which would lie beside the view, are closed. */ closed?: boolean; /** What runs there, each with the place from which it began, or with null if a link has led there. */ runs?: Runs; /** Whether its date is that of the present. */ today?: boolean }
   type Run = 'ride' | 'flash' | 'guide' | 'row' | 'ages'
   type Runs = { [run in Run]?: { entry: number; name: string; today: boolean } | null }
-  /** The browser remembers names as somebody has read them. After another language was picked, they would be in the wrong one. */
-  const cameFrom = (at: Partial<Entry>) => (at.from && at.language !== language ? tr('Back') : at.from ?? '')
   let { entry = 0 } = (history.state ?? {}) as Partial<Entry>
-  let from = cameFrom(history.state ?? {})
   /** What goes on by itself or has a look of its own, and is left as a whole. One can run inside another, such as a ride during a tour. */
   const running = (): Run[] => {
     const all = { ages, guide: guide !== null, row: camera.mode === 'row', flash: flash !== null, ride: ride !== null }
     return (Object.keys(all) as Run[]).filter((run) => all[run])
   }
+  /** The browser remembers names as somebody has read them. After another language was picked, they would be in the wrong one. */
+  const beganAt = ({ runs = {}, language: of }: Partial<Entry>): Runs => (of === language ? runs : Object.fromEntries(Object.entries(runs).map(([run, at]) => [run, at && { ...at, name: '' }])))
   /** Where each of them began, as far as there is such a place. */
-  let began: Runs = (history.state as Partial<Entry> | null)?.runs ?? {}
+  let began: Runs = beganAt(history.state ?? {})
   // From now on, a place without a state is a link that somebody has just opened. Nothing is written there until it has been read.
   if (!history.state) history.replaceState({ entry }, '')
   /** Places that somebody left by going back or ahead. By then, the browser no longer lets us write to them. */
   const kept = new Map<number, Entry>()
-  const entryNow = (): Entry => (awaited ? { ...awaited, entry, from, language, runs: began } : { entry, from, language, runs: Object.fromEntries(running().map((run) => [run, began[run] ?? null])), today: !ages && Math.abs(t - now()) < 1, view: writeView(viewNow()), guide: guide && { id: guide.of.id, step: guide.step, open: panel?.kind === 'guide' }, closed: panel !== null && 'id' in panel && layout === 'wide' && sheet !== 'details' })
+  const entryNow = (): Entry => (awaited ? { ...awaited, entry, language, runs: began } : { entry, language, runs: Object.fromEntries(running().map((run) => [run, began[run] ?? null])), today: !ages && Math.abs(t - now()) < 1, view: writeView(viewNow()), guide: guide && { id: guide.of.id, step: guide.step, open: panel?.kind === 'guide' }, closed: panel !== null && 'id' in panel && layout === 'wide' && sheet !== 'details' })
   /** What the place that somebody is about to leave looks like, until the next one has its address, or nothing has changed by the end of the trip. */
   let left: Entry | null = null
   let leftName = ''
@@ -2309,8 +2362,6 @@ async function start() {
     over = true
     try { go() } finally { over = false }
     if (entry !== here) return
-    // Without another place, nothing else would take away the way back.
-    from = ''
     renderTitle()
   }
   /** Out of what runs, to where somebody was before it began, exactly as it was. Whoever came by a link has no such place. */
@@ -2374,8 +2425,7 @@ async function start() {
     keep()
     entry = state.entry
     const at = kept.get(entry) ?? { ...state, entry }
-    from = cameFrom(at)
-    began = at.runs ?? {}
+    began = beganAt(at)
     // From here on, the browser has it again.
     kept.delete(entry)
     history.replaceState(at, '')
@@ -2430,11 +2480,9 @@ async function start() {
     far.id = 'words'
     /** Only the first of the main actions is white, or none would stand out. Among the stars of other times, whatever is chosen stands in time that runs. */
     const act = (...some: HTMLElement[]) => {
-      // The line above the name may lead there already.
-      const all = some.filter((el) => ages || !el.matches('.up') || el.textContent !== from)
-      if (ages && about.kind !== 'guide') all.unshift(player())
-      for (const el of all.filter((el) => el.matches('.go')).slice(1)) el.classList.remove('go')
-      return node('div', 'act', ...all)
+      if (ages && about.kind !== 'guide') some.unshift(player())
+      for (const el of some.filter((el) => el.matches('.go')).slice(1)) el.classList.remove('go')
+      return node('div', 'act', ...some)
     }
     const detailsButton = (go: () => void) => mainButton('details', tr('Details'), go, 'details go')
     const actions = (...first: HTMLElement[]) => {
@@ -2529,7 +2577,7 @@ async function start() {
         const arm = armOf(about.id)
         if (arm) {
           const says = tr`${arm.places} places where stars are born show where it is.`
-          return { content: [heading(name, 'huge'), far, act(...actions(), mainButton('overview', vistaOf('galaxy')!.name, toGalaxy, 'up'))], update: () => tell(far, says) }
+          return { content: [heading(name, 'huge'), far, act(...actions())], update: () => tell(far, says) }
         }
         return {
           content: [heading(name, 'huge'), far, act(...actions(toCenter()))],
@@ -2542,7 +2590,7 @@ async function start() {
       }
       case 'body': {
         const { id } = about
-        const { name, parent } = info(id)
+        const { name } = info(id)
         if (ages && id === 'sun') return {
           content: [heading(name, 'huge'), far, act(...actions())],
           update: () => tell(far, tr('It moves, too, but the view goes along, so all else seems to move around it.')),
@@ -2573,14 +2621,6 @@ async function start() {
         const craft = isProbe(id) && !isPoint(id) ? craftButton(id) : null
         const others = id === 'earth' ? satellitesButton() : null
         const rest = isStar(id) ? [agesButton()] : []
-        // From up close to a moon, its planet is hard to find.
-        if (parent && parent !== 'sun') {
-          const up = mainButton('overview', info(parent).name, () => select(parent), 'up')
-          up.ariaLabel = tr`Go to ${called(parent)}`
-          rest.push(up)
-        }
-        // A dot leads back to what it circles.
-        if (satelliteOf(id)) rest.push(mainButton('overview', info('earth').name, () => select('earth'), 'up'))
         if (craft) rest.push(craft.el)
         if (others) rest.push(others)
         return {
@@ -2652,7 +2692,7 @@ async function start() {
         const after = (km: number) => (km - r.startKm) / C_KM_S
         /** The orbits that are still ahead, the closest first. */
         const ahead = wayOf(r).slice(1).filter(({ km }) => after(km) > (t - r.t0) * DAY).sort((a, b) => a.km - b.km)
-        const look = button('', () => { r.back = !r.back; lookAlong(); refreshTitle() })
+        const look = button('', () => { r.back = !r.back; lookAlong(true); refreshTitle() })
         const note = node('p', 'more')
         return {
           content: [heading(tr`Sunlight to ${called(r.to)}`, 'to'), elapsed, far, note, act(transport, look)],
@@ -2743,13 +2783,19 @@ async function start() {
     return { label: f.label, main: f.main, value, el: node('div', '', node('dt', '', f.to ? button(f.label, () => choose(f.to!)) : f.list ? button(f.label, () => search.show(false, f.list)) : labelOf(f)), node('dd', '', value, refs.cite(f.source))) }
   })
 
-  /** Parts of the details that can be folded away. Once open, they are open for everything. On a phone there is no room for them at first. */
-  const roomy = innerWidth > 940
-  const unfolded = { moments: false, travel: false, values: roomy, notes: roomy }
-  function foldOf(kind: keyof typeof unfolded, title: (Node | string)[], ...content: (Node | string)[]) {
+  /**
+   * Parts of the details that can be folded away. Each object begins with them as they are here, whatever was open for the
+   * one before. A phone has no room for any of them at first, except for the values if somebody has asked for all of them.
+   */
+  const atFirst = () => ({ moments: false, travel: false, values: layout === 'wide' || settings.details, notes: layout === 'wide' })
+  let unfolded: { of: string; parts: ReturnType<typeof atFirst> } | null = null
+  function foldOf(kind: keyof ReturnType<typeof atFirst>, title: (Node | string)[], ...content: (Node | string)[]) {
+    const of = panel ? nameOf(panel) : ''
+    if (unfolded?.of !== of) unfolded = { of, parts: atFirst() }
+    const { parts } = unfolded
     const fold = node('details', '', node('summary', '', ...title), node('div', '', ...content))
-    fold.open = unfolded[kind]
-    fold.addEventListener('toggle', () => (unfolded[kind] = fold.open))
+    fold.open = parts[kind]
+    fold.addEventListener('toggle', () => (parts[kind] = fold.open))
     return fold
   }
 
@@ -2839,7 +2885,7 @@ async function start() {
   function visitOf(id: BodyId) {
     const steps = [
       { text: tr('Zoom out to the Sun'), go: () => select(id, false, mapKm(id)) },
-      ...(groupKm(id) ? [{ text: pairOf(id) ? tr('Both stars') : info(id).parent ? tr('Its orbit') : tr('The stars around it'), go: () => select(id, false, groupKm(id)) }] : []),
+      ...(groupKm(id) ? [{ text: pairOf(id) ? tr('Both stars') : info(id).parent ? tr('Show its orbit') : tr('Surrounding stars'), go: () => select(id, false, groupKm(id)) }] : []),
       ...(isPoint(id) ? [] : [{ text: tr('Up close'), go: () => select(id, false, closeKm(id)) }]),
     ]
     const next = () => steps[(Math.min(stageOf(id), steps.length - 1) + steps.length - 1) % steps.length]
@@ -2850,9 +2896,9 @@ async function start() {
   /** From a spacecraft to its path, and back. */
   function craftButton(id: BodyId) {
     const near = () => stageOf(id) === 2
-    const el = mainButton('craft', '', () => select(id, false, near() ? pathKm(id) : closeKm(id)), 'up')
+    const el = mainButton('craft', '', () => select(id, false, near() ? pathKm(id) : closeKm(id)), 'path')
     // Both words take their room at all times. Otherwise, another button could slip under the finger.
-    const [there, back] = [node('span', '', tr('Up close')), node('span', '', tr('Its path'))]
+    const [there, back] = [node('span', '', tr('Up close')), node('span')]
     const words = el.querySelector('span')!
     words.className = 'either'
     words.append(there, back)
@@ -2861,6 +2907,8 @@ async function start() {
       update() {
         there.classList.toggle('off', near())
         back.classList.toggle('off', !near())
+        // Most only pass planets, and have no orbit to show.
+        set(back, isLow(id) || system.around(id, t) ? tr('Show its orbit') : tr('Show its path'))
       },
     }
   }
@@ -3260,13 +3308,12 @@ async function start() {
         music.start()
       }
       scene.brightNights = s.night
-      scene.corners = s.corners
       sound.on = s.sound
       if (changed === 'satellites') switchSatellites()
       if (changed) showStates()
       if (panel?.kind === 'body') render()
     },
-    sources: () => leadTo('sources', 'About'),
+    sources: () => leadTo('sources', null),
     flight: startTour,
     guide: startGuide,
     view: viewLink,
@@ -3280,7 +3327,7 @@ async function start() {
     playing: () => played,
     silent: () => !wanted,
     opened(before) {
-      // Some options load the page again.
+      // Some settings load the page again.
       save(1)
       held.clear()
       hideTip()
@@ -3315,7 +3362,7 @@ async function start() {
   // ---- music ------------------------------------------------------------------------------
   let toldLost = false
   let played = ''
-  /** The options say what is playing, and have all tracks and their makers. */
+  /** The settings say what is playing, and have all tracks and their makers. */
   function nowPlaying(track: Track | null, zone: Zone) {
     played = track ? tr`${track.title} by ${ALBUMS[zone].by}` : ''
     menu.tellPlaying(played)
@@ -3715,11 +3762,12 @@ async function start() {
     const name = named?.offsetHeight ? box(named).top : title.top
     // In the row every planet has to be seen, so nothing may cover it. A constellation is as wide as the screen, so it stands above the title, too.
     const inRow = camera.mode === 'row'
-    // Below each other, the planets have their names beside them.
-    const edge = innerWidth - (inRow && tall() ? namesWide() : 0)
+    // Below each other, the planets have their names beside them, and stand in the middle all the same.
+    const aside = inRow && tall() ? namesWide() : 0
+    const edge = innerWidth - aside
     if (layout === 'tall') {
       // The planets side by side have to be seen as a whole, above the box as it is when it shows its words.
-      if (inRow) return part(0, top, edge, (low ? innerHeight - full : title.top) - 12)
+      if (inRow) return part(aside, top, edge, (low ? innerHeight - full : title.top) - 12)
       // Everything else stands in the middle of what the box leaves free, and moves there when that opens or closes. What covers nearly all leaves it where it is.
       const free = innerHeight - top - boxHeight() - (ages || ride ? LINE : 0)
       if (free >= LEAST || !spare || spare.width !== innerWidth) spare = part(0, top, innerWidth, top + Math.max(LEAST, free))
@@ -4496,6 +4544,8 @@ async function start() {
 
     sky.trail = ages && settings.trails && !clean ? 1 : 0
     sky.draw(t, f, settings.figures && tour === null && !clean ? 1 : 0, chart?.id ?? null, clean ? 0 : line, stop?.part ? 1 : 0, settings.band, !plain && !ages, !clean, traced() && !clean, [armNow() ?? '', labels.hovered ?? ''], faintGlow, plain ? null : faint.spotOf(selected() ?? (target as BodyId)))
+    // A phone shows so little that none of it is darker.
+    scene.corners = settings.corners && layout !== 'tall'
     scene.render(f)
   }
 
@@ -4803,7 +4853,6 @@ async function start() {
   /** Somebody has opened a link while the page runs. */
   function readLink() {
     keep()
-    from = ''
     began = {}
     history.replaceState({ entry: ++entry }, '')
     kept.delete(entry)

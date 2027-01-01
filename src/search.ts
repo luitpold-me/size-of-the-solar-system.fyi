@@ -238,8 +238,6 @@ export class Search {
   private origin: HTMLElement | null = null
   /** The list that is open. Null for all shelves. */
   private place: Place | null = null
-  /** Somebody has chosen from that list, so it opens there again, as far down as it was. */
-  private kept: number | null = null
   private unfolded = false
   /** What the view was about when it opened. */
   private here: Thing['id'] | null = null
@@ -303,15 +301,13 @@ export class Search {
   show(typing = true, place: Place | null = null) {
     const { activeElement: from } = document
     this.origin = from instanceof HTMLButtonElement && !this.root.contains(from) ? from : null
-    const again = place ? null : this.kept
-    this.kept = null
-    if (again === null) this.place = place
+    this.place = place
     this.here = this.on.at()
     this.input.value = ''
     this.behind = null
     this.toggle(true)
-    this.update(again !== null)
-    this.lists.scrollTop = again ?? 0
+    this.update()
+    this.lists.scrollTop = 0
     if (typing) this.input.focus()
     else this.rest()
   }
@@ -402,7 +398,6 @@ export class Search {
 
   private choose(to: Hit['to']) {
     if (typeof to !== 'string') return this.go(to)
-    this.kept = this.place && !this.typed ? this.lists.scrollTop : null
     this.close()
     const goal = this.goals.find(({ id }) => id === to)
     if (goal?.go) goal.go()
@@ -504,7 +499,7 @@ export class Search {
   }
 
   /** What was found, or the shelves while nothing is typed. */
-  private update(again = false) {
+  private update() {
     const { typed, behind, shelves, lists } = this
     if (typed && !behind) this.behind = { nodes: [...shelves.childNodes], shown: this.shown, longs: this.longs, top: lists.scrollTop }
     this.shut.ariaLabel = this.input.value ? tr('Clear') : tr('Close')
@@ -517,7 +512,6 @@ export class Search {
       this.hits = []
       this.list.replaceChildren()
       this.behind = null
-      if (again) return this.refresh()
       if (!behind) return this.browse()
       shelves.replaceChildren(...behind.nodes)
       ;({ shown: this.shown, longs: this.longs } = behind)

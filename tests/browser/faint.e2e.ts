@@ -42,7 +42,7 @@ test('whoever stays with the planets gets nothing of the faint stars, and whoeve
   expect(await light(page)).toBe(1)
   expect(asked.filter((name) => name === 'dots')).toHaveLength(1)
   // The switch takes effect at once, in both directions.
-  await openMenu(page, 'Options')
+  await openMenu(page, 'Settings')
   await page.getByRole('switch', { name: /faint stars$/ }).click()
   await closeMenu(page)
   await expect.poll(() => light(page)).toBe(0)
