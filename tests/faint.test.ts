@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { Texture, type BufferAttribute, type Points } from 'three'
+import { Texture, type BufferAttribute, type BufferGeometry, type Points, type RawShaderMaterial } from 'three'
 import { expect, test, vi } from 'vitest'
 import { STARS, info, type BodyId, type Star } from '../src/bodies.ts'
 import { borderOf } from '../src/borders.ts'
@@ -18,7 +18,7 @@ import { Faint, linkOf, linksIn } from '../src/faint.ts'
 import { GALACTIC } from '../src/galactic.ts'
 import { closestIn, gridOf } from '../src/grid.ts'
 import type { Frame } from '../src/scene.ts'
-import { Sky as Dots } from '../src/sky.ts'
+import { Sky as Dots, faintest } from '../src/sky.ts'
 import { SORTS, kindOf } from '../src/sorts.ts'
 import { PARSEC_LY } from '../src/star-files.ts'
 import { distances } from '../src/stars.ts'
@@ -391,7 +391,7 @@ test('a click means the star that a slow and simple search finds, on a map and i
   vi.stubGlobal('devicePixelRatio', 1)
   const all = new Dots(stars, async () => new Texture())
   const table = { count, place: sky.place, look: sky.look, magnitude: sky.magnitude, way: new Int16Array(count * 3), error: new Float32Array(count), source: new Uint8Array(count), older: new Uint8Array(count) }
-  all.addFaint(table, sky.grid)
+  all.addFaint(table, sky.grid, sky.order)
   // Only what has changed goes to the graphics chip: three numbers for each star.
   all.moveFaint(1024, 1024)
   const ways = all.mesh.children.map((x) => (x as Points).geometry?.getAttribute('way')).find((way) => way?.count === count) as BufferAttribute
@@ -428,5 +428,66 @@ test('a click means the star that a slow and simple search finds, on a map and i
   expect(all.closest(0, at(stars.place, sirius).map((x) => x * LY_KM), 0.5)).toBe(sirius)
   expect(seen).toBeGreaterThan(400)
   expect(faint).toBeGreaterThan(40)
+  vi.unstubAllGlobals()
+})
+
+/** How much light the strongest color of a star has on the screen, from 0 to 1, with the formula of the shader. */
+const shineOf = (absolute: number, ly: number, light: number, gain: number) =>
+  light * Math.min(1, 10 ** (-0.4 * (absolute + 5 * Math.log10(ly / PARSEC_LY / 10) - gain - 3) * 0.62))
+
+test('from far away, first only stars go that are too dark to show, then weak ones, and never many at once', () => {
+  const gainAt = (ly: number) => 4 * Math.log10(ly / 100)
+  expect(faintest(20_000, 0.2, gainAt(20_000))).toBe(Infinity)
+  // Just beyond that, even a star that is as much closer as most of these can be would not show. One step of a screen is 0.0039.
+  const ly = 24_001
+  expect(shineOf(faintest(ly, 0.2, gainAt(ly)) - 0.5, ly / 1.25, 0.2, gainAt(ly))).toBeLessThan(0.0045)
+  let last = faintest(ly, 0.2, gainAt(ly))
+  for (let away = ly; away < 1e6; away *= 1.01) {
+    const now = faintest(away, 0.2, gainAt(away))
+    expect(now).toBeLessThanOrEqual(last)
+    expect(last - now).toBeLessThan(0.05)
+    last = now
+  }
+})
+
+test('the stars that are left out are the weakest, the one that somebody has chosen stays, and so do all while somebody travels through time', () => {
+  // The stars step back beside the glow of the galaxy, which never gets its dots here.
+  for (const [name, value] of Object.entries({ devicePixelRatio: 1, innerWidth: 1200, innerHeight: 800, fetch: () => new Promise(() => {}) })) vi.stubGlobal(name, value)
+  expect(new Set(sky.order).size).toBe(count)
+  expect(sky.order.every((star, i) => !i || sky.look[star * 2] >= sky.look[sky.order[i - 1] * 2])).toBe(true)
+  const all = new Dots(stars, async () => new Texture())
+  const table = { count, place: sky.place, look: sky.look, magnitude: sky.magnitude, way: new Int16Array(count * 3), error: new Float32Array(count), source: new Uint8Array(count), older: new Uint8Array(count) }
+  all.addFaint(table, sky.grid, sky.order)
+  const { geometry, material } = all.mesh.children.find((x) => (x as Points).geometry?.getAttribute('place')?.count === count) as Points<BufferGeometry, RawShaderMaterial>
+  const camera = new Camera()
+  const draw = (ly: number, lone = -1) => {
+    camera.restore('free', 0.7, 0.4, ly * LY_KM, [0, 0, 0])
+    const f: Frame = { focus: [0, 0, 0], basis: camera.basis(), height: camera.height, k: camera.k, aspect: 1.5, shift: [0, 0] }
+    all.draw(0, f, 0, null, 0, 0, false, true, false, false, [], 1, lone < 0 ? null : { table, at: lone })
+    return { drawn: geometry.drawRange.count, ordered: geometry.index !== null, cut: material.uniforms.uCut.value as number }
+  }
+  expect(draw(3000)).toEqual({ drawn: count, ordered: false, cut: 100 })
+  const far = draw(150_000)
+  expect(far.ordered).toBe(true)
+  // What is not drawn would have been dark: the shader lets nothing through that is weaker than `cut`.
+  const rest = Array.from(sky.order.subarray(far.drawn), (star) => sky.look[star * 2] / 1000)
+  expect(Math.min(...rest.slice(0, 1000))).toBeGreaterThanOrEqual(far.cut)
+  expect(sky.look[sky.order[far.drawn - 1] * 2] / 1000).toBeLessThan(far.cut)
+  expect(far.drawn / count).toBeGreaterThan(0.15)
+  expect(far.drawn / count).toBeLessThan(0.33)
+  // Who chooses one, or lets go of it, changes nothing about the others.
+  const single = all.mesh.children.find((x) => (x as Points).geometry?.getAttribute('place')?.count === 1)!
+  const [weakest, strongest] = [sky.order[count - 1], sky.order[0]]
+  expect(draw(150_000, weakest)).toEqual(far)
+  expect(single.visible).toBe(true)
+  // Those that are there anyway are not drawn twice.
+  expect(draw(150_000, strongest)).toEqual(far)
+  expect(single.visible).toBe(false)
+  draw(3000, weakest)
+  expect(single.visible).toBe(false)
+  all.ages = true
+  expect(draw(150_000)).toEqual({ drawn: count, ordered: false, cut: 100 })
+  all.ages = false
+  expect(draw(150_000)).toEqual(far)
   vi.unstubAllGlobals()
 })

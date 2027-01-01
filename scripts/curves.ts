@@ -6,6 +6,6 @@ import near from '../src/data/near.json' with { type: 'json' }
 import { loadCurves, type Curve, type EphemerisManifest, type Part, type SetsMeta } from '../src/ephemeris.ts'
 import { loadSets } from '../src/sets.ts'
 
-const read = (name: string) => new Uint8Array(gunzipSync(readFileSync(`src/data/${name}.bin`))).buffer
+const read = (name: string, unpack = (file: Buffer) => file) => new Uint8Array(unpack(readFileSync(`src/data/${name}.bin`))).buffer
 export const addPart = (part: Part, curves?: Map<string, Curve>) => loadCurves(manifest as unknown as EphemerisManifest, part, read(`ephemeris-${part}`), curves)
-export const allCurves = () => loadSets(near as SetsMeta[], read('near'), addPart('rest', addPart('first')))
+export const allCurves = () => loadSets(near as SetsMeta[], read('near', gunzipSync), addPart('rest', addPart('first')))

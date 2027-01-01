@@ -10,7 +10,6 @@ import { readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { gunzipSync, gzipSync } from 'node:zlib'
 import { info, type BodyId } from '../src/bodies.ts'
 import type { CurveMeta, EphemerisManifest, TrackMeta, WavesMeta } from '../src/ephemeris.ts'
 import { sways } from '../src/system.ts'
@@ -78,7 +77,7 @@ function without(list: CurveMeta[], file: Buffer, id: string) {
   return Buffer.concat([file.subarray(0, start), file.subarray(end)])
 }
 const before = adding ? (JSON.parse(await readFile(manifestFile, 'utf8')) as EphemerisManifest) : null
-const old = async (part: string) => (adding ? [gunzipSync(await readFile(`src/data/ephemeris-${part}.bin`))] : [])
+const old = async (part: string) => (adding ? [await readFile(`src/data/ephemeris-${part}.bin`)] : [])
 const ids = adding ? only : [...TRACKS, ...MOONS, ...OUTER].map((x) => x.id)
 const curves: EphemerisManifest['curves'] = before?.curves ?? { first: [], rest: [] }
 const parts: Record<keyof typeof curves, Buffer[]> = { first: await old('first'), rest: await old('rest') }
@@ -109,10 +108,10 @@ const manifest: EphemerisManifest = before ?? {
     [`500@${center}`, pullsOf(center, curves.first.find((c) => c.id === equator) as WavesMeta)])),
   curves,
 }
-// Compressed here, because servers leave files alone that they do not know.
+// Not compressed, so that git only has to keep what has changed. The build does that, see vite.config.ts.
 for (const part of ['first', 'rest'] as const) {
   if (adding && parts[part].length === 1) continue
-  const file = gzipSync(Buffer.concat(parts[part]), { level: 9 })
+  const file = Buffer.concat(parts[part])
   await writeFile(`src/data/ephemeris-${part}.bin`, file)
   console.log(`${part}: ${curves[part].length} curves, ${(file.length / 1024).toFixed(0)} KB`)
 }

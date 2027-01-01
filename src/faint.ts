@@ -114,6 +114,7 @@ export class Faint {
   /** What stands on the label of each star, see sorts.ts. */
   signs: Uint32Array | null = null
   grid: Sky['grid'] | null = null
+  order: Sky['order'] | null = null
   /** How all of them move over millions of years. */
   paces: Paces | null = null
   private readonly motion: Shelf<Paces>
@@ -215,10 +216,11 @@ export class Faint {
     return [pace[place * 3] / 50, pace[place * 3 + 1] / 50, pace[place * 3 + 2] / 50]
   }
 
-  private lay({ place, look, magnitude, grid }: Sky) {
+  private lay({ place, look, magnitude, grid, order }: Sky) {
     const count = magnitude.length
     this.table = { count, place, look, magnitude, way: new Int16Array(count * 3), error: new Float32Array(count), source: new Uint8Array(count), older: new Uint8Array(count) }
     this.grid = grid
+    this.order = order
     this.hooks.shine()
     this.pace()
     // Some tiles can be quicker.

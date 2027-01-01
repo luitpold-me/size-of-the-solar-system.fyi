@@ -2,7 +2,7 @@
 
 The solar system at true scale, in the browser. TypeScript, Vite and three.js, no framework, no server. Personal and
 non-commercial. `docs/how-it-works.md` explains how each part works, and `docs/known-limits.md` lists what is missing
-or not exact. Read both before changing anything. `README.md` is for visitors and stays short.
+or not exact. Before changing anything, read the parts of both that cover it. `README.md` is for visitors and stays short.
 
 ## Rules that outrank everything else
 

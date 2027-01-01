@@ -56,3 +56,33 @@ test('of two names that lie over each other for a finger, the closer one is mean
     await expect(page.locator('body')).toHaveAttribute('data-picked', id)
   }
 })
+
+test('however many names are new in one picture, the page is laid out for them once', async ({ page }) => {
+  await start(page)
+  const counted = await page.evaluate(async () => {
+    const { Labels } = await import('/src/labels.ts' as string) as typeof import('../../src/labels.ts')
+    const { STARS } = await import('/src/bodies.ts' as string) as typeof import('../../src/bodies.ts')
+    const root = document.createElement('div')
+    document.body.append(root)
+    const labels = new Labels(root, () => {}, () => true)
+    await document.fonts.ready
+    // Reading a width after a change is what makes the browser lay out everything again.
+    let [changed, layouts, read] = [false, 0, 0]
+    const append = root.append.bind(root)
+    root.append = (...nodes) => { changed = true; append(...nodes) }
+    const wide = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { ...wide, get(this: HTMLElement) {
+      if (root.contains(this)) { read++; if (changed) layouts++; changed = false }
+      return wide.get!.call(this) as number
+    } })
+    const places = STARS.slice(0, 20).map(({ id }, i) => ({ id, x: 100, y: 20 + 30 * i, radius: 0, visible: true }))
+    labels.update(places, null, null, { l: 0, r: 1200, t: 0, b: 800 }, [], 0)
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', wide)
+    const widths = places.map(({ id }) => labels.widthOf(id))
+    root.remove()
+    return { layouts, read, widths }
+  })
+  expect(counted.read).toBe(20)
+  expect(counted.layouts).toBe(1)
+  expect(Math.min(...counted.widths)).toBeGreaterThan(10)
+})

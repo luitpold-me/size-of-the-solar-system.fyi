@@ -15,6 +15,11 @@ import type { Vec3 } from './ephemeris.ts'
 import { C_KM_S, length, LY_KM, scale, sub } from './system.ts'
 import { Trails } from './trails.ts'
 
+/** What has less light than this on the screen does not show. */
+const DARK = 0.004
+/** Stars that are only a little brighter than those that are left out fade, over so many magnitudes. */
+const FADE = 0.5
+
 /** Where a star is in the view, in light-years from the focus. */
 const PLACE = /* glsl */ `
 uniform vec3 uFocus;   // light-years from the Sun, and what does not fit into 32 bits
@@ -54,6 +59,7 @@ uniform float uUnit;   // like uBend, with full perspective
 uniform float uGain;
 uniform float uLight;
 uniform float uWidth;
+uniform float uCut;    // stars that give off less light are left out, absolute magnitude
 out vec3 vColor;
 void main() {
   vec3 v = seen(place, way);
@@ -73,9 +79,9 @@ void main() {
   float cool = clamp((kelvin - 6500.0) / 9000.0, 0.0, 1.0);
   vec3 tint = look.y > ${UNMEASURED - 1}.0 ? vec3(1.0) : mix(mix(vec3(1.0), vec3(1.0, 0.72, 0.45), warm), vec3(0.68, 0.79, 1.0), cool);
   // The star in focus and its partner stand at their places in every view, and never in the sky around them.
-  vColor = tint * light * (dot(v, v) < 1e-4 ? uFlat : uLight) * shown(v, place) * sure(place, way, doubt) * (1.0 - smoothstep(uLeast, uLeast + 0.4, magnitude));
+  vColor = tint * light * (dot(v, v) < 1e-4 ? uFlat : uLight) * shown(v, place) * sure(place, way, doubt) * (1.0 - smoothstep(uLeast, uLeast + 0.4, magnitude)) * (1.0 - smoothstep(uCut - ${FADE}, uCut, look.x * 1e-3));
   // What is too faint to show costs nothing.
-  if (max(vColor.r, vColor.b) < 0.004) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+  if (max(vColor.r, vColor.b) < ${DARK}) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
 }`
 
 const FRAGMENT = /* glsl */ `
@@ -240,9 +246,9 @@ export class Sky {
     for (const { points, lines } of [this.places, this.sky]) this.mesh.add(points, lines!)
   }
 
-  /** From now on, there are many more. */
-  addFaint(table: StarTable, grid: Grid) {
-    const pass = new Pass(starsOf(table), null)
+  /** From now on, there are many more. `order` has those first that give off the most light. */
+  addFaint(table: StarTable, grid: Grid, order: Uint32Array) {
+    const pass = new Pass(starsOf(table), null, { order: new THREE.BufferAttribute(order, 1), look: table.look })
     this.faint = { pass, table, grid }
     this.mesh.add(pass.points)
   }
@@ -515,7 +521,12 @@ export class Sky {
     for (const pass of [this.places, this.sky, this.lone.pass, this.faint?.pass]) if (pass) pass.least = least
     this.places.set(f, move, 1, f.k * LY_KM, unit * LY_KM, [(f.height / 2 / LY_KM) * f.aspect, f.height / 2 / LY_KM], gain, real * quiet, 1 - out, deep, dots, Math.max(real, out) > 0.004)
     this.setLone(lone)
-    for (const [pass, light] of [[this.faint?.pass, this.faintLight], [this.lone.pass, lone ? Math.max(0, (this.ages ? 1 : gone) - this.faintLight) : 0]] as const) {
+    // A journey through time may bring each of them close.
+    const cut = this.ages ? Infinity : faintest(eye / LY_KM, quiet, gain)
+    this.faint?.pass.thin(cut)
+    // The one that somebody has chosen stays, also where others like it are left out.
+    const isOut = lone !== null && lone.table.look[lone.at * 2] / 1000 > cut - FADE / 2
+    for (const [pass, light] of [[this.faint?.pass, this.faintLight], [this.lone.pass, lone ? Math.max(0, (this.ages ? 1 : gone) - (isOut ? 0 : this.faintLight)) : 0]] as const) {
       pass?.set(f, move, 1, f.k * LY_KM, unit * LY_KM, [(f.height / 2 / LY_KM) * f.aspect, f.height / 2 / LY_KM], gain, real * quiet * light, 1, deep, dots, real * light > 0.004)
     }
     this.sky.set(f, move, 0, 1, 1, [TAN * f.aspect, TAN], 0, 0.4 * (1 - real), 1 - out, DEEP, dots)
@@ -548,6 +559,19 @@ const isSame = (a: Frame, b: Frame) => isAbout(a.k, b.k) && isAbout(a.height, b.
 export const isStill = (a: { t: number; f: Frame }, b: { t: number; f: Frame }) => Math.abs(a.t - b.t) <= STILL_DAYS && isSame(a.f, b.f)
 const smooth = (x: number) => { const y = Math.max(0, Math.min(1, x)); return y * y * (3 - 2 * y) }
 
+/** From here on, all stars together are a small spot, too bright for a screen with or without the weaker ones. At the second distance it has to do with the brightest. In light-years. */
+const SPOT = [24_000, 120_000]
+/**
+ * The absolute magnitude of the weakest stars to draw from so far away. At first, it leaves out only what is too dark to show anyway.
+ * Then it goes up slowly, so that no star comes or goes at once.
+ */
+export function faintest(away: number, light: number, gain: number) {
+  if (away < SPOT[0]) return Infinity
+  // What the shader does, backward. Some stars are closer than the Sun, and look up to one magnitude brighter for that.
+  const dark = 3 - (2.5 * Math.log10(DARK / light)) / 0.62 + gain - 5 * Math.log10(away / PARSEC_LY / 10) + 1
+  return dark - 5 * Math.min(1, Math.log(away / SPOT[0]) / Math.log(SPOT[1] / SPOT[0]))
+}
+
 const lineDots = () => Math.min(2, devicePixelRatio)
 
 type Nine = Parameters<THREE.Matrix3['set']>
@@ -556,7 +580,7 @@ class Pass {
   readonly lines: THREE.Mesh | null
   readonly own = {
     uFocus: { value: new THREE.Vector3() }, uRest: { value: new THREE.Vector3() }, uDrift: { value: new THREE.Matrix3() }, uPace: { value: new THREE.Matrix3() }, uAge: { value: 0 }, uLeast: { value: 100 }, uTurn: { value: new THREE.Matrix3() },
-    uHalfLy: { value: new THREE.Vector2() }, uFlat: { value: 1 }, uBend: { value: 1 }, uUnit: { value: 1 }, uGain: { value: 0 }, uLight: { value: 1 }, uSure: { value: 1 }, uDeep: { value: 1 }, uWidth: { value: 1 },
+    uHalfLy: { value: new THREE.Vector2() }, uFlat: { value: 1 }, uBend: { value: 1 }, uUnit: { value: 1 }, uGain: { value: 0 }, uLight: { value: 1 }, uSure: { value: 1 }, uDeep: { value: 1 }, uWidth: { value: 1 }, uCut: { value: 100 },
     uAll: { value: 0 }, uOne: { value: -1 }, uFull: { value: 0 }, uSight: { value: 0 }, uPart: { value: 0 }, uPixels: pixels, uLine: lineWidth,
   }
 
@@ -567,8 +591,11 @@ class Pass {
   private far: { way: THREE.BufferAttribute; doubt: THREE.BufferAttribute } | null = null
   private farLines: Record<'near' | 'far', Record<string, THREE.BufferAttribute | THREE.InterleavedBufferAttribute>> | null = null
 
+  private readonly bright: { order: THREE.BufferAttribute; look: Int16Array } | null
+
   /** Without lines, it is for stars that belong to no pair and no figure. */
-  constructor(stars: THREE.BufferGeometry, lines: THREE.BufferGeometry | null) {
+  constructor(stars: THREE.BufferGeometry, lines: THREE.BufferGeometry | null, bright: { order: THREE.BufferAttribute; look: Int16Array } | null = null) {
+    this.bright = bright
     const look = { depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }
     this.way = stars.getAttribute('way') as THREE.BufferAttribute
     this.points = new THREE.Points(stars, material((lines ? '#define SWINGS\n' : '') + PLACE + VERTEX, FRAGMENT, this.own, look))
@@ -591,6 +618,22 @@ class Pass {
     geometry.setAttribute('way', on ? this.far.way : this.way)
     geometry.setAttribute('doubt', this.far.doubt)
     for (const [name, part] of Object.entries(this.farLines?.[on ? 'far' : 'near'] ?? {})) this.lines!.geometry.setAttribute(name, part)
+  }
+
+  /** Leaves out what gives off less light than this, an absolute magnitude. */
+  thin(cut: number) {
+    const { order, look } = this.bright!
+    this.own.uCut.value = Math.min(100, cut)
+    let [from, to] = [0, order.count]
+    while (from < to) {
+      const middle = (from + to) >> 1
+      if (look[order.array[middle] * 2] < cut * 1000) from = middle + 1
+      else to = middle
+    }
+    // One after the other, they are read faster than in any other order. So that has to save a lot.
+    const few = from < order.count / 2
+    this.points.geometry.setIndex(few ? order : null)
+    this.points.geometry.setDrawRange(0, few ? from : order.count)
   }
 
   /** `all` and `full` are the strengths of all figures and of the one that is chosen, `sight` that of its lines from the Sun, and `part` how much a part of it stands out. */
