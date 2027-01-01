@@ -11,7 +11,7 @@ export interface Spot {
 /** Free between something and its brackets, and the length of one arm of them, px. */
 const [AROUND, ARM] = [10, 9]
 
-/** Four corners around what the large name is about. */
+/** Four corners around what the large name is about, or around both ends of a route. */
 export class Brackets {
   private readonly path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
   /** What names have to keep clear of, and what a hand can take hold of. */
@@ -26,13 +26,14 @@ export class Brackets {
     root.append(sheet)
   }
 
-  draw(spot: Spot | null) {
-    this.path.style.display = spot ? '' : 'none'
-    this.boxes = []
-    if (!spot) return
-    const [w, h] = [Math.max(spot.w + AROUND, 11), Math.max(spot.h + AROUND, 11)]
-    const [l, r, t, b] = [spot.x - w, spot.x + w, spot.y - h, spot.y + h].map(Math.round)
-    this.path.setAttribute('d', `M${l} ${t + ARM}V${t}H${l + ARM}M${r - ARM} ${t}H${r}V${t + ARM}M${r} ${b - ARM}V${b}H${r - ARM}M${l + ARM} ${b}H${l}V${b - ARM}`)
-    this.boxes.push({ l, r, t, b })
+  draw(...spots: Spot[]) {
+    this.path.style.display = spots.length ? '' : 'none'
+    this.boxes = spots.map((spot) => {
+      const [w, h] = [Math.max(spot.w + AROUND, 11), Math.max(spot.h + AROUND, 11)]
+      const [l, r, t, b] = [spot.x - w, spot.x + w, spot.y - h, spot.y + h].map(Math.round)
+      return { l, r, t, b }
+    })
+    const d = this.boxes.map(({ l, r, t, b }) => `M${l} ${t + ARM}V${t}H${l + ARM}M${r - ARM} ${t}H${r}V${t + ARM}M${r} ${b - ARM}V${b}H${r - ARM}M${l + ARM} ${b}H${l}V${b - ARM}`).join('')
+    if (d) this.path.setAttribute('d', d)
   }
 }

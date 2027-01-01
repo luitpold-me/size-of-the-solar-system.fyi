@@ -305,6 +305,16 @@ export class SolarSystem {
     return p
   }
 
+  /** Where the center of mass of a planet and its moons is. That takes a hundredth of the time, and is next to the planet. */
+  middleOf(id: BodyId, t: number): Vec3 {
+    return this.pulls.has(id) ? add(this.anchor(id, t), this.leg(id, t).curve.position(t)) : this.position(id, t)
+  }
+  /** How far its moons can swing a planet away from there, km. */
+  swayKm(id: BodyId) {
+    // All of these moons move nearly in circles.
+    return (this.pulls.get(id) ?? []).reduce((sum, { curve, share }) => sum + share * 1.2 * length(curve.position(0)), 0)
+  }
+
   /** The point that the curve of a body is measured from. */
   anchor(id: BodyId, t: number): Vec3 {
     const { curve, around } = this.leg(id, t)

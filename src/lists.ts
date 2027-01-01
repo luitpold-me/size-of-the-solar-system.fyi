@@ -315,8 +315,8 @@ export const PLACES: Found[] = [
 ].filter(({ count }) => count > 1)
 
 /** Somewhere, for who has nothing in mind. Moons without a name would win too often. */
-export function anywhere(m: Moment): Thing['id'] {
-  const all = SHELVES.flatMap(({ parts }) => parts.flatMap((part) => part.all)).filter((x) => !isNameless(x) && isThere(x, m))
+export function anywhere(m: Moment, fits: (id: Thing['id']) => boolean = () => true): Thing['id'] {
+  const all = SHELVES.flatMap(({ parts }) => parts.flatMap((part) => part.all)).filter((x) => !isNameless(x) && isThere(x, m) && fits(x.id))
   return all[Math.floor(Math.random() * all.length)].id
 }
 

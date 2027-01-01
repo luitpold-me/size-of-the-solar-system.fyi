@@ -98,17 +98,15 @@ test('no flight is made up where there is none', () => {
 
 test('times at a steady speed are plain arithmetic', () => {
   const km = system.distance('saturn', 'earth', at('2026-12-24'))
-  const time = (name: string) => roughly(km / PACES.find((p) => p.name === name)!.kmS)
-  expect(time('Airbus A380')).toBe('175 years')
-  expect(time('On foot')).toMatch(/^31,\d00 years$/)
-  expect(time('Light')).toMatch(/^1 h 1\d min$/)
-  // Mach 0.85 and 2.02 in the standard atmosphere above 11 km.
-  const mach = Math.sqrt(1.4 * 287.05287 * 216.65) / 1000
-  expect(PACES[2].kmS / mach).toBeCloseTo(0.85, 2)
-  expect(PACES[3].kmS / mach).toBeCloseTo(2.02, 1)
-  // JPL's paths of the two probes.
-  expect(system.speed('voyager1', at('2026-12-24'))).toBeCloseTo(PACES[4].kmS, 1)
-  expect(system.speed('parker', fromUnix(Date.parse('2024-12-24T11:53Z') / 1000))! / PACES[5].kmS).toBeCloseTo(1, 2)
+  const pace = (id: string) => PACES.find((p) => p.id === id)!.kmS
+  const time = (id: string) => roughly(km / pace(id))
+  expect(time('jet')).toBe('175 years')
+  expect(time('foot')).toMatch(/^31,\d00 years$/)
+  expect(time('light')).toMatch(/^1 h 1\d min$/)
+  // Mach 0.85 in the standard atmosphere above 11 km.
+  expect(pace('jet') / (Math.sqrt(1.4 * 287.05287 * 216.65) / 1000)).toBeCloseTo(0.85, 2)
+  // JPL's path of the probe.
+  expect(system.speed('parker', fromUnix(Date.parse('2024-12-24T11:53Z') / 1000))! / pace('parker')).toBeCloseTo(1, 2)
 })
 
 test('flights to Sedna get shorter toward the end of the data, instead of ending early', () => {

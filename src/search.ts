@@ -120,6 +120,17 @@ export function look(query: string, goals: readonly Goal[], answers: readonly Ro
   return { hits: [...new Set(alone)].map(hit), how: 'partly' }
 }
 
+/** Something else than going there is done with what somebody finds. */
+export interface Ask {
+  /** What the field says. */
+  words: string
+  /** What can be the answer. */
+  fits(id: string): boolean
+  /** The answer so far. */
+  now: Thing['id']
+  answer(id: string): void
+}
+
 export interface SearchActions {
   choose(id: Goal['id']): void
   /** Somebody went to another line of the list. */
@@ -230,6 +241,7 @@ export class Search {
   private readonly shelves = node('div', 'shelves')
   /** The lines of the list that is open. What is above them stays when they change. */
   private readonly part = node('div')
+  private readonly title = node('h2', 'unseen')
   private readonly shut: HTMLButtonElement
   private readonly lists = node('div', 'lists', this.why, this.list, this.shelves)
   private readonly root: HTMLElement
@@ -243,6 +255,8 @@ export class Search {
   /** The list that is open. Null for all shelves. */
   private place: Place | null = null
   private unfolded = false
+  /** What it has been opened for, if that is not to go somewhere. */
+  private ask: Ask | null = null
   /** What the view was about when it opened. */
   private here: Thing['id'] | null = null
   /** The sections on the screen, with their lines as far as they have been made. */
@@ -268,13 +282,13 @@ export class Search {
     list.role = 'listbox'
     list.ariaLabel = tr('Objects')
     root.tabIndex = -1
-    Object.assign(input, { type: 'text', placeholder: tr('Type a name'), autocomplete: 'off', spellcheck: false, enterKeyHint: 'go', role: 'combobox', ariaLabel: tr('Find an object'), ariaExpanded: 'false', ariaAutoComplete: 'list' })
+    Object.assign(input, { type: 'text', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go', role: 'combobox', ariaExpanded: 'false', ariaAutoComplete: 'list' })
     input.setAttribute('aria-controls', list.id)
     this.count.role = 'status'
     // On a phone, the keyboard covers the button that opened it. With something in the field, it only empties that.
     this.shut = iconButton('close', tr('Close'), () => (input.value ? this.clear() : this.leave()), 'close')
     root.innerHTML = icon('find')
-    root.append(node('h2', 'unseen', tr('Find')), input, this.shut, lists, this.count)
+    root.append(this.title, input, this.shut, lists, this.count)
     opener.ariaExpanded = 'false'
     this.watch = new IntersectionObserver((seen) => {
       if (seen.some((x) => x.isIntersecting)) this.grow()
@@ -302,11 +316,15 @@ export class Search {
   }
 
   /** Opens with all shelves, at a list, or at the one that somebody has just chosen from. `typing` puts the focus into the field. `from` is the title in the list at which it begins. */
-  show(typing = true, place: Place | null = null, from?: string) {
+  show(typing = true, place: Place | null = null, from?: string, ask: Ask | null = null) {
     const { activeElement: opener } = document
+    this.ask = ask
+    this.title.textContent = ask?.words ?? tr('Find')
+    this.input.placeholder = ask?.words ?? tr('Type a name')
+    this.input.ariaLabel = ask?.words ?? tr('Find an object')
     this.origin = opener instanceof HTMLButtonElement && !this.root.contains(opener) ? opener : null
     this.place = place
-    this.here = this.on.at()
+    this.here = this.at()
     this.input.value = ''
     this.behind = null
     this.toggle(true)
@@ -346,7 +364,7 @@ export class Search {
     const sections = this.sections()
     const same = sections.length === this.shown.length && sections.every(({ rows }, i) => rows.length === this.shown[i].rows.length)
     if (!same) return this.redraw()
-    const at = this.on.at()
+    const at = this.at()
     sections.forEach(({ rows, note = '' }, i) => {
       this.shown[i].rows = rows
       if (this.shown[i].note.textContent !== note) this.shown[i].note.textContent = note
@@ -355,7 +373,34 @@ export class Search {
   }
 
   private found(others: Other[] | null) {
-    return look(this.input.value, this.goals, suggestions(this.on.moment()), others ?? [])
+    const { ask } = this
+    if (!ask) return look(this.input.value, this.goals, suggestions(this.on.moment()), others ?? [])
+    const some = <T extends { id: string }>(all: readonly T[]) => all.filter(({ id }) => ask.fits(id))
+    const { hits, how } = look(this.input.value, some(this.goals), this.fitting(suggestions(this.on.moment())), some(others ?? []))
+    // Their number would count what does not fit as well.
+    return { hits: hits.filter(({ to }) => typeof to === 'string' || this.counted(to.shelf) === countOf(shelfOf(to.shelf))), how }
+  }
+
+  private at() {
+    return this.ask?.now ?? this.on.at()
+  }
+
+  /** What can be chosen now: everything, or what answers the question. */
+  private fitting(rows: Row[]) {
+    const { ask } = this
+    return ask ? rows.filter(({ to }) => typeof to !== 'string' || ask.fits(to)) : rows
+  }
+
+  /** How many things on a shelf can be chosen now. */
+  private counted(id: Place['shelf']) {
+    const { ask } = this
+    return ask ? shelfOf(id).parts.reduce((sum, { all }) => sum + all.filter((x) => ask.fits(x.id)).length, 0) : countOf(shelfOf(id))
+  }
+
+  /** The number of the list that is open. */
+  private countIn(place: Place) {
+    const { count } = wayOf(place)
+    return count === countOf(shelfOf(place.shelf)) ? this.counted(place.shelf) : count
   }
 
   /** Looks once more for what is typed. What comes late comes last, so nobody loses their place. */
@@ -408,7 +453,9 @@ export class Search {
 
   private choose(to: Hit['to']) {
     if (typeof to !== 'string') return this.go(to)
+    const { ask } = this
     this.close()
+    if (ask) return ask.answer(to)
     const goal = this.goals.find(({ id }) => id === to)
     if (goal?.go) goal.go()
     else this.on.choose(to)
@@ -426,7 +473,7 @@ export class Search {
     // Who goes on with the keyboard stays in the field, and hears what is there now.
     if (document.activeElement === this.input && !this.on.touches()) {
       const way = place && wayOf(place)
-      this.count.textContent = way ? `${shelfOf(place.shelf).name}, ${way.name}, ${tr`List of ${way.count.toLocaleString(locale)}`}` : tr('Everything')
+      this.count.textContent = way ? `${shelfOf(place.shelf).name}, ${way.name}, ${tr`List of ${this.countIn(place).toLocaleString(locale)}`}` : tr('Everything')
       return
     }
     const tile = !place && from ? this.tile(from) : null
@@ -581,10 +628,11 @@ export class Search {
     const m = this.on.moment()
     this.refreshed = performance.now()
     this.asOf = m.t
-    if (this.place && !this.typed) return wayOf(this.place).sections(m).filter(({ rows, fold, title }) => (rows.length || !(title ?? fold)) && (!fold || this.unfolded))
+    const fit = (sections: Section[]) => (this.ask ? sections.map((s) => ({ ...s, rows: this.fitting(s.rows) })) : sections)
+    if (this.place && !this.typed) return fit(wayOf(this.place).sections(m)).filter(({ rows, fold, title }) => (rows.length || !(title ?? fold)) && (!fold || this.unfolded))
     // Below a name that nothing has, it would look like what was found.
     const near = !this.typed && this.here && around(this.here, m)
-    return [...(near ? [near] : []), { title: tr('Good places to start'), rows: suggestions(m) }]
+    return fit([...(near ? [near] : []), { title: tr('Good places to start'), rows: suggestions(m) }]).filter(({ rows }) => rows.length)
   }
 
   private draw({ title, note, full, rows, fold }: Section) {
@@ -594,7 +642,7 @@ export class Search {
     this.shown.push(mine)
     this.longs.push(new Long(list, rows.length, (i) => {
       // By the time that this one is made, the clock may have gone on.
-      lines[i] = new Line(mine.rows[i], full, (to) => this.choose(to), this.on.at())
+      lines[i] = new Line(mine.rows[i], full, (to) => this.choose(to), this.at())
       return node('li', '', lines[i].el)
     }))
     const heading = title ?? fold
@@ -605,13 +653,13 @@ export class Search {
     const place = this.typed ? null : this.place
     if (!place) {
       const drawn = this.drawn()
-      const tiles = SHELVES.map((s) => {
+      const tiles = SHELVES.filter((s) => this.counted(s.id)).map((s) => {
         const el = button('', () => this.go({ shelf: s.id }), 'shelf')
         el.dataset.shelf = s.id
-        el.append(node('b', '', countOf(s).toLocaleString(locale)), node('span', '', s.name))
+        el.append(node('b', '', this.counted(s.id).toLocaleString(locale)), node('span', '', s.name))
         return el
       })
-      const random = button('', () => this.choose(anywhere(this.on.moment())), 'entry')
+      const random = button('', () => this.choose(anywhere(this.on.moment(), this.ask?.fits)), 'entry')
       random.append(node('span', '', node('span', '', tr('Anywhere')), node('small', '', tr('Something you did not look for'))))
       const start = drawn.pop()!
       start.append(random)
@@ -632,7 +680,7 @@ export class Search {
     }))
     choice.role = 'group'
     choice.ariaLabel = tr('Which of them, and in which order')
-    this.shelves.replaceChildren(node('div', 'head', back, title, node('small', '', way.count.toLocaleString(locale))), ...(ways.length > 1 ? [choice] : []), this.part)
+    this.shelves.replaceChildren(node('div', 'head', back, title, node('small', '', this.countIn(place).toLocaleString(locale))), ...(ways.length > 1 ? [choice] : []), this.part)
     // On a phone, they are in one row, which can be longer than the screen.
     if (way !== ways[0]) this.choice(way.id)?.scrollIntoView({ block: 'nearest', inline: 'center' })
     this.fill()
@@ -674,7 +722,7 @@ export class Search {
     this.unfolded = false
     for (const el of this.shelves.querySelectorAll<HTMLElement>('.ways button')) el.ariaPressed = String(el.dataset.way === way)
     this.shelves.querySelector('.head h2')!.textContent = wayOf(this.place).title ?? shelfOf(this.place.shelf).name
-    this.shelves.querySelector('.head small')!.textContent = wayOf(this.place).count.toLocaleString(locale)
+    this.shelves.querySelector('.head small')!.textContent = this.countIn(this.place).toLocaleString(locale)
     this.fill()
     this.lists.scrollTop = 0
   }

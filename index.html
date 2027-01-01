@@ -67,21 +67,21 @@
       /* The icon and what goes on, and far enough from there, the way of the light. */
       .mark { display: block; width: 64px; height: 64px; margin-bottom: 20px; fill: #fff; }
       #loading > p { min-height: 24px; color: #fff; font-size: 18px; font-weight: 300; text-wrap: balance; }
-      .way { margin-top: 56px; }
+      #loading .way { margin-top: 56px; }
       /* One line, however far it gets. */
       #loading b { display: block; height: 56px; color: #fff; font-size: min(44px, 11vw); font-weight: 200; line-height: 56px; white-space: nowrap; }
       /* From the middle of Earth to the middle of the Moon it is 384,400 km. At that scale, 300 px long, they are 10 and 2.7 px wide. */
-      .way svg { display: block; width: 320px; height: 24px; margin: 16px auto 0; fill: #fff; }
-      .way line { stroke: #fff; stroke-opacity: 0.24; }
-      .way rect { fill: #f2e205; animation: light 1.2822s linear infinite alternate; }
+      #loading .way svg { display: block; width: 320px; height: 24px; margin: 16px auto 0; fill: #fff; }
+      #loading .way line { stroke: #fff; stroke-opacity: 0.24; }
+      #loading .way rect { fill: #f2e205; animation: light 1.2822s linear infinite alternate; }
       /* Each name below its end of the line. */
       .ends { display: grid; grid-template-columns: 1fr auto 1fr; width: 310px; height: 24px; margin: 0 auto; font-size: 13px; white-space: nowrap; }
       .ends :first-child { text-align: left; }
       .ends :last-child { text-align: right; }
-      @media (max-height: 340px) { .mark { display: none; } .way { margin-top: 24px; } }
+      @media (max-height: 340px) { .mark { display: none; } #loading .way { margin-top: 24px; } }
       @keyframes loading { from { opacity: 0; } }
       @keyframes light { from { transform: translateX(0); } to { transform: translateX(300px); } }
-      @media (prefers-reduced-motion: reduce) { .way rect { animation: none; transform: translateX(150px); } }
+      @media (prefers-reduced-motion: reduce) { #loading .way rect { animation: none; transform: translateX(150px); } }
     </style>
     <script>
       // The letters of this language are on their way before the stylesheet has been read and anything asks for them.

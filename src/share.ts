@@ -3,6 +3,7 @@ import { THINGS, thingAt, type Thing } from './addresses.ts'
 import { info, isDeep, type BodyId } from './bodies.ts'
 import { MAX_HEIGHT, type Mode } from './camera.ts'
 import type { Vec3 } from './ephemeris.ts'
+import { PACES } from './paces.ts'
 import { RANGE, fromUnix, toUnix } from './time.ts'
 
 /** Everything a link has to say so that somebody else sees the same. */
@@ -27,6 +28,8 @@ export interface View {
   paused: boolean
   /** Light on its way: along one line to a body, or in all directions from one. `after` is in seconds. */
   light: { kind: 'ride' | 'flash'; body: BodyId; after: number; back: boolean } | null
+  /** The route planner: both ends, how fast, and how much of the way is done, 0 to 1. */
+  route: { from: BodyId; to: BodyId; pace: string; at: number } | null
 }
 
 const DEG = 180 / Math.PI
@@ -50,6 +53,11 @@ export function writeView(v: View) {
   if (v.light) {
     parts.push(`${v.light.kind}=${v.light.body}`, `after=${round(v.light.after, 1e-3)}`)
     if (!v.light.back) parts.push('ahead')
+  }
+  // Each of them stands alone behind its sign, because stars and satellites are looked for like that.
+  if (v.route) {
+    parts.push(`route=${v.route.from}`, `goal=${v.route.to}`, `pace=${v.route.pace}`)
+    if (v.route.at) parts.push(`along=${round(v.route.at, 1e-5)}`)
   }
   return parts.join('&')
 }
@@ -99,8 +107,11 @@ export function readView(hash: string): View | null {
   const left = t !== null && after >= 0 && t - after / 86400 >= RANGE.start
   // A ride starts at the Sun and needs a goal nearer than another star. Neither works without the moment it left, within our dates.
   const light = lit && left && !isDeep(lit) && !(kind === 'ride' && lit === 'sun') ? { kind, body: lit, after, back: !q.has('ahead') } as const : null
+  const [start, goal] = [body('route'), body('goal')]
+  const pace = PACES.find(({ id }) => id === q.get('pace'))?.id
+  const route = start && goal && start !== goal && pace && years === null ? { from: start, to: goal, pace, at: Math.max(0, numbers('along', 1, 1)?.[0] ?? 0) } : null
   return {
-    at, mode: mode as Mode, km, t: years === null ? t : null, years, light: years === null ? light : null, card: named('card'), speed: numbers('speed', 1, years === null ? 4e7 : 4e12)?.[0] || 1, paused: q.has('paused'),
+    at, mode: mode as Mode, km, t: years === null ? t : null, years, light: years === null && !route ? light : null, route, card: named('card'), speed: numbers('speed', 1, years === null ? 4e7 : 4e12)?.[0] || 1, paused: q.has('paused'),
     offset: (numbers('from', 3, MAX_HEIGHT * 4) ?? [0, 0, 0]) as Vec3, yaw: turn[0] / DEG, pitch: turn[1] / DEG,
   }
 }

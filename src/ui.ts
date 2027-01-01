@@ -22,6 +22,9 @@ const ICONS = {
   free: '<path d="M12 1.2 20.81 6.28 12 11.37 3.19 6.28z"/><path d="M2.64 7.23 11.46 12.31 11.46 22.49 2.64 17.4z"/><path d="M12.54 12.31 21.36 7.23 21.36 17.4 12.54 22.49z"/>',
   // Two sheets that lie above each other.
   layers: '<path d="M12 2 23.5 8.6 12 15.2.5 8.6z"/><path d="m3.6 12.9 8.4 4.8 8.4-4.8 3.1 1.8L12 21.3.5 14.7z"/>',
+  // A start, the way, and the pin at its end.
+  route: '<circle cx="4" cy="18.5" r="3.5"/><path d="M6.5 14.2L9.8 11l1.6 1.6-3.3 3.3z"/><path d="M12 8.9l3.2-3.2 1.6 1.6-3.2 3.2z"/><path fill-rule="evenodd" d="M19.5 1a4 4 0 0 0-4 4c0 3 4 7 4 7s4-4 4-7a4 4 0 0 0-4-4zm0 5.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/>',
+  swap: '<path d="M8 2v4h12v3H8v4L2 7.5z"/><path d="M16 11v4H4v3h12v4l6-5.5z"/>',
   time: '<path fill-rule="evenodd" d="M12 1.8a10.2 10.2 0 1 0 0 20.4 10.2 10.2 0 0 0 0-20.4zM10.5 6h3v5.2l4 2.3-1.5 2.6-5.5-3.2z"/>',
   // An eye that is crossed out, like the note below.
   hide: '<path fill-rule="evenodd" d="M6.8 5h10.4L24 12l-6.8 7H6.8L0 12zM12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z"/><path stroke="#000" stroke-width="2.4" paint-order="stroke" d="M2.6 .6 23.4 21.4l-2 2L.6 2.6z"/>',

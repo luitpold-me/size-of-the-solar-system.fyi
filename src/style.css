@@ -340,6 +340,42 @@ h3 + .everything { border-top: 1px solid var(--rule); }
 #title .runs svg { width: 20px; height: 20px; }
 [data-icon]:is(:disabled, [aria-disabled='true']) { color: var(--olive); cursor: default; }
 #title .act > button:disabled { border-color: rgb(255 255 255 / 0.2); color: rgb(255 255 255 / 0.4); cursor: default; }
+/* A route is one sentence. Its underlined words open what can be picked instead. */
+#title h1.route { text-indent: 0; letter-spacing: -0.01em; line-height: 1.16; }
+#title h1.route .took { white-space: nowrap; }
+#title .word { text-align: inherit; letter-spacing: inherit; text-decoration: underline var(--soft) 2px; text-underline-offset: 0.16em; }
+@media (hover: hover) { #title .word:hover { color: var(--signal); text-decoration-color: var(--signal); } }
+/* Between its shortest and its longest day. */
+.reach { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.reach > :is(.rail, .note) { grid-column: 1 / -1; }
+.reach .note { color: var(--dim); font-size: 14px; line-height: 1.5; }
+.rail { position: relative; height: 26px; background: linear-gradient(#fff 0 0) 0 50% / 100% 2px no-repeat; }
+.rail > i { position: absolute; top: 0; width: 12px; height: 26px; margin-left: -6px; background: var(--signal); }
+.extreme { display: grid; justify-items: start; min-height: 44px; padding: 4px 0; color: var(--dim); font-size: 14px; line-height: 1.35; text-align: left; }
+.extreme + .extreme { justify-items: end; text-align: right; }
+.extreme :is(b, time) { font-weight: 400; }
+.extreme small { color: var(--ink); font-size: 15px; }
+.extreme[aria-pressed='true'], .extreme[aria-pressed='true'] small { color: var(--signal); }
+@media (hover: hover) { .extreme:hover, .extreme:hover small { color: var(--signal); } }
+@media (min-width: 941px) {
+  #title.route { grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); column-gap: clamp(24px, 4vw, 64px); width: calc(100vw - 2 * var(--text)); }
+  #title.route > h1, #title.route > .back { grid-column: 1 / -1; }
+  #title h1.route { width: fit-content; max-width: min(1240px, 100%); text-wrap: wrap; font-size: min(clamp(40px, 4.7vw, 68px), 11vh); }
+  #title.route > .far { grid-area: 3 / 1; min-height: 2lh; margin-top: 12px; }
+  #title.route > .far .time { display: block; color: var(--dim); white-space: normal; }
+  #title.route > .act { grid-area: 4 / 1; margin-top: 8px; }
+  #title.route > .reach { grid-area: 3 / 2 / span 2; align-self: end; justify-self: stretch; margin: 0; }
+  #title .travel { min-width: 132px; }
+  /* Above the button that leads back to the whole route. */
+  body:has(#center:not([hidden])) #title.route > .reach { margin-bottom: 60px; }
+}
+/* Beside the list of speeds, there is only room for the sentence. */
+@media (min-width: 941px) and (max-width: 1500px) {
+  .open #title.route { grid-template-columns: minmax(0, 1fr); width: calc(100vw - var(--side) - 2 * var(--text)); }
+  .open #title.route > .reach { display: none; }
+  .open #title h1.route { font-size: min(clamp(34px, 3.6vw, 52px), 11vh); }
+}
+@media (min-width: 1501px) { .open #title.route { width: calc(100vw - var(--side) - 2 * var(--text)); } }
 /* A small number, but wide enough to be hit. What it takes for that is not seen. Several stand together like words, so there it is only the outer ones that reach that far to the side. */
 sup { --gap: 3px; margin: 0 -9px 0 -6px; font-size: 11px; line-height: 0; }
 sup a { padding: 9px var(--gap); color: var(--soft); text-decoration: none; }
@@ -371,6 +407,12 @@ sup a:last-child { padding-right: 9px; }
 .flag b { font-weight: 600; }
 .flag i { height: 7px; border: solid currentColor; border-width: 0 2px 2px; }
 .way .flag i { display: none; }
+/* The part of a route that is done, and its two ends. The hand can also take hold of the flag. */
+.past { position: absolute; inset: -1px 0 auto; height: 3px; background: var(--signal); transform: scaleX(0); transform-origin: 0 0; }
+#scale:not(.slides) .past { display: none; }
+.slides .stop:not(.end) { color: var(--dim); }
+.slides .end { font-size: 14px; font-weight: 600; }
+.slides .flag p { height: 32px; font-size: 15px; }
 /* The years among the stars, in the place of the ruler. */
 #ages, .ages #scale { visibility: hidden; }
 .ages #ages { visibility: visible; }
@@ -389,7 +431,7 @@ body:has(> #search:not([hidden])) #ages .flag { --from: calc(min(380px, 60vw) + 
 .pick .moment { position: static; flex: none; margin: 0 14px 0 4px; }
 .pick:has(.moment) b { flex: 1; }
 :is(.quiet .flag, .quiet.moves .stop:not(.waits)) { visibility: hidden; }
-.way { cursor: default; }
+.way:not(.slides) { cursor: default; }
 
 /* What is not true, while the words that say so are behind something else, or hidden. */
 #truth { position: fixed; left: var(--left); top: var(--high); z-index: 2; display: grid; align-content: center; height: var(--bar); font-size: 13px; line-height: 1.2; pointer-events: none; }
@@ -515,6 +557,10 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 .pick b { padding: 6px 8px 6px 0; font-weight: 400; line-height: 1.25; }
 .pick small { display: block; color: var(--dim); font-size: 13px; }
 .pick time { flex: none; color: var(--dim); font-size: 14px; }
+.pick[aria-pressed='true'], .pick[aria-pressed='true'] :is(small, time) { background-color: var(--signal); color: #000; }
+[data-sheet='speeds'] .pick:not([aria-pressed='true'], :hover) time { color: var(--ink); }
+[data-sheet='speeds'] .pick time { padding-left: 12px; font-size: 15px; }
+[data-sheet='speeds'] .more { margin-top: 12px; }
 .pick:focus-visible { outline-offset: -2px; }
 #panel .elapsed { margin: 10px 0 2px; color: var(--signal); font-size: 36px; font-weight: 200; line-height: 1.1; }
 .plain { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border: 1px solid #fff; }
@@ -630,6 +676,9 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* Minutes and seconds are words there, and have to stand in one line with the whole time. */
   @media (max-width: 420px) { :root:lang(vi) #title > p.huge { font-size: 25px; } }
   #title .huge > small { font-size: 15px; }
+  /* The sentence needs more lines than a name, and its words stand in them and not below each other. */
+  #title > h1.route:nth-child(n), #title > .back ~ h1.route:nth-child(n) { display: block; grid-row: auto; padding: 4px 0; font-size: 28px; line-height: 1.3; }
+  #title.route > .reach:nth-child(n) { margin-top: 4px; }
   #title .far:nth-child(n), #title > .more { padding: 0; font-size: 15px; line-height: 1.45; }
   /* Room for two lines at all times, so that the box and its buttons stay where they are when a number gets a digit more. */
   body:not(.low) #title:not(.read) > .far:not(:has(+ .more)) { min-height: 2lh; }

@@ -617,7 +617,7 @@ test('the first view shows all panels, and comes closer once they are gone', () 
 })
 
 test('a link can lead to a view of a few meters', () => {
-  const view = { mode: 'free' as const, at: 'voyager1' as BodyId, card: 'voyager1' as BodyId, km: 0.0212345, offset: [0.001, -0.002, 0.0005] as Vec3, yaw: 1, pitch: 0.2, t: null, years: null, speed: 1, paused: false, light: null }
+  const view = { mode: 'free' as const, at: 'voyager1' as BodyId, card: 'voyager1' as BodyId, km: 0.0212345, offset: [0.001, -0.002, 0.0005] as Vec3, yaw: 1, pitch: 0.2, t: null, years: null, speed: 1, paused: false, light: null, route: null }
   const back = readView(writeView(view))!
   expect(back.km).toBeCloseTo(view.km, 6)
   back.offset.forEach((x, i) => expect(x).toBeCloseTo(view.offset[i], 6))

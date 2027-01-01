@@ -19,9 +19,9 @@ import { tr } from './words.ts'
 type Tile = Read<typeof DETAILS> & { table: StarTable }
 type Found = Pick<Star, 'id' | 'name'> & { kind: string }
 
-/** A link like hip-12345, hd-12345, or gaia-1234567890123456789, whole or as a part of a longer one. That names two things at most: where the camera is, and whose card is open. */
+/** A link like hip-12345, hd-12345, or gaia-1234567890123456789, whole or as a part of a longer one. That names three things at most: where the camera is, and whose card is open or where a route leads from and to. */
 const LINKS = /(?<=^#?|=|\/)(hip|hd|gaia)-(\d{1,19})(?![\da-z-])/gi
-export const linksIn = (text: string) => [...text.matchAll(LINKS)].slice(0, 2).map(([link]) => plain(link))
+export const linksIn = (text: string) => [...new Set([...text.matchAll(LINKS)].map(([link]) => plain(link)))].slice(0, 3)
 /** The one way to write a link: small letters, and no zeros before the number. */
 const plain = (link: string) => link.toLowerCase().replace(/-0+(?=\d)/, '-')
 /** The same as people type it into the search: "HD 12345", "Gaia DR3 1234567890123456789". */

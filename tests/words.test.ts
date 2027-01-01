@@ -59,7 +59,7 @@ describe.each([
     expect(keys.size).toBeGreaterThan(700)
     expect([...keys.keys(), ...labels].filter((key) => !words[key])).toEqual([])
     // The kinds of things are only asked for by the thing.
-    const kinds = new Set([...BODIES.map(({ kind }) => kind), 'Satellite', 'Option', 'Tour', 'Side by side', 'Whole system', 'Space shuttle'])
+    const kinds = new Set([...BODIES.map(({ kind }) => kind), 'Satellite', 'Option', 'Tour', 'Side by side', 'Whole system', 'Space shuttle', 'How long it takes to go anywhere'])
     expect(kinds.size).toBeGreaterThan(20)
     expect([...kinds].filter((kind) => !words[kind])).toEqual([])
   })

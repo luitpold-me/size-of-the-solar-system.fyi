@@ -49,7 +49,7 @@ test('of two names that lie over each other for a finger, the closer one is mean
     document.body.append(root, style)
     const labels = new Labels(root, (id) => { document.body.dataset.picked = id }, () => true)
     const at = (id: 'venus' | 'mars', y: number) => ({ id, x: 100, y, radius: 0, visible: true, name: { x: 200, y } })
-    labels.update([at('venus', 200), at('mars', 224)], null, null, { l: 0, r: 1200, t: 0, b: 800 }, [], 0)
+    labels.update([at('venus', 200), at('mars', 224)], [], null, { l: 0, r: 1200, t: 0, b: 800 }, [], 0)
   })
   for (const [y, id] of [[200, 'venus'], [210, 'venus'], [214, 'mars'], [224, 'mars']] as const) {
     await page.mouse.click(215, y)

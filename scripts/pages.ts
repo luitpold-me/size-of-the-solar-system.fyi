@@ -4,6 +4,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { aboutOf, type About } from '../src/about.ts'
+import { PACES } from '../src/paces.ts'
 import { ROUTES, SITE, THINGS, addressOf, routeAt, thingAt, type Route, type Thing } from '../src/addresses.ts'
 import { BODIES, info, isProbe, moonsOf, starOf, type BodyId } from '../src/bodies.ts'
 import manifest from '../src/data/ephemeris.json' with { type: 'json' }
@@ -169,7 +170,8 @@ function pageOf(thing: Thing, today: number): Page {
   }
 }
 
-/** The planets side by side, and the tours: the text of each stop, for today. */
+const PLANNER = 'How long does it take to walk to Uranus, or to ride a motorbike to the nearest star? Pick two places in space and a speed. In a straight line, at true scale.'
+/** The planets side by side, the route planner, and the tours: the text of each stop, for today. */
 function routePage({ address, name, guide }: Route, today: number): Page {
   const sources = new Sources(null)
   const path = `${address}/`
@@ -179,11 +181,12 @@ function routePage({ address, name, guide }: Route, today: number): Page {
       const about = THINGS.find((x) => x.id === stop.about)
       return `<h2>${esc(stop.title)}</h2><p>${esc(stop.text(system, probe))}${sources.cite(stop.source)}</p>${about ? `<p>${to(about.id, about.name)}</p>` : ''}`
     })
+    : address === 'route' ? [`<dl>${PACES.map((pace) => `<div><dt>${esc(pace.name)}</dt><dd>${esc(pace.speed)}${sources.cite([pace.source])}</dd></div>`).join('')}</dl>`]
     : [`<dl>${ROW.map(({ id }) => {
       const size = aboutOf(id, today, system, table).facts.find((f) => f.label.startsWith('Diameter'))!
       return `<div><dt>${to(id, info(id).name)}</dt><dd>${esc(size.value)}${sources.cite(size.source)}</dd></div>`
     }).join('')}</dl>`]
-  const text = guide ? `${guide.about}. A tour with ${guide.stops.length} stops through the solar system at true scale, with sources.` : 'The Sun, the planets, and Pluto as a dwarf planet side by side, at their true sizes and tilts. Only the distances between them are left out.'
+  const text = guide ? `${guide.about}. A tour with ${guide.stops.length} stops through the solar system at true scale, with sources.` : address === 'route' ? PLANNER : 'The Sun, the planets, and Pluto as a dwarf planet side by side, at their true sizes and tilts. Only the distances between them are left out.'
   return {
     path, title: `${name} | ${SITE}`, text,
     article: [`<h1>${esc(name)}</h1><p>${esc(text)}</p>`, ...parts, `<p>See it in <a href="./">the solar system at true scale</a>, or pick from <a href="objects/">everything there is to see</a>.</p>`,

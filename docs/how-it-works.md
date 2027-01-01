@@ -102,11 +102,23 @@ This is the only data that does not come with a version of the site. Once a day,
 
 One table of what each probe passed, where it arrived and how it ended. A date there only has to be right to within an hour: the browser finds the exact moment and distance on JPL's path. All other dates are from Wikipedia, and the landing of Huygens from ESA, always in the time at the probe. JPL’s paths of MESSENGER, Galileo and DART end five hours, one hour and one minute before the event, so these entries say how long before they are. A button goes to a few seconds before the moment, waits for the camera, runs through it at a pace that depends on the speed of the probe and the size of the view, and ends in real time. Tests compare 47 distances and all arrivals, falls and landings with published ones.
 
-### How long to get there
+### Route planner
 
-[`src/paces.ts`](../src/paces.ts), [`src/transfer.ts`](../src/transfer.ts)
+[`src/route.ts`](../src/route.ts), [`src/paces.ts`](../src/paces.ts), [`src/fit.ts`](../src/fit.ts)
 
-On the card of everything but Earth, the distance from Earth divided by seven speeds, from walking to light. For planets, dwarf planets and asteroids also the next launch that would need little speed: one push at Earth, then around the Sun without engines, straight to where the goal will be. `npm run data:flights` finds the dates: it tries a launch every few days from 1950 to 2100 with 90 flight times, solves each as Lambert's problem between two of JPL's positions, and keeps the best of every launch window. Where a short and a long flight need nearly the same speed (2%), it keeps the short one. The browser gets only the two dates. Tests compare the method with what real probes did between two maneuvers, and the launches to Mars with the published windows; Venus Express really left on the day found, November 9, 2005. The line and the dot of such a flight are in the color of the interface, because no probe is there.
+One sentence says how long the way from one thing to another takes, and its underlined words are the controls. The way is the straight line between the two places at the moment on the clock, divided by one of six speeds, as if everything stood still meanwhile. The panel with all speeds says so. Like everywhere on the site, distances count from middle to middle, and for what circles Earth just above the ground, from the ground. How many Earths would fit in between counts from surface to surface. A distance to a star has no more digits than its error allows, and the time has no more than that, either.
+
+The line never meets the orbits of the planets exactly, but passes above or below them. What is named on the way is where it comes as close to the Sun as the orbit is in that direction.
+
+Closest and farthest are searched from today to the last moment for which both have data, at the latest the end of 2099. First in steps of up to ten days, with a parabola through each three of them to see whether the best can lie in between, and then to about a minute. Moons and spacecraft are too quick for such steps, so their planets come first, and the moons are followed only around the dates when they can still decide. That takes 4 ms of each frame until it is done, on a phone up to a few seconds. There is no such search for other stars, which hardly move in a lifetime, unless they circle each other, and none for satellites and for two moons of the same planet if one of them needs less than three weeks for an orbit, which go through all of it within days. Tests compare it with a plain search in small steps.
+
+The view turns until the whole way can be seen, rising to the right on wide screens and upward on narrow ones, and then goes as close as both ends still fit. As long as nobody moves it, it follows them. On a wide screen, the ruler becomes the way itself, with a mark to drag along it. The button there goes all the way in 15 seconds, however long it is.
+
+### The next good launch
+
+[`src/transfer.ts`](../src/transfer.ts)
+
+Under the speeds of a way from Earth to a planet, a dwarf planet, or an asteroid is also the next launch that would need little speed: one push at Earth, then around the Sun without engines, straight to where the goal will be. `npm run data:flights` finds the dates: it tries a launch every few days from 1950 to 2100 with 90 flight times, solves each as Lambert's problem between two of JPL's positions, and keeps the best of every launch window. Where a short and a long flight need nearly the same speed (2%), it keeps the short one. The browser gets only the two dates. Tests compare the method with what real probes did between two maneuvers, and the launches to Mars with the published windows; Venus Express really left on the day found, November 9, 2005. The line and the dot of such a flight are in the color of the interface, because no probe is there.
 
 ### Rotation
 
