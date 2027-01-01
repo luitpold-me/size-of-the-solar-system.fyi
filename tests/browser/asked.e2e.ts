@@ -1,4 +1,4 @@
-import { expect, frames, goTo, look, openMenu, place, search, start, test, title } from './app.ts'
+import { brightness, expect, frames, goTo, look, openMenu, place, search, start, test, title } from './app.ts'
 
 // What people ask for: Pluto among the sizes, the Enterprise, which way is up, and the site as an app.
 
@@ -11,10 +11,18 @@ test('Pluto ends the row of sizes as a dwarf planet, and leads to the others', a
   await expect(pluto).toHaveText('Pluto Dwarf planet')
   await expect(pluto.locator('small')).toBeVisible()
   await expect.poll(async () => (await place(page, 'pluto')).x).toBeGreaterThan((await place(page, 'neptune')).x)
-  // Only there it could be taken for the ninth planet.
-  await page.getByRole('button', { name: 'All dwarf planets' }).click()
+  // Only there it could be taken for the ninth planet. The numbers in the text change with the zoom, and the keyboard stays on the button.
+  const others = page.getByRole('button', { name: 'All dwarf planets' })
+  await others.focus()
+  const before = await page.locator('#words').textContent()
+  await page.keyboard.down('-')
+  await expect(page.locator('#words')).not.toHaveText(before!)
+  await page.keyboard.up('-')
+  await expect(others).toBeFocused()
+  await page.keyboard.press('Enter')
   const heading = page.locator('#search h3', { hasText: /^Dwarf planets$/ })
   await expect(heading).toBeInViewport()
+  await expect(heading).toBeFocused()
   await expect(page.locator('#search').getByText('Eris')).toBeInViewport()
   await page.locator('#search').getByText('Eris').click()
   await expect(title(page)).toHaveText('Eris')
@@ -41,6 +49,26 @@ test.describe('on a small phone', () => {
   })
 })
 
+for (const [language, width, height] of [['en', 900, 420], ['vi', 900, 420], ['en', 1000, 450], ['vi', 1280, 600]] as const) {
+  test(`in a low window, the names of the row keep clear of each other and of all else: ${width} x ${height}, ${language}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.addInitScript((language) => localStorage.setItem('settings', JSON.stringify({ intro: false, language })), language)
+    await page.goto('/sizes/')
+    await page.waitForFunction(() => window.app?.places.length === 10 && window.app.complete)
+    await expect(page.locator('.label.seen small')).toBeVisible()
+    await frames(page, 20)
+    const hits = await page.evaluate(() => {
+      const box = (el: Element, cut = 0) => { const { left, right, top, bottom } = el.getBoundingClientRect(); return { left: left + 6, right: right - 6, top: top + cut, bottom: bottom - cut, text: el.textContent } }
+      // A name is 30 px high for the finger, and its letters are not.
+      const names = [...document.querySelectorAll('.label.seen')].flatMap((el) => [box(el, 8), ...[...el.querySelectorAll('small')].map((el) => box(el, 2))])
+      const rest = [...document.querySelectorAll('#title > *, #layers-button, #bar')].filter((el) => el.checkVisibility()).map((el) => box(el))
+      const meet = (a: typeof names[0], b: typeof names[0]) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+      return names.flatMap((a, i) => [...names.slice(i + 1), ...rest].filter((b) => meet(a, b)).map((b) => `${a.text} on ${b.text}`))
+    })
+    expect(hits).toEqual([])
+  })
+}
+
 test('the search knows the Enterprise, and Earth turns to where it stands', async ({ page }) => {
   await start(page)
   await search(page, 'enterprise')
@@ -59,7 +87,17 @@ test('the search knows the Enterprise, and Earth turns to where it stands', asyn
   const { radius, visible } = await place(page, 'earth')
   expect(visible).toBe(true)
   expect(radius).toBeGreaterThan(50)
+  // Back in the middle is New York again, and not the side with the day.
+  await page.evaluate(() => { const { camera } = window.app; camera.look(camera.yaw + 0.6, camera.pitch) })
+  expect(await off()).toBeGreaterThan(5)
+  await page.keyboard.press('r')
+  await expect.poll(off).toBeLessThan(1)
   await page.getByRole('button', { name: 'Back to Earth' }).click()
+  await expect(title(page)).toHaveText('Earth')
+  // It is a step of its own.
+  await search(page, 'enterprise')
+  await expect(title(page)).toHaveText('Enterprise')
+  await page.goBack()
   await expect(title(page)).toHaveText('Earth')
 })
 
@@ -89,6 +127,11 @@ test('a line marks north where poles are known, once somebody asks for it', asyn
     return (y - box.y - box.height / 2) / radius
   }
   expect(await above('earth')).toBeGreaterThan(1)
+  // And the line itself, just above the globe, where else there is only sky.
+  const { x, y, radius } = await place(page, 'earth')
+  const across = await brightness(page, Array.from({ length: 41 }, (_, i) => [x + ((i - 20) / 40) * radius, y - 1.08 * radius]))
+  expect(Math.max(...across)).toBeGreaterThan(100)
+  expect(across.filter((light) => light > 60).length).toBeLessThan(8)
   await goTo(page, 'pluto')
   await expect(north).toBeVisible()
   expect(await above('pluto')).toBeLessThan(0)
@@ -148,6 +191,38 @@ test.describe('as an app', () => {
       await expect(page.locator('#menu .steps')).toContainText('Add to Home Screen')
       await page.locator('#menu .back').tap()
       await expect(line(page)).toBeFocused()
+    })
+  })
+
+  test('a browser that refuses to ask leaves no error', async ({ page }) => {
+    await start(page)
+    await page.evaluate(() => dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: () => Promise.reject(new Error('No')) })))
+    await page.click('#menu-button')
+    await line(page).click()
+    await expect(page.locator('#menu h1')).toHaveText('Menu')
+  })
+
+  test.describe('on a Mac with Safari', () => {
+    test.use({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15' })
+    test('the page with the steps has the same name as the line that leads there', async ({ page }) => {
+      await start(page)
+      await page.click('#menu-button')
+      await expect(line(page)).toContainText('Put it among your apps')
+      await line(page).click()
+      await expect(page.locator('#menu h1')).toHaveText('Put it among your apps')
+      await expect(page.locator('#menu .steps')).toContainText('Add to Dock')
+    })
+  })
+
+  test.describe('on Android', () => {
+    test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36' })
+    test('the steps stay, even if the browser makes its offer while the menu is open', async ({ page }) => {
+      await start(page)
+      await page.locator('#menu-button').tap()
+      await expect(line(page)).toBeVisible()
+      await page.evaluate(() => dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: () => Promise.resolve({ outcome: 'dismissed' }) })))
+      await line(page).tap()
+      await expect(page.locator('#menu .steps li')).toHaveCount(2)
     })
   })
 })

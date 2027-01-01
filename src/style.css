@@ -93,10 +93,10 @@ input { -webkit-user-select: text; user-select: text; }
 .label.faint:where(:not(.picked)) { color: rgb(255 255 255 / 0.66); }
 .leaders .faint .dot { opacity: 0.7; }
 /* What something is, below its name. Only among the planets side by side, where it could be taken for one of them. */
-.label small { position: absolute; left: 50%; top: calc(50% + 11px); padding: 0 6px 2px; background: var(--plate); font-size: 12px; font-weight: 400; line-height: 16px; translate: -50%; visibility: hidden; }
+.label small { position: absolute; left: 50%; top: calc(50% + 11px); padding: 0 6px 2px; background: var(--plate); font-size: 12px; font-weight: 400; line-height: 16px; translate: calc(-50% + var(--aside, 0px)); visibility: hidden; }
 .beside .label:not(.off) small { visibility: inherit; }
 /* In a column, all names begin at the same place. */
-.down .label small { left: 0; translate: none; }
+.down .label small { left: 0; translate: var(--aside, 0px); }
 /* Words that say what is there are not its name. */
 .label.nameless { color: rgb(255 255 255 / 0.6); }
 .leaders .nameless .line { opacity: 0.6; }
@@ -209,7 +209,7 @@ input { -webkit-user-select: text; user-select: text; }
 /* ---- search: there only while somebody searches ---- */
 /* Everything in it keeps the same distance from both edges, and names beside a disk, the field, and the title of a list the one after it. */
 #search { --pad: 18px; --end: var(--pad); --line: 40px; position: fixed; left: var(--left); top: var(--high); z-index: 4; display: flex; flex-direction: column; width: 380px; max-height: calc(100dvh - var(--high) - var(--zone) - 1px); background: var(--ground); animation: drop 0.35s var(--snap); }
-#search:focus, .shelves h2:focus { outline: none; }
+#search:focus, .shelves h2:focus, #search h3:focus { outline: none; }
 /* It covers half of the title, and the other half would say nothing. Half of a number would even be wrong. */
 body:has(> #search:not([hidden])) :is(#title, .flag.near p) { visibility: hidden; }
 #search > .icon { position: absolute; left: var(--pad); top: 20px; width: 20px; height: 20px; fill: currentColor; color: var(--dim); pointer-events: none; }
@@ -304,9 +304,9 @@ h3 + .everything { border-top: 1px solid var(--rule); }
 .glyph svg { display: inline-block; width: 17px; height: 17px; margin: 0 5px; fill: currentColor; vertical-align: -3px; }
 #title .glyph svg { margin-left: 0; }
 #title .far .time { white-space: nowrap; }
-/* Only in the small box of a phone. */
 #title .within { position: relative; text-decoration: underline var(--olive); text-underline-offset: 3px; }
 @media (hover: hover) { #title .within:hover { color: var(--signal); } }
+/* Only in the small box of a phone. */
 #title > .brief { display: none; }
 #title > :is(.count, .more) { color: var(--dim); }
 #title .huge > small { margin-left: 0.7em; font-size: 16px; font-weight: 400; letter-spacing: 0; white-space: nowrap; }
@@ -592,6 +592,8 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .open #title .huge { font-size: min(var(--most), 13vh, (100vw - var(--side) - 88px) / (var(--chars) * 0.55)); }
 }
 /* Phones and small windows. */
+/* In a low window, every line less makes the row of planets larger. */
+@media (min-width: 941px) and (max-height: 700px) { .beside #title .far { max-width: none; } }
 @media (max-width: 940px) {
   .label { font-size: 13px; }
   .label::before { inset: calc(50% - 10px) 0; }
@@ -819,7 +821,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* The rings let through what is behind the canvas, and that has to stay black. */
   #view { background: #000; forced-color-adjust: none; }
   /* What lies on black space keeps its colors. Elsewhere, plates are gone that say what is on. */
-  #title, #scale, #ages, #labels, #messages, #tour, #bar, #show, #center, #away { forced-color-adjust: none; color: #fff; }
+  #title, #scale, #ages, #labels, #north, #messages, #tour, #bar, #show, #center, #away { forced-color-adjust: none; color: #fff; }
   .swatch::before { forced-color-adjust: none; }
   summary::after { forced-color-adjust: none; color: CanvasText; }
   .switch i { border: 1px solid; }

@@ -62,7 +62,10 @@ export function bodyAxes(id: BodyId, t: number): Axes {
   ]
 }
 
-/** Whether its poles are known. Hyperion and Nix tumble, and what nobody has measured has no model here. */
+/**
+ * Whether it is known which way its poles point, and which of them is north. Hyperion tumbles, Nix was only seen for a few
+ * days, and what nobody has measured has no model here. Of some stars it is known how they lean, but nobody has agreed on a north.
+ */
 export const hasPoles = (id: BodyId) => Boolean(physical(id)?.model && physical(id)!.spinDays)
 
 /**

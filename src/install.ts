@@ -33,5 +33,7 @@ export function wayToInstall(): Way | null {
 export async function install() {
   const offer = held.installPrompt
   held.installPrompt = null
-  if ((await offer?.prompt())?.outcome === 'accepted') installed = true
+  // A browser may refuse to ask. Then it is as after a no.
+  const answer = await offer?.prompt().catch(() => null)
+  if (answer?.outcome === 'accepted') installed = true
 }

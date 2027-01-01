@@ -100,11 +100,14 @@ test('the numbers in the texts are right', () => {
   const said = Number(stop('size', 'Neptune').text(system, t).match(/one part in (\d+) million/)![1])
   expect(said / (share / 1e6)).toBeCloseTo(1, 1)
 
-  // Seen from the side: how far each orbit is tilted to that of Earth, and that all go the same way around.
+  // Seen from the side: how far each orbit is tilted to that of Earth, and that all planets go the same way around.
   const ways = (['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'] as const).map((id) => unit(cross(system.position(id, t), system.position(id, t + 1))))
   const tilts = ways.map((way) => (Math.acos(Math.min(1, dot(way, ways[2]))) * 180) / Math.PI)
-  expect(Math.max(...tilts)).toBe(tilts[0])
-  expect(stop('size', 'Up and').text(system, t)).toContain(`by ${Math.round(tilts[0])}° to Earth’s`)
+  expect(Math.max(...tilts)).toBeLessThan(7.1)
+  for (const date of ['1950-06-01T00:00', '2026-06-01T00:00', '2099-06-01T00:00'].map(at)) {
+    const way = unit(cross(system.position('pluto', date), system.position('pluto', date + 30)))
+    expect(stop('size', 'Up and').text(system, date)).toContain(`Pluto, tilted by ${Math.round((Math.acos(dot(way, ways[2])) * 180) / Math.PI)}°`)
+  }
   for (const way of ways) expect(way[2]).toBeGreaterThan(0.99)
 
   // Voyager 1 moves away by 3.57 au a year, and was 163 au from the Sun in 2024.

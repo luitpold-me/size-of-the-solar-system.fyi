@@ -53,6 +53,7 @@ interface Item {
   width: number
   /** Small words below the name. The stylesheet decides where they show. */
   below?: HTMLElement
+  aside?: number
   /** How wide the name is with them, px. */
   reach: number
   line: SVGPathElement
@@ -236,6 +237,14 @@ export class Labels {
     // With a space before it, so that it is read as a word of its own.
     item.el.append(' ', item.below)
     item.reach = Math.max(item.width, item.below.offsetWidth)
+  }
+
+  /** Those words stand so many pixels beside the middle of the name. */
+  moveBelow(id: LabelId, px: number) {
+    const item = this.item(id)
+    if (!item.below || item.aside === px) return
+    item.aside = px
+    item.below.style.setProperty('--aside', `${px}px`)
   }
 
   /** Light has met a body: its marker answers with a ring that fades. */

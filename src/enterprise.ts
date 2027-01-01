@@ -14,7 +14,7 @@ export const ENTERPRISE = {
   name: 'Enterprise',
   kind: 'Space shuttle',
   also: 'Star Trek Starship USS NCC-1701 Shuttle OV-101',
-  text: tr('NASA’s first space shuttle. It flew only in the air, in 1977, and never in space. Now it stands in a museum in New York, in the middle of this view. Fans of Star Trek had asked for its name in many letters. Their starship is made up, so it is not on this map.'),
+  text: tr('NASA’s first space shuttle. It flew only in the air, in 1977, and never in space. The view has turned to New York, where it has stood in a museum since 2012. Fans of Star Trek had asked for its name in many letters. Their starship is made up, so it is not on this map.'),
   source: ['enterprise', 'intrepid'] satisfies SourceId[],
 }
 

@@ -179,7 +179,7 @@ test.describe('in a browser set to Vietnamese', () => {
     // Each goes to its place when it is drawn next.
     await expect.poll(async () => (await page.locator('#labels').getByText('Mặt Trời', { exact: true }).boundingBox())?.x ?? 0).toBeGreaterThan(180)
     const boxes = []
-    for (const name of ['Mặt Trời', 'Sao Thủy', 'Sao Kim', 'Trái Đất', 'Sao Hỏa', 'Sao Mộc', 'Sao Thổ', 'Sao Thiên Vương', 'Sao Hải Vương']) {
+    for (const name of ['Mặt Trời', 'Sao Thủy', 'Sao Kim', 'Trái Đất', 'Sao Hỏa', 'Sao Mộc', 'Sao Thổ', 'Sao Thiên Vương', 'Sao Hải Vương', 'Sao Diêm Vương']) {
       const label = page.locator('#labels').getByText(name, { exact: true })
       await expect(label).toBeVisible()
       boxes.push((await label.boundingBox())!)
@@ -192,7 +192,7 @@ test.describe('in a browser set to Vietnamese', () => {
     }
     const { x, y, radius } = await place(page, 'earth')
     const from = await page.locator('.leaders .line').evaluateAll((all) => all.filter((el) => (el as SVGElement).style.display === '').map((el) => el.getAttribute('d')!.match(/^M([\d.]+) ([\d.]+)/)!.slice(1).map(Number)))
-    expect(from.length).toBe(9)
+    expect(from.length).toBe(10)
     expect(Math.min(...from.map(([fx, fy]) => Math.hypot(fx - x - radius, fy - y)))).toBeLessThan(8)
     await page.setViewportSize({ width: 390, height: 844 })
     await expect.poll(() => page.locator('#labels').getByText('Sao Hải Vương', { exact: true }).evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(390)

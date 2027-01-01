@@ -310,7 +310,12 @@ export class Search {
     this.lists.scrollTop = 0
     if (typing) this.input.focus()
     else this.rest()
-    if (from) [...this.part.querySelectorAll('h3')].find((el) => el.textContent === from)?.scrollIntoView({ block: 'start' })
+    const title = from && [...this.part.querySelectorAll('h3')].find((el) => el.textContent === from)
+    if (!title) return
+    title.scrollIntoView({ block: 'start' })
+    // The keyboard goes on from there, too.
+    title.tabIndex = -1
+    title.focus({ preventScroll: true })
   }
 
   close() {

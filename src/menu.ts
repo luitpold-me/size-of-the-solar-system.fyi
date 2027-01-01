@@ -43,7 +43,7 @@ const LAYERS: Switch[] = [
   { keys: ['satellites'], name: tr('Satellites'), text: tr`${orbiters.active.toLocaleString(locale)} dots around Earth, much larger than they are. Their list takes 0.4 MB.` },
   { keys: ['probes'], name: tr('Probes and stations'), text: tr('Off, only the one you pick.') },
   { keys: ['borders'], name: tr('Invisible borders'), text: tr('Magnetic fields, the Oort cloud, the arms of the galaxy, and more. Off, only the one you pick.') },
-  { keys: ['poles'], name: tr('North'), text: tr('A line through the poles of the globe you pick. Pluto’s north points down.') },
+  { keys: ['poles'], name: tr('North'), text: tr('A line through the poles of the globe you pick') },
 ]
 /** Only among the stars, when somebody travels through time. */
 const TRAILS: Switch = { keys: ['trails'], name: tr('Trails of the stars'), text: tr('Lines behind them that show where they came from.') }
@@ -124,6 +124,8 @@ export class Menu {
   private readonly body = node('div', 'body')
   private readonly back = iconButton('back', tr('Back to the menu'), () => this.up())
   private readonly title = node('h1')
+  /** How the line in the list said that it is done. The browser may offer its button only after that. */
+  private way: Way | null = null
   /** What is open, or null for the list. */
   section: Section | null = null
   /** What somebody has opened it with. Nothing leads from there to the list, because they have not come from it. */
@@ -204,7 +206,7 @@ export class Menu {
     this.section = section
     this.back.hidden = section === this.first
     this.back.ariaLabel = section === 'Music' ? tr('Back to the settings') : tr('Back to the menu')
-    this.title.textContent = section ? NAMES[section] : tr('Menu')
+    this.title.textContent = section === 'Install' ? this.installName() : section ? NAMES[section] : tr('Menu')
     this.dialog.ariaLabel = this.title.textContent
     this.body.replaceChildren(...(section ? this.sections[section].content() : this.list()))
     this.body.scrollTop = 0
@@ -261,7 +263,8 @@ export class Menu {
   private installLine() {
     const way = wayToInstall()
     if (!way) return []
-    const words = touch() ? NAMES.Install : tr('Put it among your apps')
+    this.way = way
+    const words = this.installName()
     const text = tr('Opens like an app, also without a connection')
     const el = way !== 'button' ? this.line('install', words, text, () => this.go('Install'), true) : this.line('install', words, text, async () => {
       await install()
@@ -272,14 +275,19 @@ export class Menu {
     return [el]
   }
 
+  /** A computer has no home screen. */
+  private installName() {
+    return touch() ? NAMES.Install : tr('Put it among your apps')
+  }
+
   /** What only the browser itself can do, one step after the other. */
   private install() {
     const steps: Record<Exclude<Way, 'button'>, string[]> = {
-      iphone: [tr('Tap Share. If you don’t see it, open the menu of your browser first.'), tr('Scroll down to “Add to Home Screen”. It may be under “More”.'), tr('Tap “Add”.')],
-      android: [tr('Open the menu of your browser.'), tr('Tap “Add to Home screen” or “Install”.')],
-      mac: [tr('Open the File menu of Safari.'), tr('Choose “Add to Dock”.')],
+      iphone: [tr('Tap Share. If you don’t see it, open the menu of your browser first.'), tr('Scroll down to “Add to Home Screen”. You may have to show all actions first.'), tr('If you see “Open as Web App”, leave it on. Then tap “Add”.')],
+      android: [tr('Open the menu of your browser.'), tr('Tap “Add to Home screen” or “Install and create shortcut”.')],
+      mac: [tr('Open the File menu of Safari.'), tr('Choose “Add to Dock”. It is there since macOS 14.')],
     }
-    const way = wayToInstall()
+    const { way } = this
     return [
       node('ol', 'steps', ...(way && way !== 'button' ? steps[way] : []).map((step) => node('li', '', step))),
       // Chrome and Firefox on Android share them.
