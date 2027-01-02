@@ -173,8 +173,20 @@ test('a stop shows only what its text is about', async ({ page }) => {
   await page.clock.setSystemTime(new Date('2026-12-24T12:00:00Z'))
   await start(page)
   const shown = () => page.locator('.label.seen').allTextContents()
+  // For now: what happened when this does not start, which it sometimes does not in Chromium on GitHub.
+  await page.evaluate(() => {
+    const log: string[] = []
+    Object.assign(window, { log })
+    const note = (what: string) => log.push(`${Math.round(performance.now())} ${what}`)
+    for (const type of ['pointerdown', 'pointerup', 'click', 'close', 'cancel', 'toggle', 'popstate', 'hashchange', 'keydown', 'focusin', 'resize']) addEventListener(type, (e) => note(`${type} ${e.target instanceof Element ? `${e.target.tagName}#${e.target.id}.${e.target.className} ${e.target.textContent.slice(0, 20)}` : ''}`), true)
+    new MutationObserver(() => note(`title ${document.querySelector('#panel h1')!.textContent}`)).observe(document.querySelector('#panel header')!, { childList: true, subtree: true, characterData: true })
+  })
   await tour(page, 'How big is it?')
-  await expect(title(page)).toHaveText('Earth and the Moon')
+  try { await expect(title(page)).toHaveText('Earth and the Moon') }
+  catch (e) {
+    console.log('TOUR', await page.evaluate(() => JSON.stringify([(window as any).log, (document.querySelector('#menu') as HTMLDialogElement).open, document.body.className, location.href, history.state, document.querySelector('#messages')!.textContent, document.querySelector('#panel')!.textContent.slice(0, 200), window.app.t, Date.now(), performance.now()])))
+    throw e
+  }
   await frames(page, 20)
   await expect.poll(async () => (await shown()).sort()).toEqual(['Earth', 'Moon'])
   await next(page).click()
