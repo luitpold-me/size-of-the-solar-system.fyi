@@ -179,6 +179,14 @@ test('a stop shows only what its text is about', async ({ page }) => {
     Object.assign(window, { log })
     const note = (what: string) => log.push(`${Math.round(performance.now())} ${what}`)
     for (const type of ['pointerdown', 'pointerup', 'click', 'close', 'cancel', 'toggle', 'popstate', 'hashchange', 'keydown', 'focusin', 'resize']) addEventListener(type, (e) => note(`${type} ${e.target instanceof Element ? `${e.target.tagName}#${e.target.id}.${e.target.className} ${e.target.textContent.slice(0, 20)}` : ''}`), true)
+    let last = performance.now()
+    const step = () => {
+      const now = performance.now()
+      if (now - last > 700) note(`no picture for ${Math.round(now - last)}`)
+      last = now
+      requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
     new MutationObserver(() => note(`title ${document.querySelector('#panel h1')!.textContent}`)).observe(document.querySelector('#panel header')!, { childList: true, subtree: true, characterData: true })
   })
   await tour(page, 'How big is it?')
@@ -188,6 +196,7 @@ test('a stop shows only what its text is about', async ({ page }) => {
     throw e
   }
   await frames(page, 20)
+  console.log('TOUR ok', await page.evaluate(() => JSON.stringify((window as any).log)))
   await expect.poll(async () => (await shown()).sort()).toEqual(['Earth', 'Moon'])
   await next(page).click()
   await expect(title(page)).toHaveText('The Sun')
