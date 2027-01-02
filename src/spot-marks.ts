@@ -41,7 +41,7 @@ export class SpotMarks {
   private days = new Float64Array(4096)
   private count = 0
   private readonly system: SolarSystem
-  private readonly sheet = svg('svg', 'leaders')
+  private readonly sheet = svg('svg', 'pulls')
   private readonly arrows = ['', '', 'both'].map((kind) => {
     const group = svg('g', `pull ${kind}`)
     const [shaft, text] = [svg('path', ''), svg('text', '')]

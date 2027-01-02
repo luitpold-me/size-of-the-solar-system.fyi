@@ -63,7 +63,7 @@ input { -webkit-user-select: text; user-select: text; }
 /* ---- names and lines ---- */
 /* Everything that stands in space has a plate of thin black: unseen in the dark, and dark enough over something bright. */
 #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-.leaders { position: absolute; inset: 0; width: 100%; height: 100%; }
+.leaders, .pulls { position: absolute; inset: 0; width: 100%; height: 100%; }
 .leaders .line { fill: none; stroke: var(--c); stroke-width: 1; opacity: 0.42; }
 .leaders .line.on { opacity: 1; }
 .leaders .dot { fill: var(--c); r: 1.4px; }
