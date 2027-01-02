@@ -316,7 +316,7 @@ const words: Record<string, string> = {
   'The night side, all shadows, and the unlit side of the rings are brightened to show the whole planet.': 'Phía đêm, mọi bóng đổ và phía không có nắng của vành đai được làm sáng lên để thấy trọn hành tinh.',
   'The night side and all shadows are brightened, as if by a lamp where you are.': 'Phía đêm và mọi bóng đổ được làm sáng lên, như có một ngọn đèn ở chỗ bạn.',
   'The night side is brightened to show the whole globe.': 'Phía đêm được làm sáng lên để thấy trọn quả cầu.',
-  'Its lights are those of 2016, brightened far more. NASA’s map of them has no color.': 'Ánh đèn trên đó là của năm 2016, được làm sáng hơn nhiều nữa. Bản đồ ánh đèn của NASA không có màu.',
+  'The lights on its night side are those of 2016, brightened a lot. NASA’s map of them has no color.': 'Ánh đèn ở phía đêm là của năm 2016, được làm sáng lên nhiều. Bản đồ ánh đèn của NASA không có màu.',
   'Fewer values': 'Xem ít số liệu hơn',
   'More values': 'Xem thêm số liệu',
   'Brightness and speed': 'Độ sáng và tốc độ',
@@ -380,7 +380,7 @@ const words: Record<string, string> = {
 
   // Menu
   'Brighten night sides': 'Làm sáng phía đêm',
-  'Off, they are black.': 'Khi tắt, phía đêm sẽ tối đen.',
+  'Off, they are black, except for the lights on Earth.': 'Khi tắt, phía đêm sẽ tối đen, trừ ánh đèn trên Trái Đất.',
   'Orbits and flight paths': 'Quỹ đạo và đường bay',
   'Invisible borders': 'Ranh giới vô hình',
   'Constellations': 'Các chòm sao',
@@ -442,6 +442,10 @@ const words: Record<string, string> = {
   'Views and controls': 'Góc nhìn và điều khiển',
   'What you can do here, in about a minute': 'Những gì bạn có thể làm ở đây, trong khoảng một phút',
   'Names and dots': 'Tên và chấm',
+  'Main names only': 'Chỉ các tên chính',
+  'Without the gray ones, such as probes and the smallest moons.': 'Không có các tên màu xám, như tàu thăm dò và các vệ tinh nhỏ nhất.',
+  'Nothing but names': 'Chỉ có tên',
+  'No dots, orbits, or other lines. What is only a line itself still shows when you pick it.': 'Không có chấm, quỹ đạo hay đường nào khác. Thứ gì vốn chỉ là một đường thì vẫn hiện khi bạn chọn nó.',
   'They only mark where something is. At true size, nearly everything is too small to see. Pick a name to go there.': 'Chúng chỉ đánh dấu vị trí. Ở kích thước thật, gần như mọi thứ đều quá nhỏ để thấy. Chọn một cái tên để đến đó.',
   'Drag to turn around Earth, pinch to get closer, and slide with two fingers.': 'Kéo để xoay quanh Trái Đất, chụm để đến gần hơn, và kéo bằng hai ngón tay để di chuyển.',
   'Drag to turn around Earth, scroll to get closer, and fly with W, A, S, and D.': 'Kéo để xoay quanh Trái Đất, cuộn để đến gần hơn, và bay bằng W, A, S và D.',

@@ -75,7 +75,7 @@ const shared = { uHalf: { value: new THREE.Vector2() }, uK: { value: 0 }, uDepth
 /** Light added to the night side so that a whole globe can be seen, as a share of full sunlight. */
 const NIGHT = 0.045
 export const night = { value: NIGHT }
-/** Light of the brightest cities, on the same scale. */
+/** Light of the brightest cities, on the same scale. In reality, it is far too faint to see beside a sunlit ground. */
 const LAMPS = 1
 
 export const material = (vertex: string, fragment: string, uniforms: Record<string, THREE.IUniform>, extra: THREE.ShaderMaterialParameters = {}) =>
@@ -286,10 +286,10 @@ void main() {
   vec3 glow = airlight(p, d, crossing(p, d, uRadii.x + TOP).x, ground.x < ground.y ? ground.x : 0.0, s, 4, true, through);
   // The night side gets the blue of the air as well, as seen from above at noon.
   dark += RAYLEIGH * AIR_KM * 0.375 * uNight * (1.0 - day);
-  // Lamps go on between sunset and the end of civil twilight, when the Sun is 6 degrees below the horizon. They are
-  // too faint to see beside a sunlit ground, so they only show, brightened, while the night side is brightened.
+  // Lamps go on between sunset and the end of civil twilight, when the Sun is 6 degrees below the horizon. They shine by
+  // themselves, so they do not depend on whether the night side is brightened.
   float lamps = texture(uLights, vUv).r * (1.0 - smoothstep(-0.1045, 0.0, dot(normalize(vNormal), uSun)));
-  light = expose((light * sunlightAt(normalize(p) * (uRadii.x + 0.01), s) + ${glsl(LAMPS / NIGHT)} * uNight * lamps) * through + glow + dark);
+  light = expose((light * sunlightAt(normalize(p) * (uRadii.x + 0.01), s) + ${glsl(LAMPS)} * lamps) * through + glow + dark);
 #else
 #ifdef HAS_HAZE
   vec3 through;

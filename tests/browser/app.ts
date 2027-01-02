@@ -147,6 +147,20 @@ export async function yellow(page: Page) {
   }, shot)
 }
 
+/** How many pixels are brighter than the space between the stars, in the middle, where nothing else lies. */
+export const lit = async (page: Page) => {
+  const shot = (await page.screenshot({ clip: { x: 200, y: 150, width: 800, height: 320 } })).toString('base64')
+  return page.evaluate(async (shot) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob())
+    const g = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+    g.drawImage(image, 0, 0)
+    const { data } = g.getImageData(0, 0, image.width, image.height)
+    let count = 0
+    for (let i = 0; i < data.length; i += 4) if (data[i] > 45) count++
+    return count
+  }, shot)
+}
+
 /** Opens a part of the menu, or the layers beside it, whatever is open. The music is a part of the settings. */
 export async function openMenu(page: Page, part: 'Tours' | 'Music' | 'Settings' | 'Controls' | 'Feedback' | 'About' | 'Layers') {
   const menu = page.locator('#menu')

@@ -15,7 +15,7 @@ test('the largest group of sunspots is where NOAA saw it, and other stars have n
 test.describe('in a small window', () => {
   // Without a graphics card, Earth’s air takes long to draw.
   test.use({ viewport: { width: 800, height: 300 } })
-  test('at midnight the cities of India outshine the bright sand of the Sahara, but only while night sides are brightened', async ({ page }) => {
+  test('at midnight the cities of India outshine the bright sand of the Sahara, and stay when night sides are as dark as they are', async ({ page }) => {
     // On some days, the orbit of the ISS would cross the places that are measured.
     await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, orbits: false })))
     await start(page, 'free')
@@ -35,7 +35,8 @@ test.describe('in a small window', () => {
     await openMenu(page, 'Settings')
     await page.getByRole('switch', { name: 'Brighten night sides' }).click()
     await closeMenu(page)
-    expect(await see(india, 0)).toBeLessThan(4)
+    // Without the lamps, this is less than 4.
+    expect(await see(india, 0)).toBeGreaterThan(8)
   })
 })
 

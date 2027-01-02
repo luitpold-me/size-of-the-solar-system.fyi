@@ -97,6 +97,36 @@ test('what is chosen can be let go of where it is, and at its name', async ({ pa
   await expect(card(page)).toBeHidden()
 })
 
+test('on a phone, a second tap beside what is chosen lets go of it for good', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await start(page, 'first')
+  await page.evaluate(() => window.app.select('saturn'))
+  await expect(title(page)).toHaveText('Saturn')
+  await frames(page, 30)
+  const beside = async () => page.mouse.click(...await empty(page))
+  await beside()
+  // Down to its name, and still chosen.
+  await expect(page.locator('body')).toHaveClass(/shut/)
+  await expect(title(page)).toHaveText('Saturn')
+  await expect(brackets(page)).toBeVisible()
+  const eye = () => page.evaluate(() => window.app.camera.goal.height)
+  const before = await eye()
+  await beside()
+  await expect(brackets(page)).toBeHidden()
+  await expect(title(page)).toHaveText('Solar System')
+  await expect(label(page, 'Saturn')).toBeVisible()
+  expect(await page.evaluate(() => window.app.chosen)).toBeNull()
+  // The view stays where it is, and nothing brings the name back by itself.
+  expect((await eye()) / before).toBeCloseTo(1, 2)
+  await page.mouse.wheel(0, 100)
+  await frames(page, 30)
+  await expect(title(page)).toHaveText('Solar System')
+  await expect(brackets(page)).toBeHidden()
+  await label(page, 'Saturn').click()
+  await expect(title(page)).toHaveText('Saturn')
+  await expect(brackets(page)).toBeVisible()
+})
+
 test('a double click on a name is one choice, and the keyboard goes on after letting go', async ({ page }) => {
   await start(page, 'first')
   await label(page, 'Neptune').dblclick()

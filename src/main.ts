@@ -419,6 +419,8 @@ async function start() {
   type Card = { kind: 'body' | 'absent' | 'orbit'; id: BodyId } | { kind: 'group'; id: GroupId } | { kind: 'border'; id: BorderId } | { kind: 'vista'; id: VistaId } | { kind: 'figure'; id: FigureId } | { kind: 'ring'; id: RingId }
   type Subject = Card | { kind: 'ride' | 'flash' | 'guide' | 'enterprise' | 'route' }
   let panel: Subject | null = null
+  /** What somebody let go of while the view is still with it. Being near does not make it the one that all is about again. */
+  let dropped: BodyId | 'photon' | null = null
   /** A list in the place of the card. */
   let sheet: 'sources' | 'light' | null = null
   /** A guided tour, where it is, and what its stop is about. It stays while other cards are open. */
@@ -459,6 +461,7 @@ async function start() {
   function follow(next: BodyId) {
     if (next === target) return
     const before = targetPosition()
+    dropped = null
     target = next
     camera.retarget(before, targetPosition())
   }
@@ -585,6 +588,8 @@ async function start() {
     // Beside the view, whoever goes somewhere sees what it is, also if nothing is chosen there.
     if (focus && !quiet && !boxed()) setStand('part')
     follow(center)
+    // Also where the view was already: somebody has asked for it.
+    dropped = null
     if (riding || mode === 'free') camera.setMode(mode)
     if (mode === 'free' && center !== 'sun') camera.faceDay(scale(unit(system.position(center, t)), -1))
     const height = km * tallness()
@@ -2159,6 +2164,7 @@ async function start() {
       return camera.restore('row', 0, 0, rowHeight(row!), [0, 0, 0])
     }
     target = v.at
+    dropped = null
     const way = v.route && [v.route.from, v.route.to].every((id) => system.has(id) && system.exists(id, t)) ? v.route : null
     if (way) Object.assign(trip, way, { pace: PACES.find(({ id }) => id === way.pace), goes: false })
     open(way ? { kind: 'route' } : v.card && !(ages && !isAgeless(v.card)) ? cardOf(v.card) : resting(), false, details)
@@ -2260,6 +2266,7 @@ async function start() {
     if (!inside) opener = document.activeElement
     const byKeys = inside && document.activeElement!.matches(':focus-visible')
     panel = next
+    if (next) dropped = null
     if (next?.kind !== 'body' || next.id !== arrival?.at) arrival = null
     // Lists close when somebody chooses something, but not by themselves.
     if (focus) sheet = null
@@ -2288,8 +2295,15 @@ async function start() {
     else {
       // Closing leads nowhere, even right after a trip that led nowhere.
       left = null
+      dropped = target
       open(resting(), true, stand !== 'shut')
     }
+    sound.play('close')
+  }
+  /** Lets go of what the view is with, although nobody has chosen it. */
+  function drop() {
+    dropped = target
+    render()
     sound.play('close')
   }
 
@@ -2423,6 +2437,7 @@ async function start() {
     else if (search.open) search.back() || search.close()
     else if (sheet || holds() || stand !== 'shut') closeCard()
     else if (panel) closePanel()
+    else if (isWith()) drop()
     else return false
     return true
   }
@@ -2511,10 +2526,12 @@ async function start() {
   const spaceName = (about: Space) => (about.kind === 'vista' ? vistaOf(about.id)!.name : { system: tr('Solar System'), near: tr('Nearest stars'), far: tr('Stars we can see') }[about.kind])
   /** What the camera is with. */
   function place(): Topic {
-    const near = inFocus()
+    const near = target === dropped ? null : inFocus()
     if (near) return { kind: 'body', id: near }
     return surroundings()
   }
+  /** Whether the view is with something, and nobody has let go of it. */
+  const isWith = () => place().kind === 'body'
   /** What the card is about: what is chosen or running comes first. */
   const topic = (): Topic => (camera.mode === 'row' && panel?.kind !== 'guide' ? { kind: 'row' } : panel ?? place())
   const nameOf = (about: Topic) => about.kind + ('id' in about ? about.id : '')
@@ -3265,8 +3282,8 @@ async function start() {
       lead?.write(first)
       others.forEach((f, i) => set(rows[i].value, f.value))
     }
-    const night = settings.night && b.look !== 'star' && b.look !== 'hole' && !isPoint(id)
-    const note = node('p', 'note', ...[...noteOf(id, system), ...(night ? nightNotes(id) : [])].flatMap((n) => [n.text, refs.cite(n.source), ' ']))
+    const nights = b.look !== 'star' && b.look !== 'hole' && !isPoint(id) ? nightNotes(id, settings.night) : []
+    const note = node('p', 'note', ...[...noteOf(id, system), ...nights].flatMap((n) => [n.text, refs.cite(n.source), ' ']))
     const part = (main: boolean) => rows.filter((r) => (r.main ?? false) === main).map((r) => r.el)
     const toggle = button(settings.details ? tr('Fewer values') : tr('More values'), () => menu.set('details', !settings.details), 'quiet')
     return {
@@ -3409,6 +3426,7 @@ async function start() {
     // Once it has faded, a screen reader should not come across it either.
     statusTimer = window.setTimeout(() => (status.textContent = ''), 500)
   }
+  status.addEventListener('click', fade)
   const spoken = $('#spoken')
   /** For what can be seen anyway, but not heard. Each has a line of its own, so that none cuts off another, and goes again, so that nobody comes across it later. */
   function speak(text: string) {
@@ -3452,8 +3470,13 @@ async function start() {
   function watchSatellites() {
     if (settings.satellites && satellites.here && satellites.near && missing() !== why && !row && !ride && tour === null) tellSatellites()
   }
+  /** Whoever asks for dots wants more than names. */
+  function askForSatellites() {
+    menu.set('onlyNames', false)
+    menu.set('satellites', true)
+  }
   function satellitesButton() {
-    const el = mainButton('satellites', tr('Satellites'), () => menu.set('satellites', !settings.satellites), 'swarm')
+    const el = mainButton('satellites', tr('Satellites'), () => (settings.satellites ? menu.set('satellites', false) : askForSatellites()), 'swarm')
     el.ariaPressed = String(settings.satellites)
     return el
   }
@@ -3499,13 +3522,14 @@ async function start() {
   let hintTimer = 0
   function hint(...parts: (string | Node)[]) {
     hintBox.replaceChildren(...parts)
-    hintBox.style.opacity = '1'
+    hintBox.classList.add('on')
     fadeHint()
   }
-  function fadeHint() {
+  function fadeHint(ms = 8000) {
     clearTimeout(hintTimer)
-    hintTimer = window.setTimeout(() => (hintBox.style.opacity = '0'), 8000)
+    hintTimer = window.setTimeout(() => hintBox.classList.remove('on'), ms)
   }
+  hintBox.addEventListener('click', () => fadeHint(0))
 
   // ---- what steps back --------------------------------------------------------------------
   const bar = $('#bar')
@@ -3654,6 +3678,7 @@ async function start() {
       scene.brightRings = s.rings
       sound.on = s.sound
       if (changed === 'satellites') switchSatellites()
+      document.body.classList.toggle('only-names', s.onlyNames)
       if (changed) showStates()
       if (panel?.kind === 'body') render()
     },
@@ -3756,7 +3781,7 @@ async function start() {
     { id: 'date', name: tr('Go to a date'), key: 'Go to a date', kind: '1950 to 2100', also: 'Birthday Calendar Year Day', go: () => calendar.show(typed) },
     { id: 'sign', name: tr('Your real star sign'), key: 'Your real star sign', kind: 'What the Sun stood in front of', also: 'Zodiac Horoscope Birthday', go: () => calendar.show(typed, true) },
     { ...ENTERPRISE, id: 'enterprise', go: () => seeEnterprise() },
-    { id: 'swarm', name: tr('Satellites around Earth'), key: 'Satellites around Earth', kind: 'Option', go: () => { select('earth'); menu.set('satellites', true) } },
+    { id: 'swarm', name: tr('Satellites around Earth'), key: 'Satellites around Earth', kind: 'Option', go: () => { select('earth'); askForSatellites() } },
   ].map((trip) => ({ kind: 'Tour', key: trip.name, rank: 0.9, ...trip }))
   /** A date that somebody has typed into the search. */
   let typed: number | null = null
@@ -4346,8 +4371,8 @@ async function start() {
     return row ? undefined : smallMoons?.nearest(...at) ?? satellites.nearest(...at)
   }
   /** What is at a point of the screen. Satellites are in front of Earth, so its globe comes after them. */
-  const thingAtPoint = (x: number, y: number, reach: number, dots = reach) => {
-    const found = nearest(x, y, reach)
+  const thingAtPoint = (x: number, y: number, reach: number, dots = reach, counts?: (id: BodyId) => boolean) => {
+    const found = nearest(x, y, reach, counts)
     return found && found !== 'earth' ? found : dotAt(x, y, dots) ?? found
   }
   /** Any star that shines there. The same rules as for their names: among the planets there are none, but for those of the constellation in view. */
@@ -4435,10 +4460,12 @@ async function start() {
     },
     tap(x, y, finger) {
       if (clean) return
+      // With nothing but names, whoever taps on empty space means just that, and not a probe that only we know of.
+      const seen = (id: BodyId) => labels.shows(id) && (!settings.onlyNames || places.some((p) => p.id === id && labels.sees(p)))
       // A finger may miss a name by more than a dot, of which there can be hundreds.
-      const thing = finger && row?.down ? planetAt(x, y) : thingAtPoint(x, y, 14) ?? (finger ? nearest(x, y, 24, (id) => labels.reads(id)) : undefined)
+      const thing = finger && row?.down ? planetAt(x, y) : thingAtPoint(x, y, 14, 14, seen) ?? (finger ? nearest(x, y, 24, (id) => labels.reads(id)) : undefined)
       // On a wide ring, a finger has to come closer to a moon.
-      const near = finger && thing && !ringsOf(thing).length ? thingAtPoint(x, y, 10) : thing
+      const near = finger && thing && !ringsOf(thing).length ? thingAtPoint(x, y, 10, 10, seen) : thing
       const ring = ringAt(x, y, finger ? 12 : 5, near) ?? undefined
       const onRing = ring && (near === thing || ringAt(x, y, 0, ringPartOf(ring)!.planet)) ? ring : undefined
       if (onRing && !isChosen(onRing)) {
@@ -4457,7 +4484,7 @@ async function start() {
       else if (id && stand === 'shut') return void setStand('part')
       // On what is chosen, or beside everything, a tap closes its card, and another one beside it lets go of it. What runs goes on.
       else if (ages && !sheet && (!chosen || chosen.kind === 'vista')) return
-      else if (sheet || (chosen ? 'id' in chosen : !row && stand !== 'shut')) return () => { if (panel === chosen) goBack() }
+      else if (sheet || (chosen ? 'id' in chosen || chosen.kind === 'enterprise' : !row && (stand !== 'shut' || isWith()))) return () => { if (panel === chosen) goBack() }
     },
     again(x, y) {
       // The first tap has started a trip if there was something below it.
@@ -4706,6 +4733,8 @@ async function start() {
     const north = drawNorth()
     labels.names = settings.names
     labels.dots = settings.dots
+    // The words of a tour can be about something gray.
+    labels.main = settings.mainNames && !stop
     const fade = calm() ? 1 : 1 - Math.exp(-dt * 10)
     // Where a sign has no room beside a spacecraft, the view of that comes first.
     const close = places.filter((p) => p.radius > SEEN && isProbe(p.id as BodyId)).map(({ x, y, radius: r }): Box => ({ l: x - r, r: x + r, t: y - r, b: y + r }))
@@ -4766,13 +4795,14 @@ async function start() {
     function titled() {
       const about = topic()
       // Without the card, the small name is the only one. The first flight goes without the card.
-      return tour === null && about.kind === 'body' && reads() ? about.id : null
+      // Without marks around it, its small name says where it is.
+      return tour === null && about.kind === 'body' && reads() && !settings.onlyNames ? about.id : null
     }
 
     function pointOut() {
       const about = topic()
       // What is only in view has marks as long as the card says what they are about. What somebody has chosen keeps them.
-      const id = !panel && !reads() ? null : about.kind === 'body' ? about.id : ages && (about.kind === 'vista' || (about.kind === 'guide' && !chart)) ? hero ?? (fromHome() ? null : 'sun') : about.kind === 'vista' && about.id === 'galaxy' ? 'sgra' : about.kind === 'flash' ? flash!.from
+      const id = !panel && stand === 'shut' && !ages ? null : about.kind === 'body' ? about.id : ages && (about.kind === 'vista' || (about.kind === 'guide' && !chart)) ? hero ?? (fromHome() ? null : 'sun') : about.kind === 'vista' && about.id === 'galaxy' ? 'sgra' : about.kind === 'flash' ? flash!.from
         : ['system', 'near', 'far'].includes(about.kind) || about.kind === 'vista' && about.id === 'stars' ? 'sun' : selected()
       framed = null
       const spots = (routed.length ? routed : id && !ride && tour === null ? [id] : []).flatMap((each) => {
@@ -4883,7 +4913,7 @@ async function start() {
 
     /** Most stars have no name. What some of them are stands beside them, or nobody would think that there is something to read about. */
     function describeStars(): Placement<LabelId>[] {
-      if (!settings.names || plain || stop || surroundings().kind === 'system' || amongStars() >= GALAXY_LY) return scout.rest(), []
+      if (!settings.names || settings.mainNames || plain || stop || surroundings().kind === 'system' || amongStars() >= GALAXY_LY) return scout.rest(), []
       const place = (x: number, y: number) => ({ x: center.x + (x * innerHeight) / 2, y: center.y - (y * innerHeight) / 2 })
       const free = (x: number, y: number) => {
         const p = place(x, y)
@@ -4981,7 +5011,7 @@ async function start() {
       /** Whose orbit it is. */
       const of = partner?.moon ?? id
       // What both ends of a route go along with is not what it is about.
-      const whole = chosen(id) && !(routed.includes(id) && id === base)
+      const whole = chosen(id) && (id !== dropped || id === labels.hovered) && !(routed.includes(id) && id === base)
       // Even the longest orbit stays within twice its middle distance.
       const near = () => inView(toView(system.anchor(of, t), focus, basis), 2 * system.reachKm(of, t))
       // Up close, the path of a spacecraft would only be a stroke through the middle of it.
@@ -5032,7 +5062,7 @@ async function start() {
     dust.draw(camera.moved(), near, camera.away, dt, settings.dust && !calm(), f)
 
     sky.trail = ages && settings.trails && !clean ? 1 : 0
-    sky.draw(t, f, settings.figures && tour === null && !clean ? 1 : 0, chart?.id ?? null, clean ? 0 : line, stop?.part ? 1 : 0, settings.band, !plain && !ages, !clean, traced() && !clean, [armNow() ?? '', labels.hovered ?? ''], faintGlow, plain ? null : faint.spotOf(selected() ?? (target as BodyId)))
+    sky.draw(t, f, settings.figures && tour === null && !clean ? 1 : 0, chart?.id ?? null, clean ? 0 : line, stop?.part ? 1 : 0, settings.band, !plain && !ages, !clean && !settings.onlyNames, (settings.onlyNames ? armNow() !== null : traced()) && !clean, [armNow() ?? '', labels.hovered ?? ''], faintGlow, plain ? null : faint.spotOf(selected() ?? (target as BodyId)))
     // A phone shows so little that none of it is darker.
     scene.corners = settings.corners && layout !== 'tall'
     scene.render(f)
@@ -5103,6 +5133,7 @@ async function start() {
       return { id, x: center.x + v[0] * px, y: center.y - v[1] * px, radius, visible: true }
     })
     labels.names = settings.names
+    labels.main = false
     const named = nameRow(down, spots.size)
     column = down ? named : []
     labels.update(named, [], null, screen, blocked, dt)
@@ -5416,7 +5447,7 @@ async function start() {
   }
   clearTimeout(hintTimer)
   showBar()
-  for (const type of ['pointerdown', 'keydown', 'wheel']) addEventListener(type, fadeHint, { once: true })
+  for (const type of ['pointerdown', 'keydown', 'wheel']) addEventListener(type, () => fadeHint(), { once: true })
   requestAnimationFrame((ms) => {
     tick(ms)
     // Not removed: search engines start the app, too, and read what is in the page afterward.
