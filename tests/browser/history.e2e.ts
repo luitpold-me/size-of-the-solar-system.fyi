@@ -381,6 +381,13 @@ test('the line below the name always leads to what the object belongs to', async
   await expect(up).toHaveText('Earth')
   await up.click()
   await expect(title(page)).toHaveText('Earth')
+  // A star belongs to its neighbors, and what is in the galaxy to all of it.
+  for (const [name, to] of [['sirius', 'Nearest stars'], ['pleiades', 'Stars we can see'], ['sagittarius a*', 'Milky Way']]) {
+    await search(page, name)
+    await expect(up).toHaveText(to)
+    await up.click()
+    await expect(title(page)).toHaveText(to)
+  }
 })
 
 test('what runs inside a tour leads back to its stop, and the tour still to where it began', async ({ page }) => {
@@ -531,9 +538,9 @@ test.describe('a link opened in a running page', () => {
 test.describe('with a finger', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
 
-  test('the way back of the system closes the details first', async ({ page, browserName }) => {
-    test.skip(browserName !== 'chromium', 'Only Chromium has it so far.')
+  test('the way back of the system closes the details first', async ({ page }) => {
     await start(page)
+    test.skip(!(await page.evaluate(() => 'CloseWatcher' in window && matchMedia('(pointer: coarse)').matches)), 'This browser has no such gesture, or no finger in a test.')
     await search(page, 'mars')
     await openDetails(page)
     // Esc asks for the same as the button on Android, once our own keys stay out of it.

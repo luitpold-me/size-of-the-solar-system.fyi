@@ -312,19 +312,35 @@ test('on a phone, what somebody closes never brings back the sheet before it', a
   await expect(title(page)).toHaveText('Sources')
   // A list is about nothing that is in view, so it takes all the room.
   expect((await box(page).boundingBox())!.height).toBeGreaterThan(700)
+  const isDown = async (name = 'Solar System') => {
+    await expect(page.locator('body')).toHaveClass(/\bshut\b/)
+    await expect(title(page)).toHaveText(name)
+  }
   await close.tap()
   await expect(menu).toBeHidden()
-  await expect(title(page)).toHaveText('Solar System')
+  await isDown()
   await page.locator('#menu-button').tap()
   await menu.getByRole('button', { name: /^Ride the light/ }).tap()
   await expect(title(page)).toHaveText('Ride the light')
   await page.keyboard.press('Escape')
   await expect(menu).toBeHidden()
-  await expect(title(page)).toHaveText('Solar System')
+  await isDown()
   // Not even the menu comes back from one of its parts.
   await openMenu(page, 'Settings')
   await page.keyboard.press('Escape')
   await expect(menu).toBeHidden()
+  await isDown()
+  // Nor the card, however high it was.
+  await select(page, 'saturn')
+  for (const [button, sheet] of [['#menu-button', '#menu'], ['#layers-button', '#menu'], ['#time-button', '#when']]) {
+    await openDetails(page)
+    if (button === '#layers-button') await page.locator('#panel .grip').tap()
+    await page.locator(button).tap()
+    await expect(page.locator(sheet)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator(sheet)).toBeHidden()
+    await isDown('Saturn')
+  }
 })
 
 test('the menu and the time can be pulled, too', async ({ page }) => {
@@ -334,7 +350,7 @@ test('the menu and the time can be pulled, too', async ({ page }) => {
     await expect(page.locator(sheet)).toBeVisible()
     await pull(page, `${sheet} header h1, ${sheet} header h2`, 120)
     await expect(page.locator(sheet), button).toBeHidden()
-    await isUp(page)
+    await expect(page.locator('body')).toHaveClass(/\bshut\b/)
   }
   // The menu begins at half the height, and grows.
   const menu = page.locator('#menu')
@@ -617,10 +633,9 @@ test('a box goes no higher than what it has to show, and leaves no gap below it'
   }
   const all = await box(page).evaluate((el) => { el.classList.add('whole'); const { height } = el.getBoundingClientRect(); el.classList.remove('whole'); return height })
   expect(await lift('#panel', '#panel')).toBeCloseTo(all - (await high(page)), -1)
-  for (const [button, on] of [['#time-button', '#when']]) {
-    await page.locator(button).tap()
-    expect(await lift(`${on} header`, on), on).toBe(0)
-  }
+  // The time has only one height.
+  await page.locator('#time-button').tap()
+  expect(await lift('#when header', '#when')).toBe(0)
 })
 
 test('probes can be switched off, and one that somebody picks is still there', async ({ page }) => {

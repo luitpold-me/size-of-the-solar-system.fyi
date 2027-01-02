@@ -1470,7 +1470,7 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
     // Light that leaves in the last minutes of 2099 arrives after the data ends.
     const aim = system.aimLight(id, t, outlineOf(id))
     addMain(tr('Sunlight needs'), aim ? tr`${formatDuration(aim.seconds)}, from surface to surface` : tr('No data'), ...places, 'light')
-    lead(aim ? tr`Sunlight needs ${formatDuration(aim.seconds)}, from surface to surface.` : '')
+    if (aim) lead(tr`Sunlight needs ${formatDuration(aim.seconds)}, from surface to surface.`)
   }
   else {
     const d = system.distance(id, 'earth', t)

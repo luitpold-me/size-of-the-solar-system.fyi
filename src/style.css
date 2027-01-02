@@ -623,7 +623,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   :is(#panel, #menu):not(.whole) .body::-webkit-scrollbar { display: none; }
   #panel .body { padding: 0 var(--in) 16px; }
   /* Even if there is more to read than fits, what to do next stays in view. */
-  #panel:not(.whole) .first > .act { position: sticky; bottom: 0; z-index: 1; margin: 0; padding-block: 12px; background: var(--ground); }
+  @media (min-height: 441px) { #panel:not(.whole) .first > .act { position: sticky; bottom: 0; z-index: 1; margin: 0; padding-block: 12px; background: var(--ground); } }
   #panel:not(.whole) .first:last-child > .act { padding-bottom: 0; }
   /* As room after the last line, or the buttons would stand that much higher. */
   #panel .body:has(> .first:not(:last-child)) { padding-bottom: 0; }
@@ -656,6 +656,9 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .shut #panel:not(.held) header h1.route:nth-child(n) { font-size: 17px; line-height: 20px; white-space: normal; }
   .shut:not(.holds, .beside):has(#scale.small) #panel:not(.held) header { padding-right: calc(var(--flag) + 8px); }
   .shut .word { pointer-events: none; }
+  /* A name of something that is not there says why, whatever somebody has closed. */
+  .shut #panel:not(.held)[data-card='absent'] .body { display: block; padding-bottom: 12px; }
+  .shut #panel:not(.held)[data-card='absent'] :is(.act, .first ~ *) { display: none; }
   /* Pulled up, they leave no gap below. Shadows, because anything else there would be something to scroll to. */
   :is(#menu, #when, #panel) { box-shadow: 0 60px var(--ground), 0 120px var(--ground), 0 180px var(--ground), 0 240px var(--ground), 0 300px var(--ground), 0 360px var(--ground), 0 420px var(--ground), 0 480px var(--ground), 0 540px var(--ground), 0 600px var(--ground); }
   .drawn #panel { z-index: 3; }
@@ -672,6 +675,8 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #scrim { position: fixed; inset: 0; z-index: 2; background: rgb(0 0 0 / 0.6); touch-action: none; animation: words 0.3s; }
   /* One tap leads from one of them to the next, or closes it with the button that opened it. */
   .drawn :is(#bar, #truth) { z-index: 3; }
+  /* It hangs below the bar, where a sheet at its full height would cut it in half. */
+  .drawn:has(:is(#menu[open], #panel).whole) #layers-button { visibility: hidden; }
 
   /* The keyboard of the phone comes from below, so the field and its list begin at the upper edge. */
   #search { --pad: max(20px, (100vw - 640px) / 2); --line: 47px; inset: 0; width: auto; max-height: none; padding-top: var(--high); animation: words 0.25s; }
@@ -721,7 +726,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* A tab on the edge of the card. With the ruler folded up, its flag and this are one tab. */
   #center { right: 0; bottom: calc(var(--drawer) + var(--ruler)); box-shadow: inset 1px 1px var(--line); animation: rise 0.25s var(--snap); transition: bottom 0.35s var(--snap), right 0.35s var(--snap); }
   .beside #center, :root:not(.ages) body:has(#scale.small) #center { bottom: var(--drawer); }
-  @media (min-height: 421px) { :root:not(.ages) body:not(.shut:not(.holds, :has(#panel.held)), .beside):has(#scale.small) #center { right: var(--flag); } }
+  @media (min-height: 441px) { :root:not(.ages) body:not(.shut:not(.holds, :has(#panel.held)), .beside):has(#scale.small) #center { right: var(--flag); } }
   /* Beside the button for the layers, and above whatever is open. */
   #messages { padding-inline: 70px; }
   .drawn #messages { z-index: 5; }
@@ -735,7 +740,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
     .shut:not(.holds, .beside):has(#scale.small) #panel:not(.held) header { padding-right: var(--in); }
     .act { grid-template-columns: 1fr; }
   }
-  @media (max-height: 420px) {
+  @media (max-height: 440px) {
     #when { overflow: auto; }
     body:not(.shut) #scale { visibility: hidden; }
     :root body #center { bottom: var(--drawer); }
@@ -769,8 +774,8 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .extreme:last-child { grid-column: 3; }
   .extreme { min-height: 0; padding: 0; }
   .act { --button: 38px; gap: 6px; margin: 8px 0; font-size: 14px; }
-  /* The text can be higher than the screen, and what leads on stays in view. */
-  #panel .first > .act { position: sticky; bottom: 0; z-index: 1; margin: 0; padding-block: 8px; background: var(--ground); }
+  /* The text can be higher than the screen, and what leads on stays in view. Any lower, it would cover the distance. */
+  @media (min-height: 381px) { #panel .first > .act { position: sticky; bottom: 0; z-index: 1; margin: 0; padding-block: 8px; background: var(--ground); } }
   /* The row needs the width, so its words lie flat below it. */
   .row #panel:not(.whole) { inset: auto 0 calc(var(--zone) + 46px); display: block; width: auto; border-width: 1px 0 0; padding: 4px 52px 4px 20px; font-size: 13px; line-height: 1.4; animation: none; }
   .row #panel:not(.whole) :is(header, .body, .first) { display: contents; }
@@ -790,9 +795,9 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 }
 @media (pointer: coarse) {
   .label { height: 44px; margin-top: -22px; line-height: 44px; }
-  /* Smaller to the eye than to the finger. */
   /* They stand in lines of text. */
   .word::after { content: ''; position: absolute; inset: -4px -11px; }
+  /* Smaller to the eye than to the finger. */
   .act > button::after, #center::after { content: ''; position: absolute; inset: -5px 0; }
   #panel :is(.up, .within)::after { content: ''; position: absolute; inset: -12px -8px; }
   /* A finger needs more room between them. */
@@ -819,6 +824,10 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   @media (hover: hover) { :is(.entry, .shelf):hover { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
   .entry[aria-current] small, .pick[aria-pressed='true'] :is(small, time) { background: none; color: inherit; }
   #search > .icon { color: CanvasText; }
+  /* These lie on a sheet, and the one behind it has to make space darker in any case. */
+  .grip::before { forced-color-adjust: none; background: CanvasText; }
+  .shut:not(.holds) .small .flag p { color: CanvasText; }
+  #scrim { forced-color-adjust: none; }
 }
 /* Asked for in the settings of the system. */
 @media (prefers-reduced-transparency: reduce) {

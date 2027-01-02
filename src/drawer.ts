@@ -14,8 +14,6 @@ export interface Pulled {
   down(by: number): void
   /** How far up there is more to see, px. Beyond that the box stays, or it would hang in the air. */
   room?(): number
-  /** Whether it shows more of what it has while it is pulled up. Otherwise it brings its ground along. */
-  grows?: boolean
   /** How far it is from its place, for what hangs on its edge. */
   moved?(by: number): void
 }
@@ -51,7 +49,7 @@ export function pulls(box: HTMLElement, on: Pulled) {
     }
     held.by = by
     held.at = Math.max(-held.room, by)
-    const taller = on.grows && held.at < 0
+    const taller = held.at < 0
     box.style.maxHeight = taller ? `${held.high - held.at}px` : ''
     box.style.translate = taller ? '' : `0 ${held.at}px`
     on.moved?.(held.at)

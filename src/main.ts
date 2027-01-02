@@ -412,7 +412,7 @@ async function start() {
   let target: BodyId | 'photon' = 'sun'
   let ride: Ride | null = null
   let flash: Flash | null = null
-  /** What is chosen or running. The title on the screen and everything else about it derive from this value. */
+  /** What is chosen or running. The card and everything else about it derive from this value. */
   type Card = { kind: 'body' | 'absent' | 'orbit'; id: BodyId } | { kind: 'group'; id: GroupId } | { kind: 'border'; id: BorderId } | { kind: 'vista'; id: VistaId } | { kind: 'figure'; id: FigureId }
   type Subject = Card | { kind: 'ride' | 'flash' | 'guide' | 'enterprise' | 'route' }
   let panel: Subject | null = null
@@ -1079,7 +1079,7 @@ async function start() {
     // The circle around the Sun has no card of its own. Somebody who points at it is already there, and the card of the galaxy tells about it.
     if (traceOf(id) && !vistaOf(id)) {
       tellOf(card)
-      return setStand('whole')
+      return boxed() ? setStand('whole') : undefined
     }
     if (card.kind === 'vista') return card.id === 'ages' ? openAges() : overlook(vistaOf(card.id)!, card)
     if (card.kind === 'figure') return seeFigure(card.id)
@@ -1114,7 +1114,7 @@ async function start() {
 
   /** How somebody sees a constellation: as from Earth, from between the stars, or not at all, because they look at something else. */
   type Look = 'home' | 'apart' | 'away'
-  /** Where the camera is going with a constellation. The title says so from the start. */
+  /** Where the camera is going with a constellation. The card says so from the start. */
   let bound: Look | null = null
   /** A constellation pulled apart, or a route as a whole, and not touched since. */
   let posed: FigureId | 'route' | null = null
@@ -1581,6 +1581,7 @@ async function start() {
     if (tour === null) return
     tour = null
     document.body.classList.remove('touring')
+    watchBack()
     showBar()
     labelBox.inert = false
     const inside = tourBox.contains(document.activeElement)
@@ -2066,8 +2067,8 @@ async function start() {
     const waited = flash !== null && panel?.kind !== 'flash'
     flash = null
     if (panel?.kind === 'flash') open(resting(), false)
-    // The arrow no longer leads back to it.
-    else if (waited) renderCard()
+    // The cross no longer leads back to it.
+    else if (waited) render()
   }
 
   function followFlash() {
@@ -2248,6 +2249,7 @@ async function start() {
     // From stop to stop of a tour, the focus stays on the button.
     const stays = inside && next?.kind === 'guide' && panel?.kind === 'guide'
     if (!inside) opener = document.activeElement
+    const byKeys = inside && document.activeElement!.matches(':focus-visible')
     panel = next
     if (next?.kind !== 'body' || next.id !== arrival?.at) arrival = null
     // Lists close when somebody chooses something, but not by themselves.
@@ -2262,6 +2264,8 @@ async function start() {
       cardBody.scrollTop = 0
       if (focus && !stays) landing().focus({ preventScroll: true })
     }
+    // What had the keyboard can be gone with the card.
+    if (byKeys && stand === 'shut' && !document.activeElement?.checkVisibility()) (boxed() ? grip : landing()).focus({ preventScroll: true })
     measure()
   }
 
@@ -2318,7 +2322,7 @@ async function start() {
     cardBody.scrollTop = 0
     if (boxed()) sink(panelBox, panelBox.offsetHeight - before)
     if (next) cardBody.focus({ preventScroll: true })
-    else if (inside) (opener instanceof HTMLButtonElement && opener.isConnected ? opener : panelBox).focus({ preventScroll: true })
+    else if (inside) (opener instanceof HTMLButtonElement && opener.checkVisibility() ? opener : boxed() ? grip : panelBox).focus({ preventScroll: true })
     measure()
   }
 
@@ -2332,7 +2336,7 @@ async function start() {
   const truth = $('#truth')
   /** What is not true on the screen has to be said for as long as it is there, also while the card is behind something. */
   function sayTruth() {
-    const says = !behindIt() && !clean && stand !== 'shut' ? '' : camera.mode === 'row' ? tr('Not true: distances and light.') : ages && Math.abs(yearsNow()) >= SOON ? tr('Calculated from how the stars move today.') : ''
+    const says = !behindIt() && !clean && stand === 'part' ? '' : camera.mode === 'row' ? tr('Not true: distances and light.') : ages && Math.abs(yearsNow()) >= SOON ? tr('Calculated from how the stars move today.') : ''
     if (truth.textContent !== says) truth.textContent = says
     truth.hidden = !says
     document.body.classList.toggle('beside', camera.mode === 'row')
@@ -2395,6 +2399,11 @@ async function start() {
     if (from !== 'menu' && menu.open) menu.close(() => {})
     if (from !== 'search') search.close()
     if (boxed() && from !== 'sheet' && sheet) showSheet(null, false)
+    // Whatever closes there brings up nothing else, so the card is down to its name by then.
+    if (boxed() && from !== 'search' && stand !== 'shut') {
+      stand = 'shut'
+      arrange()
+    }
   }
 
   /** One step back. False if there is nothing to leave. */
@@ -2417,7 +2426,7 @@ async function start() {
 
   /** Where the system has a gesture or a button to go back, as on Android, that closes what lies open before it leaves the place. What runs is a place of its own. */
   let back: CloseWatcher | null = null
-  const opened = () => behindIt() || clean || search.open || (boxed() && stand !== 'shut' && !holds())
+  const opened = () => behindIt() || clean || search.open || (boxed() && tour === null && stand !== 'shut' && !holds())
   function watchBack() {
     const wanted = opened() && coarse.matches && 'CloseWatcher' in window
     if (wanted === (back !== null)) return
@@ -2553,9 +2562,11 @@ async function start() {
     const up = outward(about)
     if (!up) return node('p', 'kind', kind)
     if (kind === tr('Planet')) kind = tr('Planet of the Solar System')
-    const way = button(up.name, up.go, 'up')
     const at = kind.indexOf(up.name)
-    return at < 0 ? node('p', 'kind', kind, ' · ', way) : node('p', 'kind', kind.slice(0, at), way, kind.slice(at + up.name.length))
+    if (at < 0) return node('p', 'kind', kind, ' · ', button(up.name, up.go, 'up'))
+    // In German, the name can be the beginning of a longer word, and half a word is no link.
+    const end = at + up.name.length + /^\p{L}*/u.exec(kind.slice(at + up.name.length))![0].length
+    return node('p', 'kind', kind.slice(0, at), button(kind.slice(at, end), up.go, 'up'), kind.slice(end))
   }
 
   /** What the card shows. On a phone, what comes first is all that it shows at first. */
@@ -2579,7 +2590,11 @@ async function start() {
     panelBox.ariaLabel = named
     const words = crossWords(about)
     if (shutter.ariaLabel !== words) shutter.ariaLabel = words
-    refreshCard = () => (nameOf(topic()) === nameOf(about) ? update() : renderCard())
+    refreshCard = () => {
+      if (nameOf(topic()) !== nameOf(about)) renderCard()
+      // Of a closed card, nobody sees the values.
+      else if (stand !== 'shut' || sheet || (boxed() && about.kind !== 'body')) update()
+    }
     update()
     arrange()
     cover()
@@ -2711,7 +2726,7 @@ async function start() {
     if (menu.open) menu.close()
     if (calendar.open) when.hidePopover()
     search.close()
-    if (sheet && boxed()) showSheet(null, false)
+    if (sheet) showSheet(null, false)
     setStand(closed ? 'shut' : 'part')
     quietly(() => {
       if (!seen) return void (readAddress({ hash: view === undefined ? location.hash : '', pathname: location.pathname }) || overview())
@@ -3547,7 +3562,6 @@ async function start() {
     !boxed() || on.closest('input') ? false : !body.contains(on) || on.closest('#moment') ? true : !finger ? false : !all ? true : body.scrollTop <= 0 && 'down'
   pulls(panelBox, {
     can: (on, finger) => pullable(on, finger, cardBody, sheet !== null || stand === 'whole'),
-    grows: true,
     get up() {
       if (sheet || stand === 'whole' || !(stand === 'shut' || isPart())) return undefined
       // From the one line, a long pull leads all the way up.
@@ -3588,7 +3602,6 @@ async function start() {
     }
     pulls(box, {
       can: (on, finger) => pullable(on, finger, body(), isAll()),
-      grows: true,
       get up() { return isAll() ? undefined : (by: number) => setAll(true, by) },
       room() {
         const before = box.offsetHeight
@@ -3663,6 +3676,8 @@ async function start() {
       showStates()
       cover()
       watchBack()
+      // On a phone, the button that opened it can be gone with the card.
+      if (!more && boxed() && (document.activeElement === document.body || !document.activeElement?.checkVisibility())) grip.focus({ preventScroll: true })
       doze()
     },
   })
@@ -4206,17 +4221,27 @@ async function start() {
   let edgeOf = innerHeight
   let area = freeArea()
   const solid = ['#panel', '#center', '#away', '#menu', '#when', '#bar', '#layers-button', '#search', '#status', '#hint', '#tour'].map((s) => $(s))
-  // Each of them can be pulled up and down, too.
+  // Both can be pulled, too. The time has only one height.
   pullsToo($('#menu'), () => $('#menu .body'), () => menu.close())
-  pullsToo(when, () => when.querySelector('form')!, () => when.hidePopover())
-  /** On a phone: how high the card is until somebody pulls it up. That is down to the buttons, but no more than half of the screen as long as there is more below. */
+  const form = when.querySelector('form')!
+  pulls(when, {
+    can: (on, finger) => pullable(on, finger, form, true),
+    down(by) {
+      const before = when.offsetHeight
+      when.hidePopover()
+      sink(panelBox, panelBox.offsetHeight - before + by)
+    },
+  })
+  /** What a small screen leaves for space, and how high the card can be there, px. */
+  const [SPACE, MOST] = [220, 430]
+  /** On a phone: how high the card is until somebody pulls it up. That is down to the buttons, but no more than half of the screen as long as there is more below. On a small screen, half of it has no room for the distance and the buttons, so there it can be more. */
   function fitCard() {
     if (!boxed() || sheet || (stand === 'shut' && !isHeld())) return
     const first = cardBody.firstElementChild as HTMLElement | null
     if (!first) return
     const below = panelBox.offsetHeight - cardBody.offsetTop - cardBody.offsetHeight
     const all = first.offsetTop + first.offsetHeight + below
-    const rest = `${Math.ceil(first.nextElementSibling ? Math.min(all + EDGE, innerHeight / 2) : innerHeight)}px`
+    const rest = `${Math.ceil(first.nextElementSibling ? Math.min(all + EDGE, Math.max(innerHeight / 2, Math.min(innerHeight - SPACE, MOST))) : innerHeight)}px`
     if (panelBox.style.getPropertyValue('--rest') !== rest) panelBox.style.setProperty('--rest', rest)
   }
   /** Gives the card its height, and its handle the word for what that does then. */
@@ -4462,6 +4487,8 @@ async function start() {
       refreshCard()
       measure()
     }
+    // What the way back closes depends on it.
+    watchBack()
     // These two open in another place.
     if ((before === 'tall') !== (layout === 'tall')) {
       if (menu.open) menu.close()
@@ -5318,6 +5345,8 @@ async function start() {
     began = {}
     history.replaceState({ entry: ++entry }, '')
     kept.delete(entry)
+    // Whoever goes somewhere wants to see what it is.
+    stand = 'part'
     readAddress(location)
   }
   // Going back can change this part of the address, too.

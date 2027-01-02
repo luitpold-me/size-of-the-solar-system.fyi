@@ -453,7 +453,7 @@ export class Menu {
       node('p', '', tr('Have fun getting lost out there! Luit')),
       node('h2', '', tr('What you see')),
       node('p', '', tr('The years from 1950 to 2100, and for the stars, five million years into the past and into the future. The clock shows your local time, and dates in the texts are UTC. Only “Sizes” leaves out the distances.')),
-      node('p', '', tr('Dots, names, and lines are only guides. A line shows where an object has just been, and its whole path once you point at it or pick it. They are white, and yellow for what people built; the dots of the Milky Way are explained in its details. The objects themselves have their true colors, except spacecraft: their colors were chosen by artists, or are missing. Where a moon moves too fast to follow, you see an even ring instead.')),
+      node('p', '', tr('Dots, names, and lines are only guides. A line shows where an object has just been, and its whole path once you point at it or pick it. They are white, and yellow for what people built; the dots of the Milky Way are explained on its card. The objects themselves have their true colors, except spacecraft: their colors were chosen by artists, or are missing. Where a moon moves too fast to follow, you see an even ring instead.')),
       node('p', '', tr('Some things cannot be shown as they are, like the glow around the Sun or a night side. Pick an object to read what was changed.')),
       node('h2', '', tr('Take it along')),
       node('p', '', tr('After the first visit, this also works without a connection. Places you have not been to have less detailed maps, and spacecraft you have not been close to cannot be seen up close. The menu of most browsers can put it on your home screen or among your apps.')),

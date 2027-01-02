@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { atRest, closeMenu, drag, expect, frames, look, openDetails, openMenu, openSources, place, search, start, test, title } from './app.ts'
+import { atRest, closeMenu, drag, expect, frames, look, openDetails, openMenu, openSources, place, search, start, test, title, unfold } from './app.ts'
 import { lightAt, noonOf } from './light.ts'
 
 /** The data itself, not the module of the development server that knows its address. */
@@ -870,11 +870,13 @@ test.describe('what the bar of a phone opens', () => {
     }
     // From a button that is covered by what it opens.
     await page.keyboard.press('h')
+    await unfold(page)
     await page.locator('#panel .go').focus()
     await page.keyboard.press('Enter')
     await expect(page.locator('#menu h1')).toHaveText('Tours')
     await page.keyboard.press('Escape')
-    await expect(page.locator('#panel .go')).toBeFocused()
+    // The card that had it is closed by now.
+    await expect(page.locator('#panel .grip')).toBeFocused()
   })
 
   test('the search stays when its field loses the focus, as when the keyboard of a phone goes away', async ({ page }) => {

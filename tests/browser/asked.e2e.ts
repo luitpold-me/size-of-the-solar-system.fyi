@@ -61,7 +61,7 @@ for (const [language, width, height] of [['en', 900, 420], ['vi', 900, 420], ['e
       const box = (el: Element, cut = 0) => { const { left, right, top, bottom } = el.getBoundingClientRect(); return { left: left + 6, right: right - 6, top: top + cut, bottom: bottom - cut, text: el.textContent } }
       // A name is 30 px high for the finger, and its letters are not.
       const names = [...document.querySelectorAll('.label.seen')].flatMap((el) => [box(el, 8), ...[...el.querySelectorAll('small')].map((el) => box(el, 2))])
-      const rest = [...document.querySelectorAll('#panel > *, #layers-button, #bar')].filter((el) => el.checkVisibility()).map((el) => box(el))
+      const rest = [...document.querySelectorAll('#panel, #layers-button, #bar')].filter((el) => el.checkVisibility()).map((el) => box(el))
       const meet = (a: typeof names[0], b: typeof names[0]) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
       return names.flatMap((a, i) => [...names.slice(i + 1), ...rest].filter((b) => meet(a, b)).map((b) => `${a.text} on ${b.text}`))
     })
