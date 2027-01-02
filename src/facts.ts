@@ -7,6 +7,7 @@ import estimates from './data/estimates.json' with { type: 'json' }
 import faintStars from './data/faint-stars.json' with { type: 'json' }
 import type { Vec3 } from './ephemeris.ts'
 import { FAINT_RINGS, outerOf } from './faint-rings.ts'
+import { countRings } from './ring-parts.ts'
 import type { Place } from './lists.ts'
 import { MAPS } from './maps.ts'
 import { orbitersAt } from './orbiters.ts'
@@ -314,13 +315,24 @@ export const SOURCES = {
   ozone: { label: 'Ozone, Hillaire 2020 (table 1)', url: 'https://diglib.eg.org/handle/10.1111/cgf14050' },
   ringOpacity: { label: 'Opacity of the rings, Cassini UVIS, Beta Centauri on December 8, 2008', url: 'https://pds-rings.seti.org/holdings/volumes/COUVIS_8xxx/COUVIS_8001/' },
   ringPhase: { label: 'How ring particles return light, Salo & French 2010 (eq. 12)', url: 'https://arxiv.org/abs/1007.0349' },
+  saturnRingTable: { label: 'NASA Ring-Moon Systems Node, Saturn’s rings', url: 'https://pds-rings.seti.org/saturn/saturn_rings_table.html' },
+  dRing: { label: 'Saturn’s D ring, Hedman et al. 2007', url: 'https://doi.org/10.1016/j.icarus.2006.11.017' },
+  fRingLight: { label: 'Brightness and width of the F ring, French et al. 2012', url: 'https://doi.org/10.1016/j.icarus.2012.02.020' },
+  fRingOrbit: { label: 'Orbit of the F ring, Bosh et al. 2002, in Scharringhausen and Nicholson 2013', url: 'https://arxiv.org/abs/1310.2966' },
+  gRing: { label: 'Where the G ring comes from, Hedman et al. 2007', url: 'https://doi.org/10.1126/science.1143964' },
+  eRing: { label: 'Saturn’s E ring, Hedman et al. 2012', url: 'https://arxiv.org/abs/1111.2568' },
+  dustPhase: { label: 'How the dust of rings sends on light, Hedman and Stark 2015', url: 'https://doi.org/10.1088/0004-637X/811/1/67' },
   ringNames: { label: 'Rings and gaps, IAU Gazetteer', url: 'https://planetarynames.wr.usgs.gov/Page/Rings' },
   jupiterRings: { label: 'Review of Jupiter’s rings, de Pater et al. 2018', url: 'https://arxiv.org/abs/1707.00806' },
   jupiterRingTable: { label: 'NASA Ring-Moon Systems Node, Jupiter’s rings', url: 'https://pds-rings.seti.org/jupiter/jupiter_rings_table.html' },
   jupiterRingSheet: { label: 'NASA fact sheet of Jupiter’s rings', url: 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/jupringfact.html' },
+  jupiterRingStory: { label: 'Rings of Jupiter', url: 'https://en.wikipedia.org/wiki/Rings_of_Jupiter' },
   uranusRings: { label: 'Shapes of Uranus’ rings, French et al. 2024', url: 'https://arxiv.org/abs/2401.04634' },
   uranusRingTable: { label: 'NASA Ring-Moon Systems Node, Uranus’ rings', url: 'https://pds-rings.seti.org/uranus/uranus_rings_table.html' },
   uranusOuterRings: { label: 'Discovery of Uranus’ outer rings, Showalter and Lissauer 2005', url: 'https://www.cbat.eps.harvard.edu/iau/cbet/000300/CBET000326.txt' },
+  uranusRingStory: { label: 'Rings of Uranus', url: 'https://en.wikipedia.org/wiki/Rings_of_Uranus' },
+  uranusDust: { label: 'Color and density of Uranus’ outer rings, de Pater et al. 2026', url: 'https://doi.org/10.1029/2025JE009404' },
+  zetaRing: { label: 'Uranus’ Zeta ring, Hedman et al. 2023', url: 'https://doi.org/10.3847/PSJ/acd53f' },
   neptuneRings: { label: 'Review of Neptune’s rings, de Pater et al. 2018', url: 'https://arxiv.org/abs/1906.11728' },
   neptuneArcs: { label: 'Arcs in Neptune’s outer ring, Souami et al. 2022', url: 'https://arxiv.org/abs/2110.12669' },
   neptuneArcPlaces: { label: 'Rings of Neptune', url: 'https://en.wikipedia.org/wiki/Rings_of_Neptune' },
@@ -608,9 +620,10 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   'star-alulaaustralisb': [CLOSE_TWIN_ALULA],
   sun: [{ text: tr`Shown as through a strong filter. The edge is darker and warmer, as measured. The red rim is the chromosphere, up to ${formatKm(5000, 1)} high. Around it glows the corona, after the average of ten eclipses. Both are far too faint to see beside the disk, so they are brightened and their contrast is reduced: even at the edge, the corona is about 250,000 times fainter than the disk. Its streamers are not shown.`, source: ['limbDarkening', 'chromosphere', 'corona'] }],
   saturn: [
-    { text: tr`The rings are as dense as Cassini measured on December 8, 2008, and as bright as Hubble saw them on June 6, 2018. They are only about ${formatRange(0.005, 0.03, 2)} thick, so seen from the side they vanish. The faint D, F, G, and E rings are not shown.`, source: ['ringOpacity', 'opal', 'ringPhase', 'ringThickness'] },
+    { text: tr`The bright rings are as dense as Cassini measured on December 8, 2008, and as bright as Hubble saw them on June 6, 2018. They are only about ${formatRange(0.005, 0.03, 2)} thick, so seen from the side they vanish.`, source: ['ringOpacity', 'opal', 'ringPhase', 'ringThickness'] },
+    { text: tr('The D, F, G, and E rings are far fainter and mostly dust. They are brightened, the faintest ones most, except in front of sunlit clouds. With the Sun behind them, they light up as measured. The huge but nearly empty ring along the orbit of Phoebe is not shown.'), source: ['saturnRingTable', 'dRing', 'fRingLight', 'eRing', 'dustPhase'] },
   ],
-  jupiter: [{ text: tr('Its four rings are clouds of dust so thin that of 200,000 rays of light from above, at most about one hits a grain. They are taken to be as dark as those of Uranus and brightened a lot, the faintest ones most, except in front of sunlit clouds. Their places are true.'), source: ['jupiterRings', 'jupiterRingTable', 'jupiterRingSheet', 'darkRings'] }],
+  jupiter: [{ text: tr('Its four rings are clouds of dust so thin that of 200,000 rays of light from above, at most about one hits a grain. They are brightened a lot, the faintest ones most, except in front of sunlit clouds. With the Sun behind them, they light up as measured. Their places are true.'), source: ['jupiterRings', 'jupiterRingTable', 'jupiterRingSheet', 'dustPhase'] }],
   mars: [{ text: tr('The thin layer of dust in its air is shown as on a calm day, everywhere alike. How it scatters light is calculated from what Curiosity saw in the sky and what was measured from orbit. Dust storms and thin clouds of ice are not shown.'), source: ['marsSky', 'marsHeights', 'marsTop', 'marsDust', 'marsVisible', 'marsDark'] }],
   venus: [
     { text: tr('Its clouds hide the ground and are mostly white. Their well-known patterns come from pictures that include ultraviolet light.'), source: ['venusClouds'] },
@@ -666,11 +679,11 @@ const NOTES: Partial<Record<BodyId, Note[]>> = {
   ],
   uranus: [
     { text: tr('Its faint clouds are not shown.'), source: ['wikipedia'] },
-    { text: tr`Nine of its 13 rings are only a few ${KM} wide, and as dark as coal. Their places and oval shapes are true. All 13 are brightened, the faintest ones most, except in front of sunlit clouds, and none gets thinner than a pixel.`, source: ['uranusRings', 'uranusRingTable', 'uranusOuterRings', 'darkRings'] },
+    { text: tr`Nine of its 13 rings are only a few ${KM} wide, and as dark as coal. Their places and oval shapes are true. All 13 are brightened, the faintest ones most, except in front of sunlit clouds, and none gets thinner than a pixel.`, source: ['uranusRings', 'uranusRingTable', 'uranusOuterRings', 'darkRings', 'uranusDust', 'zetaRing'] },
   ],
   neptune: [
     { text: tr('Its clouds are not shown.'), source: ['wikipedia'] },
-    { text: tr('Its five rings are thin: outside of the arcs, they let more than 99% of the light pass. They are taken to be as dark as those of Uranus and brightened, the faintest ones most, except in front of sunlit clouds. None gets thinner than a pixel. How dense Arago is has not been published, so it is drawn like Lassell, the ring it borders.'), source: ['neptuneRings', 'darkRings'] },
+    { text: tr('Its five rings are thin: outside of the arcs, they let more than 99% of the light pass. How dark their particles are was measured in the arcs, and is taken for all. They are brightened, the faintest ones most, except in front of sunlit clouds. None gets thinner than a pixel. How dense Arago is has not been published, so it is drawn like Lassell, the ring it borders.'), source: ['neptuneRings', 'dustPhase'] },
     { text: tr('Its outermost ring has denser arcs, which come and go. Fraternité and Egalité are shown from 1989 to 2022, while they were watched, as long as they were in 1989. Courage and Liberté had faded away by 2009. Sincérité, first seen in 2021, is not shown, because nobody has published how long it is.'), source: ['neptuneArcs', 'neptuneArcPlaces', 'newArc'] },
   ],
   moon: [{ text: tr('The color is that of its near side, measured from Earth.'), source: ['rolo', 'apollo'] }],
@@ -1527,7 +1540,7 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
   if (moons > 2) out.push({ label: tr('Moons with a known orbit'), value: String(moons), source: ['satellites'], list: { shelf: 'moons', way: id } })
   const faint = FAINT_RINGS[id]
   if (faint) {
-    add(tr('Rings'), String(faint.rings.filter((r) => !r.arc).length), ...faint.sources)
+    out.push({ label: tr('Rings'), value: String(countRings(id)), source: faint.sources, list: { shelf: 'rings', way: id } })
     if (all) add(tr('Rings, edge to edge'), formatSize(outerOf(faint) * 2, 4), ...faint.sources)
   }
   const { rings } = info(id)

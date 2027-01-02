@@ -10,9 +10,10 @@ import { HAZE_GLSL, type HazeInfo } from './haze.ts'
 import { HAZES, HazeLoader, type HazeTables } from './hazes.ts'
 import { MAPS, MapLoader, RETRY_MS, loadPicture, type MapInfo, type Worn } from './maps.ts'
 import type { Path } from './paths.ts'
-import { RINGS, RINGS_FRAGMENT, RINGS_GLSL, ringLevels } from './rings.ts'
+import { FINE, FINE_KM, RINGS, RINGS_FRAGMENT, RINGS_GLSL, ringLevels } from './rings.ts'
 import type { Bend } from './hull.ts'
 import type { Axes } from './rotation.ts'
+import fineFile from './data/rings-fine.bin?url'
 import { SHAPES, ShapeLoader } from './shapes.ts'
 import { AU_KM, add, dot, physical, reachOf, scale, type Light } from './system.ts'
 
@@ -520,7 +521,10 @@ const ROOM = 1.1
 /** Width of the whole system on the screen, in pixels from the center, where it begins to show and is there in full. */
 const FAINT_PX = [10, 30]
 
-/** The thin and dark rings of a planet, brightened. */
+/** Whether faint rings are brightened, 1, or as dark as they are, 0. */
+export const lifted = { value: 1 }
+
+/** The thin and dark rings of a planet, brightened: either those that are flat, or those with a height. */
 class Faint {
   readonly mesh: THREE.Mesh
   readonly outer: number
@@ -533,7 +537,7 @@ class Faint {
   constructor(of: FaintRings, around: Record<string, THREE.IUniform>) {
     this.of = of
     this.outer = outerOf(of)
-    const { edges, looks, shapes } = ringNumbers(of)
+    const { edges, looks, shapes, shines } = ringNumbers(of.rings)
     const vectors = (rows: number[][]) => rows.map((row) => new THREE.Vector4(...row))
     this.looks = vectors(looks)
     this.edges = vectors(edges)
@@ -542,8 +546,8 @@ class Faint {
     const reach = (this.outer * ROOM) / Math.cos(Math.PI / RING_SIDES)
     const hull = thick ? new THREE.CylinderGeometry(reach, reach, thick, RING_SIDES).rotateX(Math.PI / 2)
       : new THREE.RingGeometry(Math.min(...edges.map(([km]) => km)) * 0.9, reach, RING_SIDES)
-    this.mesh = new THREE.Mesh(hull, material(thick ? HULL_VERTEX : RING_VERTEX, `#define RINGS ${of.rings.length}\n${thick ? THICK_FRAGMENT : FLAT_FRAGMENT}`,
-      { ...around, uEdges: { value: this.edges }, uLooks: { value: this.looks }, uShapes: { value: vectors(shapes) }, uFade: this.fade }, {
+    this.mesh = new THREE.Mesh(hull, material(thick ? HULL_VERTEX : RING_VERTEX, `#define RINGS ${of.rings.length}\n#define FLARED ${Number(of.rings.some(({ spread }) => spread === 'flared'))}\n${thick ? THICK_FRAGMENT : FLAT_FRAGMENT}`,
+      { ...around, uEdges: { value: this.edges }, uLooks: { value: this.looks }, uShapes: { value: vectors(shapes) }, uShines: { value: vectors(shines) }, uFade: this.fade, uBright: { value: of.bright }, uDense: { value: of.dense ?? 0 }, uLifted: lifted }, {
         transparent: true, depthWrite: false, blending: THREE.CustomBlending, side: thick ? THREE.BackSide : THREE.DoubleSide,
         blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor,
       }))
@@ -663,7 +667,7 @@ export interface Solid {
   readonly mesh: THREE.Mesh
   /** Radius with everything around it, km. */
   readonly reachKm: number
-  readonly faint?: Faint | null
+  readonly faint?: readonly Faint[]
   /** Loads what it looks like up close, if that is its own work. `reach` is in pixels of the screen. */
   need?(reach: number): void
   /** Draws only what covers enough of a pixel to be seen. `pxPerKm` is measured at its own distance. */
@@ -699,7 +703,7 @@ export class Globe implements Solid {
   readonly rings: THREE.Mesh[] = []
   /** The pictures of the light around a black hole. */
   readonly glow = { value: BLACK as THREE.Texture }
-  readonly faint: Faint | null = null
+  readonly faint: Faint[] = []
   readonly radii: Vec3
   private uniforms
   private haloKm = 0
@@ -726,6 +730,7 @@ export class Globe implements Solid {
       ...(options.air && { uLights: { value: BLACK as THREE.Texture } }),
       uSunlight: { value: options.air ? sunlightTexture(radii[0]) : null },
       uRings: { value: null as THREE.Texture | null },
+      ...(options.rings && { uFine: { value: BLACK as THREE.Texture }, uSharp: { value: 0 } }),
       ...(haze && {
         uCurve: { value: BLACK as THREE.Texture }, uLit: { value: BLACK as THREE.Texture }, uSlim: { value: haze.slim }, uFull: { value: haze.full },
         uShell: { value: new THREE.Vector4(radii[0] + haze.floor, radii[0] + haze.top, radii[0] + haze.opaque, haze.thins) }, uReady: { value: 0 },
@@ -756,7 +761,10 @@ export class Globe implements Solid {
         return mesh
       })
     }
-    if (options.faint) this.faint = new Faint(options.faint, this.uniforms)
+    if (options.faint) for (const thick of [false, true]) {
+      const rings = options.faint.rings.filter((ring) => Boolean(ring.thick) === thick)
+      if (rings.length) this.faint.push(new Faint({ ...options.faint, rings }, this.uniforms))
+    }
     if (!light && !options.air && !glow && !haze) return
     this.haloKm = corona ? radii[0] * (CORONA_RADII - 1) : light ? radii[0] * (GLARE_RADII - 1) : glow ? glow.km - radii[0] : haze ? haze.top : AIR.topKm
     this.halo = new THREE.Mesh(haze ? SMALL_GLOBE : GLOBE, material(HALO_VERTEX, corona ? CORONA_FRAGMENT : light ? GLARE_FRAGMENT : glow ? HOLE_FRAGMENT : haze ? ROUND_GLSL + HAZE_GLSL + HAZE_FRAGMENT : AIR_GLSL + AIR_FRAGMENT,
@@ -779,7 +787,7 @@ export class Globe implements Solid {
 
   /** Radius with everything around it. */
   get reachKm() {
-    return this.faint?.outer ?? (this.rings.length ? RINGS.outer : Math.max(this.radii[0] + this.haloKm, this.reach))
+    return this.faint.length ? Math.max(...this.faint.map(({ outer }) => outer)) : (this.rings.length ? RINGS.outer : Math.max(this.radii[0] + this.haloKm, this.reach))
   }
 
   /** Draws only what covers enough of a pixel to be seen. `pxPerKm` is measured at the body's own distance. */
@@ -795,7 +803,7 @@ export class Globe implements Solid {
     if (this.halo) this.halo.visible = this.mesh.visible && (this.uniforms.uReady !== undefined || this.haloKm * pxPerKm > 0.5)
     if (this.cover) this.cover.visible = this.mesh.visible
     for (const mesh of this.rings) mesh.visible = this.mesh.visible && this.uniforms.uRings.value !== null
-    this.faint?.show(pxPerKm)
+    for (const faint of this.faint) faint.show(pxPerKm)
   }
 
   setMap([map, lights]: Worn, { light, geodetic, dimmed }: MapInfo) {
@@ -860,6 +868,24 @@ export class Globe implements Solid {
     map.magFilter = THREE.LinearFilter
     map.needsUpdate = true
     this.uniforms.uRings.value = map
+  }
+
+  setFineRings(file: ArrayBuffer) {
+    const map = new THREE.DataTexture(new Uint8Array(file), FINE.columns, FINE.rows, THREE.RedFormat)
+    map.needsUpdate = true
+    this.uniforms.uFine!.value = map
+    this.uniforms.uSharp!.value = 1
+  }
+
+  /** How many km of the rings a pixel of the screen covers where the eye is closest to them. */
+  ringKm(f: Frame) {
+    if (!this.rings[0]?.visible) return Infinity
+    const { x, y, z } = this.uniforms.uCenter.value
+    const axes = this.uniforms.uAxes.value.elements
+    const fromEye = z + 1 / f.k
+    const above = Math.abs(x * axes[6] + y * axes[7] + fromEye * axes[8])
+    const out = Math.sqrt(Math.max(0, x * x + y * y + fromEye * fromEye - above * above))
+    return (Math.hypot(above, Math.max(0, RINGS.inner - out, out - RINGS.outer)) * f.k * f.height) / pixels.value.y
   }
 
   place(center: Vec3, axes: Axes, toSun: Vec3, b: Basis) {
@@ -1390,7 +1416,7 @@ export class SolarScene {
     if (g.halo) this.world.add(g.halo)
     if (g.cover) this.world.add(g.cover)
     if (g.rings.length) this.world.add(...g.rings)
-    if (g.faint) this.world.add(g.faint.mesh)
+    for (const faint of g.faint) this.world.add(faint.mesh)
     if (b.glow) this.light(g)
     return g
   }
@@ -1408,6 +1434,20 @@ export class SolarScene {
     this.hazes.need(id, radius)
   }
 
+  private sharpens = false
+  /** The finest measurement of the rings, for whoever is close enough to see more than the other one has. Without it, they stay a little blurred. */
+  private async sharpen(g: Globe) {
+    this.sharpens = true
+    try {
+      const answer = await fetch(fineFile)
+      if (!answer.ok) throw new Error(`Fine rings: ${answer.status}`)
+      g.setFineRings(await answer.arrayBuffer())
+    } catch (error) {
+      console.error(error)
+      setTimeout(() => { this.sharpens = false }, RETRY_MS)
+    }
+  }
+
   /** Without this picture, there is nothing to see. So it is tried again until it arrives. */
   private async light(g: Globe) {
     try {
@@ -1420,6 +1460,10 @@ export class SolarScene {
 
   set brightNights(on: boolean) {
     night.value = on ? NIGHT : 0
+  }
+
+  set brightRings(on: boolean) {
+    lifted.value = Number(on)
   }
 
   /** A picture that is not on a globe. */
@@ -1464,6 +1508,8 @@ export class SolarScene {
     shared.uShift.value.set(...f.shift)
     shared.uDepth.value = Math.max(f.height * 1e-3, 1e-3)
     for (const s of this.solids.values()) s.drawShade(this.renderer, this.camera)
+    const saturn = this.globes.get('saturn')!
+    if (!this.sharpens && saturn.ringKm(f) < FINE_KM[0]) this.sharpen(saturn)
     this.renderer.clear()
     this.renderer.render(this.sky, this.camera)
     this.renderer.render(this.world, this.camera)

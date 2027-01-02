@@ -4,16 +4,17 @@ import { MARKED, info, isMet, isProbe, type BodyId } from './bodies.ts'
 import { BORDERS, borderOf, type BorderId } from './borders.ts'
 import { figureOf, type FigureId } from './figures.ts'
 import { ORBITS, type Orbit } from './orbits.ts'
+import { ringPartOf, type RingId } from './ring-parts.ts'
 import { strangerOf, textOf, type StrangerId } from './sorts.ts'
 import { isPoint } from './system.ts'
 import { vistaOf, type VistaId } from './vistas.ts'
 
 /** What can have a name on the screen. */
-export type LabelId = BodyId | Orbit['id'] | BorderId | FigureId | TraceId | VistaId | StrangerId
+export type LabelId = BodyId | Orbit['id'] | BorderId | FigureId | TraceId | VistaId | StrangerId | RingId
 type About = { name: string; label?: string; rank: number; parent?: BodyId }
 /** What stands there instead of a name comes after all names. */
 const instead = (id: LabelId): About | null => { const dot = strangerOf(id); return dot && { name: textOf(dot.sign), rank: 0 } }
-const about = (id: LabelId): About => instead(id) ?? ORBITS.find((o) => o.id === id) ?? borderOf(id) ?? figureOf(id) ?? vistaOf(id) ?? traceOf(id) ?? info(id as BodyId)
+const about = (id: LabelId): About => instead(id) ?? ORBITS.find((o) => o.id === id) ?? borderOf(id) ?? figureOf(id) ?? vistaOf(id) ?? traceOf(id) ?? ringPartOf(id) ?? info(id as BodyId)
 
 interface Point {
   x: number

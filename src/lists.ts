@@ -6,10 +6,11 @@ import counts from './data/lists-count.json' with { type: 'json' }
 import { brightness, digitsOf, formatFar, lightYears } from './facts.ts'
 import { FIGURES, figureOf, meaning } from './figures.ts'
 import { altitude, setsOf } from './orbits.ts'
+import { ringsOf } from './ring-parts.ts'
 import { SHELVES, countOf, shelfOf, type ShelfId } from './shelves.ts'
 import { AU_KM, LY_KM, physical, radiusOf, type SolarSystem } from './system.ts'
 import { dateAt } from './time.ts'
-import { formatKm, sig } from './units.ts'
+import { formatKm, formatSize, sig } from './units.ts'
 import { dateIn, locale, tr } from './words.ts'
 
 /** The date on the clock, and where everything is then. */
@@ -225,6 +226,7 @@ const zodiac = [...partOf('figures', 'zodiac')].sort((a, b) => {
 const figureRow = (x: Thing): Row => ({ ...plain(x), about: meaning(figureOf(x.id)!), value: String(starsIn(x.id).length) })
 const COUNTED = tr('The numbers say how many of their stars have a name.')
 const FROM_EARTH = tr('How far they are from Earth.')
+const ringRows = (planet: BodyId) => ringsOf(planet).map((r): Row => ({ to: r.id, name: r.name, value: formatSize(r.to - r.from, 2) }))
 const only = (shelf: ShelfId, sections: Way['sections'], more: Partial<Way> = {}): Way[] => [{ id: 'all', name: shelfOf(shelf).name, count: countOf(shelfOf(shelf)), sections, ...more }]
 
 const WAYS: Record<ShelfId, Way[]> = {
@@ -240,6 +242,10 @@ const WAYS: Record<ShelfId, Way[]> = {
   moons: [
     { id: 'all', name: tr('All'), count: moons.length, sections: () => moonList(moons, true) },
     ...shelfOf('moons').parts.map(({ id, name, all }): Way => ({ id, name: info(id as BodyId).name, whole: name, words: [info(id as BodyId).name, info(id as BodyId).key, `Moons of ${info(id as BodyId).key}`, tr(`Moon of ${info(id as BodyId).key}`)], count: all.length, sections: () => moonList(all, false) })),
+  ],
+  rings: [
+    { id: 'all', name: tr('All'), count: countOf(shelfOf('rings')), sections: () => shelfOf('rings').parts.map(({ id, name }) => ({ title: name, rows: ringRows(id as BodyId) })) },
+    ...shelfOf('rings').parts.map(({ id, name, all }): Way => ({ id, name: info(id as BodyId).name, whole: name, title: name, words: [info(id as BodyId).key, `Rings of ${info(id as BodyId).key}`, tr(`Ring of ${info(id as BodyId).key}`)], count: all.length, sections: () => [{ note: tr('How wide they are, from the inside out.'), rows: ringRows(id as BodyId) }] })),
   ],
   craft: only('craft', craftList, { moves: 0 }),
   small: only('small', () => {
@@ -363,7 +369,8 @@ export function around(id: Thing['id'], m: Moment): Section | null {
   const disks = measured.length > 1 ? { note: tr('The disks are to scale.'), full: lengthOf(measured[0])! } : {}
   const rows = hole ? some(circling.map(plain), { shelf: 'galaxy' }, shelfOf('galaxy').every)
     : some(measured.map((x) => sized(x)), { shelf: 'moons', way: center }, tr('All its moons'))
+  const rings: Row[] = shelfOf('rings').parts.filter((part) => part.id === center).map(({ name, all }) => ({ to: { shelf: 'rings', way: center }, name, value: tr`List of ${all.length}` }))
   const more = [...(center === 'earth' ? allOf('craft').filter((x) => isThere(x, m) && setsOf(x.id as BodyId, m.system)) : []), ...BORDERS.filter((b) => b.planet === center)].map(kindly)
-  return rows.length + more.length ? { title: tr`Around ${info(center).called ?? info(center).name}`, ...disks, rows: [...rows, ...more] } : null
+  return rows.length + more.length ? { title: tr`Around ${info(center).called ?? info(center).name}`, ...disks, rows: [...rows, ...rings, ...more] } : null
 }
 const BODY_IDS = new Set<string>(SHELVES.flatMap(({ parts }) => parts.flatMap(({ all }) => all.filter((x) => 'look' in x).map(({ id }) => id))))

@@ -69,7 +69,7 @@ The clock shows local time, while the dates in lists are in UTC. So a flyby on A
 - **The sky from Earth.** Jupiter and its moons as in a telescope, and a planet as it stands in the sky tonight.
 - **What circles the Moon and Mars.** These orbiters are missing, like Dawn at Vesta and Ceres and MESSENGER at Mercury.
 - **Planets of other stars.** The search counts them, and the map does not have them. Many orbits are only half known, so it needs a way to show that honestly.
-- **Rings, moons, and storms that are missing.** Saturn's faint rings, the moons of asteroids, and a newer Jupiter every year.
+- **Rings, moons, and storms that are missing.** The strands of Saturn's F ring, the arc in its G ring, and its ring along the orbit of Phoebe, the moons of asteroids, and a newer Jupiter every year.
 
 ## Ideas
 

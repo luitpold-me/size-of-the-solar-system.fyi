@@ -18,6 +18,8 @@ import starsFile from './data/stars.bin?url'
 import distancesFile from './data/distances.bin?url'
 import { Belts } from './belts.ts'
 import { borderOf, type BorderId } from './borders.ts'
+import { RingMarks } from './ring-marks.ts'
+import { ringPartOf, type RingId } from './ring-parts.ts'
 import { Brackets, type Spot } from './brackets.ts'
 import { basisOf, Camera, centerAt, depthOf, FOV, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toView, wayOut, type Mode } from './camera.ts'
 import { Craft, Hangar, SIDES } from './craft.ts'
@@ -131,6 +133,7 @@ async function start() {
 
   const belts = new Belts(scene, () => say(tr('The asteroids and icy bodies could not be loaded.')))
   const outlines = new Outlines(scene, system)
+  const ringMarks = new RingMarks(scene, system)
   const camera = new Camera(calm)
   const dust = new Dust()
   scene.add(dust)
@@ -413,7 +416,7 @@ async function start() {
   let ride: Ride | null = null
   let flash: Flash | null = null
   /** What is chosen or running. The title on the screen and everything else about it derive from this value. */
-  type Card = { kind: 'body' | 'absent' | 'orbit'; id: BodyId } | { kind: 'group'; id: GroupId } | { kind: 'border'; id: BorderId } | { kind: 'vista'; id: VistaId } | { kind: 'figure'; id: FigureId }
+  type Card = { kind: 'body' | 'absent' | 'orbit'; id: BodyId } | { kind: 'group'; id: GroupId } | { kind: 'border'; id: BorderId } | { kind: 'vista'; id: VistaId } | { kind: 'figure'; id: FigureId } | { kind: 'ring'; id: RingId }
   type Subject = Card | { kind: 'ride' | 'flash' | 'guide' | 'enterprise' | 'route' }
   let panel: Subject | null = null
   /** What somebody let go of while the view is still with it. Being near does not bring its name back. */
@@ -432,6 +435,7 @@ async function start() {
   const group = () => (panel?.kind === 'group' ? panel.id : null)
   const orbit = () => (panel?.kind === 'orbit' ? panel.id : null)
   const border = () => (panel?.kind === 'border' ? panel.id : panel?.kind === 'guide' ? guide!.border : null)
+  const ringNow = () => (panel?.kind === 'ring' ? ringPartOf(panel.id)! : null)
   const figure = () => figureOf((panel?.kind === 'figure' ? panel.id : panel?.kind === 'guide' ? guide!.figure : null) ?? '') ?? null
   const absent = () => (panel?.kind === 'absent' ? panel.id : null)
   const vista = () => (panel?.kind === 'vista' ? panel.id : panel?.kind === 'guide' ? guide!.vista : null)
@@ -1064,6 +1068,7 @@ async function start() {
     if (region) return { kind: 'group', id: region.id }
     if (craft) return { kind: system.exists(craft.of, t) ? 'body' : ringOf(craft, t, system) ? 'orbit' : 'absent', id: craft.of }
     if (edge) return { kind: 'border', id: edge.id }
+    if (ringPartOf(id)) return { kind: 'ring', id: id as RingId }
     if (vistaOf(id)) return { kind: 'vista', id: id as VistaId }
     if (traceOf(id)) return { kind: 'vista', id: 'galaxy' }
     if (figureOf(id)) return { kind: 'figure', id: id as FigureId }
@@ -1097,6 +1102,7 @@ async function start() {
       const { unit, view, planet } = borderOf(card.id)!
       return around(unit * view, card, planet)
     }
+    if (card.kind === 'ring') return around(ringPartOf(card.id)!.to * 2.6, card, ringPartOf(card.id)!.planet)
     if (card.kind === 'orbit') return around(viewKm('earth'), card, 'earth')
     enter(card.id)
   }
@@ -1701,7 +1707,7 @@ async function start() {
    * else would swing. Then it is the Sun, as beside the Sun, and while somebody watches a flight from one planet to another.
    */
   function leader(eye: Vec3): BodyId {
-    const id = planning() ? baseOf(trip, t, system) : selected() ?? borderOf(border() ?? '')?.planet
+    const id = planning() ? baseOf(trip, t, system) : selected() ?? borderOf(border() ?? '')?.planet ?? ringNow()?.planet
     if (!id || id === 'sun' || ages || voyage || isDeep(id) || !system.exists(id, t)) return 'sun'
     const lead = system.around(id, t) ?? id
     const place = system.position(lead, t)
@@ -2100,7 +2106,7 @@ async function start() {
     // On the way somewhere, that is what counts, not a point on the way.
     const goal = camera.goal
     return {
-      mode: camera.mode, at: target === 'photon' ? ride!.to : target, card: selected() ?? (panel?.kind === 'enterprise' ? 'earth' : null) ?? absent() ?? group() ?? orbit() ?? border() ?? figure()?.id ?? vista(), light,
+      mode: camera.mode, at: target === 'photon' ? ride!.to : target, card: selected() ?? (panel?.kind === 'enterprise' ? 'earth' : null) ?? absent() ?? group() ?? orbit() ?? border() ?? ringNow()?.id ?? figure()?.id ?? vista(), light,
       km: camera.mode === 'free' ? goal.height : goal.height / tallness(),
       offset: goal.offset, yaw: goal.yaw, pitch: goal.pitch,
       t: ages || (isNow() && !flash) ? null : t, years: ages ? (passage ? yearsAt(passage.to) : yearsNow()) : null, speed: ride?.speed ?? Math.sign(gear) * speeds()[Math.abs(gear) - 1][0], paused,
@@ -2542,7 +2548,7 @@ async function start() {
     const seen = camera.bound / tallness()
     const id = about.kind === 'body' || about.kind === 'absent' || about.kind === 'orbit' ? (about.id as BodyId) : null
     const edge = about.kind === 'border' ? borderOf(about.id)! : null
-    const home = edge ? edge.planet : id && (isLow(id) ? 'earth' : info(id).parent ?? system.around(id, t))
+    const home = edge ? edge.planet : about.kind === 'ring' ? ringPartOf(about.id)!.planet : id && (isLow(id) ? 'earth' : info(id).parent ?? system.around(id, t))
     // As far out as it is first shown, it still belongs to its planet, also if the big moons there are much closer.
     const own = edge ? edge.unit * edge.view : id && home ? viewKm(id) : 0
     if (home && home !== 'sun' && seen < Math.max(1.5 * own, 3 * (isDeep(home) ? groupKm(home) : systemKm(home) ?? 20 * viewKm(home)))) {
@@ -3037,6 +3043,7 @@ async function start() {
       }
       case 'group': return plain(groupOf(about.id)!.name, `${groupOf(about.id)!.where}.`)
       case 'border': return plain(borderOf(about.id)!.name, `${borderOf(about.id)!.where}.`)
+      case 'ring': return plain(ringPartOf(about.id)!.name, `${tr(ringPartOf(about.id)!.kind)}.`)
       case 'guide': {
         const { of, step } = guide!
         const stop = of.stops[step]
@@ -3128,7 +3135,7 @@ async function start() {
       case 'body': return bodyPanel(about.id)
       case 'absent': return absentPanel(about.id)
       case 'orbit': return orbitPanel(about.id)
-      case 'group': case 'border': case 'vista': case 'figure': return plainPanel(about.id)
+      case 'group': case 'border': case 'vista': case 'figure': case 'ring': return plainPanel(about.id)
       case 'flash': return flashPanel()
       // These say everything in their title.
       case 'ride': case 'guide': case 'enterprise': case 'route': return []
@@ -3691,6 +3698,7 @@ async function start() {
         music.start()
       }
       scene.brightNights = s.night
+      scene.brightRings = s.rings
       sound.on = s.sound
       if (changed === 'satellites') switchSatellites()
       if (changed) showStates()
@@ -4378,6 +4386,11 @@ async function start() {
     return best
   }
 
+  /** The single ring at a point, where nothing but its own planet is as well. */
+  function ringAt(x: number, y: number, reach: number, found: BodyId | undefined) {
+    if (!camera.perspective || row || ride || ages || tour !== null || amongStars() > 0.05) return
+    return ringMarks.at(t, eyeInSpace(), (dx, dy) => camera.rayAt(...pointAt(x + dx, y + dy)), reach, found && globeOn(camera.rayAt(...pointAt(x, y)), eyeInSpace()) === found ? found : undefined)
+  }
   const dotAt = (x: number, y: number, reach: number) => {
     const at = [...pointAt(x, y), reach / (innerHeight / 2)] as const
     return row ? undefined : smallMoons?.nearest(...at) ?? satellites.nearest(...at)
@@ -4474,6 +4487,13 @@ async function start() {
       if (clean) return
       // A finger may miss a name by more than a dot, of which there can be hundreds.
       const thing = finger && row?.down ? planetAt(x, y) : thingAtPoint(x, y, 14) ?? (finger ? nearest(x, y, 24, (id) => labels.reads(id)) : undefined)
+      const ring = ringAt(x, y, finger ? 12 : 5, thing as BodyId | undefined)
+      if (ring && (!thing || thing === ringPartOf(ring)!.planet)) {
+        moveOn()
+        if (isChosen(ring)) return () => { if (isChosen(ring)) goBack() }
+        sound.play('go')
+        return void open({ kind: 'ring', id: ring })
+      }
       const star = thing ? undefined : starAt(x, y, finger)
       const id = star === undefined ? thing : meetAt(star)
       const place = star === undefined ? undefined : sky.faintAt(star)
@@ -4495,7 +4515,9 @@ async function start() {
     },
     hover(x, y) {
       pointed = x === null ? null : [x, y]
-      const id = x === null || clean ? undefined : thingAtPoint(x, y, 12, 8) ?? pointedAt(x, y)
+      const thing = x === null || clean ? undefined : thingAtPoint(x, y, 12, 8)
+      const ring = x === null || clean ? undefined : ringAt(x, y, 5, thing as BodyId | undefined)
+      const id = ring && (!thing || thing === ringPartOf(ring)!.planet) ? ring : thing ?? (x === null || clean ? undefined : pointedAt(x, y))
       labels.hovered = id ?? null
       canvas.classList.toggle('over', id !== undefined)
     },
@@ -4705,7 +4727,7 @@ async function start() {
         if (solid.mesh.visible) {
           const axes = axesOf(b.id, t, system)
           solid.place(v, axes, b.id === 'sun' ? [0, 0, 1] : scale(p, -1 / length(p)), basis, t, bendOf(b.id, t, axes, system), b.model ? daylight(p) : 1)
-          solid.faint?.turn(axes, t)
+          for (const faint of solid.faint ?? []) faint.turn(axes, t)
         }
       }
       // Until its model is there, a spacecraft keeps its marker.
@@ -4746,8 +4768,8 @@ async function start() {
     if (settings.names && tour === null && starry && amongStars() < GALAXY_LY) places.push(...sky.brightest(t, f, 30, wanted).filter(({ id }) => !hidden(id)).map(({ id, x, y }, i) => (
       { id, x: center.x + (x * innerHeight) / 2, y: center.y - (y * innerHeight) / 2, radius: 0, visible: true, rank: (spoken?.includes(id) ? 2 : 1) - i / 100, first: spoken?.includes(id), aside: routed.length > 0, ...bare })))
     pointOut()
-    const picked = selected() ?? (orbit() && orbitOf(orbit()!)!.id) ?? border() ?? armNow() ?? clusterOf(vista() ?? '')?.id
-    labels.update([...places, ...drawLoops(), ...drawBorders(), ...nameSky(), ...nameTraces(), ...nameClusters(), ...describeStars()], picked ? [picked] : routed, titled(), screen, [...taken, ...brackets.boxes], dt)
+    const picked = selected() ?? (orbit() && orbitOf(orbit()!)!.id) ?? border() ?? ringNow()?.id ?? armNow() ?? clusterOf(vista() ?? '')?.id
+    labels.update([...places, ...drawLoops(), ...drawBorders(), ...drawRings(), ...nameSky(), ...nameTraces(), ...nameClusters(), ...describeStars()], picked ? [picked] : routed, titled(), screen, [...taken, ...brackets.boxes], dt)
 
     /** A short line through the poles of the globe that the title names, with a word at its north end. Gives back the room that the word takes. */
     function drawNorth(): Box[] {
@@ -4853,6 +4875,18 @@ async function start() {
         strong: (id) => id === border() || id === labels.hovered,
         hasRoom: (id) => labels.hasRoom(id),
       })
+    }
+
+    /** The names of the rings, if this is about their planet, and lines around the one that is chosen or pointed at. */
+    function drawRings(): Placement<LabelId>[] {
+      const view = { frame: f, k, eye, center, pxPerKm, hides: (p: Vec3) => isBehind(p) }
+      const pointed = ringPartOf(labels.hovered ?? '')
+      const part = pointed ?? ringNow()
+      const shown = !ages && !plain && !clean && !ride
+      ringMarks.mark(shown && part ? part.id : null, t, view)
+      if (!shown || stop) return []
+      const planet = ringNow()?.planet ?? selected() ?? pointed?.planet ?? null
+      return ringMarks.names(planet, t, view, part?.id).filter(({ id }) => settings.names || id === part?.id)
     }
 
     /** Names of the constellations as seen from here, where they have their lines. The Milky Way has none in the sky: a tap on it would lead out of the solar system. */
@@ -5106,7 +5140,7 @@ async function start() {
       globe.show(px)
       const axes = axesOf(id, t, system)
       globe.place(v, axes, id === 'sun' ? [0, 0, 1] : toSun, seen)
-      globe.faint?.turn(axes, t, true)
+      for (const faint of globe.faint) faint.turn(axes, t, true)
       // The corona and the thin red layer below it: around so large a Sun, their glow would cover all of the row.
       if (id === 'sun') globe.halo!.visible = false
       scene.need(id, screenPx(radius))

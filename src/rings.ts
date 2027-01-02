@@ -1,10 +1,20 @@
-/** Saturn's rings: how a thin layer of particles returns and passes light. The measured part is in data/rings.bin. */
+/** Saturn's rings: how a thin layer of particles returns and passes light. The measured part is in data/rings.bin and data/rings-fine.bin. */
 
 /**
  * Main rings, from the inner edge of the C ring to the outer edge of the A ring, in km from Saturn's center. The data
  * file covers a little more: `steps` times red, green and blue of the particles, and the light that passes straight down.
  */
 export const RINGS = { inner: 74_490, outer: 136_770, from: 74_000, to: 137_200, steps: 4096 }
+
+/**
+ * What passes straight down for each kilometer, in data/rings-fine.bin. Loaded only for the view from close up. A picture
+ * can be 4,096 wide on every phone, hence the rows.
+ */
+export const FINE = { from: 74_000, steps: 65_536, columns: 4096, rows: 16 }
+/** Steps of a byte that are small where a ring is nearly empty and where it is nearly solid. */
+export const toFine = (passes: number) => Math.acos(Math.sqrt(passes)) / (Math.PI / 2)
+/** From how many km per pixel on the fine picture is drawn, and from where on alone. */
+export const FINE_KM = [16, 8] as const
 
 /** Angle between Sun and eye at the rings when Hubble measured their brightness, in radians. */
 export const MEASURED_PHASE = 0.0377
@@ -81,10 +91,29 @@ uniform vec3 uRadii;
 uniform mat3 uAxes;
 uniform vec3 uSun;
 uniform float uNight;
+uniform sampler2D uFine;
+uniform float uSharp;    // whether it is there
 ${RINGS_SHARED}
+float passesAt(int km) {
+  km = clamp(km, 0, ${FINE.steps - 1});
+  float x = cos(texelFetch(uFine, ivec2(km % ${FINE.columns}, km / ${FINE.columns}), 0).r * PI / 2.0);
+  return x * x;
+}
+// What passes straight down, averaged over the width of a pixel.
+float fineAt(float r, float wide) {
+  const int PARTS = 8;
+  float sum = 0.0;
+  for (int i = 0; i < PARTS; i++) {
+    float x = r - ${FINE.from.toFixed(1)} - 0.5 + wide * ((float(i) + 0.5) / float(PARTS) - 0.5);
+    sum += mix(passesAt(int(floor(x))), passesAt(int(floor(x)) + 1), fract(x));
+  }
+  return sum / float(PARTS);
+}
 void main() {
   float r = length(vPlane);
   vec4 ring = texture(uRings, vec2((r - RING_FROM) / RING_KM, 0.5));
+  float wide = fwidth(r);
+  if (uSharp > 0.0 && wide < ${FINE_KM[0].toFixed(1)}) ring.a = mix(ring.a, fineAt(r, wide), uSharp * smoothstep(${FINE_KM[0].toFixed(1)}, ${FINE_KM[1].toFixed(1)}, wide));
   vec3 ray = normalize(rayThrough(vView));
   float slope = dot(ray, uAxes[2]);
   float height = dot(uSun, uAxes[2]);

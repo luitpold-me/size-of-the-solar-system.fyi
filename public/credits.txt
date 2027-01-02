@@ -216,16 +216,18 @@ Hubble OPAL program: clouds of Jupiter and Saturn, brightness and color of the r
   http://dx.doi.org/10.17909/T9G593.
 
 
-Opacity of Saturn's rings
+Opacity of Saturn's rings, changed: details within the noise smoothed
 
   Colwell, J. E., Jerousek, R. G., Becker, T. M., Esposito, L. W., Cassini Orbiter Saturn UVIS Ring Stellar
   Occultations 3.0, CO-SR-UVIS-HSP-2/4-OCC-V3.0, NASA Planetary Data System, 2020
 
 
-Rings of Jupiter, Uranus and Neptune
+Rings of Jupiter, Uranus and Neptune, and faint rings of Saturn
 
-  Edges, shapes       de Pater et al. 2018 (Jupiter and Neptune), French et al. 2024, Showalter & Lissauer 2005
+  Edges, shapes       de Pater et al. 2018 (Jupiter and Neptune), French et al. 2024, Showalter & Lissauer 2005,
+                      NASA Ring-Moon Systems Node (Saturn), Bosh et al. 2002 (F ring)
   Densities           the same, NASA Ring-Moon Systems Node, NASA Space Science Data Coordinated Archive
+  Light               Hedman et al. 2007, 2012 and 2023, French et al. 2012, Hedman & Stark 2015, de Pater et al. 2026
   Neptune's arcs      Souami et al. 2022 and 2026, Wikipedia
   How dark they are   Gibbard et al. 2005
 

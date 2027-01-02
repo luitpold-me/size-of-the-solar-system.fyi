@@ -1,12 +1,12 @@
 /**
  * Saturn's rings from two measurements. Cassini watched the star Beta Centauri through the rings, which gives their
- * opacity every 10 km. Hubble pictures in five colors give the light they send back. Divided by what a layer of that
+ * opacity every 10 km, and every kilometer for the view from close up. Hubble pictures in five colors give the light they send back. Divided by what a layer of that
  * opacity would return if its particles reflected everything alike, this leaves the brightness of the particles.
  */
 import { writeFile } from 'node:fs/promises'
 import constants from '../src/data/constants.json' with { type: 'json' }
 import { J2000, type Vec3 } from '../src/ephemeris.ts'
-import { MEASURED_PHASE, RINGS, returned } from '../src/rings.ts'
+import { FINE, MEASURED_PHASE, RINGS, returned, toFine } from '../src/rings.ts'
 import { bodyAxes } from '../src/rotation.ts'
 import { AU_KM, C_KM_S, SolarSystem, add, dot, length, scale, sub, unit } from '../src/system.ts'
 import { allCurves } from './curves.ts'
@@ -220,6 +220,51 @@ for (let i = 0; i < RINGS.steps; i++) {
   out[i * 4 + 3] = Math.round(65535 * p)
 }
 await writeFile('src/data/rings.bin', out)
+
+// From close up, every kilometer counts. At that size, the counts of photons and the clumps the star happened to shine
+// through differ by as much as many of the ringlets do. So a detail stays only if it stands out from its surroundings.
+const close = (await download(`${PDS}/UVIS_HSP_2008_343_BETCEN_I_TAU01KM.TAB`)).toString('latin1').trim().split('\n')
+  .map((l) => l.split(',', 5).map(Number))
+const sharp = new Float64Array(FINE.steps)
+for (const [r, , , , depth] of close) {
+  const i = Math.floor(r - FINE.from)
+  if (i >= 0 && i < FINE.steps) sharp[i] = Math.exp(-Math.max(0, depth))
+}
+const still = quieted(sharp)
+await writeFile('src/data/rings-fine.bin', Uint8Array.from(still, (p) => Math.round(255 * toFine(p))))
+
+/** Averages neighbors, pairs of them, and so on, as far as their difference can be chance. */
+function quieted(values: Float64Array) {
+  const LEVELS = 5
+  const AROUND = 200 // km, where chance is as large as here
+  const at = (x: Float64Array, i: number) => x[Math.min(x.length - 1, Math.max(0, i))]
+  /** A hat over five values spreads over twice the distance at each level. What it takes away is the detail. */
+  const split = (from: Float64Array) => {
+    const details: Float64Array[] = []
+    let rest = from
+    for (let gap = 1; details.length < LEVELS; gap *= 2) {
+      const wider = rest.map((v, i) => (6 * v + 4 * (at(rest, i - gap) + at(rest, i + gap)) + at(rest, i - 2 * gap) + at(rest, i + 2 * gap)) / 16)
+      details.push(rest.map((v, i) => v - wider[i]))
+      rest = wider
+    }
+    return { details, rest }
+  }
+  // The middle one of all sizes is not moved by the few real edges.
+  const usual = split(values).details.map((detail) => Float64Array.from({ length: Math.ceil(values.length / AROUND) }, (_, k) => {
+    const sizes = Array.from(detail.subarray(Math.max(0, (k - 0.5) * AROUND), (k + 1.5) * AROUND), Math.abs).sort((a, b) => a - b)
+    return sizes[sizes.length >> 1] / 0.6745
+  }))
+  const out = new Float64Array(values.length)
+  // A sharp edge is spread over all levels, and some of it would be lost. So what is left is looked through again.
+  for (let round = 0; round < 8; round++) {
+    const { details, rest } = split(values.map((v, i) => v - out[i]))
+    for (let i = 0; i < out.length; i++) {
+      out[i] += rest[i]
+      details.forEach((detail, level) => { if (Math.abs(detail[i]) > 3 * usual[level][Math.floor(i / AROUND)]) out[i] += detail[i] })
+    }
+  }
+  return out.map((v) => Math.min(1, Math.max(0, v)))
+}
 
 // Check: the finished rings, seen as Hubble saw them in green light, against its picture at every step.
 const drawn = smooth(ideal, BLUR)

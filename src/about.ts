@@ -4,6 +4,7 @@ import type { Thing } from './addresses.ts'
 import { STARS, info, type BodyId } from './bodies.ts'
 import { borderOf } from './borders.ts'
 import { clusterOf, type Cluster } from './clusters.ts'
+import { ringFacts, ringMoons, ringNotes, ringPartOf, type RingPart } from './ring-parts.ts'
 import { borderFacts, borderNotes, facts, monthDay, noteOf, sharedUnit, type Fact, type Note, type SourceId } from './facts.ts'
 import estimates from './data/estimates.json' with { type: 'json' }
 import faintStars from './data/faint-stars.json' with { type: 'json' }
@@ -34,6 +35,14 @@ export interface About {
 const count = new Intl.NumberFormat(locale)
 const fact = (label: string, value: string, ...source: SourceId[]): Fact => ({ label, value, source })
 const note = (text: string, ...source: SourceId[]): Note => ({ text, source })
+
+function ringAbout(r: RingPart): About {
+  const moons = ringMoons(r)
+  return {
+    name: r.name, kind: tr(r.kind), wikipedia: r.wikipedia, facts: ringFacts(r), notes: ringNotes(r).map((n) => [n]),
+    ...(moons.length && { more: { title: moons.length > 1 ? tr('Its moons') : tr('Its moon'), facts: moons } }),
+  }
+}
 
 function groupAbout(g: Group): About {
   const [near, far] = g.au.map((x) => formatKm(x * AU_KM, 3))
@@ -203,7 +212,8 @@ function vistaAbout(id: VistaId, table: StarTable): About {
 
 /** For a moment at which it exists. */
 export function aboutOf(id: Thing['id'], t: number, system: SolarSystem, table: StarTable): About {
-  const [group, border, figure] = [groupOf(id), borderOf(id), figureOf(id)]
+  const [group, border, figure, ring] = [groupOf(id), borderOf(id), figureOf(id), ringPartOf(id)]
+  if (ring) return ringAbout(ring)
   if (group) return groupAbout(group)
   if (border) return { ...border, kind: border.where, facts: borderFacts(border, system), notes: borderNotes(border).map((n) => [n]) }
   if (figure) return figureAbout(figure, t, system, table)
