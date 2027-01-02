@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { drag, eyeFrom, expect, frames, goTo, length, openDetails, openMenu, place, start, sub, test, title, yellow } from './app.ts'
+import { drag, eyeFrom, expect, frames, goTo, length, lit, openDetails, openMenu, place, start, sub, test, title, yellow } from './app.ts'
 
 /** Everything that lies over space, except the button that brings it back. */
 const OVER = ['#bar', '#labels', '#scale', '#panel', '#hint', '#center', '#craft', '#dusk', '#away']
@@ -143,30 +143,17 @@ test('Ctrl or Command with K opens and closes the search from everywhere', async
 
 test('lines and dots go along with the names', async ({ page }) => {
   await start(page)
-  /** How many pixels are brighter than the space between the stars, in the middle, where nothing else lies. */
-  const lit = async () => {
-    const shot = (await page.screenshot({ clip: { x: 200, y: 150, width: 800, height: 320 } })).toString('base64')
-    return page.evaluate(async (shot) => {
-      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob())
-      const g = new OffscreenCanvas(image.width, image.height).getContext('2d')!
-      g.drawImage(image, 0, 0)
-      const { data } = g.getImageData(0, 0, image.width, image.height)
-      let count = 0
-      for (let i = 0; i < data.length; i += 4) if (data[i] > 45) count++
-      return count
-    }, shot)
-  }
   // Without the names, so that only what is drawn in space is counted.
   await page.addStyleTag({ content: '#labels, #panel { opacity: 0 !important }' })
   await frames(page, 20)
-  const before = await lit()
+  const before = await lit(page)
   // About 500 in January 2027. The planets move, and the lines within this part with them, so it needs room below.
   expect(before).toBeGreaterThan(300)
   await page.keyboard.press('u')
   await nothing(page)
-  await expect.poll(lit).toBeLessThan(before / 5)
+  await expect.poll(() => lit(page)).toBeLessThan(before / 5)
   await page.keyboard.press('u')
-  await expect.poll(lit).toBeGreaterThan(before / 2)
+  await expect.poll(() => lit(page)).toBeGreaterThan(before / 2)
 })
 
 test('a flash of light goes along, too, and comes back', async ({ page }) => {

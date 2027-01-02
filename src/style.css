@@ -89,6 +89,8 @@ input { -webkit-user-select: text; user-select: text; }
 .label.main { font-weight: 600; }
 .label.faint:where(:not(.picked)) { color: rgb(255 255 255 / 0.66); }
 .leaders .faint .dot { opacity: 0.7; }
+/* Nothing but names: no marks either. */
+.only-names :is(.leaders :is(.dot, .brackets), #pivot) { visibility: hidden; }
 /* What something is, below its name. Only among the planets side by side, where it could be taken for one of them. */
 .label small { position: absolute; left: 50%; top: calc(50% + 11px); padding: 0 6px 2px; background: var(--plate); font-size: 12px; font-weight: 400; line-height: 16px; translate: calc(-50% + var(--aside, 0px)); visibility: hidden; }
 .beside .label:not(.off) small { visibility: inherit; }
@@ -386,14 +388,15 @@ body:has(#truth:not([hidden])) #find-button span { visibility: hidden; }
 @media (min-width: 941px) { body:not(.shut) #messages { right: var(--side); } }
 /* All of them look the same, whatever they are about. */
 #hint, #status { max-width: 620px; padding: 9px 16px; background: var(--ground); text-align: center; text-wrap: balance; }
-#hint { transition: opacity 0.6s; }
+#hint { opacity: 0; transition: opacity 0.6s; }
 #hint:empty { display: none; }
 #status { opacity: 0; transition: opacity 0.4s; }
+/* A tap makes them go, and a drag that begins there moves the view. */
+:is(#hint, #status).on { opacity: 1; pointer-events: auto; touch-action: none; cursor: pointer; }
 #status:empty { padding: 0; }
 /* It turns while something is on its way. */
 #status.busy::before { content: ''; display: inline-block; width: 13px; height: 13px; margin-right: 9px; border: 2px solid; border-right-color: transparent; border-radius: 50%; vertical-align: -2.5px; animation: turn 0.9s linear infinite; }
 @keyframes turn { to { rotate: 1turn; } }
-#status.on { opacity: 1; }
 
 /* Nothing but space. The names are hidden by their opacity alone, because each of them says itself whether it can be seen. */
 .clean :is(#bar, #dusk, #labels, #scale, #ages, #hint, #panel, #center, #away, #pivot, #craft, #north) { opacity: 0 !important; visibility: hidden; transition: opacity 0.4s, visibility 0.4s; }
@@ -560,12 +563,14 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 /* A switch, one of several that unfold below, or what leads on to more. */
 .switch, .leads, .choice summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; min-height: 60px; padding: 9px 0; text-align: left; }
 .choice + .choice, :is(.choice, .switch, .leads) + :is(.switch, .leads) { border-top: 1px solid var(--rule); }
+.switch:disabled { color: var(--dim); cursor: default; }
+.switch:disabled i { opacity: 0.5; }
 :is(.switch, .leads, .choice) small { display: block; color: var(--dim); font-size: 13px; }
 .switch i { flex: none; width: 44px; height: 22px; padding: 4px; background: var(--olive); }
 .switch i::before { content: ''; display: block; width: 14px; height: 14px; background: var(--dim); transition: translate 0.2s var(--snap); }
 .switch[aria-checked='true'] i { background: var(--signal); }
 .switch[aria-checked='true'] i::before { background: #000; translate: 22px; }
-@media (hover: hover) { :is(.switch, .leads):hover { color: var(--signal); } }
+@media (hover: hover) { :is(.switch, .leads):hover:not(:disabled) { color: var(--signal); } }
 .choice summary { gap: 14px; }
 .choice summary::after { margin-left: 0; }
 .choice b { flex: none; margin-left: auto; font-weight: 400; }
