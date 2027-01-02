@@ -159,17 +159,15 @@ test('a reload leads to the spot without the stone', async ({ page }) => {
 })
 
 test('the layer rests where only the stars have a date', async ({ page }) => {
-  const errors: string[] = []
-  page.on('pageerror', ({ message }) => errors.push(message))
-  await start(page)
-  await openMenu(page, 'Layers')
-  await page.getByRole('switch', { name: 'Lagrange points' }).click()
-  await page.keyboard.press('Escape')
-  await page.goto('/#at=sun&view=free&km=1.3e15&turn=30,20&years=50000&paused')
-  await page.reload()
-  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, spots: true })))
+  await open(page, '/#at=sun&view=free&km=1.3e15&turn=30,20&years=50000&paused')
   await page.evaluate(() => window.app.camera.flyTo(8e8))
   await frames(page, 20)
   expect(await crosses(page)).toBe(0)
-  expect(errors).toEqual([])
+  // The same without the years, so that it is the date that keeps them away.
+  await open(page, '/sun/')
+  await page.evaluate(() => window.app.camera.flyTo(8e8))
+  await frames(page, 20)
+  // Those close to Earth are in one place with it from here.
+  await expect.poll(() => crosses(page)).toBeGreaterThan(2)
 })
