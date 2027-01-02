@@ -127,6 +127,16 @@ export const MOTIONS: Record<IconName, Motion> = {
     moves: [{ part: 0, ms: 420, frames: bump((x) => `translateY(${-2.6 * x}px)`) }, { part: 1, ms: 420, late: 40, frames: bump((x) => `translateY(${1.2 * x}px)`) }],
     voice: [{ air: [900, 1500], start: 0.05, length: 0.24, loud: 0.06 }, [587, 0.1, 0.25, 0.05], [784, 0.4, 0.25, 0.05], { knock: 1300, start: 0.6, loud: 0.08 }],
   },
+  // It falls a little, and lies where it was.
+  stone: {
+    moves: [{ part: 1, ms: 420, frames: bump((x) => `translateY(${1.5 * x}px)`) }, { part: 0, ms: 420, late: 30, frames: bump((x) => `scaleY(${1 - 0.35 * x})`), around: '12px 2px' }],
+    voice: [{ air: [1300, 500], start: 0, length: 0.4, loud: 0.07 }, { knock: 620, start: 0.36, loud: 0.09 }],
+  },
+  // Both sides pull, and what is between them stays.
+  pulls: {
+    moves: [{ part: 1, ms: 400, frames: bump(right(-1.6)) }, { part: 2, ms: 400, frames: bump(right(1.6)) }],
+    voice: [{ air: [600, 1100], start: 0, length: 0.45, loud: 0.06, pan: [0, -0.5] }, { air: [600, 1100], start: 0, length: 0.45, loud: 0.06, pan: [0, 0.5] }, [494, 0.4, 0.3, 0.05]],
+  },
   // Once around, like the hands do in twelve hours.
   time: {
     moves: [{ part: 0, ms: 620, easing: AWAY, frames: round(360) }],

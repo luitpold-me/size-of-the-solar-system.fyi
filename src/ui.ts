@@ -41,6 +41,9 @@ const ICONS = {
   center: '<path d="M2 2h7v3H5v4H2zM15 2h7v7h-3V5h-4zM2 15h3v4h4v3H2zM19 15h3v7h-7v-3h4z"/><circle cx="12" cy="12" r="3.2"/>',
   // Sputnik. The arc in front of it only shows while it beeps.
   satellites: '<path d="M12.81 8.87 23.15 10.7 22.82 12.57 12.48 10.74zM12.65 10.31 23.97 17.66 22.94 19.26 11.62 11.9zM11.9 11.62 19.26 22.94 17.66 23.97 10.31 12.65zM10.74 12.48 12.57 22.82 10.7 23.15 8.87 12.81z"/><circle cx="9.2" cy="9.2" r="4.9"/><path opacity="0" d="M2.6 9.2A6.6 6.6 0 0 1 9.2 2.6L9.2 0.4A8.8 8.8 0 0 0 0.4 9.2z"/>',
+  // A stone on its way down, and three arrows that pull at one place.
+  stone: '<path d="M3 2h3v9H3zM10.5 2h3v6h-3zM18 2h3v9h-3z"/><path d="M8.5 11h7l4 4.5-2.5 6H8l-3.5-5.5z"/>',
+  pulls: '<path d="M10.5 9h3v6h-3z"/><path d="M0 12l6.5-5v3.5H9v3H6.5V17z"/><path d="M24 12l-6.5-5v3.5H15v3h2.5V17z"/>',
   close: '<path d="m5 2.8 7 7 7-7L21.2 5l-7 7 7 7-2.2 2.2-7-7-7 7L2.8 19l7-7-7-7z"/>',
   back: '<path d="M12.5 2.5 15 5l-5.2 5.2H22v3.6H9.8L15 19l-2.5 2.5L3 12z"/>',
   // A star that has come a long way.

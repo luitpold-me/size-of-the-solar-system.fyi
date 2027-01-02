@@ -5,6 +5,7 @@ import { STARS, moonsOf, type BodyId } from '../src/bodies.ts'
 import { facts } from '../src/facts.ts'
 import { PLACES, anywhere, around, isComing, suggestions, takeLists, wayOf, waysOf, type Moment, type Section, type StarLists } from '../src/lists.ts'
 import { SHELVES, countOf } from '../src/shelves.ts'
+import { fiveOf } from '../src/spots.ts'
 import { SolarSystem } from '../src/system.ts'
 import { system } from './data.ts'
 
@@ -40,7 +41,8 @@ describe('shelves', () => {
     for (const date of ['1951-01-01', '2004-07-01', '2026-12-28', '2099-06-01']) {
       const m = at(date)
       for (const shelf of SHELVES) for (const way of waysOf({ shelf: shelf.id })) {
-        const ids = all(way.sections(m)).map(({ to }) => to)
+        // A card about all five spots of a pair is not one more spot.
+        const ids = all(way.sections(m)).map(({ to }) => to).filter((to) => typeof to !== 'string' || !fiveOf(to))
         expect(ids.length, `${date} ${shelf.id} ${way.id}`).toBe(way.count)
         expect(new Set(ids).size, `${date} ${shelf.id} ${way.id}`).toBe(way.count)
         for (const { name, value, about } of all(way.sections(m))) expect(`${name} ${about} ${value}`).not.toMatch(/NaN|Infinity|null/)
@@ -233,7 +235,7 @@ describe('places to start', () => {
     expect(near('saturn')).toEqual(['Around Saturn', 'Titan', 'Rhea', 'Iapetus', 'Dione', 'All its moons', 'Rings of Saturn', 'Saturn’s magnetosphere'])
     // From a moon, its neighbors, and from a border, its planet.
     for (const id of ['titan', 'saturnfield'] as const) expect(near(id)).toEqual(near('saturn'))
-    expect(near('earth')).toEqual(['Around Earth', 'Moon', 'ISS', 'Hubble', 'Tiangong', 'GOES-19', 'Chandra', 'Earth’s magnetosphere'])
+    expect(near('earth')).toEqual(['Around Earth', 'Moon', 'Lagrange points', 'ISS', 'Hubble', 'Tiangong', 'GOES-19', 'Chandra', 'Earth’s magnetosphere'])
     for (const id of ['moon', 'iss'] as const) expect(near(id)).toEqual(near('earth'))
     expect(near('mars')).toEqual(['Around Mars', 'Phobos', 'Deimos'])
     expect(near('figure-ori')).toEqual(['Stars of Orion', 'Rigel', 'Betelgeuse', 'Bellatrix', 'Alnilam', 'All its stars with a name'])
@@ -256,7 +258,7 @@ describe('places to start', () => {
     // Whatever has moons shows all of them, or leads to a list that does.
     for (const planet of ['earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'sgra'] as BodyId[]) {
       const rows = around(planet, today)!.rows
-      const link = rows.map(({ to }) => to).find((to) => typeof to !== 'string')
+      const link = rows.flatMap(({ to }) => (typeof to === 'string' || to.shelf === 'spots' ? [] : [to]))[0]
       const shown = new Set(link ? all(wayOf(link).sections(today)).map(({ to }) => to) : rows.map(({ to }) => to))
       for (const moon of moonsOf(planet)) expect(shown.has(moon), moon).toBe(true)
     }

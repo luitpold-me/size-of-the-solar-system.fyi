@@ -14,7 +14,7 @@ import { language, locale, tr, type Language } from './words.ts'
 const touch = () => matchMedia('(pointer: coarse)').matches
 
 /** What people can switch, the language if they picked one, units and clock, how loud the music is, and whether the first flight is still to come. Kept in this browser only. */
-const DEFAULTS = { language: '' as '' | Language, units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, rings: true, orbits: true, satellites: false, probes: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, dust: true, corners: true, faint: true, poles: false, trails: false, figures: false, /** Whether the cards show all values. They have a button for it. */ details: false }
+const DEFAULTS = { language: '' as '' | Language, units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, rings: true, orbits: true, satellites: false, probes: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, spots: false, band: true, dust: true, corners: true, faint: true, poles: false, trails: false, figures: false, /** Whether the cards show all values. They have a button for it. */ details: false }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 const BASE = import.meta.env.BASE_URL
@@ -43,6 +43,7 @@ const LAYERS: Switch[] = [
   { keys: ['satellites'], name: tr('Satellites'), text: tr`${orbiters.active.toLocaleString(locale)} dots around Earth, much larger than they are. Their list takes 0.4 MB.` },
   { keys: ['probes'], name: tr('Probes and stations'), text: tr('Off, only the one you pick.') },
   { keys: ['borders'], name: tr('Invisible borders'), text: tr('Magnetic fields, the Oort cloud, the arms of the galaxy, and more. Off, only the one you pick.') },
+  { keys: ['spots'], name: tr('Lagrange points'), text: tr('Empty spots where small things stay in step with two bodies. Off, only the one you pick.') },
   { keys: ['poles'], name: tr('North'), text: tr('A line through the poles of the globe you pick.') },
 ]
 /** Only among the stars, when somebody travels through time. */

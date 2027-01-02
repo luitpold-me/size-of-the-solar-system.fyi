@@ -5,7 +5,7 @@ import { aboutOf } from './about.ts'
 import { ROUTES, SITE, THINGS, addressOf, lookFurther, routeAt, thingAt, type Thing } from './addresses.ts'
 import { ALBUMS, Zones, type Track, type Zone } from './albums.ts'
 import { TRACES, armOf, traceOf } from './arms.ts'
-import { BODIES, MARKED, MET, STARS, called, info, isDeep, isMet, isProbe, isStar, moonsOf, satelliteOf, starOf, type Body, type BodyId } from './bodies.ts'
+import { BODIES, MARKED, MET, SPOTS, STARS, called, info, isDeep, isMet, isProbe, isStar, moonsOf, satelliteOf, spotOf as emptyOf, starOf, type Body, type BodyId, type SpotId } from './bodies.ts'
 import paths from './data/ephemeris.json'
 import firstFile from './data/ephemeris-first.bin?url'
 import catalogFile from './data/catalog.json?url'
@@ -26,7 +26,7 @@ import { Craft, Hangar, SIDES } from './craft.ts'
 import { ENOUGH, pulls, sink } from './drawer.ts'
 import { Dust } from './dust.ts'
 import { loadCurves, type Curve, type EphemerisManifest, type SetsMeta, type Vec3 } from './ephemeris.ts'
-import { SOURCES, absence, dayOf, facts, formatAu, formatDuration, formatFar, lightTime, monthOf, nightNotes, noteOf, orbitFacts, orbitNotes, roughly, shortDay, starSort, type Fact } from './facts.ts'
+import { SOURCES, absence, dayOf, facts, formatAu, formatDuration, formatFar, lightTime, monthOf, nightNotes, noteOf, orbitFacts, orbitNotes, roughly, shortDay, starSort, type Fact, type Note } from './facts.ts'
 import { FIGURES, figureOf, meaning, shapeAt, shapeOf, sideOf, sunIn, type Figure, type FigureId } from './figures.ts'
 import { brightestAt, epochsOf, reignAt, type Epoch } from './epochs.ts'
 import { FAINT_RINGS } from './faint-rings.ts'
@@ -61,6 +61,10 @@ import { kindInRow, nameHeights, ROW, rowOf, systemKm, type Row } from './row.ts
 import { Scale, type Mark, type Stop } from './scale.ts'
 import { SOON, Timeline, placeOf as spotOf, whenIs, yearsAt } from './timeline.ts'
 import { Scout } from './scout.ts'
+import type { SpotCurve } from './lagrange.ts'
+import { SpotMarks, type Around } from './spot-marks.ts'
+import { FIVES, WHY_FROM, aboutSpot, fiveOf, pairOfSpot, stoneNotes, type Five, type FiveId, type Thrown } from './spots.ts'
+import { Stone, canFall, followedFor } from './stone.ts'
 import { PathLine, SolarScene, type Frame } from './scene.ts'
 import { Search, type Goal } from './search.ts'
 import { loadSets } from './sets.ts'
@@ -416,7 +420,7 @@ async function start() {
   let ride: Ride | null = null
   let flash: Flash | null = null
   /** What is chosen or running. The card and everything else about it derive from this value. */
-  type Card = { kind: 'body' | 'absent' | 'orbit'; id: BodyId } | { kind: 'group'; id: GroupId } | { kind: 'border'; id: BorderId } | { kind: 'vista'; id: VistaId } | { kind: 'figure'; id: FigureId } | { kind: 'ring'; id: RingId }
+  type Card = { kind: 'body' | 'absent' | 'orbit'; id: BodyId } | { kind: 'group'; id: GroupId } | { kind: 'border'; id: BorderId } | { kind: 'vista'; id: VistaId } | { kind: 'figure'; id: FigureId } | { kind: 'ring'; id: RingId } | { kind: 'five'; id: FiveId }
   type Subject = Card | { kind: 'ride' | 'flash' | 'guide' | 'enterprise' | 'route' }
   let panel: Subject | null = null
   /** A list in the place of the card. */
@@ -432,6 +436,11 @@ async function start() {
   const orbit = () => (panel?.kind === 'orbit' ? panel.id : null)
   const border = () => (panel?.kind === 'border' ? panel.id : panel?.kind === 'guide' ? guide!.border : null)
   const ringNow = () => (panel?.kind === 'ring' ? ringPartOf(panel.id)! : null)
+  /** The pair whose empty spots this is about. */
+  const fiveNow = (): Five | null => {
+    const spot = emptyOf(selected() ?? '')
+    return panel?.kind === 'five' ? fiveOf(panel.id)! : spot ? pairOfSpot(spot) : null
+  }
   const figure = () => figureOf((panel?.kind === 'figure' ? panel.id : panel?.kind === 'guide' ? guide!.figure : null) ?? '') ?? null
   const absent = () => (panel?.kind === 'absent' ? panel.id : null)
   const vista = () => (panel?.kind === 'vista' ? panel.id : panel?.kind === 'guide' ? guide!.vista : null)
@@ -467,6 +476,8 @@ async function start() {
   const viewKm = (id: BodyId, when = t): number => {
     // Over millions of years, the places are not known well enough for a look from up close.
     if (ages && id !== 'sun') return 12 * LY_KM
+    const { view } = info(id)
+    if (view) return view
     if (isStar(id)) {
       const partner = partnerOf(id) as BodyId | undefined
       // Who looks at both stars of a pair and chooses the other keeps both in sight.
@@ -525,9 +536,79 @@ async function start() {
   /** Turns to the side of something that shows the most: the day, or for a spacecraft up close the one chosen for it. */
   function faceBest(id: BodyId, km: number) {
     const { model } = info(id)
+    if (emptyOf(id)) return camera.face(alongPair(id as SpotId))
     if (!model || !isNear(id, km)) return camera.faceDay(scale(unit(system.position(id, t)), -1))
     const from = axesOf(id, t, system).map((axis, i) => scale(axis, SIDES[model][i])).reduce(add)
     camera.face(scale(unit(from), -1))
+  }
+
+  // ---- empty spots ------------------------------------------------------------------------
+  /** The direction from the larger to the smaller body of a pair, as an angle in the plane of Earth's orbit. */
+  const turnOf = (id: SpotId) => {
+    const [[x, y]] = (system.curve(id) as SpotCurve).axes(t)
+    return Math.atan2(y, x)
+  }
+  /** Obliquely from the north, with both bodies along the longer side of the screen. */
+  function alongPair(id: SpotId, pitch = 0.95) {
+    return basisOf({ yaw: turnOf(id) + (innerWidth > innerHeight ? -Math.PI / 2 : Math.PI), pitch }).forward
+  }
+  /** What the view turns along with, and where that stood in the last picture. */
+  let led: { id: SpotId; angle: number } | null = null
+  /** With an empty spot that somebody has chosen, the view turns along with its two bodies. So they all stay in place, and only what does not belong to them moves. */
+  function turnAlong() {
+    const id = selected()
+    const spot = id && emptyOf(id)
+    if (!spot || ride || ages || row || camera.mode !== 'free' || !system.exists(spot.id, t)) return (led = null)
+    const angle = turnOf(spot.id)
+    if (led?.id === spot.id) {
+      const by = shortest(angle - led.angle)
+      if (by) {
+        camera.carry(by)
+        settled.yaw += by
+      }
+    }
+    led = { id: spot.id, angle }
+  }
+
+  /** Whether the card of a spot goes with arrows for what pulls there. */
+  let pulling = false
+  /** What somebody has let go of, and its way so far. It ends with the card of its spot, or when somebody goes to another time. */
+  let thrown: { stone: Stone; what: Thrown; way: Float64Array; days: Float64Array } | null = null
+  /** About how many seconds that takes to watch, unless it would make the sky spin. */
+  const FALL_SECONDS = 18
+  const QUICKEST_TURN = 15 // seconds for one turn of the view
+
+  /** Lets go of something at a spot. Its way is calculated first, and then time runs, with the view from above. */
+  function letFall(id: SpotId, what: Thrown, from = t) {
+    if (!canFall(id, from)) return refuse(tr('The data ends too soon for that.'))
+    endFlash()
+    letGo()
+    const stone = new Stone(id, from, system)
+    paused = calm()
+    jumpTo(paused ? stone.end : from)
+    thrown = { stone, what, way: new Float64Array(3 * stone.points), days: new Float64Array(stone.points) }
+    const most = physical(id)!.orbitDays! / QUICKEST_TURN
+    gear = paused ? 1 : gearFor(Math.min(followedFor(id)! / FALL_SECONDS, most) * DAY)
+    waiting = !paused
+    slowdown = paused ? null : { t: stone.end, pause: true }
+    sound.play('go')
+    if (camera.mode !== 'free') camera.setMode('free')
+    led = null
+    follow(id)
+    camera.face(alongPair(id, 1.35))
+    camera.flyTo(viewKm(id) * tallness())
+    setStand('part')
+    render()
+    panelBox.focus({ preventScroll: true })
+  }
+  /** Back to the card of the spot. Time goes on from there as it does in reality. */
+  function endFall() {
+    if (!thrown) return
+    thrown = null
+    slowdown = null
+    waiting = paused = false
+    gear = 1
+    render()
   }
 
   function select(id: BodyId, focus = true, size?: number) {
@@ -1064,6 +1145,7 @@ async function start() {
     if (craft) return { kind: system.exists(craft.of, t) ? 'body' : ringOf(craft, t, system) ? 'orbit' : 'absent', id: craft.of }
     if (edge) return { kind: 'border', id: edge.id }
     if (ringPartOf(id)) return { kind: 'ring', id: id as RingId }
+    if (fiveOf(id)) return { kind: 'five', id: id as FiveId }
     if (vistaOf(id)) return { kind: 'vista', id: id as VistaId }
     if (traceOf(id)) return { kind: 'vista', id: 'galaxy' }
     if (figureOf(id)) return { kind: 'figure', id: id as FigureId }
@@ -1098,6 +1180,12 @@ async function start() {
       return around(unit * view, card, planet)
     }
     if (card.kind === 'ring') return around(ringPartOf(card.id)!.to * 2.6, card, ringPartOf(card.id)!.planet)
+    if (card.kind === 'five') {
+      const { viewKm, bodies, of } = fiveOf(card.id)!
+      around(viewKm, card, bodies[0])
+      if (camera.mode === 'free') camera.face(alongPair(`${of}-l1`))
+      return
+    }
     if (card.kind === 'orbit') return around(viewKm('earth'), card, 'earth')
     enter(card.id)
   }
@@ -1707,7 +1795,7 @@ async function start() {
    * else would swing. Then it is the Sun, as beside the Sun, and while somebody watches a flight from one planet to another.
    */
   function leader(eye: Vec3): BodyId {
-    const id = planning() ? baseOf(trip, t, system) : selected() ?? borderOf(border() ?? '')?.planet ?? ringNow()?.planet
+    const id = planning() ? baseOf(trip, t, system) : selected() ?? borderOf(border() ?? '')?.planet ?? ringNow()?.planet ?? (panel?.kind === 'five' ? fiveOf(panel.id)!.bodies[0] : undefined)
     if (!id || id === 'sun' || ages || voyage || isDeep(id) || !system.exists(id, t)) return 'sun'
     const lead = system.around(id, t) ?? id
     const place = system.position(lead, t)
@@ -2106,7 +2194,7 @@ async function start() {
     // On the way somewhere, that is what counts, not a point on the way.
     const goal = camera.goal
     return {
-      mode: camera.mode, at: target === 'photon' ? ride!.to : target, card: selected() ?? (panel?.kind === 'enterprise' ? 'earth' : null) ?? absent() ?? group() ?? orbit() ?? border() ?? ringNow()?.id ?? figure()?.id ?? vista(), light,
+      mode: camera.mode, at: target === 'photon' ? ride!.to : target, card: selected() ?? (panel?.kind === 'enterprise' ? 'earth' : null) ?? absent() ?? group() ?? orbit() ?? border() ?? ringNow()?.id ?? (panel?.kind === 'five' ? panel.id : null) ?? figure()?.id ?? vista(), light,
       km: camera.mode === 'free' ? goal.height : goal.height / tallness(),
       offset: goal.offset, yaw: goal.yaw, pitch: goal.pitch,
       t: ages || (isNow() && !flash) ? null : t, years: ages ? (passage ? yearsAt(passage.to) : yearsNow()) : null, speed: ride?.speed ?? Math.sign(gear) * speeds()[Math.abs(gear) - 1][0], paused,
@@ -2129,6 +2217,7 @@ async function start() {
     endAges()
     if (v.years !== null) beginAges()
     t = v.t ?? (v.years === null ? now() : dateOf(v.years))
+    led = null
     waiting = false
     if (!system.exists(v.at, t) || (ages && !isAgeless(v.at))) {
       overview()
@@ -2263,6 +2352,13 @@ async function start() {
     if (next?.kind !== 'body' || next.id !== arrival?.at) arrival = null
     // Lists close when somebody chooses something, but not by themselves.
     if (focus) sheet = null
+    if (thrown && !(next?.kind === 'body' && next.id === thrown.stone.id)) {
+      thrown = null
+      if (slowdown) {
+        slowdown = null
+        gear = 1
+      }
+    }
     if (voyage && !(planning() && trip.from === 'earth' && trip.to === voyage.flight.to)) voyage = null
     // Whoever has asked for it wants to see what it is. What comes by itself leaves the card as it is.
     if (shows ?? (next !== null && focus && !quiet)) stand = 'part'
@@ -2560,9 +2656,11 @@ async function start() {
   /** One level out from what is chosen: from a moon to its planet, from there to the solar system, and from a star to the stars around us. Null where nothing is beyond it, or the ruler leads there. */
   function outward(about: Topic): { name: string; go: () => void } | null {
     if (about.kind === 'enterprise') return { name: info('earth').name, go: () => select('earth') }
+    const spot = 'id' in about && !ages ? emptyOf(about.id) : undefined
+    if (spot) return { name: pairOfSpot(spot).name, go: () => choose(pairOfSpot(spot).id) }
     if (ages || !('id' in about) || (about.kind === 'vista' && ['galaxy', 'stars', 'ages'].includes(about.id))) return null
     const id = about.kind === 'body' || about.kind === 'absent' || about.kind === 'orbit' ? (about.id as BodyId) : null
-    const home = about.kind === 'border' ? borderOf(about.id)!.planet : about.kind === 'ring' ? ringPartOf(about.id)!.planet : id && (isLow(id) ? 'earth' : info(id).parent ?? system.around(id, t))
+    const home = about.kind === 'border' ? borderOf(about.id)!.planet : about.kind === 'ring' ? ringPartOf(about.id)!.planet : about.kind === 'five' ? fiveOf(about.id)!.bodies[0] : id && (isLow(id) ? 'earth' : info(id).parent ?? system.around(id, t))
     if (home && home !== 'sun') return { name: info(home).name, go: () => select(home) }
     const far = about.kind === 'figure' ? (lookAt(figureOf(about.id)!) === 'home' ? 0 : Math.min(2.5 * shapeOf(figureOf(about.id)!, table).away.at(-1)!, (0.9 * GALAXY_LY) / tallness())) : 0
     const cluster = about.kind === 'vista' ? clusterOf(about.id) : null
@@ -2922,6 +3020,7 @@ async function start() {
         const { id } = about
         const b = info(id)
         const head = [heading(b.name), kindLine(about, starSort(id) ?? tr(b.kind))]
+        if (emptyOf(id) && !ages) return thrown ? fallCard(thrown, far, act) : spotCard(id as SpotId, head, act)
         const { lead, rest, update } = bodyPart(id)
         if (ages) {
           const says = () => (id === 'sun' ? tr('It moves, too, but the view goes along, so all else seems to move around it.') : wayText(id))
@@ -2987,6 +3086,10 @@ async function start() {
       }
       case 'group': return plain(about.id, () => `${groupOf(about.id)!.where}.`)
       case 'border': return plain(about.id, () => `${borderOf(about.id)!.where}.`)
+      case 'five': {
+        const { of, text } = fiveOf(about.id)!
+        return plain(about.id, () => text, button(of === 'moon' ? tr('Let a month pass') : tr('Let a year pass'), () => passTurn(about.id), 'go'))
+      }
       case 'ring': return plain(about.id, () => `${raised(tr`${ringWidth(ringPartOf(about.id)!, String)} wide`)}.`)
       case 'guide': {
         const { of, step } = guide!
@@ -3059,6 +3162,63 @@ async function start() {
     }
   }
 
+  /** One turn of both bodies, with the five spots going along. */
+  function passTurn(id: FiveId) {
+    const { of, viewKm: km, bodies } = fiveOf(id)!
+    const days = physical(`${of}-l1`)!.orbitDays!
+    if (t + days > RANGE.end) return refuse(tr('The data ends too soon for that.'))
+    play({ center: bodies[0], km }, panel, { from: t, still: t + days / 4, until: t + days, gear: gearFor((days * DAY) / FALL_SECONDS), pause: false })
+    if (camera.mode === 'free') camera.face(alongPair(`${of}-l1`))
+  }
+
+  /** An empty spot: first of all that it is one. */
+  function spotCard(id: SpotId, head: HTMLElement[], act: (...some: HTMLElement[]) => HTMLElement): Content {
+    const { why, who, holds } = aboutSpot(id)
+    let from = node('sup')
+    const { lead, rest, update } = bodyPart(id, (refs) => {
+      from = refs.cite(WHY_FROM)
+      const words = ({ text, source }: Note) => node('p', 'note', text, refs.cite(source))
+      return [foldOf('who', [tr('Who is here')], words(who)), foldOf('holds', [tr('Does it hold things?')], words(holds))]
+    })
+    const empty = node('b')
+    const falls = followedFor(id) !== undefined
+    const force = mainButton('pulls', pulling ? tr('Hide the pulls') : tr('Show the pulls'), () => {
+      pulling = !pulling
+      renderCard()
+    }, '')
+    return {
+      head, first: [...lead, node('p', 'more', empty, ` ${why}`, from), act(...(falls ? [mainButton('stone', tr('Let go of a stone'), () => letFall(id, 'stone'))] : []), force, mainButton('route', tr('Directions'), () => plan({ from: 'earth', to: id }), ''))],
+      rest,
+      update() {
+        update()
+        // From so close, nothing else is in view that could say where this is.
+        set(empty, camera.bound < SPOT_KM ? tr('This is the spot. Nothing is here.') : tr('Nothing is here.'))
+      },
+    }
+  }
+
+  /** While something falls: how far it has come, and that there is no such thing. */
+  function fallCard({ stone, what }: NonNullable<typeof thrown>, far: HTMLElement, act: (...some: HTMLElement[]) => HTMLElement): Content {
+    const { id, start, end, met } = stone
+    const refs = new References()
+    const [days, whole] = [node('span'), node('small')]
+    const teapot = what === 'teapot'
+    const { name } = info(id)
+    return {
+      head: [heading(teapot ? tr`A teapot at ${name}` : tr`A stone at ${name}`), node('p', 'kind', teapot ? tr('Only calculated. There is no such teapot, as far as we know.') : tr('Only calculated. There is no such stone.'))],
+      first: [node('p', 'elapsed', days, ' ', whole), far, act(transport, button(tr('Again'), () => letFall(id, what, start)), button(tr('Done'), endFall))],
+      rest: [node('p', 'note', ...stoneNotes(what).flatMap((n) => [n.text, refs.cite(n.source), ' '])), ...endOf(refs)],
+      update() {
+        set(days, tr`Day ${Math.floor(t - start + 1e-6)}`)
+        set(whole, tr`of ${Math.round(end - start)}`)
+        const km = stone.away(t)
+        const away = km < 0.5 ? tr('Still in the spot.') : tr`${formatKm(km, 3)} from the spot.`
+        tell(far, t >= end && met ? `${away} ${tr`It has met ${called(met)}.`}` : away)
+      },
+    }
+  }
+  const SPOT_KM = 30_000
+
   const rideButton = (id: BodyId) => mainButton('light', tr('Ride the light'), () => startRide(id))
   const goButton = (id: BodyId, text: string) => {
     const el = button(text, () => startRide(id), 'pick')
@@ -3105,7 +3265,7 @@ async function start() {
    * Parts of the card that can be folded away. Each object begins with them as they are here, whatever was open for the
    * one before. A phone has no room for any of them at first, except for the values if somebody has asked for all of them.
    */
-  const atFirst = () => ({ moments: false, values: layout === 'wide' || settings.details, notes: layout === 'wide', speeds: layout === 'wide' })
+  const atFirst = () => ({ moments: false, who: layout === 'wide', holds: layout === 'wide', values: layout === 'wide' || settings.details, notes: layout === 'wide', speeds: layout === 'wide' })
   let unfolded: { of: string; parts: ReturnType<typeof atFirst> } | null = null
   function foldOf(kind: keyof ReturnType<typeof atFirst>, title: (Node | string)[], ...content: (Node | string)[]) {
     const of = nameOf(topic())
@@ -3247,7 +3407,7 @@ async function start() {
   }
 
   /** What is known about it, and the two values that come first. */
-  function bodyPart(id: BodyId) {
+  function bodyPart(id: BodyId, between: (refs: References) => HTMLElement[] = () => []) {
     const b = info(id)
     const refs = new References(id)
     // At another time, the card still says what is known, and that is about today.
@@ -3257,7 +3417,7 @@ async function start() {
     const [first, others] = split(list())
     const lead = first.length ? leadOf(first, refs) : null
     const rows = rowsOf(others, refs)
-    const moments = momentList(id, refs)
+    const moments = [...between(refs), ...momentList(id, refs)]
     const update = () => {
       const [first, others] = split(list())
       // A probe that arrives at a planet gets other rows.
@@ -3265,7 +3425,7 @@ async function start() {
       lead?.write(first)
       others.forEach((f, i) => set(rows[i].value, f.value))
     }
-    const night = settings.night && b.look !== 'star' && b.look !== 'hole' && !isPoint(id)
+    const night = settings.night && b.look !== 'spot' && b.look !== 'star' && b.look !== 'hole' && !isPoint(id)
     const note = node('p', 'note', ...[...noteOf(id, system), ...(night ? nightNotes(id) : [])].flatMap((n) => [n.text, refs.cite(n.source), ' ']))
     const part = (main: boolean) => rows.filter((r) => (r.main ?? false) === main).map((r) => r.el)
     const toggle = button(settings.details ? tr('Fewer values') : tr('More values'), () => menu.set('details', !settings.details), 'quiet')
@@ -3274,7 +3434,7 @@ async function start() {
       rest: [
         ...(ages ? [node('p', 'more', tr('All values are those of today.'))] : []), node('dl', 'key', ...part(true)),
         ...moments,
-        foldOf('values', [isStar(id) ? tr('Brightness and speed') : isDeep(id) ? tr('Place and motion') : isProbe(id) ? tr('Distances and launch') : tr('Orbit and rotation')], node('dl', '', ...part(false)), ...(more ? [toggle] : [])),
+        foldOf('values', [isStar(id) ? tr('Brightness and speed') : isDeep(id) || emptyOf(id) ? tr('Place and motion') : isProbe(id) ? tr('Distances and launch') : tr('Orbit and rotation')], node('dl', '', ...part(false)), ...(more ? [toggle] : [])),
         foldOf('notes', [tr('What you see here')], note),
         ...endOf(refs, aboutLink(id)),
       ],
@@ -3756,6 +3916,7 @@ async function start() {
     { id: 'date', name: tr('Go to a date'), key: 'Go to a date', kind: '1950 to 2100', also: 'Birthday Calendar Year Day', go: () => calendar.show(typed) },
     { id: 'sign', name: tr('Your real star sign'), key: 'Your real star sign', kind: 'What the Sun stood in front of', also: 'Zodiac Horoscope Birthday', go: () => calendar.show(typed, true) },
     { ...ENTERPRISE, id: 'enterprise', go: () => seeEnterprise() },
+    { id: 'teapot', name: tr('Russell’s teapot'), key: 'Russell’s teapot', kind: 'Only calculated', also: 'China tea pot', go: () => { select('sun-l2'); letFall('sun-l2', 'teapot') } },
     { id: 'swarm', name: tr('Satellites around Earth'), key: 'Satellites around Earth', kind: 'Option', go: () => { select('earth'); menu.set('satellites', true) } },
   ].map((trip) => ({ kind: 'Tour', key: trip.name, rank: 0.9, ...trip }))
   /** A date that somebody has typed into the search. */
@@ -4494,6 +4655,7 @@ async function start() {
   }
   // As long as nobody knows what stands on their labels, there is nothing to look for.
   const scout = new Scout(sky, () => (!nakedSigns ? 0 : faint.signs ? sky.count : table.count), (at) => (at < table.count ? nakedSigns?.[at] : faint.signs?.[at - table.count]) ?? 0)
+  const spotMarks = new SpotMarks(scene, system, $('#labels'))
   const brackets = new Brackets($('#labels'))
   /** What its brackets are around. */
   let framed: BodyId | null = null
@@ -4547,6 +4709,10 @@ async function start() {
 
   /** Moons get their markers when their orbit is this wide on the screen, px. */
   const APART = 8
+  /** Empty spots get theirs when there is room for all of them. */
+  const SPREAD = 90
+  /** While this is about them, their names come right after those of the planets. */
+  const FIVE_FIRST = 3.9
   /** At high speed some bodies circle faster than the eye can follow. Then only their lines stay. */
   const blurred = (id: BodyId, speed = rate()) => Math.abs(speed) / DAY / (physical(id)?.orbitDays ?? Infinity) > (info(id).parent || isLow(id) ? 0.45 : 3)
 
@@ -4658,11 +4824,15 @@ async function start() {
     const isCast = (b: Body) => isWanted(b.id) && ((!plain && !stop?.level) || b.rank >= 4 || (chart && b.deep && b.id === labels.hovered)) && (chosen(b.id) || b.id === 'sun' || (b.deep ? far && !ages && isWide(b.id) : !far && !b.dot)) && (!ages || b.id === 'sun' || (isStar(b.id) && !isLost(b.id))) && system.exists(b.id, t) && (chosen(b.id) || !system.around(b.id, t) || (orbitPx(b.id) > APART && isUp(b.id)))
     cast = BODIES.filter(isCast)
     for (const b of MET) if (isCast(b)) cast.push(b)
+    /** All five of a pair while this is about one of them, and with the layer those of the pair that fits the view. Both would be ten names, and each of them twice. */
+    const five = fiveNow()
+    const pair = routed.length || stop ? null : five?.of ?? (settings.spots && !far ? (['moon', 'sun'] as const).find((of) => orbitPx(`${of}-l1`) > SPREAD) : null)
+    for (const b of SPOTS) if (!ages && !plain && !ride && !clean && system.exists(b.id, t) && (chosen(b.id) || b.of === pair)) cast.push(b)
     /** Asteroids and most probes wait until the camera is among them: seen from far out, their names would hide the planets. Arrokoth circles outside of the planets, so its name comes as early as theirs. A route is only about its two ends. */
     const early = ({ id, minor, leaving }: Body) => (minor || isProbe(id)) &&
       (routed.length ? !chosen(id) : stop && !leaving ? !chosen(id) && id !== guide!.of.probe : !system.around(id, t) && orbitPx(id) < 250)
     /** What is chosen, with everything around it and what it circles. The rest steps back. */
-    const headOf = (id: BodyId) => { const { parent } = info(id); return parent && parent !== 'sun' ? parent : system.around(id, t) ?? id }
+    const headOf = (id: BodyId) => { const { parent } = info(id); return emptyOf(id) ? 'earth' : parent && parent !== 'sun' ? parent : system.around(id, t) ?? id }
     const family = selected() && !isDeep(selected()!) && tour === null ? headOf(selected()!) : null
     const isAside = (id: BodyId) => family !== null && family !== 'sun' && id !== 'sun' && headOf(id) !== family
     const casted = new Set(cast.map((b) => b.id))
@@ -4687,7 +4857,7 @@ async function start() {
       // Until its model is there, a spacecraft keeps its marker.
       const radius = w > 0 && !(b.model && !solid?.mesh.visible) ? (outlineOf(b.id) * pxPerKm) / w : 0
       const marked = target === b.id || selected() === b.id || routed.includes(b.id) || (!blurred(b.id) && !early(b))
-      return { id: b.id, x: center.x + (v[0] * pxPerKm) / w, y: center.y - (v[1] * pxPerKm) / w, radius, visible: w > 1e-6 && marked, aside: routed.length ? !routed.includes(b.id) : isAside(b.id) }
+      return { id: b.id, x: center.x + (v[0] * pxPerKm) / w, y: center.y - (v[1] * pxPerKm) / w, radius, visible: w > 1e-6 && marked, aside: routed.length ? !routed.includes(b.id) : isAside(b.id), ...(five && emptyOf(b.id) ? { rank: FIVE_FIRST } : {}) }
     })
     // A marker behind a globe is hidden, like the object itself. Measured on the line of sight and not on the
     // screen, because close to the ground the center of the globe can lie beside or behind the eye.
@@ -4703,10 +4873,11 @@ async function start() {
       return along > 0 && along < km && length(sub(v, scale(away, along / km))) < r
     }
     places = seen.map((p) => ({ ...p, visible: p.visible && !hidden(p.id) }))
+    const fade = calm() ? 1 : 1 - Math.exp(-dt * 10)
+    const arrows = drawSpots()
     const north = drawNorth()
     labels.names = settings.names
     labels.dots = settings.dots
-    const fade = calm() ? 1 : 1 - Math.exp(-dt * 10)
     // Where a sign has no room beside a spacecraft, the view of that comes first.
     const close = places.filter((p) => p.radius > SEEN && isProbe(p.id as BodyId)).map(({ x, y, radius: r }): Box => ({ l: x - r, r: x + r, t: y - r, b: y + r }))
     const taken = signs.update(lost() ? LANDMARKS.filter((id) => casted.has(id) && !inMiddle(id)).map(wayTo) : [], center, screen, [...blocked, ...close, ...north])
@@ -4723,7 +4894,7 @@ async function start() {
       { id, x: center.x + (x * innerHeight) / 2, y: center.y - (y * innerHeight) / 2, radius: 0, visible: true, rank: (spoken?.includes(id) ? 2 : 1) - i / 100, first: spoken?.includes(id), aside: routed.length > 0, ...bare })))
     pointOut()
     const picked = selected() ?? (orbit() && orbitOf(orbit()!)!.id) ?? border() ?? ringNow()?.id ?? armNow() ?? clusterOf(vista() ?? '')?.id
-    labels.update([...places, ...drawLoops(), ...drawBorders(), ...drawRings(), ...nameSky(), ...nameTraces(), ...nameClusters(), ...describeStars()], picked ? [picked] : routed, titled(), screen, [...taken, ...brackets.boxes], dt)
+    labels.update([...places, ...drawLoops(), ...drawBorders(), ...drawRings(), ...nameSky(), ...nameTraces(), ...nameClusters(), ...describeStars()], picked ? [picked] : routed, titled(), screen, [...taken, ...arrows, ...brackets.boxes], dt)
 
     /** A short line through the poles of the globe that the card names, with a word at its north end. Gives back the room that the word takes. */
     function drawNorth(): Box[] {
@@ -4830,6 +5001,22 @@ async function start() {
         strong: (id) => id === border() || id === labels.hovered,
         hasRoom: (id) => labels.hasRoom(id),
       })
+    }
+
+    /** Lines between both bodies of a pair and its empty spots, and the pulls at the one that is chosen. Gives back the room that those take. */
+    function drawSpots(): Box[] {
+      const onScreen = (p: Vec3) => {
+        const v = toView(p, focus, basis)
+        const w = 1 + v[2] * camera.k
+        return w > 1e-6 ? { x: center.x + (v[0] * pxPerKm) / w, y: center.y - (v[1] * pxPerKm) / w } : null
+      }
+      const view: Around = { frame: f, onScreen, pxAt: (p) => pxPerKm / (k * length(sub(p, eye))) }
+      for (const { of } of FIVES) {
+        const shown = !clean && system.exists(`${of}-l1`, t) && of === pair && casted.has(`${of}-l4`)
+        spotMarks.draw(of, t, shown ? (five?.of === of ? 0.75 : 0.35) * aids : 0, fade, view)
+      }
+      const spot = emptyOf(selected() ?? '')
+      return spotMarks.pulls(pulling && spot && !thrown && !clean && casted.has(spot.id) ? spot.id : null, t, view)
     }
 
     /** The names of the rings, if this is about their planet, and lines around the one that is chosen or pointed at. */
@@ -4942,15 +5129,21 @@ async function start() {
 
     // A calculated flight, with a dot where the probe would be.
     if (voyage && (t < voyage.flight.leave - 1 || t > voyage.flight.arrive + 1)) voyage = null
-    wake.mesh.visible = voyage !== null && !clean
+    if (thrown && (t < thrown.stone.start - 1e-6 || t > thrown.stone.end + 1e-6)) endFall()
+    wake.mesh.visible = (voyage !== null || thrown !== null) && !clean
     const { leave = 0, arrive = 0 } = voyage?.flight ?? {}
     const underway = drawRoute()
-    const probe = voyage ? t >= leave && t < arrive ? voyage.path.place(t) : null : underway
+    const probe = thrown ? thrown.stone.place(t) : voyage ? t >= leave && t < arrive ? voyage.path.place(t) : null : underway
     const [cx, cy, cz] = probe ? toView(probe, focus, basis) : [0, 0, 0]
     const cw = 1 + cz * camera.k
+    craft.classList.toggle('teapot', thrown?.what === 'teapot')
     craft.classList.toggle('on', probe !== null && cw > 1e-6)
     if (probe) craft.style.transform = `translate(${(center.x + (cx * pxPerKm) / cw).toFixed(1)}px, ${(center.y - (cy * pxPerKm) / cw).toFixed(1)}px)`
-    if (voyage) wake.set(voyage.path.at(t, [0, 0, 0], focus, camera.height), 1, 1, false, f)
+    if (thrown) {
+      const { stone, way, days } = thrown
+      const count = stone.trail(t, way, days)
+      wake.set({ count, points: way, days, center: system.position(stone.id, t), back: Math.max(1e-3, t - stone.start) }, 1, 1, false, f)
+    } else if (voyage) wake.set(voyage.path.at(t, [0, 0, 0], focus, camera.height), 1, 1, false, f)
 
     /** The straight line of a route. Gives back where somebody is on it, once they have left. */
     function drawRoute(): Vec3 | null {
@@ -5003,7 +5196,8 @@ async function start() {
       } else drawn.set(path.at(t, center, focus, camera.height, line.full > 0), strength, line.full, false, f)
     }
     cast.forEach((b, i) => {
-      if (b.id === 'sun') return
+      // Nothing flies along there. The lines between both bodies say more.
+      if (b.id === 'sun' || emptyOf(b.id)) return
       trace(b, i)
       const partner = system.partner(b.id)
       if (partner) trace(b, i, partner)
@@ -5073,6 +5267,8 @@ async function start() {
   function drawRow({ down, places: spots, light }: Row, f: Frame, dt: number) {
     craft.classList.remove('on')
     northSign.classList.remove('on')
+    spotMarks.hide()
+    wake.mesh.visible = false
     axis.mesh.visible = done.mesh.visible = ahead.mesh.visible = false
     const pxPerKm = innerHeight / f.height
     opening.seconds += dt
@@ -5279,6 +5475,7 @@ async function start() {
     // The whole sky needs a wider look than one of its constellations.
     if (tour === null) camera.fovTo = figure() && fromHome() ? wide : ages && fromHome() ? SKY_FOV : FOV
     keepHome()
+    turnAlong()
     camera.update(dt)
     if (row) keepRow(row)
     keepMap()

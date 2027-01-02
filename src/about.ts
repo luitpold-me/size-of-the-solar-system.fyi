@@ -1,7 +1,7 @@
 /** What is known about everything that has a card. The cards and the pages for search engines both say this. */
 import { SEEN_LY, armOf, type Arm } from './arms.ts'
 import type { Thing } from './addresses.ts'
-import { STARS, info, type BodyId } from './bodies.ts'
+import { STARS, info, spotOf, type BodyId, type SpotId } from './bodies.ts'
 import { borderOf } from './borders.ts'
 import { clusterOf, type Cluster } from './clusters.ts'
 import { ringFacts, ringMoons, ringNotes, ringPartOf, type RingPart } from './ring-parts.ts'
@@ -13,6 +13,7 @@ import { figureOf, meaning, shapeOf, sunIn, type Figure } from './figures.ts'
 import { CENTER_LY, ROUND_YEARS } from './galactic.ts'
 import { KINDS, countOf } from './galaxy.ts'
 import { groupOf, type Group } from './groups.ts'
+import { WHY_FROM, aboutSpot, fiveFacts, fiveNotes, fiveOf } from './spots.ts'
 import { PARSEC_LY, SOURCES as SURVEYS } from './star-files.ts'
 import { distances, distancesSeen, type StarTable } from './stars.ts'
 import { AU_KM, LY_KM, physical, type SolarSystem } from './system.ts'
@@ -212,11 +213,14 @@ function vistaAbout(id: VistaId, table: StarTable): About {
 
 /** For a moment at which it exists. */
 export function aboutOf(id: Thing['id'], t: number, system: SolarSystem, table: StarTable): About {
-  const [group, border, figure, ring] = [groupOf(id), borderOf(id), figureOf(id), ringPartOf(id)]
+  const [group, border, figure, ring, five] = [groupOf(id), borderOf(id), figureOf(id), ringPartOf(id), fiveOf(id)]
+  if (five) return { ...five, kind: tr(five.kind), facts: fiveFacts(five), notes: fiveNotes(five).map((n) => [n]) }
   if (ring) return ringAbout(ring)
   if (group) return groupAbout(group)
   if (border) return { ...border, kind: border.where, facts: borderFacts(border, system), notes: borderNotes(border).map((n) => [n]) }
   if (figure) return figureAbout(figure, t, system, table)
   if (vistaOf(id)) return vistaAbout(id as VistaId, table)
-  return { ...info(id as BodyId), kind: tr(info(id as BodyId).kind), facts: facts(id as BodyId, t, system), notes: noteOf(id as BodyId, system).map((n) => [n]) }
+  const spot = spotOf(id) && aboutSpot(id as SpotId)
+  const more: Note[] = spot ? [{ text: `${tr('Nothing is here.')} ${spot.why}`, source: WHY_FROM }, spot.who, spot.holds] : []
+  return { ...info(id as BodyId), kind: tr(info(id as BodyId).kind), facts: facts(id as BodyId, t, system), notes: [...more, ...noteOf(id as BodyId, system)].map((n) => [n]) }
 }

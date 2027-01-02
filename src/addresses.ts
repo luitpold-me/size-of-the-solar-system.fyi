@@ -1,15 +1,16 @@
 /** The address of everything that has a card: /saturn/, /voyager-1/, /orion/. And of the row of sizes, the route planner, and the tours. */
-import { BODIES } from './bodies.ts'
+import { BODIES, SPOTS } from './bodies.ts'
 import { BORDERS } from './borders.ts'
 import { FIGURES } from './figures.ts'
 import { GROUPS } from './groups.ts'
 import { GUIDES, type Guide } from './guides.ts'
 import { RING_PARTS } from './ring-parts.ts'
+import { FIVES } from './spots.ts'
 import { VISTAS } from './vistas.ts'
 import { tr } from './words.ts'
 
 export const SITE = 'Size of the Solar System'
-export const THINGS = [...BODIES, ...GROUPS, ...BORDERS, ...VISTAS, ...FIGURES, ...RING_PARTS]
+export const THINGS = [...BODIES, ...GROUPS, ...BORDERS, ...VISTAS, ...FIGURES, ...RING_PARTS, ...FIVES, ...SPOTS]
 export type Thing = (typeof THINGS)[number]
 
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f’'ʻ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')

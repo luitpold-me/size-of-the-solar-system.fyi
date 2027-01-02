@@ -70,6 +70,12 @@ input { -webkit-user-select: text; user-select: text; }
 .leaders .ring { fill: none; stroke: var(--signal); stroke-width: 1; }
 .leaders .ring.lit { stroke-width: 2; animation: lit 1.6s ease-out; }
 @keyframes lit { to { opacity: 0; } }
+.leaders .cross { fill: none; stroke: var(--c); stroke-width: 1.5; }
+/* What both bodies pull with at an empty spot. */
+.pull path { fill: var(--ink); stroke: var(--ink); stroke-width: 1.5; }
+.pull text { fill: var(--ink); stroke: #000; stroke-width: 3px; paint-order: stroke; font-size: 13px; }
+.pull.both path { fill: var(--c); stroke: var(--c); }
+.pull.both text { fill: var(--c); }
 /* Around what the card is about. */
 .leaders .brackets { fill: none; stroke: var(--signal); stroke-width: 2; shape-rendering: crispEdges; }
 /* The point that stays in place while the view turns. */
@@ -79,6 +85,10 @@ input { -webkit-user-select: text; user-select: text; }
 /* Where a probe would be on a calculated flight. */
 #craft { position: fixed; left: -4px; top: -4px; width: 8px; height: 8px; background: var(--signal); visibility: hidden; pointer-events: none; }
 #craft.on { visibility: visible; }
+/* Russell's. */
+#craft > svg { display: none; }
+#craft.teapot { left: -12px; top: -12px; width: 24px; height: 24px; background: none; color: var(--signal); }
+#craft.teapot > svg { display: block; width: 100%; height: 100%; fill: currentColor; }
 /* At the end of the line through the poles of a globe. */
 #north { position: fixed; left: 0; top: 0; padding: 0 4px; background: var(--plate); font-size: 13px; line-height: 18px; white-space: nowrap; visibility: hidden; pointer-events: none; }
 #north.on { visibility: visible; }
@@ -92,6 +102,10 @@ input { -webkit-user-select: text; user-select: text; }
 /* What something is, below its name. Only among the planets side by side, where it could be taken for one of them. */
 .label small { position: absolute; left: 50%; top: calc(50% + 11px); padding: 0 6px 2px; background: var(--plate); font-size: 12px; font-weight: 400; line-height: 16px; translate: calc(-50% + var(--aside, 0px)); visibility: hidden; }
 .beside .label:not(.off) small { visibility: inherit; }
+/* A spot where nothing is could be taken for an object as well. */
+.label.empty small { left: 0; }
+.label.empty.west small { left: auto; right: 0; }
+.label.empty:not(.off) small { visibility: inherit; translate: none; color: rgb(255 255 255 / 0.66); pointer-events: none; }
 /* In a column, all names begin at the same place. */
 .down .label small { left: 0; translate: var(--aside, 0px); }
 /* Words that say what is there are not its name. */

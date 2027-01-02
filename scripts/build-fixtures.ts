@@ -1,6 +1,6 @@
 /** Independent Horizons answers at arbitrary times, used only by the tests. `node scripts/build-fixtures.ts lutetia` asks only for these and keeps the others. */
 import { readFile, writeFile } from 'node:fs/promises'
-import { BODIES, type BodyId } from '../src/bodies.ts'
+import { BODIES, SPOTS, type BodyId } from '../src/bodies.ts'
 import manifest from '../src/data/ephemeris.json' with { type: 'json' }
 import { J2000 } from '../src/ephemeris.ts'
 import { physical } from '../src/system.ts'
@@ -30,8 +30,8 @@ const PLANET_OF: Record<string, string> = { 199: 'mercury', 299: 'venus', 399: '
 
 interface Case {
   id: string
-  /** What to compare with: the stored curve, the finished position around the Sun, a planet around its center of mass, or a probe around a planet on the day it passes and in the months after. */
-  what: 'curve' | 'position' | 'wobble' | 'flyby' | 'departure'
+  /** What to compare with: the stored curve, the finished position around the Sun, a planet around its center of mass, or a probe around a planet on the day it passes and in the months after, or an empty spot. */
+  what: 'curve' | 'position' | 'wobble' | 'flyby' | 'departure' | 'spot'
   /** The planet of a flyby. */
   near?: string
   target: string
@@ -72,6 +72,8 @@ cases.push(
     // Days after one, in the middle of a piece that is weeks long. They were up to 4.5 km off where the fit did not look.
     ['lucy', '2025-04-13T11:00'], ['juice', '2026-06-02T13:00'], ['newhorizons', '2012-05-31T00:00']] as const)
     .map(([id, date]): Case => ({ id, what: 'curve', target: TRACKS.find((t) => t.id === id)!.target, center: sun, jds: [daysOf(date) + J2000] })),
+  // JPL has no place for the third one of a pair: its 3013 and 33 are the center of mass.
+  ...SPOTS.filter(({ number }) => number !== 3).map(({ id, of, number }): Case => ({ id, what: 'spot', target: `${of === 'moon' ? 301 : 3}${number}`, center: of === 'moon' ? '500@399' : sun, jds: times(2433283, 2488069, 12, id) })),
   { id: 'apophis', what: 'curve', target: '99942;', center: sun, jds: times(day('2029-04-13') - 1, day('2029-04-13') + 2, 12, 'apophis') },
 )
 

@@ -1,14 +1,15 @@
 /** Everything there is to see, sorted: for the search (search.ts), and for the page that lists all objects (scripts/pages.ts). */
 import { THINGS, type Thing } from './addresses.ts'
-import { info, isStar, type BodyId } from './bodies.ts'
+import { info, isStar, spotOf, type BodyId } from './bodies.ts'
 import { borderOf } from './borders.ts'
 import { figureOf } from './figures.ts'
 import { groupOf } from './groups.ts'
 import { ringPartOf } from './ring-parts.ts'
+import { FIVES, fiveOf } from './spots.ts'
 import { vistaOf } from './vistas.ts'
 import { tr } from './words.ts'
 
-export type ShelfId = 'planets' | 'moons' | 'craft' | 'small' | 'stars' | 'figures' | 'galaxy' | 'borders' | 'rings'
+export type ShelfId = 'planets' | 'moons' | 'craft' | 'small' | 'stars' | 'figures' | 'galaxy' | 'borders' | 'rings' | 'spots'
 
 /** Some things that belong together, best known first. */
 export interface Part {
@@ -68,7 +69,9 @@ export const SHELVES: Shelf[] = [
     ['center', 'Around the black hole', (x) => x.id === 'sgra' || parentOf(x) === 'sgra'],
   ]),
   shelf('borders', 'Invisible borders', 'All invisible borders', 'borders, magnetic fields', [['borders', 'Invisible borders', (x) => borderOf(x.id) !== undefined]]),
+  shelf('spots', 'Lagrange points', 'All Lagrange points', 'empty spots, libration points', FIVES.map(({ of, kind }): Sort => [of, kind, (x) => fiveOf(x.id)?.of === of || spotOf(x.id)?.of === of])),
 ]
 const BY_ID = new Map(SHELVES.map((s) => [s.id, s]))
 export const shelfOf = (id: ShelfId) => BY_ID.get(id)!
-export const countOf = ({ parts }: Shelf) => parts.reduce((sum, { all }) => sum + all.length, 0)
+/** How many there are. Five spots are five, and not six because there is a card about all of them. */
+export const countOf = ({ parts }: Shelf) => parts.reduce((sum, { all }) => sum + all.filter((x) => !fiveOf(x.id)).length, 0)

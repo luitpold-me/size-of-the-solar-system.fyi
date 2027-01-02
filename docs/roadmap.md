@@ -55,7 +55,7 @@ The clock shows local time, while the dates in lists are in UTC. So a flyby on A
 - **The star of your birthday.** The star whose light left when you were born. Everything it needs is here. The date would stay in the browser.
 - **German and Vietnamese that can be found.** All languages share one address, so search engines only know the English pages. Each language needs addresses of its own.
 - **For the classroom, and for friends.** A picture to send and not only a link, a short link and a code to scan, options that travel with a link, a view that other sites can embed, and a clear answer to the question of who may use the pictures.
-- **The Lagrange points.** Five places around two bodies where a small thing keeps its place beside both. First those of Earth and the Moon, where L4 and L5 are as far from us as the Moon itself, then those of the Sun and Earth, where Webb circles L2.
+- **Who else is at the Lagrange points.** Of all spacecraft there, only Webb is here. JPL has paths of SOHO, ACE, Wind, DSCOVR, Aditya-L1, and IMAP around L1, and of Euclid and Roman around L2. Some of their predictions end within weeks, so those need new data often.
 - **Space is empty, also with asteroids.** Their dots make it look full. The first sight of them should say how large they really are.
 - **What waits in the background.** A flash of light or the introduction comes back when a card is closed, even far away in the galaxy. It should end when somebody leaves for the stars.
 - **After a tour.** A tour can change the way of looking at space. Whoever leaves it should get back the one they had.

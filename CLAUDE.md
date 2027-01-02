@@ -10,9 +10,11 @@ or not exact. Before changing anything, read the parts of both that cover it. `R
    side by side: sizes are true there, distances and light are not, and it says so for as long as it is open.
 2. **Nothing is made up.** Every value, picture and motion has a source that the visitor can open. No source, no
    feature. What is unknown is shown as unknown; the code refuses dates without data and never extrapolates. There are
-   two exceptions, both decisions of the owner. The dust that passes by while the view moves (`src/dust.ts`) is not
-   real: the settings say so, and can turn it off. And outside of 1950 to 2100, the places of stars are calculated from
-   their measured speeds, up to five million years away: the view says so for as long as it shows that.
+   three exceptions, all decisions of the owner. The dust that passes by while the view moves (`src/dust.ts`) is not
+   real: the settings say so, and can turn it off. The stone that somebody lets go of at a Lagrange point
+   (`src/stone.ts`) is only calculated, and so is the teapot: their card says so for as long as they are there. And
+   outside of 1950 to 2100, the places of stars are calculated from their measured speeds, up to five million years
+   away: the view says so for as long as it shows that.
 3. **Accuracy comes before effects.** A visual aid (brighter night sides, plain gray instead of a missing map) is
    allowed only if the card of the object says so.
 

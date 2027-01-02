@@ -1,4 +1,4 @@
-import { BODIES, info, isDeep, isProbe, moonsOf, type BodyId, type ModelId } from './bodies.ts'
+import { BODIES, SPOTS, info, isDeep, isProbe, moonsOf, type BodyId, type ModelId } from './bodies.ts'
 import { CLOSE_STARS, GLOW, HOLE } from './center.ts'
 import craft from './data/craft.json' with { type: 'json' }
 import data from './data/constants.json' with { type: 'json' } // also read by the build scripts
@@ -11,6 +11,7 @@ import { cross } from './elements.ts'
 import type { Curve, Track, Vec3 } from './ephemeris.ts'
 import type { SourceId } from './facts.ts'
 import { farAt, tallAt, type HullInfo } from './hull.ts'
+import { SpotCurve } from './lagrange.ts'
 import { PAIRS } from './pairs.ts'
 import { Sets } from './sets.ts'
 import type { Sort } from './sorts.ts'
@@ -125,6 +126,11 @@ for (const { id, days } of near) {
   const body = id.split('@')[0] as BodyId
   PHYSICAL[body] = { ...PHYSICAL[body], orbitDays: days, from: {} }
 }
+// They go around in step with the smaller body of their pair.
+for (const { id, of } of SPOTS) {
+  const { orbitDays, from } = PHYSICAL[of === 'moon' ? 'moon' : 'earth']!
+  PHYSICAL[id] = { orbitDays, from: { orbit: from.orbit } }
+}
 export const physical = (id: BodyId): Physical | undefined => PHYSICAL[id]
 /** For what somebody has just met. */
 export const learn = (id: BodyId, b: Physical) => { PHYSICAL[id] = b }
@@ -220,6 +226,12 @@ export class SolarSystem {
       if (moons.length) this.pulls.set(planet, moons.map((m) => ({ curve: this.curve(m), share: shareOf(m) })))
       const moon = moons.find((m) => shareOf(m) * orbitKm(m) > radiusOf(planet))
       if (moon) this.partners.set(planet, { moon, share: shareOf(moon) })
+    }
+    const [sun, earth, moon] = [physical('sun')!.gm!, physical('earth')!.gm!, physical('moon')!.gm!]
+    for (const { id, of, number, parent } of SPOTS) {
+      // For the Sun, Earth and the Moon count as one, and the curve of Earth is the way of their common center.
+      const way = this.legs.get(of === 'moon' ? 'moon' : 'earth')?.[0].curve
+      if (way) this.legs.set(id, [{ curve: new SpotCurve(id, number, way, of === 'moon' ? moon / (earth + moon) : (earth + moon) / (sun + earth + moon)), around: parent }])
     }
   }
 

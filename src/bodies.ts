@@ -4,10 +4,12 @@ import { CLOSE_STARS } from './center.ts'
 import list from './data/moons.json' with { type: 'json' } // also read by the build scripts
 import stars from './data/stars.json' with { type: 'json' }
 import type { SourceId } from './facts.ts'
+import type { Number5, PairId } from './lagrange.ts'
 import { RINGS } from './rings.ts'
 import { inSentence, moonName, tr } from './words.ts'
 
-export type Look = 'star' | 'planet' | 'moon' | 'probe' | 'hole'
+/** A spot is a place where nothing is. */
+export type Look = 'star' | 'planet' | 'moon' | 'probe' | 'hole' | 'spot'
 
 const planet = (name: string, rank: number, more = {}) => ({ name, kind: 'Planet', look: 'planet' as Look, rank, ...more })
 const dwarf = (name: string, more = {}) => ({ name, kind: 'Dwarf planet', look: 'planet' as Look, rank: 2.5, ...more })
@@ -46,6 +48,8 @@ interface Entry {
   deep?: boolean
   /** One of hundreds of moons of unknown size: a dot, with a marker only while it is chosen or pointed at. */
   dot?: boolean
+  /** Of an empty spot, how high a view of it with its two bodies is, km. */
+  view?: number
 }
 
 const TABLE = {
@@ -254,7 +258,32 @@ const bodyOf = ([id, b]: [string, Entry]): Body => ({
   wikipedia: `https://en.wikipedia.org/wiki/${b.article ?? b.name.replace(/ /g, '_')}`,
 })
 export const BODIES: Body[] = [...Object.entries<Entry>(TABLE), ...DOTS, ...SUNS, ...NEAREST].map(bodyOf)
-const BY_ID = new Map(BODIES.map((b) => [b.id, b]))
+
+/** An empty spot where something small goes around in step with two bodies, see lagrange.ts. */
+export type SpotId = `${PairId}-l${Number5}`
+export interface Spot extends Body {
+  id: SpotId
+  of: PairId
+  number: Number5
+}
+const spot = (of: PairId, number: Number5, where: string, rank: number, view: number): Spot => ({
+  ...bodyOf([`${of}-l${number}`, {
+    name: `L${number}`, called: of === 'moon' ? `the Moon’s L${number}` : `Earth’s L${number}`, kind: `Empty spot ${where}`, also: 'Lagrange point Lagrangian libration Nothing',
+    look: 'spot', rank, parent: of === 'moon' ? 'earth' : undefined, article: 'Lagrange_point', view,
+  }]),
+  // Both pairs have all five, and an address needs a name of its own.
+  key: `L${number} of ${of === 'moon' ? 'Earth and the Moon' : 'the Sun and Earth'}`, id: `${of}-l${number}`, of, number,
+})
+/** They are no bodies, so nothing that counts or draws those comes across them. */
+export const SPOTS: Spot[] = [
+  spot('moon', 1, 'between Earth and the Moon', 2.3, 1.1e6), spot('moon', 2, 'behind the Moon', 2.4, 1.3e6), spot('moon', 3, 'opposite the Moon', 2.1, 2.2e6),
+  spot('moon', 4, 'ahead of the Moon', 2.2, 1.3e6), spot('moon', 5, 'following the Moon', 2.2, 1.3e6),
+  spot('sun', 1, 'between the Sun and Earth', 2.7, 4.5e6), spot('sun', 2, 'beyond Earth', 2.8, 4.5e6), spot('sun', 3, 'on the far side of the Sun', 2.1, 7e8),
+  spot('sun', 4, 'ahead of Earth', 2.2, 5e8), spot('sun', 5, 'following Earth', 2.2, 5e8),
+]
+const SPOT_BY_ID = new Map<string, Spot>(SPOTS.map((s) => [s.id, s]))
+export const spotOf = (id: string) => SPOT_BY_ID.get(id)
+const BY_ID = new Map([...BODIES, ...SPOTS].map((b) => [b.id, b]))
 /** The stars without a name and the satellites that somebody has come across, see catalog.ts and satellites.ts. */
 export const MET: Body[] = []
 export function meet(star: Star, record: string) {

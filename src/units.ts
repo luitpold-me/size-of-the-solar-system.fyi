@@ -63,6 +63,8 @@ export function formatRange(from: number, to: number, digits: number) {
 
 export const formatSpeed = (kmS: number, digits = 4) => `${sig(unitsOf(kmS), digits)} ${us ? 'mi/s' : 'km/s'}`
 export const formatPush = (from: number, to: number, digits: number) => tr`from ${sig(unitsOf(from), digits)} to ${formatSpeed(to, digits)}`
+/** Weak pulls, in thousandths of a meter per second in each second. */
+export const formatPull = (kmS2: number) => (us ? `${sig((kmS2 / FOOT_KM) * 12, 3)} in/s²` : `${sig(kmS2 * 1e6, 3)} mm/s²`)
 /** Speeds that people know from the road. */
 export const formatHourly = (kmH: number) => (us ? tr`${n0.format(unitsOf(kmH))} mph` : `${n0.format(kmH)} km/h`)
 

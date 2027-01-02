@@ -1,6 +1,6 @@
 /** What stands on each shelf at a moment: in which order, and what beside each name. */
 import type { Thing } from './addresses.ts'
-import { called, info, isStar, moonsOf, starOf, type BodyId } from './bodies.ts'
+import { called, info, isStar, moonsOf, spotOf, starOf, type BodyId } from './bodies.ts'
 import { BORDERS, borderOf } from './borders.ts'
 import counts from './data/lists-count.json' with { type: 'json' }
 import { brightness, digitsOf, formatFar, lightYears } from './facts.ts'
@@ -8,6 +8,7 @@ import { FIGURES, figureOf, meaning } from './figures.ts'
 import { altitude, setsOf } from './orbits.ts'
 import { ringWidth, ringsOf } from './ring-parts.ts'
 import { SHELVES, countOf, shelfOf, type ShelfId } from './shelves.ts'
+import { FIVES, aboutSpot, fiveOf, pairOfSpot, spotsOf, type Five } from './spots.ts'
 import { AU_KM, LY_KM, physical, radiusOf, type SolarSystem } from './system.ts'
 import { dateAt } from './time.ts'
 import { formatKm, sig } from './units.ts'
@@ -227,6 +228,8 @@ const figureRow = (x: Thing): Row => ({ ...plain(x), about: meaning(figureOf(x.i
 const COUNTED = tr('The numbers say how many of their stars have a name.')
 const FROM_EARTH = tr('How far they are from Earth.')
 const ringRows = (planet: BodyId) => ringsOf(planet).map((r): Row => ({ to: r.id, name: r.name, value: ringWidth(r) }))
+/** The card of all five, and then one by one. */
+const spotRows = (five: Five): Row[] => [{ to: five.id, name: tr('All five at once') }, ...spotsOf(five.of).map((x): Row => ({ ...plain(x), about: aboutSpot(x.id).row }))]
 const only = (shelf: ShelfId, sections: Way['sections'], more: Partial<Way> = {}): Way[] => [{ id: 'all', name: shelfOf(shelf).name, count: countOf(shelfOf(shelf)), sections, ...more }]
 
 const WAYS: Record<ShelfId, Way[]> = {
@@ -285,6 +288,10 @@ const WAYS: Record<ShelfId, Way[]> = {
     { title: tr('Star clusters'), rows: partOf('galaxy', 'clusters').map(plain) },
     { title: tr('Around the black hole'), rows: partOf('galaxy', 'center').map(kindly) },
   ]),
+  spots: [
+    { id: 'all', name: tr('All'), count: countOf(shelfOf('spots')), sections: () => FIVES.map((five) => ({ title: tr(five.kind), rows: spotRows(five) })) },
+    ...FIVES.map((five): Way => ({ id: five.of, name: tr(five.kind), title: five.name, count: spotsOf(five.of).length, sections: () => [{ rows: spotRows(five) }] })),
+  ],
   borders: only('borders', () => [{ rows: BORDERS.map((b) => ({ ...kindly(b), about: b.where })) }]),
 }
 
@@ -357,6 +364,8 @@ export function around(id: Thing['id'], m: Moment): Section | null {
   const figure = star ? figureOf(`figure-${star.con.toLowerCase()}`) : figureOf(id)
   const some = (rows: Row[], place: Place, name: string) => (rows.length && wayOf(place).count > FEW + 1 ? [...rows.slice(0, FEW), { to: place, name, value: tr`List of ${wayOf(place).count}` }] : rows)
   if (figure) return { title: tr`Stars of ${figure.name}`, rows: some(starsIn(figure.id).map(starRow(m, lightOf)), { shelf: 'stars', way: figure.id }, tr('All its stars with a name')) }
+  const five = fiveOf(id) ?? (spotOf(id) && pairOfSpot(spotOf(id)!))
+  if (five) return { title: `${five.name}: ${tr(five.kind)}`, rows: spotRows(five) }
   const border = borderOf(id)
   const body = border ? border.planet : BODY_IDS.has(id) ? (id as BodyId) : undefined
   if (!body) return null
@@ -370,7 +379,8 @@ export function around(id: Thing['id'], m: Moment): Section | null {
   const rows = hole ? some(circling.map(plain), { shelf: 'galaxy' }, shelfOf('galaxy').every)
     : some(measured.map((x) => sized(x)), { shelf: 'moons', way: center }, tr('All its moons'))
   const rings: Row[] = shelfOf('rings').parts.filter((part) => part.id === center).map(({ name, all }) => ({ to: { shelf: 'rings', way: center }, name, value: tr`List of ${all.length}` }))
+  const spots: Row[] = center === 'earth' ? [{ to: { shelf: 'spots' }, name: shelfOf('spots').name, value: tr`List of ${countOf(shelfOf('spots'))}` }] : []
   const more = [...(center === 'earth' ? allOf('craft').filter((x) => isThere(x, m) && setsOf(x.id as BodyId, m.system)) : []), ...BORDERS.filter((b) => b.planet === center)].map(kindly)
-  return rows.length + more.length ? { title: tr`Around ${info(center).called ?? info(center).name}`, ...disks, rows: [...rows, ...rings, ...more] } : null
+  return rows.length + more.length ? { title: tr`Around ${info(center).called ?? info(center).name}`, ...disks, rows: [...rows, ...rings, ...spots, ...more] } : null
 }
 const BODY_IDS = new Set<string>(SHELVES.flatMap(({ parts }) => parts.flatMap(({ all }) => all.filter((x) => 'look' in x).map(({ id }) => id))))

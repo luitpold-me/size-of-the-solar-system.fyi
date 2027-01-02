@@ -120,6 +120,11 @@ interface SwingMeta extends Path {
   reachKm: number
 }
 
+/** For a place that follows from those of two bodies, see lagrange.ts. */
+interface SpotMeta extends Path {
+  kind: 'spot'
+}
+
 export interface EphemerisManifest {
   source: string
   retrieved: string
@@ -133,9 +138,9 @@ export type Part = 'first' | 'rest'
 
 /** A path through space that is known between two dates and nowhere else. */
 export abstract class Curve {
-  readonly meta: CurveMeta | SetsMeta | StraightMeta | SwingMeta
+  readonly meta: CurveMeta | SetsMeta | StraightMeta | SwingMeta | SpotMeta
 
-  constructor(meta: CurveMeta | SetsMeta | StraightMeta | SwingMeta) {
+  constructor(meta: CurveMeta | SetsMeta | StraightMeta | SwingMeta | SpotMeta) {
     this.meta = meta
   }
 

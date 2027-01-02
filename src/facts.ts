@@ -1,5 +1,5 @@
 import { figureOf } from './figures.ts'
-import { BODIES, called, info, isDeep, isProbe, isStar, moonsOf, satelliteOf, starOf, type BodyId, type ModelId, type Star } from './bodies.ts'
+import { BODIES, called, info, isDeep, isProbe, isStar, moonsOf, satelliteOf, spotOf, starOf, type BodyId, type ModelId, type SpotId, type Star } from './bodies.ts'
 import { OORT, SOUNDED, fieldOf, starsWithin, type Border } from './borders.ts'
 import type { Mark } from './galaxy.ts'
 import { CLOSE_STARS, HOLE, closeStarOf, type CloseStar } from './center.ts'
@@ -16,12 +16,14 @@ import { CAR } from './paces.ts'
 import { axesOf, bodyAxes, tiltOf } from './rotation.ts'
 import { SHAPES } from './shapes.ts'
 import { SUN_MAGNITUDE, kindOf, type Sort } from './sorts.ts'
+import { spotNotes } from './spots.ts'
+import { pullsAt } from './stone.ts'
 import { AU_KM, C_KM_S, dot, isPoint, length, LY_KM, outlineOf, physical, radiusOf, sub, unit, type SolarSystem } from './system.ts'
 import { PARSEC_LY } from './star-files.ts'
 import { pairOf, partnerOf } from './pairs.ts'
 import type { Straight } from './stars.ts'
 import { RANGE, dateAt, toUnix } from './time.ts'
-import { KM, formatHeat, formatKm, formatMass, formatRange, formatSides, formatSize, formatSpeed, n0, sig, trillions } from './units.ts'
+import { KM, formatHeat, formatKm, formatMass, formatPull, formatRange, formatSides, formatSize, formatSpeed, n0, sig, trillions } from './units.ts'
 import { dateIn, tr } from './words.ts'
 
 /** Every value on screen names its source. The type makes `source` mandatory. */
@@ -64,6 +66,14 @@ export const SOURCES = {
   satcat: { label: 'CelesTrak’s catalog of everything that is or was tracked in space', url: 'https://celestrak.org/satcat/search.php' },
   gcat: { label: 'General Catalog of Artificial Space Objects, McDowell 2020', url: 'https://planet4589.org/space/gcat' },
   satelliteModel: { label: 'The way of calculating the orbits of satellites, Vallado et al. 2006', url: 'https://doi.org/10.2514/6.2006-6753' },
+  lagrange: { label: 'What are Lagrange points?, NASA', url: 'https://science.nasa.gov/solar-system/resources/faq/what-are-lagrange-points' },
+  lagrangeStory: { label: 'Lagrange point', url: 'https://en.wikipedia.org/wiki/Lagrange_point' },
+  lagrangeList: { label: 'List of objects at Lagrange points', url: 'https://en.wikipedia.org/wiki/List_of_objects_at_Lagrange_points' },
+  queqiao: { label: 'Queqiao-1', url: 'https://en.wikipedia.org/wiki/Queqiao-1' },
+  dustClouds: { label: 'Kordylewski cloud', url: 'https://en.wikipedia.org/wiki/Kordylewski_cloud' },
+  dustSeen: { label: 'Dust at L5 of Earth and the Moon, Slíz-Balogh et al. 2019', url: 'https://arxiv.org/abs/1910.07471' },
+  earthTrojans: { label: 'Earth trojan', url: 'https://en.wikipedia.org/wiki/Earth_trojan' },
+  teapot: { label: 'Russell’s teapot', url: 'https://en.wikipedia.org/wiki/Russell%27s_teapot' },
   gm: { label: 'JPL DE440 masses', url: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc' },
   gravity: { label: 'NIST CODATA', url: 'https://physics.nist.gov/cgi-bin/cuu/Value?bg' },
   planets: { label: 'JPL planetary parameters', url: 'https://ssd.jpl.nasa.gov/planets/phys_par.html' },
@@ -1059,6 +1069,14 @@ export function borderNotes({ id, planet }: Border): Note[] {
 /** Which paper says how much the flat shape of a planet pulls. */
 const GRAVITY: Partial<Record<BodyId, SourceId>> = { jupiter: 'jupiterShape', saturn: 'saturnShape', uranus: 'uranusShape', neptune: 'neptuneShape' }
 
+/** What has Lagrange points nearby leads to them: to all of a pair, or for a spacecraft, to the one it circles. */
+const SPOTS_BY: Partial<Record<BodyId, Pick<Fact, 'label' | 'value' | 'list' | 'to'>>> = {
+  sun: { label: tr('Lagrange points'), value: tr('5 with Earth'), list: { shelf: 'spots', way: 'sun' } },
+  earth: { label: tr('Lagrange points'), value: tr('5 with the Sun, 5 with the Moon'), list: { shelf: 'spots', way: 'all' } },
+  moon: { label: tr('Lagrange points'), value: tr('5 with Earth'), list: { shelf: 'spots', way: 'moon' } },
+  webb: { label: 'L2', value: tr('The empty spot that it circles'), to: 'sun-l2' },
+}
+
 const WITH_DOTS = new Set(BODIES.filter((b) => b.dot).map((b) => b.parent))
 
 /** About a size that no telescope has measured. */
@@ -1139,6 +1157,7 @@ const closeNotes = ({ from }: CloseStar): Note[] => [
 ]
 
 export function noteOf(id: BodyId, system: SolarSystem): Note[] {
+  if (spotOf(id)) return spotNotes(id as SpotId)
   if (isStar(id)) return [...starNotes(id, system), ...(NOTES[id] ?? [])]
   if (isDeep(id)) return closeStarOf(id) ? closeNotes(closeStarOf(id)!) : HOLE_NOTES
   const more = NOTES[id] ?? []
@@ -1455,9 +1474,28 @@ function standsAt(id: BodyId, t: number, system: SolarSystem) {
 /** Whose axis is from another source than the length of a turn. */
 const AXIS_FROM: Partial<Record<BodyId, SourceId>> = { saturn: 'pck', haumea: 'haumeaMoons' }
 
+/** About an empty spot. */
+function spotFacts(id: SpotId, t: number, system: SolarSystem): Fact[] {
+  const { of } = spotOf(id)!
+  const far = system.distance(id, 'earth', t)
+  const { large, small, both } = pullsAt(id, t, system)
+  const other = of === 'moon' ? 'moon' : 'sun'
+  const from: SourceId[] = ['horizons', 'gm']
+  return [
+    { label: tr('From Earth'), value: formatKm(far), source: from, main: true, lead: tr('From Earth.') },
+    { label: tr('Light needs'), value: lightTime(far), source: [...from, 'light'], main: true, lead: tr`Light needs ${lightTime(far)}.` },
+    { label: of === 'moon' ? tr('From the Moon') : tr('From the Sun'), value: formatKm(system.distance(id, other, t)), source: from, main: true },
+    { label: tr('One orbit'), value: formatDuration(physical(id)!.orbitDays! * 86400), source: physical(id)!.from.orbit ? [physical(id)!.from.orbit!] : from },
+    { label: of === 'moon' ? tr('Pull of Earth') : tr('Pull of the Sun'), value: formatPull(length(large)), source: from },
+    { label: of === 'moon' ? tr('Pull of the Moon') : tr('Pull of Earth and the Moon'), value: formatPull(length(small)), source: from },
+    { label: tr('Both together'), value: formatPull(length(both)), source: from },
+  ]
+}
+
 /** What a card lists: what most people want to know, or `all` there is. */
 export function facts(id: BodyId, t: number, system: SolarSystem, all = true): Fact[] {
   if (isStar(id)) return starFacts(id, t, system, all)
+  if (spotOf(id)) return spotFacts(id as SpotId, t, system)
   if (isDeep(id)) return (info(id).parent ? closeStarFacts : holeFacts)(id, t, system, all)
   const out: Fact[] = []
   const add = (label: string, value: string, ...source: SourceId[]) => out.push({ label, value, source })
@@ -1501,6 +1539,7 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
     const { launched, by } = FLIGHTS[id]!
     const { model } = info(id)
     if (model) out.push(CRAFT[model].size)
+    if (SPOTS_BY[id]) out.push({ ...SPOTS_BY[id], source: ['lagrangeList'] })
     add(tr('Launched'), written(launched), by ?? 'horizons')
     const pass = PASSES[id]
     if (pass) {
@@ -1548,6 +1587,7 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
   }
   const moons = moonsOf(id).length
   if (moons > 2) out.push({ label: tr('Moons with a known orbit'), value: String(moons), source: ['satellites'], list: { shelf: 'moons', way: id } })
+  if (SPOTS_BY[id]) out.push({ ...SPOTS_BY[id], source: ['lagrange'] })
   const faint = FAINT_RINGS[id]
   if (faint) {
     out.push({ label: tr('Rings'), value: String(countRings(id)), source: faint.sources, list: { shelf: 'rings', way: id } })
