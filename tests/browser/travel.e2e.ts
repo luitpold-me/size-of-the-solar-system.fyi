@@ -11,8 +11,8 @@ async function speeds(page: Page, id: BodyId) {
   await page.evaluate((id) => window.app.select(id), id)
   await frames(page)
   await openDetails(page)
-  await page.locator('#panel').getByRole('button', { name: 'Plan a route' }).click()
-  if (!(await pace(page, 'On foot').isVisible())) await page.getByRole('button', { name: 'Compare all speeds' }).click()
+  await page.locator('#panel').getByRole('button', { name: 'Directions' }).click()
+  if (!(await pace(page, 'On foot').isVisible())) await page.locator('#panel summary', { hasText: 'Compare all speeds' }).click()
   await expect(pace(page, 'On foot')).toContainText(/\d/)
   await atRest(page)
 }
@@ -43,7 +43,7 @@ test('a flight stands at its goal with reduced motion, and goes with the card', 
   await page.keyboard.press('Enter')
   await expect(clock(page)).toContainText('Jul 14, 2029')
   await expect(clock(page)).toContainText('Paused')
-  await expect(page.locator('#title h1')).toContainText('from Earth to Mars')
+  await expect(page.locator('#panel h1')).toContainText('from Earth to Mars')
   await expect(flight(page)).toBeFocused()
   // Somewhere on the way, the dot shows where.
   await page.evaluate(() => window.app.setTime(window.app.t - 100))

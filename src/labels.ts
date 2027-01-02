@@ -258,7 +258,7 @@ export class Labels {
     this.lit.set(id, performance.now() + 1600)
   }
 
-  /** `picked` is what somebody has chosen, or both ends of a route. `titled` is what the large name leads to. */
+  /** `picked` is what somebody has chosen, or both ends of a route. `titled` is what the card is about. */
   update(places: Placement<LabelId>[], picked: readonly LabelId[], titled: LabelId | null, screen: Box, blocked: Box[], dt: number) {
     const most = ((screen.r - screen.l) * (screen.b - screen.t)) / AIR
     this.prepare(places.map(({ id }) => id))
@@ -323,7 +323,7 @@ export class Labels {
       }
       const enough = names.length >= (strangerOf(p.id) ? Math.min(FULL, most) : most) && about(p.id).rank < MAIN
       const steady = this.steady(p.id)
-      // A second name would only repeat the large one.
+      // A second name would only repeat the one on the card.
       const named = isActive || (p.id !== titled && this.names && (!enough || steady))
       let best: ReturnType<typeof place> | null = named && !p.name && !passed.has(p) && (isActive || !enough) ? place(item.spot) : null
       const spots = about(p.id).rank >= MAIN ? MORE_SPOTS : SPOTS

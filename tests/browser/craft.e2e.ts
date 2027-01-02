@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import type { BodyId } from '../../src/bodies.ts'
 import { brightness, expect, frames, goTo, place, start, test } from './app.ts'
 
-const up = (page: Page) => page.locator('#title .path')
+const up = (page: Page) => page.locator('#panel .path')
 const height = (page: Page) => page.evaluate(() => window.app.camera.height)
 /** From the eye to its middle, km. */
 const distance = (page: Page, id: BodyId) => page.evaluate((id) => {
@@ -85,7 +85,7 @@ for (const [id, model, date] of DATES) test(`the model of ${id} comes, with the 
 test('others have no such button', async ({ page }) => {
   await start(page, 'free')
   await goTo(page, 'roadster')
-  await expect(page.locator('#title .details')).toBeVisible()
+  await expect(page.locator('#panel .act')).toBeVisible()
   await expect(up(page)).toHaveCount(0)
 })
 

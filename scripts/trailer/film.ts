@@ -19,7 +19,7 @@ declare global {
   interface Window {
     /** Read by the app, see `CHANGES` in build-trailer.ts. */
     filmBoxes: Box[]
-    /** Whether the title is there. Without it, what it names has its small name too. */
+    /** Whether the card is there. Without it, what it is about has its small name too. */
     filmTitle: boolean
     /** How strong the orbits of ISS and Hubble are at least, 0 to 1. */
     filmLoops: number
@@ -178,7 +178,7 @@ const orion: Shot = {
     opacity('bar', 0)
     opacity('ruler', 0)
   },
-  pointer: [{ s: CUTS.orion[0] - 1, to: '#title .act > button:not(.details)' }, { s: CUTS.orion[0] + 0.35, to: '#title .act > button:not(.details)', press: true }],
+  pointer: [{ s: CUTS.orion[0] - 1, to: '#panel .act > button' }, { s: CUTS.orion[0] + 0.35, to: '#panel .act > button', press: true }],
 }
 
 const LY = 9.4607304725808e12

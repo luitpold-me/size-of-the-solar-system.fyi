@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test'
 import { expect, frames, place, start, test, title } from './app.ts'
 
-/** The page begins with a view from an angle, and whatever has the large name can be let go of. */
+/** The page begins with a view from an angle, and whatever the card is about can be let go of. */
 
-const name = (page: Page) => page.locator('#title')
+const card = (page: Page) => page.locator('#panel')
 const label = (page: Page, text: string) => page.getByRole('button', { name: text, exact: true }).and(page.locator('.label'))
-/** Marks around what has the large name. */
+/** Marks around what the card is about. */
 const brackets = (page: Page) => page.locator('.leaders .brackets')
 /** A point with nothing near it. */
 const empty = (page: Page) => page.evaluate(() => {
@@ -32,13 +32,13 @@ test('the first view is the free one, from an angle, and nothing asks to be put 
   }
 })
 
-test('a click beside everything takes away the name of what the view shows, until it shows something else', async ({ page }) => {
+test('a click beside everything closes the card about what the view shows, until somebody goes somewhere', async ({ page }) => {
   await start(page, 'first')
   await expect(title(page)).toHaveText('Solar System')
   await expect(brackets(page)).toBeVisible()
   const [x, y] = await empty(page)
   await page.mouse.click(x, y)
-  await expect(name(page)).toBeHidden()
+  await expect(card(page)).toBeHidden()
   await expect(brackets(page)).toBeHidden()
   // The ruler still says where that is.
   await expect(page.getByRole('button', { name: 'System' })).toHaveAttribute('aria-current', 'true')
@@ -49,14 +49,12 @@ test('a click beside everything takes away the name of what the view shows, unti
   await page.mouse.up()
   await page.mouse.wheel(0, 200)
   await frames(page, 30)
-  await expect(name(page)).toBeHidden()
-  // Among the stars, there is another name, and that can go too.
+  await expect(card(page)).toBeHidden()
+  // Nor among the stars.
   await page.getByRole('slider', { name: 'Zoom' }).press('End')
-  await expect(title(page)).toHaveText('Milky Way')
-  await page.keyboard.press('Escape')
-  await expect(name(page)).toBeHidden()
-  await expect(page.locator('#menu')).toBeHidden()
-  // And whoever asks for the system gets its name again.
+  await frames(page, 30)
+  await expect(card(page)).toBeHidden()
+  // And whoever asks for the system gets its card again.
   await page.keyboard.press('h')
   await expect(title(page)).toHaveText('Solar System')
 })
@@ -66,31 +64,37 @@ test('what is chosen can be let go of where it is, and at its name', async ({ pa
   await label(page, 'Neptune').click()
   await expect(title(page)).toHaveText('Neptune')
   await expect(page).toHaveURL(/\/neptune\/$/)
-  // On a wide screen, its details came along. The first click closes them and leaves the name.
+  await frames(page, 30)
+  // The first click closes its card. The marks say that it is still chosen, and its small name is back.
   const [c, d] = await empty(page)
   await page.mouse.click(c, d)
-  await expect(page.locator('#panel')).toBeHidden()
-  await expect(title(page)).toHaveText('Neptune')
+  await expect(card(page)).toBeHidden()
+  await expect(brackets(page)).toBeVisible()
+  await expect(label(page, 'Neptune')).toBeVisible()
+  await expect(page).toHaveURL(/\/neptune\/$/)
   await frames(page, 30)
+  // A click on it opens the card again, and two beside it let go.
   const { x, y } = await place(page, 'neptune')
   await page.mouse.click(x, y)
-  await expect(name(page)).toBeHidden()
-  await expect(page).toHaveURL(/fyi\/$|:\d+\/$/)
+  await expect(title(page)).toHaveText('Neptune')
+  await page.mouse.click(c, d)
+  await expect(card(page)).toBeHidden()
+  await page.mouse.click(c, d)
+  await expect(brackets(page)).toBeHidden()
   // To zoom in on it is no choice.
   await page.mouse.move(x, y)
   await page.mouse.wheel(0, -200)
   await frames(page, 30)
-  await expect(name(page)).toBeHidden()
+  await expect(card(page)).toBeHidden()
   await page.mouse.click(x, y)
   await expect(title(page)).toHaveText('Neptune')
   // What keeps its small name while it is chosen.
   await page.keyboard.press('h')
   await page.getByRole('button', { name: 'Stars we see' }).click()
   await expect(title(page)).toHaveText('Stars we can see')
-  await page.keyboard.press('Escape')
   const [a, b] = await empty(page)
   await page.mouse.click(a, b)
-  await expect(name(page)).toBeHidden()
+  await expect(card(page)).toBeHidden()
 })
 
 test('a double click on a name is one choice, and the keyboard goes on after letting go', async ({ page }) => {
@@ -99,38 +103,40 @@ test('a double click on a name is one choice, and the keyboard goes on after let
   await expect(title(page)).toHaveText('Neptune')
   await frames(page, 30)
   await expect(title(page)).toHaveText('Neptune')
-  // First the details, then the name.
+  // First the card closes, then the choice goes.
   await page.keyboard.press('Escape')
-  await expect(title(page)).toHaveText('Neptune')
+  await expect(card(page)).toBeHidden()
+  await expect(brackets(page)).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(name(page)).toBeHidden()
+  await expect(brackets(page)).toBeHidden()
   await label(page, 'Neptune').focus()
   await page.keyboard.press('Enter')
   await expect(title(page)).toHaveText('Neptune')
-  // At the title, one step before its buttons.
-  await expect(page.locator('#title')).toBeFocused()
+  // At the card, one step before its buttons.
+  await expect(card(page)).toBeFocused()
   await page.keyboard.press('Escape')
-  await expect(page.locator('#panel')).toBeHidden()
-  await page.getByRole('button', { name: 'Details' }).focus()
-  await page.keyboard.press('Escape')
-  await expect(name(page)).toBeHidden()
-  // Back to where it came from, or else to the way to something new.
+  await expect(card(page)).toBeHidden()
+  // Back to where it came from.
   await expect(label(page, 'Neptune')).toBeFocused()
-  await page.keyboard.press('h')
-  await expect(title(page)).toHaveText('Solar System')
+  await page.keyboard.press('Escape')
+  await expect(brackets(page)).toBeHidden()
+})
+
+test('whoever closes the first card by keyboard goes on at the way to something new', async ({ page }) => {
+  await start(page, 'first')
   await page.getByRole('button', { name: 'Take a tour' }).focus()
   await page.keyboard.press('Escape')
-  await expect(name(page)).toBeHidden()
+  await expect(card(page)).toBeHidden()
   await expect(page.locator('#find-button')).toBeFocused()
 })
 
-test('going back shows the name of a place again', async ({ page }) => {
+test('going back shows the card of a place again', async ({ page }) => {
   await start(page, 'first')
   await label(page, 'Neptune').click()
   await expect(title(page)).toHaveText('Neptune')
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
-  await expect(name(page)).toBeHidden()
+  await expect(brackets(page)).toBeHidden()
   await page.goBack()
   await expect(title(page)).toHaveText('Solar System')
 })
@@ -155,9 +161,7 @@ for (const width of [390, 1280]) {
     const lefts = (selector: string) => page.locator(selector).evaluateAll((all) => [...new Set(all.filter((el) => el.checkVisibility()).map((el) => Math.round(el.getBoundingClientRect().left)))])
     await page.evaluate(() => window.app.startRide('earth'))
     await expect(title(page)).toHaveText('Sunlight to Earth')
-    // On a phone, the way back is not in this line, but on the edge.
-    const phone = width < 941
-    expect(await lefts(`#title > :not(.grip${phone ? ', .back' : ''}), #title .act > :first-child`)).toHaveLength(1)
+    expect(await lefts('#panel h1, #panel .first > *')).toHaveLength(1)
     await page.keyboard.press('l')
     // The words of a row, and the heading above.
     expect(await page.evaluate(() => [...document.querySelectorAll('#panel h1, #panel .pick b')].filter((el) => el.checkVisibility()).map((el) => {

@@ -16,7 +16,7 @@ const CHANGES: [file: string, from: string | RegExp, to: string][] = [
   ['/src/scene.ts', 'antialias: devicePixelRatio < 2', 'antialias: true'],
   ['/src/sky.ts', 'const lineDots = () => Math.min(2, devicePixelRatio)', 'const lineDots = () => devicePixelRatio'],
   ['/src/main.ts', 'const screenPx = (px: number) => px * Math.min(2, devicePixelRatio)', 'const screenPx = (px: number) => px * devicePixelRatio'],
-  ['/src/main.ts', 'titled(), screen, [...taken, ...lead.boxes], dt)', 'window.filmTitle ? titled() : null, screen, [...taken, ...lead.boxes, ...window.filmBoxes], dt)'],
+  ['/src/main.ts', 'titled(), screen, [...taken, ...brackets.boxes], dt)', 'window.filmTitle ? titled() : null, screen, [...taken, ...brackets.boxes, ...window.filmBoxes], dt)'],
   ['/src/sound.ts', 'this.start(LATE,', 'window.filmSounds.push([name, up])\n    this.start(LATE,'],
   // Names and lines that fade in when the film wants them.
   ['/src/main.ts', '1.3 + 2 * loop.full, 0, true, f)', '(1.3 + 2 * loop.full) * Math.max(window.filmLoops, aids), 0, true, f)'],
@@ -70,8 +70,8 @@ async function open(shot: ShotName, viewport = WINDOW): Promise<Page> {
   }, shot === 'galaxy')
   await page.goto(address + LINKS[shot])
   await page.waitForFunction(() => window.app?.complete)
-  // The details open by themselves with whatever a link has chosen. In the film, only Saturn has them.
-  if (await page.locator('#panel').isVisible()) await page.locator('#panel .close').click()
+  // The card opens by itself with whatever a link has chosen. In the film, only Saturn and Orion have one.
+  if (shot !== 'orion' && await page.locator('#panel').isVisible()) await page.locator('#panel > .close').click()
   await page.evaluate(async ([file, shot]) => {
     const film: Film = await import(/* @vite-ignore */ file)
     Object.assign(window, { film })

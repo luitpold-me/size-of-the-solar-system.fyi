@@ -12,7 +12,7 @@ test('a screen reader hears what others see pass by', async ({ page }) => {
   await page.keyboard.press('n')
   await expect(lines).toHaveText([new RegExp(String(new Date().getUTCFullYear())), 'Real time'])
   await page.evaluate(() => window.app.startRide('mars'))
-  await expect(page.locator('#title')).toContainText('Sunlight to Mars')
+  await expect(page.locator('#panel')).toContainText('Sunlight to Mars')
   // Venus is 5.9 to 6.1 light-minutes from the Sun, and Earth 8.2 to 8.5.
   await page.evaluate(() => window.app.setTime(window.app.t + 7 / 1440))
   await expect(lines.last()).toHaveText(/^Orbit of Venus, after (5 min 5\d|6 min \d+) s\. $/)

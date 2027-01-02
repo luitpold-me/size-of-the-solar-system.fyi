@@ -10,31 +10,35 @@ import { dot, physical, unit } from '../../src/system.ts'
 import { atRest, brightness, closeMenu, copyLink, expect, eyeFrom, frames, goTo, length, listenToClipboard, openDetails, openMenu, place, search, start, sub, test, title, yellow } from './app.ts'
 
 const label = (page: Page, name: string) => page.locator(`#labels .label:text-is("${name}")`)
-const words = (page: Page) => page.locator('#title')
+const words = (page: Page) => page.locator('#panel')
 const LY = 9.4607304725808e12
 const ORION = ['betelgeuse', 'rigel', 'bellatrix', 'saiph', 'alnitak', 'alnilam', 'mintaka'].map((id) => `star-${id}` as const)
 
-/** Where a star stands on the screen, calculated from its place in space, and whether that is in the part above the words, or beside them on a low screen. */
+/** Where a star stands on the screen, calculated from its place in space, and whether that is in the part above the card, or beside it on a wide screen. */
 const spots = (page: Page, ids: readonly string[]) => page.evaluate((ids) => {
   const { app } = window
   const { right, up, forward } = app.camera.basis()
   const [eye, dot] = [app.eye(), (a: readonly number[], b: readonly number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]]
-  // The middle of the free part of the screen, from any object that has a name.
-  const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
-  const [phone, low] = [innerWidth <= 600, innerHeight < 500]
-  // On a wide screen, the details lie open on the right.
-  const beside = !phone && !low && box('#panel').width > 0
-  const [left, end, top, bottom] = [low ? box('#title').right : 0, beside ? box('#panel').left : innerWidth, box('#bar').bottom, low ? box('#scale').top : box('#title h1').top]
-  return ids.map((id) => {
+  const aside = (id: string) => {
     const v = app.system.position(id as 'sun', app.t).map((x, i) => x - eye[i])
     const px = innerHeight / (2 * app.camera.tan * dot(v, forward))
-    const [x, y] = [(left + end) / 2 + dot(v, right) * px, (top + bottom) / 2 - dot(v, up) * px]
-    return { x, y, free: dot(v, forward) > 0 && x > left && x < end && y > top && y < bottom }
+    return { x: dot(v, right) * px, y: -dot(v, up) * px, ahead: dot(v, forward) > 0 }
+  }
+  // The middle of the view, from any object that the page has a place for.
+  const known = app.places.find(({ id, visible }) => visible && aside(id).ahead)!
+  const [cx, cy] = [known.x - aside(known.id).x, known.y - aside(known.id).y]
+  const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+  const phone = innerWidth <= 600
+  const [end, top, bottom] = [!phone && box('#panel').width > 0 ? box('#panel').left : innerWidth, box('#bar').bottom, phone ? box('#panel').top : box('#scale').top]
+  return ids.map((id) => {
+    const at = aside(id)
+    const [x, y] = [cx + at.x, cy + at.y]
+    return { x, y, free: at.ahead && x > 0 && x < end && y > top && y < bottom }
   })
 }, ids)
 /** From a star that is seen up close, step by step out to where the Sun is beside it. */
 async function outToSun(page: Page) {
-  const go = page.locator('#title .act > button:not(.details)').first()
+  const go = page.locator('#panel .act > button').first()
   await expect(go).toHaveText(/Zoom out to the Sun|Both stars/)
   if ((await go.innerText()) === 'Both stars') await go.click()
   await expect(go).toHaveText('Zoom out to the Sun')
@@ -52,7 +56,6 @@ test('a star is found by its names, and a link leads back to it', async ({ page 
   await expect(words(page)).toContainText('4.34')
   await openDetails(page)
   await expect(page.locator('#panel')).toContainText('The light we see left it')
-  await page.keyboard.press('Escape')
   // Its neighbors have names that open their cards.
   await outToSun(page)
   await label(page, 'Sun').click()
@@ -253,7 +256,7 @@ test('a star without a name opens when somebody points at its dot, and there is 
   }
   expect(numbered).toContain(met)
   await expect(title(page)).toHaveText(met)
-  await expect(words(page)).toContainText('light-years from Earth')
+  await expect(words(page)).toContainText('From Earth')
 })
 
 test('the search says that the stars without a name are still on their way, and shows them once they are there', async ({ page }) => {
@@ -338,7 +341,7 @@ test('two stars of a pair circle each other, each with its name and card', async
   await frames(page, 20)
   await expect(label(page, 'Sirius')).toBeVisible()
   // One button leads from the pair out to the Sun, and from there to the star and out again.
-  const go = page.locator('#title .act > button:not(.details)').first()
+  const go = page.locator('#panel .act > button').first()
   await expect(go).toHaveText('Zoom out to the Sun')
   await go.click()
   await expect(label(page, 'Sun')).toBeVisible()
@@ -380,9 +383,9 @@ test('the card of a star leads to how long it would take to get there', async ({
   await start(page)
   await search(page, 'proxima centauri')
   await openDetails(page)
-  await page.locator('#panel').getByRole('button', { name: 'Plan a route' }).click()
+  await page.locator('#panel').getByRole('button', { name: 'Directions' }).click()
   await expect(title(page)).toHaveText(/^Walking\sfrom Earth\sto Proxima Centauri\stakes 9\d\d million years\.$/)
-  await page.getByRole('button', { name: 'Compare all speeds' }).click()
+  await page.locator('#panel summary', { hasText: 'Compare all speeds' }).click()
   await expect(page.locator('#panel')).toContainText(/At light speed299,792 km\/s4\.2\d+ years/)
   await expect(page.locator('#panel')).toContainText(/Like Parker Solar Probe191 km\/s.*6,6\d0 years/)
   await expect(page.locator('#panel')).not.toContainText('Next good launch')
@@ -413,7 +416,7 @@ test('a constellation looks as from Earth, falls apart, and comes together again
   await page.keyboard.press('Escape')
   await expect(page.locator('#panel')).toBeHidden()
   await page.keyboard.press('Escape')
-  await expect(page.locator('#title')).toBeHidden()
+  await expect(page.locator('#panel')).toBeHidden()
 })
 
 test('among the planets, no other star has a name or gets in the way of a click', async ({ page }) => {
@@ -540,10 +543,10 @@ test('links keep a constellation, from Earth and pulled apart', async ({ page })
 test('an option draws all constellations with their names, and a name opens the card', async ({ page }) => {
   await start(page)
   await search(page, 'orion')
-  // Its details, and then its name.
+  // First its card, and then what is chosen.
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
-  await expect(page.locator('#title')).toBeHidden()
+  await expect(page.locator('#panel')).toBeHidden()
   await expect(label(page, 'Orion')).toHaveCount(0)
   await openMenu(page, 'Layers')
   await page.getByRole('switch', { name: 'Constellations' }).click()
@@ -718,8 +721,8 @@ test('the Milky Way stands behind the stars where it belongs, and can be switche
       const { right, up, forward } = camera.basis()
       const [a, b, c] = [right, up, forward].map((axis) => axis[0] * to[0] + axis[1] * to[1] + axis[2] * to[2])
       const px = innerHeight / 2 / camera.tan
-      // The middle of the view: on a wide screen a little to the right, because of the words.
-      const [cx, cy] = [innerWidth * 0.55, innerHeight / 2]
+      // The middle of the view: of what the card leaves free.
+      const [cx, cy] = [(document.querySelector('#panel')!.getBoundingClientRect().left || innerWidth) / 2, innerHeight / 2]
       return [0, -14, 14].map((aside) => [cx + (a / c) * px + Math.tan(aside * rad) * px, cy - (b / c) * px] as [number, number])
     }, [ra, dec])
     await frames(page)
@@ -752,11 +755,10 @@ test('the Milky Way from outside has its glow, its dots, and a card, and the way
   await expect(page).toHaveURL(/\/perseus-arm\/$/)
   await openDetails(page)
   await expect(page.locator('#panel')).toContainText('Measured places in it41')
-  await page.keyboard.press('Escape')
-  await page.locator('#title').getByRole('button', { name: 'Milky Way' }).click()
+  await page.locator('#panel').getByRole('button', { name: 'Milky Way' }).click()
   await expect(title(page)).toHaveText('Milky Way')
-  // Closes the details, then lets go of the galaxy, then opens the menu.
-  for (let i = 0; i < 3; i++) await page.keyboard.press('Escape')
+  // Closes the card, then lets go of the galaxy.
+  for (let i = 0; i < 2; i++) await page.keyboard.press('Escape')
   await openMenu(page, 'Layers')
   await page.getByRole('switch', { name: 'Invisible borders' }).click()
   await page.keyboard.press('Escape')
@@ -834,7 +836,9 @@ test('the line of the chosen arm stands out, and coming close to something lets 
   expect(await light('trace-perseus')).toBeGreaterThan(1.4 * await light('trace-outer'))
   await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > *, main > *')) el.style.opacity = '' })
   await page.keyboard.press('1')
-  await page.mouse.move(700, 300)
+  await frames(page, 5)
+  const close = await place(page, 'sun')
+  await page.mouse.move(close.x, close.y)
   await expect(async () => {
     await page.mouse.wheel(0, -400)
     await expect(title(page)).not.toHaveText('Perseus Arm', { timeout: 200 })
@@ -950,7 +954,7 @@ test('from the whole galaxy, the way leads to the black hole in its center, and 
   await page.getByRole('button', { name: 'To the center' }).click()
   await expect(title(page)).toHaveText('Sagittarius A*')
   // Up close at once, like the Sun. One button leads out to the surrounding stars, then to the Sun, and back in.
-  const step = page.locator('#title .act > button:not(.details)').first()
+  const step = page.locator('#panel .act > button').first()
   await expect(step).toHaveText('Surrounding stars')
   await step.click()
   for (const name of ['S2', 'S38', 'S9']) await expect(label(page, name)).toBeVisible()
@@ -981,9 +985,9 @@ test('from the whole galaxy, the way leads to the black hole in its center, and 
   await expect(title(page)).toHaveText('S2')
   await expect(label(page, 'Sagittarius A*')).toBeVisible()
   await openDetails(page)
-  await expect(page.locator('#panel')).toContainText('One orbit16.1 years')
+  await expect(page.locator('#panel')).toContainText('One orbit takes 16.1 years.')
   // Close to the black hole, the star still holds the camera, so its orbit is what shows now.
-  await expect(page.locator('#title').getByRole('button', { name: 'Zoom out to the Sun' })).toBeVisible()
+  await expect(page.locator('#panel').getByRole('button', { name: 'Zoom out to the Sun' })).toBeVisible()
   const from = () => page.evaluate(() => { const { system, t } = window.app; return system.distance('sgra-s2' as never, 'sgra', t) })
   await page.evaluate(() => window.app.setTime(6713))
   await expect.poll(from).toBeLessThan(18e9)

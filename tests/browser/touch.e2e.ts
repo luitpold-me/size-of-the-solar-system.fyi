@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { closeMenu, expect, eyeFrom, frames, goTo, length, look, openDetails, openSources, place, search, start, sub, test, title } from './app.ts'
+import { expect, eyeFrom, frames, goTo, length, look, openDetails, openSources, place, search, start, sub, test, title } from './app.ts'
 
 // Only Chromium lets a test place real fingers.
 test.skip(({ browserName }) => browserName !== 'chromium')
@@ -66,7 +66,7 @@ test('a pinch on the controls never enlarges the page', async ({ page }) => {
     await fingers(page, [[x - 15, y], [x + 15, y]], [[x - 120, y], [x + 120, y]])
     expect(await zoomed(), selector).toBe(1)
   }
-  for (const s of ['.label:visible', '#time-button', '#layers-button', '#scale .flag p', '#title h1']) await pinchOn(s)
+  for (const s of ['.label:visible', '#time-button', '#layers-button', '#scale .flag p', '#panel h1']) await pinchOn(s)
   await page.evaluate(() => window.app.select('earth'))
   await openDetails(page)
   await frames(page, 20)
@@ -184,20 +184,31 @@ for (const mode of ['top', 'free'] as const) {
 }
 
 for (const mode of ['top', 'free'] as const) {
-  test(`a tap beside the chosen object, or on it, lets go of it in the ${mode} view`, async ({ page }) => {
+  test(`a tap on the chosen object closes and opens its card, and two taps beside it let go of it in the ${mode} view`, async ({ page }) => {
     await start(page, mode)
     const tap = async (at: [number, number]) => fingers(page, [at], [at], 0)
-    for (const where of ['beside', 'on it']) {
+    for (const where of ['on it', 'beside']) {
       await visit(page, 'saturn')
-      const { x, y, radius } = await place(page, 'saturn')
-      await tap(where === 'beside' ? await emptyPoint(page) : [x, y])
+      const { x, y } = await place(page, 'saturn')
+      const at = where === 'beside' ? await emptyPoint(page) : [x, y] as Point
+      await tap(at)
+      await expect(page.locator('body'), where).toHaveClass(/\bshut\b/)
+      expect(await page.evaluate(() => window.app.chosen), where).toBe('saturn')
+      await frames(page, 60)
+      const moved = await place(page, 'saturn')
+      // With its card closed, it stands lower, and its moons with it.
+      await tap(where === 'beside' ? await emptyPoint(page) : [moved.x, moved.y])
+      if (where === 'on it') {
+        await expect(page.locator('body'), where).not.toHaveClass(/\bshut\b/)
+        expect(await page.evaluate(() => window.app.chosen), where).toBe('saturn')
+        continue
+      }
       await expect.poll(() => page.evaluate(() => window.app.chosen), { message: where }).toBe(null)
-      // It is still what the view shows, and the box stays as it is.
+      // It is still what the view shows, and its name stays.
       await expect(title(page), where).toHaveText('Saturn')
-      await expect(page.locator('body'), where).not.toHaveClass(/\blow\b/)
       // The view stays where it is.
       const after = await place(page, 'saturn')
-      expect(Math.hypot(after.x - x, after.y - y, after.radius - radius), where).toBeLessThan(2)
+      expect(Math.hypot(after.x - moved.x, after.y - moved.y, after.radius - moved.radius), where).toBeLessThan(2)
     }
     // Another tap chooses it again, and one on something else goes there.
     const { x, y } = await place(page, 'saturn')
@@ -206,6 +217,9 @@ for (const mode of ['top', 'free'] as const) {
     // A constellation is no object that could be tapped again.
     await search(page, 'orion')
     await expect(title(page)).toHaveText('Orion')
+    await frames(page, 60)
+    await tap(await emptyPoint(page))
+    await expect(page.locator('body')).toHaveClass(/\bshut\b/)
     await frames(page, 60)
     await tap(await emptyPoint(page))
     await expect(title(page)).not.toHaveText('Orion')
@@ -217,7 +231,7 @@ test('a tap beside a ride does not end it', async ({ page }) => {
   await page.evaluate(() => window.app.startRide('neptune'))
   await expect(title(page)).toHaveText('Sunlight to Neptune')
   // Until the Sun is no longer all around.
-  for (let i = 0; i < 3; i++) await page.locator('#title').getByRole('button', { name: 'Faster' }).tap()
+  for (let i = 0; i < 3; i++) await page.locator('#panel').getByRole('button', { name: 'Faster' }).tap()
   let beside: Point = [0, 0]
   await expect(async () => { beside = await emptyPoint(page) }).toPass()
   await fingers(page, [beside], [beside], 0)
@@ -311,7 +325,7 @@ test('on a phone, whatever leads somewhere closes the details, which cover every
   await page.evaluate(() => window.app.select('saturn'))
   await openDetails(page)
   await page.locator('#panel').getByRole('button', { name: 'Send a flash' }).tap()
-  await expect(page.locator('#panel')).toBeHidden()
+  await expect(page.locator('#panel')).not.toHaveClass(/\bwhole\b/)
   await expect(title(page)).toHaveText('Flash from Saturn')
 })
 
@@ -420,7 +434,7 @@ test('details on a phone close on the way back, and stay when light arrives', as
   await page.evaluate(() => window.app.select('saturn'))
   await openDetails(page)
   await page.goBack()
-  await expect(page.locator('#panel')).toBeHidden()
+  await expect(page.locator('body')).toHaveClass(/\bshut\b/)
   await expect(title(page)).toHaveText('Earth')
 
   await page.evaluate(() => window.app.startRide('moon'))
@@ -431,10 +445,9 @@ test('details on a phone close on the way back, and stay when light arrives', as
   await page.evaluate(() => window.app.setTime(window.app.t + 530 / 86400))
   await expect(page.locator('#status')).toContainText('this light reaches the Moon')
   await expect(title(page)).toHaveText('Sources')
-  // The arrow leads to where this list was opened, and from there out of the menu.
+  // Closing the list leads to what goes on in space, and not to the menu.
   await page.locator('#panel .close').tap()
-  await expect(page.locator('#menu h1')).toHaveText('Menu')
-  await closeMenu(page)
+  await expect(page.locator('#menu')).toBeHidden()
   await expect(title(page)).toHaveText('Moon')
 })
 
@@ -450,7 +463,7 @@ test('the way back to the middle keeps clear of the ruler and of the other butto
     await fingers(page, [[80, 200]], [[300, 320]])
     await expect(center).toBeVisible()
     const box = (await center.boundingBox())!
-    for (const other of await page.locator('#title, #scale .flag p, #scale .stop:not(.out), #layers-button').filter({ visible: true }).all()) {
+    for (const other of await page.locator('#panel, #scale .flag p, #scale .stop:not(.out), #layers-button').filter({ visible: true }).all()) {
       // Folded up, the ruler has no stops.
       if (await other.evaluate((el) => el.matches('.small .stop'))) continue
       const b = (await other.boundingBox())!
