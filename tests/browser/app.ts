@@ -156,6 +156,11 @@ export async function openMenu(page: Page, part: 'Tours' | 'Music' | 'Settings' 
   }
   if (!(await menu.isVisible()) || (await menu.locator('.looks').isVisible())) await page.click('#menu-button')
   if (await menu.locator('.back').isVisible()) await menu.locator('.back').click()
+  // On a phone, no arrow leads back to the list.
+  else if (!(await menu.locator('[data-section="Settings"]').isVisible())) {
+    await page.keyboard.press('Escape')
+    await page.click('#menu-button')
+  }
   if (part === 'Music') await menu.locator('[data-section="Settings"]').click()
   await menu.locator(`[data-section="${part}"]`).click()
 }
@@ -173,8 +178,8 @@ export async function closeMenu(page: Page) {
   while (await menu.isVisible()) await page.keyboard.press('Escape')
 }
 
-/** The largest words on the screen. While something is open, they are at its top. */
-export const title = (page: Page) => page.locator('#panel h1:visible, body:not(:has(#panel h1:visible)) #title h1:visible').first()
+/** What the card is about. */
+export const title = (page: Page) => page.locator('#panel h1')
 /** Picks a way to look at space. The map and the 3D view are among the layers, the sizes in the menu, and the tilted view has only a key. */
 export async function look(page: Page, way: 'top' | 'iso' | 'free' | 'row') {
   if (way === 'iso') return page.keyboard.press('2')
@@ -186,22 +191,19 @@ export async function look(page: Page, way: 'top' | 'iso' | 'free' | 'row') {
   await page.locator(`#menu [data-mode="${way}"]`).click()
   await page.click('#layers-button')
 }
-/** On a phone, only the name may be left. A tap on it brings its buttons, and they stay until somebody touches space. */
+/** On a phone, only the name may be left. A tap on it brings the rest up to the buttons. */
 export async function unfold(page: Page) {
   await expect(async () => {
-    if (await page.locator('body.low').count()) await page.locator('#title h1').click({ timeout: 2000 })
-    await expect(page.locator('body.low')).toHaveCount(0)
+    if (await page.locator('body.shut').count()) await page.locator('#panel h1').click({ timeout: 2000 })
+    await expect(page.locator('body.shut')).toHaveCount(0)
   }).toPass({ timeout: 20_000 })
 }
-/** Opens the details of what the title names. They stay open for what is chosen next. On a wide screen they open by themselves with whatever is chosen. */
+/** Brings up all of the card. On a wide screen, all of it is there with whatever is chosen. */
 export async function openDetails(page: Page) {
-  const details = page.locator('#title .details')
-  // On a phone, there may be only the name, and a tap on that brings the button.
+  await unfold(page)
   await expect(async () => {
-    if (await page.locator('#panel').isVisible() && (await details.getAttribute('aria-expanded')) === 'true') return
-    if (await page.locator('body.low').count()) await page.locator('#title h1').click({ timeout: 2000 })
-    await details.click({ timeout: 5000 })
-    await expect(page.locator('#panel')).toBeVisible({ timeout: 2000 })
+    if (await page.locator('#panel .grip').isVisible() && (await page.locator('#panel .grip').getAttribute('aria-label')) === 'Show more') await page.locator('#panel .grip').click({ timeout: 2000 })
+    await expect(page.locator('#panel .report')).toBeVisible({ timeout: 2000 })
   }).toPass({ timeout: 20_000 })
 }
 export const length = (v: Vec3) => Math.hypot(...v)

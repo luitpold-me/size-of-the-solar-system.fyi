@@ -43,7 +43,7 @@ test('a flight stands at its goal with reduced motion, and goes with the card', 
   await page.keyboard.press('Enter')
   await expect(clock(page)).toContainText('Jul 14, 2029')
   await expect(clock(page)).toContainText('Paused')
-  await expect(page.locator('#title h1')).toContainText('from Earth to Mars')
+  await expect(page.locator('#panel h1')).toContainText('from Earth to Mars')
   await expect(flight(page)).toBeFocused()
   // Somewhere on the way, the dot shows where.
   await page.evaluate(() => window.app.setTime(window.app.t - 100))

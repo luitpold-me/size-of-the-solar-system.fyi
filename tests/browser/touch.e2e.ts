@@ -66,7 +66,7 @@ test('a pinch on the controls never enlarges the page', async ({ page }) => {
     await fingers(page, [[x - 15, y], [x + 15, y]], [[x - 120, y], [x + 120, y]])
     expect(await zoomed(), selector).toBe(1)
   }
-  for (const s of ['.label:visible', '#time-button', '#layers-button', '#scale .flag p', '#title h1']) await pinchOn(s)
+  for (const s of ['.label:visible', '#time-button', '#layers-button', '#scale .flag p', '#panel h1']) await pinchOn(s)
   await page.evaluate(() => window.app.select('earth'))
   await openDetails(page)
   await frames(page, 20)
@@ -217,7 +217,7 @@ test('a tap beside a ride does not end it', async ({ page }) => {
   await page.evaluate(() => window.app.startRide('neptune'))
   await expect(title(page)).toHaveText('Sunlight to Neptune')
   // Until the Sun is no longer all around.
-  for (let i = 0; i < 3; i++) await page.locator('#title').getByRole('button', { name: 'Faster' }).tap()
+  for (let i = 0; i < 3; i++) await page.locator('#panel').getByRole('button', { name: 'Faster' }).tap()
   let beside: Point = [0, 0]
   await expect(async () => { beside = await emptyPoint(page) }).toPass()
   await fingers(page, [beside], [beside], 0)
@@ -450,7 +450,7 @@ test('the way back to the middle keeps clear of the ruler and of the other butto
     await fingers(page, [[80, 200]], [[300, 320]])
     await expect(center).toBeVisible()
     const box = (await center.boundingBox())!
-    for (const other of await page.locator('#title, #scale .flag p, #scale .stop:not(.out), #layers-button').filter({ visible: true }).all()) {
+    for (const other of await page.locator('#panel, #scale .flag p, #scale .stop:not(.out), #layers-button').filter({ visible: true }).all()) {
       // Folded up, the ruler has no stops.
       if (await other.evaluate((el) => el.matches('.small .stop'))) continue
       const b = (await other.boundingBox())!

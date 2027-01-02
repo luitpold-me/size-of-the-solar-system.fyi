@@ -3,7 +3,7 @@ import { expect, frames, place, start, test, title } from './app.ts'
 
 /** The page begins with a view from an angle, and whatever has the large name can be let go of. */
 
-const name = (page: Page) => page.locator('#title')
+const name = (page: Page) => page.locator('#panel')
 const label = (page: Page, text: string) => page.getByRole('button', { name: text, exact: true }).and(page.locator('.label'))
 /** Marks around what has the large name. */
 const brackets = (page: Page) => page.locator('.leaders .brackets')
@@ -108,7 +108,7 @@ test('a double click on a name is one choice, and the keyboard goes on after let
   await page.keyboard.press('Enter')
   await expect(title(page)).toHaveText('Neptune')
   // At the title, one step before its buttons.
-  await expect(page.locator('#title')).toBeFocused()
+  await expect(page.locator('#panel')).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.locator('#panel')).toBeHidden()
   await page.getByRole('button', { name: 'Details' }).focus()
@@ -157,7 +157,7 @@ for (const width of [390, 1280]) {
     await expect(title(page)).toHaveText('Sunlight to Earth')
     // On a phone, the way back is not in this line, but on the edge.
     const phone = width < 941
-    expect(await lefts(`#title > :not(.grip${phone ? ', .back' : ''}), #title .act > :first-child`)).toHaveLength(1)
+    expect(await lefts(`#panel > :not(.grip${phone ? ', .back' : ''}), #panel .act > :first-child`)).toHaveLength(1)
     await page.keyboard.press('l')
     // The words of a row, and the heading above.
     expect(await page.evaluate(() => [...document.querySelectorAll('#panel h1, #panel .pick b')].filter((el) => el.checkVisibility()).map((el) => {

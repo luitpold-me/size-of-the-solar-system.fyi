@@ -34,7 +34,7 @@ test('time goes on behind the menu, which keeps the settings', async ({ page }) 
   await page.keyboard.press('.')
   // First it lets go of the name of the view.
   await page.keyboard.press('Escape')
-  await expect(page.locator('#title')).toBeHidden()
+  await expect(page.locator('#panel')).toBeHidden()
   await page.keyboard.press('Escape')
   await expect(page.locator('#menu')).toHaveJSProperty('open', true)
   const before = await t()
@@ -75,28 +75,28 @@ test('a key opens the list of rides, starts one and ends it', async ({ page }) =
   await page.click('#panel .close')
   await expect(title(page)).toHaveText('Sunlight to Mercury')
   // 230 s of real time, at up to 1000 times the speed
-  await expect(page.locator('#title .far')).toHaveText(/^Arrives in/)
-  const faster = page.locator('#title').getByRole('button', { name: 'Faster' })
+  await expect(page.locator('#panel .far')).toHaveText(/^Arrives in/)
+  const faster = page.locator('#panel').getByRole('button', { name: 'Faster' })
   await faster.click()
-  await expect(page.locator('#title .far')).toHaveText(/^10× real time\. Arrives in/)
+  await expect(page.locator('#panel .far')).toHaveText(/^10× real time\. Arrives in/)
   for (let i = 0; i < 2; i++) await faster.click()
   await expect(title(page)).toHaveText('Mercury', { timeout: 8000 })
-  await expect(page.locator('#title .runs')).toHaveCount(0)
+  await expect(page.locator('#panel .runs')).toHaveCount(0)
 })
 
 test('on a ride, nothing is slower than light, and nothing faster than 600 times that', async ({ page }) => {
   await start(page)
   await page.evaluate(() => window.app.startRide('neptune'))
-  const [slower, faster] = ['Slower', 'Faster'].map((name) => page.locator('#title').getByRole('button', { name }))
+  const [slower, faster] = ['Slower', 'Faster'].map((name) => page.locator('#panel').getByRole('button', { name }))
   await expect(slower).toHaveAttribute('aria-disabled', 'true')
   await slower.click({ force: true })
-  await expect(page.locator('#title .far')).toHaveText(/^Arrives in/)
+  await expect(page.locator('#panel .far')).toHaveText(/^Arrives in/)
   for (let i = 0; i < 3; i++) await faster.click()
-  await expect(page.locator('#title .far')).toHaveText(/^600× real time/)
+  await expect(page.locator('#panel .far')).toHaveText(/^600× real time/)
   await expect(faster).toHaveAttribute('aria-disabled', 'true')
   await expect(slower).not.toHaveAttribute('aria-disabled')
   await slower.click()
-  await expect(page.locator('#title .far')).toHaveText(/^60× real time/)
+  await expect(page.locator('#panel .far')).toHaveText(/^60× real time/)
   await expect(faster).not.toHaveAttribute('aria-disabled')
 })
 
@@ -128,9 +128,9 @@ test('dates without data are refused', async ({ page }) => {
   await page.evaluate(() => window.app.select('voyager1'))
   await expect(title(page)).toHaveText('Voyager 1')
   await page.evaluate(() => window.app.setTime(window.app.t - 60 * 365.25))
-  await expect(page.locator('#title')).toContainText('was still on the ground')
+  await expect(page.locator('#panel')).toContainText('was still on the ground')
   await page.evaluate(() => window.app.setTime(window.app.t + 60 * 365.25))
-  await expect(page.locator('#title')).toContainText('from Earth')
+  await expect(page.locator('#panel')).toContainText('from Earth')
   // Where nobody has chosen it, a short message says so.
   await page.evaluate(() => { location.hash = 'at=voyager1&view=top&km=4e7&turn=0,90&time=2026-12-23T12:00:00Z' })
   await expect(page.locator('#clock')).toContainText('Dec 23, 2026')
@@ -268,7 +268,7 @@ test('without names, objects can still be reached by keyboard', async ({ page })
   await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, names: false })))
   await start(page)
   // The names come after the title and its button.
-  await page.locator('#title button').last().focus()
+  await page.locator('#panel button').last().focus()
   await page.keyboard.press('Tab')
   await frames(page)
   const label = page.locator('.label:focus')
@@ -324,7 +324,7 @@ test('the date and the way back to today keep clear of the buttons', async ({ pa
     await frames(page, 4)
     const over = await page.evaluate(() => {
       const sign = document.querySelector('#away')!.getBoundingClientRect()
-      return ['#find-button svg', '#find-button span', '#time-button', '#menu-button', '#layers-button', '#title', '#scale .flag p'].filter((s) => {
+      return ['#find-button svg', '#find-button span', '#time-button', '#menu-button', '#layers-button', '#panel', '#scale .flag p'].filter((s) => {
         const el = document.querySelector(s)!
         if (!el.checkVisibility({ visibilityProperty: true })) return false
         const b = el.getBoundingClientRect()
@@ -341,7 +341,7 @@ test('the controls never leave the screen or lie on each other', async ({ page }
   for (const width of [1440, 1240, 1239, 1100, 1024, 941, 940, 700, 500, 480, 390, 360]) {
     await page.setViewportSize({ width, height: 760 })
     await frames(page, 4)
-    const boxes = await page.locator('#time-button, #menu-button, #layers-button, #away, #scale .track, #title').filter({ visible: true }).evaluateAll((all) => all.map((el) => {
+    const boxes = await page.locator('#time-button, #menu-button, #layers-button, #away, #scale .track, #panel').filter({ visible: true }).evaluateAll((all) => all.map((el) => {
       const { left, right, top, bottom } = el.getBoundingClientRect()
       const last = Math.max(...[...el.querySelectorAll('button')].map((b) => b.getBoundingClientRect().right))
       return { id: el.id, left, right: Math.max(right, last), top, bottom }
@@ -394,9 +394,9 @@ for (const width of [360, 390, 412]) {
     await page.locator('.pick').last().click()
     await frames(page, 30)
     expect(await problems()).toEqual([])
-    const free = async () => (await page.locator('#title').boundingBox())!.y - 52
+    const free = async () => (await page.locator('#panel').boundingBox())!.y - 52
     expect(await free()).toBeGreaterThan(740 * 0.45)
-    await expect(page.locator('#title p.huge')).toContainText(/ of \d/)
+    await expect(page.locator('#panel p.huge')).toContainText(/ of \d/)
     await page.evaluate(() => window.app.select('saturn'))
     await openDetails(page)
     await expect(page.locator('#panel')).toContainText('From Earth')
@@ -404,9 +404,9 @@ for (const width of [360, 390, 412]) {
     const sheet = (await page.locator('#panel').boundingBox())!
     expect([sheet.x, sheet.width, sheet.y + sheet.height]).toEqual([0, width, 740])
     expect(sheet.y).toBeGreaterThanOrEqual(104)
-    expect(await page.evaluate(() => ['#bar', '#labels', '#title', '#scale'].map((s) => document.querySelector<HTMLElement>(s)!.inert))).toEqual([false, false, true, true])
+    expect(await page.evaluate(() => ['#bar', '#labels', '#panel', '#scale'].map((s) => document.querySelector<HTMLElement>(s)!.inert))).toEqual([false, false, true, true])
     await page.locator('#panel .close').press('Enter')
-    await expect(page.locator('#title .details')).toBeFocused()
+    await expect(page.locator('#panel .details')).toBeFocused()
   })
 }
 
@@ -584,7 +584,7 @@ test('time near the end of a probe: no light, no error, and its card says why', 
   await page.keyboard.press('l')
   await expect(page.locator('.pick', { hasText: 'Pioneer 10' })).toContainText('No data')
   await page.keyboard.press('l')
-  await page.locator('#title').getByRole('button', { name: 'Ride the light' }).click()
+  await page.locator('#panel').getByRole('button', { name: 'Ride the light' }).click()
   await expect(page.locator('#status')).toContainText('ends before this light would arrive')
   // The camera goes with the Sun again, the card stays with the probe until its data ends.
   await page.evaluate(() => { window.app.camera.jump(5e10) })
@@ -595,15 +595,15 @@ test('time near the end of a probe: no light, no error, and its card says why', 
   await frames(page)
   await expect(title(page)).toHaveText('Pioneer 10')
   await page.evaluate((t) => window.app.setTime(t), end + 1)
-  await expect(page.locator('#title')).toContainText('JPL’s data for Pioneer 10 ends in December 2049.')
+  await expect(page.locator('#panel')).toContainText('JPL’s data for Pioneer 10 ends in December 2049.')
 })
 
 test('a button to another date works during a light ride, and a link keeps the card of what is not there', async ({ page }) => {
   await start(page)
   await page.evaluate(() => window.app.startRide('neptune'))
   await page.evaluate(() => window.app.select('cassini'))
-  await expect(page.locator('#title')).toContainText('burned up')
-  await page.locator('#title .go').first().click()
+  await expect(page.locator('#panel')).toContainText('burned up')
+  await page.locator('#panel .go').first().click()
   await openDetails(page)
   await expect(page.locator('#panel')).toContainText('From Saturn')
   // Neptune's distance and a bit: nothing was thrown out of the solar system.
@@ -621,8 +621,8 @@ test('a probe that is gone says why and leads back to its flight, first to its p
   await start(page)
   await page.evaluate(() => window.app.select('cassini'))
   await expect(title(page)).toHaveText('Cassini')
-  await expect(page.locator('#title')).toContainText('burned up in Saturn’s atmosphere on September 15, 2017')
-  await expect(page.locator('#title .go').first()).toHaveText('Go to August 2017')
+  await expect(page.locator('#panel')).toContainText('burned up in Saturn’s atmosphere on September 15, 2017')
+  await expect(page.locator('#panel .go').first()).toHaveText('Go to August 2017')
   await openDetails(page)
   await expect(page.locator('#panel')).toContainText('burned up in Saturn’s atmosphere on September 15, 2017')
   await page.click('#panel .go')
@@ -712,7 +712,7 @@ for (const [width, height] of [[667, 375], [740, 360], [844, 390], [720, 450]]) 
       const { left, right, top, bottom } = document.querySelector(s)!.getBoundingClientRect()
       return { left, right, top, bottom }
     }), all)
-    for (const words of ['#title', '#panel']) {
+    for (const words of ['#panel', '#panel']) {
       if (words === '#panel') await openDetails(page)
       await frames(page, 20)
       const { x, radius } = await place(page, 'saturn')
@@ -796,7 +796,7 @@ test('a button that goes away hands the keyboard on', async ({ page }) => {
   await page.locator('#center').focus()
   await page.keyboard.press('Enter')
   await expect(page.locator('#center')).toBeHidden()
-  await expect(page.locator('#title')).toBeFocused()
+  await expect(page.locator('#panel')).toBeFocused()
 
   await page.evaluate(() => window.app.setTime(window.app.t + 100))
   await expect(page.locator('#now')).toBeVisible()
@@ -812,11 +812,11 @@ test('buttons begin where the plates above them do, and show what is pressed', a
     await page.setViewportSize({ width, height })
     await page.evaluate(() => window.app.select('saturn'))
     await expect(title(page)).toHaveText('Saturn')
-    const [name, words, button] = await page.locator('#title .huge, #title .far, #title .act > :first-child').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().left))
+    const [name, words, button] = await page.locator('#panel h1, #panel .far, #panel .act > :first-child').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().left))
     expect(Math.abs(words - button)).toBeLessThan(1)
     expect(Math.abs(name - button)).toBeLessThan(1)
     // What is not white has an outline, because space is black, too.
-    expect(await page.locator('#title .act > button').nth(1).evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('1px')
+    expect(await page.locator('#panel .act > button').nth(1).evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('1px')
   }
 })
 
@@ -864,7 +864,7 @@ test.describe('what the bar of a phone opens', () => {
 
   test('the keyboard reaches the bar and what is open, and nothing below', async ({ page }) => {
     await start(page)
-    const inert = () => page.evaluate(() => ['#bar', '#labels', '#title', '#scale'].map((s) => document.querySelector<HTMLElement>(s)!.inert))
+    const inert = () => page.evaluate(() => ['#bar', '#labels', '#panel', '#scale'].map((s) => document.querySelector<HTMLElement>(s)!.inert))
     for (const [button, box, all] of [[menu, '#menu', false], [layers, '#menu', false], [time, '#when', false], [find, '#search', true]] as const) {
       await page.locator(button).focus()
       await page.keyboard.press('Enter')
@@ -878,11 +878,11 @@ test.describe('what the bar of a phone opens', () => {
     }
     // From a button that is covered by what it opens.
     await page.keyboard.press('h')
-    await page.locator('#title .go').focus()
+    await page.locator('#panel .go').focus()
     await page.keyboard.press('Enter')
     await expect(page.locator('#menu h1')).toHaveText('Tours')
     await page.keyboard.press('Escape')
-    await expect(page.locator('#title .go')).toBeFocused()
+    await expect(page.locator('#panel .go')).toBeFocused()
   })
 
   test('the search stays when its field loses the focus, as when the keyboard of a phone goes away', async ({ page }) => {
@@ -944,7 +944,7 @@ test('on a wide screen, the details open with whatever is chosen, and closed the
   await expect(panel).toBeHidden()
   await search(page, 'mars')
   await expect(panel).toBeVisible()
-  await expect(page.locator('#title .details')).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('#panel .details')).toHaveAttribute('aria-expanded', 'true')
   await page.keyboard.press('Escape')
   await expect(panel).toBeHidden()
   await expect(title(page)).toHaveText('Mars')
@@ -1005,8 +1005,8 @@ test('the words of a long name end before the details begin', async ({ page }) =
   await start(page)
   for (const name of ['Psyche (probe)', 'Triangulum Australe', 'Sagittarius A*']) {
     await search(page, name)
-    await expect(page.locator('#title h1')).toHaveText(name)
-    const [left, right] = await page.evaluate(() => [document.querySelector('#panel')!.getBoundingClientRect().left, Math.max(...[...document.querySelectorAll('#title > *')].map((el) => el.getBoundingClientRect().right))])
+    await expect(page.locator('#panel h1')).toHaveText(name)
+    const [left, right] = await page.evaluate(() => [document.querySelector('#panel')!.getBoundingClientRect().left, Math.max(...[...document.querySelectorAll('#panel > *')].map((el) => el.getBoundingClientRect().right))])
     expect(left, name).toBeGreaterThan(500)
     expect(right, name).toBeLessThanOrEqual(left)
   }
@@ -1136,13 +1136,13 @@ test('a phone whose page is enlarged to twice its size has room for all of it', 
   await start(page, 'free')
   await page.evaluate(() => window.app.select('europa'))
   await expect(title(page)).toHaveText('Europa')
-  const [bar, box] = [(await page.locator('#bar').boundingBox())!, (await page.locator('#title').boundingBox())!]
+  const [bar, box] = [(await page.locator('#bar').boundingBox())!, (await page.locator('#panel').boundingBox())!]
   expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height)
   // The name stays large enough to read, also when the ruler has folded up beside it.
-  await page.locator('#title .grip').click()
-  await expect(page.locator('body.low')).toHaveCount(1)
+  await page.locator('#panel .grip').click()
+  await expect(page.locator('body.shut')).toHaveCount(1)
   await expect(page.locator('#scale.small')).toHaveCount(1, { timeout: 10_000 })
-  expect(await page.locator('#title h1').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(18)
+  expect(await page.locator('#panel h1').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(18)
   await page.click('#time-button')
   for (const id of ['#slower', '#play', '#faster']) {
     const { x, width } = (await page.locator(id).boundingBox())!

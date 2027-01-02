@@ -256,7 +256,7 @@ export class Timeline<M extends Mark> {
     this.flag.style.setProperty('--x', `${(this.width / 2 + (this.moves ? 0 : x)).toFixed(1)}px`)
   }
 
-  /** What the flag says. Together with the title, or both would have different numbers while time runs. */
+  /** What the flag says. Together with the card, or both would have different numbers while time runs. */
   say() {
     const { years, texts: [when, how] } = this
     const says = whenIs(years)

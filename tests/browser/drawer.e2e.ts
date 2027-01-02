@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test'
 import type { BodyId } from '../../src/bodies.ts'
-import { expect, frames, openDetails, openMenu, openSources, place, start, test, title } from './app.ts'
+import { expect, frames, openDetails, openMenu, openSources, place, start, test, title, unfold } from './app.ts'
 
-// On a phone, one box at the lower edge has the name, what is chosen, its details, the menu, and the time.
+// On a phone, the card is a sheet at the lower edge: one line with the name, all down to the buttons, or everything. The menu, the lists, and the time open in its place.
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
-const box = (page: Page) => page.locator('#title')
+const box = (page: Page) => page.locator('#panel')
 const high = async (page: Page) => (await box(page).boundingBox())!.height
 const select = (page: Page, id: BodyId) => page.evaluate((id) => window.app.select(id), id)
 /** Only the name is left, and the scale beside it. */
@@ -35,9 +35,9 @@ test('it says what is chosen, and only somebody who wants that makes it small', 
   await select(page, 'saturn')
   await expect(title(page)).toHaveText('Saturn')
   await isUp(page)
-  await expect(box(page)).toContainText('from Earth. Light needs')
-  const [details, ride] = [box(page).getByRole('button', { name: 'Details' }), box(page).getByRole('button', { name: 'Ride the light' })]
-  await expect(details).toBeVisible()
+  await expect(box(page)).toContainText('From Earth. Light needs')
+  const ride = box(page).getByRole('button', { name: 'Ride the light' })
+  await expect(ride).toBeVisible()
   // Neither time nor a touch on space does.
   const before = await high(page)
   await page.waitForTimeout(5000)
@@ -48,17 +48,17 @@ test('it says what is chosen, and only somebody who wants that makes it small', 
   await page.waitForTimeout(3000)
   expect(await high(page)).toBe(before)
   await expect(title(page)).toHaveText('Saturn')
-  await pull(page, '#title', 90)
+  await pull(page, '#panel', 90)
   await isLow(page)
   await expect(title(page)).toHaveText('Saturn')
-  await expect(details).toBeHidden()
+  await expect(ride).toBeHidden()
   // The tap does nothing but that, although a button comes out below the finger.
   await title(page).tap()
   await isUp(page)
   await expect(ride).toBeVisible()
-  await expect(page.locator('#panel')).toBeHidden()
+  await expect(title(page)).toHaveText('Saturn')
   // What is chosen next has something to say.
-  await pull(page, '#title', 90)
+  await pull(page, '#panel', 90)
   await isLow(page)
   await select(page, 'mars')
   await expect(title(page)).toHaveText('Mars')
@@ -83,46 +83,35 @@ test('it keeps its height while time runs', async ({ page }) => {
   }
 })
 
-test('every box begins with the same line, and its way back is a tab on its edge', async ({ page }) => {
+test('every sheet begins with the same line, and has a cross at its end and no arrow', async ({ page }) => {
   await start(page, 'free')
   await select(page, 'saturn')
-  const line = async (tab: string, name: string) => {
-    const at = await page.evaluate(([tab, name]) => {
-      const [a, b] = [document.querySelector(tab)!, document.querySelector(name)!]
-      const box = a.closest('#title, #panel, #menu, #when')!.getBoundingClientRect()
-      const [edge, words] = [a.getBoundingClientRect(), b.getBoundingClientRect()]
-      // What a finger meets in the middle of the tab.
-      const met = document.elementFromPoint(edge.left + edge.width / 2, edge.top + edge.height / 2)
-      return { tab: [edge.left, Math.round(edge.bottom - box.top), edge.height], name: [Math.round(words.left), Math.round(words.top + words.height / 2 - box.top)], font: getComputedStyle(b).fontSize, free: a.contains(met) }
-    }, [tab, name])
-    expect(at.free, tab).toBe(true)
+  const line = async (sheet: string, name: string) => {
+    await expect(page.locator(`${sheet} .back:visible`), sheet).toHaveCount(0)
+    const at = await page.evaluate(([sheet, name]) => {
+      const [box, cross, words] = [sheet, `${sheet} .close`, name].map((s) => document.querySelector(s)!.getBoundingClientRect())
+      // What a finger meets in the middle of the cross.
+      const met = document.elementFromPoint(cross.left + cross.width / 2, cross.top + cross.height / 2)
+      return { cross: [cross.right, Math.round(cross.top - box.top), cross.width, cross.height], name: [Math.round(words.left), Math.round(words.top + words.height / 2 - box.top)], font: getComputedStyle(document.querySelector(name)!).fontSize, free: met?.closest('.close') !== null }
+    }, [sheet, name])
+    expect(at.free, sheet).toBe(true)
     return at
   }
-  // The ruler folds itself away.
-  await expect(page.locator('#scale.small')).toHaveCount(1, { timeout: 15_000 })
-  const wanted = await line('#title .back', '#title h1')
-  // It covers the thin line of the edge.
-  expect(wanted).toMatchObject({ tab: [0, 1, 44], font: '28px' })
+  const wanted = await line('#panel', '#panel h1')
+  expect(wanted).toMatchObject({ cross: [386, 15, 44, 44], font: '28px' })
   await openDetails(page)
-  expect(await line('#panel .close', '#panel h1')).toEqual(wanted)
+  expect(await line('#panel', '#panel h1')).toEqual(wanted)
+  await page.locator('#panel .grip').click()
   await page.locator('#menu-button').tap()
-  expect(await line('#menu .close', '#menu h1')).toEqual(wanted)
+  expect(await line('#menu', '#menu h1')).toEqual(wanted)
   await page.getByRole('button', { name: /^Settings/ }).tap()
-  expect(await line('#menu .back', '#menu h1')).toEqual(wanted)
+  expect(await line('#menu', '#menu h1')).toEqual(wanted)
+  await page.locator('#menu .close').tap()
   await page.locator('#layers-button').tap()
-  expect(await line('#menu .close', '#menu h1')).toEqual(wanted)
+  expect(await line('#menu', '#menu h1')).toEqual(wanted)
   await page.locator('#time-button').tap()
-  expect(await line('#when .close', '#when h2')).toEqual(wanted)
-  // With the ruler unfolded, the tab stands on that. The search fills the screen, so its button stays inside.
+  expect(await line('#when', '#when h2')).toEqual(wanted)
   await page.locator('#when .close').tap()
-  await expect(page.locator('#scale.small')).toHaveCount(1, { timeout: 15_000 })
-  await page.locator('#scale .flag p').tap()
-  await expect(page.locator('#scale.small')).toHaveCount(0)
-  await expect.poll(() => page.evaluate(() => {
-    const el = document.querySelector('#title .back')!
-    const { left, top, width, height } = el.getBoundingClientRect()
-    return el.contains(document.elementFromPoint(left + width / 2, top + height / 2))
-  })).toBe(true)
   await page.locator('#find-button').tap()
   await expect(page.locator('#search > .close')).toBeInViewport({ ratio: 1 })
 })
@@ -135,7 +124,7 @@ test('the main actions share rows of two, and one that is left over takes a whol
     await select(page, id)
     await expect(title(page)).toHaveText(name)
     const all = await parts()
-    expect(all.length, id).toBe({ sun: 1, titan: 2 }[id as string] ?? 3)
+    expect(all.length, id).toBe({ sun: 2, earth: 4, titan: 3, voyager1: 4 }[id as string])
     for (const [i, part] of all.entries()) expect(part, `${id} ${i}`).toEqual([i % 2 ? 16 + half + 8 : 16, i % 2 === 0 && i === all.length - 1 ? 390 - 2 * 16 : half, 44])
   }
   await page.evaluate(() => window.app.startRide('mars'))
@@ -159,7 +148,7 @@ test('it has room for two lines, so a shorter text changes nothing', async ({ pa
   const box = async (km: number, name: string) => {
     await page.evaluate((km) => window.app.camera.jump(km), km)
     await expect(title(page)).toHaveText(name)
-    const lines = await page.locator('#title .far').evaluate((el) => {
+    const lines = await page.locator('#panel .far').evaluate((el) => {
       const words = document.createRange()
       words.selectNodeContents(el)
       return Math.round(words.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))
@@ -170,7 +159,8 @@ test('it has room for two lines, so a shorter text changes nothing', async ({ pa
   await page.setViewportSize({ width: 430, height: 844 })
   const [near, far, system] = [await box(6e13, 'Nearest stars'), await box(2e15, 'Stars we can see'), await box(1e10, 'Solar System')]
   expect([near.lines, far.lines]).toEqual([1, 2])
-  expect([near.high, system.high]).toEqual([far.high, far.high])
+  expect(near.high).toBe(far.high)
+  expect(system.high).toBeGreaterThan(120)
 })
 
 for (const [language, name] of [['en', 'Sunlight to Uranus'], ['vi', 'Sao Thiên Vương'], ['de', 'Mit dem Licht zum Uranus']]) {
@@ -199,13 +189,13 @@ test('the way back to the middle and the scale are one tab on the edge of the bo
   await expect(center).toBeVisible()
   await expect(page.locator('#scale.small')).toHaveCount(1, { timeout: 15_000 })
   const at = async (of: string) => (await page.locator(of).boundingBox())!
-  await expect.poll(async () => Math.round((await at('#center')).y + 44 - (await at('#title')).y)).toBe(0)
+  await expect.poll(async () => Math.round((await at('#center')).y + 44 - (await at('#panel')).y)).toBe(0)
   const [tab, flag] = [await at('#center'), await at('#scale .flag p')]
   expect([tab.x + tab.width - flag.x, flag.x + flag.width - 390, tab.y - flag.y, tab.height - flag.height].map((x) => Math.abs(Math.round(x)))).toEqual([0, 0, 0, 0])
   // Small, the scale is in the box itself, and only the way back stands on its edge.
-  await pull(page, '#title', 80)
+  await pull(page, '#panel', 80)
   await isLow(page)
-  await expect.poll(async () => { const [a, b] = [await at('#center'), await at('#title')]; return [Math.round(a.x + a.width), Math.round(a.y + a.height - b.y)] }).toEqual([390, 0])
+  await expect.poll(async () => { const [a, b] = [await at('#center'), await at('#panel')]; return [Math.round(a.x + a.width), Math.round(a.y + a.height - b.y)] }).toEqual([390, 0])
   await center.tap()
   await expect(center).toBeHidden()
 })
@@ -234,42 +224,42 @@ test('each object begins with its details folded, whatever was open before', asy
   await expect.poll(open).toEqual(['Orbit and rotation'])
 })
 
-test('a finger pulls it up to the details, and down again', async ({ page }) => {
+test('a finger pulls it from one height to the next, and down again', async ({ page }) => {
   await start(page, 'free')
   await select(page, 'saturn')
   await isUp(page)
   const panel = page.locator('#panel')
-  await pull(page, '#title', -90)
-  await expect(panel).toBeVisible()
-  await expect(panel).toContainText('Diameter')
-  // First, they leave free what they are about. Another pull brings all of them, and a short one down leads back.
   const top = async () => (await panel.boundingBox())!.y
-  await expect.poll(async () => (await top()) / 844).toBeCloseTo(0.64, 1)
+  const part = await top()
+  // First, it leaves free what it is about, and is no higher than half of the screen.
+  expect(part).toBeGreaterThanOrEqual(844 / 2)
   const { y, radius } = await place(page, 'saturn')
-  expect(await top()).toBeGreaterThan(y + radius)
+  expect(part).toBeGreaterThan(y + radius)
   await pull(page, '#panel .body', -90)
   await expect.poll(top).toBeLessThan(300)
-  await pull(page, '#panel .body', 60)
-  await expect(panel).toBeVisible()
+  await expect(panel).toContainText('Diameter')
+  // At the beginning of the list, a finger that goes down takes the sheet along, and one that goes up scrolls.
+  await pull(page, '#panel .body', -60)
   expect(await top()).toBeLessThan(300)
-  await pull(page, '#panel header', 90)
-  await expect.poll(async () => (await top()) / 844).toBeCloseTo(0.64, 1)
-  // Closed, it is as it was before, and small only after another pull.
-  await pull(page, '#panel header', 160)
-  await expect(panel).toBeHidden()
-  await isUp(page)
-  await pull(page, '#title', 90)
+  await pull(page, '#panel .body', 60)
+  await expect.poll(top).toBeCloseTo(part, 0)
+  await pull(page, '#panel', 90)
   await isLow(page)
-  await pull(page, '#title', -90)
-  await isUp(page)
+  await pull(page, '#panel', -90)
+  await expect.poll(top).toBeCloseTo(part, 0)
+  // A long way leads past a height.
+  await pull(page, '#panel', 90)
+  await isLow(page)
+  await pull(page, '#panel', -500)
+  await expect.poll(top).toBeLessThan(300)
+  await pull(page, '#panel header', 450)
+  await isLow(page)
+  await pull(page, '#panel', -90)
   // Too short to be meant, it goes back to its place.
-  const before = (await box(page).boundingBox())!
-  await pull(page, '#title', 24, false)
-  expect((await box(page).boundingBox())!.y - before.y).toBeCloseTo(24, 0)
+  await pull(page, '#panel', 24, false)
+  expect((await top()) - part).toBeCloseTo(24, 0)
   await page.evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, isPrimary: true, pointerType: 'touch' })))
-  await expect.poll(async () => (await box(page).boundingBox())!.y).toBeCloseTo(before.y, 0)
-  await pull(page, '#title', 80)
-  await isLow(page)
+  await expect.poll(top).toBeCloseTo(part, 0)
 })
 
 test('what somebody scrolls to or unfolds brings up all of the details', async ({ page }) => {
@@ -279,21 +269,23 @@ test('what somebody scrolls to or unfolds brings up all of the details', async (
   const open = async (id: BodyId, name: string) => {
     await select(page, id)
     await expect(title(page)).toHaveText(name)
-    await openDetails(page)
-    await expect.poll(tall).toBeLessThan(320)
+    await unfold(page)
+    await expect.poll(tall).toBeLessThanOrEqual(422)
   }
   await open('mars', 'Mars')
   await page.mouse.move(200, 760)
   await page.mouse.wheel(0, 120)
-  await expect.poll(tall).toBeGreaterThan(420)
+  await expect.poll(tall).toBeGreaterThan(500)
+  await page.locator('#panel .grip').click()
   await open('earth', 'Earth')
   await panel.locator('h1').tap()
-  await expect.poll(tall).toBeGreaterThan(420)
+  await expect.poll(tall).toBeGreaterThan(500)
+  await page.locator('#panel .grip').click()
   await open('saturn', 'Saturn')
   const part = panel.locator('summary').first()
   await part.focus()
   await page.keyboard.press('Enter')
-  await expect.poll(tall).toBeGreaterThan(420)
+  await expect.poll(tall).toBeGreaterThan(500)
 })
 
 test('a folded part of the details is as high as its line', async ({ page }) => {
@@ -313,25 +305,29 @@ test('a folded part of the details is as high as its line', async ({ page }) => 
   expect(rows.filter(({ height }) => height > 48)).toEqual([])
 })
 
-test('on a phone, the lists of the menu lead back to it', async ({ page }) => {
+test('on a phone, what somebody closes never brings back the sheet before it', async ({ page }) => {
   await start(page, 'free')
-  const [menu, back] = [page.locator('#menu'), page.locator('#panel .close')]
+  const [menu, close] = [page.locator('#menu'), page.locator('#panel .close')]
   await openSources(page)
-  await expect(page.locator('#panel h1')).toHaveText('Sources')
+  await expect(title(page)).toHaveText('Sources')
   // A list is about nothing that is in view, so it takes all the room.
-  expect((await page.locator('#panel').boundingBox())!.height).toBeGreaterThan(700)
-  await back.tap()
-  await expect(menu.locator('h1')).toHaveText('Menu')
-  await menu.getByRole('button', { name: /^Ride the light/ }).tap()
-  await expect(page.locator('#panel')).toBeVisible()
-  await back.tap()
-  await expect(menu.locator('h1')).toHaveText('Menu')
-  await menu.locator('.close').tap()
+  expect((await box(page).boundingBox())!.height).toBeGreaterThan(700)
+  await close.tap()
   await expect(menu).toBeHidden()
   await expect(title(page)).toHaveText('Solar System')
+  await page.locator('#menu-button').tap()
+  await menu.getByRole('button', { name: /^Ride the light/ }).tap()
+  await expect(title(page)).toHaveText('Ride the light')
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await expect(title(page)).toHaveText('Solar System')
+  // Not even the menu comes back from one of its parts.
+  await openMenu(page, 'Settings')
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
 })
 
-test('the menu and the time can be pulled down, too, and lists still scroll', async ({ page }) => {
+test('the menu and the time can be pulled, too', async ({ page }) => {
   await start(page, 'free')
   for (const [button, sheet] of [['#menu-button', '#menu'], ['#layers-button', '#menu'], ['#time-button', '#when']]) {
     await page.locator(button).tap()
@@ -340,27 +336,41 @@ test('the menu and the time can be pulled down, too, and lists still scroll', as
     await expect(page.locator(sheet), button).toBeHidden()
     await isUp(page)
   }
-  // Beside them, a tap happens too easily.
-  for (const [button, sheet] of [['#menu-button', '#menu'], ['#time-button', '#when']]) {
+  // The menu begins at half the height, and grows.
+  const menu = page.locator('#menu')
+  await page.locator('#menu-button').tap()
+  expect((await menu.boundingBox())!.height).toBe(422)
+  await pull(page, '#menu .body', -90)
+  await expect.poll(async () => (await menu.boundingBox())!.height).toBeGreaterThan(700)
+  await pull(page, '#menu .body', 60)
+  await expect.poll(async () => (await menu.boundingBox())!.height).toBe(422)
+  // Beside it, space is darker, and a tap there closes it.
+  await page.touchscreen.tap(195, (await menu.boundingBox())!.y - 12)
+  await expect(menu).toBeHidden()
+  // The layers and the time change what is in view, so space stays as it is, and a tap beside them happens too easily.
+  for (const [button, sheet] of [['#layers-button', '#menu'], ['#time-button', '#when']]) {
     await page.locator(button).tap()
     await expect(page.locator(sheet)).toBeVisible()
-    // Right above its edge, between the tab that closes it and the flag.
+    await expect(page.locator('#scrim')).toBeHidden()
     await page.touchscreen.tap(195, (await page.locator(sheet).boundingBox())!.y - 12)
     await frames(page, 5)
     await expect(page.locator(sheet), button).toBeVisible()
   }
-  await openMenu(page, 'Settings')
-  await pull(page, '#menu .body', 200)
-  await expect(page.locator('#menu')).toBeVisible()
 })
 
 test('by keyboard, a button does the same', async ({ page }) => {
   await start(page, 'free')
   await select(page, 'saturn')
   const grip = box(page).getByRole('button', { name: /^Show (more|less)$/ })
-  await expect(grip).toHaveAccessibleName('Show less')
+  const part = await high(page)
+  await expect(grip).toHaveAccessibleName('Show more')
   await grip.focus()
   await page.keyboard.press('Enter')
+  await expect.poll(() => high(page)).toBeGreaterThan(part + 100)
+  await expect(grip).toHaveAccessibleName('Show less')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => high(page)).toBe(part)
+  await page.keyboard.press('Escape')
   await isLow(page)
   await expect(grip).toHaveAccessibleName('Show more')
   await expect(grip).toBeFocused()
@@ -368,49 +378,45 @@ test('by keyboard, a button does the same', async ({ page }) => {
   await isUp(page)
 })
 
-test('what is not true or calculated is said for as long as it is there, also in the small box', async ({ page }) => {
+test('what is not true or calculated is said for as long as it is there, also beside one line', async ({ page }) => {
   await start(page, 'free')
   await page.keyboard.press('4')
-  const far = box(page).locator('.far')
-  await expect(far).toContainText('Not true: distances and light.')
-  await pull(page, '#title', 90)
-  await expect(far).toBeHidden()
-  await expect(box(page).locator('.brief')).toHaveText('Not true: distances and light.')
-  await expect(box(page).locator('.brief')).toBeVisible()
-  // Also while something else is in the place of the box, with the planets still above it.
+  const [kind, truth] = [box(page).locator('.kind'), page.locator('#truth')]
+  await expect(kind).toHaveText('Not true: distances and light.')
+  await expect(truth).toBeHidden()
+  await pull(page, '#panel', 90)
+  await expect(kind).toBeHidden()
+  await expect(truth).toHaveText('Not true: distances and light.')
+  await expect(truth).toBeVisible()
+  // Also while something else is in the place of the card, with the planets still above it.
   for (const button of ['#time-button', '#menu-button']) {
     await page.locator(button).tap()
     await expect(box(page)).toBeHidden()
-    await expect(page.locator('#truth')).toHaveText('Not true: distances and light.')
-    await expect(page.locator('#truth')).toBeVisible()
+    await expect(truth).toBeVisible()
+    await page.keyboard.press('Escape')
   }
-  await page.keyboard.press('Escape')
-  await expect(box(page).locator('.brief')).toBeVisible()
-  await expect(page.locator('#truth')).toBeHidden()
-  // Nothing about the row has moved for that.
   await title(page).tap()
-  await expect(far).toBeVisible()
-  await expect(box(page).locator('.brief')).toBeHidden()
+  await expect(kind).toBeVisible()
+  await expect(truth).toBeHidden()
 })
 
-test('a ride can be made small, and its arrow leads to where it began', async ({ page }) => {
+test('a ride can be made small, and its cross leads to where it began', async ({ page }) => {
   await start(page, 'free')
   await select(page, 'mars')
   await box(page).getByRole('button', { name: 'Ride the light' }).tap()
   await expect(title(page)).toHaveText('Sunlight to Mars')
   await expect(box(page)).toContainText(/of 1?\d min/)
   await expect(box(page)).toContainText('Arrives in')
-  // All about it is there already.
-  await expect(box(page).locator('.details')).toHaveCount(0)
   await box(page).getByRole('button', { name: 'Look ahead' }).tap()
   await expect(box(page).getByRole('button', { name: 'Look back' })).toBeVisible()
-  await pull(page, '#title', 120)
+  await pull(page, '#panel', 120)
   await isLow(page)
   await expect(title(page)).toHaveText('Sunlight to Mars')
   await box(page).getByRole('button', { name: 'End the ride' }).tap()
   await expect(title(page)).toHaveText('Mars')
-  // From there, the arrow does not lead back into the light.
-  await expect(box(page).locator('.back')).toHaveAccessibleName('Back to Solar System')
+  // Nothing opens there, and the cross leads nowhere else.
+  await isLow(page)
+  await expect(box(page).locator('.close')).toBeHidden()
 })
 
 test('at rest, only icons are left at the upper edge, and a touch brings their words', async ({ page }) => {
@@ -441,32 +447,31 @@ test('at rest, only icons are left at the upper edge, and a touch brings their w
   await expect(bar).not.toHaveClass(/awake/, { timeout: 1500 })
 })
 
-test('an arrow before the name leads one level out, from wherever somebody has come', async ({ page }) => {
+test('the line below the name leads one level out, from wherever somebody has come', async ({ page }) => {
   await start(page, 'free')
-  const back = box(page).locator('.back')
-  await expect(back).toHaveCount(0)
-  await select(page, 'saturn')
-  await expect(back).toHaveAccessibleName('Back to Solar System')
+  const [kind, up] = [box(page).locator('.kind'), box(page).locator('.up')]
+  await expect(up).toHaveCount(0)
   await select(page, 'mars')
+  await expect(kind).toHaveText('Planet of the Solar System')
   await select(page, 'titan')
-  await expect(back).toHaveAccessibleName('Back to Saturn')
-  await back.tap()
+  await expect(kind).toHaveText('Moon of Saturn')
+  await expect(up).toHaveText('Saturn')
+  await up.tap()
   await expect(title(page)).toHaveText('Saturn')
-  await expect(back).toHaveAccessibleName('Back to Solar System')
-  await back.tap()
+  await up.tap()
   await expect(title(page)).toHaveText('Solar System')
-  await expect(back).toHaveCount(0)
+  await expect(up).toHaveCount(0)
   // Also from moons that are so far out that the view shows more than the big moons at first, from a border, and from a probe.
   for (const [address, name] of [['carpo', 'Jupiter'], ['ymir', 'Saturn'], ['jupiters-magnetosphere', 'Jupiter']]) {
     await page.goto(`/${address}/`)
     await page.waitForFunction(() => window.app?.complete)
-    await expect(back, address).toHaveAccessibleName(`Back to ${name}`)
-    await back.tap()
+    await expect(up, address).toHaveText(name)
+    await up.tap()
     await expect(title(page)).toHaveText(name)
   }
   await page.evaluate(() => window.app.setTime(3700))
   await select(page, 'cassini')
-  await expect(back).toHaveAccessibleName('Back to Saturn')
+  await expect(up).toHaveText('Saturn')
 })
 
 test('at another date, the clock says so, and leads back to today', async ({ page }) => {
@@ -490,7 +495,7 @@ test('at another date, the clock says so, and leads back to today', async ({ pag
 
 /** The middle of what the box leaves free, below the bar. */
 const middle = (page: Page) => page.evaluate(() => {
-  const box = ['#panel', '#menu', '#when', '#title'].map((s) => document.querySelector<HTMLElement>(s)!).find((el) => el.offsetHeight > 0)!
+  const box = ['#panel', '#menu', '#when', '#panel'].map((s) => document.querySelector<HTMLElement>(s)!).find((el) => el.offsetHeight > 0)!
   return (document.querySelector('#bar')!.getBoundingClientRect().bottom + innerHeight - box.offsetHeight) / 2
 })
 
@@ -506,7 +511,7 @@ test('what is chosen stands in the middle of the room that the box leaves free',
   }
   await centered('up')
   const up = await y()
-  await pull(page, '#title', 90)
+  await pull(page, '#panel', 90)
   await isLow(page)
   await centered('small')
   expect(await y()).toBeGreaterThan(up + 40)
@@ -519,10 +524,18 @@ test('what is chosen stands in the middle of the room that the box leaves free',
   await page.locator('#time-button').tap()
   await centered('the time')
   await page.locator('#time-button').tap()
-  await openDetails(page)
-  await centered('the first details')
-  // What covers nearly everything leaves it where it is.
+  await unfold(page)
+  await centered('up again')
+  // What covers nearly everything leaves it where it is, and so does what lies on a darker space.
   const before = await y()
+  await page.setViewportSize({ width: 390, height: 700 })
+  await frames(page, 6)
+  const lower = await y()
+  await openDetails(page)
+  await frames(page, 6)
+  expect(await y()).toBeCloseTo(lower, 0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.locator('#panel .grip').click()
   await openMenu(page, 'Settings')
   await frames(page, 6)
   expect(await y()).toBeCloseTo(before, 0)
@@ -534,7 +547,7 @@ test('a line of text more or less does not move the view', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.app.camera.travels)).toBe(false)
   await frames(page, 6)
   const [y, tall] = [(await place(page, 'mars')).y, await high(page)]
-  await box(page).locator('.far').evaluate((el) => (el.style.paddingBottom = '22px'))
+  await box(page).locator('.lead').evaluate((el) => (el.style.paddingBottom = '22px'))
   await page.evaluate(() => dispatchEvent(new Event('resize')))
   await frames(page, 6)
   expect(await high(page)).toBeCloseTo(tall + 22, 0)
@@ -551,7 +564,7 @@ test.describe('with motion', () => {
     const from = (await place(page, 'mars')).y
     const way = await page.evaluate(async () => {
       const all: number[] = []
-      document.querySelector<HTMLElement>('#title .details')!.click()
+      document.querySelector<HTMLElement>('#panel .grip')!.click()
       for (const end = performance.now() + 2500; performance.now() < end;) {
         await new Promise(requestAnimationFrame)
         all.push(window.app.places.find(({ id }) => id === 'mars')!.y)
@@ -570,7 +583,7 @@ test.describe('with motion', () => {
     const turned = await page.evaluate(async () => {
       const { camera } = window.app
       const { yaw } = camera
-      document.querySelectorAll<HTMLElement>('#title .act > button').forEach((el) => { if (el.textContent === 'Look ahead') el.click() })
+      document.querySelectorAll<HTMLElement>('#panel .act > button').forEach((el) => { if (el.textContent === 'Look ahead') el.click() })
       const all: number[] = []
       for (const end = performance.now() + 2500; performance.now() < end;) {
         await new Promise(requestAnimationFrame)
@@ -602,13 +615,9 @@ test('a box goes no higher than what it has to show, and leaves no gap below it'
     expect(ground, on).toBeGreaterThanOrEqual(844)
     return before.y - up
   }
-  // To where the first details begin, and from there to where all of them do.
-  expect(await lift('#title', '#title')).toBeCloseTo(0.36 * 844 - (await high(page)), -1)
-  await openDetails(page)
-  const [half, all] = [(await page.locator('#panel').boundingBox())!.height, await page.locator('#panel').evaluate((el) => { el.classList.add('whole'); const { height } = el.getBoundingClientRect(); el.classList.remove('whole'); return height })]
-  expect(await lift('#panel header', '#panel')).toBeCloseTo(all - half, -1)
-  await page.locator('#panel .close').tap()
-  for (const [button, on] of [['#menu-button', '#menu'], ['#time-button', '#when']]) {
+  const all = await box(page).evaluate((el) => { el.classList.add('whole'); const { height } = el.getBoundingClientRect(); el.classList.remove('whole'); return height })
+  expect(await lift('#panel', '#panel')).toBeCloseTo(all - (await high(page)), -1)
+  for (const [button, on] of [['#time-button', '#when']]) {
     await page.locator(button).tap()
     expect(await lift(`${on} header`, on), on).toBe(0)
   }
@@ -652,7 +661,7 @@ test('nothing in space shines through on top of it', async ({ page }) => {
     const found = new Set<string>()
     for (let i = 1; i < 20; i++) for (let j = 1; j < 10; j++) {
       const el = document.elementFromPoint(x + (width * i) / 20, y + (height * j) / 10)
-      if (!el?.closest('#title, #scale')) found.add(el?.id || el?.getAttribute('class') || 'nothing')
+      if (!el?.closest('#panel, #scale')) found.add(el?.id || el?.getAttribute('class') || 'nothing')
     }
     return [...found]
   }, [x, y, width, height])
@@ -669,7 +678,7 @@ test('loading the page again shows the map at the same size, whether the box is 
   await expect.poll(() => page.evaluate(() => window.app.camera.travels)).toBe(false)
   const before = await size()
   for (let i = 0; i < 2; i++) {
-    await pull(page, '#title', 90)
+    await pull(page, '#panel', 90)
     await isLow(page)
     // Once a second, the view is written down.
     await page.waitForTimeout(1500)
@@ -684,23 +693,23 @@ test('nothing goes away while a finger holds it', async ({ page }) => {
   await start(page, 'free')
   await select(page, 'saturn')
   await isUp(page)
-  await pull(page, '#title h1', -60, false)
+  await pull(page, '#panel h1', -60, false)
   await page.waitForTimeout(6000)
   await isUp(page)
   await page.evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, isPrimary: true, clientY: 0 })))
-  await expect(page.locator('#panel')).toBeVisible()
+  await expect(box(page)).toBeVisible()
 })
 
-test('the box says why a probe is no longer there', async ({ page }) => {
+test('the card says why a probe is no longer there', async ({ page }) => {
   await start(page, 'free')
   await page.evaluate(() => window.app.setTime((Date.UTC(2017, 8, 14) - Date.UTC(2000, 0, 1, 12)) / 864e5))
   await select(page, 'cassini')
   await expect(title(page)).toHaveText('Cassini')
-  // Small, it still has a line for that.
-  await pull(page, '#title', 90)
+  // Where only the name is left, it is said once.
+  await pull(page, '#panel', 90)
   await isLow(page)
   await page.evaluate(() => window.app.setTime((Date.UTC(2017, 8, 16) - Date.UTC(2000, 0, 1, 12)) / 864e5))
-  await expect(box(page).getByText(/burned up/)).toBeVisible()
+  await expect(page.locator('#status')).toContainText('burned up')
   await title(page).tap()
   await expect(box(page).getByRole('button', { name: /^Go to/ })).toBeVisible()
   await expect(box(page).getByText(/burned up/)).toBeVisible()
@@ -720,24 +729,34 @@ test('a ruler that the system has taken the finger from folds up again', async (
   await expect(page.locator('#away')).toBeVisible()
 })
 
-test('a tablet that is turned upright has a name in its drawer', async ({ page }) => {
+test('a tablet that is turned keeps the card as it was', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 700 })
   await start(page, 'free')
   await select(page, 'mars')
   await expect(title(page)).toHaveText('Mars')
-  await expect(async () => {
-    await page.keyboard.press('Escape')
-    await expect(box(page)).toBeHidden({ timeout: 1000 })
-  }).toPass()
+  await page.keyboard.press('Escape')
+  await expect(box(page)).toBeHidden()
+  // Upright, there is always a name.
   await page.setViewportSize({ width: 700, height: 900 })
-  await expect(box(page)).toBeVisible()
-  await expect(title(page)).not.toBeEmpty()
+  await expect(title(page)).toBeVisible()
+  await isLow(page)
+  await openDetails(page)
+  await page.setViewportSize({ width: 1100, height: 700 })
+  await expect(title(page)).toBeVisible()
+  // What runs has its controls nowhere else.
+  await page.setViewportSize({ width: 700, height: 900 })
+  await page.evaluate(() => window.app.startRide('mars'))
+  await expect(title(page)).toHaveText('Sunlight to Mars')
+  await pull(page, '#panel', 90)
+  await isLow(page)
+  await page.setViewportSize({ width: 1100, height: 700 })
+  await expect(box(page).getByRole('button', { name: 'Pause' })).toBeVisible()
 })
 
 test('the planets side by side say what is not true there, however somebody gets to them', async ({ page }) => {
   await start(page, 'free')
-  const says = box(page).locator('.far', { hasText: 'Not true: distances and light.' })
-  await pull(page, '#title', 90)
+  const says = box(page).getByText('Not true: distances and light.')
+  await pull(page, '#panel', 90)
   await isLow(page)
   await page.keyboard.press('4')
   await expect(says).toBeVisible()
@@ -757,9 +776,9 @@ test('the planets side by side say what is not true there, however somebody gets
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click()
   await expect(title(page)).toHaveText('Sizes')
   await expect(box(page).getByText('Distances and light are not true here.')).toBeVisible()
-  await pull(page, '#title', 90)
-  await expect(page.locator('body.low')).toHaveCount(1)
-  await expect(box(page).locator('.brief')).toBeVisible()
+  await pull(page, '#panel', 90)
+  await expect(page.locator('body.shut')).toHaveCount(1)
+  await expect(page.locator('#truth')).toBeVisible()
   await title(page).tap()
   for (const id of ['#scale', '#layers-button']) await expect(page.locator(id)).toBeHidden()
   await page.getByRole('button', { name: 'Next' }).click()

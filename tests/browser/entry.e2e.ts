@@ -5,7 +5,7 @@ import { brightness, expect, frames, look, openMenu, openSources, place, start, 
 
 const PLANETS = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'] as const
 /** What the row says about itself. Only there while the planets stand side by side. */
-const caption = (page: Page) => page.locator('.row #title .far')
+const caption = (page: Page) => page.locator('.row #panel .far')
 const mode = (page: Page) => page.evaluate(() => window.app.camera.mode)
 
 test.describe('planets side by side', () => {
@@ -18,7 +18,7 @@ test.describe('planets side by side', () => {
       await frames(page, 20)
       const spots = await Promise.all(PLANETS.map((id) => place(page, id)))
       const box = async (selector: string) => (await page.locator(selector).isVisible() ? page.locator(selector).boundingBox() : null)
-      const boxes = (await Promise.all(['#title', '#find-button svg', '#time-button', '#menu-button', '#layers-button', '#scale .track', '#scale .flag p'].map(box))).filter((b) => b !== null)
+      const boxes = (await Promise.all(['#panel', '#find-button svg', '#time-button', '#menu-button', '#layers-button', '#scale .track', '#scale .flag p'].map(box))).filter((b) => b !== null)
       for (const [i, { x, y, radius }] of spots.entries()) {
         expect(x - radius, PLANETS[i]).toBeGreaterThan(0)
         expect(x + radius, PLANETS[i]).toBeLessThan(width)
@@ -221,7 +221,7 @@ test.describe('first visit', () => {
     await page.getByRole('button', { name: 'Skip' }).click()
     await expect(flight(page)).toBeHidden()
     // Whoever goes on by keyboard is not sent back to the start of the page.
-    await expect(page.locator('#title')).toBeFocused()
+    await expect(page.locator('#panel')).toBeFocused()
     await expect(page.locator('#menu-button')).toBeVisible()
     expect(await mode(page)).toBe('free')
     expect(await seen(page)).toBe(false)
@@ -232,7 +232,7 @@ test.describe('first visit', () => {
     await expect(page.getByRole('button', { name: 'Take a tour' })).toBeVisible()
     await learn.click()
     await expect(title(page)).toHaveText('Names and dots')
-    await expect(page.locator('#title').getByRole('button', { name: 'Back', exact: true })).toBeDisabled()
+    await expect(page.locator('#panel').getByRole('button', { name: 'Back', exact: true })).toBeDisabled()
     await page.getByRole('button', { name: 'End the tour' }).click()
     await expect(title(page)).toHaveText('Solar System')
     await expect(learn).toHaveCount(0)
@@ -386,7 +386,7 @@ test.describe('first visit', () => {
     expect(speeds.at(-1)).toMatch(/^[\d,]+ km\/s, 5\.46 billion km from Earth$/)
     for (const [id, radius] of Object.entries(most)) expect(radius, id).toBeGreaterThan(150)
     // The end comes by itself, and its buttons go with it, so the keyboard goes on from the title.
-    await expect(page.locator('#title')).toBeFocused()
+    await expect(page.locator('#panel')).toBeFocused()
     // It needs more large maps at once than are kept otherwise. They must not push each other out.
     expect(maps.filter((map, i) => maps.indexOf(map) !== i)).toEqual([])
     expect(maps.length).toBeGreaterThan(8)

@@ -40,12 +40,12 @@ test('dragging beside what is chosen turns around that spot, and a click there l
   await expect(page.locator('#panel')).toBeHidden()
   await expect(title(page)).toHaveText('Earth')
   await page.mouse.click(200, 300)
-  await expect(page.locator('#title')).toBeHidden()
+  await expect(page.locator('#panel')).toBeHidden()
   await frames(page, 20)
   // The view stays where it is, and stays without a name while somebody looks around.
   expect(length(sub(await eyeFrom(page, 'earth'), before)) / length(before)).toBeLessThan(1e-3)
   await drag(page, [200, 300], [230, 300])
-  await expect(page.locator('#title')).toBeHidden()
+  await expect(page.locator('#panel')).toBeHidden()
   // Escape does the same.
   await goTo(page, 'mars')
   await expect(title(page)).toHaveText('Mars')
@@ -53,7 +53,7 @@ test('dragging beside what is chosen turns around that spot, and a click there l
   await expect(page.locator('#panel')).toBeHidden()
   await expect(title(page)).toHaveText('Mars')
   await page.keyboard.press('Escape')
-  await expect(page.locator('#title')).toBeHidden()
+  await expect(page.locator('#panel')).toBeHidden()
   await expect(page.locator('#menu')).toBeHidden()
 })
 
@@ -383,7 +383,7 @@ test('flying straight away from a planet, the title keeps its name in every pict
       const km = 80_000 * 1.02 ** i
       camera.setEye([-forward[0] * km, -forward[1] * km, -forward[2] * km])
       await new Promise(requestAnimationFrame)
-      names.add(document.querySelector('#title h1')!.textContent)
+      names.add(document.querySelector('#panel h1')!.textContent)
     }
     return [...names]
   })
@@ -451,7 +451,7 @@ test('without anything chosen, the view stays with the Sun', async ({ page }) =>
 test('a map cannot be dragged so far that nothing is left of the galaxy', async ({ page }) => {
   await page.goto('/#at=sun&view=top&km=2000000000000000000&turn=0,90')
   await page.waitForFunction(() => window.app?.places.length && window.app.complete)
-  await page.addStyleTag({ content: '#labels, #title { pointer-events: none }' })
+  await page.addStyleTag({ content: '#labels, #panel { pointer-events: none }' })
   for (let i = 0; i < 8; i++) await drag(page, [1100, 300], [120, 300])
   // The hole is in the middle of the disc, which is 120,000 light-years wide.
   const { x } = await place(page, 'sgra')
@@ -466,7 +466,7 @@ test('nor can it on a phone, where the screen is narrow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/#at=sun&view=top&km=2000000000000000000&turn=0,90')
   await page.waitForFunction(() => window.app?.places.length && window.app.complete)
-  await page.addStyleTag({ content: '#labels, #title { pointer-events: none }' })
+  await page.addStyleTag({ content: '#labels, #panel { pointer-events: none }' })
   for (let i = 0; i < 10; i++) await drag(page, [360, 300], [20, 300])
   const { x } = await place(page, 'sgra')
   expect(x + 60_000 * 9.4607e12 * (await page.evaluate(() => innerHeight / window.app.camera.height))).toBeGreaterThan(30)

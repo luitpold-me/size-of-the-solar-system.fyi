@@ -2,10 +2,10 @@ import type { Page } from '@playwright/test'
 import { drag, eyeFrom, expect, frames, goTo, length, openDetails, openMenu, place, start, sub, test, title, yellow } from './app.ts'
 
 /** Everything that lies over space, except the button that brings it back. */
-const OVER = ['#bar', '#title', '#labels', '#scale', '#panel', '#hint', '#center', '#craft', '#dusk', '#away']
+const OVER = ['#bar', '#labels', '#scale', '#panel', '#hint', '#center', '#craft', '#dusk', '#away']
 const seen = (page: Page) => page.evaluate((all) => all.filter((s) => document.querySelector(s)!.checkVisibility({ opacityProperty: true, visibilityProperty: true })), OVER)
 const nothing = (page: Page) => expect.poll(() => seen(page)).toEqual([])
-const everything = (page: Page) => expect.poll(() => seen(page)).toEqual(expect.arrayContaining(['#bar', '#title', '#labels', '#scale']))
+const everything = (page: Page) => expect.poll(() => seen(page)).toEqual(expect.arrayContaining(['#bar', '#panel', '#labels', '#scale']))
 /** Among the layers, below the ways to look at space. */
 const hide = (page: Page) => page.getByRole('button', { name: 'Hide everything but space' })
 const show = (page: Page) => page.getByRole('button', { name: 'Show the controls' })
@@ -29,7 +29,7 @@ test('a button hides all but space, and another one brings it back', async ({ pa
   await expect(show(page).locator('small')).toHaveCSS('opacity', '1')
   await expect(show(page).locator('small')).toHaveCSS('opacity', '0')
   // Screen readers and the keyboard do not find what cannot be seen.
-  expect(await page.evaluate(() => ['#bar', '#title', '#labels', '#scale', '#panel'].every((s) => document.querySelector(s)!.matches('[inert]')))).toBe(true)
+  expect(await page.evaluate(() => ['#bar', '#labels', '#scale', '#panel'].every((s) => document.querySelector(s)!.matches('[inert]')))).toBe(true)
   // The camera still moves, and nothing comes back by that.
   const before = await eyeFrom(page, 'saturn')
   await drag(page, [600, 200], [760, 330])
@@ -157,7 +157,7 @@ test('lines and dots go along with the names', async ({ page }) => {
     }, shot)
   }
   // Without the names, so that only what is drawn in space is counted.
-  await page.addStyleTag({ content: '#labels, #title { opacity: 0 !important }' })
+  await page.addStyleTag({ content: '#labels, #panel { opacity: 0 !important }' })
   await frames(page, 20)
   const before = await lit()
   expect(before).toBeGreaterThan(500)
@@ -185,7 +185,7 @@ test('in the galaxy, only its light stays', async ({ page }) => {
   await start(page, 'free')
   await page.keyboard.press('g')
   // Star clusters and pulsating stars are drawn as signs of their kind.
-  await page.addStyleTag({ content: '#labels, #title, #bar, #scale { opacity: 0 !important }' })
+  await page.addStyleTag({ content: '#labels, #panel, #bar, #scale { opacity: 0 !important }' })
   await expect.poll(() => yellow(page), { timeout: 20000 }).toBeGreaterThan(500)
   await page.keyboard.press('u')
   await expect.poll(() => yellow(page), { timeout: 20000 }).toBeLessThan(20)
@@ -202,7 +202,7 @@ test('what is not true or calculated is said even while everything else is hidde
   await expect(title(page)).toHaveText('Sizes')
   await expect(says).toBeHidden()
   await page.keyboard.press('u')
-  await expect(page.locator('#title')).toBeHidden()
+  await expect(page.locator('#panel')).toBeHidden()
   await expect(says).toBeVisible()
   await expect(says).toHaveText('Not true: distances and light.')
   await page.goto('about:blank')

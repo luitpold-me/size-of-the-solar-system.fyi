@@ -136,8 +136,8 @@
     <div id="bar" role="group" aria-label="Controls">
       <button id="find-button" data-icon="find" aria-label="Where to? Find an object" data-key="/"><span>Where to?</span></button>
       <button id="time-button" data-icon="time" aria-label="Time" popovertarget="when" aria-haspopup="dialog" data-key="T"><small>Time</small></button>
-      <button id="menu-button" data-icon="menu" aria-label="Menu" data-key="Esc"><small>Menu</small></button>
       <button id="layers-button" data-icon="layers" aria-label="Layers" data-key="V"><small>Layers</small></button>
+      <button id="menu-button" data-icon="menu" aria-label="Menu" data-key="Esc"><small>Menu</small></button>
     </div>
     <!-- Only while everything but space is hidden, in the place of the menu. -->
     <button id="show" type="button" data-icon="show" aria-label="Show the controls" data-key="U" hidden><small>Show</small></button>
@@ -158,17 +158,16 @@
       <canvas id="view" aria-label="Solar system at true scale"></canvas>
       <!-- The picture gets darker toward the upper edge, so that white icons can be seen on the Sun, too. -->
       <div id="dusk"></div>
-      <!-- What nothing covers for long: which object this is, and how much space the screen shows. Before all the names, so that the keyboard gets to its buttons first. -->
-      <section id="title" tabindex="-1" aria-describedby="words"></section>
+      <!-- What this is, and everything about it. Before all the names, so that the keyboard gets to its buttons first. -->
+      <section id="panel" tabindex="-1" aria-describedby="words light"></section>
       <div id="labels"></div>
       <div id="pivot"></div>
       <div id="craft"></div>
       <div id="north" aria-hidden="true"></div>
-      <div id="panel" hidden></div>
       <div id="scale"></div>
       <div id="ages"></div>
       <button id="center" data-icon="center" aria-label="Center the view" data-key="R" hidden><small>Center</small></button>
-      <!-- Only while the title is behind something else or hidden. -->
+      <!-- Only while the card is shut or behind something else. -->
       <p id="truth" hidden></p>
       <!-- Only while the time on the screen is not the present. -->
       <div id="away" hidden>
@@ -176,6 +175,8 @@
         <button id="now" aria-label="Back to today" data-key="N">Today</button>
       </div>
     </main>
+    <!-- On a phone, between space and what lies on it. -->
+    <div id="scrim" hidden></div>
     <div id="messages">
       <p id="status" role="status" aria-live="polite"></p>
       <p id="hint"></p>

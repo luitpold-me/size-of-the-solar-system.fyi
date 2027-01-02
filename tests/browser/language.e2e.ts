@@ -44,13 +44,13 @@ test.describe('far from Greenwich', () => {
 
   test('new units leave the time alone, also if somebody has only just stopped it', async ({ page }) => {
     await page.goto('/#at=earth&view=free&km=30000&turn=30,20&time=1999-05-05T00:00:00Z&speed=3600')
-    await expect(page.locator('#title h1')).toHaveText('Earth')
+    await expect(page.locator('#panel h1')).toHaveText('Earth')
     await page.keyboard.press('Space')
     await openMenu(page, 'Settings')
     const stopped = await page.evaluate(() => window.app.t)
     await page.locator('summary', { hasText: 'Units' }).click()
     await Promise.all([page.waitForEvent('load'), page.getByRole('radiogroup', { name: 'Units' }).locator('label', { hasText: 'US' }).click()])
-    await expect(page.locator('#title')).toContainText('miles')
+    await expect(page.locator('#panel')).toContainText('miles')
     await expect(page.locator('#clock')).toContainText('Paused')
     expect(Math.abs((await page.evaluate(() => window.app.t)) - stopped)).toBeLessThan(1e-4)
   })
@@ -163,8 +163,8 @@ for (const { locale, slowest, longest, sizes, names } of [
       await start(page)
       // The room that a finger gets around the number of a source reaches past the edge, unseen.
       await page.addStyleTag({ content: 'sup, #panel dd { margin-right: 0 !important } sup a:last-child { padding-right: 0 !important }' })
-      const wide = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#title, #title *, #panel, #panel *, #menu .body, #menu .body *, #labels > *, #messages *, #when, #when *, #away, #away *')]
-        .filter((el) => !el.closest('.unseen, #spoken, #title > .back > span') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0)
+      const wide = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#panel, #panel *, #panel, #panel *, #menu .body, #menu .body *, #labels > *, #messages *, #when, #when *, #away, #away *')]
+        .filter((el) => !el.closest('.unseen, #spoken, #panel > .close > span') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0)
         .filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline' || el.getBoundingClientRect().right > innerWidth + 1)
         .map((el) => `${el.tagName} ${el.className} ${el.textContent!.slice(0, 40)}`))
       for (const id of ['earth', 'uranus', 'star-arcturus', 'voyager1'] as const) {

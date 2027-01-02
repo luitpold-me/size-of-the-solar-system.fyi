@@ -245,7 +245,7 @@ test('names in space keep clear of the flag and the ruler, also after a ride', a
   await frames(page, 20)
   expect(Math.abs((await place(page, 'sun')).x - f.x - 40)).toBeLessThan(2)
   const over = await page.evaluate(() => {
-    const solid = [...document.querySelectorAll('#scale, #scale .flag p, #title > *')].map((el) => el.getBoundingClientRect())
+    const solid = [...document.querySelectorAll('#scale, #scale .flag p, #panel > *')].map((el) => el.getBoundingClientRect())
     return [...document.querySelectorAll<HTMLElement>('.label:not(.off)')].filter((l) => l.style.visibility === 'visible').filter((l) => {
       const b = l.getBoundingClientRect()
       const middle = (b.top + b.bottom) / 2
@@ -262,7 +262,7 @@ test('on a phone the flag does not cover what is chosen, on a small one once the
     await start(page)
     for (const id of ['mars', 'jupiter'] as const) {
       await page.evaluate((id) => window.app.select(id), id)
-      if (small) await page.locator('#title .grip').click()
+      if (small) await page.locator('#panel .grip').click()
       // Unfolded, where it takes the most room.
       await flag(page).click()
       await frames(page, 4)
@@ -293,7 +293,7 @@ test('on a phone the first touch unfolds the ruler, and it folds up again after 
   // After a ride, it does not come back unfolded.
   await page.evaluate(() => window.app.startRide('mars'))
   await expect(track(page)).toHaveRole('progressbar')
-  await page.locator('#title .back').click()
+  await page.locator('#panel > .close').click()
   await expect(track(page)).toHaveRole('slider')
   await expect(ruler).toHaveClass(/small/, { timeout: 1500 })
 })
@@ -332,7 +332,7 @@ for (const [width, tall] of [[1200, 800], [360, 640], [844, 390]]) {
       await page.evaluate((km) => window.app.camera.jump(km), km)
       await frames(page, 8)
       const bad = await page.evaluate(() => {
-        const all = [...document.querySelectorAll<HTMLElement>('#scale .flag p, #scale .stop:not(.out), #find-button > *, #time-button, #menu-button, #layers-button, #title > :not(.grip)')].filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+        const all = [...document.querySelectorAll<HTMLElement>('#scale .flag p, #scale .stop:not(.out), #find-button > *, #time-button, #menu-button, #layers-button, #panel > :not(.grip)')].filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
           .map((el) => {
             // Of a name, only as wide as its words. Beside them is room for the scale of a phone.
             const words = document.createRange()

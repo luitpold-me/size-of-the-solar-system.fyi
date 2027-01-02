@@ -13,7 +13,7 @@ function listen(page: Page) {
   page.on('request', (r) => { const [, name] = /\/faint\/([a-z]+(?:-\d+)?)\.bin$/.exec(r.url()) ?? []; if (name) asked.push(name) })
   return asked
 }
-const words = (page: Page) => page.locator('#title p').first()
+const words = (page: Page) => page.locator('#panel p').first()
 /** Out to where the stars are, looking back at the Sun. */
 async function leave(page: Page, ly: number) {
   await page.evaluate((km) => window.app.camera.restore('free', 0.6, 0.5, km, [0, 0, 0]), ly * LY)

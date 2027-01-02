@@ -46,7 +46,7 @@ test('a moon is only shown for the years JPL has data for', async ({ page }) => 
   await start(page)
   await page.evaluate(() => window.app.select('daphnis'))
   await expect(title(page)).toHaveText('Daphnis')
-  await expect(page.locator('#title')).toContainText('JPL’s data for Daphnis ends in January 2018.')
+  await expect(page.locator('#panel')).toContainText('JPL’s data for Daphnis ends in January 2018.')
   await openDetails(page)
   await expect(page.locator('#panel dl')).toHaveCount(0)
   await page.click('#panel .go')
@@ -58,7 +58,7 @@ test('a moon whose data ends leaves the view at its planet, also after a jump to
   const link = (time: string) => `/#at=daphnis&view=top&km=1e6&turn=0,90&time=${time}&speed=86400&card=daphnis`
   await page.goto(link('2018-01-12T00:00:00Z'))
   await page.waitForFunction(() => window.app?.places.length)
-  await expect(page.locator('#title')).toContainText('JPL’s data for Daphnis ends in January 2018.')
+  await expect(page.locator('#panel')).toContainText('JPL’s data for Daphnis ends in January 2018.')
   const stays = async () => {
     await expect(title(page)).toHaveText('Daphnis')
     expect(await page.evaluate(() => window.app.camera.height)).toBeLessThan(2e6)
@@ -69,7 +69,7 @@ test('a moon whose data ends leaves the view at its planet, also after a jump to
   await page.goto(link('2015-01-01T00:00:00Z'))
   await expect(title(page)).toHaveText('Daphnis')
   await page.keyboard.press('n')
-  await expect(page.locator('#title')).toContainText('JPL’s data for Daphnis ends in January 2018.')
+  await expect(page.locator('#panel')).toContainText('JPL’s data for Daphnis ends in January 2018.')
   await expect(page.locator('#clock time')).toContainText(String(new Date().getUTCFullYear()))
   await stays()
 })

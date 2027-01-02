@@ -7,8 +7,8 @@ const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
 const MS = 380
 
 export interface Pulled {
-  /** Whether it can be pulled now, and there, with a finger or with a mouse. */
-  can(on: Element, finger: boolean): boolean
+  /** Whether it can be pulled now, and there, with a finger or with a mouse. Or only down, because a finger that goes up scrolls. */
+  can(on: Element, finger: boolean): boolean | 'down'
   /** Upward, or downward. `by` is how far it has moved already, px. */
   up?(by: number): void
   down(by: number): void
@@ -23,7 +23,7 @@ export interface Pulled {
 /** Lets a box follow the finger, and says in the end where that wanted it to go. */
 export function pulls(box: HTMLElement, on: Pulled) {
   /** `by` is how far the finger has gone, and `at` how far the box has come along. */
-  let held: { id: number; y: number; by: number; at: number; pulled: boolean; room: number; high: number } | null = null
+  let held: { id: number; y: number; by: number; at: number; pulled: boolean; room: number; high: number; down: boolean } | null = null
   /** The browser still reports a click at the end of a pull. */
   let ends = false
   box.addEventListener('click', (e) => {
@@ -32,13 +32,19 @@ export function pulls(box: HTMLElement, on: Pulled) {
   }, true)
   box.addEventListener('pointerdown', (e) => {
     ends = false
-    if (e.isPrimary && !e.button && on.can(e.target as Element, e.pointerType !== 'mouse')) held = { id: e.pointerId, y: e.clientY, by: 0, at: 0, pulled: false, room: 0, high: 0 }
+    const can = e.isPrimary && !e.button && on.can(e.target as Element, e.pointerType !== 'mouse')
+    if (can) held = { id: e.pointerId, y: e.clientY, by: 0, at: 0, pulled: false, room: 0, high: 0, down: can === 'down' }
   })
+  // Without this, the browser would take a pull at the beginning of a list for a scroll.
+  box.addEventListener('touchmove', (e) => {
+    if (held && e.cancelable && (held.pulled || !held.down || e.touches[0].clientY > held.y)) e.preventDefault()
+  }, { passive: false })
   addEventListener('pointermove', (e) => {
     if (held?.id !== e.pointerId) return
     const by = e.clientY - held.y
     if (!held.pulled) {
       if (Math.abs(by) < BEGIN) return
+      if (held.down && by < 0) return void (held = null)
       Object.assign(held, { pulled: true, room: on.up ? Math.max(0, on.room?.() ?? 0) : 0, high: box.offsetHeight })
       // From here on, no button below the finger is pressed at the end.
       box.setPointerCapture(e.pointerId)

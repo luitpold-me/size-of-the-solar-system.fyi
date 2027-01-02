@@ -61,7 +61,7 @@ const KEY_SWITCH: Switch = { keys: ['keys'], name: tr('Keyboard shortcuts'), tex
 
 const MOD = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'
 const KEYS: [string, string][] = [
-  ['1 2 3', tr('Seen from above, tilted, and in 3D')], ['4', tr('Sizes side by side')], [tr('Drag'), tr('Turn around what you hold, or move the map')], [tr('Scroll'), tr('Zoom toward the pointer')], [tr('Click beside'), tr('Close the details, then let go')],
+  ['1 2 3', tr('Seen from above, tilted, and in 3D')], ['4', tr('Sizes side by side')], [tr('Drag'), tr('Turn around what you hold, or move the map')], [tr('Scroll'), tr('Zoom toward the pointer')], [tr('Click beside'), tr('Close the panel, then let go')],
   [tr('Right drag'), tr('Slide, also Shift and drag')], [tr('Ctrl drag'), tr('Look around in place')],
   ['W A S D', tr('Fly, with Shift for more speed')], ['Q E', tr('Fly down and up, or turn the tilted view')], [tr('Arrows'), tr('Move or turn')], ['+ −', tr('Zoom, like the ruler at the bottom')],
   ['H', tr('Whole system')], ['G', tr('Whole galaxy')], [`/ ${MOD} K`, tr('Find an object')], ['L', tr('Ride the light')], ['F', tr('Flash of light from what is in focus')], ['M', tr('Music on and off')], ['C', tr('Share this view')], ['U', tr('Nothing but space')], [tr('Space'), tr('Pause')], [', .', tr('Backward, forward')], ['Page Up Page Down', tr('Next moment and the one before, on the line of the years')], ['N', tr('Back to today')], ['T', tr('Time, and other dates')], ['V', tr('Layers, or what you see')], ['R', tr('Center the view')], ['Esc', tr('Close, let go, or open this menu')],
@@ -70,7 +70,7 @@ const KEYS: [string, string][] = [
 const BOX = tr('The box below')
 const boxed = () => getComputedStyle(document.documentElement).getPropertyValue('--layout') === 'tall'
 const GESTURES: [string, string][] = [
-  [tr('Tap a name'), tr('Go there')], [tr('Tap it again, or beside it'), tr('Let go of it')], [tr('One finger'), tr('Turn around the object, or move the map')], [tr('Pinch'), tr('Zoom to the object, or to the closest one')], [tr('Double tap'), tr('Zoom in')],
+  [tr('Tap a name'), tr('Go there')], [tr('Tap it again, or beside it'), tr('Close its card, then let go')], [tr('One finger'), tr('Turn around the object, or move the map')], [tr('Pinch'), tr('Zoom to the object, or to the closest one')], [tr('Double tap'), tr('Zoom in')],
   [tr('Two fingers'), tr('Slide or turn')], [tr('Scale'), tr('Touch it and slide to zoom')], [BOX, tr('Pull it up for details, and down for space')], [tr('Center'), tr('Back to the object, upright')],
 ]
 
@@ -270,7 +270,7 @@ export class Menu {
     const text = tr('Opens like an app, also without a connection')
     const el = way !== 'button' ? this.line('install', words, text, () => this.go('Install'), true) : this.line('install', words, text, async () => {
       await install()
-      // The line may have done its work, and whoever used the keyboard goes on from the title.
+      // The line may have done its work, and whoever used the keyboard goes on from the card.
       if (this.open && this.section === null) this.go(null)
     }, true)
     el.dataset.section = 'Install'

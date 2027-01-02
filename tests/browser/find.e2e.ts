@@ -103,9 +103,9 @@ test('after a press with the mouse, too, letters go into the field', async ({ pa
   await expect(field(page)).toBeFocused()
   await expect(field(page)).toHaveValue('')
   // The title lies half below it, so it waits.
-  await expect(page.locator('#title')).toBeHidden()
+  await expect(page.locator('#panel')).toBeHidden()
   await page.keyboard.press('Escape')
-  await expect(page.locator('#title')).toBeVisible()
+  await expect(page.locator('#panel')).toBeVisible()
   // Back to where somebody has come from.
   const link = page.getByRole('button', { name: 'Moons with a known orbit' })
   await link.focus()

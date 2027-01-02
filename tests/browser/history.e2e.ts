@@ -50,7 +50,7 @@ test('only going somewhere is a step, and moving or closing is none', async ({ p
   await page.keyboard.press('Escape')
   await page.keyboard.press('2')
   await page.keyboard.press('Escape')
-  await expect(page.locator('#title')).toBeHidden()
+  await expect(page.locator('#panel')).toBeHidden()
   expect(await steps(page)).toBe(before)
   await page.keyboard.press('h')
   await page.goBack()
@@ -103,7 +103,7 @@ test('back from the sizes, from a ride, and with the menu open', async ({ page }
   await expect(title(page)).toHaveText('Jupiter')
   await page.goForward()
   // The light is still on its way.
-  await expect(page.locator('#title')).toContainText('Saturn')
+  await expect(page.locator('#panel')).toContainText('Saturn')
   expect(await path(page)).toBe('/')
 })
 
@@ -113,7 +113,7 @@ test('a ride that has arrived is no step, or nobody would get back', async ({ pa
   await frames(page)
   await page.evaluate(() => window.app.setTime(window.app.t + 0.01))
   await expect(title(page)).toHaveText('Earth')
-  await expect(page.locator('#title .back')).toHaveText('Back to Solar System')
+  await expect(page.locator('#panel > .close')).toHaveText('Back to Solar System')
   await page.goBack()
   await expect(title(page)).toHaveText('Solar System')
   await frames(page, 5)
@@ -123,7 +123,7 @@ test('a ride that has arrived is no step, or nobody would get back', async ({ pa
 test('light that has arrived says how long it took, and offers the next ride on the way out', async ({ page }) => {
   await start(page)
   await page.evaluate(() => window.app.setTime(9800))
-  const box = page.locator('#title')
+  const box = page.locator('#panel')
   /** Ends a ride as time would, and gives how many minutes it took. */
   const arrive = async (name: string, called = name) => {
     await expect(title(page)).toHaveText(`Sunlight to ${called}`)
@@ -305,7 +305,7 @@ test('what runs is left for good: its arrow leads to where it began, and nothing
   await expect(title(page)).toHaveText('Saturn')
   await expect.poll(() => page.evaluate(() => window.app.camera.travels)).toBe(false)
   const { away } = await camera(page)
-  const back = page.locator('#title .back')
+  const back = page.locator('#panel > .close')
   const leaves = async (name: string) => {
     await expect(back).toHaveText(name)
     await back.click()
@@ -345,7 +345,7 @@ test('somebody who goes somewhere else during a ride has left it, and the arrow 
   await expect(title(page)).toHaveText('Sunlight to Uranus')
   await search(page, 'ganymede')
   await expect(title(page)).toHaveText('Ganymede')
-  const back = page.locator('#title .back')
+  const back = page.locator('#panel > .close')
   for (const [words, name] of [['Back to Jupiter', 'Jupiter'], ['Back to Solar System', 'Solar System']]) {
     await expect(back).toHaveText(words)
     await back.click()
@@ -370,7 +370,7 @@ test('somebody who goes somewhere else during a ride has left it, and the arrow 
 
 test('the arrow never comes closer: what is chosen is let go of where the view shows more already', async ({ page }) => {
   await start(page, 'free')
-  const back = page.locator('#title .back')
+  const back = page.locator('#panel > .close')
   await search(page, 'iss')
   await expect(title(page)).toHaveText('ISS')
   await expect(back).toHaveText('Back to Earth')
@@ -399,7 +399,7 @@ test('what runs inside a tour leads back to its stop, and the tour still to wher
   await page.getByRole('button', { name: /^Moons worth a visit/ }).click()
   await page.getByRole('button', { name: 'Next' }).click()
   const second = await title(page).textContent()
-  const back = page.locator('#title .back')
+  const back = page.locator('#panel > .close')
   // A ride that arrives leaves the tour waiting.
   await page.evaluate(() => window.app.startRide('earth'))
   await expect(back).toHaveText('End the ride')
@@ -424,8 +424,8 @@ test('the stars over time are a step, also for a constellation, and their arrow 
   await page.evaluate(() => window.app.setTime(-7300))
   await search(page, 'orion')
   await expect(title(page)).toHaveText('Orion')
-  const back = page.locator('#title .back')
-  await page.locator('#title').getByRole('button', { name: 'Stars over time' }).click()
+  const back = page.locator('#panel > .close')
+  await page.locator('#panel').getByRole('button', { name: 'Stars over time' }).click()
   await expect(page.locator('html.ages')).toHaveCount(1, { timeout: 20_000 })
   await expect(title(page)).toHaveText('Orion')
   await expect(back).toHaveText('Back to Orion')
@@ -440,23 +440,23 @@ test('Escape does what the arrow does while a tour waits behind the stars over t
   await start(page, 'free')
   await openMenu(page, 'Tours')
   await page.getByRole('button', { name: /^The sky in a million years/ }).click()
-  await expect(page.locator('#title .count')).toHaveText(/^1 of/, { timeout: 20_000 })
+  await expect(page.locator('#panel .count')).toHaveText(/^1 of/, { timeout: 20_000 })
   await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.locator('#title .count')).toHaveText(/^2 of/)
+  await expect(page.locator('#panel .count')).toHaveText(/^2 of/)
   await page.locator('#ages .track').press('ArrowRight')
-  await expect(page.locator('#title .back')).toHaveText('Back to the tour')
+  await expect(page.locator('#panel > .close')).toHaveText('Back to the tour')
   await page.keyboard.press('Escape')
-  await expect(page.locator('#title .count')).toHaveText(/^2 of/)
+  await expect(page.locator('#panel .count')).toHaveText(/^2 of/)
   // Today, from among everything about time, ends it for good.
   await page.keyboard.press('n')
   await expect(page.locator('html.ages')).toHaveCount(0)
-  await expect(page.locator('#title .back')).toHaveCount(0)
+  await expect(page.locator('#panel > .close')).toHaveCount(0)
 })
 
 test('without a place before, the way out of what runs leaves no way back into it', async ({ page }) => {
   await page.goto('/stars-over-time/')
   await page.waitForFunction(() => window.app?.complete)
-  const back = page.locator('#title .back')
+  const back = page.locator('#panel > .close')
   await expect(back).toHaveText('Back to today', { timeout: 20_000 })
   await back.click()
   await expect(page.locator('html.ages')).toHaveCount(0)
@@ -472,7 +472,7 @@ test('without a place before, the way out of what runs leaves no way back into i
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(back).toHaveText('End the tour')
   await back.click()
-  await expect(page.locator('#title .count')).toHaveCount(0)
+  await expect(page.locator('#panel .count')).toHaveCount(0)
   // The view is still with the moon of that stop, whose arrow leads to its planet.
   await expect(back).toHaveText('Back to Jupiter')
 })
@@ -480,14 +480,14 @@ test('without a place before, the way out of what runs leaves no way back into i
 test('in another language, the line that leads back is not left in the old one', async ({ page }) => {
   await start(page)
   await search(page, 'saturn')
-  await expect(page.locator('#title .back')).toHaveText('Back to Solar System')
+  await expect(page.locator('#panel > .close')).toHaveText('Back to Solar System')
   await page.evaluate(() => localStorage.setItem('settings', JSON.stringify({ intro: false, language: 'vi' })))
   await page.waitForTimeout(1500)
   await page.reload()
   await page.waitForFunction(() => window.app?.places.length)
   await expect(title(page)).toHaveText('Sao Thổ')
-  await expect(page.locator('#title .back')).toHaveText('Quay lại Hệ Mặt Trời')
-  await page.locator('#title .back').click()
+  await expect(page.locator('#panel > .close')).toHaveText('Quay lại Hệ Mặt Trời')
+  await page.locator('#panel > .close').click()
   await expect(title(page)).toHaveText('Hệ Mặt Trời')
 })
 
@@ -549,7 +549,7 @@ test.describe('with a finger', () => {
     await expect(page.locator('#panel')).toBeHidden()
     await expect(title(page)).toHaveText('Mars')
     // And whatever the bar has opened.
-    for (const [button, box] of [['#menu-button', '#menu'], ['#layers-button', '#menu'], ['#find-button svg', '#search'], ['#title .details', '#panel']]) {
+    for (const [button, box] of [['#menu-button', '#menu'], ['#layers-button', '#menu'], ['#find-button svg', '#search'], ['#panel .details', '#panel']]) {
       if (box === '#panel') await openDetails(page)
       else await page.locator(button).tap()
       await expect(page.locator(box)).toBeVisible()
