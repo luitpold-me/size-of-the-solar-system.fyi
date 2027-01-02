@@ -52,10 +52,10 @@ export function listen(canvas: HTMLCanvasElement, on: InputHandlers) {
     on.grab(from.x, from.y, finger)
   }
 
-  // Names lie above the canvas. A drag may start on one, and a second finger may land anywhere.
+  // Names and messages lie above the canvas. A drag may start on one, and a second finger may land anywhere.
   addEventListener('pointerdown', (e) => {
     clearTimeout(waits)
-    const name = (e.target as Element).closest('.label') !== null
+    const name = (e.target as Element).closest('.label, #hint, #status') !== null
     if (e.target !== canvas && !name && !pointers.size) return
     if (!pointers.size) {
       moved = 0

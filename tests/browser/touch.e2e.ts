@@ -204,8 +204,9 @@ for (const mode of ['top', 'free'] as const) {
         continue
       }
       await expect.poll(() => page.evaluate(() => window.app.chosen), { message: where }).toBe(null)
-      // It is still what the view shows, and its name stays.
-      await expect(title(page), where).toHaveText('Saturn')
+      // It is still in view, but nothing is about it any more.
+      await expect(title(page), where).toHaveText('Solar System')
+      await expect(page.locator('.leaders .brackets'), where).toBeHidden()
       // The view stays where it is.
       const after = await place(page, 'saturn')
       expect(Math.hypot(after.x - moved.x, after.y - moved.y, after.radius - moved.radius), where).toBeLessThan(2)

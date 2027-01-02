@@ -57,6 +57,12 @@ test('names that were switched off come along with nothing but names, and whoeve
   await expect(option(page, 'Nothing but names')).toHaveAttribute('aria-checked', 'false')
   await expect(option(page, 'Satellites')).toHaveAttribute('aria-checked', 'true')
   await expect(option(page, 'Names and dots')).toHaveAttribute('aria-checked', 'false')
+  // Without names, there is nothing to leave out.
+  await expect(option(page, 'Main names only')).toBeDisabled()
+  // Another way to hide the dots is seen on the card, too.
+  await option(page, 'Nothing but names').click()
+  await expect(page.locator('#panel .swarm')).toHaveAttribute('aria-pressed', 'false')
+  await expect(option(page, 'Main names only')).toBeEnabled()
 })
 
 test('with the main names only, the gray ones go, and planets and what is chosen stay', async ({ page }) => {

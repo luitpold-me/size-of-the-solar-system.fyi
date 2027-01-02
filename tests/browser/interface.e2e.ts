@@ -1154,6 +1154,13 @@ test('a click on a message makes it go, and what lies below it gets none', async
   await start(page, 'first')
   const [hint, status] = [page.locator('#hint'), page.locator('#status')]
   await expect(hint).toHaveClass(/on/)
+  // A drag that begins on it turns the view, as if it were not there.
+  const { x, y, width, height } = (await hint.boundingBox())!
+  const yaw = () => page.evaluate(() => window.app.camera.yaw)
+  const before = await yaw()
+  await drag(page, [x + width / 2, y + height / 2], [x + width / 2 + 150, y + height / 2])
+  expect(Math.abs((await yaw()) - before)).toBeGreaterThan(0.1)
+  await expect(hint).toHaveClass(/on/)
   await hint.click()
   await expect(hint).not.toHaveClass(/on/)
   await expect(title(page)).toHaveText('Solar System')

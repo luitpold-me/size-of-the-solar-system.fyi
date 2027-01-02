@@ -447,7 +447,7 @@ const words: Record<string, string> = {
   'Main names only': 'Nur die wichtigsten Namen',
   'Without the gray ones, such as probes and the smallest moons.': 'Ohne die grauen, etwa Sonden und die kleinsten Monde.',
   'Nothing but names': 'Nichts als Namen',
-  'No dots, orbits, or other lines. What is only a line itself still shows when you pick it.': 'Keine Punkte, Umlaufbahnen oder anderen Linien. Was selbst nur eine Linie ist, siehst du weiterhin, wenn du es auswählst.',
+  'No dots, orbits, or borders. Only a thin line leads from each name to its place.': 'Keine Punkte, Umlaufbahnen oder Grenzen. Nur eine dünne Linie führt von jedem Namen zu seinem Ort.',
   'They only mark where something is. At true size, nearly everything is too small to see. Pick a name to go there.': 'Sie markieren nur, wo etwas ist. In wahrer Größe ist fast alles zu klein, um es zu sehen. Wähle einen Namen, um dorthin zu kommen.',
   'Drag to turn around Earth, pinch to get closer, and slide with two fingers.': 'Zieh, um dich um die Erde zu drehen, spreize zwei Finger, um näher zu kommen, und verschiebe mit zwei Fingern.',
   'Drag to turn around Earth, scroll to get closer, and fly with W, A, S, and D.': 'Zieh, um dich um die Erde zu drehen, scrolle, um näher zu kommen, und fliege mit W, A, S und D.',

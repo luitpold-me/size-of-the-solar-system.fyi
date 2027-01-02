@@ -2121,8 +2121,8 @@ async function start() {
     }
   }
 
-  function show(v: View, details = true) {
-    if (!smallMoons && needsRest(v)) return later(() => show(v, details))
+  function show(v: View, details = true, without = false) {
+    if (!smallMoons && needsRest(v)) return later(() => show(v, details, without))
     stopTour()
     leaveRow(null)
     endRide()
@@ -2164,7 +2164,7 @@ async function start() {
       return camera.restore('row', 0, 0, rowHeight(row!), [0, 0, 0])
     }
     target = v.at
-    dropped = null
+    dropped = without ? target : null
     const way = v.route && [v.route.from, v.route.to].every((id) => system.has(id) && system.exists(id, t)) ? v.route : null
     if (way) Object.assign(trip, way, { pace: PACES.find(({ id }) => id === way.pace), goes: false })
     open(way ? { kind: 'route' } : v.card && !(ages && !isAgeless(v.card)) ? cardOf(v.card) : resting(), false, details)
@@ -2621,9 +2621,11 @@ async function start() {
     const words = crossWords(about)
     if (shutter.ariaLabel !== words) shutter.ariaLabel = words
     refreshCard = () => {
-      if (nameOf(topic()) !== nameOf(about)) renderCard()
+      if (nameOf(topic()) !== nameOf(about)) return renderCard()
+      // The card of a part of space stays the same while the view leaves what somebody has let go of.
+      if (!('id' in about)) tellAddress(about)
       // Of a closed card, nobody sees the values.
-      else if (stand !== 'shut' || sheet || (boxed() && about.kind !== 'body')) update()
+      if (stand !== 'shut' || sheet || (boxed() && about.kind !== 'body')) update()
     }
     update()
     arrange()
@@ -2638,6 +2640,9 @@ async function start() {
   function tellAddress(about: Topic) {
     // The first flight passes by everything and is about nothing.
     if (addressed === undefined || tour !== null || passing) return
+    // Letting go is no step, so the address still says where the view is. Otherwise, going on from there would leave no way back.
+    const near = !panel && dropped === target && about.kind !== 'row' ? inFocus() : null
+    if (near) about = { kind: 'body', id: near }
     const thing = 'id' in about ? THINGS.find((x) => x.id === about.id) ?? MET.find((b) => b.id === about.id) : about.kind === 'enterprise' ? info('earth') : null
     const route = about.kind === 'row' || about.kind === 'route' ? ROUTES.find((r) => r.address === (about.kind === 'row' ? 'sizes' : 'route')) : about.kind === 'guide' ? ROUTES.find((r) => r.guide === guide!.of) : null
     const name = thing?.name ?? route?.name
@@ -2667,7 +2672,7 @@ async function start() {
 
   // ---- back and forward -------------------------------------------------------------------
   /** One place in the browser's history. All of it stays in the browser. */
-  interface Entry { entry: number; view?: string; guide?: { id: string; step: number; open: boolean } | null; /** The card is shut. */ closed?: boolean; /** What runs there, each with the place from which it began, or with null if a link has led there. */ runs?: Runs; /** Whether its date is that of the present. */ today?: boolean }
+  interface Entry { entry: number; view?: string; guide?: { id: string; step: number; open: boolean } | null; /** The card is shut. */ closed?: boolean; /** Somebody has let go of what the view is with. */ dropped?: boolean; /** What runs there, each with the place from which it began, or with null if a link has led there. */ runs?: Runs; /** Whether its date is that of the present. */ today?: boolean }
   type Run = 'ride' | 'flash' | 'guide' | 'row' | 'ages' | 'route'
   type Runs = { [run in Run]?: { entry: number; today: boolean } | null }
   let { entry = 0 } = (history.state ?? {}) as Partial<Entry>
@@ -2682,7 +2687,7 @@ async function start() {
   if (!history.state) history.replaceState({ entry }, '')
   /** Places that somebody left by going back or ahead. By then, the browser no longer lets us write to them. */
   const kept = new Map<number, Entry>()
-  const entryNow = (): Entry => (awaited ? { ...awaited, entry, runs: began } : { entry, runs: Object.fromEntries(running().map((run) => [run, began[run] ?? null])), today: !ages && Math.abs(t - now()) < 1, view: writeView(viewNow()), guide: guide && { id: guide.of.id, step: guide.step, open: panel?.kind === 'guide' }, closed: stand === 'shut' })
+  const entryNow = (): Entry => (awaited ? { ...awaited, entry, runs: began } : { entry, runs: Object.fromEntries(running().map((run) => [run, began[run] ?? null])), today: !ages && Math.abs(t - now()) < 1, view: writeView(viewNow()), guide: guide && { id: guide.of.id, step: guide.step, open: panel?.kind === 'guide' }, closed: stand === 'shut', dropped: target === dropped })
   /** What the place that somebody is about to leave looks like, until the next one has its address, or nothing has changed by the end of the trip. */
   let left: Entry | null = null
   /** Something that ran is over. It must not be one step back from what comes next, or both would lead to each other forever. */
@@ -2741,17 +2746,18 @@ async function start() {
   }
 
   /** Exactly the view that somebody left there. */
-  function goTo({ view, guide: at, closed }: Entry) {
+  function goTo({ view, guide: at, closed, dropped: without }: Entry) {
+    const there = { view, guide: at, closed, dropped: without }
     awaited = null
     unsaid = false
     if (needsNames(view ?? '')) {
-      awaited = { view, guide: at, closed }
-      return whenNamed(view!, () => goTo({ entry, view, guide: at, closed }))
+      awaited = there
+      return whenNamed(view!, () => goTo({ entry, ...there }))
     }
     const [seen, of] = [readView(view ?? ''), [BASICS, ...GUIDES].find(({ id }) => id === at?.id)]
     if ((seen?.years ?? null) !== null && !isReady()) {
-      awaited = { view, guide: at, closed }
-      return loadAges(() => goTo({ entry, view, guide: at, closed }))
+      awaited = there
+      return loadAges(() => goTo({ entry, ...there }))
     }
     if (menu.open) menu.close()
     if (calendar.open) when.hidePopover()
@@ -2760,9 +2766,9 @@ async function start() {
     setStand(closed ? 'shut' : 'part')
     quietly(() => {
       if (!seen) return void (readAddress({ hash: view === undefined ? location.hash : '', pathname: location.pathname }) || overview())
-      if (!smallMoons && needsRest(seen)) return later(() => goTo({ entry, view, guide: at, closed }))
+      if (!smallMoons && needsRest(seen)) return later(() => goTo({ entry, ...there }))
       sound.play('go', -5)
-      show(seen, !closed)
+      show(seen, !closed, without)
       if (!calm()) canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350)
       if (!of?.stops[at!.step]) return
       const words = () => {
@@ -2775,7 +2781,7 @@ async function start() {
       if (smallMoons) return words()
       // The view does not have to wait for the numbers in the text.
       later(words)
-      awaited = { view, guide: at, closed }
+      awaited = there
       unsaid = of.ages === true
     })
   }
@@ -2803,7 +2809,7 @@ async function start() {
     const old = history.state as Entry | null
     if (!old) return readLink()
     const now = entryNow()
-    if (now.view !== old.view || now.guide?.step !== old.guide?.step || now.guide?.open !== old.guide?.open || now.closed !== old.closed) history.replaceState(now, '')
+    if (now.view !== old.view || now.guide?.step !== old.guide?.step || now.guide?.open !== old.guide?.open || now.closed !== old.closed || now.dropped !== (old.dropped ?? false)) history.replaceState(now, '')
   }
 
   /** Writes what is below a name. What `more` says, mostly how long light needs for that way, has a line of its own. */
@@ -3460,9 +3466,11 @@ async function start() {
     const there = orbitersAt(toUnix(t))
     say(there ? tr`Where each satellite was then is not known here, only how many objects were tracked around Earth: ${n(there.all)}.` : tr('There is no list of satellites for this date.'))
   }
-  function switchSatellites() {
+  function tellSwarm() {
     const button = panelBox.querySelector<HTMLButtonElement>('.swarm')
     if (button) button.ariaPressed = String(settings.satellites)
+  }
+  function switchSatellites() {
     satellites.lost = false
     tellSatellites()
   }
@@ -3677,6 +3685,7 @@ async function start() {
       scene.brightNights = s.night
       scene.brightRings = s.rings
       sound.on = s.sound
+      if (changed) tellSwarm()
       if (changed === 'satellites') switchSatellites()
       document.body.classList.toggle('only-names', s.onlyNames)
       if (changed) showStates()
@@ -4795,8 +4804,8 @@ async function start() {
     function titled() {
       const about = topic()
       // Without the card, the small name is the only one. The first flight goes without the card.
-      // Without marks around it, its small name says where it is.
-      return tour === null && about.kind === 'body' && reads() && !settings.onlyNames ? about.id : null
+      // Without marks around it, its small name says where it is, also beside the same name on the line of a phone.
+      return tour === null && about.kind === 'body' && reads() && (panel || stand !== 'shut') && !settings.onlyNames ? about.id : null
     }
 
     function pointOut() {

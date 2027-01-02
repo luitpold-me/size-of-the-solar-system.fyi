@@ -445,7 +445,7 @@ const words: Record<string, string> = {
   'Main names only': 'Chỉ các tên chính',
   'Without the gray ones, such as probes and the smallest moons.': 'Không có các tên màu xám, như tàu thăm dò và các vệ tinh nhỏ nhất.',
   'Nothing but names': 'Chỉ có tên',
-  'No dots, orbits, or other lines. What is only a line itself still shows when you pick it.': 'Không có chấm, quỹ đạo hay đường nào khác. Thứ gì vốn chỉ là một đường thì vẫn hiện khi bạn chọn nó.',
+  'No dots, orbits, or borders. Only a thin line leads from each name to its place.': 'Không có chấm, quỹ đạo hay ranh giới. Chỉ có một đường mảnh dẫn từ mỗi tên đến vị trí của nó.',
   'They only mark where something is. At true size, nearly everything is too small to see. Pick a name to go there.': 'Chúng chỉ đánh dấu vị trí. Ở kích thước thật, gần như mọi thứ đều quá nhỏ để thấy. Chọn một cái tên để đến đó.',
   'Drag to turn around Earth, pinch to get closer, and slide with two fingers.': 'Kéo để xoay quanh Trái Đất, chụm để đến gần hơn, và kéo bằng hai ngón tay để di chuyển.',
   'Drag to turn around Earth, scroll to get closer, and fly with W, A, S, and D.': 'Kéo để xoay quanh Trái Đất, cuộn để đến gần hơn, và bay bằng W, A, S và D.',

@@ -39,7 +39,7 @@ interface Switch { keys: [Lever, ...Lever[]]; name: string; text: string }
 const LABELS: Switch[] = [
   { keys: ['names', 'dots'], name: tr('Names and dots'), text: tr('Off, only what you point at has a name.') },
   { keys: ['mainNames'], name: tr('Main names only'), text: tr('Without the gray ones, such as probes and the smallest moons.') },
-  { keys: ['onlyNames'], name: tr('Nothing but names'), text: tr('No dots, orbits, or other lines. What is only a line itself still shows when you pick it.') },
+  { keys: ['onlyNames'], name: tr('Nothing but names'), text: tr('No dots, orbits, or borders. Only a thin line leads from each name to its place.') },
 ]
 /** What the view shows. */
 const LAYERS: Switch[] = [
@@ -339,7 +339,7 @@ export class Menu {
   /** Whether a switch is on, and whether it does anything now. */
   private tell(el: HTMLButtonElement, keys: Lever[]) {
     el.ariaChecked = String(this.isOn(keys))
-    el.disabled = this.settings.onlyNames && keys.some((key) => key in ONLY_NAMES)
+    el.disabled = (this.settings.onlyNames && keys.some((key) => key in ONLY_NAMES)) || (keys[0] === 'mainNames' && !this.now.names)
   }
 
   private isOn(keys: Lever[]) {
