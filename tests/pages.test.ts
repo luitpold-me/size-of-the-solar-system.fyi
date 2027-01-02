@@ -47,6 +47,13 @@ describe('pages', () => {
     }
   })
 
+  test('names in the middle of a title keep their capital letters, and articles do not', () => {
+    const titles = all.map((p) => p.title).join('\n')
+    expect(titles).toContain('(Earth and the Moon)')
+    expect(titles).toContain('(the Sun and Earth)')
+    expect(titles).not.toMatch(/\((The|earth) /)
+  })
+
   test('every value names a source, and every link leads somewhere', () => {
     const paths = new Set(['./', 'objects/', ...all.map((p) => p.path)])
     for (const { path, article } of [...all, { path: 'objects/', article: everything() }]) {

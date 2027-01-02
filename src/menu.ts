@@ -14,11 +14,11 @@ import { language, locale, tr, type Language } from './words.ts'
 const touch = () => matchMedia('(pointer: coarse)').matches
 
 /** What people can switch, the language if they picked one, units and clock, how loud the music is, and whether the first flight is still to come. Kept in this browser only. */
-const DEFAULTS = { language: '' as '' | Language, units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, rings: true, orbits: true, satellites: false, probes: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, dust: true, corners: true, faint: true, poles: false, trails: false, figures: false, mainNames: false, onlyNames: false, /** Whether the cards show all values. They have a button for it. */ details: false }
+const DEFAULTS = { language: '' as '' | Language, units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, rings: true, orbits: true, satellites: false, probes: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, spots: false, band: true, dust: true, corners: true, faint: true, poles: false, trails: false, figures: false, mainNames: false, onlyNames: false, /** Whether the cards show all values. They have a button for it. */ details: false }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 /** What the view shows with only the names, whatever else is on. All of that comes back afterward. */
-const ONLY_NAMES = { names: true, dots: false, orbits: false, figures: false, belts: false, satellites: false, borders: false, poles: false, trails: false } satisfies Partial<Settings>
+const ONLY_NAMES = { names: true, dots: false, orbits: false, figures: false, belts: false, satellites: false, borders: false, spots: false, poles: false, trails: false } satisfies Partial<Settings>
 const BASE = import.meta.env.BASE_URL
 
 function load(): Settings {
@@ -50,6 +50,7 @@ const LAYERS: Switch[] = [
   { keys: ['satellites'], name: tr('Satellites'), text: tr`${orbiters.active.toLocaleString(locale)} dots around Earth, much larger than they are. Their list takes 0.4 MB.` },
   { keys: ['probes'], name: tr('Probes and stations'), text: tr('Off, only the one you pick.') },
   { keys: ['borders'], name: tr('Invisible borders'), text: tr('Magnetic fields, the Oort cloud, the arms of the galaxy, and more. Off, only the one you pick.') },
+  { keys: ['spots'], name: tr('Lagrange points'), text: tr('Empty spots where small things stay in step with two bodies. Off, only the one you pick.') },
   { keys: ['poles'], name: tr('North'), text: tr('A line through the poles of the globe you pick.') },
 ]
 /** Only among the stars, when somebody travels through time. */
@@ -468,7 +469,7 @@ export class Menu {
     return [
       // In Luit's own voice.
       node('p', '', tr('It started with The Expanse. I’d seen the series before and read all of the books, and watching it again, I noticed how hard it is to get a sense of how vast and empty our solar system is. So I wanted something that lets you feel it. Nothing special - just our entire solar system, its neighborhood, and our galaxy, at true scale.')),
-      node('p', '', tr('There are two rules: true scale, always, and we don’t make anything up; every value, image, and motion has a source you can open. That’s also why you see next to nothing when you zoom out. The planets are all there, they’re just tiny, and space is mostly, well, space. The second rule has two exceptions. The dust that passes by as you move isn’t real, it only helps you feel the motion, and you can turn it off in the settings. And the stars of other times are calculated from how they move today, which the view says all the time.')),
+      node('p', '', tr('There are two rules: true scale, always, and we don’t make anything up; every value, image, and motion has a source you can open. That’s also why you see next to nothing when you zoom out. The planets are all there, they’re just tiny, and space is mostly, well, space. The second rule has three exceptions. The dust that passes by as you move isn’t real, it only helps you feel the motion, and you can turn it off in the settings. The stone that you can let go of at a Lagrange point is only calculated. And the stars of other times are calculated from how they move today, which the view says all the time.')),
       node('p', '', tr('Have fun getting lost out there! Luit')),
       node('h2', '', tr('What you see')),
       node('p', '', tr('The years from 1950 to 2100, and for the stars, five million years into the past and into the future. The clock shows your local time, and dates in the texts are UTC. Only “Sizes” leaves out the distances.')),

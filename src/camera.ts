@@ -146,6 +146,9 @@ function flightPath(distance: number, h0: number, h1: number) {
   }
 }
 
+/** Turned around the north of Earth's orbit. */
+export const aroundNorth = ([x, y, z]: Vec3, angle: number): Vec3 => [Math.cos(angle) * x - Math.sin(angle) * y, Math.sin(angle) * x + Math.cos(angle) * y, z]
+
 export class Camera {
   mode: Mode = 'top'
   yaw = POSES.top.yaw
@@ -317,6 +320,17 @@ export class Camera {
     if (!from) return
     const { right, up, forward } = this.basis()
     this.setEye(sub(pivot, add(add(scale(right, from[0]), scale(up, from[1])), scale(forward, from[2]))))
+  }
+
+  /** Free camera only: everything that the view goes along with has turned around the north of Earth's orbit. The view turns with it, and with a trip that is under way. */
+  carry(angle: number) {
+    const turned = (v: Vec3) => aroundNorth(v, angle)
+    this.yaw += angle
+    this.offset = turned(this.offset)
+    this.stood &&= turned(this.stood)
+    for (const piece of this.trail) piece.way = turned(piece.way)
+    if (this.pose) this.pose = { ...this.pose, yaw: this.pose.yaw + angle, to: { ...this.pose.to, yaw: this.pose.to.yaw + angle } }
+    if (this.flight) Object.assign(this.flight, { from: turned(this.flight.from), to: turned(this.flight.to) })
   }
 
   /** Move sideways, so that things at a distance of `depth` km stick to the hand. In half-heights. */

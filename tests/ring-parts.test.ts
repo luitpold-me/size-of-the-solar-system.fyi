@@ -132,3 +132,22 @@ test('a line of sight finds the ring that it meets', () => {
   // Too small to mean a single one.
   expect(at('saturn', 100_000, 10_000, 5)).toBeUndefined()
 })
+
+test('from inside of a faint ring, no direction in the sky means that ring', () => {
+  const marks = new RingMarks({ add() {} } as unknown as SolarScene, system)
+  const t = 9000
+  const [x, y, north] = axesOf('saturn', t, system)
+  const from = system.position('enceladus', t)
+  const middle = system.position('saturn', t)
+  // A little above the plane. Its bright part is then narrow on the other side of Saturn.
+  const eye = add(middle, add(scale(unit(sub(from, middle)), length(sub(from, middle))), scale(north, 800)))
+  const found = new Set<RingId | undefined>()
+  for (let turn = 0; turn < 360; turn += 5) for (let down = 0.02; down < 20; down *= 1.5) {
+    const [a, b] = [(turn * Math.PI) / 180, (down * Math.PI) / 180]
+    const level = add(scale(x, Math.cos(a)), scale(y, Math.sin(a)))
+    const way = unit(add(scale(level, Math.cos(b)), scale(north, -Math.sin(b))))
+    const right = add(scale(x, -Math.sin(a)), scale(y, Math.cos(a)))
+    found.add(marks.at(t, eye, (dx, dy) => unit(add(way, add(scale(right, dx * 1e-3), scale(north, -dy * 1e-3)))), 5))
+  }
+  expect([...found]).not.toContain('ring-saturn-e')
+})
