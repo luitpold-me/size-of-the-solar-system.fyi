@@ -27,7 +27,7 @@ test('small moons are dots at their true places, and open their card', async ({ 
   // The picture gets darker below the icons.
   await page.addStyleTag({ content: '#dusk { display: none }' })
   await frames(page)
-  const free = (await spots(page, 'saturn')).filter(({ x, y }) => x > 80 && x < 1000 && y > 60 && y < 440)
+  const free = (await spots(page, 'saturn')).filter(({ x, y }) => x > 80 && x < 800 && y > 60 && y < 680)
   expect(free.length).toBeGreaterThan(60)
   // They come a few at a time, which takes longer on a busy computer. The clock is paused, so their places stay.
   await expect.poll(async () => {
@@ -83,7 +83,7 @@ test('after a jump in time, all small moons are back within a second', async ({ 
   await frames(page, 60)
   await page.evaluate(() => window.app.setTime(-15000))
   await frames(page, 60)
-  const seen = (await spots(page, 'saturn')).filter(({ x, y }) => x > 80 && x < 1000 && y > 90 && y < 440)
+  const seen = (await spots(page, 'saturn')).filter(({ x, y }) => x > 80 && x < 800 && y > 90 && y < 680)
   const light = await brightness(page, seen.map(({ x, y }) => [x, y]))
   expect(light.filter((v) => v > 60).length / light.length).toBeGreaterThan(0.95)
 })

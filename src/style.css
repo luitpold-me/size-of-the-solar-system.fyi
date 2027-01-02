@@ -376,8 +376,9 @@ body:has(> #search:not([hidden])) #ages .flag { --from: calc(min(380px, 60vw) + 
 :is(.quiet .flag, .quiet.moves .stop:not(.waits)) { visibility: hidden; }
 .way:not(.slides) { cursor: default; }
 
-/* What is not true, while the card that says so is shut or behind something else. */
-#truth { position: fixed; left: var(--left); top: var(--high); z-index: 2; display: grid; align-content: center; height: var(--bar); font-size: 13px; line-height: 1.2; pointer-events: none; }
+/* What is not true, while the card that says so is shut or behind something else. It takes the place of the words of the search. */
+#truth { position: fixed; left: calc(var(--left) + 52px); right: calc(var(--right) + 128px); top: var(--high); z-index: 2; display: grid; align-content: center; height: var(--bar); font-size: 13px; line-height: 1.2; pointer-events: none; }
+body:has(#truth:not([hidden])) #find-button span { visibility: hidden; }
 
 /* ---- short messages ---- */
 #messages { position: fixed; inset: calc(var(--top) + 12px) 0 auto; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-inline: 24px; pointer-events: none; }
@@ -624,7 +625,9 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* Even if there is more to read than fits, what to do next stays in view. */
   #panel:not(.whole) .first > .act { position: sticky; bottom: 0; z-index: 1; margin: 0; padding-block: 12px; background: var(--ground); }
   #panel:not(.whole) .first:last-child > .act { padding-bottom: 0; }
-  #panel:not(.whole) .body:has(> .first:not(:last-child)) { padding-bottom: 0; }
+  /* As room after the last line, or the buttons would stand that much higher. */
+  #panel .body:has(> .first:not(:last-child)) { padding-bottom: 0; }
+  #panel .body:has(> .first:not(:last-child))::after { content: ''; display: block; height: 16px; }
   #panel .act { margin: 12px 0; }
   #panel .elapsed { line-height: 40px; }
   /* Minutes and seconds are words there, and have to stand in one line with the whole time. */
@@ -706,10 +709,6 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* The row has no layers but its names, which stand there. */
   .beside #layers-button { display: none; }
 
-  /* In the place of the words of the search, for as long as something is open. */
-  #truth { left: calc(var(--left) + 52px); right: calc(var(--right) + 128px); }
-  body:has(#truth:not([hidden])) #find-button span { visibility: hidden; }
-
   /* The date belongs to the clock beside it, which leads to the way back to today. */
   #away { left: auto; right: calc(var(--right) + 128px); translate: none; background: none; }
   #away button { padding: 0 2px 0 8px; font-size: 13px; text-align: right; }
@@ -771,11 +770,10 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* The text can be higher than the screen, and what leads on stays in view. */
   #panel .first > .act { position: sticky; bottom: 0; z-index: 1; margin: 0; padding-block: 8px; background: var(--ground); }
   /* The row needs the width, so its words lie flat below it. */
-  .row #panel { inset: auto 0 calc(var(--zone) + 50px); width: auto; border-width: 1px 0 0; animation: none; }
-  .row #panel header > :not(.kind) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .row #panel :is(.kind, .far) { font-size: 13px; }
-  .row #panel header { padding: 6px 60px 0 20px; }
-  .row #panel .body { padding: 0 60px 6px 20px; }
+  .row #panel:not(.whole) { inset: auto 0 calc(var(--zone) + 46px); display: block; width: auto; border-width: 1px 0 0; padding: 4px 52px 4px 20px; font-size: 13px; line-height: 1.4; animation: none; }
+  .row #panel:not(.whole) :is(header, .body, .first) { display: contents; }
+  .row #panel:not(.whole) header > :not(.kind) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .row #panel:not(.whole) :is(.kind, .far) { display: inline; margin-right: 0.4em; font-size: inherit; line-height: inherit; }
   body:not(.shut, .row) #messages { right: var(--side); }
   #tour { bottom: max(8px, var(--low)); padding-inline: 130px; }
   #tour-line { font-size: 17px; }

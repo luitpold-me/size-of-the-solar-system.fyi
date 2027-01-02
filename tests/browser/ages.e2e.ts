@@ -237,7 +237,6 @@ test('the card of a star says where it is by then, and keeps the values of today
   await expect(page.locator('#panel').getByRole('button', { name: 'Send a flash' })).toHaveCount(0)
   // Escape closes one thing after the other, and the timeline comes last.
   await page.keyboard.press('Escape')
-  await page.keyboard.press('Escape')
   await expect(title(page)).toHaveText('Stars over time')
   await expect(flag(page)).toHaveText('1 million years from now')
   await page.keyboard.press('Escape')
@@ -327,7 +326,7 @@ test('a tour through the years survives a new start of the page, and waits while
 test('the card of a star goes along when the timeline opens', async ({ page }) => {
   await start(page, 'free')
   await search(page, 'betelgeuse')
-  await expect(words(page)).toContainText('from Earth')
+  await expect(words(page)).toContainText('From Earth')
   await search(page, 'stars over time')
   await expect(flag(page)).toHaveText('Today', { timeout: 30000 })
   await expect(title(page)).toHaveText('Betelgeuse')
@@ -641,7 +640,7 @@ test('leaving with open details works, and leads to the picked date', async ({ p
       await page.keyboard.press('Enter')
     }
     await expect(flag(page)).toBeHidden()
-    await expect(page.locator('#panel')).toBeHidden()
+    await expect(title(page)).not.toHaveText('Stars over time')
     await expect(clock(page)).toContainText(leave === 'Now' ? String(new Date().getUTCFullYear()) : 'Mar 14, 1985')
   }
 })

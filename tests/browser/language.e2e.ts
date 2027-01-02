@@ -58,6 +58,7 @@ test.describe('far from Greenwich', () => {
   test('the clock shows the time of the visitor, with 24 or 12 hours, and units can be changed', async ({ page }) => {
     const clock = page.locator('#clock time')
     const detail = async () => {
+      if (!(await page.locator('#panel').isVisible())) await page.evaluate(() => window.app.select('mars'))
       await openDetails(page)
       return page.locator('#panel').innerText()
     }

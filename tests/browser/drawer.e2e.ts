@@ -495,7 +495,7 @@ test('at another date, the clock says so, and leads back to today', async ({ pag
 
 /** The middle of what the box leaves free, below the bar. */
 const middle = (page: Page) => page.evaluate(() => {
-  const box = ['#panel', '#menu', '#when', '#panel'].map((s) => document.querySelector<HTMLElement>(s)!).find((el) => el.offsetHeight > 0)!
+  const box = ['#menu', '#when', '#panel'].map((s) => document.querySelector<HTMLElement>(s)!).find((el) => el.offsetHeight > 0)!
   return (document.querySelector('#bar')!.getBoundingClientRect().bottom + innerHeight - box.offsetHeight) / 2
 })
 
@@ -630,7 +630,7 @@ test('probes can be switched off, and one that somebody picks is still there', a
   await openMenu(page, 'Layers')
   await page.getByRole('switch', { name: 'Probes and stations' }).tap()
   await expect.poll(seen).toEqual([])
-  await page.locator('#layers-button').tap()
+  await page.keyboard.press('Escape')
   await select(page, 'voyager1')
   await expect.poll(seen).toEqual(['voyager1'])
 })

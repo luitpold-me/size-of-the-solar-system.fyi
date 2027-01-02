@@ -97,8 +97,8 @@ test('what opens brings everything back', async ({ page }) => {
     await expect(page.locator(opened)).toBeVisible()
     await expect(page.locator('#bar')).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(page.locator(opened)).toBeHidden()
-    // The search would cover half of the title, so that comes back after it.
+    // Below the list of rides is the card, which stays.
+    await (opened === '#panel' ? expect(title(page)).toHaveText('Solar System') : expect(page.locator(opened)).toBeHidden())
     await everything(page)
   }
 })

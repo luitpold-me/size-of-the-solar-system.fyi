@@ -14,7 +14,8 @@ test.describe('planets side by side', () => {
       await page.setViewportSize({ width, height })
       await start(page)
       await look(page, 'row')
-      await expect(caption(page)).toContainText('True sizes and tilts, without the faintest rings. Not true: distances and light.')
+      await expect(caption(page)).toContainText('True sizes and tilts, without the faintest rings.')
+      await expect(page.locator('#panel .kind')).toHaveText('Not true: distances and light.')
       await frames(page, 20)
       const spots = await Promise.all(PLANETS.map((id) => place(page, id)))
       const box = async (selector: string) => (await page.locator(selector).isVisible() ? page.locator(selector).boundingBox() : null)
@@ -72,7 +73,7 @@ test.describe('planets side by side', () => {
   })
 
   for (const [name, width, height] of [['a desktop', 1440, 900], ['a low window', 780, 360]] as const) {
-    test(`a panel on ${name} leaves room for the row and its caption`, async ({ page }) => {
+    test(`a panel on ${name} leaves room for the row, and what is not true is still said`, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await start(page)
       await page.keyboard.press('4')
@@ -82,13 +83,12 @@ test.describe('planets side by side', () => {
         else await openSources(page)
         await expect(title(page)).toHaveText(what === 'light' ? 'Ride the light' : 'Sources')
         await frames(page, 40)
-        const [panel, text] = [(await page.locator('#panel').boundingBox())!, (await caption(page).boundingBox())!]
-        // On the right or on the left, depending on the window.
-        const beside = (left: number, right: number) => left >= panel.x + panel.width || right <= panel.x
-        expect(beside(text.x, text.x + text.width), what).toBe(true)
+        await expect(page.locator('#truth')).toHaveText('Not true: distances and light.')
+        await expect(page.locator('#find-button span')).toBeHidden()
+        const panel = (await page.locator('#panel').boundingBox())!
         for (const id of PLANETS) {
           const { x, y, radius, visible } = await place(page, id)
-          expect(visible && beside(x - radius, x + radius) && y + radius < text.y, `${what} ${id}`).toBe(true)
+          expect(visible && (x + radius <= panel.x || y - radius >= panel.y + panel.height), `${what} ${id}`).toBe(true)
         }
       }
     })

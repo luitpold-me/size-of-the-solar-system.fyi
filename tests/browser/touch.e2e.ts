@@ -184,20 +184,25 @@ for (const mode of ['top', 'free'] as const) {
 }
 
 for (const mode of ['top', 'free'] as const) {
-  test(`a tap beside the chosen object, or on it, lets go of it in the ${mode} view`, async ({ page }) => {
+  test(`a tap beside the chosen object, or on it, closes its card and then lets go of it in the ${mode} view`, async ({ page }) => {
     await start(page, mode)
     const tap = async (at: [number, number]) => fingers(page, [at], [at], 0)
     for (const where of ['beside', 'on it']) {
       await visit(page, 'saturn')
-      const { x, y, radius } = await place(page, 'saturn')
-      await tap(where === 'beside' ? await emptyPoint(page) : [x, y])
+      const { x, y } = await place(page, 'saturn')
+      const at = where === 'beside' ? await emptyPoint(page) : [x, y] as Point
+      await tap(at)
+      await expect(page.locator('body'), where).toHaveClass(/\bshut\b/)
+      expect(await page.evaluate(() => window.app.chosen), where).toBe('saturn')
+      await frames(page, 60)
+      const moved = await place(page, 'saturn')
+      await tap(where === 'beside' ? at : [moved.x, moved.y])
       await expect.poll(() => page.evaluate(() => window.app.chosen), { message: where }).toBe(null)
-      // It is still what the view shows, and the box stays as it is.
+      // It is still what the view shows, and its name stays.
       await expect(title(page), where).toHaveText('Saturn')
-      await expect(page.locator('body'), where).not.toHaveClass(/\blow\b/)
       // The view stays where it is.
       const after = await place(page, 'saturn')
-      expect(Math.hypot(after.x - x, after.y - y, after.radius - radius), where).toBeLessThan(2)
+      expect(Math.hypot(after.x - moved.x, after.y - moved.y, after.radius - moved.radius), where).toBeLessThan(2)
     }
     // Another tap chooses it again, and one on something else goes there.
     const { x, y } = await place(page, 'saturn')
@@ -311,7 +316,7 @@ test('on a phone, whatever leads somewhere closes the details, which cover every
   await page.evaluate(() => window.app.select('saturn'))
   await openDetails(page)
   await page.locator('#panel').getByRole('button', { name: 'Send a flash' }).tap()
-  await expect(page.locator('#panel')).toBeHidden()
+  await expect(page.locator('#panel')).not.toHaveClass(/\bwhole\b/)
   await expect(title(page)).toHaveText('Flash from Saturn')
 })
 
@@ -420,7 +425,7 @@ test('details on a phone close on the way back, and stay when light arrives', as
   await page.evaluate(() => window.app.select('saturn'))
   await openDetails(page)
   await page.goBack()
-  await expect(page.locator('#panel')).toBeHidden()
+  await expect(page.locator('body')).toHaveClass(/\bshut\b/)
   await expect(title(page)).toHaveText('Earth')
 
   await page.evaluate(() => window.app.startRide('moon'))

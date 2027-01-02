@@ -26,7 +26,7 @@ test('the ISS is found, is seen up close first, and its path leads to Earth', as
   await expect(title(page)).toHaveText('ISS')
   await expect.poll(() => page.evaluate(() => window.app.camera.height)).toBeLessThan(0.2)
   await openDetails(page)
-  await expect(page.locator('#panel .body > dl')).toContainText('Above the ground')
+  await expect(page.locator('#panel .far')).toContainText('Above the ground')
   await page.locator('#panel .path').click()
   await expect.poll(() => page.evaluate(() => window.app.camera.height)).toBeGreaterThan(1e4)
   await expect(title(page)).toHaveText('ISS')
@@ -259,7 +259,7 @@ test.describe('orbits from today', () => {
     await open(page, `/#at=iss&view=free&km=0.15&turn=45,20&time=${new Date((measured + 21 + 10957.5) * DAY).toISOString()}&card=iss&paused`)
     await expect(title(page)).toHaveText('ISS')
     expect(await page.evaluate(() => window.app.camera.height)).toBeLessThan(1)
-    await expect(page.locator('#panel')).toContainText('above the ground')
+    await expect(page.locator('#panel')).toContainText('Above the ground')
   })
 
   test('without them, or with damaged ones, those that came along are used', async ({ page }) => {

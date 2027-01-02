@@ -2232,7 +2232,6 @@ async function start() {
     document.body.classList.toggle('shut', shut)
     document.body.classList.toggle('holds', holds())
     panelBox.classList.toggle('whole', sheet !== null || stand === 'whole')
-    grip.ariaLabel = shut || isPart() ? tr('Show more') : tr('Show less')
     grip.ariaExpanded = String(!shut)
   }
 
@@ -4081,7 +4080,7 @@ async function start() {
     if (layout === 'tall') {
       // The planets side by side have to be seen as a whole, above the card.
       if (inRow) {
-        const all = part(0, top, edge, innerHeight - boxHeight() - 12)
+        const all = part(0, top, edge, innerHeight - boxHeight() - 6)
         if (!row?.down) return all
         // To stand in the middle of the screen, they may be a little smaller. Where the names are too long for that, as in Vietnamese, they only go as far toward it as they can.
         const across = Math.min(edge, 2 * NAME_GAP + (row.wide * all.height) / row.long)
@@ -4100,6 +4099,8 @@ async function start() {
     const card = panelBox.offsetWidth ? { left: innerWidth - panelBox.offsetWidth, bottom: panelBox.offsetTop + panelBox.offsetHeight } : { left: innerWidth, bottom: top }
     const low = floor - FLAG
     if (inRow) {
+      // In a low window, the card is a strip below them.
+      if (layout === 'flat' && !sheet) return part(0, top, edge, panelBox.offsetTop - 4)
       // Beside the card or below it, wherever they are larger.
       const beside = part(0, top, card.left - (edge < innerWidth ? innerWidth - edge : 0), low)
       const under = part(0, card.bottom + 8, edge, low)
@@ -4215,10 +4216,16 @@ async function start() {
     const rest = `${Math.ceil(first.nextElementSibling ? Math.min(all + EDGE, innerHeight / 2) : innerHeight)}px`
     if (panelBox.style.getPropertyValue('--rest') !== rest) panelBox.style.setProperty('--rest', rest)
   }
+  /** Gives the card its height, and its handle the word for what that does then. */
+  function settle() {
+    fitCard()
+    const words = (stand === 'shut' && !sheet) || isPart() ? tr('Show more') : tr('Show less')
+    if (grip.ariaLabel !== words) grip.ariaLabel = words
+  }
   /** So much of what comes next says that there is more, px. */
   const EDGE = 10
   function measure() {
-    if (!isHeld()) fitCard()
+    if (!isHeld()) settle()
     screen = { l: 0, r: innerWidth, t: 0, b: innerHeight }
     area = freeArea()
     setStrip()
@@ -4467,7 +4474,8 @@ async function start() {
     if (boxed() && !isHeld() && now !== tallest) measure()
     tallest = now
   }).observe(panelBox)
-  const fits = new ResizeObserver(() => { if (boxed() && !isHeld()) fitCard() })
+  // In the next picture, because the card would change again after its own observer was told.
+  const fits = new ResizeObserver(() => requestAnimationFrame(() => { if (boxed() && !isHeld()) settle() }))
   for (const el of [cardHead, cardBody]) fits.observe(el)
 
   /** Moons get their markers when their orbit is this wide on the screen, px. */

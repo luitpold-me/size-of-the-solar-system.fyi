@@ -133,7 +133,7 @@ test('a click on one that nobody knows yet waits for its card, and opens it', as
   arrive()
   await expect(title(page)).toHaveText(/^(HIP|HD|Gaia DR4) \d+$/)
   await expect(page.locator('#status')).not.toHaveClass(/\bon\b/)
-  await expect(words(page)).toContainText('light-years from Earth')
+  await expect(words(page)).toContainText('From Earth')
   await expect(page).toHaveURL(/#(hip|hd|gaia)-\d+$/)
 })
 
@@ -272,7 +272,8 @@ test('the lists of the search have the nearest stars and those with planets, als
   expect(asked).toHaveLength(1)
   await lines.filter({ hasText: 'TOI-1136' }).getByRole('button').click()
   await expect(title(page)).toHaveText('TOI-1136')
-  await expect(words(page)).toContainText('Star with 6 known planets, 275.5 light-years from Earth.')
+  await expect(words(page)).toContainText('275.5 light-years')
+  await expect(page.locator('#panel .kind')).toContainText('Star with 6 known planets')
   await openDetails(page)
   await expect(page.locator('#panel')).toContainText(/Known planets6/)
   await page.keyboard.press('Escape')

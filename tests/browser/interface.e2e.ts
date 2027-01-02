@@ -63,7 +63,7 @@ test('a key opens the list of rides, starts one and ends it', async ({ page }) =
   await page.keyboard.press('l')
   await expect(title(page)).toHaveText('Ride the light')
   await page.keyboard.press('l')
-  await expect(page.locator('#panel')).toBeHidden()
+  await expect(title(page)).toHaveText('Solar System')
   // The menu has it, too.
   await page.click('#menu-button')
   await page.locator('#menu').getByRole('button', { name: 'Ride the light' }).click()
@@ -257,7 +257,7 @@ test('cards are simple at first, show more for whoever wants it, and keep that',
   await expect(page.locator('#menu .line').first()).toContainText('Settings')
   await expect(page.locator('#menu .body')).toContainText(/Version \d+\.\d+\.\d+/)
   await closeMenu(page)
-  await openDetails(page)
+  await page.evaluate(() => window.app.select('saturn'))
   await expect(card).toContainText('Mass')
   await page.getByRole('button', { name: 'Fewer values' }).click()
   await expect(card).toContainText('From Earth')
@@ -799,7 +799,7 @@ test('buttons begin where the plates above them do, and show what is pressed', a
     await page.setViewportSize({ width, height })
     await page.evaluate(() => window.app.select('saturn'))
     await expect(title(page)).toHaveText('Saturn')
-    const [name, words, button] = await page.locator('#panel h1, #panel .far, #panel .act > :first-child').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().left))
+    const [name, words, button] = await page.locator('#panel h1, #panel .lead, #panel .act > :first-child').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().left))
     expect(Math.abs(words - button)).toBeLessThan(1)
     expect(Math.abs(name - button)).toBeLessThan(1)
     // What is not white has an outline, because space is black, too.
@@ -817,8 +817,8 @@ test.describe('what the bar of a phone opens', () => {
     /** Which of them is open, by its button. */
     const opened = (only: string | null) => expect.poll(() => page.evaluate(() => {
       const seen = (s: string) => document.querySelector(s)?.checkVisibility() ?? false
-      return [seen('#menu') && (seen('#menu .looks') ? '#layers-button' : '#menu-button'), seen('#when') && '#time-button', seen('#search') && '#find-button', seen('#panel') && 'the details'].filter(Boolean)
-    }), String(only)).toEqual(only ? [only] : [])
+      return [seen('#menu') && (seen('#menu .looks') ? '#layers-button' : '#menu-button'), seen('#when') && '#time-button', seen('#search') && '#find-button', document.querySelector('#panel')!.checkVisibility({ visibilityProperty: true }) && 'the card'].filter(Boolean)
+    }), String(only)).toEqual([only ?? 'the card'])
     /** Yellow, like everything that is on. */
     const marked = () => page.locator('#bar > button').evaluateAll((all) => all.filter((el) => getComputedStyle(el).backgroundColor === 'rgb(242, 226, 5)').map((el) => `#${el.id}`))
     await opened(null)
@@ -851,7 +851,8 @@ test.describe('what the bar of a phone opens', () => {
 
   test('the keyboard reaches the bar and what is open, and nothing below', async ({ page }) => {
     await start(page)
-    const inert = () => page.evaluate(() => ['#bar', '#labels', '#panel', '#scale'].map((s) => document.querySelector<HTMLElement>(s)!.inert))
+    /** What cannot be reached. */
+    const inert = () => page.evaluate(() => ['#bar', '#labels', '#panel', '#scale'].map((s) => document.querySelector<HTMLElement>(s)!).map((el) => el.inert || !el.checkVisibility({ visibilityProperty: true })))
     for (const [button, box, all] of [[menu, '#menu', false], [layers, '#menu', false], [time, '#when', false], [find, '#search', true]] as const) {
       await page.locator(button).focus()
       await page.keyboard.press('Enter')
@@ -974,7 +975,7 @@ test('closed details stay closed on the way back and after a new start, and neve
   await search(page, 'saturn')
   await expect(panel).toBeVisible()
   await page.setViewportSize({ width: 820, height: 1180 })
-  await expect(panel).toBeHidden()
+  await expect(panel).not.toHaveClass(/\bwhole\b/)
   await expect(title(page)).toHaveText('Saturn')
 })
 
@@ -999,7 +1000,7 @@ test('the numbers of several sources stand together, and each can be hit', async
   await search(page, 'mars')
   await openDetails(page)
   await page.locator('#panel').getByRole('button', { name: 'Plan a route' }).click()
-  await page.getByRole('button', { name: 'Compare all speeds' }).click()
+  await page.locator('#panel summary', { hasText: 'Compare all speeds' }).click()
   await atRest(page)
   const groups = await page.locator('#panel sup').evaluateAll((all) => all.filter((el) => el.children.length > 2 && el.checkVisibility()).map((el) => [...el.children].map((a) => {
     const range = document.createRange()

@@ -191,8 +191,8 @@ test.describe('as an app', () => {
       await line(page).tap()
       await expect(page.locator('#menu .steps li')).toHaveCount(3)
       await expect(page.locator('#menu .steps')).toContainText('Add to Home Screen')
-      await page.locator('#menu .back').tap()
-      await expect(line(page)).toBeFocused()
+      await page.locator('#menu .close').tap()
+      await expect(page.locator('#menu')).toBeHidden()
     })
   })
 

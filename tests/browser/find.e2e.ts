@@ -293,12 +293,14 @@ test.describe('on a phone', () => {
       last.onclose!(new Event('close'))
       return open.size
     })
-    // After the first step, the gesture still belongs to the search, and after the second one to the browser again.
+    // After the first step, the gesture still belongs to the search, after the second one to the card, and then to the browser again.
     expect(await back()).toBe(1)
     await expect(shelf(page, 'borders')).toBeVisible()
-    expect(await back()).toBe(0)
+    expect(await back()).toBe(1)
     await expect(page.locator('#search')).toBeHidden()
     await expect(title(page)).toHaveText('Solar System')
+    expect(await back()).toBe(0)
+    await expect(page.locator('body.shut')).toHaveCount(1)
     // A key outside of the search does the same, and only once.
     await page.locator('#find-button svg').tap()
     await shelf(page, 'borders').tap()

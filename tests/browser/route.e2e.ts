@@ -152,7 +152,7 @@ test('the button goes along the way by itself, and a real flight takes its place
   await button(page, 'Pause').click()
   await expect(button(page, 'Travel')).toBeVisible()
   await button(page, 'Travel').click()
-  await button(page, 'Compare all speeds').click()
+  await page.locator('#panel summary', { hasText: 'Compare all speeds' }).click()
   await page.getByRole('button', { name: 'Watch this flight' }).click()
   await expect(page.locator('#panel')).toContainText('if nothing moved')
   await expect(button(page, 'Pause')).toHaveCount(0)
