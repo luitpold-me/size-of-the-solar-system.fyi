@@ -2426,15 +2426,21 @@ async function start() {
 
   /** Where the system has a gesture or a button to go back, as on Android, that closes what lies open before it leaves the place. What runs is a place of its own. */
   let back: CloseWatcher | null = null
+  /** What it closes, and whether somebody had touched the page by then. */
+  let backFrom = ''
+  let deaf = false
   const opened = () => behindIt() || clean || search.open || (boxed() && tour === null && stand !== 'shut' && !holds())
   function watchBack() {
     const wanted = opened() && coarse.matches && 'CloseWatcher' in window
-    if (wanted === (back !== null)) return
-    if (!wanted) {
-      back!.destroy()
-      return void (back = null)
-    }
+    const from = menu.open ? 'menu' : calendar.open ? 'time' : search.open ? 'search' : clean ? 'clean' : sheet ?? 'card'
+    if (wanted === (back !== null) && (!wanted || (from === backFrom && !(deaf && navigator.userActivation.isActive)))) return
+    back?.destroy()
+    back = null
+    if (!wanted) return
     back = new CloseWatcher()
+    backFrom = from
+    // Browsers do not listen to one from before the first touch, so that no page can keep anybody.
+    deaf = !navigator.userActivation.isActive
     back.onclose = () => {
       back = null
       if (opened()) goBack()
@@ -2442,6 +2448,9 @@ async function start() {
       watchBack()
     }
   }
+
+  // So the card that a page begins with gets another one.
+  for (const type of ['pointerup', 'keyup']) addEventListener(type, () => { if (deaf && back) watchBack() })
 
   /** New content for one of them. The keyboard stays where it was. */
   function fill(box: HTMLElement, content: (Node | string)[]) {

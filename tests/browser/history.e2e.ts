@@ -545,6 +545,21 @@ test.describe('a link opened in a running page', () => {
 test.describe('with a finger', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
 
+  test('the way back of the system closes what the very first touch has opened', async ({ page }) => {
+    // Browsers do not listen for the card that is there before any touch, and nothing may depend on that one.
+    for (const [button, box] of [['#menu-button', '#menu'], ['#time-button', '#when'], ['#layers-button', '#menu']]) {
+      await page.goto('about:blank')
+      await start(page, 'first')
+      test.skip(!(await page.evaluate(() => 'CloseWatcher' in window && matchMedia('(pointer: coarse)').matches)), 'This browser has no such gesture, or no finger in a test.')
+      await page.evaluate(() => addEventListener('keydown', (e) => e.stopImmediatePropagation(), { capture: true }))
+      await page.locator(button).tap()
+      await expect(page.locator(box)).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.locator(box), button).toBeHidden()
+      await expect(page.locator('body.shut')).toHaveCount(1)
+    }
+  })
+
   test('the way back of the system closes the details first', async ({ page }) => {
     await start(page)
     test.skip(!(await page.evaluate(() => 'CloseWatcher' in window && matchMedia('(pointer: coarse)').matches)), 'This browser has no such gesture, or no finger in a test.')
