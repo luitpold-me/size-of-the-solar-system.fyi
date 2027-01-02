@@ -55,7 +55,7 @@ const PICTURE: Switch[] = [
 ]
 const MUSIC: Switch = { keys: ['music'], name: tr('Music'), text: tr('One album for the solar system, and another for everything beyond.') }
 const SOUNDS: Switch = { keys: ['sound'], name: tr('Sounds'), text: tr('For controls, light that arrives, and the first flight. Space is silent.') }
-const REVERSE: Switch = { keys: ['reverseX', 'reverseY'], name: tr('Turn the other way'), text: tr('When you drag in the 3D view or on a ride.') }
+const REVERSE: Switch = { keys: ['reverseX', 'reverseY'], name: tr('Invert look'), text: tr('Inverts the X and Y axes when you turn the camera.') }
 /** Only for a real keyboard. Those who control the computer by voice can switch the keys off. */
 const KEY_SWITCH: Switch = { keys: ['keys'], name: tr('Keyboard shortcuts'), text: tr('Off, letters, digits, and signs do nothing.') }
 

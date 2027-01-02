@@ -446,9 +446,9 @@ body:has(:is(#menu[open], #when:popover-open)) #panel:nth-child(n) :nth-child(n)
 /* A word in a line that leads somewhere, as high as its line. */
 #panel :is(.up, .within) { position: relative; color: var(--ink); text-decoration: underline var(--olive); text-underline-offset: 3px; }
 @media (hover: hover) { #panel :is(.up, .within):hover { color: var(--signal); } }
-/* What everybody asks first: one large value, and what it is. */
+/* What everybody asks first: one large value, and what it is. Smaller than the name, and farther from the line above than from its own words below. */
 #panel .lead { color: var(--dim); }
-#panel .lead b { display: block; color: var(--ink); font-size: 32px; font-weight: 200; line-height: 1.15; }
+#panel .lead b { display: block; padding-top: 5px; color: var(--ink); font-size: 32px; font-weight: 200; line-height: 1.15; }
 #panel .lead small { font-size: 18px; font-weight: 300; white-space: nowrap; }
 #panel .lead b sup { font-weight: 400; vertical-align: 15px; }
 #panel .far { line-height: 1.45; text-wrap: pretty; }
@@ -462,7 +462,9 @@ body:has(:is(#menu[open], #when:popover-open)) #panel:nth-child(n) :nth-child(n)
 #panel .route .took { color: var(--signal); white-space: nowrap; }
 .word { position: relative; text-align: inherit; letter-spacing: inherit; text-decoration: underline var(--soft) 2px; text-underline-offset: 0.16em; }
 @media (hover: hover) { .word:hover { color: var(--signal); text-decoration-color: var(--signal); } }
-#panel dl > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 14px; padding: 7px 0; border-top: 1px solid var(--rule); }
+#panel dl > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 14px; align-content: center; min-height: 34px; padding: 6px 0; border-top: 1px solid var(--rule); }
+/* One line of text, with or without numbers of sources, is as high as what folds. */
+#panel .key > div { min-height: 45px; }
 #panel dt { color: var(--dim); }
 #panel dd { margin-left: auto; text-align: right; }
 /* The room for a finger around the last number reaches past the edge. Here the value does, and not the number: Firefox would take the value for too wide otherwise, and give each a second line. */
@@ -484,7 +486,7 @@ body:has(:is(#menu[open], #when:popover-open)) #panel:nth-child(n) :nth-child(n)
 #panel .more { margin-top: 8px; }
 #panel :is(.note, .more) { font-size: 14px; }
 #panel details { border-top: 1px solid var(--rule); }
-#panel :is(dl, .note, .more) + details { margin-top: 12px; }
+#panel :is(dl:not(.key), .note, .more) + details { margin-top: 12px; }
 summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 /* A plus that turns into a minus. */
@@ -514,7 +516,9 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 .pick b { padding: 6px 8px 6px 0; font-weight: 400; line-height: 1.25; }
 .pick small { display: block; color: var(--dim); font-size: 13px; }
 .pick time { flex: none; color: var(--dim); font-size: 14px; }
-.pick[aria-pressed='true'], .pick[aria-pressed='true'] :is(small, time) { background-color: var(--signal); color: #000; }
+.pick[aria-pressed='true'], .pick[aria-pressed='true'] :is(small, time) { background: var(--signal); color: #000; }
+/* Its edges are lines enough. */
+.pick:is([aria-pressed='true'], :hover) + .pick:not([aria-pressed='true'], :hover) { background: none; }
 [data-card='route'] .pick:not([aria-pressed='true'], :hover) time { color: var(--ink); }
 [data-card='route'] .pick time { padding-left: 12px; font-size: 15px; }
 .pick:focus-visible { outline-offset: -2px; }
@@ -598,17 +602,19 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 }
 /* As wide as a phone: the card is a sheet at the lower edge, under the thumb, and everything but the search opens in its place. */
 @media (max-width: 940px) and (not ((min-width: 540px) and (max-height: 500px) and (orientation: landscape))) {
-  :root { --layout: tall; --line: rgb(255 255 255 / 0.2); --ruler: 52px; --in: max(16px, (100vw - 640px) / 2); --grip: 14px; --most: calc(100dvh - var(--high) - 72px); }
+  :root { --layout: tall; --line: rgb(255 255 255 / 0.2); --ruler: 52px; --in: max(16px, (100vw - 640px) / 2); --grip: 14px; --most: calc(100dvh - var(--top)); }
   #menu, #when, #panel { inset: auto 0 0; width: auto; max-width: none; max-height: var(--most); border: 0; border-top: 1px solid var(--line); padding: var(--grip) 0 var(--low); animation: none; }
   #layers-button { position: absolute; right: var(--right); top: 100%; }
   /* All of them begin with the name, where all else begins. The letters of Oxanium stand a little too high in their line. */
   :root { --drop: 0.115em; }
   :root:lang(vi) { --drop: 0px; }
   :is(#menu, #when, #panel) header { min-height: 44px; margin: 0; padding: 0 calc(var(--in) + 44px) 8px var(--in); }
-  :is(#menu, #when, #panel) header :is(h1, h2) { display: grid; align-content: center; min-height: 44px; padding: calc(4px + var(--drop)) 0 4px; font-size: 28px; font-weight: 300; letter-spacing: 0; line-height: 32px; text-wrap: balance; }
-  #panel header h1 { font-size: min(28px, (100vw - 2 * var(--in) - 44px) / (var(--chars) * 0.55)); }
+  :is(#menu, #when, #panel) header :is(h1, h2) { display: grid; align-content: center; min-height: 44px; padding: calc(4px + var(--drop)) 0 4px; font-size: 32px; font-weight: 300; letter-spacing: 0; line-height: 36px; text-wrap: balance; }
+  #panel header h1 { font-size: min(32px, (100vw - 2 * var(--in) - 44px) / (var(--chars) * 0.55)); }
   :is(#menu, #when, #panel) .close { position: absolute; right: calc(var(--in) - 12px); top: var(--grip); z-index: 2; }
+  #panel header h1:has(+ .kind) { padding-bottom: 0; }
   #panel .kind { margin-top: 0; }
+  #panel .lead b { padding-top: 8px; font-size: 26px; font-weight: 300; line-height: 32px; }
   #menu .back { display: none; }
   /* Whoever pulls takes the whole box, but this is where it looks like it. A finger can be a little lower. */
   .grip { position: absolute; left: 0; top: 0; z-index: 1; display: grid; justify-items: center; width: 100%; height: 26px; padding-top: 6px; }
@@ -653,7 +659,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .shut #panel { display: flex; max-height: none; }
   .shut #panel:not(.held) > header { padding-bottom: 2px; }
   .shut #panel:not(.held) :is(.kind, .body), .shut:not(.holds) #panel:not(.held) .close { display: none; }
-  .shut #panel:not(.held) header h1:nth-child(n) { display: block; overflow: hidden; padding-right: 0; line-height: 36px; text-overflow: ellipsis; white-space: nowrap; }
+  .shut #panel:not(.held) header h1:nth-child(n) { display: block; overflow: hidden; padding-right: 0; font-size: 28px; line-height: 36px; text-overflow: ellipsis; white-space: nowrap; }
   .shut #panel:not(.held) header h1.route:nth-child(n) { font-size: 17px; line-height: 20px; white-space: normal; }
   .shut:not(.holds, .beside):has(#scale.small) #panel:not(.held) header { padding-right: calc(var(--flag) + 8px); }
   .shut .word { pointer-events: none; }
@@ -768,7 +774,8 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #panel .close { top: 2px; }
   #panel h1 { font-size: min(30px, (var(--side) - 90px) / (var(--chars) * 0.55)); }
   #panel h1.route { font-size: 20px; line-height: 28px; }
-  #panel .lead b, #panel .elapsed { font-size: 26px; }
+  #panel .lead b { padding-top: 2px; font-size: 24px; font-weight: 300; }
+  #panel .elapsed { font-size: 26px; }
   #panel .far { font-size: 14px; }
   /* Of the closest and the farthest, there is only room for the dates. */
   .reach > .rail, .reach:has(.rail) > .note, .reach .extreme small { display: none; }

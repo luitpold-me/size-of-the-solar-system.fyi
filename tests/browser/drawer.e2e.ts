@@ -638,6 +638,31 @@ test('a box goes no higher than what it has to show, and leaves no gap below it'
   expect(await lift('#when header', '#when')).toBe(0)
 })
 
+test('at full height, a box ends where the buttons of the bar end', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 })
+  await start(page, 'free')
+  const top = async (on: string) => (await page.locator(on).boundingBox())!.y
+  const bar = await page.locator('#menu-button').evaluate((el) => el.getBoundingClientRect().bottom)
+  await select(page, 'voyager1')
+  await openDetails(page)
+  await expect.poll(() => top('#panel')).toBe(bar)
+  await page.locator('#menu-button').tap()
+  await page.locator('#menu .grip').click()
+  await expect.poll(() => top('#menu')).toBe(bar)
+})
+
+test('values with one line of text are equally high, with or without numbers of sources', async ({ page }) => {
+  await start(page, 'free')
+  for (const id of ['sgra', 'voyager1'] as const) {
+    await select(page, id)
+    const heights = await page.locator('#panel dl').evaluateAll((lists) => lists.map((dl) => [...dl.children].filter((row) => {
+      const [name, value] = [...row.children].map((el) => el.getBoundingClientRect())
+      return Math.abs(name.bottom - value.bottom) < 15
+    }).map((row) => row.getBoundingClientRect().height)).filter((rows) => rows.length))
+    for (const rows of heights) expect(new Set(rows).size, `${id}: ${rows}`).toBe(1)
+  }
+})
+
 test('probes can be switched off, and one that somebody picks is still there', async ({ page }) => {
   await start(page, 'free')
   const seen = () => page.evaluate(() => window.app.places.filter((p) => ['voyager1', 'voyager2', 'pioneer10', 'newhorizons'].includes(p.id)).map((p) => p.id))
