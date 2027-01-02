@@ -836,7 +836,9 @@ test('the line of the chosen arm stands out, and coming close to something lets 
   expect(await light('trace-perseus')).toBeGreaterThan(1.4 * await light('trace-outer'))
   await page.evaluate(() => { for (const el of document.querySelectorAll<HTMLElement>('body > *, main > *')) el.style.opacity = '' })
   await page.keyboard.press('1')
-  await page.mouse.move(700, 300)
+  await frames(page, 5)
+  const close = await place(page, 'sun')
+  await page.mouse.move(close.x, close.y)
   await expect(async () => {
     await page.mouse.wheel(0, -400)
     await expect(title(page)).not.toHaveText('Perseus Arm', { timeout: 200 })

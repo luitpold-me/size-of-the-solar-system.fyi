@@ -480,7 +480,7 @@ body:has(:is(#menu[open], #when:popover-open)) #panel:nth-child(n) :nth-child(n)
 #panel details .plain { width: 100%; margin: 8px 0; }
 #panel .quiet { width: 100%; min-height: 40px; border-top: 1px solid var(--rule); color: var(--dim); text-align: left; visibility: visible; }
 @media (hover: hover) { #panel .quiet:hover { color: var(--signal); } }
-#panel .note { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--rule); }
+#panel .note:where(:not(.reach > *)) { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--rule); }
 #panel .more { margin-top: 8px; }
 #panel :is(.note, .more) { font-size: 14px; }
 #panel details { border-top: 1px solid var(--rule); }
@@ -670,6 +670,8 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #when > .go { width: calc(100% - 2 * var(--in)); }
   /* What lies on it changes nothing about space, which waits. */
   #scrim { position: fixed; inset: 0; z-index: 2; background: rgb(0 0 0 / 0.6); touch-action: none; animation: words 0.3s; }
+  /* One tap leads from one of them to the next, or closes it with the button that opened it. */
+  .drawn :is(#bar, #truth) { z-index: 3; }
 
   /* The keyboard of the phone comes from below, so the field and its list begin at the upper edge. */
   #search { --pad: max(20px, (100vw - 640px) / 2); --line: 47px; inset: 0; width: auto; max-height: none; padding-top: var(--high); animation: words 0.25s; }

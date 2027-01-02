@@ -405,7 +405,10 @@ for (const width of [360, 390, 412]) {
     expect([sheet.x, sheet.width, sheet.y + sheet.height]).toEqual([0, width, 740])
     expect(sheet.y).toBeGreaterThanOrEqual(56)
     expect(await page.evaluate(() => ['#bar', '#panel', '#scale'].map((s) => document.querySelector<HTMLElement>(s)!.inert))).toEqual([false, false, true])
-    await page.locator('#panel > .close').press('Enter')
+    // By keyboard all the way, or the focus stays where it is.
+    await page.locator('#panel > .grip').focus()
+    for (let i = 0; i < 20 && !(await page.locator('#panel > .close').evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
     await expect(page.locator('body.shut')).toHaveCount(1)
     await expect(page.locator('#panel > .grip')).toBeFocused()
   })
@@ -817,7 +820,8 @@ test.describe('what the bar of a phone opens', () => {
     /** Which of them is open, by its button. */
     const opened = (only: string | null) => expect.poll(() => page.evaluate(() => {
       const seen = (s: string) => document.querySelector(s)?.checkVisibility() ?? false
-      return [seen('#menu') && (seen('#menu .looks') ? '#layers-button' : '#menu-button'), seen('#when') && '#time-button', seen('#search') && '#find-button', document.querySelector('#panel')!.checkVisibility({ visibilityProperty: true }) && 'the card'].filter(Boolean)
+      const reached = (s: string) => { const el = document.querySelector<HTMLElement>(s)!; return !el.inert && el.checkVisibility({ visibilityProperty: true }) }
+      return [seen('#menu') && (seen('#menu .looks') ? '#layers-button' : '#menu-button'), seen('#when') && '#time-button', seen('#search') && '#find-button', reached('#panel') && 'the card'].filter(Boolean)
     }), String(only)).toEqual([only ?? 'the card'])
     /** Yellow, like everything that is on. */
     const marked = () => page.locator('#bar > button').evaluateAll((all) => all.filter((el) => getComputedStyle(el).backgroundColor === 'rgb(242, 226, 5)').map((el) => `#${el.id}`))
@@ -918,10 +922,10 @@ for (const width of [390, 1200]) {
 /** Opens it, if that is still to be done, and closes it where people look for that: at the right of its first line. */
 async function closeAtCorner(page: Page, sheet: string, open = async () => {}) {
   await open()
-  const [box, close] = [(await page.locator(sheet).boundingBox())!, (await page.locator(`${sheet} > .close`).boundingBox())!]
+  const [box, close] = [(await page.locator(sheet).boundingBox())!, (await page.locator(`${sheet} .close`).boundingBox())!]
   expect(box.x + box.width - close.x - close.width, sheet).toBeLessThan(16)
   expect(close.y - box.y, sheet).toBeLessThan(box.x === 0 ? 28 : 16)
-  await page.locator(`${sheet} > .close`).click()
+  await page.locator(`${sheet} .close`).click()
   if (sheet === '#panel' && box.x === 0) await expect(page.locator('body.shut')).toHaveCount(1)
   else await expect(page.locator(sheet)).toBeHidden()
 }
@@ -1000,7 +1004,6 @@ test('the numbers of several sources stand together, and each can be hit', async
   await search(page, 'mars')
   await openDetails(page)
   await page.locator('#panel').getByRole('button', { name: 'Plan a route' }).click()
-  await page.locator('#panel summary', { hasText: 'Compare all speeds' }).click()
   await atRest(page)
   const groups = await page.locator('#panel sup').evaluateAll((all) => all.filter((el) => el.children.length > 2 && el.checkVisibility()).map((el) => [...el.children].map((a) => {
     const range = document.createRange()
@@ -1122,7 +1125,7 @@ test('a phone whose page is enlarged to twice its size has room for all of it', 
   const [bar, box] = [(await page.locator('#bar').boundingBox())!, (await page.locator('#panel').boundingBox())!]
   expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height)
   // The name stays large enough to read, also when the ruler has folded up beside it.
-  await page.locator('#panel .grip').click()
+  await page.locator('#panel > .close').click()
   await expect(page.locator('body.shut')).toHaveCount(1)
   await expect(page.locator('#scale.small')).toHaveCount(1, { timeout: 10_000 })
   expect(await page.locator('#panel h1').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(18)

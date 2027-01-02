@@ -184,10 +184,10 @@ for (const mode of ['top', 'free'] as const) {
 }
 
 for (const mode of ['top', 'free'] as const) {
-  test(`a tap beside the chosen object, or on it, closes its card and then lets go of it in the ${mode} view`, async ({ page }) => {
+  test(`a tap on the chosen object closes and opens its card, and two taps beside it let go of it in the ${mode} view`, async ({ page }) => {
     await start(page, mode)
     const tap = async (at: [number, number]) => fingers(page, [at], [at], 0)
-    for (const where of ['beside', 'on it']) {
+    for (const where of ['on it', 'beside']) {
       await visit(page, 'saturn')
       const { x, y } = await place(page, 'saturn')
       const at = where === 'beside' ? await emptyPoint(page) : [x, y] as Point
@@ -197,6 +197,11 @@ for (const mode of ['top', 'free'] as const) {
       await frames(page, 60)
       const moved = await place(page, 'saturn')
       await tap(where === 'beside' ? at : [moved.x, moved.y])
+      if (where === 'on it') {
+        await expect(page.locator('body'), where).not.toHaveClass(/\bshut\b/)
+        expect(await page.evaluate(() => window.app.chosen), where).toBe('saturn')
+        continue
+      }
       await expect.poll(() => page.evaluate(() => window.app.chosen), { message: where }).toBe(null)
       // It is still what the view shows, and its name stays.
       await expect(title(page), where).toHaveText('Saturn')
@@ -211,6 +216,9 @@ for (const mode of ['top', 'free'] as const) {
     // A constellation is no object that could be tapped again.
     await search(page, 'orion')
     await expect(title(page)).toHaveText('Orion')
+    await frames(page, 60)
+    await tap(await emptyPoint(page))
+    await expect(page.locator('body')).toHaveClass(/\bshut\b/)
     await frames(page, 60)
     await tap(await emptyPoint(page))
     await expect(title(page)).not.toHaveText('Orion')

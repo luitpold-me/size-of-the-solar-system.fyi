@@ -262,7 +262,7 @@ test('on a phone the flag does not cover what is chosen, on a small one once the
     await start(page)
     for (const id of ['mars', 'jupiter'] as const) {
       await page.evaluate((id) => window.app.select(id), id)
-      if (small) await page.locator('#panel .grip').click()
+      if (small) await page.locator('#panel > .close').click()
       // Unfolded, where it takes the most room.
       await flag(page).click()
       await frames(page, 4)
@@ -332,7 +332,7 @@ for (const [width, tall] of [[1200, 800], [360, 640], [844, 390]]) {
       await page.evaluate((km) => window.app.camera.jump(km), km)
       await frames(page, 8)
       const bad = await page.evaluate(() => {
-        const all = [...document.querySelectorAll<HTMLElement>('#scale .flag p, #scale .stop:not(.out), #find-button > *, #time-button, #menu-button, #layers-button, #panel > :not(.grip)')].filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+        const all = [...document.querySelectorAll<HTMLElement>('#scale .flag p, #scale .stop:not(.out), #find-button > *, #time-button, #menu-button, #layers-button, #panel h1, #panel .body, #panel > .close')].filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
           .map((el) => {
             // Of a name, only as wide as its words. Beside them is room for the scale of a phone.
             const words = document.createRange()

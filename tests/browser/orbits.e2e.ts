@@ -26,7 +26,7 @@ test('the ISS is found, is seen up close first, and its path leads to Earth', as
   await expect(title(page)).toHaveText('ISS')
   await expect.poll(() => page.evaluate(() => window.app.camera.height)).toBeLessThan(0.2)
   await openDetails(page)
-  await expect(page.locator('#panel .far')).toContainText('Above the ground')
+  await expect(page.locator('#panel .first')).toContainText('Above the ground')
   await page.locator('#panel .path').click()
   await expect.poll(() => page.evaluate(() => window.app.camera.height)).toBeGreaterThan(1e4)
   await expect(title(page)).toHaveText('ISS')

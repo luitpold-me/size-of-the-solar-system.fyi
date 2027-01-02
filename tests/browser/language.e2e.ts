@@ -58,7 +58,8 @@ test.describe('far from Greenwich', () => {
   test('the clock shows the time of the visitor, with 24 or 12 hours, and units can be changed', async ({ page }) => {
     const clock = page.locator('#clock time')
     const detail = async () => {
-      if (!(await page.locator('#panel').isVisible())) await page.evaluate(() => window.app.select('mars'))
+      // The menu stands in its place.
+      if (await page.locator('#menu').isVisible()) await closeMenu(page)
       await openDetails(page)
       return page.locator('#panel').innerText()
     }
@@ -70,7 +71,6 @@ test.describe('far from Greenwich', () => {
     await expect(shown).toHaveAttribute('aria-valuetext', /^21,\d{3} km/)
     await expect(flag).toHaveText('2,000 km')
     expect(await detail()).toContain('6,792.38 km')
-    await page.keyboard.press('Escape')
     await openMenu(page, 'Settings')
     const [units, hours] = ['Units', 'Clock'].map((name) => ({ row: page.locator('summary', { hasText: name }), list: page.getByRole('radiogroup', { name }) }))
     await expect(units.row).toContainText('Metric')
@@ -99,7 +99,6 @@ test.describe('far from Greenwich', () => {
     const text = await detail()
     expect(text).toContain('4,220.59 miles')
     expect(text).not.toMatch(/\bkm\b/)
-    await page.keyboard.press('Escape')
     await openMenu(page, 'Settings')
     await expect(units.row).toContainText('US')
     await settled(page)

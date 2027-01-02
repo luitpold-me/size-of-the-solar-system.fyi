@@ -70,7 +70,7 @@ const KEYS: [string, string][] = [
 const BOX = tr('The box below')
 const boxed = () => getComputedStyle(document.documentElement).getPropertyValue('--layout') === 'tall'
 const GESTURES: [string, string][] = [
-  [tr('Tap a name'), tr('Go there')], [tr('Tap it again, or beside it'), tr('Close its card, then let go')], [tr('One finger'), tr('Turn around the object, or move the map')], [tr('Pinch'), tr('Zoom to the object, or to the closest one')], [tr('Double tap'), tr('Zoom in')],
+  [tr('Tap a name'), tr('Go there')], [tr('Tap it again'), tr('Close or open its card')], [tr('Tap beside it'), tr('Close its card, then let go')], [tr('One finger'), tr('Turn around the object, or move the map')], [tr('Pinch'), tr('Zoom to the object, or to the closest one')], [tr('Double tap'), tr('Zoom in')],
   [tr('Two fingers'), tr('Slide or turn')], [tr('Scale'), tr('Touch it and slide to zoom')], [BOX, tr('Pull it up for details, and down for space')], [tr('Center'), tr('Back to the object, upright')],
 ]
 

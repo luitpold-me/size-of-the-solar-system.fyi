@@ -1167,6 +1167,9 @@ async function start() {
     if (!camera.perspective) camera.look(camera.yaw, camera.pitch)
     stepAside(id, 6)
     refreshCard()
+    // The words for this side can take more room, and every star has to stay clear of them.
+    measure()
+    stepAside(id, 6)
   }
 
   function stepAside(id: FigureId, seconds: number) {
@@ -4080,7 +4083,7 @@ async function start() {
     if (layout === 'tall') {
       // The planets side by side have to be seen as a whole, above the card.
       if (inRow) {
-        const all = part(0, top, edge, innerHeight - boxHeight() - 6)
+        const all = part(0, top, edge, innerHeight - boxHeight() - 8)
         if (!row?.down) return all
         // To stand in the middle of the screen, they may be a little smaller. Where the names are too long for that, as in Vietnamese, they only go as far toward it as they can.
         const across = Math.min(edge, 2 * NAME_GAP + (row.wide * all.height) / row.long)
@@ -4118,7 +4121,7 @@ async function start() {
     // The menu and lists lie on everything else, which waits where it is.
     const box = [$('#menu'), when].find((el) => el.offsetHeight > 0 && scrim.hidden) ?? panelBox
     if (isHeld() || sheet) return standing.high
-    const on = `${box.id} ${stand} ${named}`
+    const on = `${box.id} ${stand} ${named} ${posed}`
     // Without its slide, which only moves what is drawn.
     const high = box.offsetHeight
     if (on !== standing.on || Math.abs(high - standing.high) > ROWS) Object.assign(standing, { on, high })
@@ -4394,7 +4397,7 @@ async function start() {
       // Whoever reads on a phone has only missed something.
       else if (drawn()) return
       else if (id && stand === 'shut') return void setStand('part')
-      // On what is chosen, or beside everything, a tap closes its card, and another one lets go of it. What runs goes on.
+      // On what is chosen, or beside everything, a tap closes its card, and another one beside it lets go of it. What runs goes on.
       else if (ages && !sheet && (!chosen || chosen.kind === 'vista')) return
       else if (sheet || (chosen ? 'id' in chosen : !row && stand !== 'shut')) return () => { if (panel === chosen) goBack() }
     },
@@ -4455,7 +4458,10 @@ async function start() {
     measure()
     // What runs has no controls anywhere else.
     if (before === 'tall' && layout !== 'tall' && stand !== 'part') setStand(stand === 'shut' && !holds() ? 'shut' : 'part')
-    if (before && before !== layout) refreshCard()
+    if (before && before !== layout) {
+      refreshCard()
+      measure()
+    }
     // These two open in another place.
     if ((before === 'tall') !== (layout === 'tall')) {
       if (menu.open) menu.close()
