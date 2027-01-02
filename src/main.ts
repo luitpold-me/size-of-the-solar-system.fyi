@@ -617,7 +617,10 @@ async function start() {
     follow('sun')
     paused = calm()
     jumpTo(paused ? time.still : time.from)
+    const stays = card !== null && card === panel
     around(view.km, card, view.center)
+    // Somebody has pressed a button in the sheet of a phone, and it would cover what there is to watch.
+    if (stays && boxed()) setStand('shut')
     gear = paused ? 1 : time.gear
     waiting = !paused
     slowdown = paused ? null : { t: time.until, pause: time.pause }

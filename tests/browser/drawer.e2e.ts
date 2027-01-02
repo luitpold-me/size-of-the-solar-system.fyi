@@ -159,6 +159,28 @@ test('a button that is alone in its row is as wide as the sheet', async ({ page 
   expect(await widths('#menu .plain')).toEqual([['Hide everything but space', 358]])
 })
 
+test('a flight that somebody starts from the card brings it down to its name', async ({ page }) => {
+  await start(page, 'free')
+  await select(page, 'saturn')
+  await unfold(page)
+  await page.locator('#panel').getByRole('button', { name: 'Directions' }).tap()
+  await openDetails(page)
+  await page.locator('#panel summary', { hasText: 'Compare all speeds' }).tap()
+  await page.getByRole('button', { name: 'Watch this flight' }).tap()
+  await isLow(page)
+  await expect(title(page)).toContainText('from Earth to Saturn')
+  // So does one that has really happened.
+  await select(page, 'voyager1')
+  await openDetails(page)
+  await page.locator('#panel summary', { hasText: 'Moments of its flight' }).tap()
+  await page.locator('#panel details .pick').first().tap()
+  await isLow(page)
+  await expect(title(page)).toHaveText('Voyager 1')
+  // What it is about is still there.
+  await title(page).tap()
+  await isUp(page)
+})
+
 test('the main actions share rows of two, and one that is left over takes a whole row', async ({ page }) => {
   await start(page, 'free')
   const parts = () => box(page).locator('.act > *').evaluateAll((all) => all.map((el) => { const { left, width, height } = el.getBoundingClientRect(); return [Math.round(left), Math.round(width), height] }))
