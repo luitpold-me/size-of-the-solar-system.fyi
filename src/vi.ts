@@ -1195,7 +1195,7 @@ const words: Record<string, string> = {
   'In a straight line, from the ground up, as if everything stood still. Only light really goes straight.': 'Tính theo đường thẳng, từ mặt đất lên, như thể mọi thứ đứng yên. Chỉ ánh sáng mới thật sự đi thẳng.',
   'Route planner': 'Công cụ lập lộ trình',
   'How long it takes to go anywhere': 'Đi đến bất cứ đâu mất bao lâu',
-  'Plan a route': 'Lập lộ trình',
+  'Directions': 'Chỉ đường',
   'How long it takes to walk to Uranus': 'Đi bộ đến Sao Thiên Vương mất bao lâu',
   '{0}\nfrom {1}\nto {2}\ntakes {3}.': '{0}\ntừ {1}\nđến {2}\nmất {3}.',
   'Walking': 'Đi bộ',

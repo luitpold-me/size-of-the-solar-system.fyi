@@ -83,7 +83,7 @@ test('it keeps its height while time runs', async ({ page }) => {
   }
 })
 
-test('every sheet begins with the same line, and has a cross at its end and no arrow', async ({ page }) => {
+test('every sheet begins with the same line, and has a cross at its end', async ({ page }) => {
   await start(page, 'free')
   await select(page, 'saturn')
   const line = async (sheet: string, name: string) => {
@@ -104,8 +104,6 @@ test('every sheet begins with the same line, and has a cross at its end and no a
   await page.locator('#panel .grip').click()
   await page.locator('#menu-button').tap()
   expect(await line('#menu', '#menu h1')).toEqual(wanted)
-  await page.getByRole('button', { name: /^Settings/ }).tap()
-  expect(await line('#menu', '#menu h1')).toEqual(wanted)
   await page.locator('#menu .close').tap()
   await page.locator('#layers-button').tap()
   expect(await line('#menu', '#menu h1')).toEqual(wanted)
@@ -114,6 +112,51 @@ test('every sheet begins with the same line, and has a cross at its end and no a
   await page.locator('#when .close').tap()
   await page.locator('#find-button').tap()
   await expect(page.locator('#search > .close')).toBeInViewport({ ratio: 1 })
+})
+
+test('on a phone, an arrow leads from a part of the menu to its list, in the place of the cross', async ({ page }) => {
+  await start(page, 'free')
+  const [menu, name] = [page.locator('#menu'), page.locator('#menu h1')]
+  const [arrow, cross] = [menu.locator('.back'), menu.locator('.close')]
+  const isList = async () => {
+    await expect(name).toHaveText('Menu')
+    await expect(arrow).toBeHidden()
+    await expect(cross).toBeVisible()
+  }
+  for (const part of ['Tours', 'Settings', 'Controls', 'Feedback', 'About']) {
+    if (!(await menu.isVisible())) await page.locator('#menu-button').tap()
+    await isList()
+    await menu.locator(`[data-section="${part}"]`).tap()
+    await expect(cross, part).toBeHidden()
+    const [left, width, height] = await arrow.evaluate((el) => { const box = el.getBoundingClientRect(); return [box.left, box.width, box.height] })
+    expect([left, width, height], part).toEqual([4, 44, 44])
+    await arrow.tap()
+    await isList()
+  }
+  // The music is two levels down.
+  await menu.locator('[data-section="Settings"]').tap()
+  await menu.locator('[data-section="Music"]').tap()
+  await arrow.tap()
+  await expect(name).toHaveText('Settings')
+  await arrow.tap()
+  await isList()
+  await cross.tap()
+  await expect(menu).toBeHidden()
+})
+
+test('a button that is alone in its row is as wide as the sheet', async ({ page }) => {
+  await start(page, 'free')
+  const widths = (on: string) => page.locator(on).evaluateAll((all) => all.filter((el) => el.checkVisibility()).map((el) => [el.textContent, el.getBoundingClientRect().width]))
+  await select(page, 'saturn')
+  await unfold(page)
+  await page.locator('#panel').getByRole('button', { name: 'Directions' }).tap()
+  await openDetails(page)
+  await page.locator('#panel summary', { hasText: 'Compare all speeds' }).tap()
+  await expect.poll(() => widths('#panel .plain')).toEqual([['Watch this flight', 358]])
+  await openMenu(page, 'Settings')
+  expect(await widths('#menu .plain')).toEqual([['Reset all settings', 358]])
+  await openMenu(page, 'Layers')
+  expect(await widths('#menu .plain')).toEqual([['Hide everything but space', 358]])
 })
 
 test('the main actions share rows of two, and one that is left over takes a whole row', async ({ page }) => {
@@ -325,8 +368,10 @@ test('on a phone, what somebody closes never brings back the sheet before it', a
   await page.keyboard.press('Escape')
   await expect(menu).toBeHidden()
   await isDown()
-  // Not even the menu comes back from one of its parts.
+  // Only within the menu, the way back leads to its list first.
   await openMenu(page, 'Settings')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#menu h1')).toHaveText('Menu')
   await page.keyboard.press('Escape')
   await expect(menu).toBeHidden()
   await isDown()
@@ -352,16 +397,18 @@ test('the menu and the time can be pulled, too', async ({ page }) => {
     await expect(page.locator(sheet), button).toBeHidden()
     await expect(page.locator('body')).toHaveClass(/\bshut\b/)
   }
-  // The menu begins at half the height, and grows.
+  // The layers begin at half the height, and grow.
   const menu = page.locator('#menu')
-  await page.locator('#menu-button').tap()
+  await page.locator('#layers-button').tap()
   expect((await menu.boundingBox())!.height).toBe(422)
   await pull(page, '#menu .body', -90)
   await expect.poll(async () => (await menu.boundingBox())!.height).toBeGreaterThan(700)
   await pull(page, '#menu .body', 60)
   await expect.poll(async () => (await menu.boundingBox())!.height).toBe(422)
-  // Beside it, space is darker, and a tap there closes it.
-  await page.touchscreen.tap(195, (await menu.boundingBox())!.y - 12)
+  // The menu has its full height from the start, also after the layers.
+  await page.locator('#menu-button').tap()
+  await expect.poll(async () => (await menu.boundingBox())!.height).toBeGreaterThan(700)
+  await page.locator('#menu .close').tap()
   await expect(menu).toBeHidden()
   // The layers and the time change what is in view, so space stays as it is, and a tap beside them happens too easily.
   for (const [button, sheet] of [['#layers-button', '#menu'], ['#time-button', '#when']]) {
@@ -647,8 +694,8 @@ test('at full height, a box ends where the buttons of the bar end', async ({ pag
   await openDetails(page)
   await expect.poll(() => top('#panel')).toBe(bar)
   await page.locator('#menu-button').tap()
-  await page.locator('#menu .grip').click()
   await expect.poll(() => top('#menu')).toBe(bar)
+  await expect(page.locator('#hint')).toBeHidden()
 })
 
 test('values with one line of text are equally high, with or without numbers of sources', async ({ page }) => {

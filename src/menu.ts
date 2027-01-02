@@ -246,7 +246,7 @@ export class Menu {
       to('Tours', tr('Take a tour'), tr('Short trips with a few words')),
       this.line('light', tr('Ride the light'), tr('Travel at the speed of light'), () => this.on.light()),
       this.line('row', tr('Compare sizes'), tr('All planets and Pluto, side by side'), () => this.on.sizes()),
-      this.line('route', tr('Plan a route'), tr('How long it takes to walk to Uranus'), () => this.on.route()),
+      this.line('route', tr('Directions'), tr('How long it takes to walk to Uranus'), () => this.on.route()),
       this.line('ages', tr('Stars over time'), tr('Watch them move for millions of years'), () => this.on.travel()),
       node('h2', '', tr('General')),
       this.line('share', tr('Share this view'), '', () => this.on.share()), to('Controls'), to('Feedback'),

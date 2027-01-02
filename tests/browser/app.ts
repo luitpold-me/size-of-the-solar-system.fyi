@@ -151,12 +151,15 @@ export async function yellow(page: Page) {
 export async function openMenu(page: Page, part: 'Tours' | 'Music' | 'Settings' | 'Controls' | 'Feedback' | 'About' | 'Layers') {
   const menu = page.locator('#menu')
   if (part === 'Layers') {
-    if (!(await menu.locator('.looks').isVisible())) await page.click('#layers-button')
+    if (await menu.locator('.looks').isVisible()) return
+    // On a phone, the menu covers the button of the layers.
+    if (await menu.isVisible() && !(await page.locator('#layers-button').isVisible())) await page.click('#menu-button')
+    await page.click('#layers-button')
     return
   }
   if (!(await menu.isVisible()) || (await menu.locator('.looks').isVisible())) await page.click('#menu-button')
   if (await menu.locator('.back').isVisible()) await menu.locator('.back').click()
-  // On a phone, no arrow leads back to the list.
+  // No arrow leads to the list from what somebody has opened directly.
   else if (!(await menu.locator('[data-section="Settings"]').isVisible())) {
     await page.keyboard.press('Escape')
     await page.click('#menu-button')

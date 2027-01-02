@@ -2410,8 +2410,7 @@ async function start() {
   function goBack() {
     if (clean) setClean(false)
     else if (calendar.open) when.hidePopover()
-    // On a phone, nothing comes up again in the place of what somebody closes.
-    else if (menu.open) (!boxed() && menu.up()) || menu.close()
+    else if (menu.open) menu.up() || menu.close()
     else if (search.open) search.back() || search.close()
     else if (sheet || holds() || stand !== 'shut') closeCard()
     else if (panel) closePanel()
@@ -2426,21 +2425,19 @@ async function start() {
 
   /** Where the system has a gesture or a button to go back, as on Android, that closes what lies open before it leaves the place. What runs is a place of its own. */
   let back: CloseWatcher | null = null
-  /** What it closes, and whether somebody had touched the page by then. */
+  /** What it closes. */
   let backFrom = ''
-  let deaf = false
   const opened = () => behindIt() || clean || search.open || (boxed() && tour === null && stand !== 'shut' && !holds())
   function watchBack() {
     const wanted = opened() && coarse.matches && 'CloseWatcher' in window
     const from = menu.open ? 'menu' : calendar.open ? 'time' : search.open ? 'search' : clean ? 'clean' : sheet ?? 'card'
-    if (wanted === (back !== null) && (!wanted || (from === backFrom && !(deaf && navigator.userActivation.isActive)))) return
+    if (wanted === (back !== null) && (!wanted || from === backFrom)) return
+    // Only the newest one hears of it, and a dialog has one of its own that does nothing. So whatever opens gets another one on top of that.
     back?.destroy()
     back = null
     if (!wanted) return
     back = new CloseWatcher()
     backFrom = from
-    // Browsers do not listen to one from before the first touch, so that no page can keep anybody.
-    deaf = !navigator.userActivation.isActive
     back.onclose = () => {
       back = null
       if (opened()) goBack()
@@ -2448,9 +2445,6 @@ async function start() {
       watchBack()
     }
   }
-
-  // So the card that a page begins with gets another one.
-  for (const type of ['pointerup', 'keyup']) addEventListener(type, () => { if (deaf && back) watchBack() })
 
   /** New content for one of them. The keyboard stays where it was. */
   function fill(box: HTMLElement, content: (Node | string)[]) {
@@ -2934,7 +2928,7 @@ async function start() {
           ...(id === 'earth' ? [satellitesButton()] : []),
           ...(isStar(id) ? [agesButton()] : []),
           ...(visit ? [] : [mainButton('flash', tr('Send a flash'), () => startFlash(id))]),
-          mainButton('route', tr('Plan a route'), () => plan(id === 'earth' ? undefined : { from: 'earth', to: id })),
+          mainButton('route', tr('Directions'), () => plan(id === 'earth' ? undefined : { from: 'earth', to: id })),
         ]
         actions[0].classList.add('go')
         const took = came ? [node('p', 'elapsed', formatDuration(came.seconds), ' ', node('small', '', tr('from the Sun')))] : []
@@ -3600,7 +3594,7 @@ async function start() {
   function raise(box: HTMLElement) {
     if (boxed()) sink(box, box.offsetHeight - (stand === 'shut' ? panelBox.offsetHeight : 0))
   }
-  /** What opens in the place of the card begins at half the height of the screen, and has no line that is left of it. */
+  /** What opens in the place of the card begins at half the height of the screen, apart from the menu, and has no line that is left of it. */
   function pullsToo(box: HTMLElement, body: () => HTMLElement, close: () => void) {
     const isAll = () => box.matches('.whole') || body().scrollHeight <= body().clientHeight + 1
     const setAll = (on: boolean, by = 0) => {
@@ -3621,7 +3615,7 @@ async function start() {
       },
       down(by) {
         const before = box.offsetHeight
-        if (box.matches('.whole') && before - by > innerHeight / 2 - ENOUGH) return setAll(false, by)
+        if (box.matches('.whole:not(.high)') && before - by > innerHeight / 2 - ENOUGH) return setAll(false, by)
         close()
         sink(panelBox, panelBox.offsetHeight - before + by)
       },
@@ -3666,7 +3660,10 @@ async function start() {
     playing: () => played,
     silent: () => !wanted,
     opened(before) {
-      if (!before) $('#menu').classList.remove('whole')
+      // The layers show what they change, so they leave half of a phone's screen to it. The menu has the height of the search.
+      const high = menu.section !== 'Layers'
+      $('#menu').classList.toggle('high', high)
+      $('#menu').classList.toggle('whole', high)
       // Some settings load the page again.
       save(1)
       held.clear()
@@ -3743,7 +3740,7 @@ async function start() {
     ...[BASICS, ...GUIDES].map((g) => ({ id: `tour-${g.id}`, name: g.name, go: () => startGuide(g) })),
     { id: 'pass-710', name: 'Gliese 710', kind: 'A star that will pass close to the Sun', go: toPass },
     { id: 'tour-row', name: ROUTES[0].name, kind: 'Side by side', go: () => lineUp() },
-    { id: 'route', name: tr('Route planner'), key: 'Route planner', kind: 'How long it takes to go anywhere', also: 'Distance Travel Walk Drive Fly', go: () => plan() },
+    { id: 'route', name: tr('Route planner'), key: 'Route planner', kind: 'How long it takes to go anywhere', also: 'Directions Distance Travel Walk Drive Fly', go: () => plan() },
     { id: 'date', name: tr('Go to a date'), key: 'Go to a date', kind: '1950 to 2100', also: 'Birthday Calendar Year Day', go: () => calendar.show(typed) },
     { id: 'sign', name: tr('Your real star sign'), key: 'Your real star sign', kind: 'What the Sun stood in front of', also: 'Zodiac Horoscope Birthday', go: () => calendar.show(typed, true) },
     { ...ENTERPRISE, id: 'enterprise', go: () => seeEnterprise() },

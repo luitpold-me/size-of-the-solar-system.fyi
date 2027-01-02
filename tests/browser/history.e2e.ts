@@ -545,8 +545,8 @@ test.describe('a link opened in a running page', () => {
 test.describe('with a finger', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
 
-  test('the way back of the system closes what the very first touch has opened', async ({ page }) => {
-    // Browsers do not listen for the card that is there before any touch, and nothing may depend on that one.
+  test('the way back of the system closes what has opened in the place of a card', async ({ page }) => {
+    // A dialog asks the browser for the same gesture, later than the card, and does nothing with it.
     for (const [button, box] of [['#menu-button', '#menu'], ['#time-button', '#when'], ['#layers-button', '#menu']]) {
       await page.goto('about:blank')
       await start(page, 'first')
@@ -558,6 +558,13 @@ test.describe('with a finger', () => {
       await expect(page.locator(box), button).toBeHidden()
       await expect(page.locator('body.shut')).toHaveCount(1)
     }
+    // From a part of the menu, it leads to the list first.
+    await page.locator('#menu-button').tap()
+    await page.locator('#menu [data-section="Settings"]').tap()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#menu h1')).toHaveText('Menu')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#menu')).toBeHidden()
   })
 
   test('the way back of the system closes the details first', async ({ page }) => {

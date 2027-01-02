@@ -826,14 +826,15 @@ test.describe('what the bar of a phone opens', () => {
     /** Yellow, like everything that is on. */
     const marked = () => page.locator('#bar > button').evaluateAll((all) => all.filter((el) => getComputedStyle(el).backgroundColor === 'rgb(242, 226, 5)').map((el) => `#${el.id}`))
     await opened(null)
-    for (const button of [menu, layers, time, menu, time, layers, menu]) {
+    for (const button of [layers, time, menu, time, layers, menu]) {
       await page.locator(button).click()
       await opened(button)
       await expect.poll(marked).toEqual([button])
       const { x, y, width, height } = (await page.locator(button === time ? '#when' : '#menu').boundingBox())!
       expect([x, width, y + height], button).toEqual([0, 390, 780])
-      // The bar and the layers stay in use above it.
-      expect(y, button).toBeGreaterThanOrEqual(104)
+      // The bar stays in use above it. The menu takes the room of the button of the layers, like an open card.
+      expect(y, button).toBeGreaterThanOrEqual(button === menu ? 50 : 104)
+      await expect(page.locator(layers)).toBeVisible({ visible: button !== menu })
     }
     await page.locator(menu).click()
     await opened(null)
@@ -1005,7 +1006,7 @@ test('the numbers of several sources stand together, and each can be hit', async
   await start(page)
   await search(page, 'mars')
   await openDetails(page)
-  await page.locator('#panel').getByRole('button', { name: 'Plan a route' }).click()
+  await page.locator('#panel').getByRole('button', { name: 'Directions' }).click()
   await atRest(page)
   const groups = await page.locator('#panel sup').evaluateAll((all) => all.filter((el) => el.children.length > 2 && el.checkVisibility()).map((el) => [...el.children].map((a) => {
     const range = document.createRange()

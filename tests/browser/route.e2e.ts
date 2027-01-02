@@ -13,7 +13,7 @@ async function plan(page: Page, name = 'saturn') {
   await page.evaluate((t) => window.app.setTime(t), DAY)
   await search(page, name)
   await openDetails(page)
-  await page.locator('#panel').getByRole('button', { name: 'Plan a route' }).click()
+  await page.locator('#panel').getByRole('button', { name: 'Directions' }).click()
   await frames(page)
 }
 /** Whether something is in the free part of the window, where nothing covers it. */
@@ -172,7 +172,7 @@ test('the clock stops where one of them has no data', async ({ page }) => {
   await page.evaluate(() => window.app.setTime(Date.UTC(1987, 1, 15) / 864e5 - 10957.5))
   await page.evaluate(() => window.app.select('mir' as 'iss'))
   await openDetails(page)
-  await page.locator('#panel').getByRole('button', { name: 'Plan a route' }).click()
+  await page.locator('#panel').getByRole('button', { name: 'Directions' }).click()
   await page.evaluate(() => window.app.setTime(Date.UTC(1987, 1, 24) / 864e5 - 10957.5))
   await expect(page.locator('#clock')).toContainText('Feb 20, 1987')
 })

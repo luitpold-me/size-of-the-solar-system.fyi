@@ -479,7 +479,7 @@ body:has(:is(#menu[open], #when:popover-open)) #panel:nth-child(n) :nth-child(n)
 #panel .swatch::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 9px; border: 2px solid var(--c); background: var(--c); }
 #panel :is(.dot, .ring)::before { border-radius: 50%; }
 #panel .ring::before { background: none; }
-#panel details .plain { width: 100%; margin: 8px 0; }
+#panel .plain { justify-content: center; width: 100%; margin: 12px 0; }
 #panel .quiet { width: 100%; min-height: 40px; border-top: 1px solid var(--rule); color: var(--dim); text-align: left; visibility: visible; }
 @media (hover: hover) { #panel .quiet:hover { color: var(--signal); } }
 #panel .note:where(:not(.reach > *)) { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--rule); }
@@ -615,7 +615,8 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   :is(#menu, #when, #panel) header:not(:has(.kind, .route)) { padding-bottom: 12px; }
   #panel .kind { margin-top: 0; }
   #panel .lead b { padding-top: 8px; font-size: 26px; font-weight: 300; line-height: 32px; }
-  #menu .back { display: none; }
+  #menu .back:not([hidden]) { margin-left: -12px; }
+  #menu .back:not([hidden]) ~ .close { display: none; }
   /* Whoever pulls takes the whole box, but this is where it looks like it. A finger can be a little lower. */
   .grip { position: absolute; left: 0; top: 0; z-index: 1; display: grid; justify-items: center; width: 100%; height: 26px; padding-top: 6px; }
   .grip::before { content: ''; width: 36px; height: 4px; background: rgb(255 255 255 / 0.45); }
@@ -625,6 +626,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #panel { z-index: 1; }
   #panel:not(.whole) { max-height: min(var(--rest, 50dvh), var(--most)); }
   #menu:not(.whole) { max-height: 50dvh; }
+  #menu.high { height: var(--most); }
   :is(#panel, #menu):not(.whole) .body { touch-action: none; scrollbar-width: none; }
   :is(#panel, #menu):not(.whole) .body::-webkit-scrollbar { display: none; }
   #panel .body { padding: 0 var(--in) 16px; }
@@ -703,6 +705,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   :is(#scale, #ages, #center) { z-index: 2; }
   :is(#scale, #ages) { bottom: var(--drawer); height: var(--ruler); --way: moves; transition: bottom 0.35s var(--snap); }
   .stop { top: 15px; height: 32px; font-size: 13px; }
+  .stop span { translate: 0 var(--drop); }
   .moves .tape, .moves .ticks, .moves .stop { transition: opacity 0.24s; }
   .moves .tape { clip-path: inset(0); transition: clip-path 0.24s var(--snap), opacity 0.24s; }
   .moves .flag p { transition: translate 0.24s var(--snap), height 0.24s, background 0.24s, color 0.24s; }
@@ -715,7 +718,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .shut:not(.holds, :has(#panel.held)) .small .flag p { background: none; box-shadow: none; translate: calc(50vw - var(--flag) / 2) 114px; }
   /* It goes on beyond both edges, so it sinks into the dark there, and an arrow points that way. */
   .moves::before, .moves::after { content: ''; position: absolute; inset: 0 auto 0 0; z-index: 1; width: 80px; pointer-events: none; transition: opacity 0.2s;
-    background: linear-gradient(to bottom right, transparent 50%, #fff 51%) 4px 23px / 6px 6px no-repeat, linear-gradient(to top right, transparent 50%, #fff 51%) 4px 29px / 6px 6px no-repeat, linear-gradient(90deg, #000 12px, transparent); }
+    background: linear-gradient(to bottom right, transparent 50%, #fff 51%) 4px 25px / 6px 6px no-repeat, linear-gradient(to top right, transparent 50%, #fff 51%) 4px 31px / 6px 6px no-repeat, linear-gradient(90deg, #000 12px, transparent); }
   .moves::after { left: auto; right: 0; scale: -1 1; }
   :is(.small, .lowest)::before, :is(.small, .highest)::after { opacity: 0; }
   .stop.waits { z-index: 2; }
@@ -737,6 +740,8 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* Beside the button for the layers, and above whatever is open. */
   #messages { padding-inline: 70px; }
   .drawn #messages { z-index: 5; }
+  /* At full height, it would stand on the name. What has just happened may. */
+  body:has(:is(#menu[open], #panel).whole) #hint { display: none; }
 
   /* A phone whose page somebody has enlarged to twice its size. Then there is less room than any phone has. */
   @media (max-width: 299px) {

@@ -383,7 +383,7 @@ test('the card of a star leads to how long it would take to get there', async ({
   await start(page)
   await search(page, 'proxima centauri')
   await openDetails(page)
-  await page.locator('#panel').getByRole('button', { name: 'Plan a route' }).click()
+  await page.locator('#panel').getByRole('button', { name: 'Directions' }).click()
   await expect(title(page)).toHaveText(/^Walking\sfrom Earth\sto Proxima Centauri\stakes 9\d\d million years\.$/)
   await page.locator('#panel summary', { hasText: 'Compare all speeds' }).click()
   await expect(page.locator('#panel')).toContainText(/At light speed299,792 km\/s4\.2\d+ years/)

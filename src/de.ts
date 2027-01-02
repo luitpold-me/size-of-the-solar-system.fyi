@@ -1197,7 +1197,7 @@ const words: Record<string, string> = {
   'In a straight line, from the ground up, as if everything stood still. Only light really goes straight.': 'Auf gerader Linie, vom Boden nach oben, als stünde alles still. Nur Licht fliegt wirklich geradeaus.',
   'Route planner': 'Routenplaner',
   'How long it takes to go anywhere': 'Wie lange es überallhin dauert',
-  'Plan a route': 'Route planen',
+  'Directions': 'Route',
   'How long it takes to walk to Uranus': 'Wie lange man zum Uranus läuft',
   '{0}\nfrom {1}\nto {2}\ntakes {3}.': '{0} dauert es\nvon {1d}\nzu {2d}\n{3}.',
   'Walking': 'Zu Fuß',

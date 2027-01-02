@@ -11,7 +11,7 @@ async function speeds(page: Page, id: BodyId) {
   await page.evaluate((id) => window.app.select(id), id)
   await frames(page)
   await openDetails(page)
-  await page.locator('#panel').getByRole('button', { name: 'Plan a route' }).click()
+  await page.locator('#panel').getByRole('button', { name: 'Directions' }).click()
   if (!(await pace(page, 'On foot').isVisible())) await page.locator('#panel summary', { hasText: 'Compare all speeds' }).click()
   await expect(pace(page, 'On foot')).toContainText(/\d/)
   await atRest(page)

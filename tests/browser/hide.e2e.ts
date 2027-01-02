@@ -160,7 +160,8 @@ test('lines and dots go along with the names', async ({ page }) => {
   await page.addStyleTag({ content: '#labels, #panel { opacity: 0 !important }' })
   await frames(page, 20)
   const before = await lit()
-  expect(before).toBeGreaterThan(500)
+  // About 500 in January 2027. The planets move, and the lines within this part with them, so it needs room below.
+  expect(before).toBeGreaterThan(300)
   await page.keyboard.press('u')
   await nothing(page)
   await expect.poll(lit).toBeLessThan(before / 5)
