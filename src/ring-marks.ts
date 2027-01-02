@@ -78,8 +78,9 @@ export class RingMarks {
         const [inner, outer] = part.core ?? [part.from, part.to]
         const off = Math.max(inner - from, from - outer, 0) / km
         const wide = (outer - inner) / km
-        // From inside of a wide and faint ring, it would be everywhere in the sky.
-        if (!dense && !part.gap && wide > 2 * reach && length(middle) < INSIDE * outer) continue
+        // From inside of a faint ring, it is everywhere in the sky, also where its bright part looks narrow on the other side of the planet.
+        const within = length(middle) > part.from && length(middle) < part.to
+        if (!dense && !part.gap && (within || (wide > 2 * reach && length(middle) < INSIDE * outer))) continue
         if (part.gap && wide < 1) continue
         if (off > (beside || (wide > 2 * reach && !dense) ? 0 : part.gap ? Math.min(reach, CLOSE) : reach)) continue
         // On the same spot, the narrower one is meant. Beside them, the closest, and a dense one rather than the faint one that is there.
