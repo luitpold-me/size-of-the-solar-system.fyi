@@ -170,7 +170,7 @@ test('the wheel over a dot keeps Earth in the middle, and what the pointer has p
   await expect.poll(met).toBe(0)
 })
 
-test('by keyboard, the search switches them on and finds one by its name, and a button leads back to Earth', async ({ page }) => {
+test('by keyboard, the search switches them on and finds one by its name, and the line below the name leads to Earth', async ({ page }) => {
   await start(page)
   await search(page, 'satellites around')
   await expect(status(page)).toContainText('active satellites. The dots show')
@@ -178,7 +178,7 @@ test('by keyboard, the search switches them on and finds one by its name, and a 
   await expect(swarm(page)).toHaveAttribute('aria-pressed', 'true')
   await search(page, 'calsphere 1')
   await expect(title(page)).toHaveText('CALSPHERE 1')
-  await page.locator('#panel').getByRole('button', { name: 'Back to Earth' }).click()
+  await page.locator('#panel').getByRole('button', { name: 'Earth', exact: true }).click()
   await expect(title(page)).toHaveText('Earth')
 })
 

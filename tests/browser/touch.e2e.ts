@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { closeMenu, expect, eyeFrom, frames, goTo, length, look, openDetails, openSources, place, search, start, sub, test, title } from './app.ts'
+import { expect, eyeFrom, frames, goTo, length, look, openDetails, openSources, place, search, start, sub, test, title } from './app.ts'
 
 // Only Chromium lets a test place real fingers.
 test.skip(({ browserName }) => browserName !== 'chromium')
@@ -431,10 +431,9 @@ test('details on a phone close on the way back, and stay when light arrives', as
   await page.evaluate(() => window.app.setTime(window.app.t + 530 / 86400))
   await expect(page.locator('#status')).toContainText('this light reaches the Moon')
   await expect(title(page)).toHaveText('Sources')
-  // The arrow leads to where this list was opened, and from there out of the menu.
+  // Closing the list leads to what goes on in space, and not to the menu.
   await page.locator('#panel .close').tap()
-  await expect(page.locator('#menu h1')).toHaveText('Menu')
-  await closeMenu(page)
+  await expect(page.locator('#menu')).toBeHidden()
   await expect(title(page)).toHaveText('Moon')
 })
 

@@ -32,7 +32,7 @@ test('time goes on behind the menu, which keeps the settings', async ({ page }) 
   await start(page)
   const t = () => page.evaluate(() => window.app.t)
   await page.keyboard.press('.')
-  // First it lets go of the name of the view.
+  // First it closes the card about the view.
   await page.keyboard.press('Escape')
   await expect(page.locator('#panel')).toBeHidden()
   await page.keyboard.press('Escape')
@@ -193,7 +193,7 @@ test('names can be switched off, and come back for what is pointed at', async ({
   await expect(title(page)).toHaveText('Neptune')
   await page.mouse.move(5, 400)
   await frames(page)
-  // The title leads to what is chosen, so it needs no second name.
+  // The card says what is chosen, so it needs no second name.
   expect(await named(page)).toEqual([])
   // A point, which the brackets show.
   await page.evaluate(() => window.app.select('roadster'))
@@ -267,7 +267,7 @@ test('cards are simple at first, show more for whoever wants it, and keep that',
 test('without names, objects can still be reached by keyboard', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ intro: false, names: false })))
   await start(page)
-  // The names come after the title and its button.
+  // The names come after the card.
   await page.locator('#panel button').last().focus()
   await page.keyboard.press('Tab')
   await frames(page)
@@ -346,7 +346,7 @@ test('the controls never leave the screen or lie on each other', async ({ page }
       const last = Math.max(...[...el.querySelectorAll('button')].map((b) => b.getBoundingClientRect().right))
       return { id: el.id, left, right: Math.max(right, last), top, bottom }
     }))
-    expect(boxes.map(({ id }) => id), `${width} px`).toEqual(expect.arrayContaining(['time-button', 'layers-button', 'title']))
+    expect(boxes.map(({ id }) => id), `${width} px`).toEqual(expect.arrayContaining(['time-button', 'layers-button', 'panel']))
     boxes.forEach((a, i) => {
       expect(a.left, `${width} px`).toBeGreaterThanOrEqual(0)
       expect(a.right, `${width} px`).toBeLessThanOrEqual(width)
@@ -396,17 +396,18 @@ for (const width of [360, 390, 412]) {
     expect(await problems()).toEqual([])
     const free = async () => (await page.locator('#panel').boundingBox())!.y - 52
     expect(await free()).toBeGreaterThan(740 * 0.45)
-    await expect(page.locator('#panel p.huge')).toContainText(/ of \d/)
+    await expect(page.locator('#panel p.elapsed')).toContainText(/ of \d/)
     await page.evaluate(() => window.app.select('saturn'))
     await openDetails(page)
     await expect(page.locator('#panel')).toContainText('From Earth')
-    // The details lie over the drawer, and nothing below them can be reached. The bar stays in use.
+    // All of it leaves room for the bar. The ruler lies below it and cannot be reached.
     const sheet = (await page.locator('#panel').boundingBox())!
     expect([sheet.x, sheet.width, sheet.y + sheet.height]).toEqual([0, width, 740])
-    expect(sheet.y).toBeGreaterThanOrEqual(104)
-    expect(await page.evaluate(() => ['#bar', '#labels', '#panel', '#scale'].map((s) => document.querySelector<HTMLElement>(s)!.inert))).toEqual([false, false, true, true])
-    await page.locator('#panel .close').press('Enter')
-    await expect(page.locator('#panel .details')).toBeFocused()
+    expect(sheet.y).toBeGreaterThanOrEqual(56)
+    expect(await page.evaluate(() => ['#bar', '#panel', '#scale'].map((s) => document.querySelector<HTMLElement>(s)!.inert))).toEqual([false, false, true])
+    await page.locator('#panel > .close').press('Enter')
+    await expect(page.locator('body.shut')).toHaveCount(1)
+    await expect(page.locator('#panel > .grip')).toBeFocused()
   })
 }
 
@@ -666,18 +667,6 @@ test('the keyboard gets into a panel and back to where it came from', async ({ p
   await expect(page.locator('#find-button')).toBeFocused()
 })
 
-test('beside open details, no button is hidden from the eye and still there for the keyboard', async ({ page }) => {
-  await start(page)
-  for (const id of ['mars', 'star-siriusb'] as const) {
-    await page.evaluate((id) => window.app.select(id), id)
-    if (await page.locator('#panel').isHidden()) await openDetails(page)
-    await frames(page, 20)
-    const tiny = await page.locator('#panel :is(button, a, summary)').evaluateAll((all) => all.filter((el) => el.checkVisibility() && el.closest('.same')).map((el) => el.textContent))
-    expect(tiny, id).toEqual([])
-    await expect(page.locator('#panel h1')).toHaveCount(1)
-  }
-})
-
 test('shortcuts can be switched off', async ({ page }) => {
   await start(page)
   await openMenu(page, 'Settings')
@@ -712,17 +701,15 @@ for (const [width, height] of [[667, 375], [740, 360], [844, 390], [720, 450]]) 
       const { left, right, top, bottom } = document.querySelector(s)!.getBoundingClientRect()
       return { left, right, top, bottom }
     }), all)
-    for (const words of ['#panel', '#panel']) {
-      if (words === '#panel') await openDetails(page)
-      await frames(page, 20)
-      const { x, radius } = await place(page, 'saturn')
-      const [text, ruler, ...rest] = await boxes(words, '#scale', '#find-button svg', '#time-button', '#menu-button', '#layers-button')
-      expect(x - radius, words).toBeGreaterThan(text.right)
-      expect(text.bottom, words).toBeLessThanOrEqual(ruler.top + 0.5)
-      for (const b of [text, ...rest]) expect(Math.min(b.left, b.top, width - b.right, height - b.bottom)).toBeGreaterThanOrEqual(0)
-      // Nor do the controls at the top lie on the words.
-      for (const b of rest) expect(b.left >= text.right || b.bottom <= text.top + 0.5, words).toBe(true)
-    }
+    await frames(page, 20)
+    const { x, radius } = await place(page, 'saturn')
+    const [card, ruler, ...rest] = await boxes('#panel', '#scale', '#find-button svg', '#time-button', '#menu-button', '#layers-button')
+    expect(x + radius).toBeLessThan(card.left)
+    expect(x - radius).toBeGreaterThan(0)
+    expect(card.bottom).toBeLessThanOrEqual(ruler.top + 0.5)
+    for (const b of [card, ...rest]) expect(Math.min(b.left, b.top, width - b.right, height - b.bottom)).toBeGreaterThanOrEqual(0)
+    // Nor do the controls at the top lie on the words.
+    for (const b of rest) expect(b.right <= card.left || b.bottom <= card.top + 0.5).toBe(true)
   })
 }
 
@@ -927,47 +914,38 @@ for (const width of [390, 1200]) {
     for (const [button, sheet] of [['#menu-button', '#menu'], ['#layers-button', '#menu'], ['#time-button', '#when']]) await closeAtCorner(page, sheet, () => page.locator(button).click())
   })
 }
-/** Opens it, if that is still to be done, and closes it where people look for that: at the right on a wide screen, and with a tab at the left of its edge on a phone. */
+/** Opens it, if that is still to be done, and closes it where people look for that: at the right of its first line. */
 async function closeAtCorner(page: Page, sheet: string, open = async () => {}) {
   await open()
-  const [box, close] = [(await page.locator(sheet).boundingBox())!, (await page.locator(`${sheet} .close`).boundingBox())!]
-  const phone = box.x === 0
-  expect(phone ? close.x - box.x : box.x + box.width - close.x - close.width, sheet).toBeLessThan(16)
-  expect(close.y - box.y, sheet).toBeLessThan(phone ? 28 : 16)
-  await page.locator(`${sheet} .close`).click()
-  await expect(page.locator(sheet)).toBeHidden()
+  const [box, close] = [(await page.locator(sheet).boundingBox())!, (await page.locator(`${sheet} > .close`).boundingBox())!]
+  expect(box.x + box.width - close.x - close.width, sheet).toBeLessThan(16)
+  expect(close.y - box.y, sheet).toBeLessThan(box.x === 0 ? 28 : 16)
+  await page.locator(`${sheet} > .close`).click()
+  if (sheet === '#panel' && box.x === 0) await expect(page.locator('body.shut')).toHaveCount(1)
+  else await expect(page.locator(sheet)).toBeHidden()
 }
 
-test('on a wide screen, the details open with whatever is chosen, and closed they wait for the next one', async ({ page }) => {
+test('on a wide screen, the card opens with whatever somebody goes to, also again after it was closed', async ({ page }) => {
   await start(page)
   const panel = page.locator('#panel')
-  await expect(panel).toBeHidden()
+  await expect(title(page)).toHaveText('Solar System')
   await search(page, 'mars')
-  await expect(panel).toBeVisible()
-  await expect(page.locator('#panel .details')).toHaveAttribute('aria-expanded', 'true')
+  await expect(title(page)).toHaveText('Mars')
   await page.keyboard.press('Escape')
   await expect(panel).toBeHidden()
-  await expect(title(page)).toHaveText('Mars')
-  await search(page, 'mars')
+  // Time does not bring it back.
+  await page.evaluate(() => window.app.setTime(window.app.t + 300))
   await frames(page)
   await expect(panel).toBeHidden()
-  for (const name of ['hubble', 'kuiper belt', 'orion']) {
+  for (const name of ['mars', 'hubble', 'kuiper belt', 'orion']) {
     await search(page, name)
     await expect(panel, name).toBeVisible()
     await page.keyboard.press('Escape')
+    await expect(panel, name).toBeHidden()
   }
-  await search(page, 'moon')
-  await expect(panel).toBeVisible()
   await page.keyboard.press('h')
-  await expect(panel).toBeHidden()
-  // Without room beside the view, they would cover it.
-  await page.setViewportSize({ width: 900, height: 800 })
-  // A search that opens before the page knows its new size closes again.
-  await frames(page)
-  await search(page, 'jupiter')
-  await expect(title(page)).toHaveText('Jupiter')
-  await frames(page)
-  await expect(panel).toBeHidden()
+  await expect(title(page)).toHaveText('Solar System')
+  await expect(panel).toBeVisible()
 })
 
 test('closed details stay closed on the way back and after a new start, and never cover a tablet that is turned', async ({ page }) => {
@@ -1000,15 +978,19 @@ test('closed details stay closed on the way back and after a new start, and neve
   await expect(title(page)).toHaveText('Saturn')
 })
 
-test('the words of a long name end before the details begin', async ({ page }) => {
+test('a long name ends before the cross begins', async ({ page }) => {
   await page.setViewportSize({ width: 950, height: 700 })
   await start(page)
   for (const name of ['Psyche (probe)', 'Triangulum Australe', 'Sagittarius A*']) {
     await search(page, name)
-    await expect(page.locator('#panel h1')).toHaveText(name)
-    const [left, right] = await page.evaluate(() => [document.querySelector('#panel')!.getBoundingClientRect().left, Math.max(...[...document.querySelectorAll('#panel > *')].map((el) => el.getBoundingClientRect().right))])
-    expect(left, name).toBeGreaterThan(500)
-    expect(right, name).toBeLessThanOrEqual(left)
+    await expect(title(page)).toHaveText(name)
+    const [card, cross, words] = await page.evaluate(() => {
+      const range = document.createRange()
+      range.selectNodeContents(document.querySelector('#panel h1')!)
+      return [document.querySelector('#panel')!, document.querySelector('#panel > .close')!, range].map((it) => { const { left, right } = it.getBoundingClientRect(); return { left, right } })
+    })
+    expect(card.left, name).toBeGreaterThan(500)
+    expect(words.right, name).toBeLessThanOrEqual(cross.left)
   }
 })
 

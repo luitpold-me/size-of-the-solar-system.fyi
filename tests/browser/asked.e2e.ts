@@ -92,7 +92,7 @@ test('the search knows the Enterprise, and Earth turns to where it stands', asyn
   expect(await off()).toBeGreaterThan(5)
   await page.keyboard.press('r')
   await expect.poll(off).toBeLessThan(1)
-  await page.getByRole('button', { name: 'Back to Earth' }).click()
+  await page.locator('#panel .up').click()
   await expect(title(page)).toHaveText('Earth')
   // It is a step of its own.
   await search(page, 'enterprise')

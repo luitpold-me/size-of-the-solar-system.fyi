@@ -301,7 +301,7 @@ test('a folded part of the details is as high as its line', async ({ page }) => 
   for (const { part, ...is } of parts) expect(is, part).toEqual({ open: false, more: 1 })
   // And every value has room beside its name.
   const rows = await page.locator('#panel dl:not(details dl) > div').evaluateAll((all) => all.map((el) => ({ row: el.textContent!, height: el.getBoundingClientRect().height, parts: [...el.children].map((c) => Math.round(c.getBoundingClientRect().width)) })))
-  expect(rows.length).toBeGreaterThan(3)
+  expect(rows.length).toBeGreaterThan(2)
   expect(rows.filter(({ height }) => height > 48)).toEqual([])
 })
 

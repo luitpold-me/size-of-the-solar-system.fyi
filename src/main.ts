@@ -3542,7 +3542,7 @@ async function start() {
   }
   /** At its full height a finger scrolls, until it is at the beginning and pulls further down. */
   const pullable = (on: Element, finger: boolean, body: HTMLElement, all: boolean) =>
-    !boxed() || on.closest('input') ? false : on.closest('header, .grip, #moment') ? true : !finger || !body.contains(on) ? false : !all ? true : body.scrollTop <= 0 && 'down'
+    !boxed() || on.closest('input') ? false : !body.contains(on) || on.closest('#moment') ? true : !finger ? false : !all ? true : body.scrollTop <= 0 && 'down'
   pulls(panelBox, {
     can: (on, finger) => pullable(on, finger, cardBody, sheet !== null || stand === 'whole'),
     grows: true,
@@ -3785,7 +3785,7 @@ async function start() {
   const looks = node('div', 'looks', ...modeButtons)
   looks.role = 'group'
   looks.ariaLabel = tr('Look from')
-  // A tap on space does nothing else while something from the bar is open. On a wide screen it closes that. On a phone it is beside the drawer too easily. With a mouse, a drag ends in a click as well.
+  // A tap on space does nothing else while something from the bar is open. On a wide screen it closes that. On a phone it is beside the sheet too easily. With a mouse, a drag ends in a click as well.
   let closes: { x: number; y: number } | null = null
   addEventListener('pointerdown', ({ target: on, x, y }) => { closes = (calendar.open || menu.open) && on instanceof Element && on.closest('#view, #labels') ? { x, y } : null }, true)
   addEventListener('click', (e) => {

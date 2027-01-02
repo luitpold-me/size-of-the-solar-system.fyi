@@ -85,7 +85,7 @@ for (const [id, model, date] of DATES) test(`the model of ${id} comes, with the 
 test('others have no such button', async ({ page }) => {
   await start(page, 'free')
   await goTo(page, 'roadster')
-  await expect(page.locator('#panel .details')).toBeVisible()
+  await expect(page.locator('#panel .act')).toBeVisible()
   await expect(up(page)).toHaveCount(0)
 })
 

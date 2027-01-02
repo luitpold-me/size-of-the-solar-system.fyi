@@ -49,7 +49,7 @@ export const PICTURES: Record<string, Picture> = {
   'black-hole': { utc: '2026-12-25T16:33:10Z', of: 'sgra', km: 1.6e8, from: [118, 10], put: [0.25, 0], tall: { km: 2.8e8, put: [0, -0.1] } },
   'milky-way': { utc: '2026-12-25T16:33:10Z', of: 'sgra', km: 1.1e5 * LY, from: [150, 38], put: [0.2, 0], tall: { km: 1.7e5 * LY, put: [0, -0.1] } },
   // The Sun and the center of the galaxy stand where the golden section divides the picture, 38.2 % from two edges each.
-  // The numbers are solved for that, with the app's own middle of the view, which leaves room for its title.
+  // The numbers are solved for that, with the middle of the view that the app had then.
   'milky-way-golden': { utc: '2026-12-25T16:33:10Z', of: 'sgra', km: 66005 * LY, from: [101.50, 71], put: [0.1813, -0.2382], keeps: ['Sun'] },
   // Where and when it took the picture of a pale blue dot.
   'from-voyager-1': { empty: true, utc: '1990-02-14T04:48:00Z', of: 'sun', seenFrom: 'voyager1', angle: 45 },

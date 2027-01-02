@@ -21,10 +21,9 @@ const spots = (page: Page, ids: readonly string[]) => page.evaluate((ids) => {
   const [eye, dot] = [app.eye(), (a: readonly number[], b: readonly number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]]
   // The middle of the free part of the screen, from any object that has a name.
   const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
-  const [phone, low] = [innerWidth <= 600, innerHeight < 500]
-  // On a wide screen, the details lie open on the right.
-  const beside = !phone && !low && box('#panel').width > 0
-  const [left, end, top, bottom] = [low ? box('#panel').right : 0, beside ? box('#panel').left : innerWidth, box('#bar').bottom, low ? box('#scale').top : box('#panel h1').top]
+  const phone = innerWidth <= 600
+  // On a wide screen, the card lies open on the right.
+  const [left, end, top, bottom] = [0, !phone && box('#panel').width > 0 ? box('#panel').left : innerWidth, box('#bar').bottom, phone ? box('#panel').top : box('#scale').top]
   return ids.map((id) => {
     const v = app.system.position(id as 'sun', app.t).map((x, i) => x - eye[i])
     const px = innerHeight / (2 * app.camera.tan * dot(v, forward))
@@ -34,7 +33,7 @@ const spots = (page: Page, ids: readonly string[]) => page.evaluate((ids) => {
 }, ids)
 /** From a star that is seen up close, step by step out to where the Sun is beside it. */
 async function outToSun(page: Page) {
-  const go = page.locator('#panel .act > button:not(.details)').first()
+  const go = page.locator('#panel .act > button').first()
   await expect(go).toHaveText(/Zoom out to the Sun|Both stars/)
   if ((await go.innerText()) === 'Both stars') await go.click()
   await expect(go).toHaveText('Zoom out to the Sun')
@@ -338,7 +337,7 @@ test('two stars of a pair circle each other, each with its name and card', async
   await frames(page, 20)
   await expect(label(page, 'Sirius')).toBeVisible()
   // One button leads from the pair out to the Sun, and from there to the star and out again.
-  const go = page.locator('#panel .act > button:not(.details)').first()
+  const go = page.locator('#panel .act > button').first()
   await expect(go).toHaveText('Zoom out to the Sun')
   await go.click()
   await expect(label(page, 'Sun')).toBeVisible()
@@ -540,7 +539,7 @@ test('links keep a constellation, from Earth and pulled apart', async ({ page })
 test('an option draws all constellations with their names, and a name opens the card', async ({ page }) => {
   await start(page)
   await search(page, 'orion')
-  // Its details, and then its name.
+  // First its card, and then what is chosen.
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await expect(page.locator('#panel')).toBeHidden()
@@ -752,11 +751,10 @@ test('the Milky Way from outside has its glow, its dots, and a card, and the way
   await expect(page).toHaveURL(/\/perseus-arm\/$/)
   await openDetails(page)
   await expect(page.locator('#panel')).toContainText('Measured places in it41')
-  await page.keyboard.press('Escape')
   await page.locator('#panel').getByRole('button', { name: 'Milky Way' }).click()
   await expect(title(page)).toHaveText('Milky Way')
-  // Closes the details, then lets go of the galaxy, then opens the menu.
-  for (let i = 0; i < 3; i++) await page.keyboard.press('Escape')
+  // Closes the card, then lets go of the galaxy.
+  for (let i = 0; i < 2; i++) await page.keyboard.press('Escape')
   await openMenu(page, 'Layers')
   await page.getByRole('switch', { name: 'Invisible borders' }).click()
   await page.keyboard.press('Escape')
@@ -950,7 +948,7 @@ test('from the whole galaxy, the way leads to the black hole in its center, and 
   await page.getByRole('button', { name: 'To the center' }).click()
   await expect(title(page)).toHaveText('Sagittarius A*')
   // Up close at once, like the Sun. One button leads out to the surrounding stars, then to the Sun, and back in.
-  const step = page.locator('#panel .act > button:not(.details)').first()
+  const step = page.locator('#panel .act > button').first()
   await expect(step).toHaveText('Surrounding stars')
   await step.click()
   for (const name of ['S2', 'S38', 'S9']) await expect(label(page, name)).toBeVisible()

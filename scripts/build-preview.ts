@@ -48,22 +48,23 @@ async function draw(page: Page, path: string, name: string, words: string, file:
   await page.goto('about:blank')
   await page.goto(`http://localhost:5173/${path}`)
   await page.waitForFunction(() => window.app?.complete)
-  // In so wide a window, the details open by themselves.
-  if (await page.locator('#panel').isVisible()) await page.locator('#panel .close').click()
-  // Only the title stays. The controls keep their room, so that the view stays as it is.
+  // The card makes room for the view.
+  if (await page.locator('#panel').isVisible()) await page.locator('#panel > .close').click()
   await page.addStyleTag({ content: `
-    #bar, #dusk, #away, #scale, #messages, #center, #title :is(.act, .back) { visibility: hidden !important; }
-    #title { bottom: 0 !important; left: 64px !important; }
-    #title h1 { font-size: 80px !important; }
-    #title .far { font-size: 28px !important; }
-    #title .huge, #title .far { background: none !important; box-shadow: none !important; }
-    #title .far > * { display: none; }
-    #title .far::after { content: ${JSON.stringify(words)}; }
+    #bar, #dusk, #away, #scale, #messages, #center, #panel { visibility: hidden !important; }
+    #words-of-picture { position: fixed; z-index: 1; left: 64px; bottom: 64px; }
+    #words-of-picture h1 { margin-left: -0.05em; font-size: 80px; font-weight: 200; line-height: 0.95; letter-spacing: -0.01em; }
+    #words-of-picture p { padding-block: 2px 4px; font-size: 28px; line-height: 1.5; }
   ` })
-  await page.evaluate((name) => {
-    document.querySelector('#title h1')!.textContent = name
+  await page.evaluate(([name, words]) => {
+    const [el, h1, p] = ['div', 'h1', 'p'].map((tag) => document.createElement(tag))
+    el.id = 'words-of-picture'
+    h1.textContent = name
+    p.textContent = words
+    el.append(h1, p)
+    document.body.append(el)
     dispatchEvent(new Event('resize'))
-  }, name)
+  }, [name, words])
   // Maps arrive after the first picture.
   await page.waitForLoadState('networkidle')
   await page.waitForTimeout(1200)

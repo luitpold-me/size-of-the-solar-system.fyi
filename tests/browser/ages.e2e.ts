@@ -9,7 +9,7 @@ test.use({ music: true, storageState: settings() })
 /** The years of all moments on the line. */
 const MOMENTS = [...data.passes, ...data.peaks].map(([, years]) => years)
 const flag = (page: Page) => page.locator('#ages .flag b')
-const words = (page: Page) => page.locator('#panel p').first()
+const words = (page: Page) => page.locator('#panel .first p').first()
 const clock = (page: Page) => page.locator('#clock time')
 const line = (page: Page) => page.getByRole('slider', { name: 'Time among the stars' })
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
