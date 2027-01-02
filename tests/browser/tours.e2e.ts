@@ -174,8 +174,9 @@ test('a stop shows only what its text is about', async ({ page }) => {
   await start(page)
   const shown = () => page.locator('.label.seen').allTextContents()
   await tour(page, 'How big is it?')
-  // It starts at once, but without a graphics card, the first picture of Earth can take 17 seconds, and the page answers nothing until then.
-  await expect(title(page)).toHaveText('Earth and the Moon', { timeout: 45_000 })
+  // It starts at once, but without a graphics card, the first picture of Earth can take a minute in Chromium, and the page answers nothing until then.
+  test.slow()
+  await expect(title(page)).toHaveText('Earth and the Moon', { timeout: 120_000 })
   await frames(page, 20)
   await expect.poll(async () => (await shown()).sort()).toEqual(['Earth', 'Moon'])
   await next(page).click()

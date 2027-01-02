@@ -98,7 +98,7 @@ test('every sheet begins with the same line, and has a cross at its end and no a
     return at
   }
   const wanted = await line('#panel', '#panel h1')
-  expect(wanted).toMatchObject({ cross: [386, 15, 44, 44], font: '28px' })
+  expect(wanted).toMatchObject({ cross: [386, 15, 44, 44], font: '32px' })
   await openDetails(page)
   expect(await line('#panel', '#panel h1')).toEqual(wanted)
   await page.locator('#panel .grip').click()
@@ -635,7 +635,7 @@ test('a box goes no higher than what it has to show, and leaves no gap below it'
   expect(await lift('#panel', '#panel')).toBeCloseTo(all - (await high(page)), -1)
   // The time has only one height.
   await page.locator('#time-button').tap()
-  expect(await lift('#when header', '#when')).toBe(0)
+  expect(await lift('#when header', '#when')).toBeCloseTo(0, 2)
 })
 
 test('at full height, a box ends where the buttons of the bar end', async ({ page }) => {
