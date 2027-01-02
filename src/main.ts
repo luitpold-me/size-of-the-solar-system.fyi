@@ -4252,8 +4252,9 @@ async function start() {
   }
   /** So much of what comes next says that there is more, px. */
   const EDGE = 10
-  function measure() {
-    if (!isHeld()) settle()
+  /** `fits` unless the height of the card is only looked at, not set. */
+  function measure(fits = true) {
+    if (fits && !isHeld()) settle()
     screen = { l: 0, r: innerWidth, t: 0, b: innerHeight }
     area = freeArea()
     setStrip()
@@ -4504,7 +4505,7 @@ async function start() {
   let tallest = panelBox.offsetHeight
   new ResizeObserver(() => {
     const now = panelBox.offsetHeight
-    if (boxed() && !isHeld() && now !== tallest) measure()
+    if (boxed() && !isHeld() && now !== tallest) measure(false)
     tallest = now
   }).observe(panelBox)
   // In the next picture, because the card would change again after its own observer was told.
