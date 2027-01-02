@@ -171,3 +171,23 @@ test('the layer rests where only the stars have a date', async ({ page }) => {
   // Those close to Earth are in one place with it from here.
   await expect.poll(() => crosses(page)).toBeGreaterThan(2)
 })
+
+test('whoever lets go of an empty spot sees no more of it, and only names leave out the crosses', async ({ page }) => {
+  await open(page, MOON(4))
+  // Not all five have room on the screen.
+  expect(await crosses(page)).toBeGreaterThan(2)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect.poll(() => crosses(page)).toBe(0)
+  await open(page, '/lagrange-points-of-earth-and-the-moon/')
+  await openMenu(page, 'Layers')
+  await page.getByRole('switch', { name: 'Main names only' }).click()
+  await frames(page, 20)
+  // This is about them, so their names stay, although they are gray.
+  await expect(label(page, 'L4')).toBeVisible()
+  await page.getByRole('switch', { name: 'Nothing but names' }).click()
+  await expect(page.getByRole('switch', { name: 'Lagrange points' })).toBeDisabled()
+  await frames(page, 20)
+  await expect(label(page, 'L4')).toBeVisible()
+  await expect(page.locator('#labels .cross').filter({ visible: true })).toHaveCount(0)
+})

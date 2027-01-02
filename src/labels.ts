@@ -35,6 +35,8 @@ export interface Placement<Id = BodyId> {
   rank?: number
   /** The text on the screen speaks of it, so its name gets its place before the others. */
   first?: boolean
+  /** The view is about it, so its name is never left out for being gray. */
+  kept?: boolean
   /** It does not belong to what is chosen, so it steps back. */
   aside?: boolean
   /** Where the left end of the name goes, instead of the closest free place. */
@@ -52,6 +54,7 @@ export interface Box {
 
 interface Item {
   el: HTMLButtonElement
+  kind: 'nameless' | 'main' | 'faint' | ''
   width: number
   /** Small words below the name. The stylesheet decides where they show. */
   below?: HTMLElement
@@ -116,6 +119,8 @@ export class Labels {
   hovered: LabelId | null = null
   /** Off, only what is chosen, pointed at or in keyboard focus has a name. */
   names = true
+  /** On, what steps back on the screen has no name: whatever is gray there, but never a planet. */
+  main = false
   /** Off, only names and lines lead to what is too small to see. */
   dots = true
   /** Until when a body shows that light has just met it. */
@@ -165,7 +170,7 @@ export class Labels {
     if (empty) dot.setAttribute('d', CROSS)
     group.append(line, dot, ring)
     this.sheet.append(group)
-    const item: Item = { el, line, dot, ring, width: 0, reach: 0, tall: 0, spot: 0, left: 0, middle: 0, room: false, free: 0, knee: null }
+    const item: Item = { el, kind, line, dot, ring, width: 0, reach: 0, tall: 0, spot: 0, left: 0, middle: 0, room: false, free: 0, knee: null }
     this.items.set(id, item)
     if (empty) {
       el.classList.add('empty')
@@ -220,6 +225,11 @@ export class Labels {
   /** Whether its name can be read now. */
   reads(id: LabelId) {
     return this.items.get(id)?.el.classList.contains('seen') ?? false
+  }
+
+  /** Whether somebody can see that there is something: its dot, its name, or the object itself. */
+  sees({ id, radius }: Placement) {
+    return this.shown.has(id) && (this.dots || this.reads(id) || radius > SEEN)
   }
 
   /** Whether there was room for its name in the last picture, or its name stands on without. */
@@ -344,8 +354,10 @@ export class Labels {
       }
       const enough = names.length >= (strangerOf(p.id) ? Math.min(FULL, most) : most) && about(p.id).rank < MAIN
       const steady = this.steady(p.id)
+      const gray = item.kind === 'faint' || item.kind === 'nameless' || (p.aside === true && item.kind !== 'main')
+      const skipped = this.main && gray && !p.first && !p.kept && !picked.includes(p.id)
       // A second name would only repeat the one on the card.
-      const named = isActive || (p.id !== titled && this.names && (!enough || steady))
+      const named = isActive || (p.id !== titled && this.names && !skipped && (!enough || steady))
       let best: ReturnType<typeof place> | null = named && !p.name && !passed.has(p) && (isActive || !enough) ? place(item.spot) : null
       const spots = item.tall || about(p.id).rank >= MAIN ? MORE_SPOTS : SPOTS
       if (best && !best.free) best = spots.map((_, i) => place(i)).find((s) => s.free) ?? null

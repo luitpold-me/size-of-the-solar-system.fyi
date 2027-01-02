@@ -1150,3 +1150,28 @@ test('forced colors still show the line of the years, and from where somebody lo
   expect(await color('3D')).not.toBe(await color('From above'))
 })
 
+test('a click on a message makes it go, and what lies below it gets none', async ({ page }) => {
+  await start(page, 'first')
+  const [hint, status] = [page.locator('#hint'), page.locator('#status')]
+  await expect(hint).toHaveClass(/on/)
+  // A drag that begins on it turns the view, as if it were not there.
+  const { x, y, width, height } = (await hint.boundingBox())!
+  const yaw = () => page.evaluate(() => window.app.camera.yaw)
+  const before = await yaw()
+  await drag(page, [x + width / 2, y + height / 2], [x + width / 2 + 150, y + height / 2])
+  expect(Math.abs((await yaw()) - before)).toBeGreaterThan(0.1)
+  await expect(hint).toHaveClass(/on/)
+  await hint.click()
+  await expect(hint).not.toHaveClass(/on/)
+  await expect(title(page)).toHaveText('Solar System')
+  await page.evaluate(() => window.app.select('earth'))
+  await page.locator('#panel .swarm').click()
+  await expect(status).toHaveClass(/on/)
+  await status.click()
+  await expect(status).not.toHaveClass(/on/)
+  await expect(title(page)).toHaveText('Earth')
+  await expect(page.locator('#panel')).toBeVisible()
+  // What has gone lets every click through to space.
+  await expect(status).toHaveCSS('pointer-events', 'none')
+  await expect(hint).toHaveCSS('pointer-events', 'none')
+})

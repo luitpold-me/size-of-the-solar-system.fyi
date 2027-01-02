@@ -56,12 +56,14 @@ test('only going somewhere is a step, and moving or closing is none', async ({ p
   await page.keyboard.press('h')
   await expect(title(page)).toHaveText('Solar System')
   await expect.poll(() => steps(page)).toBe(before + 1)
+  // Mars is there again, and still let go of.
   await page.goBack()
-  await expect(title(page)).toHaveText('Mars')
+  await expect.poll(() => path(page)).toBe('/mars/')
+  await expect.poll(() => page.evaluate(() => window.app.camera.goal.height)).toBeLessThan(1e6)
   await expect(page.locator('#panel')).toBeHidden()
   await page.goBack()
   await expect(title(page)).toHaveText('Solar System')
-  expect(await path(page)).toBe('/')
+  await expect.poll(() => path(page)).toBe('/')
 })
 
 test('the sizes have an address', async ({ page }) => {

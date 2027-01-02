@@ -14,9 +14,11 @@ import { language, locale, tr, type Language } from './words.ts'
 const touch = () => matchMedia('(pointer: coarse)').matches
 
 /** What people can switch, the language if they picked one, units and clock, how loud the music is, and whether the first flight is still to come. Kept in this browser only. */
-const DEFAULTS = { language: '' as '' | Language, units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, rings: true, orbits: true, satellites: false, probes: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, spots: false, band: true, dust: true, corners: true, faint: true, poles: false, trails: false, figures: false, /** Whether the cards show all values. They have a button for it. */ details: false }
+const DEFAULTS = { language: '' as '' | Language, units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, rings: true, orbits: true, satellites: false, probes: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, spots: false, band: true, dust: true, corners: true, faint: true, poles: false, trails: false, figures: false, mainNames: false, onlyNames: false, /** Whether the cards show all values. They have a button for it. */ details: false }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
+/** What the view shows with only the names, whatever else is on. All of that comes back afterward. */
+const ONLY_NAMES = { names: true, dots: false, orbits: false, figures: false, belts: false, satellites: false, borders: false, spots: false, poles: false, trails: false } satisfies Partial<Settings>
 const BASE = import.meta.env.BASE_URL
 
 function load(): Settings {
@@ -34,9 +36,14 @@ function load(): Settings {
 type Lever = Exclude<keyof Settings, 'volume' | 'language' | 'units' | 'clock' | 'intro' | 'details'>
 /** Some belong together, so that one switch does for both. It is on if any of them is. */
 interface Switch { keys: [Lever, ...Lever[]]; name: string; text: string }
+const LABELS: Switch[] = [
+  { keys: ['names', 'dots'], name: tr('Names and dots'), text: tr('Off, only what you point at has a name.') },
+  { keys: ['mainNames'], name: tr('Main names only'), text: tr('Without the gray ones, such as probes and the smallest moons.') },
+  { keys: ['onlyNames'], name: tr('Nothing but names'), text: tr('No dots, orbits, or borders. Only a thin line leads from each name to its place.') },
+]
 /** What the view shows. */
 const LAYERS: Switch[] = [
-  { keys: ['names', 'dots'], name: tr('Names and dots'), text: tr('Off, only what you point at has a name.') },
+  ...LABELS,
   { keys: ['orbits'], name: tr('Orbits and flight paths'), text: '' },
   { keys: ['figures'], name: tr('Constellations'), text: tr('They only look like this from near the Sun.') },
   { keys: ['belts'], name: tr('Asteroids and small moons'), text: tr`${(GROUPS.reduce((sum, g) => sum + g.shown, 0) + BODIES.filter((b) => b.dot && b.parent).length).toLocaleString(locale)} dots, icy bodies too. Hidden when you come close.` },
@@ -49,7 +56,7 @@ const LAYERS: Switch[] = [
 /** Only among the stars, when somebody travels through time. */
 const TRAILS: Switch = { keys: ['trails'], name: tr('Trails of the stars'), text: tr('Lines behind them that show where they came from.') }
 const PICTURE: Switch[] = [
-  { keys: ['night'], name: tr('Brighten night sides'), text: tr('Off, they are black.') },
+  { keys: ['night'], name: tr('Brighten night sides'), text: tr('Off, they are black, except for the lights on Earth.') },
   { keys: ['rings'], name: tr('Brighten faint rings'), text: tr('Off, they are as dark as they really are.') },
   { keys: ['faint'], name: tr`${FAINT_STARS.count.toLocaleString(locale)} faint stars`, text: tr('They light up once you leave for the stars. They take 2.4 MB, so they stay away if your browser saves data.') },
   { keys: ['band'], name: tr('Glow of the Milky Way'), text: tr('The light of 1.7 billion faint stars, brighter than the eye sees it. In the 3D view, near the Sun.') },
@@ -86,7 +93,7 @@ const INSPIRATIONS: [string, string, string, string, string][] = [
 ]
 
 export interface MenuActions {
-  /** The person changed something, or the saved settings were just loaded. */
+  /** The person changed something, or the saved settings were just loaded. These are the ones that count now. */
   settings(s: Settings, changed?: keyof Settings): void
   sources(): void
   flight(): void
@@ -161,7 +168,12 @@ export class Menu {
       this.then?.()
       this.then = null
     })
-    on.settings(this.settings)
+    on.settings(this.now)
+  }
+
+  /** What counts now: some settings wait while there is nothing but names. */
+  private get now(): Settings {
+    return this.settings.onlyNames ? { ...this.settings, ...ONLY_NAMES } : this.settings
   }
 
   get open() {
@@ -305,7 +317,7 @@ export class Menu {
       ...(views ? [node('h2', '', tr('Look from')), views] : []),
       mainButton('hide', tr('Hide everything but space'), () => this.close(() => this.on.hide()), 'plain'),
       node('h2', '', tr('Show')),
-      ...(this.on.ages() ? [TRAILS, LAYERS.find(({ keys }) => keys[0] === 'figures')!, LAYERS[0]] : LAYERS).map((s) => this.switch(s)),
+      ...(this.on.ages() ? [TRAILS, LAYERS.find(({ keys }) => keys[0] === 'figures')!, ...LABELS] : LAYERS).map((s) => this.switch(s)),
     ]
   }
 
@@ -320,13 +332,19 @@ export class Menu {
     try {
       localStorage.setItem(KEY, JSON.stringify(this.settings))
     } catch { /* Works until the page closes. */ }
-    this.on.settings(this.settings, key)
+    this.on.settings(this.now, key)
     // The view and the keyboard can switch some of them, too.
-    for (const el of this.body.querySelectorAll<HTMLButtonElement>('.switch')) el.ariaChecked = String(this.isOn(el.name.split(' ') as Lever[]))
+    for (const el of this.body.querySelectorAll<HTMLButtonElement>('.switch')) this.tell(el, el.name.split(' ') as Lever[])
+  }
+
+  /** Whether a switch is on, and whether it does anything now. */
+  private tell(el: HTMLButtonElement, keys: Lever[]) {
+    el.ariaChecked = String(this.isOn(keys))
+    el.disabled = (this.settings.onlyNames && keys.some((key) => key in ONLY_NAMES)) || (keys[0] === 'mainNames' && !this.now.names)
   }
 
   private isOn(keys: Lever[]) {
-    return keys.some((key) => this.settings[key] && !(key === 'music' && this.on.silent()))
+    return keys.some((key) => this.now[key] && !(key === 'music' && this.on.silent()))
   }
 
   private switch({ keys, name, text }: Switch) {
@@ -336,7 +354,7 @@ export class Menu {
     }, 'switch')
     el.name = keys.join(' ')
     el.role = 'switch'
-    el.ariaChecked = String(this.isOn(keys))
+    this.tell(el, keys)
     // Many of these texts begin with “Off”. As a part of the name, that would sound like the state.
     el.ariaLabel = name
     const words = node('span', '', name)

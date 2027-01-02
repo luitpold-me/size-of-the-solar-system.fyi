@@ -516,7 +516,8 @@ test('at rest, only icons are left at the upper edge, and a touch brings their w
   // Their words were beside the icon just now, so a tap there leads to the search, too.
   const over = (x: number, y: number) => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('#view, #labels, button')?.id, [x, y])
   for (const x of [32, 160]) expect(await over(x, 26)).toBe('find-button')
-  expect(await over(160, 80)).toBe('view')
+  // Not below the bar, where there is space or a message.
+  expect(await over(160, 80)).not.toBe('find-button')
   await page.locator('#layers-button').tap()
   await expect(bar).toHaveClass(/awake/)
   await expect.poll(() => words('find-button')).toBe(1)

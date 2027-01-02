@@ -318,7 +318,7 @@ const words: Record<string, string> = {
   'The night side, all shadows, and the unlit side of the rings are brightened to show the whole planet.': 'Die Nachtseite, alle Schatten und die unbeleuchtete Seite der Ringe sind aufgehellt, um den ganzen Planeten zu zeigen.',
   'The night side and all shadows are brightened, as if by a lamp where you are.': 'Die Nachtseite und alle Schatten sind aufgehellt, als stünde dort, wo du bist, eine Lampe.',
   'The night side is brightened to show the whole globe.': 'Die Nachtseite ist aufgehellt, um die ganze Kugel zu zeigen.',
-  'Its lights are those of 2016, brightened far more. NASA’s map of them has no color.': 'Die Lichter sind die von 2016, noch viel stärker aufgehellt. Die Karte der NASA davon hat keine Farbe.',
+  'The lights on its night side are those of 2016, brightened a lot. NASA’s map of them has no color.': 'Die Lichter auf der Nachtseite sind die von 2016, stark aufgehellt. Die Karte der NASA davon hat keine Farbe.',
   'Fewer values': 'Weniger Werte',
   'More values': 'Mehr Werte',
   'Brightness and speed': 'Helligkeit und Tempo',
@@ -382,7 +382,7 @@ const words: Record<string, string> = {
 
   // Menu
   'Brighten night sides': 'Nachtseiten aufhellen',
-  'Off, they are black.': 'Aus: Sie sind schwarz.',
+  'Off, they are black, except for the lights on Earth.': 'Aus: Sie sind schwarz, bis auf die Lichter der Erde.',
   'Orbits and flight paths': 'Umlaufbahnen und Flugwege',
   'Invisible borders': 'Unsichtbare Grenzen',
   'Constellations': 'Sternbilder',
@@ -444,6 +444,10 @@ const words: Record<string, string> = {
   'Views and controls': 'Ansichten und Steuerung',
   'What you can do here, in about a minute': 'Was du hier tun kannst, in etwa einer Minute',
   'Names and dots': 'Namen und Punkte',
+  'Main names only': 'Nur die wichtigsten Namen',
+  'Without the gray ones, such as probes and the smallest moons.': 'Ohne die grauen, etwa Sonden und die kleinsten Monde.',
+  'Nothing but names': 'Nichts als Namen',
+  'No dots, orbits, or borders. Only a thin line leads from each name to its place.': 'Keine Punkte, Umlaufbahnen oder Grenzen. Nur eine dünne Linie führt von jedem Namen zu seinem Ort.',
   'They only mark where something is. At true size, nearly everything is too small to see. Pick a name to go there.': 'Sie markieren nur, wo etwas ist. In wahrer Größe ist fast alles zu klein, um es zu sehen. Wähle einen Namen, um dorthin zu kommen.',
   'Drag to turn around Earth, pinch to get closer, and slide with two fingers.': 'Zieh, um dich um die Erde zu drehen, spreize zwei Finger, um näher zu kommen, und verschiebe mit zwei Fingern.',
   'Drag to turn around Earth, scroll to get closer, and fly with W, A, S, and D.': 'Zieh, um dich um die Erde zu drehen, scrolle, um näher zu kommen, und fliege mit W, A, S und D.',

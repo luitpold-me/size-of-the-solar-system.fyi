@@ -1227,10 +1227,10 @@ export function noteOf(id: BodyId, system: SolarSystem): Note[] {
   return notes
 }
 
-/** What is added to a card while night sides are brightened. */
-export const nightNotes = (id: BodyId): Note[] => [
-  { text: info(id).model ? tr('The side away from the Sun and all shadows are brightened, as if by a lamp where you are.') : SHAPES[id] ? tr('The night side and all shadows are brightened, as if by a lamp where you are.') : info(id).rings ? tr('The night side, all shadows, and the unlit side of the rings are brightened to show the whole planet.') : tr('The night side is brightened to show the whole globe.'), source: [] },
-  ...(MAPS[id]?.lights ? [{ text: tr('Its lights are those of 2016, brightened far more. NASA’s map of them has no color.'), source: ['nightLights'] } as Note] : []),
+/** What is added to a card about a night side, which the settings can leave as dark as it is. Lights are brightened either way. */
+export const nightNotes = (id: BodyId, brightened: boolean): Note[] => [
+  ...(brightened ? [{ text: info(id).model ? tr('The side away from the Sun and all shadows are brightened, as if by a lamp where you are.') : SHAPES[id] ? tr('The night side and all shadows are brightened, as if by a lamp where you are.') : info(id).rings ? tr('The night side, all shadows, and the unlit side of the rings are brightened to show the whole planet.') : tr('The night side is brightened to show the whole globe.'), source: [] }] : []),
+  ...(MAPS[id]?.lights ? [{ text: tr('The lights on its night side are those of 2016, brightened a lot. NASA’s map of them has no color.'), source: ['nightLights'] } as Note] : []),
 ]
 
 export const formatAu = (km: number) => tr`${sig(km / AU_KM)} au`
