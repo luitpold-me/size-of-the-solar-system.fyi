@@ -19,7 +19,7 @@ import distancesFile from './data/distances.bin?url'
 import { Belts } from './belts.ts'
 import { borderOf, type BorderId } from './borders.ts'
 import { RingMarks } from './ring-marks.ts'
-import { ringPartOf, type RingId } from './ring-parts.ts'
+import { ringPartOf, ringsOf, type RingId } from './ring-parts.ts'
 import { Brackets, type Spot } from './brackets.ts'
 import { basisOf, Camera, centerAt, depthOf, FOV, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toView, wayOut, type Mode } from './camera.ts'
 import { Craft, Hangar, SIDES } from './craft.ts'
@@ -4386,10 +4386,11 @@ async function start() {
     return best
   }
 
-  /** The single ring at a point, where nothing but its own planet is as well. */
-  function ringAt(x: number, y: number, reach: number, found: BodyId | undefined) {
+  /** The single ring at a point. A planet or a moon there comes first, except that its planet can be behind a dense ring. */
+  function ringAt(x: number, y: number, reach: number, found?: LabelId) {
     if (!camera.perspective || row || ride || ages || tour !== null || amongStars() > 0.05) return
-    return ringMarks.at(t, eyeInSpace(), (dx, dy) => camera.rayAt(...pointAt(x + dx, y + dy)), reach, found && globeOn(camera.rayAt(...pointAt(x, y)), eyeInSpace()) === found ? found : undefined)
+    const ring = ringMarks.at(t, eyeInSpace(), (dx, dy) => camera.rayAt(...pointAt(x + dx, y + dy)), reach, found as BodyId | undefined)
+    return !found || found === ringPartOf(ring ?? '')?.planet ? ring : undefined
   }
   const dotAt = (x: number, y: number, reach: number) => {
     const at = [...pointAt(x, y), reach / (innerHeight / 2)] as const
@@ -4487,12 +4488,13 @@ async function start() {
       if (clean) return
       // A finger may miss a name by more than a dot, of which there can be hundreds.
       const thing = finger && row?.down ? planetAt(x, y) : thingAtPoint(x, y, 14) ?? (finger ? nearest(x, y, 24, (id) => labels.reads(id)) : undefined)
-      const ring = ringAt(x, y, finger ? 12 : 5, thing as BodyId | undefined)
-      if (ring && (!thing || thing === ringPartOf(ring)!.planet)) {
+      // On a wide ring, a finger has to come closer to a moon.
+      const near = finger && thing && !ringsOf(thing).length ? thingAtPoint(x, y, 10) : thing
+      const ring = ringAt(x, y, finger ? 12 : 5, near) ?? undefined
+      if (ring && (near === thing || ringAt(x, y, 0, ringPartOf(ring)!.planet))) {
         moveOn()
         if (isChosen(ring)) return () => { if (isChosen(ring)) goBack() }
-        sound.play('go')
-        return void open({ kind: 'ring', id: ring })
+        return void tellOf({ kind: 'ring', id: ring })
       }
       const star = thing ? undefined : starAt(x, y, finger)
       const id = star === undefined ? thing : meetAt(star)
@@ -4516,8 +4518,7 @@ async function start() {
     hover(x, y) {
       pointed = x === null ? null : [x, y]
       const thing = x === null || clean ? undefined : thingAtPoint(x, y, 12, 8)
-      const ring = x === null || clean ? undefined : ringAt(x, y, 5, thing as BodyId | undefined)
-      const id = ring && (!thing || thing === ringPartOf(ring)!.planet) ? ring : thing ?? (x === null || clean ? undefined : pointedAt(x, y))
+      const id = x === null || clean ? undefined : ringAt(x, y, 5, thing) ?? thing ?? pointedAt(x, y)
       labels.hovered = id ?? null
       canvas.classList.toggle('over', id !== undefined)
     },
@@ -4885,7 +4886,8 @@ async function start() {
       const shown = !ages && !plain && !clean && !ride
       ringMarks.mark(shown && part ? part.id : null, t, view)
       if (!shown || stop) return []
-      const planet = ringNow()?.planet ?? selected() ?? pointed?.planet ?? null
+      const own = ringNow()?.planet ?? selected()
+      const planet = own && ringsOf(own).length ? own : pointed?.planet ?? null
       return ringMarks.names(planet, t, view, part?.id).filter(({ id }) => settings.names || id === part?.id)
     }
 

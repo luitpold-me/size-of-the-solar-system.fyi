@@ -6,11 +6,11 @@ import counts from './data/lists-count.json' with { type: 'json' }
 import { brightness, digitsOf, formatFar, lightYears } from './facts.ts'
 import { FIGURES, figureOf, meaning } from './figures.ts'
 import { altitude, setsOf } from './orbits.ts'
-import { ringsOf } from './ring-parts.ts'
+import { ringWidth, ringsOf } from './ring-parts.ts'
 import { SHELVES, countOf, shelfOf, type ShelfId } from './shelves.ts'
 import { AU_KM, LY_KM, physical, radiusOf, type SolarSystem } from './system.ts'
 import { dateAt } from './time.ts'
-import { formatKm, formatSize, sig } from './units.ts'
+import { formatKm, sig } from './units.ts'
 import { dateIn, locale, tr } from './words.ts'
 
 /** The date on the clock, and where everything is then. */
@@ -226,7 +226,7 @@ const zodiac = [...partOf('figures', 'zodiac')].sort((a, b) => {
 const figureRow = (x: Thing): Row => ({ ...plain(x), about: meaning(figureOf(x.id)!), value: String(starsIn(x.id).length) })
 const COUNTED = tr('The numbers say how many of their stars have a name.')
 const FROM_EARTH = tr('How far they are from Earth.')
-const ringRows = (planet: BodyId) => ringsOf(planet).map((r): Row => ({ to: r.id, name: r.name, value: formatSize(r.to - r.from, 2) }))
+const ringRows = (planet: BodyId) => ringsOf(planet).map((r): Row => ({ to: r.id, name: r.name, value: ringWidth(r) }))
 const only = (shelf: ShelfId, sections: Way['sections'], more: Partial<Way> = {}): Way[] => [{ id: 'all', name: shelfOf(shelf).name, count: countOf(shelfOf(shelf)), sections, ...more }]
 
 const WAYS: Record<ShelfId, Way[]> = {

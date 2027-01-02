@@ -40,7 +40,7 @@ function ringAbout(r: RingPart): About {
   const moons = ringMoons(r)
   return {
     name: r.name, kind: tr(r.kind), wikipedia: r.wikipedia, facts: ringFacts(r), notes: ringNotes(r).map((n) => [n]),
-    ...(moons.length && { more: { title: moons.length > 1 ? tr('Its moons') : tr('Its moon'), facts: moons } }),
+    ...(moons.length && { more: { title: moons.length > 1 ? tr('Moons at work') : tr('Moon at work'), facts: moons } }),
   }
 }
 

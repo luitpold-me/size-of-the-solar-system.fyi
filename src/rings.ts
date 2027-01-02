@@ -113,7 +113,7 @@ void main() {
   float r = length(vPlane);
   vec4 ring = texture(uRings, vec2((r - RING_FROM) / RING_KM, 0.5));
   float wide = fwidth(r);
-  if (uSharp > 0.0 && wide < ${FINE_KM[0].toFixed(1)}) ring.a = mix(ring.a, fineAt(r, wide), uSharp * smoothstep(${FINE_KM[0].toFixed(1)}, ${FINE_KM[1].toFixed(1)}, wide));
+  if (uSharp > 0.0 && wide < ${FINE_KM[0].toFixed(1)}) ring.a = mix(ring.a, fineAt(r, wide), uSharp * (1.0 - smoothstep(${FINE_KM[1].toFixed(1)}, ${FINE_KM[0].toFixed(1)}, wide)));
   vec3 ray = normalize(rayThrough(vView));
   float slope = dot(ray, uAxes[2]);
   float height = dot(uSun, uAxes[2]);

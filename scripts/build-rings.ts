@@ -221,46 +221,58 @@ for (let i = 0; i < RINGS.steps; i++) {
 }
 await writeFile('src/data/rings.bin', out)
 
-// From close up, every kilometer counts. At that size, the counts of photons and the clumps the star happened to shine
-// through differ by as much as many of the ringlets do. So a detail stays only if it stands out from its surroundings.
-const close = (await download(`${PDS}/UVIS_HSP_2008_343_BETCEN_I_TAU01KM.TAB`)).toString('latin1').trim().split('\n')
-  .map((l) => l.split(',', 5).map(Number))
+// From close up, every kilometer counts. At that size, how many photons happened to arrive matters, and which clumps of
+// ice the star shone through. So a detail stays only if it stands out from what both can do.
 const sharp = new Float64Array(FINE.steps)
-for (const [r, , , , depth] of close) {
+/** Spread that photons alone would leave. */
+const photons = new Float64Array(FINE.steps)
+for (const line of (await download(`${PDS}/UVIS_HSP_2008_343_BETCEN_I_TAU01KM.TAB`)).toString('latin1').trim().split('\n')) {
+  const [r, , , counted, depth, , , , star, , samples] = line.split(',').map(Number)
   const i = Math.floor(r - FINE.from)
-  if (i >= 0 && i < FINE.steps) sharp[i] = Math.exp(-Math.max(0, depth))
+  if (i < 0 || i >= FINE.steps) continue
+  sharp[i] = Math.exp(-Math.max(0, depth))
+  photons[i] = Math.sqrt(Math.max(0.2, counted) / samples) / star
 }
-const still = quieted(sharp)
-await writeFile('src/data/rings-fine.bin', Uint8Array.from(still, (p) => Math.round(255 * toFine(p))))
+await writeFile('src/data/rings-fine.bin', Uint8Array.from(quieted(sharp, photons), (p) => Math.round(255 * toFine(p))))
 
 /** Averages neighbors, pairs of them, and so on, as far as their difference can be chance. */
-function quieted(values: Float64Array) {
-  const LEVELS = 5
+function quieted(values: Float64Array, photons: Float64Array) {
+  /** What is left of a spread of 1 in the details of each size. */
+  const LEFT = [0.7235, 0.2855, 0.1774, 0.1222, 0.0858]
   const AROUND = 200 // km, where chance is as large as here
+  const CLEAR = 3.5 // times the spread
   const at = (x: Float64Array, i: number) => x[Math.min(x.length - 1, Math.max(0, i))]
+  const middle = (x: Iterable<number>, share = 0.5) => { const sorted = Float64Array.from(x).sort(); return sorted[Math.floor((sorted.length - 1) * share)] }
   /** A hat over five values spreads over twice the distance at each level. What it takes away is the detail. */
   const split = (from: Float64Array) => {
     const details: Float64Array[] = []
     let rest = from
-    for (let gap = 1; details.length < LEVELS; gap *= 2) {
+    for (let gap = 1; details.length < LEFT.length; gap *= 2) {
       const wider = rest.map((v, i) => (6 * v + 4 * (at(rest, i - gap) + at(rest, i + gap)) + at(rest, i - 2 * gap) + at(rest, i + 2 * gap)) / 16)
       details.push(rest.map((v, i) => v - wider[i]))
       rest = wider
     }
     return { details, rest }
   }
-  // The middle one of all sizes is not moved by the few real edges.
-  const usual = split(values).details.map((detail) => Float64Array.from({ length: Math.ceil(values.length / AROUND) }, (_, k) => {
-    const sizes = Array.from(detail.subarray(Math.max(0, (k - 0.5) * AROUND), (k + 1.5) * AROUND), Math.abs).sort((a, b) => a - b)
-    return sizes[sizes.length >> 1] / 0.6745
-  }))
+  // Clumps change the density, so they show neither in a gap nor where hardly any light gets through.
+  const clumped = values.map((_, i) => { const passes = middle([-2, -1, 0, 1, 2].map((k) => at(values, i + k))); return passes * Math.sqrt(-Math.log(Math.max(1e-4, passes))) })
+  const [first] = split(values).details
+  const parts = Array.from({ length: Math.ceil(values.length / AROUND) }, (_, k) => {
+    const of = (x: Float64Array) => x.subarray(k * AROUND, (k + 1) * AROUND)
+    const shown = middle(of(clumped).map((x) => x * x))
+    const spread = middle(of(first).map(Math.abs)) / 0.6745 / LEFT[0]
+    return shown < 1e-4 ? null : Math.max(0, spread * spread - middle(of(photons).map((x) => x * x))) / shown
+  })
+  // The waves that moons make in the rings are details, too. So how much the clumps do comes from the calm places around.
+  const clumps = parts.map((_, k) => { const near = parts.slice(Math.max(0, k - 8), k + 9).filter((x) => x !== null); return near.length ? middle(near, 0.25) : 0 })
+  const spread = photons.map((x, i) => Math.sqrt(x * x + clumps[Math.floor(i / AROUND)] * clumped[i] ** 2))
   const out = new Float64Array(values.length)
   // A sharp edge is spread over all levels, and some of it would be lost. So what is left is looked through again.
   for (let round = 0; round < 8; round++) {
     const { details, rest } = split(values.map((v, i) => v - out[i]))
     for (let i = 0; i < out.length; i++) {
       out[i] += rest[i]
-      details.forEach((detail, level) => { if (Math.abs(detail[i]) > 3 * usual[level][Math.floor(i / AROUND)]) out[i] += detail[i] })
+      details.forEach((detail, level) => { if (Math.abs(detail[i]) > CLEAR * LEFT[level] * spread[i]) out[i] += detail[i] })
     }
   }
   return out.map((v) => Math.min(1, Math.max(0, v)))

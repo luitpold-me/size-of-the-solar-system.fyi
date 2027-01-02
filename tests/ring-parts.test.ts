@@ -75,8 +75,9 @@ test('moons are where the cards say that they are', () => {
 
 test('what passes through the rings of Saturn is what the data says', () => {
   for (const { id, edges } of RING_PARTS) if (edges && edges[0] >= RINGS.inner) {
-    expect(Math.abs(coarsely(edges[0], edges[1]) - edges[2]), id).toBeLessThan(0.03)
-    expect(Math.abs(finely(edges[0], edges[1]) - edges[2]), id).toBeLessThan(0.03)
+    // The Keeler Gap is hardly wider than two steps of the coarse data.
+    if (edges[1] - edges[0] > 100) expect(Math.abs(coarsely(edges[0], edges[1]) - edges[2]), id).toBeLessThan(0.01)
+    expect(Math.abs(finely(edges[0], edges[1]) - edges[2]), id).toBeLessThan(0.01)
   }
 })
 
@@ -85,6 +86,15 @@ test('from close up, rings let as much light pass as from afar, and have sharper
   // The inner edge of the Encke Gap, from nearly solid to empty within a few km.
   const edge = Array.from({ length: 60 }, (_, i) => finely(133_390 + i, 133_391 + i))
   expect(Math.max(...edge.slice(3).map((x, i) => x - edge[i]))).toBeGreaterThan(0.3)
+})
+
+// Waves that moons make in the rings, at their resonances with Janus 2:1, in the B ring, and 4:3, in the A ring.
+test('waves of a few km are not taken for noise', () => {
+  for (const [from, to] of [[96_400, 96_460], [96_480, 96_540], [125_420, 125_480], [125_500, 125_560]]) {
+    const all = Array.from({ length: to - from }, (_, i) => finely(from + i, from + i + 1))
+    const middle = mean(all)
+    expect(Math.sqrt(mean(all.map((x) => (x - middle) ** 2))), `${from} km`).toBeGreaterThan(0.035)
+  }
 })
 
 test('a line of sight finds the ring that it meets', () => {
@@ -111,7 +121,14 @@ test('a line of sight finds the ring that it meets', () => {
   expect(at('uranus', 51_149 + 2400, 100, 12)).toBeUndefined()
   expect(at('neptune', 62_933, 100, 5)).toBe('ring-neptune-adams')
   expect(at('jupiter', 126_000, 500, 5)).toBe('ring-jupiter-main')
-  // Too small to mean a single one, or with a moon in front.
+  // With its planet or a moon close by, only a dense ring counts, and only right there.
+  expect(at('saturn', 100_000, 500, 5, 'saturn')).toBe('ring-saturn-b')
+  expect(at('saturn', 138_000, 500, 5, 'saturn')).toBeUndefined()
+  expect(at('uranus', 39_600, 100, 5, 'uranus')).toBeUndefined()
+  // A gap narrower than a pixel does not take the place of its ring.
+  expect(at('saturn', 133_600, 1000, 12)).toBe('ring-saturn-a')
+  // Just outside of a bright ring, that one is meant, and not the faint one that is there.
+  expect(at('saturn', 138_500, 300, 12)).toBe('ring-saturn-a')
+  // Too small to mean a single one.
   expect(at('saturn', 100_000, 10_000, 5)).toBeUndefined()
-  expect(at('saturn', 100_000, 500, 5, 'mimas')).toBeUndefined()
 })

@@ -92,11 +92,15 @@ const ringOf = (planet: 'saturn' | 'jupiter' | 'uranus' | 'neptune', name: strin
 /** The green of a faint ring on the screen: how much light `dense` of it returns at this angle to the Sun, then brightened. */
 function lifted(planet: 'saturn' | 'jupiter' | 'uranus', name: string, dense: number, eye: Vec3, p: Vec3, sun: Vec3) {
   // Nothing but the light of Saturn's dust was measured, so its densities are those of particles as dark as those of Uranus.
-  const { shine = 0.086, dust = 0, tint = [1, 1, 1] } = ringOf(planet, name)
+  const { shine = 0.056, dust = 0, tint = [1, 1, 1] } = ringOf(planet, name)
   const phase = Math.acos(dot(toEye(eye, p), sun))
-  const light = (Math.max(...tint) * shine * dense * (rockLight(phase) * (1 - dust) + dustLight(phase) * dust)) / 2
+  // With the Sun behind it, dust has no color.
+  const white = Math.min(1, Math.max(0, 0.5 - Math.cos(phase)))
+  const most = Math.max(...tint.map((x) => x * rockLight(phase) * (1 - dust) + (x + (1 - x) * white * white * (3 - 2 * white)) * dustLight(phase) * dust))
+  const green = rockLight(phase) * (1 - dust) + dustLight(phase) * dust
+  const light = (most * shine * dense) / 2
   const shown = TOP * (light / FAINT_RINGS[planet]!.bright) ** (1 / LIFT)
-  return encode(((shown / (1 + shown)) * tint[1]) / Math.max(...tint))
+  return encode(((shown / (1 + shown)) * green) / most)
 }
 
 test('Uranus’ wide rings are brightened by the same rule, but not in front of its clouds, and not in its shadow', async ({ page }) => {

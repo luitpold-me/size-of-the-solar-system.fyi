@@ -10,7 +10,7 @@ const top = (page: Page) => page.locator('.lists').evaluate((el) => el.scrollTop
 test('an empty search shows everything there is, and places to start', async ({ page }) => {
   await start(page)
   await page.locator('#find-button svg').click()
-  await expect(page.locator('.shelf')).toHaveCount(8)
+  await expect(page.locator('.shelf')).toHaveCount(9)
   await expect(shelf(page, 'moons')).toHaveText('460Moons')
   await expect(line(page, 'Ganymede')).toContainText('Largest moon')
   // Nothing belongs to the Sun alone.
@@ -22,7 +22,7 @@ test('an empty search shows everything there is, and places to start', async ({ 
   await page.keyboard.type('xyzxyz')
   await expect(page.locator('.lists > .note')).toHaveText('Nothing by this name.')
   await expect(page.locator('#search [role=status]')).toHaveText('Nothing by this name.')
-  await expect(page.locator('.shelf')).toHaveCount(8)
+  await expect(page.locator('.shelf')).toHaveCount(9)
   await field(page).fill('beetlejuice')
   await expect(page.locator('.lists > .note')).toContainText('Did you mean')
   await page.keyboard.press('Enter')
@@ -43,14 +43,14 @@ test('the search opens with all shelves every time, whatever somebody has chosen
   await expect(page.locator('#search')).toBeHidden()
 
   await page.keyboard.press('/')
-  await expect(page.locator('.shelf')).toHaveCount(8)
+  await expect(page.locator('.shelf')).toHaveCount(9)
   expect(await top(page)).toBe(0)
   // First with what is around the place somebody is at.
   await expect(page.locator('.shelves h3').first()).toHaveText('Around Saturn')
   await shelf(page, 'moons').click()
   await page.keyboard.press('Escape')
   await page.keyboard.press('/')
-  await expect(page.locator('.shelf')).toHaveCount(8)
+  await expect(page.locator('.shelf')).toHaveCount(9)
 })
 
 test('the arrow keys reach every line, and letters go into the field and steer nothing', async ({ page }) => {
@@ -63,7 +63,7 @@ test('the arrow keys reach every line, and letters go into the field and steer n
   await page.keyboard.press('ArrowRight')
   await expect(shelf(page, 'moons')).toBeFocused()
   await page.keyboard.press('ArrowDown')
-  await expect(shelf(page, 'small')).toBeFocused()
+  await expect(shelf(page, 'craft')).toBeFocused()
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('Enter')
   await expect(page.locator('.shelves h2')).toBeFocused()
@@ -416,7 +416,7 @@ test('what was typed goes first, and the list behind it is as it was', async ({ 
   await expect(field(page)).toBeFocused()
   // Also after everything has stood there instead, because nothing had this name.
   await field(page).fill('xyzxyz')
-  await expect(page.locator('.shelf')).toHaveCount(8)
+  await expect(page.locator('.shelf')).toHaveCount(9)
   await page.keyboard.press('Escape')
   await back()
   await page.keyboard.press('Escape')
@@ -447,7 +447,7 @@ test('the way back stays in view, and hides no line that the keys go to', async 
   })
   expect(steps).toEqual([39, 39, 39, 39])
   await back.click()
-  await expect(page.locator('.shelf')).toHaveCount(8)
+  await expect(page.locator('.shelf')).toHaveCount(9)
 })
 
 test('down from the title comes the order that is chosen, and it stays pressed under the finger', async ({ page }) => {
@@ -534,7 +534,7 @@ test('moons around a planet have disks of one scale, and all names begin at the 
   // 5,150 and 1,531 km, as their lines say.
   expect(await wide('Titan') / await wide('Rhea')).toBeCloseTo(5150 / 1531, 1)
   const lefts = await near.locator('.entry > span').evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().left)))
-  expect(lefts).toHaveLength(6)
+  expect(lefts).toHaveLength(7)
   expect(new Set(lefts).size).toBe(1)
   // One disk alone would say nothing.
   await search(page, 'earth')

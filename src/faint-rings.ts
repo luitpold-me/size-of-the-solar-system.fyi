@@ -68,8 +68,12 @@ const ARCS = 820.11178
 /** The Webb telescope saw them last (CBET 5759). */
 const WEBB = fromUnix(Date.UTC(2022, 6, 12, 12) / 1000)
 
-/** What the particles of Uranus' narrow rings return, as Keck measured in 2003 (Gibbard et al. 2005). Taken where nothing better is known. */
-const COAL = 2 * 0.043
+/**
+ * What the particles of Uranus' narrow rings return, 0.043 after Gibbard et al. 2005, and a little more, because in a thin
+ * layer they shade each other more than in rings only a few particles high. With this, all of these rings together return
+ * what Keck measured in 2003 and 2004 (de Pater et al. 2006, table 3), 20% too much in one year and too little in the other.
+ */
+const COAL = 0.056
 
 const uranus = (name: string, inner: Edge, outer: Edge, depth: number, at = 0, perDay = 0): FaintRing =>
   ({ name, inner, outer, depth, turns: [VOYAGER, at, perDay] })
@@ -82,11 +86,14 @@ const dusty = (name: string, inner: number, outer: number, light: number, more: 
   ({ name, inner, outer, depth: light / COAL, dust: 1, ...more })
 /**
  * Its oval orbit after Bosh et al. 2002, as table 5 of Scharringhausen and Nicholson 2013 has it. French et al. 2012: as
- * much light as a white band of `light` km, from an equivalent depth of `covers` km, nine tenths of it within 580 km.
+ * much light as a white band of `light` km, nine tenths of it within 580 km, and on average 29 stars lost as much light
+ * as behind `covers` km of an optical depth of 1.
  */
-const F = { closer: 140_223.7 * 2.53e-3, light: 0.66, covers: 0.033 * 580, fades: 3, half: 290 / (1 - 0.1 ** (1 / 4)) }
+const F = { closer: 140_223.7 * 2.53e-3, light: 0.66, covers: 9.99, fades: 3, half: 290 / (1 - 0.1 ** (1 / 4)) }
 /** The main ring returns this much light in green, and nearly twice as much in red as in blue (figure 6.7 of the review). */
 const JUPITER = { shine: 1.4e-7 / 5e-6, dust: 1, tint: [1.35, 1, 0.7] } as const
+/** Half of its light comes from larger pieces when the Sun is behind the camera (figure 6.8). */
+const JUPITER_MAIN = { ...JUPITER, dust: 0.5 }
 
 export const FAINT_RINGS: Partial<Record<BodyId, FaintRings>> = {
   // Edges from the review of de Pater et al. 2018. Sources disagree about the densities: the halo has the 10⁻⁶ of the
@@ -98,17 +105,18 @@ export const FAINT_RINGS: Partial<Record<BodyId, FaintRings>> = {
     bright: 3e-6,
     sources: ['jupiterRings'],
     rings: [
-      { name: 'Halo', inner: 100_000, outer: 122_400, depth: 1e-6, thick: 10_000, spread: 'middle', ...JUPITER },
-      { name: 'Main', inner: 122_400, outer: 129_100, depth: 5e-6, thick: 100, spread: 'even', ...JUPITER },
+      { name: 'Halo', inner: 100_000, outer: 122_400, depth: 1e-6, thick: 10_000, spread: 'middle', ...JUPITER, tint: undefined },
+      { name: 'Main', inner: 122_400, outer: 129_100, depth: 5e-6, thick: 100, spread: 'even', ...JUPITER_MAIN },
       { name: 'Amalthea', inner: 122_400, outer: 181_350, depth: 1e-7, thick: 2300, spread: 'ends', ...JUPITER },
       { name: 'Thebe', inner: 122_400, outer: 221_900, depth: 1e-8, thick: 8500, spread: 'ends', ...JUPITER },
     ],
   },
   // How much light they return with the Sun behind the camera. D: Cassini's picture from 2005 in figure 4 of Hedman et al.
-  // 2007, whose faintest part only shows against the Sun and is scaled back from there. G: table 6 of Hedman & Stark 2015, its shape after Hedman et al. 2007. E: figure 3 of Hedman et al.
+  // 2007, whose faintest part only shows against the Sun and is scaled back from there. Its outer part is mostly larger
+  // pieces: against the Sun it was hardly brighter. G: table 6 of Hedman & Stark 2015, its shape after Hedman et al. 2007. E: figure 3 of Hedman et al.
   // 2012, seen 50° from the Sun, and scaled back. Its edges and that of G on the inside are those of NASA's ring table.
   saturn: {
-    main: 140_578,
+    main: 136_770,
     bright: 0.06,
     dense: 136_770,
     sources: ['saturnRingTable'],
@@ -116,8 +124,8 @@ export const FAINT_RINGS: Partial<Record<BodyId, FaintRings>> = {
       dusty('D', 66_900, 73_200, 2e-6),
       dusty('D68', 67_630, 67_670, 8e-6),
       dusty('D72', 71_300, 71_800, 8e-6, { peak: 71_560 }),
-      dusty('D73', 73_100, 73_450, 4e-5, { peak: 73_270 }),
-      dusty('D, outer part', 73_200, 74_490, 4e-5),
+      dusty('D73', 73_100, 73_450, 4e-5, { peak: 73_270, dust: 0.7 }),
+      dusty('D, outer part', 73_200, 74_490, 7.6e-5, { dust: 0.025 }),
       { name: 'F', inner: [140_223.7 - F.half, F.closer], outer: [140_223.7 + F.half, F.closer], peak: 140_223.7, fades: F.fades, depth: (F.covers * (F.fades + 1)) / (2 * F.half), shine: F.light / F.covers, dust: 1, turns: [0, 24.1, 2.7001] },
       dusty('G', 166_000, 177_000, 3e-7, { peak: 168_000, fades: 2 }),
       dusty('E', 180_000, 480_000, 1.7e-6, { peak: 240_000, fades: 5, thick: 30_000, spread: 'flared' }),
@@ -125,13 +133,13 @@ export const FAINT_RINGS: Partial<Record<BodyId, FaintRings>> = {
   },
   // The ten narrow ones from 34 times that a star passed behind them, 1977 to 2006 (French et al. 2024, table 5),
   // densities and Zeta from the ring tables, Nu and Mu from the telegram of their discovery (CBET 326). How dense Nu and
-  // Mu are, and how much light they return, is from de Pater et al. 2026: in Hubble's blue, green, and infrared, 1.93, 1.70
-  // and 1.66 m of a white surface for Mu, and 0.40, 0.41 and 0.45 m for Nu. Zeta returns what Keck saw in 2007, brought from infrared to
+  // Mu are, and how much light they return, is from de Pater et al. 2026: in Hubble's blue, green, and far red (F775W), 1.93,
+  // 1.70 and 1.44 m of a white surface for Mu, and 0.40, 0.41 and 0.45 m for Nu. Zeta returns what Keck saw in 2007, brought from infrared to
   // visible light as in Hedman et al. 2023, section 5. Left out are waves of a few km in some
   // edges, and that rings 6, 5 and 4 are tilted by up to 0.06°, which lifts them by 45 km at most.
   uranus: {
     main: 51_179,
-    bright: 0.013,
+    bright: 0.0085,
     backward: true,
     sources: ['uranusRings', 'uranusOuterRings'],
     rings: [
@@ -146,8 +154,8 @@ export const FAINT_RINGS: Partial<Record<BodyId, FaintRings>> = {
       uranus('Delta', [48_297.775, 0], [48_302.752, 0], 0.5),
       { name: 'Lambda', inner: 50_025.4, outer: 50_027.7, depth: 0.1, dust: 1 },
       uranus('Epsilon', [51_120.014, 386.53], [51_178.588, 425.242], 0.8, 307.076, 1.3632575),
-      { name: 'Nu', inner: 66_100, outer: 69_900, peak: 67_300, depth: 3e-5, shine: 0.41 / (3e-5 * 1.9e6), dust: 1, tint: [1.05, 1, 0.97] },
-      { name: 'Mu', inner: 86_000, outer: 103_000, peak: 97_700, depth: 1e-5, shine: 1.7 / (1e-5 * 8.5e6), dust: 1, tint: [0.98, 1, 1.13] },
+      { name: 'Nu', inner: 66_100, outer: 69_900, peak: 67_300, depth: 3e-5, shine: 0.41 / (3e-5 * 1.9e6), dust: 1, tint: [1.1, 1, 0.98] },
+      { name: 'Mu', inner: 86_000, outer: 103_000, peak: 97_700, depth: 1e-5, shine: 1.7 / (1e-5 * 8.5e6), dust: 1, tint: [0.85, 1, 1.13] },
     ],
   },
   // From the review of de Pater et al. 2018, also how much of each is dust. It leaves open how dense Arago is, the brighter
@@ -256,13 +264,17 @@ float henyey(float g, float c) {
   float x = 1.0 + g * g - 2.0 * g * c;
   return (1.0 - g * g) / (x * sqrt(x));
 }
-// How much light comes from rocks, and from dust, toward the eye. Both are 1 toward the Sun.
-vec2 scattered(vec3 ray) {
+// How much light comes from rocks, and from dust, toward the eye. Both are 1 toward the Sun. And how far behind the ring that is, from 60° to 120°.
+vec3 scattered(vec3 ray) {
   float c = clamp(dot(ray, uSun), -1.0, ${Math.cos((LEAST_ANGLE * Math.PI) / 180).toFixed(8)});
   float dust = ${DUST.map(([g, w]) => `${w.toFixed(3)} * henyey(${g.toFixed(3)}, c)`).join(' + ')};
-  return vec2(min(1.0, pow(acos(c) / (PI - ${MEASURED_PHASE}), 3.09)), dust / ${dustAt(-1).toFixed(6)});
+  return vec3(min(1.0, pow(acos(c) / (PI - ${MEASURED_PHASE}), 3.09)), dust / ${dustAt(-1).toFixed(6)}, smoothstep(-0.5, 0.5, c));
 }
-vec3 shineOf(int i, vec2 both) { return uShines[i].rgb * mix(both.x, both.y, uShines[i].w); }
+// With the Sun behind it, dust bends light past itself, and has no color of its own any more.
+vec3 shineOf(int i, vec3 both) {
+  vec3 own = uShines[i].rgb;
+  return mix(own * both.x, mix(own, own.ggg, both.z) * both.y, uShines[i].w);
+}
 // The root is what brightens faint rings. In front of clouds in daylight, they stay as faint as they are.
 vec3 lift(vec3 light, vec3 lifted, float cloud) {
   float most = max(lifted.r, max(lifted.g, lifted.b));
@@ -299,7 +311,7 @@ void main() {
   float mu0 = max(abs(height), 1.0e-4);
   bool sunny = slope * height < 0.0;
 
-  vec2 phase = scattered(normalize(ray));
+  vec3 phase = scattered(normalize(ray));
   vec3 light = vec3(0.0);
   vec3 lifted = vec3(0.0);
   float past = 1.0;
@@ -448,7 +460,7 @@ void main() {
   // In front of dense rings, as in front of clouds.
   float plane = -p.z / (abs(d.z) < 1.0e-6 ? 1.0e-6 : d.z);
   if (uDense > 0.0 && plane > open.x && plane < open.y) cloud = max(cloud, 1.0 - smoothstep(uDense - px, uDense + px, length((p + d * plane).xy)));
-  vec2 phase = scattered(normalize(ray));
+  vec3 phase = scattered(normalize(ray));
   vec2 all = vec2(0.0);
   vec3 light = vec3(0.0);
   for (int i = 0; i < RINGS; i++) {

@@ -17,6 +17,10 @@ const CLOSE = 3
 /** The names are around the right end of the rings, where they lie apart also when seen from the side: up to so many degrees from there, seen from the side and from above. */
 const SPREAD = [15, 62]
 const RAD = Math.PI / 180
+/** So many times its radius away from its planet, somebody is well outside of a ring. */
+const INSIDE = 1.3
+/** Lines are drawn a little closer to the eye than the rings that they mark, or both would fight for every pixel. */
+const CLOSER = 1e-3
 /** What lets so little light pass hides what is behind it, and can be picked in front of its planet. */
 const SOLID = 0.95
 
@@ -45,13 +49,12 @@ export class RingMarks {
   }
 
   /**
-   * The ring at a point of the screen. `rayAt` gives the line of sight for an offset from there in px. `front` is the body
-   * that is there as well, if it is: only a dense ring in front of its own planet counts more.
+   * The ring at a point of the screen. `rayAt` gives the line of sight for an offset from there in px. `beside` is a body
+   * that is there or close by as well. Then only a dense ring counts, and only right there.
    */
-  at(t: number, eye: Vec3, rayAt: (dx: number, dy: number) => Vec3, reach: number, front?: BodyId): RingId | undefined {
+  at(t: number, eye: Vec3, rayAt: (dx: number, dy: number) => Vec3, reach: number, beside?: BodyId): RingId | undefined {
     const step = length(sub(rayAt(1, 0), rayAt(0, 0)))
     for (const planet of RINGED) {
-      if (front && front !== planet) continue
       const middle = sub(this.system.position(planet, t), eye)
       const north = axesOf(planet, t, this.system)[2]
       const ray = rayAt(0, 0)
@@ -69,14 +72,18 @@ export class RingMarks {
       let [best, least]: [RingPart | null, number] = [null, Infinity]
       for (const part of ringsOf(planet)) {
         if ((part.core?.[1] ?? part.to) / length(middle) / step < LARGE.meant) continue
-        if (front && !(part.edges && part.edges[2] < SOLID)) continue
+        const dense = part.edges !== undefined && part.edges[2] < SOLID
+        if (beside && !dense) continue
         const from = length(sub(here.at, asideOf(part, north, t)))
         const [inner, outer] = part.core ?? [part.from, part.to]
         const off = Math.max(inner - from, from - outer, 0) / km
         const wide = (outer - inner) / km
-        if (off > (wide > 2 * reach ? 0 : part.gap ? Math.min(reach, CLOSE) : reach)) continue
-        // On the same spot, the narrower one is meant. Beside all of them, the closest.
-        const worth = off > 0 && !part.gap ? 1e6 * (1 + off) : wide
+        // From inside of a wide and faint ring, it would be everywhere in the sky.
+        if (!dense && !part.gap && wide > 2 * reach && length(middle) < INSIDE * outer) continue
+        if (part.gap && wide < 1) continue
+        if (off > (beside || (wide > 2 * reach && !dense) ? 0 : part.gap ? Math.min(reach, CLOSE) : reach)) continue
+        // On the same spot, the narrower one is meant. Beside them, the closest, and a dense one rather than the faint one that is there.
+        const worth = (off > 0 && !part.gap ? 1e6 * (1 + off) : wide) + (dense || part.gap ? 0 : 1e9)
         if (worth < least) [best, least] = [part, worth]
       }
       if (best) return best.id
@@ -101,11 +108,12 @@ export class RingMarks {
     const across = unit(cross(north, Math.abs(north[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]))
     const plane: [Vec3, Vec3] = [across, cross(north, across)]
     const middle = add(planet, asideOf(part, north, t))
+    const closer = add(eye, scale(sub(middle, eye), 1 - CLOSER))
     const px = pxPerKm / (k * length(sub(planet, eye)))
     const edges = (part.to - part.from) * px < 3 ? [(part.from + part.to) / 2] : [part.from, part.to]
     edges.forEach((km, i) => {
       this.lines[i].mesh.visible = true
-      this.lines[i].set(circle(middle, km, frame.focus, frame.height, plane), 2.2, 0, true, frame)
+      this.lines[i].set(circle(closer, km * (1 - CLOSER), frame.focus, frame.height, plane), 2.2, 0, true, frame)
     })
   }
 

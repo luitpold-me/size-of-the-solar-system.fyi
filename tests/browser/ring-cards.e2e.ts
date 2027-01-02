@@ -28,6 +28,11 @@ test('a tap on a ring opens its card, stays where it is, and one on a gap in it 
   expect(await page.evaluate(() => window.app.camera.height)).toBeCloseTo(height, -3)
   await page.mouse.click(...await pointOn(page, 119_800, -40, seen))
   await expect(title(page)).toHaveText('Cassini Division')
+  // Each tap is a place to come back to.
+  await page.goBack()
+  await expect(title(page)).toHaveText('B ring')
+  await page.goForward()
+  await expect(title(page)).toHaveText('Cassini Division')
   // Beside all rings there is nothing to open. The E ring is meant only where it is brightest.
   await page.mouse.click(...await pointOn(page, 152_000, -40, seen))
   await expect(title(page)).toHaveText('Cassini Division')
@@ -70,4 +75,29 @@ test('the list of a planet’s rings is in its card, and their light can be swit
   await page.reload()
   await page.waitForFunction(() => window.app?.places.length)
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('settings')!).rings)).toBe(false)
+})
+
+test('a finger that misses a planet by a little still means the planet, and from inside of a faint ring the sky is not that ring', async ({ page }) => {
+  await page.goto('/uranus/')
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  await frames(page, 20)
+  const beside = (id: string, dx: number, dy: number) => page.evaluate(({ id, dx, dy }) => {
+    const { x, y, radius } = window.app.places.find((p) => p.id === id)!
+    return [x + dx, y + dy - (dx ? 0 : radius)]
+  }, { id, dx, dy }) as Promise<[number, number]>
+  await page.mouse.move(...await beside('uranus', 0, -6))
+  await frames(page)
+  await page.mouse.click(...await beside('uranus', 0, -6))
+  await expect(title(page)).toHaveText('Uranus')
+  await page.goto('/enceladus/')
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  await frames(page, 20)
+  for (const [dx, dy] of [[-300, -200], [-300, 200], [250, -250]]) {
+    await page.mouse.move(...await beside('enceladus', dx, dy))
+    await frames(page)
+    await expect(page.locator('#labels .label.on:text-is("E ring")')).toHaveCount(0)
+    await page.mouse.click(...await beside('enceladus', dx, dy))
+  }
+  await frames(page)
+  await expect(page).not.toHaveURL(/e-ring/)
 })

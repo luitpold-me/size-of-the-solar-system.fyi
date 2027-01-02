@@ -881,6 +881,8 @@ export class Globe implements Solid {
   ringKm(f: Frame) {
     if (!this.rings[0]?.visible) return Infinity
     const { x, y, z } = this.uniforms.uCenter.value
+    // On the map, all of it is equally far away.
+    if (!f.k) return Math.hypot(x, y) < RINGS.outer + f.height ? f.height / pixels.value.y : Infinity
     const axes = this.uniforms.uAxes.value.elements
     const fromEye = z + 1 / f.k
     const above = Math.abs(x * axes[6] + y * axes[7] + fromEye * axes[8])
