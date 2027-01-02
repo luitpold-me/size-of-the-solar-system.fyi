@@ -55,7 +55,7 @@ test('a link to the present stays in the present, on a screen of another shape',
   expect(url).not.toContain('time=')
   const width = (p: Page) => p.evaluate(() => {
     const box = (s: string) => document.querySelector(s)!.getBoundingClientRect()
-    const [w, h] = innerWidth > 940 ? [innerWidth * 0.9, box('#scale').top] : [innerWidth, box('#title').top - box('#bar').bottom]
+    const [w, h] = innerWidth > 940 ? [innerWidth * 0.9, box('#scale').top] : [innerWidth, box('#panel').top - box('#bar').bottom]
     return (window.app.camera.height / innerHeight) * Math.min(w, h)
   })
   const other = await context.newPage()
@@ -73,7 +73,7 @@ test('a link into a ride rides on, and a damaged one says so', async ({ page }) 
   await page.goto('/#at=mars&view=free&km=10&turn=10,5&time=2026-12-23T12:00:00.000Z&speed=10&ride=mars&after=100&ahead')
   await page.waitForFunction(() => window.app?.places.length)
   await expect(title(page)).toHaveText('Sunlight to Mars')
-  await expect(page.locator('#title .huge')).toContainText('1 min 4')
+  await expect(page.locator('#panel .elapsed')).toContainText('1 min 4')
   await expect(page.locator('#clock span')).toHaveText('10× real time')
   await expect(page.getByRole('button', { name: 'Look back' })).toBeVisible()
   // Another link in the same tab.
@@ -123,7 +123,7 @@ test('a link into the middle of a black hole steps back from it, and no view the
   // 26,990 light-years from the Sun, 64 bits are good to 32 km, and the scale of a pixel should be far above that.
   expect(await page.evaluate(() => window.app.camera.height)).toBeGreaterThan(2e5)
   await page.keyboard.press('h')
-  await expect(page.locator('#title h1')).toHaveText('Solar System')
+  await expect(page.locator('#panel h1')).toHaveText('Solar System')
   await expect(page.locator('#words')).toContainText('1 pixel is')
 })
 
@@ -141,15 +141,12 @@ test('a flash of light meets the Moon, goes on and ends', async ({ page }) => {
   // The Moon after 1.3 seconds at most, the James Webb telescope only after 5.
   await page.keyboard.press('Space')
   await page.evaluate((t) => window.app.setTime(t), left + 1.5 / 86400)
-  await expect(page.locator('#title .far')).toContainText(/Reaches .* in \d/)
+  await expect(page.locator('#panel .far')).toContainText(/Reaches .* in \d/)
   await openDetails(page)
   // Before it, the light meets those that circle Earth. How many of them have a place depends on the day.
   await expect(page.locator('#panel .body > dl')).toContainText(/Moon, [1-6] of /)
   // Another object can be chosen meanwhile. Leaving it leads back to the light.
   await page.evaluate(() => window.app.select('moon'))
-  await expect(title(page)).toHaveText('Moon')
-  await page.keyboard.press('Escape')
-  await expect(page.locator('#panel')).toBeHidden()
   await expect(title(page)).toHaveText('Moon')
   await page.keyboard.press('Escape')
   await expect(title(page)).toHaveText('Flash from Earth')
@@ -252,20 +249,20 @@ test('a link shared on a tour leads to the same stop of the tour', async ({ page
   await page.goto('/how-big-is-it/')
   await page.waitForFunction(() => window.app?.complete)
   await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.locator('#title')).toContainText('2 of 8')
-  const stop = await page.locator('#title h1').textContent()
+  await expect(page.locator('#panel')).toContainText('2 of 8')
+  const stop = await page.locator('#panel h1').textContent()
   const link = await copyLink(page)
   expect(link).toMatch(/\/how-big-is-it\/#.*&stop=2$/)
   const other = await context.newPage()
   await other.goto(link)
-  await expect(other.locator('#title')).toContainText('2 of 8')
-  await expect(other.locator('#title h1')).toHaveText(stop!)
+  await expect(other.locator('#panel')).toContainText('2 of 8')
+  await expect(other.locator('#panel h1')).toHaveText(stop!)
   await other.getByRole('button', { name: 'Next' }).click()
-  await expect(other.locator('#title')).toContainText('3 of 8')
+  await expect(other.locator('#panel')).toContainText('3 of 8')
   // A stop that the tour does not have leaves the view.
   await other.goto(link.replace('stop=2', 'stop=99'))
   await other.waitForFunction(() => window.app?.complete)
-  await expect(other.locator('#title')).not.toContainText('of 8')
+  await expect(other.locator('#panel')).not.toContainText('of 8')
 })
 
 test('a link to a stop shows its view, even if the numbers for the text do not arrive', async ({ browser }) => {
@@ -277,7 +274,7 @@ test('a link to a stop shows its view, even if the numbers for the text do not a
   // The height belongs to whatever is nearest, so it is not exactly that of the link. The whole system would be 400 times as high.
   await expect.poll(() => page.evaluate(() => window.app.camera.height)).toBeLessThan(4e7)
   expect(await page.evaluate(() => window.app.camera.height)).toBeGreaterThan(2e7)
-  await expect(page.locator('#title')).not.toContainText('of 8')
+  await expect(page.locator('#panel')).not.toContainText('of 8')
   await page.close()
 })
 
@@ -299,7 +296,7 @@ test('somebody picks the day of a birthday, sees where the Sun was, and shares e
   await expect(form).toBeHidden()
   await expect(title(page)).toHaveText('Taurus')
   await expect(clock).toContainText('Jun 12, 1990, 08:15')
-  await expect(page.locator('#title')).toContainText('The Sun is in front of it.')
+  await expect(page.locator('#panel')).toContainText('The Sun is in front of it.')
   await expect(page.locator('#labels .label.seen:text-is("Sun")')).toBeVisible()
   await openDetails(page)
   await expect(page.locator('#panel')).toContainText('The signs of horoscopes are something else')

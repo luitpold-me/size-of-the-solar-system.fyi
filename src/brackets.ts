@@ -11,7 +11,7 @@ export interface Spot {
 /** Free between something and its brackets, and the length of one arm of them, px. */
 const [AROUND, ARM] = [10, 9]
 
-/** Four corners around what the large name is about, or around both ends of a route. */
+/** Four corners around what the card is about, or around both ends of a route. */
 export class Brackets {
   private readonly path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
   /** What names have to keep clear of, and what a hand can take hold of. */

@@ -1,8 +1,6 @@
 @import './base.css';
 
 :root {
-  /* From the edge of the window to the first letter. */
-  --text: 24px;
   --low: env(safe-area-inset-bottom, 0px);
   --high: env(safe-area-inset-top, 0px);
   --left: env(safe-area-inset-left, 0px);
@@ -10,11 +8,10 @@
   /* The bar along the upper edge, as high as each of its buttons, and where it ends. */
   --bar: 52px;
   --top: calc(var(--bar) + var(--high));
-  /* What lies along the lower edge: the ruler. How far above it the title ends. */
+  /* What lies along the lower edge: the ruler. */
   --ruler: 60px;
   --zone: calc(var(--low) + var(--ruler));
-  --above: 52px;
-  /* How high the drawer of a phone is. The script knows. */
+  /* How high the card of a phone is. The script knows. */
   --drawer: 0px;
   /* How wide the flag of the ruler is. The script counts the letters. */
   --flag: 104px;
@@ -38,9 +35,9 @@ button { background: none; border: 0; cursor: pointer; touch-action: manipulatio
 .icon { overflow: visible; }
 .icon > * { transform-box: view-box; transform-origin: 12px 12px; }
 button svg { display: block; flex: none; width: 22px; height: 22px; fill: currentColor; }
-#panel .body:focus, #title:focus, #menu h1:focus { outline: none; }
+#panel:focus, #panel .body:focus, #menu h1:focus { outline: none; }
 /* Controls are pressed, not read. Facts and notes on the cards stay selectable. */
-button, summary, #bar, #title, #scale, #ages, #labels, #messages, #tip, #sideways, #away, .grip { -webkit-user-select: none; user-select: none; }
+button, summary, #bar, .grip, #scale, #ages, #labels, #messages, #tip, #sideways, #away { -webkit-user-select: none; user-select: none; }
 input { -webkit-user-select: text; user-select: text; }
 
 @supports selector(::-webkit-scrollbar) {
@@ -73,7 +70,7 @@ input { -webkit-user-select: text; user-select: text; }
 .leaders .ring { fill: none; stroke: var(--signal); stroke-width: 1; }
 .leaders .ring.lit { stroke-width: 2; animation: lit 1.6s ease-out; }
 @keyframes lit { to { opacity: 0; } }
-/* Around what the large name is about. */
+/* Around what the card is about. */
 .leaders .brackets { fill: none; stroke: var(--signal); stroke-width: 2; shape-rendering: crispEdges; }
 /* The point that stays in place while the view turns. */
 #pivot { position: fixed; left: -9px; top: -9px; width: 18px; height: 18px; opacity: 0; transition: opacity 0.25s; pointer-events: none;
@@ -130,7 +127,6 @@ input { -webkit-user-select: text; user-select: text; }
 #bar { position: fixed; inset: 0 0 auto; z-index: 2; display: flex; justify-content: flex-end; height: var(--top); padding: var(--high) var(--right) 0 var(--left); pointer-events: none; }
 #bar > button { width: auto; min-width: 64px; height: var(--bar); pointer-events: auto; }
 #bar > button > :is(svg, small, span) { transition: opacity 0.35s, translate 0.35s var(--snap); }
-#layers-button { position: absolute; right: var(--right); top: 100%; }
 /* What is open covers it. */
 #find-button[aria-expanded='true'] { background: none; }
 #find-button { display: flex; flex: 0 1 var(--side); align-items: center; justify-content: start; gap: 14px; margin-right: auto; padding: 0 22px; font-size: 17px; }
@@ -159,18 +155,15 @@ input { -webkit-user-select: text; user-select: text; }
 #now { font-weight: 600; }
 @media (hover: hover) { #away button:hover { color: var(--signal); } }
 
-/* ---- what opens: the menu, the layers, the time, and the details ---- */
-#menu, #when, #panel { position: fixed; z-index: 3; width: var(--side); max-width: none; margin: 0; padding: 0; border: 1px solid var(--edge-line); background: var(--ground); color: inherit; color-scheme: dark; }
-/* Beside the button for the layers, so that all of them stay in use. */
-#menu, #when { inset: var(--top) calc(64px + var(--right)) auto auto; max-height: calc(100dvh - var(--top) - var(--zone) - 48px); }
-#menu[open], #panel:not([hidden]) { display: flex; flex-direction: column; }
+/* ---- what opens: the card about what is chosen, and in its place the menu, the layers, or the time ---- */
+#menu, #when, #panel { position: fixed; z-index: 3; inset: var(--top) var(--right) auto auto; max-height: calc(100dvh - var(--top) - var(--zone) - 56px); width: var(--side); max-width: none; margin: 0; padding: 0; border: 1px solid var(--edge-line); background: var(--ground); color: inherit; color-scheme: dark; }
+#menu[open], #panel { display: flex; flex-direction: column; }
 #menu[open], #when:popover-open { animation: drop 0.3s var(--snap); }
 .grip { display: none; }
 :is(#menu, #when) header { flex: none; display: flex; align-items: center; min-height: 60px; padding: 4px 6px 4px 20px; }
 :is(#menu, #when) header :is(h1, h2) { flex: 1; font-size: 28px; font-weight: 200; line-height: 1.2; }
 #menu header h1:focus { outline: none; }
 #menu .back:not([hidden]) { margin-left: -14px; }
-#title > .back > svg:last-child { display: none; }
 #menu .body { flex: 0 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 20px 20px; }
 :is(#menu .body, #when form) :is(h2, h3) { margin: 18px 0 4px; color: var(--soft); font-size: 16px; font-weight: 500; }
 #when { overflow: auto; overscroll-behavior: contain; }
@@ -210,8 +203,8 @@ input { -webkit-user-select: text; user-select: text; }
 /* Everything in it keeps the same distance from both edges, and names beside a disk, the field, and the title of a list the one after it. */
 #search { --pad: 18px; --end: var(--pad); --line: 40px; position: fixed; left: var(--left); top: var(--high); z-index: 4; display: flex; flex-direction: column; width: 380px; max-height: calc(100dvh - var(--high) - var(--zone) - 1px); background: var(--ground); animation: drop 0.35s var(--snap); }
 #search:focus, .shelves h2:focus, #search h3:focus { outline: none; }
-/* It covers half of the title, and the other half would say nothing. Half of a number would even be wrong. */
-body:has(> #search:not([hidden])) :is(#title, .flag.near p) { visibility: hidden; }
+/* Half of a number below it would be wrong. */
+body:has(> #search:not([hidden])) .flag.near p { visibility: hidden; }
 #search > .icon { position: absolute; left: var(--pad); top: 20px; width: 20px; height: 20px; fill: currentColor; color: var(--dim); pointer-events: none; }
 #search:has(> input:focus) > .icon { color: var(--signal); }
 #search input { flex: none; display: block; width: 100%; height: 60px; padding: 0 60px 0 calc(var(--pad) + 34px); border: 0; border-bottom: 1px solid #fff; border-radius: 0; outline: 0; background: none; color: var(--ink); caret-color: var(--signal); font: 300 26px/1 var(--face), system-ui, sans-serif; }
@@ -283,72 +276,35 @@ h3 + .everything { border-top: 1px solid var(--rule); }
 }
 @keyframes drop { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 
-/* ---- the title: what this is, and the way to it ---- */
-/* `--chars` is how many letters the longest line has, and no letter is much wider than half its height. */
-/* Its parts lie on plates that touch each other. Nobody sees those on black, so the buttons begin where the words do. */
-#title { position: fixed; z-index: 1; left: calc(var(--text) + var(--left)); bottom: calc(var(--zone) + var(--above)); display: grid; justify-items: start; max-width: calc(100vw - 2 * var(--text)); pointer-events: none; }
-#title :is(button, a) { pointer-events: auto; }
-#title.nameless { visibility: hidden; }
-/* The plates and the buttons begin at one line, and the letters on the plates a little later. */
-#title > * { max-width: calc(100% + 16px); margin-left: -8px; }
-#title > :not(.act), #title .act p { padding-inline: 8px; background: var(--plate); }
-.huge { --most: 88px; padding-bottom: 10px; text-indent: -0.05em; text-wrap: balance; font-size: min(var(--most), 13vh, (100vw - 120px) / (var(--chars) * 0.55)); font-weight: 200; letter-spacing: -0.01em; line-height: 0.95; }
-.huge.long { --most: 64px; text-indent: 0; }
-#title > * { animation: enter 0.45s var(--snap); }
-@keyframes enter { from { opacity: 0; transform: translateX(-26px); } }
-#title .to { padding-block: 2px 6px; font-size: 20px; font-weight: 400; line-height: 1.2; }
-#title :is(.to + .huge, .took) { color: var(--signal); }
-/* The name stays the largest, because the ride is over. */
-#title .huge.took { --most: 32px; padding-bottom: 4px; font-size: var(--most); line-height: 1.2; text-indent: 0; }
-#title .far { max-width: min(40em, 100% + 16px); padding-block: 2px 4px; font-size: 16px; line-height: 1.5; }
-.glyph svg { display: inline-block; width: 17px; height: 17px; margin: 0 5px; fill: currentColor; vertical-align: -3px; }
-#title .glyph svg { margin-left: 0; }
-#title .far .time { white-space: nowrap; }
-#title .within { position: relative; text-decoration: underline var(--olive); text-underline-offset: 3px; }
-@media (hover: hover) { #title .within:hover { color: var(--signal); } }
-/* Only in the small box of a phone. */
-#title > .brief { display: none; }
-#title > :is(.count, .more) { color: var(--dim); }
-#title .huge > small { margin-left: 0.7em; font-size: 16px; font-weight: 400; letter-spacing: 0; white-space: nowrap; }
-/* The words about the years come and go while time runs. Their room stays, or all above them would move. No text needs more lines than this. */
-.ages body:not(.low) #title:not(.read) .far > span { display: block; min-height: 2lh; text-wrap: balance; }
-#title.read .huge { font-size: min(56px, 9vh, (100vw - 120px) / (var(--chars) * 0.55)); }
-#title.read .far { max-width: min(36em, 100% + 16px); font-size: 17px; text-wrap: pretty; }
-.act { --button: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; }
-#title .act > button { position: relative; min-height: var(--button); }
-#title .act > button:not(.go, [aria-pressed='true']) { border: 1px solid var(--edge-line); background: var(--ground); color: inherit; font-weight: 400; }
-/* To where somebody was before. */
-#title > .back { display: flex; align-items: center; gap: 9px; min-height: 40px; font-size: 16px; }
-#title > .back svg { width: 15px; height: 15px; }
-@media (hover: hover) { #title > .back:hover, #title .act > button:not(.go, [aria-pressed='true']):hover { color: var(--signal); } }
-#title .act > [data-icon] { justify-content: center; width: var(--button); height: var(--button); padding: 0; }
-#title .act > p { color: var(--dim); line-height: 2; }
-.act > button, .go { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; text-align: left; white-space: nowrap; transition: background 0.12s, color 0.12s; }
+/* ---- what one can do, and what there is to pick ---- */
+/* Two beside each other, in the same places everywhere. */
+.act { --button: 44px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0; }
+/* The last one takes the whole row if nothing stands beside it. */
+.act > :nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])) { grid-column: 1 / -1; }
+.act > button, .go { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; text-align: left; white-space: nowrap; transition: background 0.12s, color 0.12s; }
+.act > button { justify-content: center; width: auto; height: auto; min-width: 0; min-height: var(--button); padding: 4px 8px; line-height: 1.2; text-align: center; text-wrap: balance; white-space: normal; }
+.act > button:not(.go, [aria-pressed='true']) { border: 1px solid var(--edge-line); background: var(--ground); color: inherit; font-weight: 400; }
 .go { background: #fff; color: #000; font-weight: 600; }
-@media (hover: hover) { .go:hover { background: var(--signal); } }
+@media (hover: hover) { .go:hover { background: var(--signal); } .act > button:not(.go, [aria-pressed='true']):hover { color: var(--signal); } }
 /* On white, a yellow ring would not be seen. */
 .go:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
 .go[aria-disabled='true'] { background: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); color: rgb(255 255 255 / 0.4); cursor: default; }
 :is(.act > button, .go) svg { width: 20px; height: 20px; }
+.act > button:disabled { border-color: rgb(255 255 255 / 0.2); color: rgb(255 255 255 / 0.4); cursor: default; }
 .either { display: grid; }
 .either > * { grid-area: 1 / 1; }
 .either > .off { visibility: hidden; }
-#title :is(.details[aria-expanded='true'], .swarm[aria-pressed='true']) { border-color: var(--signal); background: var(--signal); color: #000; }
+.swarm[aria-pressed='true'] { background: var(--signal); color: #000; }
 /* The controls of time, for what runs by itself. */
-.runs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(var(--button), 1fr); height: var(--button); border: 1px solid var(--edge-line); background: var(--ground); }
-#title .runs > button { width: auto; height: 100%; }
-#title .runs svg { width: 20px; height: 20px; }
+.runs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: var(--button); border: 1px solid var(--edge-line); background: var(--ground); }
+.runs > button { width: auto; height: 100%; }
+.runs svg { width: 20px; height: 20px; }
 [data-icon]:is(:disabled, [aria-disabled='true']) { color: var(--olive); cursor: default; }
-#title .act > button:disabled { border-color: rgb(255 255 255 / 0.2); color: rgb(255 255 255 / 0.4); cursor: default; }
-/* A route is one sentence. Its underlined words open what can be picked instead. */
-#title h1.route { text-indent: 0; letter-spacing: -0.01em; line-height: 1.16; }
-#title h1.route .took { white-space: nowrap; }
-#title .word { text-align: inherit; letter-spacing: inherit; text-decoration: underline var(--soft) 2px; text-underline-offset: 0.16em; }
+.glyph svg { display: inline-block; width: 17px; height: 17px; margin: 0 5px 0 0; fill: currentColor; vertical-align: -3px; }
 /* Dates to go to look like the words that can be picked. */
 :is(.extreme time, .today) { text-decoration: underline var(--olive); text-underline-offset: 3px; }
-@media (hover: hover) { #title .word:hover { color: var(--signal); text-decoration-color: var(--signal); } }
 /* From the shortest way to the longest. Three lines mark both ends and today, and a yellow one what is shown. Nobody can pull it, so it does not look like a handle. */
-.reach { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); gap: 0 12px; }
+.reach { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); gap: 0 12px; margin-top: 4px; }
 .rail { position: relative; grid-column: 1 / -1; height: 42px; background: linear-gradient(#fff 0 0) 0 100% / 1px 15px, linear-gradient(#fff 0 0) 100% 100% / 1px 15px, linear-gradient(rgb(255 255 255 / 0.45) 0 0) 0 calc(100% - 7px) / 100% 1px; background-repeat: no-repeat; }
 .rail > i { position: absolute; bottom: -2px; left: calc(var(--at) * (100% - 4px)); width: 4px; height: 19px; background: var(--signal); }
 .rail > .tick { bottom: 0; left: calc(var(--at) * (100% - 1px)); width: 1px; height: 20px; background: #fff; }
@@ -363,31 +319,6 @@ h3 + .everything { border-top: 1px solid var(--rule); }
 .extreme small { color: var(--ink); font-size: 15px; }
 :is(.extreme, .extreme small, .today):is([aria-pressed='true'], [aria-pressed='true'] > small) { color: var(--signal); }
 @media (hover: hover) { .extreme:hover, .extreme:hover small, .today:hover { color: var(--signal); } }
-@media (min-width: 941px) {
-  /* The sentence, how far that is, and how far it can be are one block: what belongs together lies on plates that touch. */
-  #title.route { grid-template-columns: minmax(0, 560px) minmax(340px, 1fr); max-width: min(1240px, 100vw - 2 * var(--text)); }
-  #title.route > .back { grid-column: 1 / -1; }
-  #title h1.route { grid-column: 1 / -1; justify-self: stretch; text-wrap: wrap; font-size: min(clamp(40px, 4.7vw, 68px), 11vh); }
-  #title.route > .far { grid-area: 3 / 1; justify-self: stretch; min-height: 2lh; max-width: none; padding-top: 4px; }
-  #title.route > .far .time { display: block; color: var(--dim); white-space: normal; }
-  #title.route > .act { grid-area: 4 / 1; margin-top: 8px; }
-  #title.route > .reach { grid-area: 3 / 2 / span 2; justify-self: stretch; margin-left: 0; padding-left: 24px; }
-  /* Without dates, it is one more line about how far that is. */
-  #title.route > .reach:not(:has(.rail)) { grid-area: 4 / 1 / auto / -1; margin-left: -8px; padding-left: 8px; }
-  #title.route:not(:has(.rail)) > .far { grid-column: 1 / -1; }
-  #title.route:not(:has(.rail)) > .act { grid-area: 5 / 1 / auto / -1; }
-  #title .travel { min-width: 132px; }
-}
-/* Beside the list of speeds, there is only room for the sentence. */
-@media (min-width: 941px) and (max-width: 1400px) {
-  .open #title.route { grid-template-columns: minmax(0, 1fr); max-width: calc(100vw - var(--side) - 2 * var(--text)); }
-  .open #title.route > .reach { display: none; }
-  .open #title h1.route { font-size: min(clamp(34px, 3.6vw, 52px), 11vh); }
-}
-@media (min-width: 1401px) {
-  .open #title.route { max-width: calc(100vw - var(--side) - 2 * var(--text)); }
-  .open #title h1.route { font-size: min(3.6vw, 68px, 11vh); }
-}
 /* A small number, but wide enough to be hit. What it takes for that is not seen. Several stand together like words, so there it is only the outer ones that reach that far to the side. */
 sup { --gap: 3px; margin: 0 -9px 0 -6px; font-size: 11px; line-height: 0; }
 sup a { padding: 9px var(--gap); color: var(--soft); text-decoration: none; }
@@ -445,11 +376,14 @@ body:has(> #search:not([hidden])) #ages .flag { --from: calc(min(380px, 60vw) + 
 :is(.quiet .flag, .quiet.moves .stop:not(.waits)) { visibility: hidden; }
 .way:not(.slides) { cursor: default; }
 
-/* What is not true, while the words that say so are behind something else, or hidden. */
-#truth { position: fixed; left: var(--left); top: var(--high); z-index: 2; display: grid; align-content: center; height: var(--bar); font-size: 13px; line-height: 1.2; pointer-events: none; }
+/* What is not true, while the card that says so is shut or behind something else. It takes the place of the words of the search. */
+#truth { position: fixed; left: calc(var(--left) + 52px); right: calc(var(--right) + 128px); top: var(--high); z-index: 2; display: grid; align-content: center; height: var(--bar); font-size: 13px; line-height: 1.2; pointer-events: none; }
+body:has(#truth:not([hidden])) #find-button span { visibility: hidden; }
 
 /* ---- short messages ---- */
 #messages { position: fixed; inset: calc(var(--top) + 12px) 0 auto; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-inline: 24px; pointer-events: none; }
+/* Beside the card. */
+@media (min-width: 941px) { body:not(.shut) #messages { right: var(--side); } }
 /* All of them look the same, whatever they are about. */
 #hint, #status { max-width: 620px; padding: 9px 16px; background: var(--ground); text-align: center; text-wrap: balance; }
 #hint { transition: opacity 0.6s; }
@@ -462,7 +396,7 @@ body:has(> #search:not([hidden])) #ages .flag { --from: calc(min(380px, 60vw) + 
 #status.on { opacity: 1; }
 
 /* Nothing but space. The names are hidden by their opacity alone, because each of them says itself whether it can be seen. */
-.clean :is(#bar, #dusk, #title, #labels, #scale, #ages, #hint, #panel, #center, #away, #pivot, #craft, #north) { opacity: 0 !important; visibility: hidden; transition: opacity 0.4s, visibility 0.4s; }
+.clean :is(#bar, #dusk, #labels, #scale, #ages, #hint, #panel, #center, #away, #pivot, #craft, #north) { opacity: 0 !important; visibility: hidden; transition: opacity 0.4s, visibility 0.4s; }
 
 /* All that is left then lies where the menu was. Its word goes like those of the bar. */
 #show { position: fixed; top: var(--high); right: var(--right); z-index: 3; width: auto; min-width: 64px; height: var(--bar); background: #000; }
@@ -480,7 +414,7 @@ body:has(> #search:not([hidden])) #ages .flag { --from: calc(min(380px, 60vw) + 
 @keyframes here { 50% { outline-color: transparent; } }
 
 /* The first flight has the screen for itself, except for what makes a noise. */
-.touring :is(#bar, #dusk, #title, #scale, #ages, #messages, #panel, #center, #away) { visibility: hidden; }
+.touring :is(#bar, #dusk, #scale, #ages, #messages, #panel, #center, #away) { visibility: hidden; }
 /* Nobody can turn a view that flies by itself. */
 .touring #view { pointer-events: none; }
 #tour { position: fixed; inset: auto 0 calc(28px + var(--low)); z-index: 2; display: grid; justify-items: center; padding-inline: 20px; text-align: center; pointer-events: none; }
@@ -498,48 +432,61 @@ body:has(> #search:not([hidden])) #ages .flag { --from: calc(min(380px, 60vw) + 
 #tip { position: fixed; left: 0; top: 0; z-index: 5; padding: 4px 10px; background: #fff; color: #000; font-size: 14px; font-weight: 500; white-space: nowrap; pointer-events: none; }
 #tip kbd { margin-left: 10px; font: inherit; font-weight: 400; }
 
-/* ---- the details ---- */
-/* Below the button for the layers, which stays in use. */
-#panel { right: var(--right); top: calc(var(--top) + var(--bar)); max-height: calc(100dvh - var(--top) - var(--bar) - var(--zone) - 56px); animation: drop 0.4s var(--snap); }
+/* ---- the card ---- */
+#panel { animation: drop 0.4s var(--snap); }
+.shut #panel { display: none; }
 /* One at a time. */
 body:has(:is(#menu[open], #when:popover-open)) #panel:nth-child(n) :nth-child(n), body:has(:is(#menu[open], #when:popover-open)) #panel { visibility: hidden; }
-#panel header { padding: 17px 64px 10px 26px; }
+#panel header { flex: none; padding: 17px 64px 12px 26px; }
 #panel .body { flex: 0 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 26px 8px; }
-#panel .close { position: absolute; right: 8px; top: 6px; width: 44px; height: 44px; }
+#panel .close { position: absolute; right: 8px; top: 8px; z-index: 2; width: 44px; height: 44px; }
+/* `--chars` is how many letters the longest line has, and no letter is much wider than half its height. */
 #panel h1 { font-size: min(48px, (var(--side) - 100px) / (var(--chars) * 0.55)); font-weight: 200; letter-spacing: -0.01em; line-height: 1; text-wrap: balance; }
-#panel h1 + .kind { margin-top: 8px; }
-#panel .kind { color: var(--dim); }
-#panel dl { margin-top: 14px; }
-#panel .body > :first-child { margin-top: 0; }
-#panel dl > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 14px; padding: 7px 0; border-top: 1px solid var(--rule); }
+#panel .kind { margin-top: 6px; color: var(--dim); }
+/* A word in a line that leads somewhere, as high as its line. */
+#panel :is(.up, .within) { position: relative; color: var(--ink); text-decoration: underline var(--olive); text-underline-offset: 3px; }
+@media (hover: hover) { #panel :is(.up, .within):hover { color: var(--signal); } }
+/* What everybody asks first: one large value, and what it is. Smaller than the name, and farther from the line above than from its own words below. */
+#panel .lead { color: var(--dim); }
+#panel .lead b { display: block; padding-top: 5px; color: var(--ink); font-size: 32px; font-weight: 200; line-height: 1.15; }
+#panel .lead small { font-size: 18px; font-weight: 300; white-space: nowrap; }
+#panel .lead b sup { font-weight: 400; vertical-align: 15px; }
+#panel .far { line-height: 1.45; text-wrap: pretty; }
+#panel .far .time { display: block; color: var(--dim); }
+#panel .elapsed { color: var(--signal); font-size: 32px; font-weight: 200; line-height: 1.25; }
+#panel .elapsed small { color: var(--ink); font-size: 15px; font-weight: 400; white-space: nowrap; }
+/* The words about the years come and go while time runs. Their room stays, or all below them would move. No text needs more lines than this. */
+.ages #panel:not([data-card='guide']) .far > span { display: block; min-height: 3lh; }
+/* A route is one sentence with a line for each of its parts. Its underlined words open what can be picked instead. */
+#panel h1.route { font-size: clamp(20px, (var(--side) - 100px) / (var(--chars) * 0.52), 26px); font-weight: 300; line-height: 35px; text-wrap: wrap; white-space: pre-line; }
+#panel .route .took { color: var(--signal); white-space: nowrap; }
+.word { position: relative; text-align: inherit; letter-spacing: inherit; text-decoration: underline var(--soft) 2px; text-underline-offset: 0.16em; }
+@media (hover: hover) { .word:hover { color: var(--signal); text-decoration-color: var(--signal); } }
+#panel dl > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 14px; align-content: center; min-height: 34px; padding: 6px 0; border-top: 1px solid var(--rule); }
+/* One line of text, with or without numbers of sources, is as high as what folds. */
+#panel .key > div { min-height: 45px; }
 #panel dt { color: var(--dim); }
 #panel dd { margin-left: auto; text-align: right; }
 /* The room for a finger around the last number reaches past the edge. Here the value does, and not the number: Firefox would take the value for too wide otherwise, and give each a second line. */
 #panel dd:has(> sup:last-child) { margin-right: -9px; }
 #panel dd > sup:last-child { margin-right: 0; }
-/* A name that leads somewhere, as high as its line. */
 #panel dt button { margin: -7px 0; padding: 7px 0; color: var(--ink); text-align: left; text-decoration: underline var(--olive); text-underline-offset: 3px; }
 @media (hover: hover) { #panel dt button:hover { color: var(--signal); } }
 #panel dt small { margin-left: 8px; font-size: 13px; }
-/* What everybody asks first, and the first of these as large as a title. */
 #panel .key dd { font-size: 18px; }
-#panel .key > div:first-child { display: grid; padding: 0 0 12px; border: 0; }
-#panel .key > div:first-child dd { grid-row: 1; margin: 0; font-size: 32px; font-weight: 200; line-height: 1.1; text-align: left; }
-#panel .act { margin: 14px 0; }
-#panel .act > * { flex: 1 0 auto; justify-content: center; white-space: nowrap; }
 #panel h2 { color: var(--soft); font-size: 15px; font-weight: 500; }
 #panel h2 { margin-top: 16px; }
 #panel .swatch::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 9px; border: 2px solid var(--c); background: var(--c); }
 #panel :is(.dot, .ring)::before { border-radius: 50%; }
 #panel .ring::before { background: none; }
-#panel details .plain { width: 100%; margin: 8px 0; }
+#panel .plain { justify-content: center; width: 100%; margin: 12px 0; }
 #panel .quiet { width: 100%; min-height: 40px; border-top: 1px solid var(--rule); color: var(--dim); text-align: left; visibility: visible; }
 @media (hover: hover) { #panel .quiet:hover { color: var(--signal); } }
-#panel .note { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--rule); }
+#panel .note:where(:not(.reach > *)) { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--rule); }
 #panel .more { margin-top: 8px; }
 #panel :is(.note, .more) { font-size: 14px; }
 #panel details { border-top: 1px solid var(--rule); }
-#panel :is(dl, .note, .more) + details { margin-top: 12px; }
+#panel :is(dl:not(.key), .note, .more) + details { margin-top: 12px; }
 summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 /* A plus that turns into a minus. */
@@ -569,13 +516,13 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 .pick b { padding: 6px 8px 6px 0; font-weight: 400; line-height: 1.25; }
 .pick small { display: block; color: var(--dim); font-size: 13px; }
 .pick time { flex: none; color: var(--dim); font-size: 14px; }
-.pick[aria-pressed='true'], .pick[aria-pressed='true'] :is(small, time) { background-color: var(--signal); color: #000; }
-[data-sheet='speeds'] .pick:not([aria-pressed='true'], :hover) time { color: var(--ink); }
-[data-sheet='speeds'] .pick time { padding-left: 12px; font-size: 15px; }
-[data-sheet='speeds'] .more { margin-top: 12px; }
+.pick[aria-pressed='true'], .pick[aria-pressed='true'] :is(small, time) { background: var(--signal); color: #000; }
+/* Its edges are lines enough. */
+.pick:is([aria-pressed='true'], :hover) + .pick:not([aria-pressed='true'], :hover) { background: none; }
+[data-card='route'] .pick:not([aria-pressed='true'], :hover) time { color: var(--ink); }
+[data-card='route'] .pick time { padding-left: 12px; font-size: 15px; }
 .pick:focus-visible { outline-offset: -2px; }
 .pick[aria-pressed='true']:focus-visible { outline-color: #000; outline-offset: -4px; }
-#panel .elapsed { margin: 10px 0 2px; color: var(--signal); font-size: 36px; font-weight: 200; line-height: 1.1; }
 .plain { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border: 1px solid #fff; }
 .plain svg { width: 20px; height: 20px; }
 @media (hover: hover) { .plain:hover { border-color: var(--signal); background: var(--signal); color: #000; } }
@@ -642,17 +589,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 #menu dt { flex: none; width: 92px; color: var(--soft); }
 #menu dt svg { display: block; width: 20px; height: 20px; fill: currentColor; }
 
-@media (min-width: 941px) {
-  /* The name and what to do next stand in space, so the details do without. For screen readers they keep their heading. */
-  #panel .same { display: none; }
-  #panel h1.same { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  /* The words end before the details begin. */
-  .open #title { max-width: calc(100vw - var(--side) - 2 * var(--text)); }
-  .open #title .huge { font-size: min(var(--most), 13vh, (100vw - var(--side) - 88px) / (var(--chars) * 0.55)); }
-}
 /* Phones and small windows. */
-/* In a low window, every line less makes the row of planets larger. */
-@media (min-width: 941px) and (max-height: 700px) { .beside #title .far { max-width: none; } }
 @media (max-width: 940px) {
   .label { font-size: 13px; }
   .label::before { inset: calc(50% - 10px) 0; }
@@ -663,52 +600,49 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .ways button { flex: none; min-width: 44px; min-height: 44px; }
   .ways::after { content: ''; position: sticky; right: 0; flex: 1 0 32px; align-self: stretch; max-width: 32px; margin-left: auto; background: linear-gradient(90deg, transparent, var(--ground)); pointer-events: none; }
 }
-/* As wide as a phone: what is chosen is in a drawer at the lower edge, under the thumb, and everything but the search opens in its place. */
+/* As wide as a phone: the card is a sheet at the lower edge, under the thumb, and everything but the search opens in its place. */
 @media (max-width: 940px) and (not ((min-width: 540px) and (max-height: 500px) and (orientation: landscape))) {
-  :root { --layout: tall; --line: rgb(255 255 255 / 0.2); --text: 16px; --ruler: 52px; --in: max(16px, (100vw - 640px) / 2); --grip: 14px; }
-  #title, #menu, #when, #panel { inset: auto 0 0; width: auto; max-width: none; border: 0; border-top: 1px solid var(--line); padding: var(--grip) 0 var(--low); }
+  :root { --layout: tall; --line: rgb(255 255 255 / 0.2); --ruler: 52px; --in: max(16px, (100vw - 640px) / 2); --grip: 14px; --most: calc(100dvh - var(--top)); }
+  #menu, #when, #panel { inset: auto 0 0; width: auto; max-width: none; max-height: var(--most); border: 0; border-top: 1px solid var(--line); padding: var(--grip) 0 var(--low); animation: none; }
+  #layers-button { position: absolute; right: var(--right); top: 100%; }
   /* All of them begin with the name, where all else begins. The letters of Oxanium stand a little too high in their line. */
   :root { --drop: 0.115em; }
   :root:lang(vi) { --drop: 0px; }
-  #title { z-index: 1; grid-template-columns: auto minmax(0, 1fr) auto; justify-items: stretch; padding: var(--grip) var(--in) calc(16px + var(--low)); background: var(--ground); pointer-events: auto; touch-action: none; }
-  #title > :nth-child(n) { grid-column: 1 / -1; max-width: none; margin-left: 0; padding-inline: 0; background: none; animation-name: words; }
-  #title > h1:nth-child(n), :is(#menu, #when) header :is(h1, h2), #panel h1 { display: grid; align-content: center; min-height: 44px; padding: calc(4px + var(--drop)) 0 4px; font-size: 28px; font-weight: 300; letter-spacing: 0; line-height: 32px; text-indent: 0; text-wrap: balance; }
-  #title > h1:nth-child(n) { grid-area: 1 / 1 / auto / -1; color: inherit; font-size: min(28px, (100vw - 2 * var(--in)) / (var(--chars) * 0.55)); }
-  /* The way back is a tab on the edge of the box, on the other side of the one with the scale. So it takes no room from the name, and says where it leads. */
-  :is(#title > .back, :is(#panel, #menu, #when) .close, #menu .back):nth-child(n) { position: absolute; grid-area: auto; inset: auto auto 100% 0; z-index: 1; display: flex; align-items: center; justify-content: start; gap: 8px; width: auto; max-width: calc(100vw - var(--flag) - 8px); height: 44px; min-height: 0; margin: 0; padding: 0 14px 0 12px; background: var(--ground); box-shadow: inset -1px 1px var(--line); font-size: 14px; white-space: nowrap; transition: bottom 0.35s var(--snap); }
-  :is(:is(#panel, #menu, #when) .close, #menu .back)::after { content: attr(aria-label); }
-  body:has(#center:not([hidden])) #title > .back:nth-child(n) { max-width: calc(100vw - var(--flag) - 52px); }
-  #title > .back > span { overflow: hidden; text-overflow: ellipsis; }
-  :is(#title > .back, :is(#panel, #menu, #when) .close, #menu .back) > svg { flex: none; width: 18px; height: 18px; }
-  :is(#title > .back, :is(#panel, #menu, #when) .close, #menu .back):focus-visible { outline-offset: -4px; }
-  #menu .back[hidden]:nth-child(n) { display: none; }
-  /* Above the ruler, where that lies on the edge. */
-  :is(#title > .back, #panel > .close):nth-child(n) { bottom: calc(100% + var(--ruler)); }
-  .beside :is(#title > .back, #panel > .close):nth-child(n), :root:not(.ages) body:has(#scale.small:not(.way)) :is(#title > .back, #panel > .close):nth-child(n) { bottom: 100%; }
-  /* The flag stands in the middle then, so there is only room for the arrow. */
-  body:not(.beside):has(#scale:not(.small, .way)) #title > .back > span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
-  body:not(.beside):has(#scale:not(.small, .way)) #panel > .close::after { content: none; }
-  body:not(.beside):has(#scale:not(.small, .way)) :is(#title > .back, #panel > .close):nth-child(n) { padding-right: 12px; }
-  /* On a way, the flag moves along the whole edge. So there, the way out is a cross at the end of the first line. */
-  :is(.ages, :root:has(#scale.way)) :is(#title > .back, #panel > .close):nth-child(n) { inset: var(--grip) calc(var(--in) - 12px) auto auto; padding: 0 12px; background: none; box-shadow: none; }
-  :is(.ages, :root:has(#scale.way)) #title > .back > svg { display: none; }
-  :is(.ages, :root:has(#scale.way)) #title > .back > svg:last-child { display: block; }
-  :is(.ages, :root:has(#scale.way)) #title > .back > span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
-  :is(.ages, :root:has(#scale.way)) #panel > .close::after { content: none; }
-  :is(.ages, :root:has(#scale.way)) :is(#title > .back ~ h1, #panel h1):nth-child(n) { padding-right: 36px; font-size: min(28px, (100vw - 2 * var(--in) - 36px) / (var(--chars) * 0.55)); }
-  #title > .count { grid-area: 1 / 3; align-self: center; padding-left: 12px; }
-  #title.read > h1:nth-child(n) { grid-column-end: 3; }
+  :is(#menu, #when, #panel) header { min-height: 44px; margin: 0; padding: 0 calc(var(--in) + 44px) 8px var(--in); }
+  :is(#menu, #when, #panel) header :is(h1, h2) { display: grid; align-content: center; min-height: 44px; padding: calc(4px + var(--drop)) 0 0; font-size: 32px; font-weight: 300; letter-spacing: 0; line-height: 36px; text-wrap: balance; }
+  #panel header h1 { font-size: min(32px, (100vw - 2 * var(--in) - 44px) / (var(--chars) * 0.55)); }
+  :is(#menu, #when, #panel) .close { position: absolute; right: calc(var(--in) - 12px); top: var(--grip); z-index: 2; }
+  :is(#menu, #when, #panel) header:not(:has(.kind, .route)) { padding-bottom: 12px; }
+  #panel .kind { margin-top: 0; }
+  #panel .lead b { padding-top: 8px; font-size: 26px; font-weight: 300; line-height: 32px; }
+  #menu .back:not([hidden]) { align-self: start; margin-left: -12px; }
+  #menu .back:not([hidden]) ~ .close { display: none; }
   /* Whoever pulls takes the whole box, but this is where it looks like it. A finger can be a little lower. */
-  .grip { position: absolute; left: 0; top: 0; display: grid; justify-items: center; width: 100%; height: 26px; padding-top: 6px; }
+  .grip { position: absolute; left: 0; top: 0; z-index: 1; display: grid; justify-items: center; width: 100%; height: 26px; padding-top: 6px; }
   .grip::before { content: ''; width: 36px; height: 4px; background: rgb(255 255 255 / 0.45); }
-  #title > p.huge { padding: 0; font-size: 32px; line-height: 40px; white-space: nowrap; }
+  .grip:focus-visible { outline: none; }
+  .grip:focus-visible::before { background: var(--signal); }
+  /* Before somebody pulls it up, the card ends with its buttons, and the layers at half the height of the screen. */
+  #panel { z-index: 1; }
+  #panel:not(.whole) { max-height: min(var(--rest, 50dvh), var(--most)); }
+  #menu:not(.whole) { max-height: 50dvh; }
+  #menu.high { height: var(--most); }
+  :is(#panel, #menu):not(.whole) .body { touch-action: none; scrollbar-width: none; }
+  :is(#panel, #menu):not(.whole) .body::-webkit-scrollbar { display: none; }
+  #panel .body { padding: 0 var(--in) 16px; }
+  /* Even if there is more to read than fits, what to do next stays in view. */
+  @media (min-height: 441px) { #panel:not(.whole) .first > .act { position: sticky; bottom: 0; z-index: 1; margin: 0; padding-block: 12px; background: var(--ground); } }
+  #panel:not(.whole) .first:last-child > .act { padding-bottom: 0; }
+  /* As room after the last line, or the buttons would stand that much higher. */
+  #panel .body:has(> .first:not(:last-child)) { padding-bottom: 0; }
+  #panel .body:has(> .first:not(:last-child))::after { content: ''; display: block; height: 16px; }
+  .row #panel .body { padding-bottom: 12px; } /* Every line of the card makes the planets smaller. */
+  #panel .act { margin: 12px 0; }
+  #panel .elapsed { line-height: 40px; }
   /* Minutes and seconds are words there, and have to stand in one line with the whole time. */
-  @media (max-width: 420px) { :root:lang(vi) #title > p.huge { font-size: 25px; } }
-  #title .huge > small { font-size: 15px; }
-  /* Each part of the sentence has a line of its own, so the box is as high for every route, and each word can be hit. */
-  #title > h1.route:nth-child(n) { display: block; grid-row: auto; padding: 2px 0 4px; font-size: clamp(20px, (100vw - 2 * var(--in)) / (var(--chars) * 0.52), 26px); line-height: 35px; text-wrap: wrap; white-space: pre-line; }
-  #title.route > .reach:nth-child(n) { margin-top: 4px; }
-  /* On a low screen, space needs the room more. */
+  @media (max-width: 420px) { :root:lang(vi) #panel .elapsed { font-size: 25px; } }
+  /* Each part of the sentence has a line of its own, so the card is as high for every route, and each word can be hit. */
+  #panel header h1.route { display: block; padding: 2px 0 0; font-size: clamp(20px, (100vw - 2 * var(--in) - 44px) / (var(--chars) * 0.52), 26px); line-height: 35px; text-wrap: wrap; }
   /* Where the line has no room, its three places are three words. */
   @media (max-height: 620px) {
     .reach > .extreme { grid-row: 1 / span 2; }
@@ -719,39 +653,26 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
     .today::after { inset: -10px -14px; }
     .reach > .rail ~ .note { grid-area: 2 / 2; padding: 0; }
   }
-  #title .far:nth-child(n), #title > .more { padding: 0; font-size: 15px; line-height: 1.45; }
-  /* Room for two lines at all times, so that the box and its buttons stay where they are when a number gets a digit more. */
-  body:not(.low) #title:not(.read, .route) > .far:not(:has(+ .more)) { min-height: 2lh; }
-  /* A line of its own, or the box would change its height whenever a number gets a digit more. */
-  #title .far .time { display: block; }
-  #title :is(.act, .act p) { background: none; }
-  /* Two beside each other, so that a thumb finds them in the same places everywhere. */
-  .act, #panel .act { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  /* The last one takes the whole row if nothing stands beside it. */
-  .act > :nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])) { grid-column: 1 / -1; }
-  #title .act { margin-top: 12px; }
-  :is(#title, #panel) .act > * { justify-content: center; min-width: 0; padding: 4px 8px; line-height: 1.2; text-align: center; text-wrap: balance; white-space: normal; }
-  #title .act > .runs { padding: 0; }
+  /* Room for two lines at all times, so that the card and its buttons stay where they are when a number gets a digit more. */
+  #panel:not([data-card='guide'], [data-card='route']) .far:not(:has(+ .more)) { min-height: 2lh; }
   /* So that the longest Vietnamese ones still have one line. */
-  @media (max-width: 380px) { :is(#title, #panel) .act > * { gap: 8px; font-size: 14px; } }
-  /* Only this line, and beside it the scale. */
-  .low #title { padding-bottom: calc(10px + var(--low)); }
-  .low #title > :not(h1, .back, .grip, .brief), .low #title:not(.says) .far { display: none; }
-  :root:not(.ages) .low:not(.beside):has(#scale.small) #title > h1:nth-child(n) { padding-right: var(--flag); font-size: min(28px, (100vw - 2 * var(--in) - var(--flag)) / (var(--chars) * 0.55)); }
-  .low #title > h1.route:nth-child(n):nth-child(n) { font-size: 18px; line-height: 27px; white-space: normal; }
-  .low #title > .brief { display: block; }
-  .low #title.says .far { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-  #menu, #when, #panel { max-height: calc(100dvh - var(--top) - var(--bar) - 22px); animation: none; }
-  /* Below what they are about, which stands in the middle. */
-  #panel:not(.whole) { max-height: max(36dvh, 232px); }
-  #panel:not(.whole) .body { touch-action: none; }
+  @media (max-width: 380px) { #panel .act > button { gap: 8px; font-size: 14px; } }
+  /* Shut, only the name is left, and beside it the scale. What runs keeps its cross there. */
+  .shut #panel { display: flex; max-height: none; }
+  .shut #panel:not(.held) > header:nth-child(n) { padding-bottom: 6px; }
+  .shut #panel:not(.held) :is(.kind, .body), .shut:not(.holds) #panel:not(.held) .close { display: none; }
+  .shut #panel:not(.held) header h1:nth-child(n) { display: block; overflow: hidden; padding-right: 0; font-size: min(28px, (100vw - 2 * var(--in) - 44px) / (var(--chars) * 0.55)); line-height: 36px; text-overflow: ellipsis; white-space: nowrap; }
+  .shut #panel:not(.held) header h1.route:nth-child(n) { font-size: 17px; line-height: 20px; white-space: normal; }
+  .shut:not(.holds, .beside):has(#scale.small) #panel:not(.held) header { padding-right: calc(var(--flag) + 8px); }
+  .shut .word { pointer-events: none; }
+  /* A name of something that is not there says why, whatever somebody has closed. */
+  .shut #panel:not(.held)[data-card='absent'] .body { display: block; padding-bottom: 12px; }
+  .shut #panel:not(.held)[data-card='absent'] :is(.act, .first ~ *) { display: none; }
   /* Pulled up, they leave no gap below. Shadows, because anything else there would be something to scroll to. */
-  :is(#title, #panel) { box-shadow: 0 60px var(--ground), 0 120px var(--ground), 0 180px var(--ground), 0 240px var(--ground), 0 300px var(--ground); }
-  .drawn :is(#title, #scale, #ages, #center, #away) { visibility: hidden; }
+  :is(#menu, #when, #panel) { box-shadow: 0 60px var(--ground), 0 120px var(--ground), 0 180px var(--ground), 0 240px var(--ground), 0 300px var(--ground), 0 360px var(--ground), 0 420px var(--ground), 0 480px var(--ground), 0 540px var(--ground), 0 600px var(--ground); }
+  .drawn #panel { z-index: 3; }
+  .drawn :is(#scale, #ages, #center, #away) { visibility: hidden; }
   :is(#menu, #when, #panel) > :is(header, .grip, #moment) { touch-action: none; }
-  :is(#menu, #when) header { min-height: 44px; margin: 0; padding: 0 var(--in); }
-  #menu header .back:not([hidden]) ~ .close { display: none; }
   #menu .body { padding-inline: var(--in); }
   #when { overflow: visible; }
   #when:popover-open { display: flex; flex-direction: column; }
@@ -759,14 +680,12 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #when > form { flex: 0 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
   #when > :not(header, .grip) { margin-inline: var(--in); }
   #when > .go { width: calc(100% - 2 * var(--in)); }
-  #panel header { padding: 0 var(--in) 10px; }
-  #panel h1 { font-size: min(28px, (100vw - 2 * var(--in)) / (var(--chars) * 0.55)); }
-  #panel h1 + .kind { margin-top: 0; }
-  #panel .body { padding-inline: var(--in); }
-  /* The name is all that has to be large here. */
-  #panel .key > div:first-child { display: flex; padding: 7px 0; }
-  #panel .key > div:first-child dd { margin-left: auto; font-size: 18px; font-weight: 400; line-height: inherit; text-align: right; }
-  #panel .key > div:first-child dd:has(> sup:last-child) { margin-right: -9px; }
+  /* What lies on it changes nothing about space, which waits. */
+  #scrim { position: fixed; inset: 0; z-index: 2; background: rgb(0 0 0 / 0.6); touch-action: none; animation: words 0.3s; }
+  /* One tap leads from one of them to the next, or closes it with the button that opened it. */
+  .drawn :is(#bar, #truth) { z-index: 3; }
+  /* It hangs below the bar, where a sheet at its full height would cut it in half. */
+  .drawn:has(:is(#menu[open], #panel).whole) #layers-button { visibility: hidden; }
 
   /* The keyboard of the phone comes from below, so the field and its list begin at the upper edge. */
   #search { --pad: max(20px, (100vw - 640px) / 2); --line: 47px; inset: 0; width: auto; max-height: none; padding-top: var(--high); animation: words 0.25s; }
@@ -786,6 +705,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   :is(#scale, #ages, #center) { z-index: 2; }
   :is(#scale, #ages) { bottom: var(--drawer); height: var(--ruler); --way: moves; transition: bottom 0.35s var(--snap); }
   .stop { top: 15px; height: 32px; font-size: 13px; }
+  .stop span { translate: 0 var(--drop); }
   .moves .tape, .moves .ticks, .moves .stop { transition: opacity 0.24s; }
   .moves .tape { clip-path: inset(0); transition: clip-path 0.24s var(--snap), opacity 0.24s; }
   .moves .flag p { transition: translate 0.24s var(--snap), height 0.24s, background 0.24s, color 0.24s; }
@@ -795,20 +715,16 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .small .tape { clip-path: inset(0 0 0 calc(100% - var(--flag))); }
   .small .track { pointer-events: none; }
   .small .flag p { height: 44px; background: var(--ground); box-shadow: inset 1px 1px var(--line); color: #fff; translate: calc(50vw - var(--flag) / 2) 59px; }
-  .low .small .flag p { background: none; box-shadow: none; translate: calc(50vw - var(--flag) / 2) 118px; }
+  .shut:not(.holds, :has(#panel.held)) .small .flag p { background: none; box-shadow: none; translate: calc(50vw - var(--flag) / 2) 114px; }
   /* It goes on beyond both edges, so it sinks into the dark there, and an arrow points that way. */
   .moves::before, .moves::after { content: ''; position: absolute; inset: 0 auto 0 0; z-index: 1; width: 80px; pointer-events: none; transition: opacity 0.2s;
-    background: linear-gradient(to bottom right, transparent 50%, #fff 51%) 4px 23px / 6px 6px no-repeat, linear-gradient(to top right, transparent 50%, #fff 51%) 4px 29px / 6px 6px no-repeat, linear-gradient(90deg, #000 12px, transparent); }
+    background: linear-gradient(to bottom right, transparent 50%, #fff 51%) 4px 25px / 6px 6px no-repeat, linear-gradient(to top right, transparent 50%, #fff 51%) 4px 31px / 6px 6px no-repeat, linear-gradient(90deg, #000 12px, transparent); }
   .moves::after { left: auto; right: 0; scale: -1 1; }
   :is(.small, .lowest)::before, :is(.small, .highest)::after { opacity: 0; }
   .stop.waits { z-index: 2; }
   .beside #scale { visibility: hidden; }
   /* The row has no layers but its names, which stand there. */
   .beside #layers-button { display: none; }
-
-  /* In the place of the words of the search, for as long as something is open. */
-  #truth { left: calc(var(--left) + 52px); right: calc(var(--right) + 128px); }
-  body:has(#truth:not([hidden])) #find-button span { visibility: hidden; }
 
   /* The date belongs to the clock beside it, which leads to the way back to today. */
   #away { left: auto; right: calc(var(--right) + 128px); translate: none; background: none; }
@@ -817,31 +733,28 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   #now { display: none; }
   /* Below this width, there is no room for the words of the search beside it. */
   @media (max-width: 420px) { body:has(#away:not([hidden])) #find-button span { visibility: hidden; } }
-  /* A tab on the edge of whatever lies below it. With the ruler folded up, its flag and this are one tab on the edge of the box. */
+  /* A tab on the edge of the card. With the ruler folded up, its flag and this are one tab. */
   #center { right: 0; bottom: calc(var(--drawer) + var(--ruler)); box-shadow: inset 1px 1px var(--line); animation: rise 0.25s var(--snap); transition: bottom 0.35s var(--snap), right 0.35s var(--snap); }
   .beside #center, :root:not(.ages) body:has(#scale.small) #center { bottom: var(--drawer); }
-  @media (min-height: 421px) { :root:not(.ages) body:not(.low, .beside):has(#scale.small) #center { right: var(--flag); } }
+  @media (min-height: 441px) { :root:not(.ages) body:not(.shut:not(.holds, :has(#panel.held)), .beside):has(#scale.small) #center { right: var(--flag); } }
   /* Beside the button for the layers, and above whatever is open. */
   #messages { padding-inline: 70px; }
   .drawn #messages { z-index: 5; }
+  /* At full height, it would stand on the name. What has just happened may. */
+  body:has(:is(#menu[open], #panel).whole) #hint { display: none; }
 
   /* A phone whose page somebody has enlarged to twice its size. Then there is less room than any phone has. */
   @media (max-width: 299px) {
     #find-button span, #time small, #center > small { display: none; }
     /* Below the bar, where only the button for the layers stands. */
     #away { top: var(--top); right: calc(var(--right) + 64px); }
-    .low .small { visibility: hidden; }
-    /* Twice, so that it counts for more than the rules above. */
-    :root:root .low:not(.beside):has(#scale.small) #title > h1:nth-child(n) { overflow: hidden; padding-right: 0; font-size: max(18px, min(28px, (100vw - 64px) / (var(--chars) * 0.55))); text-overflow: ellipsis; white-space: nowrap; }
-    .act, #panel .act { grid-template-columns: 1fr; }
+    .shut .small { visibility: hidden; }
+    .shut:not(.holds, .beside):has(#scale.small) #panel:not(.held) header { padding-right: var(--in); }
+    .act { grid-template-columns: 1fr; }
   }
-  @media (max-height: 420px) {
-    #title { overflow: auto; max-height: calc(100dvh - var(--top)); }
+  @media (max-height: 440px) {
     #when { overflow: auto; }
-    /* What scrolls would cut off a tab. */
-    :is(#title > .back, #when .close):nth-child(n) { position: static; grid-area: auto / 1 / auto / -1; margin-left: -12px; box-shadow: none; }
-    #title > h1:nth-child(n) { grid-row: auto; }
-    body:not(.low) #scale { visibility: hidden; }
+    body:not(.shut) #scale { visibility: hidden; }
     :root body #center { bottom: var(--drawer); }
   }
   .tour { font-size: 16px; }
@@ -849,9 +762,9 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 @keyframes words { from { opacity: 0; } }
 @keyframes rise { from { clip-path: inset(100% 0 0); } to { clip-path: inset(0); } }
 
-/* A window that is wide and low, like one enlarged to 200%: words on the left, and the object on the right. */
+/* A window that is wide and low, like one enlarged to 200%. */
 @media (min-width: 540px) and (max-width: 940px) and (max-height: 500px) and (orientation: landscape) {
-  :root { --layout: flat; --text: 20px; --bar: 44px; --ruler: 48px; --above: 52px; --side: clamp(280px, 42vw, 360px); }
+  :root { --layout: flat; --bar: 44px; --ruler: 48px; --side: clamp(280px, 42vw, 360px); }
   #search { --pad: 20px; width: min(340px, 60vw); }
   #search input { height: 48px; font-size: 20px; }
   #search > .icon { top: 14px; }
@@ -860,38 +773,28 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   :is(#menu, #when) header :is(h1, h2) { font-size: 24px; }
   #time > button { gap: 5px; padding: 0 2px; }
   #time small { font-size: 14px; }
-  #menu, #when { max-height: calc(100dvh - var(--top) - var(--zone)); }
-  #title { max-width: calc(var(--side) - 20px); }
-  #title .huge { font-size: min(46px, 14vh, (var(--side) - 40px) / (var(--chars) * 0.55)); }
-  #title.read .huge { font-size: min(28px, (var(--side) - 40px) / (var(--chars) * 0.55)); }
-  #title :is(.far, .read .far) { font-size: 14px; line-height: 1.45; }
+  #menu, #when, #panel { max-height: calc(100dvh - var(--top) - var(--zone) - 44px); }
+  #panel header { padding: 10px 56px 8px 20px; }
+  #panel .body { padding: 0 20px 8px; }
+  #panel .close { top: 2px; }
+  #panel h1 { font-size: min(30px, (var(--side) - 90px) / (var(--chars) * 0.55)); }
+  #panel h1.route { font-size: 20px; line-height: 28px; }
+  #panel .lead b { padding-top: 2px; font-size: 24px; font-weight: 300; }
+  #panel .elapsed { font-size: 26px; }
+  #panel .far { font-size: 14px; }
   /* Of the closest and the farthest, there is only room for the dates. */
-  #title h1.route { font-size: 20px; }
-  #title.route > .far { max-width: none; min-height: 0; font-size: 13px; }
   .reach > .rail, .reach:has(.rail) > .note, .reach .extreme small { display: none; }
   .extreme:last-child { grid-column: 3; }
   .extreme { min-height: 0; padding: 0; }
-  #title .huge.long { font-size: min(30px, (var(--side) - 40px) / (var(--chars) * 0.55)); }
-  .ages body:not(.low) #title:not(.read) .far > span { min-height: 3lh; }
-  /* Beside the title, which can reach up to the bar. */
-  #messages { left: calc(var(--left) + var(--side)); padding-inline: 8px 70px; }
-  #title .act { --button: 38px; gap: 6px; margin-top: 6px; font-size: 14px; }
-  #title .act > button { gap: 8px; padding-inline: 11px; }
-  /* The text of a stop can be higher than the screen, and what leads on stays in view. */
-  #title:is(.read, .route) { max-height: calc(100dvh - var(--top) - var(--zone) - 76px); margin-left: -8px; padding-left: 8px; overflow: auto; overscroll-behavior: contain; pointer-events: auto; }
-  #title:is(.read, .route) .act { position: sticky; bottom: 0; }
-  #title.route .act { padding-top: 6px; background: var(--ground); }
-  #title.route > .far .time { display: none; }
-  #panel { left: var(--left); right: auto; top: var(--top); max-height: calc(100dvh - var(--top) - var(--zone)); }
-  #panel header { padding: 10px 56px 8px 20px; }
-  #panel .body { padding: 0 20px 8px; }
-  #panel .close { right: 8px; top: 2px; }
-  #panel h1 { font-size: min(36px, (var(--side) - 90px) / (var(--chars) * 0.55)); }
+  .act { --button: 38px; gap: 6px; margin: 8px 0; font-size: 14px; }
+  /* The text can be higher than the screen, and what leads on stays in view. Any lower, it would cover the distance. */
+  @media (min-height: 381px) { #panel .first > .act { position: sticky; bottom: 0; z-index: 1; margin: 0; padding-block: 8px; background: var(--ground); } }
   /* The row needs the width, so its words lie flat below it. */
-  .row #title { max-width: calc(100vw - 40px); }
-  .row #title > :not(.far) { display: none; }
-  .row #title .far { max-width: none; font-size: 13px; }
-  .row.open #title { left: calc(var(--side) + var(--left) + 20px); bottom: calc(var(--zone) + 48px); max-width: calc(100vw - var(--side) - 60px); }
+  .row #panel:not(.whole) { inset: auto 0 calc(var(--zone) + 46px); display: block; width: auto; border-width: 1px 0 0; padding: 4px 52px 4px 20px; font-size: 13px; line-height: 1.4; animation: none; }
+  .row #panel:not(.whole) :is(header, .body, .first) { display: contents; }
+  .row #panel:not(.whole) header > :not(.kind) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .row #panel:not(.whole) :is(.kind, .far) { display: inline; margin-right: 0.4em; font-size: inherit; line-height: inherit; }
+  body:not(.shut, .row) #messages { right: var(--side); }
   #tour { bottom: max(8px, var(--low)); padding-inline: 130px; }
   #tour-line { font-size: 17px; }
   #tour-more { font-size: 14px; }
@@ -905,13 +808,11 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
 }
 @media (pointer: coarse) {
   .label { height: 44px; margin-top: -22px; line-height: 44px; }
+  /* They stand in lines of text. */
+  .word::after { content: ''; position: absolute; inset: -4px -11px; }
   /* Smaller to the eye than to the finger. */
-  /* They stand in lines of text. Small, the box opens first. */
-  #title .word { position: relative; }
-  #title .word::after { content: ''; position: absolute; inset: -4px -11px; }
-  .low #title .word { pointer-events: none; }
-  #title .act > button::after, #center::after { content: ''; position: absolute; inset: -5px 0; }
-  #title .within::after { content: ''; position: absolute; inset: -12px -8px; }
+  .act > button::after, #center::after { content: ''; position: absolute; inset: -5px 0; }
+  #panel :is(.up, .within)::after { content: ''; position: absolute; inset: -12px -8px; }
   /* A finger needs more room between them. */
   sup { --gap: 5px; }
   sup a { padding-block: 14px; }
@@ -922,7 +823,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* The rings let through what is behind the canvas, and that has to stay black. */
   #view { background: #000; forced-color-adjust: none; }
   /* What lies on black space keeps its colors. Elsewhere, plates are gone that say what is on. */
-  #title, #scale, #ages, #labels, #north, #messages, #tour, #bar, #show, #center, #away { forced-color-adjust: none; color: #fff; }
+  #scale, #ages, #labels, #north, #messages, #tour, #bar, #show, #center, #away { forced-color-adjust: none; color: #fff; }
   .swatch::before { forced-color-adjust: none; }
   summary::after { forced-color-adjust: none; color: CanvasText; }
   .switch i { border: 1px solid; }
@@ -932,10 +833,14 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .years input::-moz-range-thumb { background: Highlight; }
   .switch i::before { forced-color-adjust: none; background: CanvasText; }
   .switch[aria-checked='true'] i::before { background: Highlight; }
-  #found [aria-selected='true'], .ways button[aria-pressed='true'], .looks [aria-pressed='true'], .pick[aria-pressed='true'], .entry[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  #found [aria-selected='true'], .ways button[aria-pressed='true'], .swarm[aria-pressed='true'], .looks [aria-pressed='true'], .pick[aria-pressed='true'], .entry[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   @media (hover: hover) { :is(.entry, .shelf):hover { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
   .entry[aria-current] small, .pick[aria-pressed='true'] :is(small, time) { background: none; color: inherit; }
   #search > .icon { color: CanvasText; }
+  /* These lie on a sheet, and the one behind it has to make space darker in any case. */
+  .grip::before { forced-color-adjust: none; background: CanvasText; }
+  .shut:not(.holds) .small .flag p { color: CanvasText; }
+  #scrim { forced-color-adjust: none; }
 }
 /* Asked for in the settings of the system. */
 @media (prefers-reduced-transparency: reduce) {

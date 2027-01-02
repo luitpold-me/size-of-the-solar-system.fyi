@@ -30,7 +30,7 @@ test('far from everything, signs point to the Sun and Earth and lead back into v
   await frames(page)
   await expect(signs(page)).toHaveCount(0)
   // Where the probe is described.
-  await expect(page.locator('#title')).toBeFocused()
+  await expect(page.locator('#panel')).toBeFocused()
   await expect(title(page)).toHaveText('New Horizons')
   for (const id of ['sun', 'newhorizons'] as const) expect((await place(page, id)).visible, id).toBe(true)
 })
@@ -41,7 +41,7 @@ test('signs stay away where something else is in view', async ({ page }) => {
     await goTo(page, id)
     // Up close, nothing else would be in view.
     if (id === 'webb') {
-      await page.locator('#title .path').click()
+      await page.locator('#panel .path').click()
       await frames(page)
     }
     // In so small a window, the details leave no room beside a long name, and things would lie behind it.
@@ -103,7 +103,7 @@ test.describe('on a phone', () => {
         expect(sign.x, view).toBeGreaterThanOrEqual(0)
         expect(sign.x + sign.width, view).toBeLessThanOrEqual(360)
         expect(sign.y, view).toBeGreaterThan(48)
-        expect(sign.y + sign.height, view).toBeLessThan((await page.locator('#title').boundingBox())!.y)
+        expect(sign.y + sign.height, view).toBeLessThan((await page.locator('#panel').boundingBox())!.y)
         return sign
       }
       await unfold(page)
@@ -114,7 +114,7 @@ test.describe('on a phone', () => {
       expect(body.radius, id).toBeGreaterThan(10)
       expect(body.x + body.radius < close.x || body.x - body.radius > close.x + close.width || body.y + body.radius < close.y || body.y - body.radius > close.y + close.height, id).toBe(true)
       await unfold(page)
-      await page.locator('#title .path').click()
+      await page.locator('#panel .path').click()
       await frames(page)
       const { x, y, width, height } = await fits(`path of ${id}`)
       // It does not lie on the marks around the probe.

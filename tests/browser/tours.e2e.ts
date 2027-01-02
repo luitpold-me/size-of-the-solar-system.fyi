@@ -17,7 +17,7 @@ const goTo = async (page: Page, id: BodyId) => {
   await frames(page)
 }
 const back = (page: Page) => page.getByRole('button', { name: 'Back', exact: true })
-const stop = (page: Page) => page.locator('#title .count')
+const stop = (page: Page) => page.locator('#panel .count')
 const toTour = (page: Page) => page.getByRole('button', { name: 'Back to the tour' })
 const next = (page: Page) => page.getByRole('button', { name: 'Next' })
 
@@ -86,7 +86,7 @@ test('a tour goes from stop to stop by keyboard, and ends at the whole system', 
   await tour(page, 'How big is it?')
   await expect(title(page)).toHaveText('Earth and the Moon')
   await expect(stop(page)).toHaveText('1 of 8')
-  await expect(page.locator('#title')).toBeFocused()
+  await expect(page.locator('#panel')).toBeFocused()
   await expect(back(page)).toBeDisabled()
   // Safari only stops at buttons with Option, or after a change of its settings.
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
@@ -94,7 +94,7 @@ test('a tour goes from stop to stop by keyboard, and ends at the whole system', 
   for (const name of ['The Sun', 'Jupiter', 'Neptune', 'Up and down', 'Voyager 1', 'The heliosphere', 'The Oort cloud']) {
     await page.keyboard.press('Enter')
     await expect(title(page)).toHaveText(name)
-    await expect(page.locator('#title .go')).toBeFocused()
+    await expect(page.locator('#panel .go')).toBeFocused()
   }
   await expect(page.locator('.label', { hasText: 'Oort cloud' })).toBeVisible()
   await page.keyboard.press('Enter')
@@ -174,7 +174,9 @@ test('a stop shows only what its text is about', async ({ page }) => {
   await start(page)
   const shown = () => page.locator('.label.seen').allTextContents()
   await tour(page, 'How big is it?')
-  await expect(title(page)).toHaveText('Earth and the Moon')
+  // It starts at once, but without a graphics card, the first picture of Earth can take a minute in Chromium, and the page answers nothing until then.
+  test.slow()
+  await expect(title(page)).toHaveText('Earth and the Moon', { timeout: 120_000 })
   await frames(page, 20)
   await expect.poll(async () => (await shown()).sort()).toEqual(['Earth', 'Moon'])
   await next(page).click()
@@ -214,7 +216,7 @@ test('a tour survives what somebody does in between', async ({ page }) => {
   // Before its launch, there is no Voyager 1. The way back leads to the present.
   await page.evaluate(() => window.app.setTime(-12000))
   await expect(title(page)).toHaveText('Voyager 1')
-  await expect(page.locator('#title')).toContainText('Go to')
+  await expect(page.locator('#panel')).toContainText('Go to')
   await toTour(page).click()
   await expect(stop(page)).toHaveText('6 of 8')
   expect(await now(page)).toBeGreaterThan(9000)
@@ -327,11 +329,11 @@ test.describe('on a phone', () => {
       await tour(page, name)
       for (let i = 0; i < stops; i++) {
         await frames(page, 3)
-        const box = (await page.locator('#title').boundingBox())!
+        const box = (await page.locator('#panel').boundingBox())!
         expect(box.y + box.height, `${name}, stop ${i + 1}`).toBeCloseTo(640, 0)
-        expect(await page.locator('#title').evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]), `${name}, stop ${i + 1}`).toEqual([0, 0])
+        expect(await page.locator('#panel').evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]), `${name}, stop ${i + 1}`).toEqual([0, 0])
         expect(box.y, `${name}, stop ${i + 1}`).toBeGreaterThan(640 * 0.29)
-        await page.locator('#title .go').tap()
+        await page.locator('#panel .go').tap()
       }
       await expect(title(page)).toHaveText('Solar System')
     })

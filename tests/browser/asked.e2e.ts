@@ -38,7 +38,7 @@ test.describe('on a small phone', () => {
     const names = page.locator('.label.seen')
     await expect(names).toHaveCount(10)
     await frames(page, 20)
-    const edge = (await page.locator('#title').boundingBox())!.y
+    const edge = (await page.locator('#panel').boundingBox())!.y
     for (const box of await names.evaluateAll((all) => all.flatMap((el) => [el, ...el.querySelectorAll('small')]).map((el) => { const { left, right, top, bottom } = el.getBoundingClientRect(); return { left, right, middle: (top + bottom) / 2, text: el.textContent } }))) {
       expect(box.left, box.text!).toBeGreaterThanOrEqual(0)
       expect(box.right, box.text!).toBeLessThanOrEqual(360)
@@ -61,7 +61,7 @@ for (const [language, width, height] of [['en', 900, 420], ['vi', 900, 420], ['e
       const box = (el: Element, cut = 0) => { const { left, right, top, bottom } = el.getBoundingClientRect(); return { left: left + 6, right: right - 6, top: top + cut, bottom: bottom - cut, text: el.textContent } }
       // A name is 30 px high for the finger, and its letters are not.
       const names = [...document.querySelectorAll('.label.seen')].flatMap((el) => [box(el, 8), ...[...el.querySelectorAll('small')].map((el) => box(el, 2))])
-      const rest = [...document.querySelectorAll('#title > *, #layers-button, #bar')].filter((el) => el.checkVisibility()).map((el) => box(el))
+      const rest = [...document.querySelectorAll('#panel, #layers-button, #bar')].filter((el) => el.checkVisibility()).map((el) => box(el))
       const meet = (a: typeof names[0], b: typeof names[0]) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
       return names.flatMap((a, i) => [...names.slice(i + 1), ...rest].filter((b) => meet(a, b)).map((b) => `${a.text} on ${b.text}`))
     })
@@ -73,8 +73,8 @@ test('the search knows the Enterprise, and Earth turns to where it stands', asyn
   await start(page)
   await search(page, 'enterprise')
   await expect(title(page)).toHaveText('Enterprise')
-  await expect(page.locator('#title')).toContainText('so it is not on this map')
-  await expect(page.locator('#title sup a')).toHaveCount(2)
+  await expect(page.locator('#panel')).toContainText('so it is not on this map')
+  await expect(page.locator('#panel sup a')).toHaveCount(2)
   // It has no address of its own, and the link is that of Earth.
   await expect(page).toHaveURL(/\/earth\/$/)
   const off = () => page.evaluate(async () => {
@@ -92,7 +92,7 @@ test('the search knows the Enterprise, and Earth turns to where it stands', asyn
   expect(await off()).toBeGreaterThan(5)
   await page.keyboard.press('r')
   await expect.poll(off).toBeLessThan(1)
-  await page.getByRole('button', { name: 'Back to Earth' }).click()
+  await page.locator('#panel .up').click()
   await expect(title(page)).toHaveText('Earth')
   // It is a step of its own.
   await search(page, 'enterprise')
@@ -193,6 +193,8 @@ test.describe('as an app', () => {
       await expect(page.locator('#menu .steps')).toContainText('Add to Home Screen')
       await page.locator('#menu .back').tap()
       await expect(line(page)).toBeFocused()
+      await page.locator('#menu .close').tap()
+      await expect(page.locator('#menu')).toBeHidden()
     })
   })
 

@@ -102,10 +102,9 @@ test('after a press with the mouse, too, letters go into the field', async ({ pa
   await page.keyboard.press('/')
   await expect(field(page)).toBeFocused()
   await expect(field(page)).toHaveValue('')
-  // The title lies half below it, so it waits.
-  await expect(page.locator('#title')).toBeHidden()
+  // The card stays beside it.
+  await expect(page.locator('#panel')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.locator('#title')).toBeVisible()
   // Back to where somebody has come from.
   const link = page.getByRole('button', { name: 'Moons with a known orbit' })
   await link.focus()
@@ -294,12 +293,14 @@ test.describe('on a phone', () => {
       last.onclose!(new Event('close'))
       return open.size
     })
-    // After the first step, the gesture still belongs to the search, and after the second one to the browser again.
+    // After the first step, the gesture still belongs to the search, after the second one to the card, and then to the browser again.
     expect(await back()).toBe(1)
     await expect(shelf(page, 'borders')).toBeVisible()
-    expect(await back()).toBe(0)
+    expect(await back()).toBe(1)
     await expect(page.locator('#search')).toBeHidden()
     await expect(title(page)).toHaveText('Solar System')
+    expect(await back()).toBe(0)
+    await expect(page.locator('body.shut')).toHaveCount(1)
     // A key outside of the search does the same, and only once.
     await page.locator('#find-button svg').tap()
     await shelf(page, 'borders').tap()

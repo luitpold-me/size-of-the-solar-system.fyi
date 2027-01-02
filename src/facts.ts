@@ -474,6 +474,8 @@ export interface Fact {
   source: SourceId[]
   /** What everybody asks first. */
   main?: boolean
+  /** For the two that stand below the name: the first one large, with these words below it, and the second only as these words. */
+  lead?: string
   /** Whom the label names. */
   to?: BodyId
   /** The list of what the value counts. */
@@ -1331,8 +1333,8 @@ function starFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fa
   const far = system.distance(id, 'earth', t)
   const off = (far / LY_KM) * error
   const out: Fact[] = [
-    { label: tr('From Earth'), value: `${formatFar(far, id, system)}${all ? ` (${trillions(far)})` : ''}`, source: [measured], main: true },
-    { label: tr('The light we see left it'), value: yearLeft(id, t, system), source: [measured, 'light'], main: true },
+    { label: tr('From Earth'), value: `${formatFar(far, id, system)}${all ? ` (${trillions(far)})` : ''}`, source: [measured], main: true, lead: `${tr('From Earth')}.` },
+    { label: tr('The light we see left it'), value: yearLeft(id, t, system), source: [measured, 'light'], main: true, lead: tr`The light we see left it ${yearLeft(id, t, system)}.` },
     { label: tr('Constellation'), value: figureOf(`figure-${star.con.toLowerCase()}`)!.name, source: [star.numbers ? 'roman1987' : 'hyg'] },
     { label: tr('Brightness from Earth'), value: brightness(star), source: [star.seen ?? 'hyg'] },
     ...heatOf(id, all),
@@ -1356,8 +1358,8 @@ function starFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fa
 const farFacts = (id: BodyId, t: number, system: SolarSystem): Fact[] => {
   const { measured } = straightOf(id, system)
   return [
-    { label: tr('From Earth'), value: formatFar(system.distance(id, 'earth', t), id, system), source: [measured], main: true },
-    { label: tr('The light we see left it'), value: yearLeft(id, t, system), source: [measured, 'light'], main: true },
+    { label: tr('From Earth'), value: formatFar(system.distance(id, 'earth', t), id, system), source: [measured], main: true, lead: `${tr('From Earth')}.` },
+    { label: tr('The light we see left it'), value: yearLeft(id, t, system), source: [measured, 'light'], main: true, lead: tr`The light we see left it ${yearLeft(id, t, system)}.` },
   ]
 }
 
@@ -1385,9 +1387,9 @@ function closeStarFacts(id: BodyId, t: number, system: SolarSystem, all: boolean
   const next = start + Math.ceil((t - start) / days) * days
   const source = [from[0]]
   return [
-    { label: tr`From ${hole}`, value: formatKm(length(curve.position(t)), 3), source, main: true, to: info(id).parent },
+    { label: tr`From ${hole}`, value: formatKm(length(curve.position(t)), 3), source, main: true, lead: `${tr`From ${hole}`}.`, to: info(id).parent },
     { label: tr('Speed around it'), value: tr`${formatSpeed(speed, 3)}, ${sig((speed / C_KM_S) * 100, 2)}% of the speed of light`, source: [...source, 'light'], main: true },
-    { label: tr('One orbit'), value: tr`${sig(days / 365.25, 3)} years`, source, main: true },
+    { label: tr('One orbit'), value: tr`${sig(days / 365.25, 3)} years`, source, main: true, lead: tr`One orbit takes ${tr`${sig(days / 365.25, 3)} years`}.` },
     { label: tr('When closest'), value: formatKm(half * (1 - e), 3), source, main: true },
     { label: tr('Next time closest'), value: next > RANGE.end ? tr('After 2100') : tr`In ${new Date(toUnix(next) * 1000).getUTCFullYear()}`, source, main: true },
     { label: tr('When farthest'), value: formatKm(half * (1 + e), 3), source },
@@ -1427,14 +1429,14 @@ function lowFacts(id: BodyId, t: number, system: SolarSystem, all: boolean): Fac
     return [...(from ? [{ label: tr('Set free from'), value: info(from).name, source: ['celestrak'] } as Fact] : one.launch ? [{ label: tr('Launched'), value: tr`${one.launch.year}, launch ${one.launch.number} of that year`, source: ['celestrak'] } as Fact] : []), { label: tr('Number in the catalog'), value: String(one.number), source: ['celestrak'] }]
   }
   return [
-    { label: tr('Above the ground'), value: formatKm(Math.round(height)), source: [...from, 'pck'], main: true },
+    { label: tr('Above the ground'), value: formatKm(Math.round(height)), source: [...from, 'pck'], main: true, lead: `${tr('Above the ground')}.` },
     ...(far - close > 1000 ? [
       { label: tr('At its closest'), value: tr`About ${formatKm(close - wide, 2)}`, source: from, main: true },
       { label: tr('At its farthest'), value: tr`About ${formatKm(far - wide, 3)}`, source: from, main: true },
     ] : []),
     ...(stands ? [{ label: tr('Stays above the equator at'), value: standsAt(id, t, system), source: [...from, 'pck'], main: true } as Fact] : []),
     { label: tr('Speed around Earth'), value: formatSpeed(length(sets.flight(t)), 3), source: from, main: true },
-    { label: tr('One orbit takes'), value: formatDuration(Math.round(86400 / turns)), source: from, main: true },
+    { label: tr('One orbit takes'), value: formatDuration(Math.round(86400 / turns)), source: from, main: true, lead: tr`One orbit takes ${formatDuration(Math.round(86400 / turns))}.` },
     { label: tr`By car at ${CAR.speed}`, value: roughly(height / CAR.kmS), source: [data, CAR.source], main: true },
     { label: tr('Tilt to the equator'), value: `${sig(tilt, tilt < 1 ? 1 : 3)}°`, source: from },
     ...(all ? [{ label: tr('Light needs'), value: lightTime(height), source: [data, 'light'] } as Fact] : []),
@@ -1463,6 +1465,7 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
     add(...fact)
     out.at(-1)!.main = true
   }
+  const lead = (words = `${out.at(-1)!.label}.`) => { out.at(-1)!.lead = words }
   const parent = system.around(id, t)
   const low = setsOf(id, system)
   if (low) return lowFacts(id, t, system, all)
@@ -1470,19 +1473,26 @@ export function facts(id: BodyId, t: number, system: SolarSystem, all = true): F
   /** Where the positions are from. */
   const places: SourceId[] = then && toUnix(t) * 1000 >= Date.parse(`${then.from} UTC`) ? [then.by, 'horizons'] : ['horizons']
   if (parent) (parent === 'earth' ? addMain : add)(tr`From ${called(parent)}`, formatKm(system.distance(id, parent, t)), ...places)
+  if (parent === 'earth') lead()
   /** Astronomers count in au, most others do not. */
   const far = (label: string, km: number, au: boolean, main: boolean) => (main ? addMain : add)(label, `${formatKm(km)}${all && au ? ` (${formatAu(km)})` : ''}`, ...places, ...(all ? ['au' as const] : []))
   if (id !== 'sun' && (all || !parent || isProbe(id))) far(tr('From the Sun'), system.distance(id, 'sun', t), true, id === 'earth')
   // The same way as on the light ride: from surface to surface.
   if (id === 'earth') {
+    lead()
     // Light that leaves in the last minutes of 2099 arrives after the data ends.
     const aim = system.aimLight(id, t, outlineOf(id))
     addMain(tr('Sunlight needs'), aim ? tr`${formatDuration(aim.seconds)}, from surface to surface` : tr('No data'), ...places, 'light')
+    if (aim) lead(tr`Sunlight needs ${formatDuration(aim.seconds)}, from surface to surface.`)
   }
   else {
     const d = system.distance(id, 'earth', t)
-    if (parent !== 'earth') far(tr('From Earth'), d, d > 1e7, true)
+    if (parent !== 'earth') {
+      far(tr('From Earth'), d, d > 1e7, true)
+      lead()
+    }
     addMain(tr('Light needs'), lightTime(d), ...places, 'light')
+    lead(tr`Light needs ${lightTime(d)}.`)
     addMain(tr`By car at ${CAR.speed}`, roughly(d / CAR.kmS), ...places, CAR.source)
   }
   const speed = id === 'sun' || !(all || isProbe(id)) ? null : system.speed(id, t, parent)

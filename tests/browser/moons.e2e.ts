@@ -27,7 +27,7 @@ test('small moons are dots at their true places, and open their card', async ({ 
   // The picture gets darker below the icons.
   await page.addStyleTag({ content: '#dusk { display: none }' })
   await frames(page)
-  const free = (await spots(page, 'saturn')).filter(({ x, y }) => x > 80 && x < 1000 && y > 60 && y < 440)
+  const free = (await spots(page, 'saturn')).filter(({ x, y }) => x > 80 && x < 800 && y > 60 && y < 680)
   expect(free.length).toBeGreaterThan(60)
   // They come a few at a time, which takes longer on a busy computer. The clock is paused, so their places stay.
   await expect.poll(async () => {
@@ -46,7 +46,7 @@ test('a moon is only shown for the years JPL has data for', async ({ page }) => 
   await start(page)
   await page.evaluate(() => window.app.select('daphnis'))
   await expect(title(page)).toHaveText('Daphnis')
-  await expect(page.locator('#title')).toContainText('JPL’s data for Daphnis ends in January 2018.')
+  await expect(page.locator('#panel')).toContainText('JPL’s data for Daphnis ends in January 2018.')
   await openDetails(page)
   await expect(page.locator('#panel dl')).toHaveCount(0)
   await page.click('#panel .go')
@@ -58,7 +58,7 @@ test('a moon whose data ends leaves the view at its planet, also after a jump to
   const link = (time: string) => `/#at=daphnis&view=top&km=1e6&turn=0,90&time=${time}&speed=86400&card=daphnis`
   await page.goto(link('2018-01-12T00:00:00Z'))
   await page.waitForFunction(() => window.app?.places.length)
-  await expect(page.locator('#title')).toContainText('JPL’s data for Daphnis ends in January 2018.')
+  await expect(page.locator('#panel')).toContainText('JPL’s data for Daphnis ends in January 2018.')
   const stays = async () => {
     await expect(title(page)).toHaveText('Daphnis')
     expect(await page.evaluate(() => window.app.camera.height)).toBeLessThan(2e6)
@@ -69,7 +69,7 @@ test('a moon whose data ends leaves the view at its planet, also after a jump to
   await page.goto(link('2015-01-01T00:00:00Z'))
   await expect(title(page)).toHaveText('Daphnis')
   await page.keyboard.press('n')
-  await expect(page.locator('#title')).toContainText('JPL’s data for Daphnis ends in January 2018.')
+  await expect(page.locator('#panel')).toContainText('JPL’s data for Daphnis ends in January 2018.')
   await expect(page.locator('#clock time')).toContainText(String(new Date().getUTCFullYear()))
   await stays()
 })
@@ -83,7 +83,7 @@ test('after a jump in time, all small moons are back within a second', async ({ 
   await frames(page, 60)
   await page.evaluate(() => window.app.setTime(-15000))
   await frames(page, 60)
-  const seen = (await spots(page, 'saturn')).filter(({ x, y }) => x > 80 && x < 1000 && y > 90 && y < 440)
+  const seen = (await spots(page, 'saturn')).filter(({ x, y }) => x > 80 && x < 800 && y > 90 && y < 680)
   const light = await brightness(page, seen.map(({ x, y }) => [x, y]))
   expect(light.filter((v) => v > 60).length / light.length).toBeGreaterThan(0.95)
 })

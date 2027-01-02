@@ -9,7 +9,7 @@ test.use({ music: true, storageState: settings() })
 /** The years of all moments on the line. */
 const MOMENTS = [...data.passes, ...data.peaks].map(([, years]) => years)
 const flag = (page: Page) => page.locator('#ages .flag b')
-const words = (page: Page) => page.locator('#title p').first()
+const words = (page: Page) => page.locator('#panel .first p').first()
 const clock = (page: Page) => page.locator('#clock time')
 const line = (page: Page) => page.getByRole('slider', { name: 'Time among the stars' })
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -29,7 +29,7 @@ test('on a phone, it still says that places are calculated while something cover
   await expect(page.locator('#ages .flag')).toHaveText(/calculated/)
   for (const button of ['#layers-button', '#time-button']) {
     await page.locator(button).click()
-    await expect(page.locator('#title')).toBeHidden()
+    await expect(page.locator('#panel')).toBeHidden()
     await expect(page.locator('#truth')).toBeVisible()
     await expect(page.locator('#truth')).toHaveText('Calculated from how the stars move today.')
   }
@@ -89,13 +89,13 @@ test('the name stays the same whatever the year, also for the way back, and the 
     await page.locator('#ages .stop', { hasText: text }).click({ force: true })
     await expect(flag(page)).toHaveText(text === '+100,000' ? '100,000 years from now' : '1 million years ago')
     await expect(page.locator('#ages .flag small')).toHaveText('calculated')
-    await expect(page.locator('#title h1')).toHaveText('Stars over time')
-    await expect(page.locator('#title')).toHaveAttribute('aria-label', 'Stars over time')
-    await expect(page.locator('#title')).toHaveAccessibleDescription(text === '+100,000' ? /100,000 years from now ?calculated$/ : /1 million years ago ?calculated$/)
+    await expect(page.locator('#panel h1')).toHaveText('Stars over time')
+    await expect(page.locator('#panel')).toHaveAttribute('aria-label', 'Stars over time')
+    await expect(page.locator('#panel')).toHaveAccessibleDescription(text === '+100,000' ? /100,000 years from now ?calculated$/ : /1 million years ago ?calculated$/)
   }
   await search(page, 'sirius')
   await expect(title(page)).toHaveText('Sirius')
-  await page.locator('#title > .back').click()
+  await page.locator('#panel > .close').click()
   await expect(title(page)).toHaveText('Stars over time')
 })
 
@@ -237,7 +237,6 @@ test('the card of a star says where it is by then, and keeps the values of today
   await expect(page.locator('#panel').getByRole('button', { name: 'Send a flash' })).toHaveCount(0)
   // Escape closes one thing after the other, and the timeline comes last.
   await page.keyboard.press('Escape')
-  await page.keyboard.press('Escape')
   await expect(title(page)).toHaveText('Stars over time')
   await expect(flag(page)).toHaveText('1 million years from now')
   await page.keyboard.press('Escape')
@@ -327,7 +326,7 @@ test('a tour through the years survives a new start of the page, and waits while
 test('the card of a star goes along when the timeline opens', async ({ page }) => {
   await start(page, 'free')
   await search(page, 'betelgeuse')
-  await expect(words(page)).toContainText('from Earth')
+  await expect(words(page)).toContainText('From Earth')
   await search(page, 'stars over time')
   await expect(flag(page)).toHaveText('Today', { timeout: 30000 })
   await expect(title(page)).toHaveText('Betelgeuse')
@@ -351,10 +350,10 @@ test('where a star is, and when it is closest, is only said if that is known', a
 
 test('a player leads from moment to moment, also from a star, and keeps the keyboard at both ends', async ({ page }) => {
   await openAt(page, 4_600_000)
-  const player = page.locator('#title').getByRole('group', { name: 'Moments' })
+  const player = page.locator('#panel').getByRole('group', { name: 'Moments' })
   await expect(player.getByRole('button')).toHaveCount(3)
   // How fast time runs is a matter of the time.
-  await expect(page.locator('#title').getByRole('button', { name: 'Backward' })).toHaveCount(0)
+  await expect(page.locator('#panel').getByRole('button', { name: 'Backward' })).toHaveCount(0)
   await player.getByRole('button', { name: 'The next moment' }).focus()
   await page.keyboard.press('Enter')
   await expect(flag(page)).toHaveText('4.84 million years from now')
@@ -546,7 +545,7 @@ for (const [language, width, height] of [['en', 360, 640], ['vi', 360, 640], ['v
       await openAt(page, 0)
       /** Goes to some years, and says how high the title and the words in it are there, and what they say. */
       const look = (all: number[]) => page.evaluate(async (all) => {
-        const [found, box] = [[] as { title: number; words: number; says: string }[], document.querySelector<HTMLElement>('#title')!]
+        const [found, box] = [[] as { title: number; words: number; says: string }[], document.querySelector<HTMLElement>('#panel')!]
         const today = Date.now() / 86400000 - 10957.5
         for (const years of all) {
           window.app.setTime(today + years * 365.25)
@@ -576,7 +575,7 @@ for (const [language, width, height] of [['en', 360, 640], ['vi', 360, 640], ['v
 test('while time runs, the words only change for something that can be read', async ({ page }) => {
   await openAt(page, 70_000)
   await expect(words(page)).toHaveText('Brightest star in the sky: Sirius.')
-  await page.locator('#title').evaluate((el) => {
+  await page.locator('#panel').evaluate((el) => {
     const said: string[] = Object.assign(window, { said: [] }).said
     new MutationObserver(() => { const says = el.querySelector('.far')!.textContent!; if (says !== said.at(-1)) said.push(says) }).observe(el, { childList: true, characterData: true, subtree: true })
   })
@@ -619,7 +618,7 @@ test.describe('on a phone', () => {
     const box = (await plate.boundingBox())!
     expect(Math.abs(box.x + box.width / 2 - 180)).toBeLessThan(2)
     // All of the drawer is below the line.
-    for (const el of await page.locator('#title .act > *').all()) {
+    for (const el of await page.locator('#panel .act > *').all()) {
       const { x, width, y, height } = (await el.boundingBox())!
       expect(x).toBeGreaterThanOrEqual(0)
       expect(x + width).toBeLessThanOrEqual(360)
@@ -641,7 +640,7 @@ test('leaving with open details works, and leads to the picked date', async ({ p
       await page.keyboard.press('Enter')
     }
     await expect(flag(page)).toBeHidden()
-    await expect(page.locator('#panel')).toBeHidden()
+    await expect(title(page)).not.toHaveText('Stars over time')
     await expect(clock(page)).toContainText(leave === 'Now' ? String(new Date().getUTCFullYear()) : 'Mar 14, 1985')
   }
 })
@@ -662,7 +661,7 @@ test('whoever goes on through time does not get the words of a stop that they ha
     arrive()
     await page.waitForFunction(() => window.app.complete, null, { timeout: 30000 })
     await frames(page, 6)
-    await expect(page.locator('#title')).not.toContainText('Gliese 710 is')
+    await expect(page.locator('#panel')).not.toContainText('Gliese 710 is')
     await expect(clock(page)).toHaveText(text)
     await context.close()
   }

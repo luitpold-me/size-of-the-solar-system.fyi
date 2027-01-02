@@ -57,8 +57,8 @@ export const encode = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 *
  * places. These are in km from its center: toward the Sun along the rings, sideways, and north.
  */
 export async function look(page: Page, planet: BodyId, date: string, high: number, turned: number, heightKm: number, night = false, rings = true) {
-  // The brightened shadows, the lines, and the Milky Way would mix with what is measured here. `night` brings back the first, `rings` is whether faint ones are brightened.
-  await page.addInitScript((own) => localStorage.setItem('settings', JSON.stringify({ intro: false, ...own, orbits: false, band: false })), { night, rings })
+  // The brightened shadows, the lines, the Milky Way, and the darker corners would mix with what is measured here. `night` brings back the first, `rings` is whether faint ones are brightened.
+  await page.addInitScript((own) => localStorage.setItem('settings', JSON.stringify({ intro: false, ...own, orbits: false, band: false, corners: false })), { night, rings })
   await start(page, 'free')
   await page.addStyleTag({ content: 'body > :not(main), main > :not(canvas) { opacity: 0 !important }' })
   await page.evaluate((t) => window.app.setTime(t), (Date.parse(`${date}T00:00Z`) - Date.UTC(2000, 0, 1, 12)) / 864e5)

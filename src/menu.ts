@@ -56,13 +56,13 @@ const PICTURE: Switch[] = [
 ]
 const MUSIC: Switch = { keys: ['music'], name: tr('Music'), text: tr('One album for the solar system, and another for everything beyond.') }
 const SOUNDS: Switch = { keys: ['sound'], name: tr('Sounds'), text: tr('For controls, light that arrives, and the first flight. Space is silent.') }
-const REVERSE: Switch = { keys: ['reverseX', 'reverseY'], name: tr('Turn the other way'), text: tr('When you drag in the 3D view or on a ride.') }
+const REVERSE: Switch = { keys: ['reverseX', 'reverseY'], name: tr('Invert look'), text: tr('Inverts the X and Y axes when you turn the camera.') }
 /** Only for a real keyboard. Those who control the computer by voice can switch the keys off. */
 const KEY_SWITCH: Switch = { keys: ['keys'], name: tr('Keyboard shortcuts'), text: tr('Off, letters, digits, and signs do nothing.') }
 
 const MOD = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'
 const KEYS: [string, string][] = [
-  ['1 2 3', tr('Seen from above, tilted, and in 3D')], ['4', tr('Sizes side by side')], [tr('Drag'), tr('Turn around what you hold, or move the map')], [tr('Scroll'), tr('Zoom toward the pointer')], [tr('Click beside'), tr('Close the details, then let go')],
+  ['1 2 3', tr('Seen from above, tilted, and in 3D')], ['4', tr('Sizes side by side')], [tr('Drag'), tr('Turn around what you hold, or move the map')], [tr('Scroll'), tr('Zoom toward the pointer')], [tr('Click beside'), tr('Close the panel, then let go')],
   [tr('Right drag'), tr('Slide, also Shift and drag')], [tr('Ctrl drag'), tr('Look around in place')],
   ['W A S D', tr('Fly, with Shift for more speed')], ['Q E', tr('Fly down and up, or turn the tilted view')], [tr('Arrows'), tr('Move or turn')], ['+ −', tr('Zoom, like the ruler at the bottom')],
   ['H', tr('Whole system')], ['G', tr('Whole galaxy')], [`/ ${MOD} K`, tr('Find an object')], ['L', tr('Ride the light')], ['F', tr('Flash of light from what is in focus')], ['M', tr('Music on and off')], ['C', tr('Share this view')], ['U', tr('Nothing but space')], [tr('Space'), tr('Pause')], [', .', tr('Backward, forward')], ['Page Up Page Down', tr('Next moment and the one before, on the line of the years')], ['N', tr('Back to today')], ['T', tr('Time, and other dates')], ['V', tr('Layers, or what you see')], ['R', tr('Center the view')], ['Esc', tr('Close, let go, or open this menu')],
@@ -71,7 +71,7 @@ const KEYS: [string, string][] = [
 const BOX = tr('The box below')
 const boxed = () => getComputedStyle(document.documentElement).getPropertyValue('--layout') === 'tall'
 const GESTURES: [string, string][] = [
-  [tr('Tap a name'), tr('Go there')], [tr('Tap it again, or beside it'), tr('Let go of it')], [tr('One finger'), tr('Turn around the object, or move the map')], [tr('Pinch'), tr('Zoom to the object, or to the closest one')], [tr('Double tap'), tr('Zoom in')],
+  [tr('Tap a name'), tr('Go there')], [tr('Tap it again'), tr('Close or open its card')], [tr('Tap beside it'), tr('Close its card, then let go')], [tr('One finger'), tr('Turn around the object, or move the map')], [tr('Pinch'), tr('Zoom to the object, or to the closest one')], [tr('Double tap'), tr('Zoom in')],
   [tr('Two fingers'), tr('Slide or turn')], [tr('Scale'), tr('Touch it and slide to zoom')], [BOX, tr('Pull it up for details, and down for space')], [tr('Center'), tr('Back to the object, upright')],
 ]
 
@@ -247,7 +247,7 @@ export class Menu {
       to('Tours', tr('Take a tour'), tr('Short trips with a few words')),
       this.line('light', tr('Ride the light'), tr('Travel at the speed of light'), () => this.on.light()),
       this.line('row', tr('Compare sizes'), tr('All planets and Pluto, side by side'), () => this.on.sizes()),
-      this.line('route', tr('Plan a route'), tr('How long it takes to walk to Uranus'), () => this.on.route()),
+      this.line('route', tr('Directions'), tr('How long it takes to walk to Uranus'), () => this.on.route()),
       this.line('ages', tr('Stars over time'), tr('Watch them move for millions of years'), () => this.on.travel()),
       node('h2', '', tr('General')),
       this.line('share', tr('Share this view'), '', () => this.on.share()), to('Controls'), to('Feedback'),
@@ -271,7 +271,7 @@ export class Menu {
     const text = tr('Opens like an app, also without a connection')
     const el = way !== 'button' ? this.line('install', words, text, () => this.go('Install'), true) : this.line('install', words, text, async () => {
       await install()
-      // The line may have done its work, and whoever used the keyboard goes on from the title.
+      // The line may have done its work, and whoever used the keyboard goes on from the card.
       if (this.open && this.section === null) this.go(null)
     }, true)
     el.dataset.section = 'Install'
@@ -454,7 +454,7 @@ export class Menu {
       node('p', '', tr('Have fun getting lost out there! Luit')),
       node('h2', '', tr('What you see')),
       node('p', '', tr('The years from 1950 to 2100, and for the stars, five million years into the past and into the future. The clock shows your local time, and dates in the texts are UTC. Only “Sizes” leaves out the distances.')),
-      node('p', '', tr('Dots, names, and lines are only guides. A line shows where an object has just been, and its whole path once you point at it or pick it. They are white, and yellow for what people built; the dots of the Milky Way are explained in its details. The objects themselves have their true colors, except spacecraft: their colors were chosen by artists, or are missing. Where a moon moves too fast to follow, you see an even ring instead.')),
+      node('p', '', tr('Dots, names, and lines are only guides. A line shows where an object has just been, and its whole path once you point at it or pick it. They are white, and yellow for what people built; the dots of the Milky Way are explained on its card. The objects themselves have their true colors, except spacecraft: their colors were chosen by artists, or are missing. Where a moon moves too fast to follow, you see an even ring instead.')),
       node('p', '', tr('Some things cannot be shown as they are, like the glow around the Sun or a night side. Pick an object to read what was changed.')),
       node('h2', '', tr('Take it along')),
       node('p', '', tr('After the first visit, this also works without a connection. Places you have not been to have less detailed maps, and spacecraft you have not been close to cannot be seen up close. The menu of most browsers can put it on your home screen or among your apps.')),

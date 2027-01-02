@@ -10,7 +10,7 @@
 #labels .film-out * { visibility: hidden; }
 #scale { opacity: var(--film-ruler); }
 #bar { opacity: var(--film-bar); }
-:is(#title, #panel) { opacity: var(--film-title); }
+#panel { opacity: var(--film-title); }
 #messages, #center, #pivot, #tip, #away, #dusk { display: none !important; }
 
 #film { position: fixed; inset: 0; z-index: 9; pointer-events: none; }

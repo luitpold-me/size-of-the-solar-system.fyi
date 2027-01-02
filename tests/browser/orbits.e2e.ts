@@ -26,18 +26,18 @@ test('the ISS is found, is seen up close first, and its path leads to Earth', as
   await expect(title(page)).toHaveText('ISS')
   await expect.poll(() => page.evaluate(() => window.app.camera.height)).toBeLessThan(0.2)
   await openDetails(page)
-  await expect(page.locator('#panel .body > dl')).toContainText('Above the ground')
-  await page.locator('#title .path').click()
+  await expect(page.locator('#panel .first')).toContainText('Above the ground')
+  await page.locator('#panel .path').click()
   await expect.poll(() => page.evaluate(() => window.app.camera.height)).toBeGreaterThan(1e4)
   await expect(title(page)).toHaveText('ISS')
-  await page.locator('#title .path').click()
+  await page.locator('#panel .path').click()
   await expect.poll(() => page.evaluate(() => window.app.camera.height)).toBeLessThan(0.2)
 })
 
 test('a station grows: its card leads to the days on which something new arrived', async ({ page }) => {
   await open(page, link(TODAY, 'mir'))
-  await expect(page.locator('#title')).toContainText('burned up')
-  await page.locator('#title .go').click()
+  await expect(page.locator('#panel')).toContainText('burned up')
+  await page.locator('#panel .go').click()
   await openDetails(page)
   const moments = page.locator('#panel').getByRole('button', { name: /Spektr/ })
   if (!(await moments.isVisible())) await page.locator('#panel summary', { hasText: 'Moments' }).click()
@@ -50,7 +50,7 @@ test('a station grows: its card leads to the days on which something new arrived
 test('two weeks after the last measurement, only the orbits are left, and half a year later nothing', async ({ page }) => {
   await open(page, link(TODAY, 'iss'))
   await page.evaluate((t) => window.app.setTime(t), measured + 40)
-  await expect(page.locator('#title')).toContainText('Its place on the orbit is only known here until')
+  await expect(page.locator('#panel')).toContainText('Its place on the orbit is only known here until')
   await openDetails(page)
   await expect(page.locator('#panel')).toContainText('without its place on it')
   // How the orbits turn until then depends on the last measurement, and not every name has room beside the words.
@@ -66,7 +66,7 @@ test('two weeks after the last measurement, only the orbits are left, and half a
   await other.click()
   await expect(title(page)).toHaveText(name)
   await page.evaluate((t) => window.app.setTime(t), measured + 200)
-  await expect(page.locator('#title')).toContainText('only known here until')
+  await expect(page.locator('#panel')).toContainText('only known here until')
   await expect(page.locator(label('Hubble orbit'))).toBeHidden()
 })
 
@@ -80,13 +80,13 @@ test('from the planets side by side, what is missing on a date says so', async (
     await page.keyboard.type(name)
     await page.keyboard.press('Enter')
     await expect(title(page)).toHaveText(name)
-    await expect(page.locator('#title')).toContainText(why)
+    await expect(page.locator('#panel')).toContainText(why)
   }
   // After its end, the way leads to another date than before its start.
-  await expect(page.locator('#title .go')).toHaveText('Go to November 1997')
+  await expect(page.locator('#panel .go')).toHaveText('Go to November 1997')
   await page.evaluate(() => window.app.setTime(Date.UTC(2030, 0, 1) / 864e5 - 10957.5))
-  await expect(page.locator('#title')).toContainText('burned up')
-  await expect(page.locator('#title .go')).toHaveText('Go to August 2017')
+  await expect(page.locator('#panel')).toContainText('burned up')
+  await expect(page.locator('#panel .go')).toHaveText('Go to August 2017')
 })
 
 test('a link opens the card of what circles Earth, also on a date without data', async ({ page }) => {
@@ -115,7 +115,7 @@ test('orbits around Earth go with the option for lines and in the far view', asy
   await expect(page.locator(label('ISS orbit'))).toBeHidden()
 })
 
-const swarm = (page: Page) => page.locator('#title .swarm')
+const swarm = (page: Page) => page.locator('#panel .swarm')
 const status = (page: Page) => page.locator('#status')
 
 test('the button beside Earth’s name shows all satellites, and each has a card and a link', async ({ page }) => {
@@ -170,7 +170,7 @@ test('the wheel over a dot keeps Earth in the middle, and what the pointer has p
   await expect.poll(met).toBe(0)
 })
 
-test('by keyboard, the search switches them on and finds one by its name, and a button leads back to Earth', async ({ page }) => {
+test('by keyboard, the search switches them on and finds one by its name, and the line below the name leads to Earth', async ({ page }) => {
   await start(page)
   await search(page, 'satellites around')
   await expect(status(page)).toContainText('active satellites. The dots show')
@@ -178,7 +178,7 @@ test('by keyboard, the search switches them on and finds one by its name, and a 
   await expect(swarm(page)).toHaveAttribute('aria-pressed', 'true')
   await search(page, 'calsphere 1')
   await expect(title(page)).toHaveText('CALSPHERE 1')
-  await page.locator('#title').getByRole('button', { name: 'Back to Earth' }).click()
+  await page.locator('#panel').getByRole('button', { name: 'Earth', exact: true }).click()
   await expect(title(page)).toHaveText('Earth')
 })
 
@@ -259,7 +259,7 @@ test.describe('orbits from today', () => {
     await open(page, `/#at=iss&view=free&km=0.15&turn=45,20&time=${new Date((measured + 21 + 10957.5) * DAY).toISOString()}&card=iss&paused`)
     await expect(title(page)).toHaveText('ISS')
     expect(await page.evaluate(() => window.app.camera.height)).toBeLessThan(1)
-    await expect(page.locator('#title')).toContainText('above the ground')
+    await expect(page.locator('#panel')).toContainText('Above the ground')
   })
 
   test('without them, or with damaged ones, those that came along are used', async ({ page }) => {

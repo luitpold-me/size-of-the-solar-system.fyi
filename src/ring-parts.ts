@@ -234,10 +234,10 @@ const sharedUnit = (first: string, second: string) => {
   return first.endsWith(unit) ? first.slice(0, -unit.length) : first
 }
 /** An oval ring is narrowest where it is closest to its planet. */
-export function ringWidth({ faint, from, to, says }: RingPart) {
+export function ringWidth({ faint, from, to, says }: RingPart, about = (width: string) => tr`About ${width}`) {
   const less = faint && !says ? closer(faint.outer) - closer(faint.inner) : 0
   const size = (km: number) => formatSize(km, 3)
-  return says && faint?.name === 'F' ? tr`About ${formatSize(to - from, 2)}` : range(size(to - from - less), size(to - from + less))
+  return says && faint?.name === 'F' ? about(formatSize(to - from, 2)) : range(size(to - from - less), size(to - from + less))
 }
 
 export function ringFacts(part: RingPart): Fact[] {
