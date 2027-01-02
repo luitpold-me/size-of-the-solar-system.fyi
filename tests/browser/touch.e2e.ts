@@ -196,7 +196,8 @@ for (const mode of ['top', 'free'] as const) {
       expect(await page.evaluate(() => window.app.chosen), where).toBe('saturn')
       await frames(page, 60)
       const moved = await place(page, 'saturn')
-      await tap(where === 'beside' ? at : [moved.x, moved.y])
+      // With its card closed, it stands lower, and its moons with it.
+      await tap(where === 'beside' ? await emptyPoint(page) : [moved.x, moved.y])
       if (where === 'on it') {
         await expect(page.locator('body'), where).not.toHaveClass(/\bshut\b/)
         expect(await page.evaluate(() => window.app.chosen), where).toBe('saturn')

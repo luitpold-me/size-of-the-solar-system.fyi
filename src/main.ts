@@ -4134,8 +4134,8 @@ async function start() {
   const standing = { on: '', high: 0 }
   function boxHeight() {
     // The menu and lists lie on everything else, which waits where it is.
-    const box = [$('#menu'), when].find((el) => el.offsetHeight > 0 && scrim.hidden) ?? panelBox
-    if (isHeld() || sheet) return standing.high
+    const box = [$('#menu'), when].find((el) => el.offsetHeight > 0) ?? panelBox
+    if (isHeld() || sheet || !scrim.hidden) return standing.high
     const on = `${box.id} ${stand} ${named} ${posed}`
     // Without its slide, which only moves what is drawn.
     const high = box.offsetHeight
