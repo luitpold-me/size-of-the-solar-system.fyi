@@ -615,14 +615,14 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   :is(#menu, #when, #panel) header:not(:has(.kind, .route)) { padding-bottom: 12px; }
   #panel .kind { margin-top: 0; }
   #panel .lead b { padding-top: 8px; font-size: 26px; font-weight: 300; line-height: 32px; }
-  #menu .back:not([hidden]) { margin-left: -12px; }
+  #menu .back:not([hidden]) { align-self: start; margin-left: -12px; }
   #menu .back:not([hidden]) ~ .close { display: none; }
   /* Whoever pulls takes the whole box, but this is where it looks like it. A finger can be a little lower. */
   .grip { position: absolute; left: 0; top: 0; z-index: 1; display: grid; justify-items: center; width: 100%; height: 26px; padding-top: 6px; }
   .grip::before { content: ''; width: 36px; height: 4px; background: rgb(255 255 255 / 0.45); }
   .grip:focus-visible { outline: none; }
   .grip:focus-visible::before { background: var(--signal); }
-  /* Before somebody pulls it up, the card ends with its buttons, and the menu at half the height of the screen. */
+  /* Before somebody pulls it up, the card ends with its buttons, and the layers at half the height of the screen. */
   #panel { z-index: 1; }
   #panel:not(.whole) { max-height: min(var(--rest, 50dvh), var(--most)); }
   #menu:not(.whole) { max-height: 50dvh; }
@@ -661,7 +661,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   .shut #panel { display: flex; max-height: none; }
   .shut #panel:not(.held) > header:nth-child(n) { padding-bottom: 6px; }
   .shut #panel:not(.held) :is(.kind, .body), .shut:not(.holds) #panel:not(.held) .close { display: none; }
-  .shut #panel:not(.held) header h1:nth-child(n) { display: block; overflow: hidden; padding-right: 0; font-size: 28px; line-height: 36px; text-overflow: ellipsis; white-space: nowrap; }
+  .shut #panel:not(.held) header h1:nth-child(n) { display: block; overflow: hidden; padding-right: 0; font-size: min(28px, (100vw - 2 * var(--in) - 44px) / (var(--chars) * 0.55)); line-height: 36px; text-overflow: ellipsis; white-space: nowrap; }
   .shut #panel:not(.held) header h1.route:nth-child(n) { font-size: 17px; line-height: 20px; white-space: normal; }
   .shut:not(.holds, .beside):has(#scale.small) #panel:not(.held) header { padding-right: calc(var(--flag) + 8px); }
   .shut .word { pointer-events: none; }
