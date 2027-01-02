@@ -628,6 +628,7 @@ details > :not(summary) { min-height: 0; overflow: hidden; }
   /* As room after the last line, or the buttons would stand that much higher. */
   #panel .body:has(> .first:not(:last-child)) { padding-bottom: 0; }
   #panel .body:has(> .first:not(:last-child))::after { content: ''; display: block; height: 16px; }
+  .row #panel .body { padding-bottom: 12px; } /* Every line of the card makes the planets smaller. */
   #panel .act { margin: 12px 0; }
   #panel .elapsed { line-height: 40px; }
   /* Minutes and seconds are words there, and have to stand in one line with the whole time. */
