@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { BodyId } from '../src/bodies.ts'
 import type { Vec3 } from '../src/ephemeris.ts'
-import { FAINT_RINGS, outerOf, ringPlane, ringZero, turnedBy, type FaintRing } from '../src/faint-rings.ts'
+import { FAINT_RINGS, dustLight, outerOf, ringPlane, ringZero, rockLight, turnedBy, type FaintRing } from '../src/faint-rings.ts'
 import { bodyAxes } from '../src/rotation.ts'
 import { add, dot, orbitKm, radiusOf, scale, sub } from '../src/system.ts'
 import { fromUnix } from '../src/time.ts'
@@ -27,7 +27,26 @@ function drawn(planet: BodyId, name: string, t: number) {
 }
 const off = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180)
 
-describe('the rings of Jupiter, Uranus and Neptune', () => {
+describe('faint rings', () => {
+  // Hedman and Stark 2015: from the side of the Sun to half a degree beside it, the dust of the G ring gets more than a thousand times brighter.
+  test('dust is brightest against the Sun, rocks with the Sun behind the camera', () => {
+    expect(dustLight(0)).toBeCloseTo(1, 5)
+    for (let degrees = 60; degrees < 179; degrees++) expect(dustLight(((degrees + 1) * Math.PI) / 180), `${degrees}°`).toBeGreaterThan(dustLight((degrees * Math.PI) / 180))
+    expect(dustLight((179.5 * Math.PI) / 180)).toBeGreaterThan(1000)
+    expect(rockLight(0)).toBe(1)
+    expect(rockLight((170 * Math.PI) / 180)).toBeLessThan(0.001)
+  })
+
+  // The star of the opacity data went behind the F ring at 170.97°, where its two strands were 139,851 and 139,946 km from
+  // Saturn. The orbit comes from other papers.
+  test('the oval F ring is where Cassini saw a star pass behind it', () => {
+    const f = ring('saturn', 'F')
+    const [, closer] = f.inner as readonly [number, number]
+    const from = ((170.97 - (turnedBy(f, 282_027_472 / 86_400)! * 180) / Math.PI) * Math.PI) / 180
+    const e = closer / f.peak!
+    expect(Math.abs((f.peak! * (1 - e * e)) / (1 + e * Math.cos(from)) - 139_900)).toBeLessThan(20)
+  })
+
   test.each([['jupiter', 4, 0], ['uranus', 13, 0], ['neptune', 5, 3]] as const)('%s has %i rings and %i arcs, all outside of it', (planet, count, arcs) => {
     const { rings } = FAINT_RINGS[planet]!
     expect(rings.filter((r) => !r.arc)).toHaveLength(count)

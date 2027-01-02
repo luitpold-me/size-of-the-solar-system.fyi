@@ -4,10 +4,11 @@ import { info, isStar, type BodyId } from './bodies.ts'
 import { borderOf } from './borders.ts'
 import { figureOf } from './figures.ts'
 import { groupOf } from './groups.ts'
+import { ringPartOf } from './ring-parts.ts'
 import { vistaOf } from './vistas.ts'
 import { tr } from './words.ts'
 
-export type ShelfId = 'planets' | 'moons' | 'craft' | 'small' | 'stars' | 'figures' | 'galaxy' | 'borders'
+export type ShelfId = 'planets' | 'moons' | 'craft' | 'small' | 'stars' | 'figures' | 'galaxy' | 'borders' | 'rings'
 
 /** Some things that belong together, best known first. */
 export interface Part {
@@ -49,6 +50,7 @@ export const SHELVES: Shelf[] = [
   ]),
   shelf('moons', 'Moons', 'All moons', 'moons, satellites', PLANETS_WITH_MOONS.map((id): Sort =>
     [id, id === 'earth' ? 'Moon of Earth' : `Moons of ${info(id).key}`, (x) => isMoon(x) && parentOf(x) === id])),
+  shelf('rings', 'Rings', 'All rings', 'rings, ring systems', (['saturn', 'jupiter', 'uranus', 'neptune'] as const).map((id): Sort => [id, `Rings of ${info(id).key}`, (x) => ringPartOf(x.id)?.planet === id])),
   shelf('craft', 'Spacecraft', 'All spacecraft', 'space probes, probes, missions', [['craft', 'Spacecraft', (x) => lookOf(x) === 'probe']]),
   shelf('small', 'Asteroids and belts', 'All asteroids and belts', 'asteroids, belts', [
     ['belts', 'Belts and swarms', (x) => groupOf(x.id) !== undefined],

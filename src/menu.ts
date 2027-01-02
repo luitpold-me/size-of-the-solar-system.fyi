@@ -14,7 +14,7 @@ import { language, locale, tr, type Language } from './words.ts'
 const touch = () => matchMedia('(pointer: coarse)').matches
 
 /** What people can switch, the language if they picked one, units and clock, how loud the music is, and whether the first flight is still to come. Kept in this browser only. */
-const DEFAULTS = { language: '' as '' | Language, units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, orbits: true, satellites: false, probes: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, dust: true, corners: true, faint: true, poles: false, trails: false, figures: false, /** Whether the cards show all values. They have a button for it. */ details: false }
+const DEFAULTS = { language: '' as '' | Language, units: 'metric' as 'metric' | 'us', clock: 'h23' as 'h23' | 'h12', volume: musicConfig.defaultVolume as number, music: true, intro: true, night: true, rings: true, orbits: true, satellites: false, probes: true, reverseX: false, reverseY: false, keys: true, sound: true, names: true, dots: true, belts: true, borders: true, band: true, dust: true, corners: true, faint: true, poles: false, trails: false, figures: false, /** Whether the cards show all values. They have a button for it. */ details: false }
 export type Settings = typeof DEFAULTS
 const KEY = 'settings'
 const BASE = import.meta.env.BASE_URL
@@ -49,6 +49,7 @@ const LAYERS: Switch[] = [
 const TRAILS: Switch = { keys: ['trails'], name: tr('Trails of the stars'), text: tr('Lines behind them that show where they came from.') }
 const PICTURE: Switch[] = [
   { keys: ['night'], name: tr('Brighten night sides'), text: tr('Off, they are black.') },
+  { keys: ['rings'], name: tr('Brighten faint rings'), text: tr('Off, they are as dark as they really are.') },
   { keys: ['faint'], name: tr`${FAINT_STARS.count.toLocaleString(locale)} faint stars`, text: tr('They light up once you leave for the stars. They take 2.4 MB, so they stay away if your browser saves data.') },
   { keys: ['band'], name: tr('Glow of the Milky Way'), text: tr('The light of 1.7 billion faint stars, brighter than the eye sees it. In the 3D view, near the Sun.') },
   { keys: ['dust', 'corners'], name: tr('Effects'), text: tr('Passing dust when you fly and, on a large screen, darker corners. Neither is real.') },

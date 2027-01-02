@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import sharp from 'sharp'
 import type { Vec3 } from '../../src/ephemeris.ts'
-import { COAL, FAINT_RINGS, LIFT, ringZero, turnedBy } from '../../src/faint-rings.ts'
+import { FAINT_RINGS, LIFT, TOP, dustLight, ringZero, rockLight, turnedBy } from '../../src/faint-rings.ts'
 import { MEASURED_PHASE, RINGS, ringLevels } from '../../src/rings.ts'
 import { bodyAxes } from '../../src/rotation.ts'
 import { expect, length, test } from './app.ts'
@@ -84,18 +84,33 @@ test('the rings shade what lies behind them, and nothing else', async ({ page })
   expect(shaded).toBeGreaterThan(3)
 })
 
-/** What a faint ring looks like: how much light it returns, then brightened. */
-const lifted = (light: number) => encode(COAL * light ** (1 / LIFT))
+const toEye = (eye: Vec3, p: Vec3) => unit(eye.map((x, i) => x - p[i]) as Vec3)
 /** How long a ray is inside a flat ring, compared with going straight through. */
-const slant = (eye: Vec3, p: Vec3) => Math.abs(unit(eye.map((x, i) => x - p[i]) as Vec3)[2])
+const slant = (eye: Vec3, p: Vec3) => Math.abs(toEye(eye, p)[2])
+const ringOf = (planet: 'saturn' | 'jupiter' | 'uranus' | 'neptune', name: string) => FAINT_RINGS[planet]!.rings.find((r) => r.name === name)!
+
+/** The green of a faint ring on the screen: how much light `dense` of it returns at this angle to the Sun, then brightened. */
+function lifted(planet: 'saturn' | 'jupiter' | 'uranus', name: string, dense: number, eye: Vec3, p: Vec3, sun: Vec3) {
+  // Nothing but the light of Saturn's dust was measured, so its densities are those of particles as dark as those of Uranus.
+  const { shine = 0.056, dust = 0, tint = [1, 1, 1] } = ringOf(planet, name)
+  const phase = Math.acos(dot(toEye(eye, p), sun))
+  // With the Sun behind it, dust has no color.
+  const white = Math.min(1, Math.max(0, 0.5 - Math.cos(phase)))
+  const most = Math.max(...tint.map((x) => x * rockLight(phase) * (1 - dust) + (x + (1 - x) * white * white * (3 - 2 * white)) * dustLight(phase) * dust))
+  const green = rockLight(phase) * (1 - dust) + dustLight(phase) * dust
+  const light = (most * shine * dense) / 2
+  const shown = TOP * (light / FAINT_RINGS[planet]!.bright) ** (1 / LIFT)
+  return encode(((shown / (1 + shown)) * green) / most)
+}
 
 test('Uranus’ wide rings are brightened by the same rule, but not in front of its clouds, and not in its shadow', async ({ page }) => {
   const { at, sun, eye } = await look(page, 'uranus', '2015-06-01', 25, 60, 260_000)
   expect(sun[2]).toBeGreaterThan(0)
-  for (const [name, r, depth] of [['Zeta', 39_600, 0.0045], ['Nu', 67_300, 6e-6], ['Mu', 97_700, 9e-6]] as const) {
+  for (const [name, r, depth] of [['Zeta', 39_600, 0.0045], ['Nu', 67_300, 3e-5], ['Mu', 97_700, 1e-5]] as const) {
     for (const turned of [-0.9, 0.3]) {
       const p: Vec3 = [r * Math.cos(turned), r * Math.sin(turned), 0]
-      expect(Math.abs(at(p)[1] - lifted(scattered(depth, slant(eye, p), sun[2], true))), name).toBeLessThan(3)
+      const expected = lifted('uranus', name, scattered(depth, slant(eye, p), sun[2], true), eye, p, sun)
+      expect(Math.abs(at(p)[1] - expected), `${name}: ${at(p)[1].toFixed(1)}, expected ${expected.toFixed(1)}`).toBeLessThan(3)
     }
   }
   const front = [1, 2].map((i) => eye[i - 1] / Math.hypot(eye[0], eye[1]))
@@ -162,12 +177,12 @@ for (const [date, seen] of [['2016-08-23', true], ['2026-12-24', false]] as cons
 })
 
 test('Jupiter’s rings are as bright as the way through their dust is long, and dark behind the planet', async ({ page }) => {
-  const { at, eye } = await look(page, 'jupiter', '2026-12-24', 35, 90, 560_000)
+  const { at, sun, eye } = await look(page, 'jupiter', '2026-12-24', 35, 90, 560_000)
   // Each ring lies within the thin ones that reach farther out.
   for (const [name, r, depth] of [['Main', 126_000, 5.11e-6], ['Amalthea', 150_000, 1.1e-7], ['Thebe', 202_000, 1e-8]] as const) {
     for (const turned of [-0.5, 0.5]) {
       const p: Vec3 = [r * Math.cos(turned), r * Math.sin(turned), 0]
-      const expected = lifted((2 * depth) / slant(eye, p))
+      const expected = lifted('jupiter', name, (2 * depth) / slant(eye, p), eye, p, sun)
       expect(Math.abs(at(p)[1] - expected), `${name}: ${at(p)[1].toFixed(1)}, expected ${expected.toFixed(1)}`).toBeLessThan(3)
     }
     expect(at([-r, 0, 0])[1], name).toBeLessThan(2)
@@ -177,10 +192,10 @@ test('Jupiter’s rings are as bright as the way through their dust is long, and
 test('the faintest rings have no holes, on their dark side either', async ({ page }) => {
   const { at, sun, eye } = await look(page, 'uranus', '2026-12-24', -75, 20, 260_000)
   expect(sun[2] * eye[2]).toBeLessThan(0)
-  for (const [name, r, depth] of [['Nu', 67_300, 6e-6], ['Mu', 97_700, 9e-6]] as const) {
+  for (const [name, r, depth] of [['Nu', 67_300, 3e-5], ['Mu', 97_700, 1e-5]] as const) {
     for (let degrees = -60; degrees <= 60; degrees += 2) {
       const p: Vec3 = [r * Math.cos(degrees * DEG), r * Math.sin(degrees * DEG), 0]
-      const share = at(p)[1] / lifted(scattered(depth, slant(eye, p), Math.abs(sun[2]), false))
+      const share = at(p)[1] / lifted('uranus', name, scattered(depth, slant(eye, p), Math.abs(sun[2]), false), eye, p, sun)
       // A star behind the ring may add light, but nothing takes any away.
       expect(share, `${name}, ${degrees}°`).toBeGreaterThan(0.85)
     }
@@ -188,7 +203,7 @@ test('the faintest rings have no holes, on their dark side either', async ({ pag
 })
 
 test('Jupiter’s halo fades toward the planet as measured', async ({ page }) => {
-  const { at, eye } = await look(page, 'jupiter', '2026-12-24', 35, 90, 460_000)
+  const { at, sun, eye } = await look(page, 'jupiter', '2026-12-24', 35, 90, 460_000)
   const [inner, outer, thick] = [100_000, 122_400, 10_000]
   /** Adds up what a ray passes in small steps, with everything the review says about how the dust is spread. */
   const passed = (p: Vec3) => {
@@ -211,7 +226,7 @@ test('Jupiter’s halo fades toward the planet as measured', async ({ page }) =>
     // At 80°, the bright edge of the planet would be a pixel away.
     for (const degrees of [10, 70]) {
       const p: Vec3 = [r * Math.cos(degrees * DEG), r * Math.sin(degrees * DEG), 0]
-      const share = at(p)[1] / lifted(2 * passed(p))
+      const share = at(p)[1] / lifted('jupiter', 'Halo', 2 * passed(p), eye, p, sun)
       expect(Math.abs(share - 1), `${r} km, ${degrees}°: ${share.toFixed(2)}`).toBeLessThan(0.1)
     }
   }
@@ -222,4 +237,30 @@ test('Jupiter’s rings pass in front of its night side', async ({ page }) => {
   const { at } = await look(page, 'jupiter', '2026-12-24', 12, 115, 300_000)
   expect(at([126_000 * Math.cos(115 * DEG), 126_000 * Math.sin(115 * DEG), 0])[1]).toBeGreaterThan(8)
   expect(at([0, 0, 50_000])[1]).toBeLessThan(2)
+})
+
+test('the faint rings of Saturn are as bright as Cassini saw them', async ({ page }) => {
+  const { at, sun, eye } = await look(page, 'saturn', '2017-05-24', 40, 60, 620_000)
+  const p = (r: number, degrees: number): Vec3 => [r * Math.cos(degrees * DEG), r * Math.sin(degrees * DEG), 0]
+  for (const degrees of [-30, 20]) {
+    const here = p(240_000, degrees)
+    const { depth } = ringOf('saturn', 'E')
+    const expected = lifted('saturn', 'E', (2 * depth) / slant(eye, here), eye, here, sun)
+    expect(Math.abs(at(here)[1] - expected), `E, ${degrees}°: ${at(here)[1].toFixed(1)}, expected ${expected.toFixed(1)}`).toBeLessThan(4)
+  }
+  // Nothing is known to be between the bright rings and the G ring but the F ring.
+  expect(at(p(155_000, 20))[1]).toBeLessThan(at(p(168_500, 20))[1])
+})
+
+test('with the Sun behind it, dust lights up', async ({ page }) => {
+  const { at, sun, eye } = await look(page, 'jupiter', '2026-12-24', 20, 150, 560_000)
+  const p: Vec3 = [126_000 * Math.cos(1.9), 126_000 * Math.sin(1.9), 0]
+  expect(dot(toEye(eye, p), sun)).toBeLessThan(-0.7)
+  const expected = lifted('jupiter', 'Main', (2 * 5.11e-6) / slant(eye, p), eye, p, sun)
+  expect(Math.abs(at(p)[1] - expected), `${at(p)[1].toFixed(1)}, expected ${expected.toFixed(1)}`).toBeLessThan(5)
+})
+
+test('switched off, faint rings are as dark as they really are', async ({ page }) => {
+  const { at } = await look(page, 'jupiter', '2026-12-24', 35, 90, 560_000, false, false)
+  expect(at([126_000 * Math.cos(0.5), 126_000 * Math.sin(0.5), 0])[1]).toBeLessThan(1)
 })

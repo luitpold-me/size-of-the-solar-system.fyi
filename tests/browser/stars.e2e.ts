@@ -688,6 +688,12 @@ test.describe('in motion', () => {
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } })
+  /** Turns the phone, and waits until the page knows. Until then the old size answers, and turning closes a search that is open. */
+  const turn = async (page: Page, width: number, height: number) => {
+    await page.setViewportSize({ width, height })
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
+    await frames(page)
+  }
   test('large constellations fit from Earth and from the side', async ({ page }) => {
     await start(page)
     for (const [name, stars] of [['Orion', [...ORION, 'star-siguai']], ['Carina', ['canopus', 'miaplacidus']], ['Ursa Major', ['alkaid', 'dubhe', 'merak', 'taniaaustralis']], ['Leo', ['regulus', 'denebola', 'etaleonis']]] as const) {
@@ -698,11 +704,11 @@ test.describe('on a phone', () => {
       await page.getByRole('button', { name: 'Pull it apart' }).click()
       await expect.poll(async () => (await spots(page, ['sun', ...ids])).every((s) => s.free), `${name} pulled apart`).toBe(true)
       // On its side, the phone has them next to each other. Turned back, above each other.
-      await page.setViewportSize({ width: 844, height: 390 })
+      await turn(page, 844, 390)
       await page.getByRole('button', { name: 'See it from Earth' }).click()
       await page.getByRole('button', { name: 'Pull it apart' }).click()
       await expect.poll(async () => (await spots(page, ['sun', ...ids])).every((s) => s.free), `${name} on a phone on its side`).toBe(true)
-      await page.setViewportSize({ width: 390, height: 844 })
+      await turn(page, 390, 844)
       await expect.poll(async () => (await spots(page, ['sun', ...ids])).every((s) => s.free), `${name} on a turned phone`).toBe(true)
     }
   })

@@ -230,7 +230,7 @@ describe('places to start', () => {
       const found = around(id, today)
       return found && [found.title, ...found.rows.map(({ name }) => name)]
     }
-    expect(near('saturn')).toEqual(['Around Saturn', 'Titan', 'Rhea', 'Iapetus', 'Dione', 'All its moons', 'Saturn’s magnetosphere'])
+    expect(near('saturn')).toEqual(['Around Saturn', 'Titan', 'Rhea', 'Iapetus', 'Dione', 'All its moons', 'Rings of Saturn', 'Saturn’s magnetosphere'])
     // From a moon, its neighbors, and from a border, its planet.
     for (const id of ['titan', 'saturnfield'] as const) expect(near(id)).toEqual(near('saturn'))
     expect(near('earth')).toEqual(['Around Earth', 'Moon', 'ISS', 'Hubble', 'Tiangong', 'GOES-19', 'Chandra', 'Earth’s magnetosphere'])

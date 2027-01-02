@@ -4,11 +4,12 @@ import { BORDERS } from './borders.ts'
 import { FIGURES } from './figures.ts'
 import { GROUPS } from './groups.ts'
 import { GUIDES, type Guide } from './guides.ts'
+import { RING_PARTS } from './ring-parts.ts'
 import { VISTAS } from './vistas.ts'
 import { tr } from './words.ts'
 
 export const SITE = 'Size of the Solar System'
-export const THINGS = [...BODIES, ...GROUPS, ...BORDERS, ...VISTAS, ...FIGURES]
+export const THINGS = [...BODIES, ...GROUPS, ...BORDERS, ...VISTAS, ...FIGURES, ...RING_PARTS]
 export type Thing = (typeof THINGS)[number]
 
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f’'ʻ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')

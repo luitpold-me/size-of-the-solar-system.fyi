@@ -238,11 +238,25 @@ Where the body itself is in the way of the Sun, the shadow is worked out in the 
 
 How much light passes comes from a star that Cassini watched through the rings, every 10 km; brightness and color come from calibrated Hubble pictures in five filters. From both follows how bright the particles are, and from that how the rings look from any side, lit or unlit (light scattered once, after Chandrasekhar). The planet and the rings shade each other, with the soft edge of a Sun that is not a point. Browser tests compare what is drawn with the same physics, calculated in another way.
 
+From closer than 16 km per pixel, a second file takes over, with the same measurement for every kilometer (`src/data/rings-fine.bin`, 64 KB, loaded only then). At that size, the counts of photons and the clumps the star happened to shine through differ by as much as many ringlets do. So a detail stays only if it is 3.5 times larger than what both can do. What the photons do follows from their number, and what the clumps do from the calm parts of the ring around, so that the waves which moons make stay. Color and brightness still come from every 15 km.
+
 ### Faint rings
 
 [`src/faint-rings.ts`](../src/faint-rings.ts)
 
-The 4 rings of Jupiter, 13 of Uranus and 5 of Neptune are one table of measured edges and densities. How much light they return is calculated like for Saturn, with particles as dark as Keck measured at Uranus. A ring narrower than a pixel is drawn as wide as one, with less light to match. Then the sixth root of the light is taken: one ring that is a hundred times fainter than another looks 2.2 times fainter. In front of clouds in daylight they keep their true light, which hides nearly all of them. Those of Uranus are ovals that turn slowly. Two arcs in Neptune's outermost ring go around with their measured speed, from Voyager 2's visit in 1989 to the last published sighting in 2022. Jupiter's rings are clouds with a height, so they can be seen from the side and from inside. The view with the planets side by side shows them up to Jupiter's main ring, the Epsilon ring of Uranus, and the Adams ring of Neptune.
+The 4 rings of Jupiter, 13 of Uranus, 5 of Neptune, and the D, F, G and E rings of Saturn are one table of measured edges, densities, and brightness. Where rocks and ice make up a ring, its light falls off away from the Sun like that of Saturn's main rings. Dust does the opposite: with the Sun behind it, it is a hundred times brighter and more, and has no color of its own. How much so follows what Cassini measured at the G ring from half a degree to 170° (Hedman and Stark 2015). Each ring says how much of it is dust. A ring narrower than a pixel is drawn as wide as one, with less light to match.
+
+Then they are brightened, or only few could be seen. The picture is exposed for the brightest of a planet's rings, which gets a fifth of the light of a white surface. Of the rest, the 2.5th root is taken: what is a thousand times fainter looks 16 times fainter. In front of clouds in daylight, and of Saturn's bright rings, they keep their true light, which hides nearly all of them. "Brighten faint rings" in the settings turns this off, and the cards say that it is on.
+
+The rings of Uranus and the F ring are ovals that turn slowly. Two arcs in Neptune's outermost ring go around with their measured speed, from Voyager 2's visit in 1989 to the last published sighting in 2022. Jupiter's rings and the E ring of Saturn are clouds with a height, so they can be seen from the side and from inside. The view with the planets side by side shows them up to Jupiter's main ring, the Epsilon ring of Uranus, and the Adams ring of Neptune.
+
+### Single rings
+
+[`src/ring-parts.ts`](../src/ring-parts.ts), [`src/ring-marks.ts`](../src/ring-marks.ts)
+
+Each ring has a card, and so do the three best known gaps of Saturn. They are 32 things like all others, with an address, a place in the lists, and in the search. Which one somebody points at follows from where the line of sight meets the plane of the rings. On the same spot, the narrower one counts, so that a gap can be picked in the ring around it. A ring thinner than a finger counts as far as a finger misses, and the wide, faint ones of Jupiter and Saturn only where they are brightest, or they would take every tap on the sky around their planet. In front of its planet and right beside it, only a dense ring counts, and from inside of a wide, faint one, that one does not. Once a planet or one of its rings is chosen, its rings have their names around the right end, where they lie apart from any side, as many as there is room for. The best known one of each planet comes before the small moons. Two lines mark the edges of the one that is chosen or pointed at.
+
+A ring is a line in the table, with its texts. Edges and densities come from `faint-rings.ts`, so the card cannot say anything else than what is drawn.
 
 ### Orbits
 
