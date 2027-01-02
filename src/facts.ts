@@ -17,6 +17,7 @@ import { axesOf, bodyAxes, tiltOf } from './rotation.ts'
 import { SHAPES } from './shapes.ts'
 import { SUN_MAGNITUDE, kindOf, type Sort } from './sorts.ts'
 import { spotNotes } from './spots.ts'
+import type { PairId } from './lagrange.ts'
 import { pullsAt } from './stone.ts'
 import { AU_KM, C_KM_S, dot, isPoint, length, LY_KM, outlineOf, physical, radiusOf, sub, unit, type SolarSystem } from './system.ts'
 import { PARSEC_LY } from './star-files.ts'
@@ -1474,20 +1475,24 @@ function standsAt(id: BodyId, t: number, system: SolarSystem) {
 /** Whose axis is from another source than the length of a turn. */
 const AXIS_FROM: Partial<Record<BodyId, SourceId>> = { saturn: 'pck', haumea: 'haumeaMoons' }
 
-/** About an empty spot. */
+/** What the values of an empty spot are called, for each pair. */
+const NEAR: Record<PairId, { from: string; large: string; small: string }> = {
+  moon: { from: tr('From the Moon'), large: tr('Pull of Earth'), small: tr('Pull of the Moon') },
+  sun: { from: tr('From the Sun'), large: tr('Pull of the Sun'), small: tr('Pull of Earth and the Moon') },
+}
 function spotFacts(id: SpotId, t: number, system: SolarSystem): Fact[] {
   const { of } = spotOf(id)!
   const far = system.distance(id, 'earth', t)
   const { large, small, both } = pullsAt(id, t, system)
-  const other = of === 'moon' ? 'moon' : 'sun'
+  const near = NEAR[of]
   const from: SourceId[] = ['horizons', 'gm']
   return [
     { label: tr('From Earth'), value: formatKm(far), source: from, main: true, lead: tr('From Earth.') },
     { label: tr('Light needs'), value: lightTime(far), source: [...from, 'light'], main: true, lead: tr`Light needs ${lightTime(far)}.` },
-    { label: of === 'moon' ? tr('From the Moon') : tr('From the Sun'), value: formatKm(system.distance(id, other, t)), source: from, main: true },
+    { label: near.from, value: formatKm(system.distance(id, of, t)), source: from, main: true },
     { label: tr('One orbit'), value: formatDuration(physical(id)!.orbitDays! * 86400), source: physical(id)!.from.orbit ? [physical(id)!.from.orbit!] : from },
-    { label: of === 'moon' ? tr('Pull of Earth') : tr('Pull of the Sun'), value: formatPull(length(large)), source: from },
-    { label: of === 'moon' ? tr('Pull of the Moon') : tr('Pull of Earth and the Moon'), value: formatPull(length(small)), source: from },
+    { label: near.large, value: formatPull(length(large)), source: from },
+    { label: near.small, value: formatPull(length(small)), source: from },
     { label: tr('Both together'), value: formatPull(length(both)), source: from },
   ]
 }

@@ -50,7 +50,7 @@ It works on phones, by keyboard, and after the first visit even without a connec
 ## Two rules
 
 1. **True scale, always.** You can't enlarge the planets, not even as an option.
-2. **Nothing made up.** Every value, image, and motion has a source you can open. What nobody knows is shown as unknown, and what has no data for a day is not shown. There are two exceptions. The dust that passes by as you move is an effect to make motion visible, and you can turn it off. And millions of years away, the places of stars are calculated from how they move today, and the view says so all the time.
+2. **Nothing made up.** Every value, image, and motion has a source you can open. What nobody knows is shown as unknown, and what has no data for a day is not shown. There are three exceptions. The dust that passes by as you move is an effect to make motion visible, and you can turn it off. The stone that you can let go of at a Lagrange point is only calculated, and its card says so. And millions of years away, the places of stars are calculated from how they move today, and the view says so all the time.
 
 Tests compare the positions with [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/). The planets stay within 1.2 km of it. How far everything else can be off is written down under [known limits](docs/known-limits.md).
 

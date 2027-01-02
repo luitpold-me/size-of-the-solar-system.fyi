@@ -21,7 +21,7 @@ import { borderOf, type BorderId } from './borders.ts'
 import { RingMarks } from './ring-marks.ts'
 import { ringPartOf, ringWidth, ringsOf, type RingId } from './ring-parts.ts'
 import { Brackets, type Spot } from './brackets.ts'
-import { basisOf, Camera, centerAt, depthOf, FOV, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toView, wayOut, type Mode } from './camera.ts'
+import { aroundNorth, basisOf, Camera, centerAt, depthOf, FOV, MAX_HEIGHT, POSES, ROW_BASIS, shortest, TAN, toView, wayOut, type Mode } from './camera.ts'
 import { Craft, Hangar, SIDES } from './craft.ts'
 import { ENOUGH, pulls, sink } from './drawer.ts'
 import { Dust } from './dust.ts'
@@ -345,7 +345,7 @@ async function start() {
   const leaps = (by: number) => !ages && Math.abs(gear) === SPEEDS.length && Math.sign(gear) === by && amongStars() >= 3 && amongStars() < GALAXY_LY / 4
   /** Whether these are the first or the last minutes there are, so that time cannot go on in this direction. */
   const atEnd = (by: number) => {
-    const { start, end } = ages ? AGES : RANGE
+    const { start, end } = ages ? AGES : thrown?.stone ?? RANGE
     return by < 0 ? t < start + 0.002 : t > end - 0.002
   }
   /** Whether there is another speed in this direction, and time to spend it on. */
@@ -382,9 +382,11 @@ async function start() {
   function jumpTo(date: number) {
     if (ride) overview()
     endAges()
+    const fell = dropStone()
     t = date
     waiting = false
     slowdown = null
+    if (fell) render()
   }
 
   /** To a date with planets. From there, time goes on as it does in reality, unless it stands. */
@@ -392,9 +394,10 @@ async function start() {
     // Whoever looked at the sky from beside the Sun would find nothing there but the same sky without its years.
     const home = ages && fromHome()
     const chart = home && figure()
+    const fell = dropStone()
     // Among the stars, time also stands after a press on the timeline.
     const still = paused && !ages
-    const lit = flash !== null
+    const lit = flash !== null || fell
     if (home) today('earth')
     endFlash()
     jumpTo(date)
@@ -565,6 +568,8 @@ async function start() {
       if (by) {
         camera.carry(by)
         settled.yaw += by
+        // What a hand holds in empty space goes along, too.
+        for (const grip of new Set([hand.turn, hand.zoom, hand.turn?.back, hand.zoom?.back, turning.around])) if (grip) grip.offset = aroundNorth(grip.offset, by)
       }
     }
     led = { id: spot.id, angle }
@@ -572,25 +577,26 @@ async function start() {
 
   /** Whether the card of a spot goes with arrows for what pulls there. */
   let pulling = false
-  /** What somebody has let go of, and its way so far. It ends with the card of its spot, or when somebody goes to another time. */
-  let thrown: { stone: Stone; what: Thrown; way: Float64Array; days: Float64Array } | null = null
+  /** What somebody has let go of, and its way so far. It ends with the card of its spot, or when somebody goes to another time. `from` is how somebody looked at space before. */
+  let thrown: { stone: Stone; what: Thrown; way: Float64Array; days: Float64Array; from: Mode } | null = null
   /** About how many seconds that takes to watch, unless it would make the sky spin. */
   const FALL_SECONDS = 18
   const QUICKEST_TURN = 15 // seconds for one turn of the view
 
-  /** Lets go of something at a spot. Its way is calculated first, and then time runs, with the view from above. */
-  function letFall(id: SpotId, what: Thrown, from = t) {
-    if (!canFall(id, from)) return refuse(tr('The data ends too soon for that.'))
+  /** Lets go of something at a spot. Its way is calculated first, and then time runs, with the view from above. With `still`, all of its way is there at once. */
+  function letFall(id: SpotId, what: Thrown, start = t, still = calm()) {
+    if (!canFall(id, start)) return refuse(tr('The data ends too soon for that.'))
     endFlash()
     letGo()
-    const stone = new Stone(id, from, system)
-    paused = calm()
-    jumpTo(paused ? stone.end : from)
-    thrown = { stone, what, way: new Float64Array(3 * stone.points), days: new Float64Array(stone.points) }
+    const from = thrown?.from ?? camera.mode
+    thrown = null
+    const stone = new Stone(id, start, system)
+    jumpTo(still ? stone.end : start)
+    paused = still
+    thrown = { stone, what, way: new Float64Array(3 * stone.points), days: new Float64Array(stone.points), from }
     const most = physical(id)!.orbitDays! / QUICKEST_TURN
     gear = paused ? 1 : gearFor(Math.min(followedFor(id)! / FALL_SECONDS, most) * DAY)
     waiting = !paused
-    slowdown = paused ? null : { t: stone.end, pause: true }
     sound.play('go')
     if (camera.mode !== 'free') camera.setMode('free')
     led = null
@@ -601,14 +607,23 @@ async function start() {
     render()
     panelBox.focus({ preventScroll: true })
   }
-  /** Back to the card of the spot. Time goes on from there as it does in reality. */
-  function endFall() {
-    if (!thrown) return
+  /** Without it, time goes on as it does in reality, unless somebody else than its end has stopped it. Gives back whether there was one. */
+  function dropStone() {
+    if (!thrown) return false
+    if (paused && t >= thrown.stone.end) paused = false
     thrown = null
-    slowdown = null
-    waiting = paused = false
+    waiting = false
     gear = 1
+    return true
+  }
+  /** Back to the card of the spot, and to how somebody looked at it before. */
+  function endFall() {
+    const from = thrown?.from
+    if (!dropStone()) return
+    paused = false
+    if (from !== 'free' && from !== 'row' && camera.mode === 'free') setMode(from!)
     render()
+    panelBox.focus({ preventScroll: true })
   }
 
   function select(id: BodyId, focus = true, size?: number) {
@@ -1991,6 +2006,7 @@ async function start() {
     follow(at)
     if (camera.mode === 'free') {
       if (panel?.kind === 'enterprise' && at === 'earth') faceNewYork()
+      else if (panel?.kind === 'five') camera.face(alongPair(`${fiveOf(panel.id)!.of}-l1`))
       else if (at === 'sun' || length(offset)) camera.face(basisOf(settled).forward)
       else faceBest(at, km)
     }
@@ -2200,6 +2216,8 @@ async function start() {
       t: ages || (isNow() && !flash) ? null : t, years: ages ? (passage ? yearsAt(passage.to) : yearsNow()) : null, speed: ride?.speed ?? Math.sign(gear) * speeds()[Math.abs(gear) - 1][0], paused,
       // Whoever opens a link in the middle of a moment gets to where time slows down, or it would run on and on.
       ...(slowdown && { t: slowdown.t, speed: 1, paused: slowdown.pause }),
+      // What somebody has let go of is no part of a view. What stays is its spot, at this moment.
+      ...(thrown && { t, speed: 1, paused: false }),
       route: planning() ? { from: trip.from, to: trip.to, pace: trip.pace.id, at: trip.at, whole: posed === 'route' } : null,
     }
   }
@@ -2209,7 +2227,7 @@ async function start() {
     stopTour()
     leaveRow(null)
     endRide()
-    flash = guide = slowdown = null
+    flash = guide = slowdown = thrown = null
     if (panel?.kind === 'guide' || panel?.kind === 'flash') panel = null
     letGo()
     // Before the clock changes: what we follow now may have no place at the new date.
@@ -2307,7 +2325,7 @@ async function start() {
   /** Something goes on while another card is open. */
   const waits = () => { const on = meanwhile(); return on !== null && on.kind !== topic().kind ? on : null }
   /** Whether the cross ends something or leads back to it. Then closing is more than making room, and nobody does it by accident. */
-  const holds = () => ages || waits() !== null || topic().kind in exits
+  const holds = () => ages || waits() !== null || topic().kind in exits || thrown !== null
   /** Only somebody who wants that makes it small, or closes what is open. Time and touches on space leave it alone. `by` is how far a finger has pulled it already, px. */
   function setStand(next: Stand, by = 0) {
     // What runs has its controls there. A phone at least leaves its name and the cross.
@@ -2352,13 +2370,7 @@ async function start() {
     if (next?.kind !== 'body' || next.id !== arrival?.at) arrival = null
     // Lists close when somebody chooses something, but not by themselves.
     if (focus) sheet = null
-    if (thrown && !(next?.kind === 'body' && next.id === thrown.stone.id)) {
-      thrown = null
-      if (slowdown) {
-        slowdown = null
-        gear = 1
-      }
-    }
+    if (thrown && !(next?.kind === 'body' && next.id === thrown.stone.id)) dropStone()
     if (voyage && !(planning() && trip.from === 'earth' && trip.to === voyage.flight.to)) voyage = null
     // Whoever has asked for it wants to see what it is. What comes by itself leaves the card as it is.
     if (shows ?? (next !== null && focus && !quiet)) stand = 'part'
@@ -2395,7 +2407,10 @@ async function start() {
     if (sheet) showSheet(null)
     else if (waits()) closePanel()
     else if (kind in exits) exits[kind as Run]()
-    else if (ages) panel && !(panel.kind === 'vista' && panel.id === 'ages') ? closePanel() : exits.ages()
+    else if (thrown) {
+      endFall()
+      sound.play('close')
+    } else if (ages) panel && !(panel.kind === 'vista' && panel.id === 'ages') ? closePanel() : exits.ages()
     else {
       sound.play('close')
       setStand('shut')
@@ -2408,7 +2423,7 @@ async function start() {
     if (on) return { ride: tr`Back to the ${tr('ride')}`, flash: tr`Back to the ${tr('flash')}`, guide: tr`Back to the ${tr('tour')}` }[on.kind as 'ride' | 'flash' | 'guide']
     // Whoever set out at another date comes back to that one.
     if (about.kind === 'vista' && about.id === 'ages') return began.ages && !began.ages.today ? tr('Back') : tr('Back to today')
-    return { ride: tr('End the ride'), flash: tr('End the flash'), guide: tr('End the tour'), route: tr('End the route') }[about.kind as string] ?? tr('Close')
+    return { ride: tr('End the ride'), flash: tr('End the flash'), guide: tr('End the tour'), route: tr('End the route') }[about.kind as string] ?? (thrown ? tr('Back') : tr('Close'))
   }
   /** Whether a name is what the card is about already. */
   const isChosen = (id: string) => panel !== null && 'id' in panel && panel.id === (orbitOf(id)?.of ?? id)
@@ -2439,9 +2454,10 @@ async function start() {
   const behind = ['#labels', '#bar'].map((s) => $(s))
   const below = ['#scale', '#ages', '#center', '#away'].map((s) => $(s))
   const truth = $('#truth')
+  const madeUp = (what: Thrown) => (what === 'teapot' ? tr('Only calculated. There is no such teapot, as far as we know.') : tr('Only calculated. There is no such stone.'))
   /** What is not true on the screen has to be said for as long as it is there, also while the card is behind something. */
   function sayTruth() {
-    const says = !behindIt() && !clean && stand === 'part' ? '' : camera.mode === 'row' ? tr('Not true: distances and light.') : ages && Math.abs(yearsNow()) >= SOON ? tr('Calculated from how the stars move today.') : ''
+    const says = !behindIt() && !clean && stand === 'part' ? '' : camera.mode === 'row' ? tr('Not true: distances and light.') : thrown ? madeUp(thrown.what) : ages && Math.abs(yearsNow()) >= SOON ? tr('Calculated from how the stars move today.') : ''
     if (truth.textContent !== says) truth.textContent = says
     truth.hidden = !says
     document.body.classList.toggle('beside', camera.mode === 'row')
@@ -3205,7 +3221,7 @@ async function start() {
     const teapot = what === 'teapot'
     const { name } = info(id)
     return {
-      head: [heading(teapot ? tr`A teapot at ${name}` : tr`A stone at ${name}`), node('p', 'kind', teapot ? tr('Only calculated. There is no such teapot, as far as we know.') : tr('Only calculated. There is no such stone.'))],
+      head: [heading(teapot ? tr`A teapot at ${name}` : tr`A stone at ${name}`), node('p', 'kind', madeUp(what))],
       first: [node('p', 'elapsed', days, ' ', whole), far, act(transport, button(tr('Again'), () => letFall(id, what, start)), button(tr('Done'), endFall))],
       rest: [node('p', 'note', ...stoneNotes(what).flatMap((n) => [n.text, refs.cite(n.source), ' '])), ...endOf(refs)],
       update() {
@@ -4058,6 +4074,10 @@ async function start() {
     if (passage) {
       endPassage()
       heard.pace = ''
+    } else if (thrown && paused && t >= thrown.stone.end) {
+      // At its end, there is nothing left to play but all of it once more.
+      const { stone: { id, start }, what } = thrown
+      return letFall(id, what, start, false)
     } else {
       paused = !paused
       leaveStop()
@@ -4826,8 +4846,8 @@ async function start() {
     for (const b of MET) if (isCast(b)) cast.push(b)
     /** All five of a pair while this is about one of them, and with the layer those of the pair that fits the view. Both would be ten names, and each of them twice. */
     const five = fiveNow()
-    const pair = routed.length || stop ? null : five?.of ?? (settings.spots && !far ? (['moon', 'sun'] as const).find((of) => orbitPx(`${of}-l1`) > SPREAD) : null)
-    for (const b of SPOTS) if (!ages && !plain && !ride && !clean && system.exists(b.id, t) && (chosen(b.id) || b.of === pair)) cast.push(b)
+    const pair = ages || routed.length || stop ? null : five?.of ?? (settings.spots && !far ? (['moon', 'sun'] as const).find((of) => orbitPx(`${of}-l1`) > SPREAD) : null)
+    for (const b of SPOTS) if (!plain && !ride && !clean && system.exists(b.id, t) && (chosen(b.id) || b.of === pair)) cast.push(b)
     /** Asteroids and most probes wait until the camera is among them: seen from far out, their names would hide the planets. Arrokoth circles outside of the planets, so its name comes as early as theirs. A route is only about its two ends. */
     const early = ({ id, minor, leaving }: Body) => (minor || isProbe(id)) &&
       (routed.length ? !chosen(id) : stop && !leaving ? !chosen(id) && id !== guide!.of.probe : !system.around(id, t) && orbitPx(id) < 250)
@@ -5129,7 +5149,6 @@ async function start() {
 
     // A calculated flight, with a dot where the probe would be.
     if (voyage && (t < voyage.flight.leave - 1 || t > voyage.flight.arrive + 1)) voyage = null
-    if (thrown && (t < thrown.stone.start - 1e-6 || t > thrown.stone.end + 1e-6)) endFall()
     wake.mesh.visible = (voyage !== null || thrown !== null) && !clean
     const { leave = 0, arrive = 0 } = voyage?.flight ?? {}
     const underway = drawRoute()
@@ -5398,8 +5417,14 @@ async function start() {
     const speed = waiting ? 0 : ride ? (paused ? 0 : ride.speed) : rate()
     const step = ((Math.abs(speed) === 1 ? passed : dt) * speed) / DAY
     // Added up, the pictures of a slow device would leave the present behind.
+    const was = t
     if (isNow()) t = now()
     else t += step
+    // Whoever watches something fall stays within its time. It stands at both ends, and only another date ends it.
+    if (thrown && was >= thrown.stone.start && was <= thrown.stone.end && (t < thrown.stone.start || t > thrown.stone.end)) {
+      t = t < was ? thrown.stone.start : thrown.stone.end
+      paused = true
+    }
     if (passage) {
       const { from, to } = passage
       const share = Math.min(1, (passage.seconds += dt) / PASSAGE_SECONDS)
@@ -5440,6 +5465,10 @@ async function start() {
       say(why)
     }
     lastT = t
+    if (thrown && (t < thrown.stone.start || t > thrown.stone.end)) {
+      dropStone()
+      render()
+    }
     // Outside a probe's data: let go of it instead of inventing a place for it.
     const gone = [target, selected()].find((id): id is BodyId => id !== null && id !== 'photon' && !system.exists(id, t))
     if (gone) {

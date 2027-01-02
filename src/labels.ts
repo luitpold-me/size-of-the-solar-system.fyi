@@ -96,7 +96,7 @@ const CROWDED = 9
 
 const CROSS = 'M-8 0H-3M3 0H8M0 -8V-3M0 3V8'
 
-const svg = <K extends keyof SVGElementTagNameMap>(tag: K, className: string) => {
+export const svg = <K extends keyof SVGElementTagNameMap>(tag: K, className: string) => {
   const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
   el.setAttribute('class', className)
   return el
@@ -301,7 +301,7 @@ export class Labels {
     // A star without a name that has no room for its words is only a dot like all others.
     const bodies = [...shown].filter((p) => !strangerOf(p.id) || this.reads(p.id)).map((p) => {
       const r = p.radius > SEEN ? p.radius * 0.75 : 4
-      return { l: p.x - r, r: p.x + r, t: p.y - r, b: p.y + r }
+      return { id: p.id, empty: spotOf(p.id) !== undefined, l: p.x - r, r: p.x + r, t: p.y - r, b: p.y + r }
     })
     const taken: Box[] = [...blocked]
     const names: Box[] = []
@@ -337,7 +337,9 @@ export class Labels {
         const parts: [Point, Point][] = [[{ x: p.x, y: p.y + s.y * start }, knee], [knee, { x: from, y: knee.y }]]
         // Straight to the side, the line would begin inside of a globe.
         const free = fits && (s.y !== 0 || p.radius <= SEEN) && taken.every((o) => apart(box, o)) && bodies.every((o) => apart(box, o)) &&
-          !lines.some((o) => parts.some((part) => cross(part, o)) || through(o, box)) && !names.some((o) => parts.some((part) => through(part, o)))
+          !lines.some((o) => parts.some((part) => cross(part, o)) || through(o, box)) && !names.some((o) => parts.some((part) => through(part, o))) &&
+          // Several empty spots are in one row with the Moon. A line through one of them would seem to belong to it.
+          !bodies.some((o) => (o.empty || item.tall) && o.id !== p.id && parts.some((part) => through(part, o)))
         return { spot, x, y, box, parts, free }
       }
       const enough = names.length >= (strangerOf(p.id) ? Math.min(FULL, most) : most) && about(p.id).rank < MAIN
@@ -345,7 +347,7 @@ export class Labels {
       // A second name would only repeat the one on the card.
       const named = isActive || (p.id !== titled && this.names && (!enough || steady))
       let best: ReturnType<typeof place> | null = named && !p.name && !passed.has(p) && (isActive || !enough) ? place(item.spot) : null
-      const spots = about(p.id).rank >= MAIN ? MORE_SPOTS : SPOTS
+      const spots = item.tall || about(p.id).rank >= MAIN ? MORE_SPOTS : SPOTS
       if (best && !best.free) best = spots.map((_, i) => place(i)).find((s) => s.free) ?? null
       item.room = best !== null
       item.free = Math.max(0, Math.min(2 * LASTS, item.free + (best ? dt : -dt)))

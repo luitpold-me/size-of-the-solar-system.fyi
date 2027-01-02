@@ -2,10 +2,10 @@
  * What would happen to a stone that somebody lets go of at an empty spot, at rest beside both bodies. This is the one thing
  * here besides passing dust that is not out there. Its way is calculated with the pull of the Sun, Earth, and the Moon.
  */
-import { spotOf, type BodyId, type SpotId } from './bodies.ts'
+import { COUPLES, spotOf, type BodyId, type SpotId } from './bodies.ts'
 import type { Vec3 } from './ephemeris.ts'
 import type { SpotCurve } from './lagrange.ts'
-import { add, dot, length, physical, radiusOf, scale, sub, type SolarSystem } from './system.ts'
+import { add, dot, length, massesOf, physical, radiusOf, scale, sub, type SolarSystem } from './system.ts'
 import { RANGE } from './time.ts'
 
 const DAY = 86400
@@ -136,12 +136,12 @@ export class Stone {
   }
 }
 
-/** What both bodies of a pair pull with at a spot, and both together, as they stand at a moment, km/s^2. For the Sun, Earth and the Moon count as one. */
+/** What both bodies of a pair pull with at a spot, and both together, as they stand at a moment, km/s^2. */
 export function pullsAt(id: SpotId, t: number, system: SolarSystem) {
   const { of } = spotOf(id)!
   const spot = system.curve(id).position(t)
-  const small = system.curve(of === 'moon' ? 'moon' : 'earth').position(t)
-  const [large, little] = of === 'moon' ? [physical('earth')!.gm!, physical('moon')!.gm!] : [physical('sun')!.gm!, physical('earth')!.gm! + physical('moon')!.gm!]
+  const small = system.curve(COUPLES[of].small).position(t)
+  const [large, little] = massesOf(of)
   const toward = (way: Vec3, gm: number) => scale(way, gm / length(way) ** 3)
   const [a, b] = [toward(scale(spot, -1), large), toward(sub(small, spot), little)]
   return { large: a, small: b, both: add(a, b) }

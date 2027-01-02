@@ -1,4 +1,4 @@
-import { BODIES, SPOTS, info, isDeep, isProbe, moonsOf, type BodyId, type ModelId } from './bodies.ts'
+import { BODIES, COUPLES, SPOTS, info, isDeep, isProbe, moonsOf, type BodyId, type ModelId } from './bodies.ts'
 import { CLOSE_STARS, GLOW, HOLE } from './center.ts'
 import craft from './data/craft.json' with { type: 'json' }
 import data from './data/constants.json' with { type: 'json' } // also read by the build scripts
@@ -11,7 +11,7 @@ import { cross } from './elements.ts'
 import type { Curve, Track, Vec3 } from './ephemeris.ts'
 import type { SourceId } from './facts.ts'
 import { farAt, tallAt, type HullInfo } from './hull.ts'
-import { SpotCurve } from './lagrange.ts'
+import { SpotCurve, type PairId } from './lagrange.ts'
 import { PAIRS } from './pairs.ts'
 import { Sets } from './sets.ts'
 import type { Sort } from './sorts.ts'
@@ -128,10 +128,12 @@ for (const { id, days } of near) {
 }
 // They go around in step with the smaller body of their pair.
 for (const { id, of } of SPOTS) {
-  const { orbitDays, from } = PHYSICAL[of === 'moon' ? 'moon' : 'earth']!
+  const { orbitDays, from } = PHYSICAL[COUPLES[of].small]!
   PHYSICAL[id] = { orbitDays, from: { orbit: from.orbit } }
 }
 export const physical = (id: BodyId): Physical | undefined => PHYSICAL[id]
+/** What the larger and the smaller body of a pair with Lagrange points count for there, km^3/s^2. */
+export const massesOf = (of: PairId) => [COUPLES[of].large, COUPLES[of].counts].map((ids) => [ids].flat().reduce((sum, id) => sum + PHYSICAL[id]!.gm!, 0))
 /** For what somebody has just met. */
 export const learn = (id: BodyId, b: Physical) => { PHYSICAL[id] = b }
 /** How far from its middle something reaches, km, with the booms of a spacecraft, but not with wires that are far longer. */
@@ -227,11 +229,10 @@ export class SolarSystem {
       const moon = moons.find((m) => shareOf(m) * orbitKm(m) > radiusOf(planet))
       if (moon) this.partners.set(planet, { moon, share: shareOf(moon) })
     }
-    const [sun, earth, moon] = [physical('sun')!.gm!, physical('earth')!.gm!, physical('moon')!.gm!]
     for (const { id, of, number, parent } of SPOTS) {
-      // For the Sun, Earth and the Moon count as one, and the curve of Earth is the way of their common center.
-      const way = this.legs.get(of === 'moon' ? 'moon' : 'earth')?.[0].curve
-      if (way) this.legs.set(id, [{ curve: new SpotCurve(id, number, way, of === 'moon' ? moon / (earth + moon) : (earth + moon) / (sun + earth + moon)), around: parent }])
+      const way = this.legs.get(COUPLES[of].small)?.[0].curve
+      const [large, small] = massesOf(of)
+      if (way) this.legs.set(id, [{ curve: new SpotCurve(id, number, way, small / (large + small)), around: parent }])
     }
   }
 

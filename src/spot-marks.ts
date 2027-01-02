@@ -1,7 +1,7 @@
 /** What shows how empty spots lie with both of their bodies: dotted lines between them, and arrows for what pulls there. */
 import { PLAIN, SIGNAL } from './accents.ts'
-import type { SpotId } from './bodies.ts'
-import type { Box } from './labels.ts'
+import { spotOf, type SpotId } from './bodies.ts'
+import { svg, type Box } from './labels.ts'
 import type { PairId } from './lagrange.ts'
 import { PathLine, type Frame, type SolarScene } from './scene.ts'
 import { fiveOf } from './spots.ts'
@@ -33,12 +33,6 @@ export interface Around {
   pxAt(p: Vec3): number
   /** Where a place is on the screen, or null behind the eye. */
   onScreen(p: Vec3): { x: number; y: number } | null
-}
-
-const svg = <K extends keyof SVGElementTagNameMap>(tag: K, className: string) => {
-  const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
-  el.setAttribute('class', className)
-  return el
 }
 
 export class SpotMarks {
@@ -137,7 +131,7 @@ export class SpotMarks {
     this.sheet.style.display = place ? '' : 'none'
     if (!id || !place) return []
     const { right, up } = around!.frame.basis
-    const moon = id.startsWith('moon')
+    const moon = spotOf(id)!.of === 'moon'
     const { large, small, both } = pullsAt(id, t, this.system)
     const most = Math.max(...[large, small, both].map(length))
     const names = [moon ? tr('Earth') : tr('Sun'), moon ? tr('Moon') : tr('Earth and the Moon'), tr('Both together')]
@@ -150,7 +144,7 @@ export class SpotMarks {
     const [first, second] = ways
     /** Two that pull the same way stand one after the other, so that both together are as long as the third. */
     const same = first.ux * second.ux + first.uy * second.uy > 0.9
-    return ways.map(({ x, y, long, ux, uy }, i) => {
+    return ways.flatMap(({ x, y, long, ux, uy }, i) => {
       const { shaft, text } = this.arrows[i]
       // Nearly in the same direction, they would lie over each other. So the sum is a little beside its parts.
       const aside = i === 2 ? 5 : 0
@@ -162,9 +156,10 @@ export class SpotMarks {
       const half = tip * 0.55
       shaft.setAttribute('d', `M${ox.toFixed(1)} ${oy.toFixed(1)}L${bx.toFixed(1)} ${by.toFixed(1)}M${(bx - uy * half).toFixed(1)} ${(by + ux * half).toFixed(1)}L${tx.toFixed(1)} ${ty.toFixed(1)}L${(bx + uy * half).toFixed(1)} ${(by - ux * half).toFixed(1)}Z`)
       text.textContent = names[i]
-      const side = i === 2 ? 1 : -1
-      // Beyond the tip, or beside the shaft where another one goes on from there or beside it.
-      const beside = long > 30 && ways.some((w, j) => j !== i && w.ux * ux + w.uy * uy > 0.9)
+      // The words of both parts are on one side, and those of the sum on the other.
+      const side = i === 2 ? 1 : ux * ways[2].ux + uy * ways[2].uy < 0 ? 1 : -1
+      // Beside the shaft, or beyond the tip where there is hardly any shaft.
+      const beside = long > 30
       const end = same && i === 1 ? 8 : Math.max(8, CLEAR - long)
       const [lx, ly] = beside ? [ox + x * 0.5 - uy * side * 13, oy + y * 0.5 + ux * side * 13] : [tx + ux * end, ty + uy * end]
       text.setAttribute('x', lx.toFixed(1))
@@ -174,7 +169,12 @@ export class SpotMarks {
       text.setAttribute('text-anchor', anchor as string)
       // Close enough, and without reading the layout in every picture.
       const wide = names[i].length * LETTER
-      return { l: lx - wide * (share as number), r: lx + wide * (1 - (share as number)), t: ly - 9, b: ly + 9 }
+      // Names keep clear of the shaft, too, which is slanted. So its room is a row of small boxes.
+      const shaftRoom = Array.from({ length: Math.ceil(long / 14) }, (_, k): Box => {
+        const [cx, cy] = [ox + ux * k * 14, oy + uy * k * 14]
+        return { l: cx - 5, r: cx + 5, t: cy - 5, b: cy + 5 }
+      })
+      return [...shaftRoom, { l: lx - wide * (share as number), r: lx + wide * (1 - (share as number)), t: ly - 9, b: ly + 9 }]
     })
   }
 }

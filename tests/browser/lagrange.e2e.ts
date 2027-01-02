@@ -68,6 +68,9 @@ test('the pulls are arrows that go with a button, and stay on for the next spot'
   await frames(page)
   await expect(arrows).toHaveText(['Earth', 'Moon', 'Both together'])
   await expect(arrows.first()).toBeVisible()
+  await search(page, 'l2')
+  await expect(title(page)).toHaveText('L2')
+  await expect(arrows.first()).toBeVisible()
   await page.getByRole('button', { name: 'Hide the pulls' }).click()
   await frames(page)
   await expect(arrows.first()).toBeHidden()
@@ -120,4 +123,53 @@ test('nobody can let go of a stone where nothing would happen for years, or wher
   await page.getByRole('button', { name: 'Let go of a stone' }).click()
   await expect(page.locator('#status')).toContainText('The data ends too soon')
   await expect(title(page)).toHaveText('L2')
+})
+
+test('at the end of its run, the stone waits, and playing on lets it go again', async ({ page }) => {
+  await open(page, MOON(1))
+  const panel = page.locator('#panel')
+  await page.getByRole('button', { name: 'Let go of a stone' }).click()
+  await expect(panel).toContainText('Day 30 of 30')
+  await expect(page.locator('#play')).toHaveAttribute('aria-label', 'Play')
+  await page.keyboard.press(' ')
+  await expect(panel).not.toContainText('Day 30 of 30')
+  await expect(title(page)).toHaveText('A stone at L1')
+  // Today ends it, and time runs on as it does in reality.
+  await page.keyboard.press('n')
+  await expect(title(page)).toHaveText('L1')
+  await expect(page.locator('#play')).toHaveAttribute('aria-label', 'Pause')
+  // And so does closing its card.
+  await page.getByRole('button', { name: 'Let go of a stone' }).click()
+  await expect(title(page)).toHaveText('A stone at L1')
+  await panel.locator('.close').click()
+  await expect(title(page)).toHaveText('L1')
+})
+
+test('a reload leads to the spot without the stone', async ({ page }) => {
+  await open(page, MOON(2))
+  await page.getByRole('button', { name: 'Let go of a stone' }).click()
+  await expect(title(page)).toHaveText('A stone at L2')
+  // The address is written a moment later.
+  await page.waitForTimeout(600)
+  await page.reload()
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  await expect(title(page)).toHaveText('L2')
+  await expect(page.locator('#craft')).not.toHaveClass(/on/)
+  await expect(page.locator('#play')).toHaveAttribute('aria-label', 'Pause')
+})
+
+test('the layer rests where only the stars have a date', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', ({ message }) => errors.push(message))
+  await start(page)
+  await openMenu(page, 'Layers')
+  await page.getByRole('switch', { name: 'Lagrange points' }).click()
+  await page.keyboard.press('Escape')
+  await page.goto('/#at=sun&view=free&km=1.3e15&turn=30,20&years=50000&paused')
+  await page.reload()
+  await page.waitForFunction(() => window.app?.places.length && window.app.complete)
+  await page.evaluate(() => window.app.camera.flyTo(8e8))
+  await frames(page, 20)
+  expect(await crosses(page)).toBe(0)
+  expect(errors).toEqual([])
 })

@@ -38,7 +38,7 @@ const known = fromUnix(Date.parse(manifest.retrieved) / 1000)
 
 const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 /** For the middle of a sentence. Names and months keep their capital letter. */
-const lower = (text: string) => (/^(Kuiper |[A-Z][a-z]+( [A-Z]| \d|$))/.test(text) && text.includes(' ') && !/^(About|Beyond|Between|From) /.test(text) ? text : text.replace(/^[A-Z](?=[a-z ])/, (c) => c.toLowerCase()))
+const lower = (text: string) => (/^(Kuiper |Earth |[A-Z][a-z]+( [A-Z]| \d|$))/.test(text) && text.includes(' ') && !/^(About|Beyond|Between|From|The) /.test(text) ? text : text.replace(/^[A-Z](?=[a-z ])/, (c) => c.toLowerCase()))
 const day = (t: number) => new Date(toUnix(t) * 1000).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' })
 /** Quick moons are elsewhere an hour later, so a day alone would not say enough. */
 const minute = (t: number) => `${day(t)}, at ${new Date(toUnix(t) * 1000).toISOString().slice(11, 16)} UTC`
@@ -143,7 +143,7 @@ function pageOf(thing: Thing, today: number): Page {
   let text = `${about.name}, ${lower(about.kind.split(': ')[0])}${far}${lasting.length ? '' : `, on ${minute(t)}`}`
   const end = '. At true scale, with sources.'
   for (const [i, f] of (lasting.length ? lasting : dated).filter((f) => f.value !== 'Not measured yet' && !(far && ['From Earth', 'Give or take'].includes(f.label))).entries()) {
-    const more = `${i ? ', ' : ': '}${lower(f.label)}${/\d$/.test(f.label) ? ':' : ''} ${f.value.replace(/^(A|About|After|Between|From|In|Less|Magnitude|Too|Up) /, (word) => word.toLowerCase())}`
+    const more = `${i ? ', ' : ': '}${lower(f.label)}${/\d$/.test(f.label) ? ':' : ''} ${f.value.replace(/^(A|About|After|Behind|Between|Beyond|From|In|Less|Magnitude|On|The|Too|Two|Up) /, (word) => word.toLowerCase())}`
     if (text.length + more.length + end.length > 158) break
     text += more
   }

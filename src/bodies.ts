@@ -266,13 +266,19 @@ export interface Spot extends Body {
   of: PairId
   number: Number5
 }
+/** The two bodies of each pair, and which masses count for the smaller one. */
+export const COUPLES: Record<PairId, { large: BodyId; small: BodyId; counts: BodyId[]; whose: string; key: string }> = {
+  moon: { large: 'earth', small: 'moon', counts: ['moon'], whose: 'the Moon’s', key: 'Earth and the Moon' },
+  // For the Sun, Earth and the Moon are one, and the curve of Earth is the way of their common center.
+  sun: { large: 'sun', small: 'earth', counts: ['earth', 'moon'], whose: 'Earth’s', key: 'the Sun and Earth' },
+}
 const spot = (of: PairId, number: Number5, where: string, rank: number, view: number): Spot => ({
   ...bodyOf([`${of}-l${number}`, {
-    name: `L${number}`, called: of === 'moon' ? `the Moon’s L${number}` : `Earth’s L${number}`, kind: `Empty spot ${where}`, also: 'Lagrange point Lagrangian libration Nothing',
-    look: 'spot', rank, parent: of === 'moon' ? 'earth' : undefined, article: 'Lagrange_point', view,
+    name: `L${number}`, called: `${COUPLES[of].whose} L${number}`, kind: `Empty spot ${where}`, also: 'Lagrange point Lagrangian libration Nothing',
+    look: 'spot', rank, parent: COUPLES[of].large === 'sun' ? undefined : COUPLES[of].large, article: 'Lagrange_point', view,
   }]),
   // Both pairs have all five, and an address needs a name of its own.
-  key: `L${number} of ${of === 'moon' ? 'Earth and the Moon' : 'the Sun and Earth'}`, id: `${of}-l${number}`, of, number,
+  key: `L${number} of ${COUPLES[of].key}`, id: `${of}-l${number}`, of, number,
 })
 /** They are no bodies, so nothing that counts or draws those comes across them. */
 export const SPOTS: Spot[] = [

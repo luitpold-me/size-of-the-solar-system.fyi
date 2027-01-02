@@ -18,7 +18,7 @@ What is missing, simplified, or not exact, and by how much. The card of an objec
 - Orbit lines of planets with moons follow the center of mass of the system, except Earth's, which follows Earth itself. The point is inside every planet, but about 940 km above the ground of Pluto.
 - Before 1972 the clock works as if the difference between UTC and dynamical time had been the same as in 1972. In 1950 it is off by about 13 seconds.
 - Positions are geometric: where things are, not where they appear after the light's travel time.
-- The Lagrange points are within 2.1 km of JPL's places between 1950 and 2100, in 96 of them. JPL has none for both L3. They are the exact points for two bodies on circles, at the distance of the moment. Real orbits are no circles, and other bodies pull, too, so a thing in the spot at rest would not quite stay there, not even at L4 and L5.
+- The Lagrange points are within 2.1 km of JPL's places between 1950 and 2100, in 96 of them. JPL has none for either L3. They are the exact points for two bodies on circles, at the distance of the moment. Real orbits are no circles, and other bodies pull, too, so a thing in the spot at rest would not quite stay there, not even at L4 and L5.
 - The way of a stone from a Lagrange point leaves out all planets but Earth, the flattening of Earth and the Moon, and the pressure of sunlight, which a small stone would feel. At L1 and L2, a small difference at the start grows within days, so it shows how such a thing moves, and not where a real one would be.
 
 ## Spacecraft and flights

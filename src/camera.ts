@@ -146,6 +146,9 @@ function flightPath(distance: number, h0: number, h1: number) {
   }
 }
 
+/** Turned around the north of Earth's orbit. */
+export const aroundNorth = ([x, y, z]: Vec3, angle: number): Vec3 => [Math.cos(angle) * x - Math.sin(angle) * y, Math.sin(angle) * x + Math.cos(angle) * y, z]
+
 export class Camera {
   mode: Mode = 'top'
   yaw = POSES.top.yaw
@@ -321,8 +324,7 @@ export class Camera {
 
   /** Free camera only: everything that the view goes along with has turned around the north of Earth's orbit. The view turns with it, and with a trip that is under way. */
   carry(angle: number) {
-    const [c, s] = [Math.cos(angle), Math.sin(angle)]
-    const turned = ([x, y, z]: Vec3): Vec3 => [c * x - s * y, s * x + c * y, z]
+    const turned = (v: Vec3) => aroundNorth(v, angle)
     this.yaw += angle
     this.offset = turned(this.offset)
     this.stood &&= turned(this.stood)

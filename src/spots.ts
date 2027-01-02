@@ -46,15 +46,16 @@ interface Entry {
   who: Note
 }
 const note = (text: string, ...source: SourceId[]): Note => ({ text, source })
-const NOBODY = note(tr('No spacecraft that JPL has a path of.'), 'horizons')
-const WEEKS = note(tr('Nothing stays here by itself. Without an engine, a spacecraft drifts off within weeks.'), 'lagrange')
+const NOBODY = note(tr('Nothing that we know of.'), 'lagrangeList')
+const WEEKS = note(tr('Nothing stays here by itself. In our calculation, a stone drifts off within weeks.'), 'horizons', 'gm')
 const COURSE = note(tr('Nothing stays here by itself. Spacecraft have to correct their course again and again.'), 'lagrange')
-const LOOPS = note(tr('Roughly. The Sun pulls things around in wide loops, but they stay in the area for a long time.'), 'lagrange')
-const DUST = note(tr('No spacecraft. Dust may gather here, but so thinly that it is disputed. A Japanese probe flew through in 1991 and 1992 and found no more than elsewhere. Astronomers in Hungary reported traces of it in 2018.'), 'dustClouds', 'dustSeen')
+const LOOPS = note(tr('Roughly. The Sun pulls things around in wide loops, but in our calculation, they often stay in the area for years.'), 'lagrangeStory', 'horizons', 'gm')
+const DUST = note(tr('No spacecraft. Dust may gather here, but so thinly that it is disputed. A Japanese probe flew through in 1991 and 1992 and found no more than elsewhere. Astronomers in Hungary reported traces of it at L5 in 2018.'), 'dustClouds', 'dustSeen')
 
 const TABLE: Record<SpotId, Entry> = {
   'moon-l1': {
-    row: tr('Between both'), holds: WEEKS, who: NOBODY,
+    row: tr('Between both'), holds: WEEKS,
+    who: note(tr('Nobody right now. NASA’s two ARTEMIS probes were the first at this spot and at L2. Today they circle the Moon itself. They are not shown here.'), 'lagrangeList'),
     why: tr('Earth pulls one way, the Moon the other. What is left is just enough to go around Earth in step with the Moon.'),
   },
   'moon-l2': {
@@ -63,7 +64,7 @@ const TABLE: Record<SpotId, Entry> = {
     who: note(tr('China’s satellite Queqiao was sent here in 2018, to pass on signals from the far side of the Moon. It makes wide loops around the spot, because from the spot itself the Moon hides Earth. JPL has no path of it, so it is not shown.'), 'queqiao'),
   },
   'moon-l3': {
-    row: tr('On the other side of Earth'), holds: note(tr('Not forever, but it takes months until that shows.'), 'lagrange'), who: NOBODY,
+    row: tr('On the other side of Earth'), holds: note(tr('Not forever, but in our calculation, it takes months until that shows.'), 'horizons', 'gm'), who: NOBODY,
     why: tr('Almost as far from Earth as the Moon, but on the other side. The Moon pulls from behind Earth, and adds a little.'),
   },
   'moon-l4': {
@@ -91,10 +92,11 @@ const TABLE: Record<SpotId, Entry> = {
   'sun-l4': {
     row: tr('Two months ahead of Earth'), holds: note(tr('Yes, but loosely. What is here swings around the spot in wide loops.'), 'lagrange'),
     why: tr('As far from Earth as from the Sun. Earth gets to this place about two months later.'),
-    who: note(tr('Two asteroids are known that stay on this side of Earth’s orbit, 2010 TK7 and 2020 XL5. They swing around it so widely that neither is ever really in the spot. They are not shown here.'), 'earthTrojans', 'horizons'),
+    who: note(tr('Two asteroids are known that stay on this side of Earth’s orbit: Ushas and 2020 XL5. They swing around it so widely that neither is ever really in the spot. They are not shown here.'), 'earthTrojans', 'horizons'),
   },
   'sun-l5': {
-    row: tr('Two months behind Earth'), holds: note(tr('Yes, but loosely. What is here swings around the spot in wide loops.'), 'lagrange'), who: NOBODY,
+    row: tr('Two months behind Earth'), holds: note(tr('Yes, but loosely. What is here swings around the spot in wide loops.'), 'lagrange'),
+    who: note(tr('No spacecraft stays here. STEREO B flew past in 2009, and ESA plans a mission called Vigil that will watch the Sun from here.'), 'lagrangeList'),
     why: tr('The same as L4, only that it follows Earth instead of leading it.'),
   },
 }
@@ -113,7 +115,7 @@ export const spotNotes = (id: SpotId): Note[] => [
 export const fiveFacts = ({ of }: Five): Fact[] => spotsOf(of).map(({ id, name }) => ({ label: name, value: TABLE[id].row, source: ['lagrange'], to: id }))
 export const fiveNotes = ({ of }: Five): Note[] => [
   note(tr('Wherever two bodies circle each other, there are five such spots. Leonhard Euler found the first three around 1750. Joseph-Louis Lagrange, whose name they have, described all five in 1772.'), 'lagrangeStory'),
-  note(tr('L1, L2, and L3 are like the top of a hill: what is there rolls off. L4 and L5 hold what is there, if loosely.'), 'lagrange'),
+  note(tr('L1, L2, and L3 are like a saddle: what is there slides off. L4 and L5 hold what is there, if loosely.'), 'lagrange'),
   ...(of === 'sun' ? [note(tr('L1 and L2 are a hundred times closer to Earth than the Sun is. From afar, they are in the same place as Earth.'), 'horizons', 'gm')] : []),
   PLACE,
   note(tr('Their places are calculated here from where JPL says both bodies are, and from their masses.'), 'horizons', 'gm'),

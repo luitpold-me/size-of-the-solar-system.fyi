@@ -3,7 +3,7 @@
  * with both. Nothing marks them in space, so their places are calculated from those of the two bodies and their masses.
  */
 import type { SpotId } from './bodies.ts'
-import { cross } from './elements.ts'
+import { cross, unit } from './elements.ts'
 import { Curve, type Vec3 } from './ephemeris.ts'
 
 /** Which of the five it is, as astronomers count them. */
@@ -63,9 +63,4 @@ export class SpotCurve extends Curve {
     const z = unit(cross(x, [b[0] - a[0], b[1] - a[1], b[2] - a[2]]))
     return [x, cross(z, x), z]
   }
-}
-
-const unit = (a: Vec3): Vec3 => {
-  const long = Math.hypot(...a)
-  return [a[0] / long, a[1] / long, a[2] / long]
 }
